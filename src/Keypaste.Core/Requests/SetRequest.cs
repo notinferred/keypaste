@@ -32,6 +32,9 @@ public sealed record SetRequest
     /// <summary>The bridge's <c>--client-label</c>, raw, as <see cref="CredentialRequest.ClientLabel"/> is.</summary>
     public string? ClientLabel { get; init; }
 
+    /// <summary>Whether the agent's call waits for the person. One that doesn't is told at once that they were asked, and collects the answer by asking again.</summary>
+    public bool Waits { get; init; } = true;
+
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
 

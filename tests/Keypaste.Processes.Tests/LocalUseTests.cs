@@ -76,7 +76,7 @@ public sealed class LocalUseTests
 
         using (var bridge = McpBridge.Start(workspace))
         {
-            Assert.False(McpBridge.IsError(bridge.Call("list_entry_names")));
+            Assert.False(McpBridge.IsError(bridge.Call("find")));
             Assert.Equal(0, bridge.Close());
         }
 
@@ -174,7 +174,7 @@ public sealed class LocalUseTests
 
         using (var bridge = McpBridge.Start(workspace))
         {
-            Assert.False(McpBridge.IsError(bridge.Call("list_entry_names")));
+            Assert.False(McpBridge.IsError(bridge.Call("find")));
             Assert.Equal(0, bridge.Close());
         }
 

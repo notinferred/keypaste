@@ -161,7 +161,8 @@ public sealed partial class SessionValues
             switch (lookup.Kind)
             {
                 case VariableLookupKind.Refused:
-                    return ValueSurvey.Refused(AuditMethod.InvalidRequest, $"the variable's ID cannot be followed: {lookup.Refusal}");
+                    // An agent isn't told where the ID leads, which can be outside what it sees (T-4).
+                    return ValueSurvey.Refused(exposure is null ? AuditMethod.InvalidRequest : AuditMethod.OutOfScope, $"the variable's ID cannot be followed: {lookup.Refusal}");
                 case VariableLookupKind.Found:
                     (project, variable) = (lookup.Project!, lookup.Key!);
                     break;
@@ -429,6 +430,13 @@ public sealed partial class SessionValues
             lifetime,
             open =>
             {
+                // The question may have stayed open for a while, and the person was told that nothing held it.
+                if (Holder(open, survey.Project, survey.Stage, survey.Variable) is not null)
+                {
+                    refusal = "it was given a value while you were asked";
+                    return false;
+                }
+
                 if (edit(open) is not { } change)
                 {
                     refusal = "the other stage no longer holds the value";

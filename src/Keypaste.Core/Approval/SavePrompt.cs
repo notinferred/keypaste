@@ -56,6 +56,9 @@ public sealed record SavePrompt
     /// <summary>Whether saving replaces a value the place already holds, which the person confirms before it is saved.</summary>
     public bool Replaces { get; init; }
 
+    /// <summary>For a replace, when the value it replaces last changed and by whom where known, such as <c>item changed 3 Dec 2026</c>; never the value.</summary>
+    public string Changed { get; init; } = string.Empty;
+
     /// <summary>The prompt for one request, sanitizing everything untrusted on the way in.</summary>
     /// <param name="client">The client's asserted name, or null.</param>
     /// <param name="label">The bridge's <c>--client-label</c>, or null.</param>

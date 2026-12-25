@@ -24,7 +24,7 @@ public sealed class LockBoundaryTests
 
         using (var bridge = McpBridge.Start(workspace))
         {
-            var waiting = bridge.Send("request_credential", Request());
+            var waiting = bridge.Send("ask", Request());
             app.WaitFor("^asking");
             app.Send("lock");
             app.WaitFor("^locked");
@@ -37,7 +37,7 @@ public sealed class LockBoundaryTests
         Assert.NotEqual(first, app.Session);
         using (var bridge = McpBridge.Start(workspace))
         {
-            bridge.Send("request_credential", Request());
+            bridge.Send("ask", Request());
             app.WaitFor("^asking", 2);
         }
     }
@@ -49,7 +49,7 @@ public sealed class LockBoundaryTests
         using var app = HeldApp.Hold(workspace, "--held-prompt");
         using var bridge = McpBridge.Start(workspace);
 
-        var waiting = bridge.Send("request_credential", Request());
+        var waiting = bridge.Send("ask", Request());
         app.WaitFor("^asking");
         app.Quit();
         app.WaitFor("^shut down");
@@ -74,6 +74,6 @@ public sealed class LockBoundaryTests
             (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("session").GetString()));
     }
 
-    private static JsonObject Request() => new() { ["entry"] = _entry, ["field"] = "password", ["reason"] = "ci lock probe" };
+    private static JsonObject Request() => new() { ["ids"] = new JsonArray(_entry + "#password"), ["reason"] = "ci lock probe" };
 
 }

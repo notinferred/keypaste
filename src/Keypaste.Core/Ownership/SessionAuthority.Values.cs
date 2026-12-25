@@ -3,6 +3,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ownership;
@@ -38,16 +39,16 @@ public sealed partial class SessionAuthority
         var client = AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel);
         var asked = AuditRequest.CurrentOrNew;
 
-        AuditRecord LineOf(ValueReply reply, string? origin) =>
+        AuditRecord LineOf(ValueReply reply, string? origin, string? seen = null) =>
             NamingItem(
-                RequestRecords.Value(client, request.Where, request.Named, request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, request.Exposure, request.Session, VaultNamed(request.Vault)),
+                RequestRecords.Value(client, request.Where, request.Named, seen ?? request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, request.Exposure, request.Session, VaultNamed(request.Vault)),
                 reply.Item) with
             {
                 Request = asked,
                 Decided = reply.Decided,
             };
 
-        ValueReply Answer(ValueReply reply) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply, null));
+        ValueReply Answer(ValueReply reply, string? seen = null) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply, null, seen));
 
         ValueReply Refused(AuditMethod method, string reason) => new(AuditDecision.Denied, method, reason);
 
@@ -64,30 +65,42 @@ public sealed partial class SessionAuthority
         // A suggestion's line also names the item released by its ID; the request_credential line beside it names the field.
         bool Record(ValueReply reply, string? origin, string? item) => _recorder.Recorded(NamingItem(LineOf(reply, origin), item));
 
-        async ValueTask<ValueReply> Judge()
-        {
-            var waiting = lifetime.Waiting;
-            using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
-            Withdrawals.AddOwner(waiting);
-
-            return await Decided(
-                token => DecideValueAsync(request, connectionId, lifetime, values, environments, Record, waiting, token),
-                lifetime,
-                Refused,
-                waiting,
-                withdrawn.Token).ConfigureAwait(false);
-        }
-
-        var decided = await JudgedAsync(
-            Requester.Agent(request.ClientLabel, request.ClientName),
-            lifetime,
-            Refused,
-            reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },
-            Judge,
+        return await FinishedLaterAsync(
+            connectionId,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+            request.Reason,
+            request.Waits,
+            DecidedAsync,
+            (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen),
             cancellationToken).ConfigureAwait(false);
 
-        // A held value's release went through the request for its field, which recorded it and carries the value.
-        return decided.Outcome == ValueOutcome.Released ? decided with { Session = request.Session } : Answer(decided with { Session = lifetime.Id });
+        async ValueTask<ValueReply> DecidedAsync(CancellationToken stopped)
+        {
+            async ValueTask<ValueReply> Judge()
+            {
+                var waiting = lifetime.Waiting;
+                using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(stopped, waiting);
+                Withdrawals.AddOwner(waiting);
+
+                return await Decided(
+                    token => DecideValueAsync(request, connectionId, lifetime, values, environments, Record, waiting, token),
+                    lifetime,
+                    Refused,
+                    waiting,
+                    withdrawn.Token).ConfigureAwait(false);
+            }
+
+            var decided = await JudgedAsync(
+                Requester.Agent(request.ClientLabel, request.ClientName),
+                lifetime,
+                Refused,
+                reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },
+                Judge,
+                stopped).ConfigureAwait(false);
+
+            // A held value's release went through the request for its field, which recorded it and carries the value.
+            return decided.Outcome == ValueOutcome.Released ? decided with { Session = request.Session } : Answer(decided with { Session = lifetime.Id });
+        }
     }
 
     private async ValueTask<ValueReply> DecideValueAsync(
@@ -147,7 +160,10 @@ public sealed partial class SessionAuthority
         }
         catch (VaultException failure)
         {
-            return Refused(AuditMethod.InvalidRequest, failure.Message);
+            // Only the item the agent named itself, where it can see that path, may be told more than one answers to it (T-4).
+            return !request.ForProject && EntryExposure.Permits(exposure.Reach(EntryName.Parse(request.Item), []), request.Field)
+                ? Refused(AuditMethod.InvalidRequest, failure.Message)
+                : Refused(AuditMethod.OutOfScope, failure.Message);
         }
         catch (ObjectDisposedException)
         {
@@ -173,6 +189,16 @@ public sealed partial class SessionAuthority
                 ClientLabel = request.ClientLabel,
                 Vault = request.Vault,
                 Session = request.Session,
+            };
+            // Its agent's call is over, so the value would wait in memory for a request that may never come.
+            if (LateAsk.Current is { Finishes: true, Question: not null })
+            {
+                return Refused(AuditMethod.VaultChanged, "it was given a value meanwhile; ask for it again");
+            }
+
+            LateAsk.Current = new LateAsk(AskedBy(connectionId), finishes: false, Hashed(ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty })), request.Reason)
+            {
+                AgentWaits = request.Waits,
             };
             var released = await RequestThroughAsync(
                 held,

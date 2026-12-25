@@ -71,6 +71,9 @@ public sealed record RunRequest
     /// <summary>The bridge's <c>--client-label</c>, raw, as <see cref="CredentialRequest.ClientLabel"/> is.</summary>
     public string? ClientLabel { get; init; }
 
+    /// <summary>Whether the agent's call waits for the person. One that doesn't is told at once that they were asked, and collects the answer by asking again.</summary>
+    public bool Waits { get; init; } = true;
+
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
 
@@ -95,6 +98,12 @@ public sealed record RunReply(EnvResolved Set, AuditMethod Method, string Reason
 
     /// <summary>Each entry released or asked about, as <see cref="EntryName.Shown"/> writes it.</summary>
     public IReadOnlyList<string> Entries { get; init; } = [];
+
+    /// <summary>The environment's variables a whole-environment run went without, since agents may not use them.</summary>
+    public IReadOnlyList<string> LeftOut { get; init; } = [];
+
+    /// <summary>The variables released though the item holding them has expired.</summary>
+    public IReadOnlyList<string> Expired { get; init; } = [];
 
     /// <summary>The session that answered, or null when none did.</summary>
     public string? Session { get; init; }

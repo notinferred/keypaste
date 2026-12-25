@@ -24,7 +24,7 @@ public sealed class CurrentStateTests
         workspace.Keypaste("set", Workspace.Master, "keep-value", "personal/KEEP", "--vault", workspace.Vault);
         using var app = HeldApp.HoldEditing(workspace, "keep-edited", "--approving-prompt");
         using var bridge = McpBridge.Start(workspace);
-        Assert.Contains(_first, bridge.Call("request_credential", Request()).ToString(), StringComparison.Ordinal);
+        Assert.Contains(_first, bridge.Call("ask", Request()).ToString(), StringComparison.Ordinal);
 
         // Another home holds no claim on the vault, so its keypaste saves while the app holds it (T-29).
         var other = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "other-home");
@@ -39,7 +39,7 @@ public sealed class CurrentStateTests
 
         var recorded = Workspace.Lines(workspace.OwnerLog).Count;
         var asked = app.Driver.Output.Count(l => l.StartsWith("approved", StringComparison.Ordinal));
-        var waiting = bridge.Send("request_credential", Request());
+        var waiting = bridge.Send("ask", Request());
         Thread.Sleep(TimeSpan.FromSeconds(2));
         Assert.Null(bridge.Answered(waiting));
         Assert.Equal(recorded, Workspace.Lines(workspace.OwnerLog).Count);
@@ -58,5 +58,5 @@ public sealed class CurrentStateTests
         Assert.Equal(asked + 1, app.Driver.Output.Count(l => l.StartsWith("approved", StringComparison.Ordinal)));
     }
 
-    private static JsonObject Request() => new() { ["entry"] = _entry, ["field"] = "password", ["reason"] = "ci current-state probe" };
+    private static JsonObject Request() => new() { ["ids"] = new JsonArray(_entry + "#password"), ["reason"] = "ci current-state probe" };
 }

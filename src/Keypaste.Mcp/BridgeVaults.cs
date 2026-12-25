@@ -60,6 +60,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
 {
     private readonly Lock _seenLock = new();
     private readonly Dictionary<string, HashSet<VaultRoute>> _seen = new(StringComparer.Ordinal);
+    private readonly HashSet<(VaultRoute Route, EnvReference Key)> _seenKeys = [];
 
     /// <param name="routes">At least one route: one per vault, or the one with no vault.</param>
     /// <param name="inputEnded">Cancelled once the client has closed the bridge's standard input.</param>
@@ -210,6 +211,29 @@ internal sealed class BridgeVaults : IAsyncDisposable
         }
     }
 
+    /// <summary>Remembers the keys a search showed, so a request for one is not taken for a mistyped name.</summary>
+    /// <param name="route">The vault that holds them.</param>
+    /// <param name="keys">The keys.</param>
+    internal void SawKeys(VaultRoute route, IEnumerable<EnvReference> keys)
+    {
+        lock (_seenLock)
+        {
+            _seenKeys.UnionWith(keys.Select(key => (route, key)));
+        }
+    }
+
+    /// <summary>Whether a search has shown this key of this vault.</summary>
+    /// <param name="route">The vault.</param>
+    /// <param name="key">The key.</param>
+    /// <returns><see langword="true"/> if it has.</returns>
+    internal bool HasSeen(VaultRoute route, EnvReference key)
+    {
+        lock (_seenLock)
+        {
+            return _seenKeys.Contains((route, key));
+        }
+    }
+
     /// <summary>The vault a request goes to.</summary>
     /// <param name="vault">The vault the agent named, or null.</param>
     /// <param name="entries">Each item the request names, by handle or path.</param>
@@ -272,6 +296,28 @@ internal sealed class BridgeVaults : IAsyncDisposable
         return unread.Count > 1
             ? Ambiguous(unread)
             : new Routing(null, AuditMethod.OutOfScope, "no vault this bridge serves holds the item within what it can see", ToolText.InNoVault);
+    }
+
+    /// <summary>Tells each vault's app that this bridge is loaded, now and again as the app opens or unlocks, until the client goes.</summary>
+    /// <param name="every">How long between two tries.</param>
+    internal async Task AnnounceAsync(TimeSpan every)
+    {
+        try
+        {
+            while (!InputEnded.IsCancellationRequested)
+            {
+                foreach (var route in Routes)
+                {
+                    await route.Connection.AnnounceAsync(InputEnded).ConfigureAwait(false);
+                }
+
+                await Task.Delay(every, InputEnded).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException or UnauthorizedAccessException)
+        {
+            // It only tells the person more, so a failure costs no request.
+        }
     }
 
     /// <inheritdoc/>

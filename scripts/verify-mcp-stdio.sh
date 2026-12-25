@@ -42,14 +42,16 @@ readonly ERR="$WORK/stderr.txt"
 
   printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
   printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
-  printf '%s\n' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_entry_names","arguments":{}}}'
-  printf '%s\n' '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"request_credential","arguments":{"entry":"env/dev/STRIPE_KEY","field":"password","reason":"ci probe"}}}'
+  printf '%s\n' '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"find","arguments":{}}}'
+  printf '%s\n' '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"ask","arguments":{"ids":["env/dev/STRIPE_KEY#password"],"reason":"ci probe"}}}'
+
+  printf '%s\n' '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"request_credential","arguments":{"entry":"env/dev/STRIPE_KEY","field":"password","reason":"ci probe"}}}'
 
   # Hold the pipe open until every call is answered. Closing stdin is how an MCP client says
   # goodbye, and the server takes it at its word: closed sooner, it shuts down before it has answered
   # anything, and the gate sees an empty stdout that looks like a protocol failure rather than a race
   # in the harness.
-  await_replies 5 "$OUT" 2 3 4 || true
+  await_replies 5 "$OUT" 2 3 4 5 || true
 } | "$BIN_PATH" mcp --vault "$WORK/vault.kdbx" --expose 'env/**' --audit-log "$AUDIT" --client-label ci-probe \
       >"$OUT" 2>"$ERR" || die "keypaste mcp exited non-zero"
 
@@ -63,21 +65,21 @@ while IFS= read -r line; do
     || die "a line on stdout is not JSON: $line"
 done <"$OUT"
 
-# 2. Exactly eight tools, with the names the documentation promises.
+# 2. Exactly four tools, with the names the documentation promises.
 tools="$(jq -c 'select(.id == 2) | .result.tools' <"$OUT" | head -n 1)"
 [ -n "$tools" ] || die "no tools/list response"
 
 count="$(printf '%s' "$tools" | jq 'length')"
-[ "$count" = "8" ] || die "expected exactly 8 tools, got $count"
+[ "$count" = "4" ] || die "expected exactly 4 tools, got $count"
 
-for want in list_entry_names find_access request_credential request_attachment request_linked_set request_save request_value request_item_change; do
+for want in find ask save change; do
   printf '%s' "$tools" | jq -e --arg n "$want" 'any(.[]; .name == $n)' >/dev/null \
     || die "tool $want is missing"
 done
 
 # 3. The hints the SDK would otherwise leave unset, and which the spec reads as hostile. An item change
 #    can delete an item for good once the person allows it, and says so.
-printf '%s' "$tools" | jq -e 'all(.[]; .annotations.destructiveHint == (.name == "request_item_change"))' >/dev/null \
+printf '%s' "$tools" | jq -e 'all(.[]; .annotations.destructiveHint == (.name == "change"))' >/dev/null \
   || die "a tool's destructiveHint is not what it does"
 printf '%s' "$tools" | jq -e 'all(.[]; .annotations.openWorldHint == false)' >/dev/null \
   || die "a tool is missing openWorldHint=false"
@@ -91,13 +93,17 @@ printf '%s' "$tools" | jq -e 'all(.[]; .annotations.openWorldHint == false)' >/d
 # whether the LAST input produced output, and jq 1.6 (ubuntu-22.04) and 1.7+ disagree when it
 # did not. `any` over one slurped array yields exactly one value, so the status means the same
 # thing on every runner image.
-for id in 3 4; do
+for id in 3 4 5; do
   jq -se --argjson id "$id" 'any(.[]; .id == $id and .result.isError == true)' <"$OUT" >/dev/null \
     || die "call $id did not return isError=true"
 done
 
-# 5. Every call left a line, because an unlogged access is a law 3 violation whether or not it
-#    was granted.
+# A tool of 1.0 is answered with the one that replaced it.
+jq -e 'select(.id == 5) | .result.content[0].text | contains("did nothing. Call ask")' <"$OUT" >/dev/null \
+  || die "an old tool name was not answered with the tool to call instead"
+
+# 5. Every call that asked for anything left a line, because an unlogged access is a law 3 violation
+#    whether or not it was granted. The old name asked for nothing.
 [ -f "$AUDIT" ] || die "no audit log was written"
 lines="$(grep -c . "$AUDIT")"
 [ "$lines" = "2" ] || die "expected 2 audit lines, got $lines"
@@ -126,7 +132,7 @@ NOINIT_AUDIT="$WORK/noinit.jsonl"
 NOINIT_OUT="$WORK/noinit-stdout.txt"
 # shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
 {
-  printf '%s\n' '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"list_entry_names","arguments":{}}}'
+  printf '%s\n' '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"find","arguments":{}}}'
   await_replies 3 "$NOINIT_OUT" 7 || true
 } | "$BIN_PATH" mcp --vault "$WORK/noinit.kdbx" --audit-log "$NOINIT_AUDIT" --client-label ci-probe \
       >"$NOINIT_OUT" 2>/dev/null || true
@@ -156,10 +162,10 @@ RUN_OUT="$WORK/run-stdout.txt"
       >"$RUN_OUT" 2>/dev/null || die "keypaste mcp --allow-run exited non-zero"
 
 run_tools="$(jq -c 'select(.id == 2) | .result.tools' <"$RUN_OUT" | head -n 1)"
-[ "$(printf '%s' "$run_tools" | jq 'length')" = "9" ] || die "--allow-run did not list exactly 9 tools"
+[ "$(printf '%s' "$run_tools" | jq 'length')" = "5" ] || die "--allow-run did not list exactly 5 tools"
 printf '%s' "$run_tools" | jq -e 'any(.[]; .name == "run" and .annotations.destructiveHint == true and .annotations.openWorldHint == true)' >/dev/null \
   || die "run is missing destructiveHint=true or openWorldHint=true"
-printf '%s' "$run_tools" | jq -e 'all(.[] | select(.name != "run" and .name != "request_item_change"); .annotations.destructiveHint == false and .annotations.openWorldHint == false)' >/dev/null \
+printf '%s' "$run_tools" | jq -e 'all(.[] | select(.name != "run" and .name != "change"); .annotations.destructiveHint == false and .annotations.openWorldHint == false)' >/dev/null \
   || die "a tool other than run lost its false hints"
 
 # 9. keypaste hands `keypaste mcp` to the bridge and refuses the removed `mcp serve`, `setup` and `policy`,

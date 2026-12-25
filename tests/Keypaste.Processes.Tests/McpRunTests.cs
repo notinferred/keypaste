@@ -48,7 +48,8 @@ public sealed class McpRunTests
 
         TurnRunsOn(workspace, app, pipe);
 
-        JsonElement printed, again, spliced, denied;
+        RunAnswer printed, again, spliced;
+        JsonElement denied;
         using (var bridge = Bridge(workspace, pipe))
         {
             string[] prints = ["sh", "-c", "printf %s \"$DEPLOY_KEY\"; printf %s \"$DEPLOY_KEY\" >&2; exit 3"];
@@ -60,12 +61,12 @@ public sealed class McpRunTests
             Assert.Equal(0, bridge.Close());
         }
 
-        Assert.Equal((3, "[keypaste:DEPLOY_KEY]", "[keypaste:DEPLOY_KEY]"), Streams(printed));
-        Assert.Equal(3, again.GetProperty("exit_code").GetInt32());
+        Assert.Equal((3, "[keypaste:DEPLOY_KEY]", "[keypaste:DEPLOY_KEY]"), (printed.Exit, printed.Stdout, printed.Stderr));
+        Assert.Equal(3, again.Exit);
         Assert.Equal(4, Prompts(app));
-        Assert.Equal(["DATABASE_URL"], spliced.GetProperty("injected").EnumerateArray().Select(key => key.GetString()));
-        Assert.Equal(("[keypaste:DATABASE_URL]", "[keypaste:DATABASE_URL]"), (spliced.GetProperty("stdout").GetString(), spliced.GetProperty("stderr").GetString()));
-        Assert.True(McpBridge.IsError(denied));
+        Assert.Equal(["DATABASE_URL"], spliced.Used);
+        Assert.Equal(("[keypaste:DATABASE_URL]", "[keypaste:DATABASE_URL]"), (spliced.Stdout, spliced.Stderr));
+        Assert.Contains("denied this request", denied.ToString(), StringComparison.Ordinal);
         Assert.False(File.Exists(deniedMarker), "the denied run started its command");
 
         Assert.DoesNotContain(_core, Workspace.Text(workspace.BridgeLog), StringComparison.Ordinal);
@@ -131,7 +132,7 @@ public sealed class McpRunTests
     }
 
     // #66: a refusal's words name no cause, so a failure quotes the owner's line, whose reason does, and the app's errors.
-    internal static JsonElement Result(JsonElement reply, Workspace workspace, HeldApp app)
+    internal static RunAnswer Result(JsonElement reply, Workspace workspace, HeldApp app)
     {
         if (McpBridge.IsError(reply))
         {
@@ -141,11 +142,8 @@ public sealed class McpRunTests
                 $"the app's standard error:\n{string.Join('\n', app.Driver.Error)}");
         }
 
-        return reply.GetProperty("result").GetProperty("structuredContent");
+        return RunAnswer.Read(McpBridge.Text(reply));
     }
-
-    private static (int, string?, string?) Streams(JsonElement result) =>
-        (result.GetProperty("exit_code").GetInt32(), result.GetProperty("stdout").GetString(), result.GetProperty("stderr").GetString());
 
     private static int Prompts(HeldApp app) => app.Driver.Output.Count(line => line.StartsWith("run-prompt ", StringComparison.Ordinal));
 
@@ -156,5 +154,20 @@ public sealed class McpRunTests
         app.WaitFor("^run-prompt ", nth);
         app.Send(answer);
         return bridge.Reply(asked);
+    }
+}
+
+/// <summary>What a run's answer says: how it ended and what it used on its first line, then what the command printed.</summary>
+internal sealed record RunAnswer(int Exit, string[] Used, string Stdout, string Stderr)
+{
+    private const string _stderr = "\n--- stderr ---\n";
+
+    internal static RunAnswer Read(string text)
+    {
+        var lines = text.Split('\n', 3);
+        var said = JsonElement.Parse(lines[0]);
+        var printed = lines[2].Split(_stderr);
+
+        return new(said.GetProperty("exit").GetInt32(), [.. said.GetProperty("used").EnumerateArray().Select(name => name.GetString()!)], printed[0], printed is [_, var stderr] ? stderr : string.Empty);
     }
 }

@@ -29,7 +29,7 @@ public static class SetRequestRules
         {
             if (string.Equals(item.Field, CredentialFields.Attachment, StringComparison.Ordinal))
             {
-                return new("field", "must not be an attachment; ask for one with request_attachment");
+                return new("field", "must not be an attachment; ask for one by itself");
             }
 
             if (CredentialRequestRules.Check(item.Entry, item.Field, null, reason) is { } problem)

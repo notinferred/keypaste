@@ -5,7 +5,7 @@ Connects this computer's AI tools to your vault, or takes keypaste out of them.
 ## Synopsis
 
 ```sh
-keypaste setup [--vault <path>] [--tool <a,b>] [--dry-run] [--remove] [--yes] [--link]
+keypaste setup [--vault <path>] [--tool <a,b>] [--dry-run] [--remove] [--ask-once] [--yes] [--link]
 ```
 
 ## Options
@@ -16,6 +16,7 @@ keypaste setup [--vault <path>] [--tool <a,b>] [--dry-run] [--remove] [--yes] [-
 | `--tool <a,b>` | Only these tools: `claude-code`, `codex`, `gemini-cli`, `devin`, `vscode`, `cursor`, `claude-desktop`. `--client`, its name before 1.0.1, keeps working until keypaste 2.0. |
 | `--dry-run` | Prints every step and changes nothing. |
 | `--remove` | Takes keypaste out of each tool, leaving its other servers alone. |
+| `--ask-once` | Also stops the AI tool's own question before it finds or asks through keypaste ([below](#ask-once)). |
 | `--yes` | Answers the question; needed without a terminal. |
 | `--link` | Prints links that have Cursor and VS Code add keypaste. |
 
@@ -48,6 +49,23 @@ Each tool's bridge gets `--client-label` with the tool's id, the agent's name it
 | Claude Desktop | its config file, on macOS and Windows |
 
 On Windows, a tool installed with pnpm or yarn is refused.
+
+<a id="ask-once"></a>
+
+## One question instead of two
+
+Many AI tools ask you before they use keypaste, and then keypaste asks you too. After connecting, `setup` offers to stop the AI tool's own question for `find` and `ask`, and shows what it would write; `--ask-once` chooses it without the question. `run`, `save` and `change` keep the AI tool's own question. `setup --remove` takes out what was written and nothing else.
+
+keypaste still asks you. If you set an agent's reading in Agents to Without asking, though, no question is left: that agent then gets values without you being asked at all.
+
+| Tool | What is written |
+|---|---|
+| Claude Code | `mcp__keypaste__find` and `mcp__keypaste__ask` in `permissions.allow` of `~/.claude/settings.json` |
+| Codex | `[mcp_servers.keypaste.tools.find]` and `[mcp_servers.keypaste.tools.ask]` with `approval_mode = "approve"` in `~/.codex/config.toml` |
+| Gemini CLI | a policy file of its own, `~/.gemini/policies/keypaste.toml` |
+| Devin | the same two rules as Claude Code, in `~/.config/devin/config.json`, or `%APPDATA%\devin\config.json` on Windows |
+
+Cursor, VS Code and Claude Desktop aren't offered it: keypaste found no documented setting there that stops the question for these two tools alone.
 
 <a id="by-hand"></a>
 

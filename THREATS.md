@@ -93,7 +93,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 ### T-2 — Prompt injection through the agent's stated reason
 
-**Threat.** The model writes `request_credential`'s free-text `reason` to persuade the person, redraw the prompt or shape the record of why a value was asked for.
+**Threat.** The model writes a request's free-text `reason` to persuade the person, redraw the prompt or shape the record of why a value was asked for.
 
 **Mitigation.** A reason over 2000 characters is refused, and the prompt strips control, newline and bidi characters, shows at most 400, and labels the rest as the agent's words in a fixed box. The prompt opens with nothing focused, and Return or Space presses only the focused button; on an allow it works only a second after the prompt gained focus, so a stray keystroke answers nothing, and an allow, clicked or invoked, counts only once the prompt has had focus for 0.3 seconds (T-11). The audit line keeps a 200-character sanitized excerpt, the length and a SHA-256 of the raw text.
 
@@ -181,15 +181,15 @@ Unreleased: while another program's save to a vault waits to be reloaded or merg
 
 ### T-54 — An agent asks the person to save a value
 
-**Threat.** An agent uses `request_save` to have a value saved where it names, so the vault holds a credential the person would not keep, or a working value is replaced.
+**Threat.** An agent uses `save` to have a value saved where it names, so the vault holds a credential the person would not keep, or a working value is replaced.
 
 **Mitigation.** The person enters the value and saves with Save, a click once the prompt has had focus for 0.3 seconds or Return after a second, and a replace needs confirmation. The agent learns only whether and where it was saved, and the line never holds the value. A place outside the bridge's view is refused unasked (T-4).
 
-`request_value` asks for a value by what it is for, and one the vault does not hold is typed in keypaste's prompt, where a save, a link and another stage's value are each asked every time and never covered by an Always allow; the agent is told saved, linked or used once, and a `kp://` reference when saved, never the value (T-77, T-78). `request_save` also takes a value the agent holds, such as a key it just created: the person sees it masked with Reveal, chooses where it is saved, and saves it or not, asked every time and never under a rule or an Always allow; the field records that the agent supplied it, and the agent is told only where it was saved and, for a project's variable, its reference, never the value back (T-79).
+`ask` can name a project's key, and one the vault does not hold a value for is typed in keypaste's prompt, where a save, a link and another stage's value are each asked every time and never covered by an Always allow; the agent is told saved, linked or used once, and a `kp://` reference when saved, never the value (T-77, T-78). `save` also takes a value the agent holds, such as a key it just created: the person sees it masked with Reveal, chooses where it is saved, and saves it or not, asked every time and never under a rule or an Always allow; the field records that the agent supplied it, and the agent is told only where it was saved and, for a project's variable, its reference, never the value back (T-79).
 
 **Limit.** A persuaded person has stored the value, and the agent's later request for it meets its category's setting. A crash between the line and the save records a value the vault does not hold.
 
-**Status.** 1.0.0; `request_value` and supplied values 1.0.1.
+**Status.** 1.0.0; typed and supplied values 1.0.1.
 
 **Protected by.** [Values stay out of the chat](docs/security-features.md#values-stay-out-of-the-chat).
 
@@ -207,7 +207,7 @@ Unreleased: while another program's save to a vault waits to be reloaded or merg
 
 ### T-79 — An agent plants a value it supplies
 
-**Threat.** An agent, or a prompt injected into it, hands over a value through `request_save` that the attacker chose, such as an API key on the attacker's own account, so the person's code sends its traffic and data to the attacker; or it replaces a working value with that one; or it repeats a value the person typed to it, so a secret a model has seen is kept as if it were clean.
+**Threat.** An agent, or a prompt injected into it, hands over a value through `save` that the attacker chose, such as an API key on the attacker's own account, so the person's code sends its traffic and data to the attacker; or it replaces a working value with that one; or it repeats a value the person typed to it, so a secret a model has seen is kept as if it were clean.
 
 **Mitigation.** Nothing is saved without the person: the prompt asks first, shows the value masked with Reveal so they can check it is the one they expect, names where it goes, and cannot be answered Save without showing that the value will be marked as supplied by the agent and should be rotated. Save works once the prompt is armed and only by a click or by Return or Space on a focused Save, never by a Return with nothing focused; a replace needs its own confirmation, which names the field and when its value last changed, and by whom where the vault records it, never the old value, and keeps the old value in the item's history; and the prompt is asked every time, never under a rule or an Always allow. The saved field records who supplied it and when, with a salted check of the value and never the value itself; the item marks the field as supplied by that agent, with the date, until the value changes, here or in another app, and the audit line names the origin. A clash picker opens with the value the person entered most recently chosen, judged by its item's last change, never an item whose value an agent supplied, which is often the newest change, nor one dated in the future, and with none chosen when every item holds an agent's value; nothing is focused, so a habitual Return answers nothing and Use takes a click, and it marks each item's origin (T-13). The agent is told only where the value went and, for a project's variable, its `kp://` reference, never the value back, and the tool's description tells it never to send a value the person typed.
 
@@ -231,7 +231,7 @@ Unreleased: while another program's save to a vault waits to be reloaded or merg
 
 ### T-55 — A search maps the person's infrastructure
 
-**Threat.** An agent, or its model's provider, uses `find_access` to learn which hosts, accounts, projects and references go together.
+**Threat.** An agent, or its model's provider, uses `find` to learn which hosts, accounts, projects and references go together.
 
 **Mitigation.** A search reaches only the bridge's `--expose`, applied to every item and both ends of every link, and a reply shows at most 5 items and counts the rest it reaches; the owner sends a bridge at most 25 at once. The count covers every item the bridge reaches and no other. A handle is a digest of the item's UUID, which itself never leaves the owner; a request shaped like a handle is never read as a path, so an item titled like one can't take another's place, and one from an earlier version, made from the name, is refused. A set or a change naming a path that several items share counts only those the agent reaches. What keypaste says of the results comes before any text from the vault. A variable without a value is named, with that said. An origin is the Website's scheme, host and port, never its path. Hosts and references is off by default, a referenced value is never read, and every search is recorded (T-6).
 
@@ -243,9 +243,9 @@ Unreleased: while another program's save to a vault waits to be reloaded or merg
 
 ### T-56 — A linked set rides one approval
 
-**Threat.** An agent uses `request_linked_set` to bundle a field it should not get with ones the person expects, so one approval carries it.
+**Threat.** An agent uses one `ask` for several values to bundle a field it should not get with ones the person expects, so one approval carries it.
 
-**Mitigation.** A set names two to four fields of one item and of items `find_access` links to it within the view; anything else, or any Blocked or recently refused field, refuses the whole set unasked. Otherwise the person is asked every time, in a prompt naming every item and field, with only Deny and Allow once. The fields are read, sent and recorded together, or the set is refused.
+**Mitigation.** A set names two to four fields of one item and of items linked to it by a project or a site within the view; anything else, or any Blocked or recently refused field, refuses the whole set unasked. Otherwise the person is asked every time, in a prompt naming every item and field, with only Deny and Allow once. The fields are read, sent and recorded together, or the set is refused.
 
 **Limit.** Four fields at once may be read less carefully than one. A link says items share a site, project, account or reference, not that they belong to one task. A rule that releases a set once the person has seen its full list is permitted by law 2 and not built; a field added later would ask again.
 
@@ -255,7 +255,7 @@ Unreleased: while another program's save to a vault waits to be reloaded or merg
 
 ### T-57 — An agent changes an item
 
-**Threat.** An agent uses `request_item_change` to persuade the person to trash, expire or delete the wrong item, or toggles the `needs-update` tag to mislabel an item or hide a stale-item warning.
+**Threat.** An agent uses `change` to persuade the person to trash, expire or delete the wrong item, or toggles the `needs-update` tag to mislabel an item or hide a stale-item warning.
 
 **Mitigation.** A move to Trash, an expiry or a delete is asked every time, never covered by a rule, and stated in keypaste's words beside the agent's reason. A delete for good is refused unless keypaste's `keypaste.agent-created` mark, or the `acaf.agent-created` one keypaste 1.0.0 wrote, shows an approved save under the asking label created the item. The `needs-update` tag changes unasked at most once a minute per item, and every change is recorded before it is saved (T-6).
 

@@ -39,6 +39,9 @@ public sealed class SessionEnvResolver
         _clock = clock;
     }
 
+    /// <summary>Whether an expired variable is released, for a caller whose question shows the date it expired on.</summary>
+    internal bool UsesExpired { get; init; }
+
     /// <summary>Resolves a project's default profile, asking <paramref name="confirm"/> about its names first when given.</summary>
     /// <param name="project">The project name.</param>
     /// <param name="confirm">Asks about the set's names and answers whether to release it, or null to ask nobody.</param>
@@ -67,7 +70,7 @@ public sealed class SessionEnvResolver
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(profile);
 
-        return ResolveAsync(vault => EnvResolution.Resolve(vault, project, profile, keys, _clock), project, profile, confirm, cancellationToken);
+        return ResolveAsync(vault => EnvResolution.Resolve(vault, project, profile, keys, _clock, UsesExpired), project, profile, confirm, cancellationToken);
     }
 
     /// <summary>Resolves a reference document's variables, asking <paramref name="confirm"/> about their names first when given.</summary>
@@ -84,7 +87,7 @@ public sealed class SessionEnvResolver
         ArgumentNullException.ThrowIfNull(document);
 
         return ResolveAsync(
-            vault => EnvReferenceResolution.Resolve(vault, document, _clock),
+            vault => EnvReferenceResolution.Resolve(vault, document, _clock, UsesExpired),
             EnvReferenceResolution.MixedProject,
             EnvReferenceResolution.MixedProfile,
             confirm,

@@ -23,7 +23,7 @@ readonly API_ENTRY='api/OpenAI'
 readonly API_PASSWORD='SENTINEL-E2E-OPENAI-PASSWORD-2b8d41'
 readonly API_KEY='SENTINEL-E2E-OPENAI-API-KEY-9e0c57'
 readonly RECOVERY='SENTINEL-E2E-RECOVERY-CODES-4f6a13'
-readonly DENIAL='keypaste: DENIED. The "field" argument must be password, username, url, notes, totp or the name of one of the item'\''s custom fields. This call was recorded in the audit log.'
+readonly DENIAL='Nobody was asked: ids must be password, username, url, notes, totp or the name of one of the item'\''s custom fields.'
 
 # shellcheck source=scripts/lib/common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
@@ -85,7 +85,7 @@ ERR="$WORK/no-agent-stderr.txt"
 {
   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
   printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-  printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"request_credential\",\"arguments\":{\"entry\":\"$ENTRY\",\"field\":\"password\",\"reason\":\"ci probe with no agent\"}}}"
+  printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"ask\",\"arguments\":{\"ids\":[\"$ENTRY#password\"],\"reason\":\"ci probe with no agent\"}}}"
   await_replies 5 "$OUT" 2 || true
 } | "$CLI" mcp --vault "$VAULT" --expose 'env/**' --audit-log "$AUDIT" --approver "$PIPE" --client-label ci-probe \
       >"$OUT" 2>"$ERR" || die "keypaste mcp exited non-zero with no agent running"
@@ -93,7 +93,7 @@ ERR="$WORK/no-agent-stderr.txt"
 jq -e 'select(.id == 2) | .result.isError == true' <"$OUT" >/dev/null \
   || die "with no agent running, the request was not refused"
 
-grep -q 'open keypaste to answer' "$OUT" || die "the no-agent refusal does not say to open keypaste"
+grep -q 'open keypaste and unlock it' "$OUT" || die "the no-agent refusal does not say to open keypaste"
 grep -q "$SECRET" "$OUT" && die "a credential was returned with no agent running"
 
 # ------------------------------------------------------------------------------- the app holds it
@@ -118,7 +118,7 @@ ask() {
   {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-    printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":$id,\"method\":\"tools/call\",\"params\":{\"name\":\"request_credential\",\"arguments\":{\"entry\":\"$ENTRY\",\"field\":\"password\",\"reason\":\"ci approval probe\"}}}"
+    printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":$id,\"method\":\"tools/call\",\"params\":{\"name\":\"ask\",\"arguments\":{\"ids\":[\"$ENTRY#password\"],\"reason\":\"ci approval probe\"}}}"
     await_replies 30 "$out" "$id" || true
   } | "$CLI" mcp --vault "$VAULT" --expose 'env/**' --audit-log "$AUDIT" --approver "$PIPE" --client-label ci-probe \
         >"$out" 2>"$err" || die "keypaste mcp exited non-zero"
@@ -134,10 +134,8 @@ jq -e 'select(.id == 2) | .result.isError == false' <"$OUT" >/dev/null \
 
 grep -q "$SECRET" "$OUT" || die "an approved request did not return the credential"
 
-jq -e --arg s "$SECRET" 'select(.id == 2) | .result.structuredContent.value == $s' <"$OUT" >/dev/null \
-  || die "the structured result does not carry the released value"
-jq -e 'select(.id == 2) | .result.structuredContent.expires_in_seconds == 0' <"$OUT" >/dev/null \
-  || die "a request allowed once reported a lifetime nobody granted"
+jq -e --arg s "$SECRET" 'select(.id == 2) | (.result.content[0].text | fromjson) == {status: "allowed", values: {password: $s}}' <"$OUT" >/dev/null \
+  || die "the answer is not exactly the released value"
 
 # -------------------------------------------------------------------------------- the no path
 # A second bridge, so a second connection: the first one's process has
@@ -146,8 +144,8 @@ OUT="$WORK/deny-stdout.txt"
 ERR="$WORK/deny-stderr.txt"
 ask 3 "$OUT" "$ERR"
 
-jq -e 'select(.id == 3) | .result.isError == true' <"$OUT" >/dev/null \
-  || die "a refused request was not reported as an error"
+jq -e 'select(.id == 3) | .result.content[0].text | startswith("The person denied this request")' <"$OUT" >/dev/null \
+  || die "a refused request does not say that the person denied it"
 
 grep -q "$SECRET" "$OUT" && die "a refused request returned the credential"
 
@@ -161,7 +159,7 @@ ask_field() {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
     jq -cn --argjson id "$id" --arg entry "$API_ENTRY" --arg field "$field" \
-      '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"request_credential",arguments:{entry:$entry,field:$field,reason:"ci custom field probe"}}}'
+      '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"ask",arguments:{ids:[$entry + "#" + $field],reason:"ci custom field probe"}}}'
     await_replies "$wait" "$out" "$id" || true
   } | "$CLI" mcp --vault "$VAULT" --audit-log "$AUDIT" --approver "$PIPE" --client-label ci-probe --expose 'api/**' \
         >"$out" 2>"$err" || die "keypaste mcp exited non-zero"
@@ -171,7 +169,7 @@ OUT="$WORK/field-stdout.txt"
 ERR="$WORK/field-stderr.txt"
 ask_field 4 OPENAI_API_KEY "$OUT" "$ERR" 30
 
-jq -e --arg s "$API_KEY" 'select(.id == 4) | .result.isError == false and .result.structuredContent.value == $s and .result.structuredContent.field == "OPENAI_API_KEY"' \
+jq -e --arg s "$API_KEY" 'select(.id == 4) | .result.isError == false and (.result.content[0].text | fromjson).values == {OPENAI_API_KEY: $s}' \
   <"$OUT" >/dev/null || die "an approved OPENAI_API_KEY request did not return exactly its value"
 for other in "$API_PASSWORD" "$RECOVERY" "$SECRET"; do
   grep -q "$other" "$OUT" && die "the custom-field release carried another field's value"
@@ -217,7 +215,7 @@ OUT="$WORK/allowed-run-stdout.txt"
 ERR="$WORK/allowed-run-stderr.txt"
 ask_run 9 OPENAI_API_KEY 'kp:///api/OpenAI#OPENAI_API_KEY' "$OUT" "$ERR"
 
-jq -e 'select(.id == 9) | .result.isError != true and .result.structuredContent.exit_code == 0' <"$OUT" >/dev/null || die "an allowed run did not run its command"
+jq -e 'select(.id == 9) | .result.isError != true and (.result.content[0].text | split("\n")[0] | fromjson).exit == 0' <"$OUT" >/dev/null || die "an allowed run did not run its command"
 [ "$(cat "$WORK/project/received.txt" 2>/dev/null)" = "$API_KEY" ] || die "the command did not receive exactly the referenced custom field"
 files_after="$(find "$SCRATCH" -type f | sort)"
 [ "$files_after" = "$files_before" ] || die "a run wrote files while it passed its values; law 4 says none: $files_after"
@@ -231,7 +229,7 @@ OUT="$WORK/denied-run-stdout.txt"
 ERR="$WORK/denied-run-stderr.txt"
 ask_run 10 OPENAI_API_KEY 'kp:///api/OpenAI#OPENAI_API_KEY' "$OUT" "$ERR"
 
-jq -e 'select(.id == 10) | .result.isError == true' <"$OUT" >/dev/null || die "a denied run was not refused"
+jq -e 'select(.id == 10) | .result.content[0].text | startswith("The person denied this request")' <"$OUT" >/dev/null || die "a denied run does not say that the person denied it"
 [ ! -e "$WORK/project/received.txt" ] || die "a denied run started its command"
 LC_ALL=C grep -Eq '^run-prompt .*sources=OPENAI_API_KEY from api/OpenAI .{1,3} OPENAI_API_KEY' "$HOLD_OUT" \
   || die "the run's prompt did not name the entry and its custom field"

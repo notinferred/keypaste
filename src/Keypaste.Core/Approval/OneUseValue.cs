@@ -15,7 +15,7 @@ public sealed record OneUseBinding(string Agent, string Project, string Stage, s
 /// <para>
 /// The value never goes back to the agent: the bridge receives it only inside a run's set, which goes into the child's environment
 /// and is scrubbed from what the run prints, as every value of a run is. The first run that matches takes it, whatever that run's
-/// answer, so it is used at most once; an unmatched value expires at the end of its window, and every value ends with the unlock.
+/// answer, so it is used at most once, and keeps it only with its own question while that stays open; an unmatched value expires at the end of its window, and every value ends with the unlock.
 /// </para>
 /// <para>
 /// Held only in memory, never in the vault, the rules file or anywhere on disk. A string cannot be wiped, so the reference is

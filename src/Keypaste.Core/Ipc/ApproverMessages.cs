@@ -110,6 +110,10 @@ public sealed record AttachRequest(string Vault)
     /// <remarks>Display only, like <see cref="Client"/> (THREATS.md T-3): each request carries its own exposure, and that is what is enforced.</remarks>
     public IReadOnlyList<string>? Exposure { get; init; }
 
+    /// <summary>What the connections of one bridge have in common, made up by it at its start, so a request sent again on another of them is known as the same agent's; null from an older bridge.</summary>
+    /// <remarks>It lets a bridge reach only answers to its own identical requests, and proves nothing about who it is (THREATS.md T-3).</remarks>
+    public string? Bridge { get; init; }
+
     /// <summary>
     /// The KeePassXC-Browser build a browser relay attaches for, as its browser named the caller, which makes this a browser's
     /// attachment; null from a bridge, a runner or a terminal.
