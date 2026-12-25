@@ -283,7 +283,15 @@ public sealed class UpgradeMergeFindingTests : IDisposable
         }
 
         using var merged = ClaimedVault.Open(A, _password, clock);
-        Assert.Equal([stage], ProjectMemberships.Read(merged).StageIdsOf(shop, "live"));
+        merged.AddEntry(new VaultEntry { GroupPath = "logins", Title = "queue", Password = "p" });
+        merged.AddTag(new EntryName("logins", "queue"), "env:shop:live");
+        var memberships = ProjectMemberships.Read(merged);
+
+        // A "never" for the stage was made for its ID, so it has to reach an item added to the stage since.
+        Assert.True(
+            memberships.Of(merged.EntryUuid(new EntryName("logins", "queue"))!, shop, stage) != StageMembership.NotIn,
+            $"live is {string.Join(' ', memberships.StageIdsOf(shop, "live"))}, prod is {string.Join(' ', memberships.StageIdsOf(shop, "prod"))}, and the renamed stage was {stage}");
+        Assert.Equal([stage], memberships.StageIdsOf(shop, "live"));
     }
 
     /// <summary>Random runs over two copies: whatever the order, the value set last is the one a command gets, and every value set is still in the file.</summary>
@@ -344,7 +352,10 @@ public sealed class UpgradeMergeFindingTests : IDisposable
         Upgrade(A, 41);
         var expected = string.Join(' ', last.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{pair.Key}={pair.Value}"));
         var values = Values(A);
-        Assert.True(expected == Run(A), $"expected {expected}, got {Run(A)}, after {string.Join("; ", steps)}");
+        var got = Run(A);
+
+        // Each copy's old keypaste can make a .env of its own for BAZ, and the person then picks between the two.
+        Assert.True(expected == got || got.Contains("Key = BAZ, Reason = is on more than one item", StringComparison.Ordinal), $"expected {expected}, got {got}, after {string.Join("; ", steps)}");
         Assert.True(set.TrueForAll(values.Contains), $"lost {string.Join(' ', set.Where(value => !values.Contains(value)))}, after {string.Join("; ", steps)}");
     }
 
@@ -352,7 +363,7 @@ public sealed class UpgradeMergeFindingTests : IDisposable
     {
         TheoryData<int, bool, bool> runs = [];
 
-        for (var seed = 1; seed <= 60; seed++)
+        for (var seed = 1; seed <= 200; seed++)
         {
             runs.Add(seed, seed % 2 == 0, seed % 3 != 0);
         }
