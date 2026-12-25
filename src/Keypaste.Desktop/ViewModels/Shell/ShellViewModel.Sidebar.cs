@@ -427,7 +427,7 @@ internal sealed partial class ShellViewModel
             if (Content is EntriesViewModel entries)
             {
                 entries.BeginAddOfKindCommand.Press(ItemTemplate.Login);
-                entries.NewItem?.StartFrom(page, () => HandBack?.Invoke(), awaitsClick);
+                entries.NewItem?.StartFrom(page, HandBack, awaitsClick);
             }
         });
     }

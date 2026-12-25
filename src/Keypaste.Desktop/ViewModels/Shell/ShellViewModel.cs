@@ -2179,7 +2179,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.Changes.Changed += OnCanChange;
             }
 
-            _followed[session] = watch is null ? null : new FollowedWatch(watch, () => OnWatchChanged(session, watch));
+            _followed[session] = watch is null ? null : new FollowedWatch(session, watch, () => Post(() => ShowWatched(watch)));
         }
     }
 
@@ -2203,31 +2203,36 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _updatedAt.Remove(session);
     }
 
-    /// <summary>One vault's watch and what answers it, which is given its vault here, since the watch answers on its own thread while the window's changes the list of vaults.</summary>
+    /// <summary>One vault's watch and what shows its changes. It asks the file on the watch's own thread, and a slow drive can answer after the shell is replaced, so it holds the shell only until <see cref="Stop"/>.</summary>
     private sealed class FollowedWatch
     {
-        private readonly EventHandler _changed;
+        private readonly AppVaultSession _session;
+        private volatile Action? _show;
 
-        internal FollowedWatch(VaultFileWatch watch, Action changed)
+        internal FollowedWatch(AppVaultSession session, VaultFileWatch watch, Action show)
         {
+            _session = session;
             Watch = watch;
-            _changed = (_, _) => changed();
-            watch.Changed += _changed;
+            _show = show;
+            watch.Changed += OnChanged;
         }
 
         internal VaultFileWatch Watch { get; }
 
-        internal void Stop() => Watch.Changed -= _changed;
+        internal void Stop()
+        {
+            Watch.Changed -= OnChanged;
+            _show = null;
+        }
+
+        private void OnChanged(object? sender, EventArgs e)
+        {
+            _session.Changes.Look();
+            _show?.Invoke();
+        }
     }
 
     /// <summary>A vault's watch saw its file change or a merge start or finish: the title bar reads the vault in view again, and the sidebar its marks.</summary>
-    private void OnWatchChanged(AppVaultSession session, VaultFileWatch watch)
-    {
-        // Asked on the watch's own thread, since a file on a slow drive can take a while to answer.
-        session.Changes.Look();
-        Post(() => ShowWatched(watch));
-    }
-
     private void ShowWatched(VaultFileWatch watch)
     {
         if (watch.Watches(ShownSession))
@@ -2932,7 +2937,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         ExportImport?.Dispose();
         ExportImport = null;
         ImportSheet?.CancelCommand.Execute(null);
-        ExportSheet = null;
+        ExportSheet?.CancelCommand.Execute(null);
         _noticeIsMerge = false;
         Notice = null;
         Projects = [];
