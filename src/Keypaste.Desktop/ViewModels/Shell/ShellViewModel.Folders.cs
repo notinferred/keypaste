@@ -214,7 +214,6 @@ internal sealed partial class ShellViewModel
         {
             case EntriesViewModel entries:
                 entries.FollowPlaces(vault == _itemsVault ? from : null, to);
-                entries.ListSubtitle = ListSubtitle();
                 break;
             case TrashViewModel trash:
                 trash.Load();

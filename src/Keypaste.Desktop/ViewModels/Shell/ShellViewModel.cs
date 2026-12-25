@@ -715,8 +715,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         // On Items nothing is left, so a draft is asked about only when the search changes, as typing in it asks.
         if (_current.Kind == DestinationKind.Entries)
         {
-            SearchBar.Clear();
-            SearchBar.Start(handsBack);
+            StartOver(handsBack);
 
             if (!HasDiscardPrompt)
             {
@@ -729,10 +728,23 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Leave(() =>
         {
             MoveTo(Destinations.Of(DestinationKind.Entries));
-            SearchBar.Clear();
-            SearchBar.Start(handsBack);
+            StartOver(handsBack);
             SearchFocusRequested?.Invoke(this, EventArgs.Empty);
         });
+    }
+
+    /// <summary>
+    /// The search starts empty, except over results beside a locked vault in view: clearing those would bring its unlock form, whose password
+    /// would take what is typed next, so they stay, and the search's words are chosen for typing to replace.
+    /// </summary>
+    private void StartOver(bool handsBack)
+    {
+        if (!_itemsVault.IsLocked || _allAccounts || ShowsLockedForm)
+        {
+            SearchBar.Clear();
+        }
+
+        SearchBar.Start(handsBack);
     }
 
     /// <summary>Find's first chord on the search field, in the platform's own spelling.</summary>
@@ -1441,7 +1453,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         var home = VaultForItems;
         var others = OthersListed(home);
         var inView = ReferenceEquals(home.Session, _session);
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title, namesVault: _itemsVault.IsLocked) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title, namesVault: _itemsVault.IsLocked) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;

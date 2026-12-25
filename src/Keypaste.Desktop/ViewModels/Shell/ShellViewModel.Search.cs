@@ -372,6 +372,14 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         }
     }
 
+    /// <summary>The search in force ends without its list being shown, so nothing on screen changes but the field that said it.</summary>
+    private void ForgetSearchLeftBehind()
+    {
+        _search = string.Empty;
+        SearchBar.Forget();
+        OnPropertyChanged(nameof(Search));
+    }
+
     /// <summary>The search shortcut and Find leave a finder built over vaults that may since have locked.</summary>
     private void DisposeFinder()
     {

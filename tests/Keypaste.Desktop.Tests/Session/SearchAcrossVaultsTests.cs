@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
@@ -66,7 +67,7 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         Tick();
         Assert.Equal(SearchScope.AllVaults, shell.SearchBar.Scope);
         Assert.Contains("example-third", Found(shell));
-        Assert.Equal(("example-acme", Strings.AllVaults), (Items(shell).Detail?.Title, Items(shell).ListSubtitle));
+        Assert.Equal("example-acme", Items(shell).Detail?.Title);
 
         shell.SearchBar.Run("example");
         Assert.Contains("example-third", Found(shell));
@@ -273,7 +274,7 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         shell.SearchBar.ChooseCommand.Execute(chosen);
 
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
-        Assert.Equal(("example-third", "third"), (items.Detail?.Title, items.ListSubtitle));
+        Assert.Equal(("example-third", "third"), (items.Detail?.Title, shell.VaultHeading.Title));
         Assert.Equal(favorites ? SearchScope.ThisVault : SearchScope.AllVaults, shell.SearchBar.Scope);
     }
 
@@ -290,7 +291,7 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         Unlock(_acme, "acme");
         Tick();
         Assert.DoesNotContain("example-acme", Found(shell));
-        Assert.Equal(shell.Account.Vaults[0].Title, Items(shell).ListSubtitle);
+        Assert.Equal(shell.Account.Vaults[0].Title, shell.VaultHeading.Title);
     }
 
     /// <summary>What Return would copy goes with its vault: nothing is chosen in its place, and no key copies another item until the person chooses again or types.</summary>
@@ -817,6 +818,10 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         if (!before)
         {
             Assert.IsType<LockedVaultViewModel>(shell.Content);
+
+            // The form hides the search, which every other screen shows.
+            shell.Current = Destinations.Of(DestinationKind.AgentActivity);
+            Assert.True(shell.ShowsVaultActions);
             bar.IsFocused = true;
             bar.Text = "example";
             Assert.Contains(bar.Suggestions, row => row.Text == "example-two");
@@ -827,7 +832,7 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         List<(string, string)> open = [("example-two", personal), .. third ? [("example-third", "third")] : Array.Empty<(string, string)>()];
         Assert.Equal(open, Items(shell).Rows.Where(row => row.Title != "example").Select(row => (row.Title, row.VaultName)).OrderByDescending(row => row.Title, StringComparer.Ordinal));
         Assert.All(Items(shell).Rows, row => Assert.NotEmpty(row.VaultName));
-        Assert.Equal((Strings.AllVaults, "example", true), (Items(shell).ListSubtitle, bar.Query, shell.ShowsVaultActions));
+        Assert.Equal(("example", true), (bar.Query, shell.ShowsVaultActions));
         Assert.DoesNotContain("acme", Items(shell).Detail?.Title ?? string.Empty, StringComparison.Ordinal);
 
         bar.Clear();
@@ -836,6 +841,46 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         Unlock(_acme, "acme");
         Tick();
         Assert.Equal(["example-acme"], Found(shell));
+    }
+
+    /// <summary>A search left behind for another screen ends as the vault in view locks, so that vault's form shows, there or once Items is opened; what is typed and not yet run stays.</summary>
+    [Theory]
+    [InlineData(DestinationKind.Trash, false)]
+    [InlineData(DestinationKind.EnvSets, false)]
+    [InlineData(DestinationKind.AgentActivity, false)]
+    [InlineData(DestinationKind.AgentActivity, true)]
+    public void A_search_left_behind_ends_as_the_vault_in_view_locks(object screen, bool typing)
+    {
+        using var shell = AcmeInView(standsIn: false, third: true);
+        var bar = shell.SearchBar;
+        bar.Run("example");
+        shell.Current = Destinations.Of((DestinationKind)screen);
+        Assert.True(bar.IsSearching);
+
+        if (typing)
+        {
+            bar.IsFocused = true;
+            bar.Text = "exa";
+        }
+
+        Leave(shell, close: false);
+        Assert.Equal((false, typing ? "exa" : string.Empty), (bar.IsSearching, bar.Text));
+        shell.Current = Destinations.Of(DestinationKind.Entries);
+        Assert.Equal(_acme.Session, Assert.IsType<LockedVaultViewModel>(shell.Content).Vault.Session);
+    }
+
+    /// <summary>Results that outlasted the lock are still there after a visit to another screen, whatever other vault opens meanwhile.</summary>
+    [Fact]
+    public void Results_kept_through_the_lock_outlast_a_visit_elsewhere()
+    {
+        using var shell = AcmeInView(standsIn: false, third: false);
+        shell.SearchBar.Run("example");
+        Leave(shell, close: false);
+        shell.Current = Destinations.Of(DestinationKind.AgentActivity);
+        Unlock(_third, "third");
+        Tick();
+        shell.Current = Destinations.Of(DestinationKind.Entries);
+        Assert.Contains("example-third", Found(shell));
     }
 
     /// <summary>Asking for a locked vault, from the vault menu or for a request that waits on it, shows its form though a search was in force.</summary>
