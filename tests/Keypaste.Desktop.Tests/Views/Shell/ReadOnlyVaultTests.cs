@@ -555,6 +555,122 @@ public sealed class ReadOnlyVaultTests
         Assert.Contains(entries.Rows, row => row.Title == "typed");
     });
 
+    /// <summary>Delete on a field of a vault that can't be written opens no question, and takes neither the field nor its item.</summary>
+    [Fact]
+    public Task Delete_asks_nothing_while_the_vault_is_read_only() => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        var entries = Select(shell);
+        var items = entries.Rows.Count;
+
+        using (Marked(shell))
+        {
+            PressDeleteOnToken(shell);
+            Assert.False(entries.Detail!.IsRemovingField);
+            Assert.Equal(items, entries.Rows.Count);
+            Assert.Equal("kept", Token(shell));
+        }
+
+        Look(shell);
+        PressDeleteOnToken(shell);
+        Assert.True(entries.Detail!.IsRemovingField);
+    });
+
+    /// <summary>
+    /// A file marked read-only while a field's delete question is open, or while the deletion it confirmed waits to be saved, refuses the
+    /// deletion: the reason is said, the question stays with the keyboard on Cancel, the file is as it was, and Delete works once the mark is off.
+    /// </summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public Task A_field_is_not_deleted_once_the_file_is_marked(bool saving, bool noticed) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        var entries = Select(shell);
+        var detail = entries.Detail!;
+        PressDeleteOnToken(shell);
+        Assert.True(detail.IsRemovingField, "Delete did not ask");
+        var written = File.ReadAllBytes(shell.Session.VaultPath!);
+        ReadOnlyMark mark;
+
+        if (saving)
+        {
+            using (new HeldSave(shell))
+            {
+                // Not Tap, which waits for the save this keeps waiting.
+                shell.Named<Button>("ConfirmDeleteField").Focus(NavigationMethod.Tab);
+                shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(detail.IsDeletingField);
+                mark = Mark();
+                Assert.True(detail.IsRemovingField, "the mark closed the question while its field was being deleted");
+            }
+        }
+        else
+        {
+            mark = Mark();
+            Assert.True(detail.IsRemovingField, "the mark closed the question");
+            shell.Tap(shell.Named<Button>("ConfirmDeleteField"));
+        }
+
+        using (mark)
+        {
+            shell.Settle();
+            Assert.True(detail.IsRemovingField);
+            Assert.False(detail.IsDeletingField);
+            Assert.True(shell.Named<Button>("KeepField").IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+            Assert.Equal("Couldn't save: the vault file is read-only.", entries.Error);
+            Assert.Null(entries.Notice);
+            Assert.Equal("kept", Token(shell));
+            Assert.Equal(written, File.ReadAllBytes(shell.Session.VaultPath!));
+
+            shell.Tap(shell.Named<Button>("KeepField"));
+            shell.Settle();
+            Assert.False(detail.IsRemovingField);
+            PressDeleteOnToken(shell);
+            Assert.False(detail.IsRemovingField, "Delete asked again in a vault known to be read-only");
+        }
+
+        Look(shell);
+        PressDeleteOnToken(shell);
+        shell.Tap(shell.Named<Button>("ConfirmDeleteField"));
+        shell.Settle();
+        Assert.False(detail.IsRemovingField);
+        Assert.Null(Token(shell));
+
+        // Not Look, which waits for the save this may be kept waiting behind.
+        ReadOnlyMark Mark()
+        {
+            var put = ReadOnlyMark.Put(ReadOnlyMark.File, shell.Session.VaultPath!);
+
+            if (noticed)
+            {
+                shell.SessionClock.Advance(VaultFileWatch.Poll);
+                Eventually.Holds(
+                    () =>
+                    {
+                        Dispatcher.UIThread.RunJobs();
+                        return detail.IsReadOnlyVault;
+                    },
+                    TimeSpan.FromSeconds(30),
+                    "the watch had not noticed the mark after 30 seconds");
+            }
+
+            return put;
+        }
+    });
+
+    private static void PressDeleteOnToken(RenderedShell shell)
+    {
+        shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FieldRow>().Single(row => row.Label == "Token" && row.IsEffectivelyVisible).Focus(NavigationMethod.Tab);
+        shell.Window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        shell.Settle();
+    }
+
     private static Task BothWays(DestinationKind place, Func<RenderedShell, ((string Name, ICommand Command, object? With)[] Change, (string Name, ICommand Command, object? With)[] Read)> controls) => HeadlessSession.On(() =>
     {
         using var shell = Shell();
