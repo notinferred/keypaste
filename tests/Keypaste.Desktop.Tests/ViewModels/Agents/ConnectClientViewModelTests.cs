@@ -513,7 +513,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
         await model.ConfirmCommand.PressAsync();
 
         var registered = model.Registered!;
-        Assert.EndsWith("--client-label claude-code --allow-run --expose **", _runner.Changes[^1], StringComparison.Ordinal);
+        Assert.EndsWith("--client-label claude-code --allow-run --expose " + (OperatingSystem.IsWindows() ? "\"**\"" : "'**'"), _runner.Changes[^1], StringComparison.Ordinal);
         Assert.Equal([McpServerRegistration.WideExposure], registered.Expose);
         Assert.Equal(["--allow-run", "--expose", "**"], registered.CommandLine().TakeLast(3));
     }

@@ -13,7 +13,7 @@ public static class TypedCommand
     // zsh reads a word that starts with = as a program's path, so = is never left bare.
     private static readonly SearchValues<char> _plain = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_./:+");
 
-    private static readonly SearchValues<char> _plainOnWindows = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_./:+\\");
+    private static readonly SearchValues<char> _plainOnWindows = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_./:+\\~");
 
     // PowerShell also ends a quoted word at a typographic quotation mark; the Command Prompt fills in %names% inside quotation marks.
     private static readonly SearchValues<char> _differsOnWindows = SearchValues.Create("\"$`%\u201C\u201D\u201E");
@@ -45,7 +45,7 @@ public static class TypedCommand
         }
 
         // PowerShell drops a bare -- before it starts a script, which is what npm installs a tool's command as.
-        if (word.Length > 0 && word != "--" && !word.AsSpan().ContainsAnyExcept(_plainOnWindows))
+        if (word.Length > 0 && word[0] != '~' && word != "--" && !word.AsSpan().ContainsAnyExcept(_plainOnWindows))
         {
             return word;
         }

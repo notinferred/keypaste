@@ -23,8 +23,14 @@ public abstract record McpSetupStep
 public sealed record McpClientCommand(McpClientProgram Program, string Shown, IReadOnlyList<string> Arguments, bool MayFail) : McpSetupStep
 {
     /// <inheritdoc/>
-    /// <remarks>The command as a person would type it, each argument that needs it quoted.</remarks>
+    /// <remarks>The command as a person would type it, each argument that needs it quoted as <see cref="TypedCommand"/> does.</remarks>
     public override string Display => Quoted([Shown, .. Arguments]);
+
+    /// <summary>Gets whose terminals <see cref="Display"/> is quoted for.</summary>
+    public McpClientPlatform Platform { get; init; } = McpClientMachine.CurrentPlatform;
+
+    /// <summary>Gets whether <see cref="Display"/>, pasted into a terminal, runs exactly this command.</summary>
+    public bool CanBePasted => TypedCommand.TryWrite([Shown, .. Arguments], Platform, out _);
 
     /// <summary>Gets the whole argv the runner is given, the resolved program first.</summary>
     public IReadOnlyList<string> Started => [Program.FileName, .. Program.Prefix, .. Arguments];
@@ -32,7 +38,9 @@ public sealed record McpClientCommand(McpClientProgram Program, string Shown, IR
     /// <summary>Gets <see cref="Started"/> quoted as <see cref="Display"/> is.</summary>
     public string StartedDisplay => Quoted(Started);
 
-    private static string Quoted(IEnumerable<string> words) => string.Join(' ', words.Select(Quote));
+    // Words no terminal line can carry are quoted to be read, not pasted.
+    private string Quoted(IReadOnlyList<string> words) =>
+        TypedCommand.TryWrite(words, Platform, out var line) ? line : string.Join(' ', words.Select(Quote));
 
     private static string Quote(string value) =>
         value.Length > 0 && !value.Any(c => char.IsWhiteSpace(c) || c is '"' or '\'')
@@ -332,8 +340,8 @@ public static class McpClientSetup
 
         if (detection.Program is { } program)
         {
-            steps.Add(new McpClientCommand(program, client.Executable!, client.RemoveArguments(), MayFail: true));
-            steps.Add(new McpClientCommand(program, client.Executable!, client.AddArguments(registration), MayFail: false));
+            steps.Add(new McpClientCommand(program, client.Executable!, client.RemoveArguments(), MayFail: true) { Platform = detection.Platform });
+            steps.Add(new McpClientCommand(program, client.Executable!, client.AddArguments(registration), MayFail: false) { Platform = detection.Platform });
         }
         else
         {
@@ -376,7 +384,7 @@ public static class McpClientSetup
         }
 
         McpSetupStep step = detection.Program is { } program
-            ? new McpClientCommand(program, client.Executable!, client.RemoveArguments(), MayFail: false)
+            ? new McpClientCommand(program, client.Executable!, client.RemoveArguments(), MayFail: false) { Platform = detection.Platform }
             : Edit(client, detection.ConfigPath!, entry: null);
 
         return new McpSetupPlan(client, McpSetupAction.Remove, [.. steps, step]);

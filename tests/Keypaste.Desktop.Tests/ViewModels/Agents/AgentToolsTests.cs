@@ -38,7 +38,7 @@ public sealed class AgentToolsTests : IDisposable
         await plan.RunAsync(false);
 
         Assert.Equal(1, _changes);
-        Assert.Equal(Words(plan.Lines), Words(Assert.Single(_computer.Runner.Changes)));
+        Assert.Equal(plan.Lines, Assert.Single(_computer.Runner.Changes));
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class AgentToolsTests : IDisposable
         Assert.True(System.Text.Json.JsonElement.DeepEquals(
             shown.RootElement.GetProperty("mcpServers").GetProperty("keypaste"),
             written.RootElement.GetProperty("mcpServers").GetProperty("keypaste")));
-        Assert.Contains(file, plan.Prompt, StringComparison.Ordinal);
+        Assert.Contains($"ask me before you add them to {file}.", plan.Prompt, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -123,7 +123,7 @@ public sealed class AgentToolsTests : IDisposable
     public void A_command_no_Windows_terminal_reads_alike_can_only_be_run_by_keypaste()
     {
         var client = McpClientCatalog.Find(McpClient.ClaudeCodeId)!;
-        McpSetupPlan plan = new(client, McpSetupAction.Connect, [new McpClientCommand(new McpClientProgram("claude.exe", []), "claude", ["mcp", "add", "C:\\100% mine\\keypaste.exe"], MayFail: false)]);
+        McpSetupPlan plan = new(client, McpSetupAction.Connect, [new McpClientCommand(new McpClientProgram("claude.exe", []), "claude", ["mcp", "add", "C:\\100% mine\\keypaste.exe"], MayFail: false) { Platform = McpClientPlatform.Windows }]);
         var described = AgentTools.Describe(plan, McpClientMachine.From(_ => null, McpClientPlatform.Windows), null, _ => Task.FromResult(new ToolSetUp(null)));
         Assert.NotNull(described.CopyProblem);
         Assert.Null(described.Prompt);
@@ -138,7 +138,4 @@ public sealed class AgentToolsTests : IDisposable
     }
 
     private AgentTool Tool(string id) => _tools.Tools.Single(tool => tool.Id == id);
-
-    // The runner's record quotes for reading and the shown line for pasting, so only the words are compared.
-    private static string[] Words(string line) => line.Replace("'", string.Empty, StringComparison.Ordinal).Replace("\"", string.Empty, StringComparison.Ordinal).Split(' ');
 }

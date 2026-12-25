@@ -328,6 +328,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Commands you can paste:** The commands `keypaste setup` and Connect show for an AI tool are now quoted for your system's terminal. Before, `--expose **` pasted into a terminal could turn into file names or an error.
 - **The line a `.env` problem is on:** Importing a `.env` with a line keypaste can't read now names that line. With comments or blank lines just before it, it named the first of those.
 - **Scrolling past a menu keeps its choice:** The mouse wheel over a closed menu, such as one in Settings you just chose from, now scrolls the page. Before, it changed the choice.
 - **Try again makes one link:** While Share's Try again makes a link, Create and copy link waits, so a second link can't be made at the same time.

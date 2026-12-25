@@ -59,7 +59,7 @@ public sealed class AgentActivityViewTests
 
         Assert.True(window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ConnectSheet").IsEffectivelyVisible);
         // What it runs is on show, the tool's own command, with the whole plan as its box's description.
-        Assert.Contains("claude mcp add --scope user --transport stdio keypaste --", model.Connection!.Preview, StringComparison.Ordinal);
+        Assert.Contains("claude mcp add --scope user --transport stdio keypaste " + (OperatingSystem.IsWindows() ? "\"--\" " : "-- "), model.Connection!.Preview, StringComparison.Ordinal);
         var lines = window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(block => block.Name == "ConnectLines");
         Assert.True(lines.IsEffectivelyVisible);
         Assert.Equal(model.Connection.Preview, lines.Text);

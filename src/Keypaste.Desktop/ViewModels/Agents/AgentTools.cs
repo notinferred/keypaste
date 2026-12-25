@@ -54,7 +54,7 @@ internal sealed class AgentTools : IAgentTools, IDisposable
 
     /// <summary>Puts a plan into the words the connect sheet shows and copies.</summary>
     /// <param name="plan">The plan.</param>
-    /// <param name="machine">Whose terminals and home folder.</param>
+    /// <param name="machine">Whose home folder.</param>
     /// <param name="question">Where the tool's own question can be stopped, or null.</param>
     /// <param name="run">Runs the same plan.</param>
     internal static ToolPlan Describe(McpSetupPlan plan, McpClientMachine machine, McpOwnQuestion? question, Func<bool, Task<ToolSetUp>> run)
@@ -62,9 +62,10 @@ internal sealed class AgentTools : IAgentTools, IDisposable
         var client = plan.Client;
         var edit = plan.Steps.OfType<McpConfigEdit>().FirstOrDefault();
         var link = plan.Steps.OfType<McpBridgeLink>().FirstOrDefault();
-        var (lines, canType) = edit is null ? Commands(plan, machine.Platform) : (LinesOf(edit), true);
+        var commands = plan.Steps.OfType<McpClientCommand>().ToList();
+        var lines = edit is null ? string.Join('\n', commands.Select(command => command.Display)) : LinesOf(edit);
         var copyProblem = link is not null ? UseText.OnlyKeypasteCanMake(HomeFolder.Shorten(link.Link.LinkPath, machine.Home))
-            : canType ? null
+            : commands.All(command => command.CanBePasted) ? null
             : Strings.TerminalsReadThisCommandDifferently;
 
         return new ToolPlan(lines, edit is null ? null : HomeFolder.Shorten(edit.Path, machine.Home), run)
@@ -75,21 +76,6 @@ internal sealed class AgentTools : IAgentTools, IDisposable
             Next = client.LoadStep,
             OwnQuestion = question is { IsStopped: false } ? new ToolQuestion(McpOwnQuestion.Offer([client.DisplayName]), question.Edit(stops: true).Display) : null,
         };
-    }
-
-    private static (string Lines, bool CanType) Commands(McpSetupPlan plan, McpClientPlatform platform)
-    {
-        List<string> lines = [];
-        var canType = true;
-
-        foreach (var command in plan.Steps.OfType<McpClientCommand>())
-        {
-            var typed = TypedCommand.TryWrite([command.Shown, .. command.Arguments], platform, out var line);
-            canType &= typed;
-            lines.Add(typed ? line! : command.Display);
-        }
-
-        return (string.Join('\n', lines), canType);
     }
 
     private static string LinesOf(McpConfigEdit edit) =>

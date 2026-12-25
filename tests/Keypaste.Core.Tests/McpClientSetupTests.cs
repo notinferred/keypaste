@@ -83,7 +83,7 @@ public sealed class McpClientSetupTests : IDisposable
         Assert.Equal(McpSetupStatus.Done, McpClientSetup.Apply(plan, runner).Status);
 
         Assert.All(runner.Calls, call => Assert.Equal(claude, call.FileName));
-        Assert.Equal(plan.Display, string.Join('\n', runner.Calls.Select(call => "claude " + string.Join(' ', call.Arguments.Select(Quoted)))));
+        Assert.Equal(plan.Display, string.Join('\n', runner.Calls.Select(call => TypedCommand.TryWrite(["claude", .. call.Arguments], detection.Platform, out var line) ? line : "not pasteable")));
         Assert.Equal(plan.Steps.OfType<McpClientCommand>().Select(command => command.Started), runner.Calls.Select(call => (IReadOnlyList<string>)[call.FileName, .. call.Arguments]));
     }
 
@@ -507,16 +507,14 @@ public sealed class McpClientSetupTests : IDisposable
     [Fact]
     public void A_displayed_argument_with_a_space_is_quoted()
     {
-        var command = new McpClientCommand(new McpClientProgram("/usr/bin/node", ["/opt/claude/cli.js"]), "claude", ["mcp", "add", "C:\\Program Files\\keypaste\\keypaste.exe"], MayFail: false);
+        var command = new McpClientCommand(new McpClientProgram("/usr/bin/node", ["/opt/claude/cli.js"]), "claude", ["mcp", "add", "C:\\Program Files\\keypaste\\keypaste.exe"], MayFail: false) { Platform = McpClientPlatform.Windows };
 
+        Assert.True(command.CanBePasted);
         Assert.Equal("claude mcp add \"C:\\Program Files\\keypaste\\keypaste.exe\"", command.Display);
         Assert.Equal(["/usr/bin/node", "/opt/claude/cli.js", "mcp", "add", "C:\\Program Files\\keypaste\\keypaste.exe"], command.Started);
     }
 
     private static McpServerPins Pins(string? vault) => new(vault is null ? [] : [vault], AuditLogPath: null, ApproverName: null);
-
-    private static string Quoted(string value) =>
-        value.Length > 0 && !value.Any(c => char.IsWhiteSpace(c) || c is '"' or '\'') ? value : "\"" + value.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
 
     private static string Exe(string name) => OperatingSystem.IsWindows() ? name + ".exe" : name;
 
