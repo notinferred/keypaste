@@ -332,7 +332,6 @@ internal sealed class AppCommands : IShellMenus
         var duplicateRow = Routed(Strings.Duplicate, ItemsInView, items => items.DuplicateCommand) with { Icon = "copy", Keys = [DuplicateKeys(Mac)] };
         // The menu bar's takes the chord, so it is off while a field or an edit holds the keyboard; the right-click row shows the chord and always runs.
         var duplicate = duplicateRow with { CanRun = () => !InField() && Pane() is not { IsEditing: true } && OneItemInView() is not null && duplicateRow.CanRun() };
-        var favorite = Routed(Strings.AddToFavorites, PaneOutOfEdit, detail => detail.ToggleFavoriteCommand) with { Says = () => Pane()?.FavoriteLabel ?? Strings.AddToFavorites };
         var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => Pane()?.Name);
         var restore = Routed(Strings.Restore, Trash, trash => trash.RestoreCommand) with { Icon = "restore" };
         var purge = Routed(Strings.DeleteForever, Trash, trash => trash.PurgeCommand) with { Icon = "trash", IsDestructive = true };
