@@ -1015,7 +1015,7 @@
   <!-- Requests waiting for the person: the number on Agents' row, and the list over the agents, a two-line row each. -->
   <x:Double x:Key="KpWaitingBadgeSize">18</x:Double>
   <Thickness x:Key="KpWaitingBadgePadding">5,0</Thickness>
-  <Thickness x:Key="KpWaitingBadgeRailPadding">3,0</Thickness>
+  <Thickness x:Key="KpWaitingBadgeRailPadding">4,0</Thickness>
   <CornerRadius x:Key="KpWaitingBadgeRadius">9</CornerRadius>
   <Thickness x:Key="KpWaitingListMargin">0,0,0,8</Thickness>
   <Thickness x:Key="KpWaitingListHeadMargin">18,14,18,6</Thickness>
