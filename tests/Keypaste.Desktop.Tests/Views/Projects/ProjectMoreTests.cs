@@ -4,6 +4,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
@@ -44,6 +45,57 @@ public sealed class ProjectMoreTests
         shell.Settle();
         Assert.Equal(UseText.DeleteEnvironment(project.DisplayName), project.Removal?.Question);
         Assert.True(shell.Named<Button>("CancelRemoval").IsFocused, "Delete's question didn't take the keyboard");
+    });
+
+    /// <summary>Copy as .env lists the project's environments and copies as an environment's own ⋯ does: dev at once, and prod only once its question is answered.</summary>
+    [Fact]
+    public Task It_copies_the_environment_chosen_and_asks_first_for_a_protected_one() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(1280, out var project);
+        var more = shell.Named<Button>("ProjectMore");
+
+        var (menu, _) = Menus.Open(more);
+        var copy = Menus.Item(menu, "CopyEnvironment");
+        var environments = copy.Items.OfType<MenuItem>().ToList();
+        Assert.Equal(project.Table.Environments, environments.Select(item => item.Header));
+
+        Menus.Choose(menu, environments.Single(item => Equals(item.Header, "dev")));
+        shell.Settle();
+        Assert.Contains("STRIPE_KEY=", shell.Clipboard.Content, StringComparison.Ordinal);
+        var copied = shell.Clipboard.Content;
+
+        (menu, _) = Menus.Open(more);
+        Menus.Choose(menu, Menus.Item(menu, "CopyEnvironment").Items.OfType<MenuItem>().Single(item => Equals(item.Header, "prod")));
+        shell.Settle();
+        Assert.True(shell.Named<WindowSheet>("CopySheet").IsOpen, "Copy as .env on prod asked nothing");
+        Assert.Equal(copied, shell.Clipboard.Content);
+    });
+
+    /// <summary>A copied environment holds its values in the open, so it is marked a secret and leaves the clipboard when any copied secret does. It is what the vault holds: an unsaved change isn't in it.</summary>
+    [Fact]
+    public Task What_it_copies_is_the_saved_values_marked_a_secret_and_cleared_in_time() => HeadlessSession.On(async () =>
+    {
+        using var shell = Open(1280, out var project);
+        var key = project.Table.Rows.First(row => row["dev"].HasValue).Name;
+        var saved = project.Table.Rows.Single(row => row.Name == key)["dev"].Read();
+        project.Table.Type(key, "dev", "made-up-unsaved");
+        Assert.True(project.Table.HasChanges);
+
+        var (menu, _) = Menus.Open(shell.Named<Button>("ProjectMore"));
+        Menus.Choose(menu, Menus.Item(menu, "CopyEnvironment").Items.OfType<MenuItem>().Single(item => Equals(item.Header, "dev")));
+        shell.Settle();
+
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.Contains(saved!, shell.Clipboard.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("made-up-unsaved", shell.Clipboard.Content, StringComparison.Ordinal);
+
+        var stays = shell.Shell.Preferences.ClearsCopiedAfter();
+        shell.Clock.Advance(stays - TimeSpan.FromSeconds(1));
+        await shell.Shell.Clipboard.SettledAsync();
+        Assert.NotNull(shell.Clipboard.Content);
+        shell.Clock.Advance(TimeSpan.FromSeconds(2));
+        await shell.Shell.Clipboard.SettledAsync();
+        Assert.Null(shell.Clipboard.Content);
     });
 
     private static RenderedShell Open(int width, out EnvProjectViewModel project)
