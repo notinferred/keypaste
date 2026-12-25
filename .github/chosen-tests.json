@@ -1,0 +1,19 @@
+{
+ "candidate": "32b9607e73d92887bb7ec5c428271cb1f48e1053",
+ "old": "32b9607e73d92887bb7ec5c428271cb1f48e1053",
+ "old_tests": [],
+ "groups": [
+  {
+   "name": "sheets",
+   "code": "candidate",
+   "project": "tests/Keypaste.Desktop.Tests",
+   "classes": [
+    "Keypaste.Desktop.Tests.ViewModels.Agents.AgentsViewModelTests",
+    "Keypaste.Desktop.Tests.ViewModels.Agents.AgentToolsTests",
+    "Keypaste.Desktop.Tests.Views.Agents.AgentsViewTests",
+    "Keypaste.Desktop.Tests.Session.VaultAgentsTests"
+   ],
+   "trait": null
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Linking;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Agents;
@@ -17,6 +18,15 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     internal const string Claude = McpClient.ClaudeCodeId;
 
     internal static readonly McpClientMachine Computer = McpClientMachine.From(name => name == "HOME" ? "/Users/sam" : null, McpClientPlatform.MacOS);
+
+    /// <summary>The link the Linux download starts keypaste through, not made yet.</summary>
+    internal static readonly McpBridgeLink LinkToMake = new(FakeCliLink.At(CliLinkState.Absent, location: "/home/sam/.local/bin/keypaste"), "/home/sam/keypaste.AppImage", McpLinkChange.Create, Was: null);
+
+    /// <summary>The question Claude Code asks by itself, which nothing stops.</summary>
+    internal static readonly ToolQuestion OwnQuestion = new(
+        "~/.claude/settings.json",
+        new McpOwnQuestion(McpOwnQuestionFormat.AllowedTools, "/Users/sam/.claude/settings.json", IsStopped: false).Lines,
+        () => Task.FromResult<string?>(null));
 
     internal static readonly DateTimeOffset Now = new(2026, 12, 24, 14, 20, 0, TimeSpan.Zero);
 
@@ -53,14 +63,13 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     /// <summary>What the tools were asked, in order.</summary>
     internal List<string> Asked { get; } = [];
 
-    /// <summary>What decided at the moment a tool got keypaste.</summary>
-    internal LinkedAccess? AtConnect { get; private set; }
-
     public LinkedAccess Current => Access.Current;
 
     public IReadOnlyList<AskedPlace> Places => Access.Places;
 
     public IReadOnlyList<ConnectedAgent> Agents => _agents;
+
+    public IReadOnlyList<string> NotConnectedHere { get; set; } = [];
 
     public VaultHoldings Holds { get; private set; }
 
@@ -98,8 +107,22 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     /// <summary>The agents connected in the vault, in order.</summary>
     internal List<string> Connected { get; } = [];
 
-    /// <summary>Made by the real engine for a made-up Mac with every tool on it, and running it only notes that it ran.</summary>
-    public Task<(ToolPlan? Plan, string? Problem)> PlanAsync(AgentTool tool)
+    /// <summary>The question a tool asks by itself, or null for one stopped.</summary>
+    internal ToolQuestion? Question { get; set; }
+
+    /// <summary>The link the tools are to start keypaste through and that isn't made yet, or null for none.</summary>
+    internal McpBridgeLink? Link { get; init; }
+
+    public Task<(ToolPlan? Plan, string? Problem)> PlanAsync(AgentTool tool) => PlanAsync(tool, repairs: false);
+
+    public Task<(ToolPlan? Plan, string? Problem)> PlanRepairAsync(AgentTool tool) => PlanAsync(tool, repairs: true);
+
+    public (ToolPlan? Plan, string? Problem) PlanByHand(string name) => (AgentTools.ByHand(Registration(name), Link), null);
+
+    public Task<ToolQuestion?> QuestionAsync(AgentTool tool) => Task.FromResult(Question);
+
+    // Made by the real engine for a made-up Mac with every tool on it, and running it only notes that it ran.
+    private Task<(ToolPlan? Plan, string? Problem)> PlanAsync(AgentTool tool, bool repairs)
     {
         if (PlanProblem is { } problem)
         {
@@ -107,39 +130,63 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         }
 
         var client = McpClientCatalog.Find(tool.Id)!;
-        var question = client.OwnQuestion is { } format ? new McpOwnQuestion(format, client.OwnQuestionFile!(Computer)!, IsStopped: false) : null;
-        McpClientDetection found = new(
-            McpClientPlatform.MacOS,
-            Found: true,
-            client.Executable is { } command ? new McpClientProgram($"/usr/local/bin/{command}", []) : null,
-            client.Executable is null ? client.Configuration!.PathOn(Computer) : null,
-            Problem: null)
-        {
-            OwnQuestion = question,
-        };
-        Assert.True(McpServerRegistration.TryCreate(new McpServerCommand("/usr/local/bin/keypaste", [McpServerLocator.BridgeArgument]), McpServerPins.EveryVault, client.Id, [], out var registration, out var error), error);
-        Assert.True(McpClientSetup.TryConnect(client, found, registration, link: null, out var plan, out error), error);
-        return Task.FromResult<(ToolPlan?, string?)>((AgentTools.Describe(plan.WithoutClearing(), Computer, question, Run), null));
+        Assert.True(McpClientSetup.TryConnect(client, Found(client), Registration(client.Id), Link, out var plan, out var error), error);
+        return Task.FromResult<(ToolPlan?, string?)>((AgentTools.Describe(repairs ? plan : plan.WithoutClearing(), Computer, Run), null));
 
-        Task<ToolSetUp> Run(bool stopsOwnQuestion)
+        Task<string?> Run()
         {
-            Asked.Add(stopsOwnQuestion ? $"connect {tool.Name} and stop its question" : $"connect {tool.Name}");
-            AtConnect = Current;
+            Asked.Add($"{(repairs ? "repair" : "connect")} {tool.Name}");
 
             if (ConnectProblem is null)
             {
                 Set(new ConnectedAgent(tool.Id, tool.Id, AgentPresence.NotLoaded));
             }
 
-            return Task.FromResult(new ToolSetUp(ConnectProblem));
+            return Task.FromResult(ConnectProblem);
         }
     }
 
-    public string LinesFor(string name) => $"keypaste-mcp --as \"{name}\"";
+    private McpServerRegistration Registration(string name)
+    {
+        McpServerCommand server = new(Link?.Link.LinkPath ?? "/usr/local/bin/keypaste", [McpServerLocator.BridgeArgument]);
+        Assert.True(McpServerRegistration.TryCreate(server, McpServerPins.EveryVault, name, [], out var registration, out var error), error);
+        return registration;
+    }
 
-    public void Repair(ConnectedAgent agent) => Asked.Add($"repair {agent.Name}");
+    /// <summary>Whether the tools' own question is stopped, which a removal starts again.</summary>
+    internal bool IsQuestionStopped { get; init; }
 
-    public void Disconnect(ConnectedAgent agent) => Asked.Add($"disconnect {agent.Name}");
+    public Task<(ToolRemoval? Removal, string? Problem)> PlanRemovalAsync(AgentTool tool)
+    {
+        var client = McpClientCatalog.Find(tool.Id)!;
+        var found = Found(client) with { OwnQuestion = IsQuestionStopped ? new McpOwnQuestion(client.OwnQuestion!.Value, client.OwnQuestionFile!(Computer)!, IsStopped: true) : null };
+        List<string> line = [.. Registration(client.Id).CommandLine()];
+        McpEntryReading reading = new(McpEntryPresence.Present, client.Configuration!.PathOn(Computer), Reason: null) { Launch = new McpEntryLaunch(line[0], line[1..]) };
+        return Task.FromResult<(ToolRemoval?, string?)>((AgentTools.Describe(McpClientSetup.Remove(client, found, reading), found, reading, Computer, Run), null));
+
+        Task<string?> Run()
+        {
+            Asked.Add($"disconnect {tool.Name}");
+            return Task.FromResult(ConnectProblem);
+        }
+    }
+
+    public ValueTask<string?> DisconnectAsync(string agent)
+    {
+        Disconnected.Add(agent);
+        Drop(agent);
+        return new((string?)null);
+    }
+
+    /// <summary>The agents disconnected, in order.</summary>
+    internal List<string> Disconnected { get; } = [];
+
+    private static McpClientDetection Found(McpClient client) => new(
+        McpClientPlatform.MacOS,
+        Found: true,
+        client.Executable is { } command ? new McpClientProgram($"/usr/local/bin/{command}", []) : null,
+        client.Executable is null ? client.Configuration!.PathOn(Computer) : null,
+        Problem: null);
 
     /// <summary>One agent, in a session, as most of the drawings show it.</summary>
     internal AgentsSample WithClaude(AgentPresence presence = AgentPresence.InSession)

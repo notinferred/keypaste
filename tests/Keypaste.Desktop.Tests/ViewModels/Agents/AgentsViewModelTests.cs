@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Linking;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -276,7 +277,7 @@ public sealed class AgentsViewModelTests
     }
 
     [Fact]
-    public void Connecting_is_one_page_and_what_it_can_see_is_kept_before_the_tool_gets_keypaste()
+    public void Connecting_is_one_page_that_changes_nothing_about_what_the_tool_can_see()
     {
         using AgentsSample on = new();
         using var screen = Screen(on);
@@ -287,15 +288,16 @@ public sealed class AgentsViewModelTests
         Assert.True(sheet.Tiles[0].IsTaken);
         sheet.ContinueCommand.Execute(null);
         Assert.Equal("Connect Claude Code", sheet.Title);
-        Assert.False(sheet.StartsAsAll);
-        sheet.Picker.Tiles[0].IsTaken = true;
+        Assert.NotNull(sheet.Mark);
+        Assert.Empty(on.Connected);
+        var before = on.Current.Sentences;
         sheet.ConnectCommand.Execute(null);
         Assert.Equal(["connect Claude Code"], on.Asked);
-        Assert.Equal(SeenKind.All, SeenChoice.Of(on.AtConnect!, Who.Agent(AgentsSample.Claude)).Kind);
-        Assert.Equal(("Start Claude Code again to load it.", true, "Waiting for Claude Code…"), (sheet.LoadWords, sheet.Waits, sheet.WaitWords));
+        Assert.Equal([AgentsSample.Claude], on.Connected);
+        Assert.Same(before, on.Current.Sentences);
+        Assert.Equal("All projects", SeenChoice.Of(on.Current, Who.Agent(AgentsSample.Claude)).Words());
         Assert.Equal(AccessRule.Ask, Decide(on, "dev"));
-        on.WithClaude();
-        Assert.Equal("Claude Code has loaded it", sheet.WaitWords);
+        Assert.Null(screen.Sheet);
     }
 
     [Fact]
@@ -306,12 +308,14 @@ public sealed class AgentsViewModelTests
         var sheet = Opened(screen, "Claude Code");
         Assert.Empty(on.Asked);
         Assert.Equal(
-            ("claude mcp add --scope user --transport stdio keypaste -- /usr/local/bin/keypaste mcp --all-vaults --client-label claude-code --allow-run --expose '**'", "Run it for me", "Then start a new Claude Code session."),
+            ("claude mcp add --scope user --transport stdio keypaste -- /usr/local/bin/keypaste mcp --all-vaults --client-label claude-code", "Run it for me", "Then start a new Claude Code session."),
             (sheet.Plan!.Lines, sheet.ConnectWords, sheet.NextWords));
+        Assert.Equal(
+            "claude mcp add --scope user \\\n  --transport stdio keypaste \\\n  -- /usr/local/bin/keypaste mcp \\\n  --all-vaults \\\n  --client-label claude-code",
+            sheet.Plan.Shown);
         Assert.True(sheet.OffersCopy && sheet.OffersPrompt);
-        sheet.StopsOwnQuestion = true;
         sheet.ConnectCommand.Execute(null);
-        Assert.Equal(["connect Claude Code and stop its question"], on.Asked);
+        Assert.Equal(["connect Claude Code"], on.Asked);
     }
 
     [Fact]
@@ -323,8 +327,7 @@ public sealed class AgentsViewModelTests
         Assert.Equal("Add it for me", sheet.ConnectWords);
         Assert.Contains("claude_desktop_config.json", sheet.PlanWords, StringComparison.Ordinal);
         Assert.Contains("\"mcpServers\"", sheet.Plan!.Lines, StringComparison.Ordinal);
-        Assert.Equal((true, false, "Claude Desktop can't set itself up, so there is no prompt to copy."), (sheet.OffersCopy, sheet.OffersPrompt, sheet.CantCopy));
-        Assert.Null(sheet.Plan.OwnQuestion);
+        Assert.Equal((true, false), (sheet.OffersCopy, sheet.OffersPrompt));
     }
 
     [Fact]
@@ -339,22 +342,35 @@ public sealed class AgentsViewModelTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task What_is_copied_runs_nothing_keeps_what_it_can_see_and_waits_for_the_tool(bool prompt)
+    public async Task What_is_copied_runs_nothing_changes_nothing_and_closes_the_sheet(bool prompt)
     {
         using AgentsSample on = new();
         FakeClipboard clipboard = new();
         using ClipboardCountdown countdown = new(clipboard, on.Clock);
         using AgentsViewModel screen = new(on, on, countdown, on.Clock, () => { });
         var sheet = Opened(screen, "Claude Code");
-        sheet.Picker.Tiles[0].IsTaken = true;
+        var before = on.Current.Sentences;
         var command = sheet.Plan!.Lines;
         await (prompt ? sheet.CopyPromptCommand : sheet.CopyLinesCommand).ExecuteAsync(null);
         Assert.Equal(prompt ? $"Set up keypaste, my password vault, as an MCP server for you. Show me this command, then run it:\n\n{command}\n\nThen tell me to start a new Claude Code session." : command, clipboard.Content);
         Assert.Empty(on.Asked);
-        Assert.Equal(SeenKind.All, SeenChoice.Of(on.Current, Who.Agent(AgentsSample.Claude)).Kind);
-        Assert.Equal((true, true, "Connect Claude Code"), (sheet.Loads, sheet.Waits, sheet.Title));
-        on.WithClaude();
-        Assert.False(sheet.Waits);
+        Assert.Equal([AgentsSample.Claude], on.Connected);
+        Assert.Same(before, on.Current.Sentences);
+        Assert.Null(screen.Sheet);
+    }
+
+    [Fact]
+    public async Task A_copy_the_vault_cant_connect_copies_nothing_and_says_why()
+    {
+        using AgentsSample on = new() { SaveProblem = "The vault is locked." };
+        FakeClipboard clipboard = new();
+        using ClipboardCountdown countdown = new(clipboard, on.Clock);
+        using AgentsViewModel screen = new(on, on, countdown, on.Clock, () => { });
+        var sheet = Opened(screen, "Claude Code");
+        await sheet.CopyLinesCommand.ExecuteAsync(null);
+        Assert.Null(clipboard.Content);
+        Assert.Equal((true, "The vault is locked."), (sheet.ShowsPlan, sheet.Problem));
+        Assert.Same(sheet, screen.Sheet);
     }
 
     [Fact]
@@ -366,16 +382,16 @@ public sealed class AgentsViewModelTests
         screen.Connect!.ContinueCommand.Execute(null);
         on.ConnectProblem = "Claude Code's settings can't be written.";
         screen.Connect.ConnectCommand.Execute(null);
-        Assert.True(screen.Connect.ChoosesSight);
+        Assert.True(screen.Connect.ShowsChanges);
         Assert.Equal(on.ConnectProblem, screen.Connect.Problem);
+        Assert.Empty(on.Connected);
         on.ConnectProblem = null;
         screen.Connect.ConnectCommand.Execute(null);
-        Assert.True(screen.Connect.Loads);
-        Assert.False(screen.Connect.HasProblem);
+        Assert.Null(screen.Sheet);
     }
 
     [Fact]
-    public void A_second_tool_starts_as_all_agents_and_what_it_can_see_is_its_own()
+    public void A_second_tool_starts_as_all_agents()
     {
         using AgentsSample on = new("shopfront");
         on.WithClaude();
@@ -385,12 +401,8 @@ public sealed class AgentsViewModelTests
         Assert.False(sheet.Tiles[0].CanTake);
         Assert.True(sheet.Tiles[1].IsTaken);
         sheet.ContinueCommand.Execute(null);
-        Assert.True(sheet.StartsAsAll);
-        sheet.Picker.ProjectRows[0].Toggle();
-        sheet.Picker.ProjectRows[2].Toggle();
         sheet.ConnectCommand.Execute(null);
-        Assert.Equal("1 project", SeenChoice.Of(on.Current, Who.Agent("codex")).Words());
-        Assert.Equal("All projects", SeenChoice.Of(on.Current, Who.Agent(AgentsSample.Claude)).Words());
+        Assert.All(new[] { "codex", AgentsSample.Claude }, name => Assert.Equal("All projects", SeenChoice.Of(on.Current, Who.Agent(name)).Words()));
         Assert.Equal(["Not loaded"], screen.Agents.Where(row => row.Name == "Codex").Select(row => row.State));
     }
 
@@ -398,24 +410,191 @@ public sealed class AgentsViewModelTests
     [InlineData("", false, false)]
     [InlineData("My \"tool\"", true, false)]
     [InlineData("My tool", false, true)]
-    public void A_tool_keypaste_doesnt_know_needs_a_name_it_can_have(string name, bool saysWhy, bool connects)
+    public async Task A_tool_keypaste_doesnt_know_needs_a_name_it_can_have(string name, bool saysWhy, bool connects)
     {
         using AgentsSample on = new();
-        using var screen = Screen(on);
+        FakeClipboard clipboard = new();
+        using ClipboardCountdown countdown = new(clipboard, on.Clock);
+        using AgentsViewModel screen = new(on, on, countdown, on.Clock, () => { });
         screen.StartConnectCommand.Execute(null);
         var sheet = screen.Connect!;
         sheet.Tiles[^1].IsTaken = true;
         sheet.ContinueCommand.Execute(null);
         Assert.True(sheet.NamesIt);
         sheet.Name = name;
-        Assert.Equal((saysWhy, connects), (sheet.HasNameProblem, sheet.ConnectCommand.CanExecute(null)));
+        Assert.Equal((saysWhy, connects, connects, false), (sheet.HasNameProblem, sheet.OffersCopy, sheet.OffersPrompt, sheet.Runs));
 
         if (connects)
         {
-            sheet.ConnectCommand.Execute(null);
-            Assert.Equal("keypaste-mcp --as \"My tool\"", sheet.Lines);
+            Assert.Equal(("Add these lines to the tool’s settings.", "Then restart the tool."), (sheet.PlanWords, sheet.NextWords));
+            Assert.Contains("\"command\": \"/usr/local/bin/keypaste\",\n    \"args\": [\"mcp\", \"--all-vaults\",\n             \"--client-label\", \"My tool\"", sheet.Plan!.Shown, StringComparison.Ordinal);
+            Assert.Empty(on.Connected);
+            await sheet.CopyLinesCommand.ExecuteAsync(null);
+            Assert.Equal(sheet.Plan.Lines, clipboard.Content);
+            Assert.Equal(["My tool"], on.Connected);
             Assert.Empty(on.Asked);
+            Assert.Null(screen.Sheet);
         }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task The_link_lines_start_is_made_before_they_are_copied(bool prompt, bool fails)
+    {
+        var link = FakeCliLink.At(CliLinkState.Absent, answer: fails ? new CliLinkResult(CliLinkOutcome.Failed, Reason: "the folder can't be written") : null, location: "/home/sam/.local/bin/keypaste");
+        using AgentsSample on = new() { Link = AgentsSample.LinkToMake with { Link = link } };
+        FakeClipboard clipboard = new();
+        using ClipboardCountdown countdown = new(clipboard, on.Clock);
+        using AgentsViewModel screen = new(on, on, countdown, on.Clock, () => { });
+        screen.StartConnectCommand.Execute(null);
+        var sheet = screen.Connect!;
+        sheet.Tiles[^1].IsTaken = true;
+        sheet.ContinueCommand.Execute(null);
+        sheet.Name = "My tool";
+        Assert.EndsWith("keypaste first makes the link it uses, /home/sam/.local/bin/keypaste.", sheet.PlanWords, StringComparison.Ordinal);
+        Assert.Equal(0, link.Links);
+
+        await (prompt ? sheet.CopyPromptCommand : sheet.CopyLinesCommand).ExecuteAsync(null);
+
+        Assert.Equal(1, link.Links);
+
+        if (fails)
+        {
+            Assert.Null(clipboard.Content);
+            Assert.Empty(on.Connected);
+            Assert.Equal("keypaste could not create /home/sam/.local/bin/keypaste: the folder can't be written. Nothing else was changed. Correct that, then try again.", sheet.Problem);
+            Assert.Same(sheet, screen.Sheet);
+        }
+        else
+        {
+            Assert.Equal(prompt ? sheet.Plan!.Prompt : sheet.Plan!.Lines, clipboard.Content);
+            Assert.Equal(["My tool"], on.Connected);
+            Assert.Null(screen.Sheet);
+        }
+    }
+
+    [Fact]
+    public void A_tool_set_up_already_is_connected_in_this_vault_by_one_press_that_changes_nothing_else()
+    {
+        using AgentsSample on = new() { NotConnectedHere = [AgentsSample.Claude] };
+        using var screen = Screen(on);
+        screen.StartConnectCommand.Execute(null);
+        var sheet = screen.Connect!;
+        Assert.Equal((true, false), (sheet.ConnectsHere, sheet.SetsUpNext));
+        Assert.Equal("Claude Code is set up on this computer.\nThis vault shows it nothing until you connect it.", sheet.HereWords);
+        sheet.Tiles[1].IsTaken = true;
+        Assert.Equal((false, true, string.Empty), (sheet.ConnectsHere, sheet.SetsUpNext, sheet.HereWords));
+        sheet.Tiles[0].IsTaken = true;
+        Assert.Empty(on.Connected);
+        var before = on.Current.Sentences;
+        sheet.ConnectHereCommand.Execute(null);
+        Assert.Equal([AgentsSample.Claude], on.Connected);
+        Assert.Empty(on.Asked);
+        Assert.Same(before, on.Current.Sentences);
+        Assert.Null(screen.Sheet);
+    }
+
+    [Fact]
+    public void A_repair_shows_both_commands_and_touches_nothing_the_vault_keeps()
+    {
+        using var on = new AgentsSample().WithClaude();
+        using var screen = Screen(on);
+        screen.Page!.RepairCommand.Execute(null);
+        var sheet = screen.Connect!;
+        Assert.Equal(("Repair Claude Code", "This removes keypaste from Claude Code and adds it again. Run it yourself, or let keypaste run it.", "Run it for me"), (sheet.Title, sheet.PlanWords, sheet.ConnectWords));
+        Assert.StartsWith("claude mcp remove --scope user keypaste\nclaude mcp add --scope user \\\n", sheet.Plan!.Shown, StringComparison.Ordinal);
+        Assert.Equal((true, false), (sheet.OffersCopy, sheet.OffersPrompt));
+        Assert.Empty(on.Asked);
+        sheet.ConnectCommand.Execute(null);
+        Assert.Equal(["repair Claude Code"], on.Asked);
+        Assert.Empty(on.Connected);
+        Assert.Null(screen.Sheet);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Disconnecting_shows_what_goes_and_ends_it_in_the_vault_before_the_tool(bool isStopped)
+    {
+        using var on = new AgentsSample { IsQuestionStopped = isStopped }.WithClaude();
+        FakeClipboard clipboard = new();
+        using ClipboardCountdown countdown = new(clipboard, on.Clock);
+        using AgentsViewModel screen = new(on, on, countdown, on.Clock, () => { });
+        screen.Page!.DisconnectCommand.Execute(null);
+        var sheet = screen.Disconnecting!;
+        Assert.Equal(("Disconnect Claude Code?", "claude mcp remove --scope user keypaste"), (sheet.Title, sheet.Command));
+        IReadOnlyList<RemovedLines> gone = isStopped ? [new RemovedLines("~/.claude/settings.json", "- \"mcp__keypaste__find\"\n- \"mcp__keypaste__ask\"")] : [];
+        Assert.Equal(gone, sheet.Files);
+        await sheet.CopyCommand.ExecuteAsync(null);
+        Assert.Equal(sheet.Command, clipboard.Content);
+        Assert.Empty(on.Disconnected);
+        on.ConnectProblem = "Claude Code refused.";
+        sheet.RemoveCommand.Execute(null);
+        Assert.Equal([AgentsSample.Claude], on.Disconnected);
+        Assert.Equal((on.ConnectProblem, true), (sheet.Problem, sheet.RemoveCommand.CanExecute(null)));
+        on.ConnectProblem = null;
+        sheet.RemoveCommand.Execute(null);
+        Assert.Equal(["disconnect Claude Code", "disconnect Claude Code"], on.Asked);
+        Assert.Null(screen.Sheet);
+    }
+
+    [Fact]
+    public void A_link_keypaste_makes_first_is_named_and_leaves_only_keypaste_to_run_the_command()
+    {
+        using AgentsSample on = new() { Link = AgentsSample.LinkToMake };
+        using var screen = Screen(on);
+        var sheet = Opened(screen, "Claude Code");
+        Assert.Equal("This command adds keypaste to Claude Code.\nkeypaste first makes the link it uses, /home/sam/.local/bin/keypaste.", sheet.PlanWords);
+        Assert.Contains("-- /home/sam/.local/bin/keypaste mcp", sheet.Plan!.Shown, StringComparison.Ordinal);
+        Assert.Equal((false, false, true, string.Empty), (sheet.OffersCopy, sheet.OffersPrompt, sheet.Runs, sheet.Plan.Also));
+    }
+
+    [Fact]
+    public void A_tools_own_question_has_a_row_until_it_is_stopped()
+    {
+        using var on = new AgentsSample().WithClaude();
+        List<string> stopped = [];
+        on.Question = new ToolQuestion("~/.claude/settings.json", "\"permissions\": {\n}", () =>
+        {
+            stopped.Add("stopped");
+            on.Question = null;
+            return Task.FromResult<string?>(null);
+        });
+        using var screen = Screen(on);
+        var row = screen.Page!.Others[^1];
+        Assert.Equal(("Claude Code’s own question", "Asks"), (Word.Join(row.Name), row.Value));
+        row.PressCommand.Execute(null);
+        var sheet = screen.OwnQuestion!;
+        Assert.Equal(("Claude Code’s own question", "+ \"permissions\": {\n+ }"), (sheet.Title, sheet.Lines));
+        sheet.CloseCommand.Execute(null);
+        Assert.Empty(stopped);
+        Assert.Equal("own-question", screen.Page.Others[^1].Words.Key);
+        screen.Page.Others[^1].PressCommand.Execute(null);
+        screen.OwnQuestion!.StopCommand.Execute(null);
+        Assert.Single(stopped);
+        Assert.Null(screen.Sheet);
+        Assert.DoesNotContain(screen.Page.Others, each => each.Words.Key == "own-question");
+    }
+
+    [Fact]
+    public void Elsewhere_in_the_app_a_tool_and_an_agent_open_by_name()
+    {
+        using var on = new AgentsSample("shopfront").WithThree();
+        on.NotConnectedHere = ["gemini-cli"];
+        using var screen = Screen(on);
+        screen.OpenAgent("cursor");
+        Assert.Equal("Cursor", screen.Page!.Title);
+        screen.OpenAgent("nobody");
+        Assert.Equal("Cursor", screen.Page.Title);
+        screen.OpenConnect("devin");
+        Assert.Equal("Connect Devin", screen.Connect!.Title);
+        screen.OpenConnect("gemini-cli");
+        Assert.True(screen.Connect!.ConnectsHere);
+        screen.OpenConnect("cursor");
+        Assert.True(screen.Connect!.ChoosesTool);
     }
 
     [Fact]

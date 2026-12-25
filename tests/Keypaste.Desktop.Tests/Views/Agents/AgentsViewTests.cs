@@ -35,14 +35,18 @@ public sealed class AgentsViewTests
             ("reading", screen => screen.Page!.Others.Single(row => row.Words.Key == "reading").PressCommand.Execute(null)),
             ("changing", screen => screen.Page!.Others.Single(row => row.Words.Key == "changing").PressCommand.Execute(null)),
             ("tools", screen => screen.StartConnectCommand.Execute(null)),
-            ("projects", screen => OpenConnect(screen)),
-            ("picker", screen => OpenConnect(screen).Picker.Tiles[2].IsTaken = true),
+            ("changes", screen => OpenConnect(screen)),
+            ("repair", screen => screen.Page!.RepairCommand.Execute(null)),
+            ("disconnect", screen => screen.Page!.DisconnectCommand.Execute(null)),
+            ("question", screen => screen.Page!.Others[^1].PressCommand.Execute(null)),
+            ("projects", screen => OpenSee(screen, "Projects…")),
+            ("picker", screen => OpenSee(screen, "You pick…")),
             ("connected", screen => OpenConnect(screen).ConnectCommand.Execute(null)),
             ("when", screen => screen.Page!.ChangeWhenCommand.Execute(null)),
             ("add", screen => screen.Page!.AddPlaceCommand.Execute(null)),
         })
         {
-            using var on = new AgentsSample("shopfront").WithClaude().WithDeeds();
+            using var on = new AgentsSample("shopfront") { Question = AgentsSample.OwnQuestion, IsQuestionStopped = true }.WithClaude().WithDeeds();
             using var app = Shown(on, out var screen);
             open(screen);
             RenderedShell.Drain();
@@ -77,10 +81,10 @@ public sealed class AgentsViewTests
     {
         using var on = new AgentsSample("shopfront").WithClaude();
         using var app = Shown(on, out var screen);
-        OpenConnect(screen);
+        OpenSee(screen, "Projects…");
         RenderedShell.Drain();
         var list = app.Named<TickList>("SeenProjects");
-        var picker = screen.Connect!.Picker;
+        var picker = screen.See!.Picker;
         list.ContainerFromIndex(0)!.Focus(NavigationMethod.Tab);
         Press(app, PhysicalKey.Space);
         Assert.False(picker.ProjectRows[0].IsOn);
@@ -155,6 +159,9 @@ public sealed class AgentsViewTests
         app.Tap(app.Named<Button>("BackToList"));
         Assert.False(screen.ShowsDetail);
     });
+
+    private static void OpenSee(AgentsViewModel screen, string choice) =>
+        screen.Page!.Others.Concat(screen.Page.Uses).Single(row => Core.Agents.Word.Join(row.Name) == "Can see").Choices.Single(each => each.Label == choice).Command!.Execute(null);
 
     private static ConnectAgentViewModel OpenConnect(AgentsViewModel screen)
     {

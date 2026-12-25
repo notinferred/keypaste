@@ -1,8 +1,11 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Platform;
 using Keypaste.Desktop.Tests.Rendering;
@@ -15,7 +18,7 @@ namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
 /// Keep typing where I am: a request's card appears without the keyboard, no key answers it from elsewhere, and one click presses an allow
-/// once the card has stood still for a second. What the system does with the focus is the fake's to say; the packaged app shows the rest.
+/// once the card has stood still for a second. Its keys answer only once the person gave it the keyboard. What the system does with the focus is the fake's to say; the packaged app shows the rest.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class KeepTypingTests
@@ -62,7 +65,7 @@ public sealed class KeepTypingTests
         Click(card, "AllowOnce");
         Assert.False(IsAnswered(card), "a click answered a card that had just appeared, or one clicked on without a pause");
 
-        DrawnFrame.Capture(card);
+        WindowInput.NextFrame(card);
         on.Clock.Advance(PromptWindow.StillDelay);
         Click(card, "AllowOnce");
         Assert.Equal(ApprovalAnswer.ApprovedOnce, await asked.WaitAsync(_wait, Token));
@@ -98,7 +101,7 @@ public sealed class KeepTypingTests
         WindowInput.Drain();
         Assert.False(card.HasBeenInFront);
 
-        Click(card, "Deny");
+        on.Deny(card);
         await asked.WaitAsync(_wait, Token);
     });
 
@@ -118,7 +121,7 @@ public sealed class KeepTypingTests
         Click(next, "AllowOnce");
         Assert.False(IsAnswered(next), "a second click on the same place allowed the next request");
 
-        Click(next, "Deny");
+        on.Deny(next);
         await second.WaitAsync(_wait, Token);
     });
 
@@ -150,7 +153,7 @@ public sealed class KeepTypingTests
 
         Assert.False(on.Screen.ReclaimFocus());
         Assert.False(card.IsActive);
-        Click(card, "Deny");
+        on.Deny(card);
         await asked.WaitAsync(_wait, Token);
     });
 
@@ -167,6 +170,238 @@ public sealed class KeepTypingTests
         Click(card, "Deny");
         await asked.WaitAsync(_wait, Token);
     });
+
+    [Fact]
+    public Task Given_the_keyboard_by_the_system_no_key_answers_until_the_person_clicks_the_card() => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        var asked = on.AskForValue();
+        var card = await on.CardAsync();
+        var prompt = (ValuePromptViewModel)card.DataContext!;
+
+        card.Activate();
+        on.Clock.Advance(PromptWindow.StillDelay);
+        WindowInput.Drain();
+        TypeAnswer(card);
+        Assert.False(prompt.Value.HasValue, "what was typed for another app went into the card");
+        Assert.False(prompt.IsAnswered);
+
+        card.StartMove = _ => { };
+        WindowInput.Tap(card, card.FindControl<TextBlock>("QuestionText")!);
+        on.Clock.Advance(PromptWindow.StillDelay);
+        await PromptedApp.UntilAsync(() => prompt.IsArmed);
+        TypeAnswer(card);
+        Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.UseOnce, "typed", null), await asked.WaitAsync(_wait, Token));
+    });
+
+    [Fact]
+    public Task A_card_that_lost_the_keyboard_waits_for_the_person_again() => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        var asked = on.Ask();
+        var card = await on.CardAsync();
+        Assert.True(on.Screen.BringForward());
+        WindowInput.Drain();
+        Assert.True(card.TakesKeys);
+
+        WindowInput.Deactivate(card);
+        card.Activate();
+        WindowInput.Drain();
+        Assert.True(card.IsActive);
+        Assert.False(card.TakesKeys, "the system gave back the keyboard and the card's keys answered it");
+
+        Key(card, PhysicalKey.Escape);
+        Assert.Equal(ApprovalAnswer.Denied, await asked.WaitAsync(_wait, Token));
+    });
+
+    [Fact]
+    public Task A_click_in_the_first_second_does_nothing_and_leaves_the_keyboard() => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        var asked = on.Ask();
+        var card = await on.CardAsync();
+
+        Click(card, "Deny");
+        Click(card, "AllowOnce");
+        Assert.False(IsAnswered(card));
+        Assert.Equal(0, on.Keyboard.Taken);
+        Assert.False(card.IsActive);
+
+        on.Deny(card);
+        Assert.Equal(ApprovalAnswer.Denied, await asked.WaitAsync(_wait, Token));
+    });
+
+    [Fact]
+    public Task Deny_answers_a_second_after_the_card_came_however_often_it_was_clicked_before() => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        var asked = on.Ask();
+        var card = await on.CardAsync();
+        var soon = PromptWindow.StillDelay - TimeSpan.FromMilliseconds(1);
+
+        Click(card, "Deny");
+        on.Clock.Advance(soon);
+        Click(card, "Deny");
+        Assert.False(IsAnswered(card));
+
+        on.Clock.Advance(PromptWindow.StillDelay - soon);
+        Click(card, "Deny");
+        Assert.Equal(ApprovalAnswer.Denied, await asked.WaitAsync(_wait, Token));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_keyboard_handed_over_long_after_the_person_asked_answers_nothing(bool neverSays) => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        on.Keyboard.Gives = false;
+        on.Keyboard.KeysProveIt = neverSays;
+        var asked = on.Ask();
+        var card = await on.CardAsync();
+        Assert.True(on.Screen.BringForward());
+        WindowInput.Drain();
+        Assert.True(card.TakesKeys);
+
+        on.Clock.Advance(KeyboardHold.Settled);
+        WindowInput.Drain();
+        Assert.Equal(neverSays, card.TakesKeys);
+
+        on.Keyboard.Gives = true;
+        WindowInput.ActivateFromAnotherApp(card);
+        Assert.True(card.IsActive);
+        Assert.False(card.TakesKeys, "the system handed over the keyboard and the card's keys answered it");
+
+        on.Deny(card);
+        Assert.Equal(ApprovalAnswer.Denied, await asked.WaitAsync(_wait, Token));
+    });
+
+    [Fact]
+    public Task Stepping_hands_over_the_keyboard_once_and_only_when_the_line_moved() => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        var first = on.Ask("FIRST");
+        var card = await on.CardAsync();
+        var second = on.Ask("SECOND");
+        Assert.True(on.Screen.BringForward());
+        WindowInput.Drain();
+
+        Step(card, 1);
+        var next = await on.CardAsync(2);
+        Assert.True(next.IsActive, "the request the person stepped to didn't get the keyboard");
+        Assert.Equal(2, on.Keyboard.Taken);
+
+        Step(next, 1);
+        Key(next, PhysicalKey.Escape);
+        Assert.Equal(ApprovalAnswer.Denied, await second.WaitAsync(_wait, Token));
+        await PromptedApp.UntilAsync(() => card.IsVisible);
+        on.Deny(card);
+        await first.WaitAsync(_wait, Token);
+
+        var third = on.Ask("THIRD");
+        var last = await on.CardAsync(3);
+        Assert.False(last.TakesKeys);
+        on.Deny(last);
+        await third.WaitAsync(_wait, Token);
+    });
+
+    [Fact]
+    public Task An_arrow_at_the_end_leaves_the_keyboard_to_the_next_request() => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        var first = on.Ask("FIRST");
+        var card = await on.CardAsync();
+        var second = on.Ask("SECOND");
+        Assert.True(on.Screen.BringForward());
+        WindowInput.Drain();
+
+        Step(card, -1);
+        Assert.Equal(1, on.Keyboard.Taken);
+        Key(card, PhysicalKey.Escape);
+        await first.WaitAsync(_wait, Token);
+
+        var next = await on.CardAsync(2);
+        Assert.Equal(1, on.Keyboard.Taken);
+        Assert.False(next.IsActive, "a request took the keyboard although the line hadn't moved");
+        on.Deny(next);
+        await second.WaitAsync(_wait, Token);
+    });
+
+    [Fact]
+    public Task Opened_from_the_list_it_gets_the_keyboard_once() => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        var first = on.Ask("FIRST");
+        var card = await on.CardAsync();
+        var second = on.Ask("SECOND");
+        Step(card, 1);
+        var opened = await on.CardAsync(2);
+        var showing = on.Screen.Showing!;
+        Assert.Equal(0, on.Keyboard.Taken);
+
+        Step(opened, -1);
+        await PromptedApp.UntilAsync(() => card.IsVisible);
+        showing.IsAskedFor = true;
+        Step(card, 1);
+        await PromptedApp.UntilAsync(() => opened.IsVisible);
+        Assert.Equal(1, on.Keyboard.Taken);
+
+        WindowInput.Deactivate(opened);
+        Step(opened, -1);
+        await PromptedApp.UntilAsync(() => card.IsVisible);
+        Step(card, 1);
+        await PromptedApp.UntilAsync(() => opened.IsVisible);
+        Assert.Equal(1, on.Keyboard.Taken);
+
+        on.Deny(opened);
+        await second.WaitAsync(_wait, Token);
+        await PromptedApp.UntilAsync(() => card.IsVisible);
+        on.Deny(card);
+        await first.WaitAsync(_wait, Token);
+    });
+
+    [Fact]
+    public Task A_double_click_on_save_as_a_field_opens_the_step_and_saves_nothing() => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        var asked = on.AskForValue();
+        var card = await on.CardAsync();
+        var prompt = (ValuePromptViewModel)card.DataContext!;
+        prompt.Value.Type('x');
+        WindowInput.NextFrame(card);
+        on.Clock.Advance(PromptWindow.StillDelay);
+
+        var save = card.FindControl<Button>("SaveStep")!;
+        var place = save.TranslatePoint(new Point(save.Bounds.Width / 2, save.Bounds.Height / 2), card)!.Value;
+        Click(card, "SaveStep");
+        Assert.True(prompt.OnSaveStep);
+
+        WindowInput.NextFrame(card);
+        card.MouseDown(place, MouseButton.Left);
+        card.MouseUp(place, MouseButton.Left);
+        Click(card, "AllowOnce");
+        Assert.True(prompt.OnSaveStep, "the second press took the step back");
+        Assert.False(prompt.IsAnswered, "the second press saved");
+
+        WindowInput.NextFrame(card);
+        on.Clock.Advance(PromptWindow.StillDelay);
+        Click(card, "AllowOnce");
+        Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.Save, "x", 0), await asked.WaitAsync(_wait, Token));
+    });
+
+    private static void Step(PromptWindow card, int by)
+    {
+        var prompt = (PromptViewModel)card.DataContext!;
+        (by < 0 ? prompt.PreviousCommand : prompt.NextCommand).Execute(null);
+        WindowInput.Drain();
+    }
+
+    private static void TypeAnswer(PromptWindow card)
+    {
+        Tap(card, PhysicalKey.Tab);
+        WindowInput.Type(card, "typed");
+        Key(card, PhysicalKey.Enter);
+    }
 
     private sealed class Rig : IDisposable
     {
@@ -201,10 +436,21 @@ public sealed class KeepTypingTests
         internal Task<ApprovalAnswer> Ask(string entry = "KEY") =>
             _gate.AskAsync($"{entry}|password", ApprovalPrompt.For("claude-code", new EntryName("env/dev", entry), "password", "deploy"), Token, "agent\0claude-code").AsTask();
 
+        internal Task<ValueAnswer> AskForValue() =>
+            _gate.AskForValueAsync("value", ValuePromptTests.AgentPrompt(), Token, "agent\0claude-code").AsTask();
+
+        /// <summary>Denies with a click, once the card has stood still.</summary>
+        internal void Deny(PromptWindow card)
+        {
+            WindowInput.NextFrame(card);
+            Clock.Advance(PromptWindow.StillDelay);
+            Click(card, "Deny");
+        }
+
         internal async Task<PromptWindow> CardAsync(int count = 1)
         {
             await PromptedApp.UntilAsync(() => _shown.Count >= count && _shown[^1].IsVisible);
-            DrawnFrame.Capture(_shown[^1]);
+            WindowInput.NextFrame(_shown[^1]);
             return (PromptWindow)_shown[^1];
         }
     }

@@ -31,9 +31,9 @@ internal sealed class SharedPromptScreen : IPromptScreen
     private PixelPoint? _placed;
     private long _shownAt;
 
-    // The app a card that left it the keyboard took it from, and whether the person is stepping the line from a card that has it.
+    // The app a card that left it the keyboard took it from, and the request the person stepped to from a card that has it.
     private nint _earlier;
-    private bool _isStepping;
+    private PromptTurns.Entry? _steppedTo;
 
     // Requests asked on any thread whose cards the UI thread has not yet taken up.
     internal int Queued;
@@ -86,13 +86,18 @@ internal sealed class SharedPromptScreen : IPromptScreen
         _ = new KeyboardHold(card.Window, () => Keyboard, _clock);
         card.Request.StepLine = by =>
         {
-            _isStepping = card.Window.IsActive;
-            Turns?.Step(by);
+            var hasKeyboard = card.Window.TakesKeys;
+
+            if (Turns?.Step(by) == true && hasKeyboard)
+            {
+                _steppedTo = Turns.Current;
+            }
         };
 
         if (card.Window.LeavesKeyboard)
         {
             card.Window.AsksForKeyboard = () => Keyboard.Take(card.Window);
+            card.Window.HasKeyboard = () => Keyboard.Holds(card.Window) ? true : Keyboard.KeysProveIt ? null : false;
 
             // Read again, as a Mac can still name the app in use while the card is given the keyboard.
             card.Window.Activated += (_, _) => NoteInUse(Keyboard.InUse());
@@ -173,7 +178,7 @@ internal sealed class SharedPromptScreen : IPromptScreen
 
         UiThread.Post(() =>
         {
-            if (window.IsActive)
+            if (window.TakesKeys)
             {
                 request.Arm(arming);
             }
@@ -219,11 +224,12 @@ internal sealed class SharedPromptScreen : IPromptScreen
             Remember(shown);
             shown.Request.Disarm();
 
-            if (shown.Window.LeavesKeyboard && !_isStepping)
+            if (shown.Window.LeavesKeyboard && _steppedTo is null)
             {
                 GiveBack(shown.Window);
             }
 
+            shown.Window.LeaveKeyboard();
             shown.Window.Hide();
             Showing = null;
         }
@@ -239,14 +245,19 @@ internal sealed class SharedPromptScreen : IPromptScreen
         front.Window.Clock = _clock;
         Place(front);
 
-        // What the person asked for themselves has the keyboard: a card from the list, or the next one as they step the line.
+        // What the person asked for themselves has the keyboard, once: a card from the list, or the one they stepped to.
+        var isAskedFor = front.IsAskedFor || (front.Entry is { } shownEntry && ReferenceEquals(shownEntry, _steppedTo));
+        front.IsAskedFor = false;
+        _steppedTo = null;
+
         if (front.Window.LeavesKeyboard)
         {
             NoteInUse(Keyboard.InUse());
             Keyboard.ShowAside(front.Window, app => NoteInUse(app));
 
-            if (front.ByPerson || _isStepping)
+            if (isAskedFor)
             {
+                front.Window.GiveKeyboard();
                 Keyboard.Take(front.Window);
             }
         }
@@ -256,7 +267,6 @@ internal sealed class SharedPromptScreen : IPromptScreen
             front.Window.Activate();
         }
 
-        _isStepping = false;
         _ = ArmAsync(front.Request, front.Window, front.Withdrawn);
         _shownAt = _clock.GetTimestamp();
     }

@@ -26,6 +26,37 @@ public sealed record McpClientCommand(McpClientProgram Program, string Shown, IR
     /// <remarks>The command as a person would type it, each argument that needs it quoted as <see cref="TypedCommand"/> does.</remarks>
     public override string Display => Quoted([Shown, .. Arguments]);
 
+    /// <summary>Gets <see cref="Display"/> over several lines, each option after the first starting its own.</summary>
+    /// <remarks>Selected and pasted it is still one command, except on Windows, whose terminals have no way in common to carry a line on.</remarks>
+    public string DisplayOverLines
+    {
+        get
+        {
+            var asTyped = CanBePasted;
+            List<List<string>> lines = [[Shown]];
+            var hasOption = false;
+
+            foreach (var argument in Arguments)
+            {
+                if (argument.StartsWith("--", StringComparison.Ordinal))
+                {
+                    if (hasOption)
+                    {
+                        lines.Add([]);
+                    }
+
+                    hasOption = true;
+                }
+
+                lines[^1].Add(argument);
+            }
+
+            return string.Join(
+                Platform == McpClientPlatform.Windows ? "\n  " : " \\\n  ",
+                lines.Select(words => asTyped ? Quoted(words) : string.Join(' ', words.Select(Quote))));
+        }
+    }
+
     /// <summary>Gets whose terminals <see cref="Display"/> is quoted for.</summary>
     public McpClientPlatform Platform { get; init; } = McpClientMachine.CurrentPlatform;
 
@@ -202,15 +233,12 @@ public static class McpClientSetup
 
     private const string _exposeOption = "--expose";
 
-    /// <summary>What a bridge started with no <c>--expose</c> reaches.</summary>
-    private const string _defaultExposure = "tag:env:*";
-
     /// <summary>
-    /// The narrower <c>--expose</c> a tool's registration holds now, which connecting it again replaces with
-    /// <see cref="McpServerRegistration.WideExposure"/>; null when it reaches every item or its launch was not read.
+    /// The <c>--expose</c> a tool's registration holds now that names less than every item, which connecting it again leaves out; null when it
+    /// holds none or its launch was not read.
     /// </summary>
     /// <param name="launch">What the tool's keypaste entry starts now, or null.</param>
-    /// <returns>Its globs as a person types them, or the bridge's default for a <c>keypaste mcp</c> started with none.</returns>
+    /// <returns>Its globs as a person types them.</returns>
     public static string? NarrowerExposure(McpEntryLaunch? launch)
     {
         if (launch is null)
@@ -233,20 +261,14 @@ public static class McpClientSetup
             }
         }
 
-        if (globs.Count == 0)
-        {
-            return arguments.Contains("mcp", StringComparer.Ordinal) ? _defaultExposure : null;
-        }
-
-        return globs.Contains(McpServerRegistration.WideExposure, StringComparer.Ordinal) ? null : string.Join(' ', globs);
+        return globs.Count == 0 || globs.Contains(EntryExposure.DoubleStar, StringComparer.Ordinal) ? null : string.Join(' ', globs);
     }
 
-    /// <summary>What connecting a tool again tells the person when its registration's <c>--expose</c> is narrower than every item.</summary>
+    /// <summary>What connecting a tool again tells the person when its registration names less than every item.</summary>
     /// <param name="narrower">From <see cref="NarrowerExposure"/>.</param>
     /// <returns>One sentence, keypaste's words, without a full stop.</returns>
     public static string ExposureReplaced(string narrower) =>
-        $"this tool's narrower --expose {narrower} is replaced with {McpServerRegistration.WideExposure}, so its agent will see every item's title, group, tags and website; "
-        + "use Block on Every agent to keep kinds of values from it";
+        $"this tool's --expose {narrower} goes; what its agent can see is set in the keypaste app's Agents";
 
     /// <summary>Whether <paramref name="client"/> is installed on <paramref name="machine"/>, and how to reach it.</summary>
     /// <remarks>

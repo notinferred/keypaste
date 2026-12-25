@@ -58,7 +58,7 @@ public sealed class McpClientSetupTests : IDisposable
         var client = McpClientCatalog.Find(id)!;
         var registration = Registration(id, server: new McpServerCommand("/k/keypaste", [McpServerLocator.BridgeArgument]), vault: null);
 
-        Assert.Equal([.. add, "--client-label", id, "--allow-run", "--expose", "**"], client.AddArguments(registration));
+        Assert.Equal([.. add, "--client-label", id, "--allow-run"], client.AddArguments(registration));
         Assert.Equal(remove, client.RemoveArguments());
     }
 
@@ -455,17 +455,15 @@ public sealed class McpClientSetupTests : IDisposable
     }
 
     /// <summary>
-    /// The owner holds each agent to its settings, so with no globs given a bridge reaches every item and offers run,
-    /// and the globs a person gives take the place of every item rather than adding to it.
+    /// The vault asked holds each agent to its settings, so a registration names no globs of its own, and one made before keeps those it holds.
     /// </summary>
     [Fact]
-    public void A_registration_reaches_every_item_unless_the_person_narrowed_it()
+    public void A_registration_names_what_its_agent_sees_only_where_it_did_before()
     {
-        Assert.Equal([McpServerRegistration.WideExposure], Registration().Expose);
+        Assert.Empty(Registration().Expose);
+        Assert.DoesNotContain("--expose", Registration().CommandLine());
         Assert.Equal(["tag:env:billing", "api/**"], Registration(expose: ["tag:env:billing", "api/**"]).Expose);
         Assert.Equal(["--allow-run", "--expose", "tag:env:billing", "--expose", "api/**"], Registration(expose: ["tag:env:billing", "api/**"]).CommandLine().TakeLast(5));
-        Assert.True(EntryExposure.TryCreate(Registration().Expose, out var wide, out var error), error);
-        Assert.True(wide.Covers(EntryExposure.Default));
     }
 
     /// <summary>A tool allowed several vaults starts one bridge naming each, in the order chosen.</summary>
@@ -480,7 +478,7 @@ public sealed class McpClientSetupTests : IDisposable
 
         Assert.Equal([personal, acme], registration.VaultPaths);
         Assert.Equal(
-            [server.Path, "mcp", "--vault", personal, "--vault", acme, "--client-label", "claude-code", "--allow-run", "--expose", "**"],
+            [server.Path, "mcp", "--vault", personal, "--vault", acme, "--client-label", "claude-code", "--allow-run"],
             registration.CommandLine());
         Assert.Equal(["--vault", personal, "--vault", acme], registration.FileEntry(typed: false)["args"]!.AsArray().Select(node => (string?)node).Skip(1).Take(4));
     }
@@ -500,7 +498,7 @@ public sealed class McpClientSetupTests : IDisposable
         var registration = Registration(vault: null);
 
         Assert.Empty(registration.VaultPaths);
-        Assert.Equal([registration.Server.Path, "mcp", "--client-label", "claude-code", "--allow-run", "--expose", "**"], registration.CommandLine());
+        Assert.Equal([registration.Server.Path, "mcp", "--client-label", "claude-code", "--allow-run"], registration.CommandLine());
         Assert.DoesNotContain("--vault", McpConfigFile.OneLine(registration.FileEntry(typed: false)), StringComparison.Ordinal);
     }
 

@@ -205,16 +205,15 @@ public sealed record McpServerPins(IReadOnlyList<string> VaultPaths, string? Aud
 /// What keypaste asks a client to launch: the bridge, and the flags that bound it.
 /// </summary>
 /// <remarks>
-/// The bridge is registered with <c>--allow-run</c> and, unless the person narrowed it, <see cref="WideExposure"/>,
-/// because what an agent receives and runs is decided by this computer's rules, which the owner applies to every
-/// request: by default each value is asked about and nothing runs.
+/// The bridge is registered with no <c>--expose</c>, because what an agent with a name sees, gets and runs
+/// is decided by the vault it asks, for every request.
 /// </remarks>
 /// <param name="Server">How to start <c>keypaste mcp</c>.</param>
 /// <param name="VaultPaths">The absolute vaults the bridge is pinned to, each with a <c>--vault</c> of its own; none for none.</param>
 /// <param name="AuditLogPath">The absolute log the bridge is pinned to with <c>--audit-log</c>, or null for none.</param>
 /// <param name="ApproverName">The pipe the bridge is pinned to with <c>--approver</c>, or null for none.</param>
 /// <param name="ClientLabel">What this client is called in the audit log.</param>
-/// <param name="Expose">The globs the bridge may name through: <see cref="WideExposure"/>, or the narrower ones the person gave.</param>
+/// <param name="Expose">The globs a registration made before holds, or none.</param>
 public sealed record McpServerRegistration(
     McpServerCommand Server,
     IReadOnlyList<string> VaultPaths,
@@ -225,9 +224,6 @@ public sealed record McpServerRegistration(
 {
     /// <summary>The longest label the audit log keeps as written.</summary>
     public const int MaximumLabelLength = 64;
-
-    /// <summary>What a bridge may name when the person gives no globs: every item outside keypaste's own groups.</summary>
-    public const string WideExposure = "**";
 
     /// <summary>Whether the bridge is started with <c>--all-vaults</c>, reaching every vault of the local account it reads at each start.</summary>
     public bool AllVaults { get; init; }
@@ -300,7 +296,7 @@ public sealed record McpServerRegistration(
             Absolute(pins.AuditLogPath),
             pins.ApproverName,
             clientLabel,
-            expose.Count == 0 ? [WideExposure] : [.. expose])
+            [.. expose])
         {
             AllVaults = pins.AllVaults,
         };
@@ -338,7 +334,6 @@ public sealed record McpServerRegistration(
 
         line.Add("--client-label");
         line.Add(ClientLabel);
-        line.Add("--allow-run");
 
         foreach (var glob in Expose)
         {

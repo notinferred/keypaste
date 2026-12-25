@@ -50,9 +50,9 @@ public sealed class ServerOptionsTests
         Assert.Equal(("claude-code", true), (options.ClientLabel, options.AllowRun));
     }
 
-    /// <summary>The line this keypaste's setup writes starts the bridge too, reaching every item for the rules to decide.</summary>
+    /// <summary>The line this keypaste's setup writes starts the bridge too, naming nothing of what its agent sees, which the vault decides.</summary>
     [Fact]
-    public void TheLineSetupWritesNow_StartsTheBridge_ReachingEveryItem()
+    public void TheLineSetupWritesNow_StartsTheBridge_AndNamesNothingItSees()
     {
         Assert.True(Keypaste.Core.Clients.McpServerRegistration.TryCreate(
             new Keypaste.Core.Clients.McpServerCommand("/opt/keypaste/keypaste", ["mcp"]),
@@ -64,7 +64,7 @@ public sealed class ServerOptionsTests
 
         Assert.True(Parse(out var options, out var error, [.. registration.CommandLine().Skip(2)]), error);
 
-        Assert.Equal([Keypaste.Core.Clients.McpServerRegistration.WideExposure], options!.Exposure.Globs);
+        Assert.Equal([EntryExposure.DefaultGlob], options!.Exposure.Globs);
         Assert.Equal(("claude-code", true), (options.ClientLabel, options.AllowRun));
     }
 

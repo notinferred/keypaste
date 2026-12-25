@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
@@ -149,6 +150,53 @@ public sealed class PromptQueueTests
 
             line.Turns.DismissHeld();
             await Until(() => !line.Shown[0].IsVisible && line.Turns.Current is null);
+        });
+
+    /// <summary>A lock leaves no card, whether a request's time ran out just before it or just after, and nothing can answer the request any more.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_lock_leaves_no_card_in_either_order(bool lockFirst) =>
+        HeadlessSession.On(async () =>
+        {
+            await using var line = Line.Start();
+            using var owner = new CancellationTokenSource();
+            Withdrawals.AddOwner(owner.Token);
+            var asked = line.Ask("FIRST");
+            await Until(() => line.Shown.Count == 1);
+            var card = Card(line.Shown[0]);
+
+            if (lockFirst)
+            {
+                Lock();
+            }
+            else
+            {
+                // The moment the card is held, before its request has ended.
+                line.Turns.Changed += (_, _) =>
+                {
+                    if (!owner.IsCancellationRequested && line.Turns.Requests == 0)
+                    {
+                        Lock();
+                    }
+                };
+            }
+
+            line.Clock.Advance(ApprovalLimits.Default.Window);
+            Assert.NotEqual(ApprovalAnswer.ApprovedOnce, await asked.WaitAsync(_wait, Token));
+            await Until(() => !line.Shown[0].IsVisible);
+            WindowInput.Drain();
+
+            Assert.True(owner.IsCancellationRequested);
+            Assert.Null(line.Turns.Current);
+            Assert.False(card.IsExpired);
+            Assert.False(card.AllowOnceCommand.CanExecute(null));
+
+            void Lock()
+            {
+                owner.Cancel();
+                line.Turns.DismissHeld();
+            }
         });
 
     private static ApprovalPrompt Prompt(string entry) => ApprovalPrompt.For("claude-code", new EntryName("env/dev", entry), "password", "deploy");

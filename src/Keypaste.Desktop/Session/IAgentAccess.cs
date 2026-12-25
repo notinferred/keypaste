@@ -14,6 +14,9 @@ internal interface IAgentAccess : IAccessReader
     /// <summary>The agents connected, in the order they are listed.</summary>
     IReadOnlyList<ConnectedAgent> Agents { get; }
 
+    /// <summary>The IDs of the tools that are set up on this computer to reach this vault and aren't connected in it, which shows them nothing.</summary>
+    IReadOnlyList<string> NotConnectedHere { get; }
+
     /// <summary>Whether an AI tool without a name asked here lately. It gets what all agents get, within what its own setup line shows, so nothing can be chosen for it until it is set up with a name.</summary>
     bool HasUnnamed { get; }
 
@@ -36,4 +39,9 @@ internal interface IAgentAccess : IAccessReader
     /// <param name="change">Makes the new sentences, as for <see cref="SaveAsync"/>.</param>
     /// <returns>Null once it is kept, or why it isn't, in words for the person.</returns>
     ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences> change);
+
+    /// <summary>Ends what an agent may do without asking and connects it no more; what refuses it stays.</summary>
+    /// <param name="agent">The name its requests carry.</param>
+    /// <returns>Null once it is kept, or why it isn't, in words for the person.</returns>
+    ValueTask<string?> DisconnectAsync(string agent);
 }

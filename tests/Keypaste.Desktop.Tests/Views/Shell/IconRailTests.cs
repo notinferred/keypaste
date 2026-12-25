@@ -311,7 +311,7 @@ public sealed class IconRailTests
         Assert.Contains("Answering agents", AutomationProperties.GetName(row), StringComparison.Ordinal);
         Assert.Contains("Answering agents", ToolTip.GetTip(row) as string, StringComparison.Ordinal);
         Assert.Contains("2 waiting", AutomationProperties.GetName(row), StringComparison.Ordinal);
-        Assert.Single(row.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == "2");
+        Assert.Equal(width == 1280 ? 1 : 0, row.GetVisualDescendants().OfType<TextBlock>().Count(text => text.IsEffectivelyVisible && text.Text == "2"));
         Assert.Contains(Resources.Strings.AnAgentHasAccess, AutomationProperties.GetName(row), StringComparison.Ordinal);
         Assert.Contains(Resources.Strings.AnAgentHasAccess, ToolTip.GetTip(row) as string, StringComparison.Ordinal);
     });
@@ -355,12 +355,6 @@ public sealed class IconRailTests
             Assert.True(new Rect(row.Bounds.Size).Contains(access));
             Assert.True(new Rect(row.Bounds.Size).Contains(refusal));
             Assert.False(access.Intersects(refusal), $"access at {access}, refusal at {refusal}");
-
-            place.Count = "2";
-            DrawnFrame.AssertDrawn(agents.Window);
-            var waiting = Mark("RailAgentsWaiting");
-            Assert.True(new Rect(row.Bounds.Size).Contains(waiting));
-            Assert.False(waiting.Intersects(access) || waiting.Intersects(refusal), $"waiting at {waiting}, access at {access}, refusal at {refusal}");
         }
     });
 

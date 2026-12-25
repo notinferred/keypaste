@@ -297,6 +297,9 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>Whether the card has been the window in front long enough for an allow to answer, asked by every allow at that moment; set by its window.</summary>
     internal Func<bool>? IsFrontNow { get; set; }
 
+    /// <summary>Whether the card leaves the keyboard elsewhere, set by its window, so one never given it arms for no key and a click answers by <see cref="IsFrontNow"/> alone.</summary>
+    internal Func<bool>? LeavesKeyboard { get; set; }
+
     /// <summary>The keys that bring the card forward from another app, said once with it, or null while it takes the keyboard itself or there are none.</summary>
     internal string? AnswerKeys { get; set; }
 

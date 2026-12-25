@@ -193,7 +193,7 @@
     <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
   </Style>
 
-  <!-- How many requests wait for the person, on Agents' row and on its tile in the rail. -->
+  <!-- How many requests wait for the person, on Agents' row. -->
   <Style Selector="Border.waiting-badge">
     <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
     <Setter Property="CornerRadius" Value="{StaticResource KpWaitingBadgeRadius}" />
@@ -202,12 +202,6 @@
     <Setter Property="Padding" Value="{StaticResource KpWaitingBadgePadding}" />
     <Setter Property="Margin" Value="{StaticResource KpPlaceCountMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <!-- At the bottom, as the agent mark and the warning are at the top. -->
-  <Style Selector="Border.waiting-badge.on-rail">
-    <Setter Property="Margin" Value="0" />
-    <Setter Property="HorizontalAlignment" Value="Right" />
-    <Setter Property="VerticalAlignment" Value="Bottom" />
   </Style>
   <Style Selector="Border.waiting-badge > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
