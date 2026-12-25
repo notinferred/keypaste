@@ -61,6 +61,15 @@ internal sealed partial class EntriesView : UserControl
 
         // Clear search leaves with the empty list it sat in, so the keyboard goes to the list it brings back rather than to nothing.
         list.ClearSearch.Click += (_, _) => Dispatcher.UIThread.Post(() => FocusRow(_entries?.Selected), DispatcherPriority.Loaded);
+
+        // Search all vaults goes once pressed, or as the only other vault locks, so the keyboard goes to the results or to what the empty list offers instead.
+        list.SearchEveryVault.LostFocus += (_, _) =>
+        {
+            if (!list.SearchEveryVault.IsEffectivelyVisible)
+            {
+                Dispatcher.UIThread.Post(FocusList, DispatcherPriority.Loaded);
+            }
+        };
     }
 
     // The row, its eye and its Copy button all belong to the same value. A note's row does too when it reads as text, so Copy there never takes the item's password.
@@ -265,6 +274,24 @@ internal sealed partial class EntriesView : UserControl
         else
         {
             this.FindAncestorOfType<ShellView>()?.FocusChosenRow();
+        }
+    }
+
+    /// <summary>The keyboard goes to the list's chosen row, or to Back where the item opened in the list's place, unless something else has taken it or the page has gone.</summary>
+    private void FocusList()
+    {
+        if (!IsEffectivelyVisible || TopLevel.GetTopLevel(this) is not { FocusManager: { } focus } || focus.GetFocusedElement() is Control { IsEffectivelyVisible: true })
+        {
+            return;
+        }
+
+        if (_rows.IsEffectivelyVisible || _entries is { ShowsListEmpty: true })
+        {
+            FocusRow(_entries?.Selected);
+        }
+        else
+        {
+            this.FindControl<Button>("BackToList")?.Focus(NavigationMethod.Tab);
         }
     }
 

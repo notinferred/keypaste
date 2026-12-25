@@ -400,6 +400,7 @@ internal sealed partial class ShellView : UserControl
             var item = new MenuItem
             {
                 Name = "VaultChoice",
+                Classes = { "no-keys" },
                 Header = header,
                 Icon = vault.IsInView ? new KpIcon { Icon = "check" } : null,
                 IsChecked = vault.IsInView,
@@ -412,8 +413,8 @@ internal sealed partial class ShellView : UserControl
         }
 
         menu.Items.Add(new Separator());
-        menu.Items.Add(new MenuItem { Name = "CreateVault", Header = Strings.CreateVaultLabel, Icon = new KpIcon { Icon = "plus" }, Command = shell.CreateVaultCommand });
-        menu.Items.Add(new MenuItem { Name = "OpenVault", Header = Strings.OpenKeePassFileLabel, Icon = new KpIcon { Icon = "folder" }, Command = shell.OpenVaultCommand });
+        menu.Items.Add(new MenuItem { Name = "CreateVault", Classes = { "no-keys" }, Header = Strings.CreateVaultLabel, Icon = new KpIcon { Icon = "plus" }, Command = shell.CreateVaultCommand });
+        menu.Items.Add(new MenuItem { Name = "OpenVault", Classes = { "no-keys" }, Header = Strings.OpenKeePassFileLabel, Icon = new KpIcon { Icon = "folder" }, Command = shell.OpenVaultCommand });
     }
 
     /// <summary>Escape from anywhere in the window clears a search in effect and shows the whole list again, once whatever had Escape for its own job has taken it.</summary>

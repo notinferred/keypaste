@@ -34,12 +34,13 @@
               <ctl:KpIcon Classes="small danger" Icon="alert-triangle" IsVisible="{Binding Verdict.IsDanger}" />
             </Panel>
             <StackPanel Grid.Column="1" Classes="field-stack">
-              <TextBlock Name="VerdictHeadline" Classes="form-text" Text="{Binding Verdict.Headline}" ctl:Announcer.Says="{Binding Verdict.Headline}" />
-              <TextBlock Classes="note-text" Text="{Binding Verdict.Sentence}" IsVisible="{Binding Verdict.HasSentence}" />
-              <WrapPanel Classes="button-row">
-                <Button Name="LearnMore" Classes="link" Content="{x:Static res:Strings.LearnMore}" Command="{Binding LearnMoreCommand}" />
+              <!-- The links follow the verdict on its line, or stand under its sentence, which takes a line of its own. -->
+              <WrapPanel Name="VerdictLine" Classes="verdict-line">
+                <TextBlock Name="VerdictHeadline" Classes="form-text" Text="{Binding Verdict.Headline}" ctl:Announcer.Says="{Binding Verdict.Headline}" />
+                <TextBlock Name="VerdictSentence" Classes="note-text" Width="{Binding $parent[WrapPanel].Bounds.Width}" Text="{Binding Verdict.Sentence}" IsVisible="{Binding Verdict.HasSentence}" />
                 <Button Name="CopyHash" Classes="link" Content="{x:Static res:Strings.CopyLatestHash}"
                         IsVisible="{Binding Verdict.HasHash}" Command="{Binding CopyHashCommand}" />
+                <Button Name="LearnMore" Classes="link" Content="{x:Static res:Strings.LearnMore}" Command="{Binding LearnMoreCommand}" />
               </WrapPanel>
               <StackPanel Name="VerdictLimits" Classes="field-stack" IsVisible="{Binding LimitsShown}">
                 <ItemsControl ItemsSource="{Binding Verdict.Breaks}" IsVisible="{Binding Verdict.HasBreaks}">
@@ -64,7 +65,7 @@
 
         <!-- DESIGN 211's three menus: whose records, which item's, which events. Your browser alone lists the browser's lookups. -->
         <WrapPanel Name="Filter" Classes="log-filters" IsVisible="{Binding HasTable}">
-          <Button Name="LogWho" Classes="quiet filter-menu" AutomationProperties.Name="{Binding Who.Label}">
+          <Button Name="LogWho" Classes="filter-menu" AutomationProperties.Name="{Binding Who.Label}">
             <StackPanel>
               <TextBlock Text="{Binding Who.Label}" />
               <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
@@ -73,7 +74,7 @@
               <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding WhoChoices}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" />
             </Button.Flyout>
           </Button>
-          <Button Name="LogItem" Classes="quiet filter-menu" AutomationProperties.Name="{Binding Item.Label}">
+          <Button Name="LogItem" Classes="filter-menu" AutomationProperties.Name="{Binding Item.Label}">
             <StackPanel>
               <TextBlock Text="{Binding Item.Label}" />
               <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
@@ -82,7 +83,7 @@
               <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ItemChoices}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" />
             </Button.Flyout>
           </Button>
-          <Button Name="LogEvents" Classes="quiet filter-menu" AutomationProperties.Name="{Binding Event.Label}">
+          <Button Name="LogEvents" Classes="filter-menu" AutomationProperties.Name="{Binding Event.Label}">
             <StackPanel>
               <TextBlock Text="{Binding Event.Label}" />
               <ctl:KpIcon Classes="chevron" Icon="chevron-down" />

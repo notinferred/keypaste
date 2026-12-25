@@ -48,7 +48,7 @@ HELP_IMAGES = {
     "connect-ai-tool": ("{palette}/24-agents-connect", (0, 32, 960, 440)),
     "agent-request": ("zoom-200/{palette}/91-approval", "prompt"),
     "pair-browser": ("zoom-200/{palette}/91m-pairing", "prompt"),
-    "share-links-status": ("zoom-200/{palette}/04-settings-share-links", (140, 180, 1400, 860)),
+    "share-links-status": ("zoom-200/{palette}/03-security-shared-links", (140, 200, 1412, 966)),
     "import-preview": ("zoom-200/{palette}/94-import-mapped", (190, 304, 1248, 737)),
     "restore-backup": ("zoom-200/{palette}/84-lock-restore", (620, 180, 1290, 900)),
 }

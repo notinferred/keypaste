@@ -213,6 +213,21 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .Select(cluster => new ReusedPassword([.. cluster])),
     ];
 
+    // The kinds in the order one vault's list builds them.
+    private static readonly List<string> _kindOrder =
+    [
+        Resources.Strings.Reused,
+        Resources.Strings.Weak,
+        Resources.Strings.Expired,
+        Resources.Strings.KeysLeftInNotes,
+        .. Enum.GetValues<ReminderReason>().Select(ReminderRow.Heading),
+        Resources.Strings.ProjectTagsDropped,
+        Resources.Strings.GuessedTypes,
+        Resources.Strings.ChangesFromAnotherDevice,
+        Resources.Strings.ThisVault,
+        Resources.Strings.LeftOutOfChecksHeading,
+    ];
+
     /// <summary>Lists this vault's findings, and Security's list over them and the other vaults' listed with it.</summary>
     private void ListFindings()
     {
@@ -241,7 +256,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         var everyone = FindingRows.Concat(AlsoShown.SelectMany(other => other.FindingRows)).ToList();
         List<PlaceSection> sections = [];
 
-        foreach (var kind in everyone.Select(finding => finding.Kind).Distinct(StringComparer.Ordinal))
+        // One order of kinds whichever vaults hold them, so another vault's findings never move this one's headings.
+        foreach (var kind in everyone.Select(finding => finding.Kind).Distinct(StringComparer.Ordinal).OrderBy(kind => _kindOrder.IndexOf(kind)))
         {
             sections.Add(PlaceSection.Heading(kind));
             sections.AddRange(everyone.Where(finding => finding.Kind == kind).Select(PlaceSection.Of));
@@ -338,9 +354,16 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         List<string> names = [.. report.Taken.Take(20).Select(EntryName.Shown)];
         var more = report.Taken.Count > names.Count ? $", and {UseText.Count(report.Taken.Count - names.Count)} more" : string.Empty;
-        row.Review = report.Taken.Count == 0
-            ? "This copy has nothing your vault doesn't. Merging only moves it in with the backups."
-            : $"{UseText.Items(report.Taken.Count)} from this copy will come in: {string.Join(", ", names)}{more}. Anything that replaces a value keeps the other in that item's history.";
+        var differences = MergeNotice.DifferencesOfConflictedCopy(report);
+        var taken = $"{UseText.Items(report.Taken.Count)} from this copy will come in: {string.Join(", ", names)}{more}. Anything that replaces a value keeps the other in that item's history.";
+        row.Review = (report.Taken.Count, differences) switch
+        {
+            (0, "") when report.TookFromOpenCopy => Resources.Strings.ConflictedCopyHoldsOnlyDetails,
+            (0, "") => Resources.Strings.ConflictedCopyHoldsNothingNew,
+            (0, _) => differences,
+            (_, "") => taken,
+            _ => $"{taken} {differences}",
+        };
     }
 
     /// <summary>Merges a copy into the vault's file and moves the copy in with the backups.</summary>
@@ -350,6 +373,11 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         {
             row.Review = null;
             var said = $"Merged {row.Name} and moved it in with this vault's backups.";
+
+            if (merged.Report is { } report && MergeNotice.DifferencesOfConflictedCopy(report) is { Length: > 0 } differences)
+            {
+                said = $"{said} {differences}";
+            }
 
             if (merged.LeftBehind is { } leftBehind)
             {

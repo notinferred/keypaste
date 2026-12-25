@@ -25,6 +25,9 @@ internal sealed class FakeQuickUnlockKeys(string name = "Windows Hello") : IQuic
     /// <summary>What happens while the person is being asked, before they answer.</summary>
     internal Action? WhileAsking { get; set; }
 
+    /// <summary>Run as the app checks whether the keys can be used, before it is answered.</summary>
+    internal Action? WhileChecking { get; set; }
+
     /// <summary>How many times the person was asked.</summary>
     internal int Asked => Volatile.Read(ref _asked);
 
@@ -55,7 +58,11 @@ internal sealed class FakeQuickUnlockKeys(string name = "Windows Hello") : IQuic
     /// <summary>Whether it would ask for the computer's login password now, as Touch ID does with no fingerprint to read.</summary>
     internal bool AsksPassword { get; set; }
 
-    public bool IsAvailable() => Available;
+    public bool IsAvailable()
+    {
+        WhileChecking?.Invoke();
+        return Available;
+    }
 
     public bool AsksPasswordNow() => AsksPassword;
 

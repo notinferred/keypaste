@@ -89,7 +89,7 @@
         </Border>
 
         <Panel>
-          <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItemToSeeItHere}" IsVisible="{Binding OffersChoice}" />
+          <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItem}" IsVisible="{Binding OffersChoice}" />
 
           <!-- Several rows chosen: how many, and the two things that act on all of them. -->
           <ctl:EmptyState x:Name="SeveralChosen" Classes="buttons" Text="{Binding SeveralSelected}" IsVisible="{Binding HasSeveralSelected}">

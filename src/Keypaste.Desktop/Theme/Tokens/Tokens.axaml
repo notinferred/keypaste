@@ -903,9 +903,6 @@
   <Thickness x:Key="KpItemRowTwoMargin">0,6</Thickness>
   <Thickness x:Key="KpItemRowTwoIconMargin">0,1,0,0</Thickness>
   <x:Double x:Key="KpRowMarksSpacing">6</x:Double>
-  <Thickness x:Key="KpTrailBorderThickness">1</Thickness>
-  <CornerRadius x:Key="KpTrailCornerRadius">4</CornerRadius>
-  <Thickness x:Key="KpTrailPadding">4,0</Thickness>
   <x:Double x:Key="KpTrailMaxWidth">90</x:Double>
   <x:Double x:Key="KpSectionFoldMinHeight">28</x:Double>
   <Thickness x:Key="KpSectionFoldPadding">12,8,12,0</Thickness>
@@ -948,9 +945,10 @@
   <Thickness x:Key="KpSearchRingRoom">4</Thickness>
   <!-- The least between the search and what sits at each side of it in the title bar. -->
   <x:Double x:Key="KpSearchSideGap">12</x:Double>
-  <!-- How far its menu and its filter hang under the field and reach past its sides. -->
+  <!-- How far its menu and its filter hang under the field and start outside it, and how wide they are. -->
   <x:Double x:Key="KpSearchMenuGap">3</x:Double>
   <x:Double x:Key="KpSearchMenuReach">2</x:Double>
+  <x:Double x:Key="KpSearchMenuWidth">362</x:Double>
   <!-- The scope's name: its least width, and what its pill's sides and chevron take of the third of the bar it may fill. -->
   <x:Double x:Key="KpSearchScopeLeastWidth">24</x:Double>
   <x:Double x:Key="KpSearchScopeSides">30</x:Double>
@@ -971,6 +969,8 @@
   <x:Double x:Key="KpSearchScopeHeight">20</x:Double>
   <Thickness x:Key="KpSearchScopePadding">7,0</Thickness>
   <x:Double x:Key="KpSearchScopeSpacing">4</x:Double>
+  <!-- The scope menu opens under the field's edit line, not over it. -->
+  <x:Double x:Key="KpSearchScopeMenuGap">8</x:Double>
   <x:Double x:Key="KpSearchScopeChevronSize">11</x:Double>
   <x:Double x:Key="KpSearchMenuMaxHeight">560</x:Double>
   <!-- A menu row: 10 in, its icon 9 from its words, its end 18 after them; two lines 5 in from top and bottom, the second 1 under the first.
@@ -1049,11 +1049,14 @@
   <x:Double x:Key="KpLogStatusGap">8</x:Double>
   <Thickness x:Key="KpLogStatusMargin">0,0,0,18</Thickness>
   <Thickness x:Key="KpLogVerdictMargin">0,0,0,14</Thickness>
+  <x:Double x:Key="KpLogVerdictLinkGap">12</x:Double>
+  <x:Double x:Key="KpLogVerdictLineGap">4</x:Double>
   <x:Double x:Key="KpLogFiltersGap">6</x:Double>
   <Thickness x:Key="KpLogFiltersMargin">0,0,0,10</Thickness>
   <x:Double x:Key="KpLogFilterWordsWidth">220</x:Double>
   <!-- The summary and the divider below the whole record take 34 together. -->
   <x:Double x:Key="KpLogSummaryHeight">33</x:Double>
+  <Thickness x:Key="KpLogSentencePad">0,8</Thickness>
   <x:Double x:Key="KpLogTimeWidth">118</x:Double>
   <x:Double x:Key="KpLogActorWidth">136</x:Double>
   <x:Double x:Key="KpLogCellGap">8</x:Double>
@@ -1100,7 +1103,8 @@
   <x:Double x:Key="KpSheetLabelWidth">110</x:Double>
   <!-- A finding's page (210): its tables and how to fix it 30 apart; a login's icon 10 from its name; the steps 10 apart, each number
        a 20 circle 12 before its words; the vault menu over Security's list 18 in from its left and 16 from its right. -->
-  <x:Double x:Key="KpFindingPageGap">30</x:Double>
+  <x:Double x:Key="KpFindingPageGap">22</x:Double>
+  <x:Double x:Key="KpFindingLoginGap">18</x:Double>
   <x:Double x:Key="KpFixStepsGap">10</x:Double>
   <x:Double x:Key="KpFixStepGap">12</x:Double>
   <x:Double x:Key="KpStepNumberSize">20</x:Double>

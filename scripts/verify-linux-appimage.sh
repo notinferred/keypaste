@@ -3,7 +3,7 @@
 #
 # What it refuses:
 #   - a file name other than the declared appimage pattern expanded for this version;
-#   - an image that is not a 64-bit little-endian ELF runtime followed by a squashfs;
+#   - an image that is not a 64-bit little-endian ELF runtime for this machine's CPU followed by a squashfs;
 #   - a desktop entry or AppStream record that drops the full version, the description
 #     or keypaste as developer, a desktop entry that does not declare .kdbx's MIME type or take
 #     the file it is handed, or an AppRun other than the repository's;
@@ -27,13 +27,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ROOT
 readonly DEFINITION="${KEYPASTE_RELEASE_DEFINITION:-$ROOT/release-targets.json}"
-readonly RID='linux-x64'
 readonly ID='com.keypaste.app'
 
 die() { echo "::error::$*" >&2; exit 1; }
 jqr() { command jq -r "$@" | tr -d '\r'; }
 
-field() { od -An -v --endian=little -t "u$3" -j "$2" -N "$3" "$1" | tr -d ' '; }
+# A little-endian unsigned field of <size> bytes at <offset>, read byte by byte since BSD od has no --endian.
+field() { od -An -v -t u1 -j "$2" -N "$3" "$1" | awk '{ for (i = 1; i <= NF; i++) b[n++] = $i } END { if (n == 0) exit; v = 0; for (i = n - 1; i >= 0; i--) v = v * 256 + b[i]; printf "%d\n", v }'; }
 
 # e_shoff + e_shentsize * e_shnum, from an ELF64 LSB header; empty when the file is not one.
 elf_payload_offset() {
@@ -89,20 +89,33 @@ if [ "${1:-}" = "--selftest" ]; then
   exit 0
 fi
 
+# The image is this machine's, as build-linux-appimage.sh builds it; its runtime's ELF e_machine names that CPU.
+# shellcheck source=scripts/lib/rid.sh
+. "$ROOT/scripts/lib/rid.sh"
+RID="$(host_rid)" || exit 1
+readonly RID
+case "$RID" in
+  linux-x64) machine=62 ;;
+  linux-arm64) machine=183 ;;
+  *) die "no AppImage is declared for $RID" ;;
+esac
+
 [ $# -eq 4 ] || die "usage: verify-linux-appimage.sh <appimage> <version> <binary-version> <staged-payload-dir>"
 image="$1" version="$2" binary_version="$3" payload="$4"
 [ -f "$image" ] || die "no AppImage at $image"
 [ -d "$payload" ] || die "no staged payload at $payload"
 command -v unsquashfs >/dev/null 2>&1 || die "no unsquashfs (squashfs-tools); the image cannot be read without running it"
 
-package='.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == "appimage")'
-pattern="$(jqr "[$package] | if length == 1 then .[0].pattern else empty end" "$DEFINITION" 2>/dev/null || true)"
+# shellcheck disable=SC2016 # jq expands $rid, not bash.
+package='.components.app.targets[] | select(.rid == $rid) | .packages[] | select(.kind == "appimage")'
+pattern="$(jqr --arg rid "$RID" "[$package] | if length == 1 then .[0].pattern else empty end" "$DEFINITION" 2>/dev/null || true)"
 [ -n "$pattern" ] || die "$DEFINITION does not declare exactly one appimage package for app/$RID"
 expected_name="$(printf '%s' "$pattern" | sed -e "s/{version}/$version/g" -e "s/{rid}/$RID/g")"
 [ "$(basename "$image")" = "$expected_name" ] \
   || die "AppImage is named $(basename "$image"); the definition names it $expected_name"
 
 offset="$(elf_payload_offset "$image")" || die "$(basename "$image") does not start with an ELF64 LSB runtime"
+[ "$(field "$image" 18 2)" = "$machine" ] || die "$(basename "$image")'s runtime is for ELF machine $(field "$image" 18 2), not $RID's $machine"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT

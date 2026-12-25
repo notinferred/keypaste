@@ -1,19 +1,18 @@
 name: ci
 
 on:
-  # Every run tests what the plan says the change can affect. Only a version tag's run blocks anything: it is the
-  # release's evidence, runs every job, the tools jobs included, and signs the desktop candidates release.yml takes. A
-  # task branch's push runs nothing; a dispatch on it checks its final commit, planned against its merge-base. A release
-  # branch's push tests what the whole release affects on every runner, as a warning, so a failure shows the day its
-  # change lands; the release branch merges into main without waiting, and main's push runs nothing again. main's
-  # weekly schedule signs its packages between releases.
+  # Every run tests what the plan says the change can affect. A version tag's run is the release's evidence: it runs
+  # every job, the tools jobs included, and signs the desktop candidates release.yml takes. A task branch's push runs
+  # nothing; its pull request into main, or a dispatch on it, tests its change. A release branch's push tests what the
+  # whole release affects on every runner, so a failure shows the day its change lands. A pull request into main merges
+  # once its ci ok passes, and main's push runs nothing again. main's weekly schedule signs its packages between releases.
   push:
     branches: ['release/**']
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
-  # Only a pull request into main is tested. A fork's or Dependabot's runs everything; a release branch's reports its
-  # push run's verdict (see plan).
+  # Only a pull request into main is tested. A task branch's runs what its change affects, a fork's or Dependabot's runs
+  # everything, and a release branch's reports its push run's verdict (see plan).
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -70,13 +69,14 @@ jobs:
   # Every job needs only plan, or nothing, so a failure in one never hides another's verdict, but those that take another
   # job's output: package's targets and aot-keepassxc's binary.
   # plan decides which areas the change can affect (scripts/plan-areas.txt), and each job runs only for its own. A
-  # release branch's push and a dispatch on a task branch compare with its merge-base, on every runner; a tag-tier or
-  # signing dispatch and every other event plan everything, because a release counts only a ci run that skipped none.
+  # release branch's push, a task branch's pull request and a dispatch on one compare with a merge-base, on every
+  # runner; a tag-tier or signing dispatch and every other event plan everything, because a release counts only a ci run
+  # that skipped none.
   # A release branch's pull request into main tests nothing itself: the branch's push run already tested the same
   # commit, so plan and checks skip, every job that needs plan skips with it, and ci ok mirrors the push run's verdict.
   # A fork's or Dependabot's pull request has no push run, so it runs everything.
   plan:
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/') }}
+    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
@@ -84,6 +84,7 @@ jobs:
     outputs:
       docs_only: ${{ steps.plan.outputs.docs_only }}
       backend: ${{ steps.plan.outputs.backend }}
+      musl: ${{ steps.musl.outputs.enabled }}
       desktop: ${{ steps.plan.outputs.desktop }}
       extension: ${{ steps.plan.outputs.extension }}
       packaging: ${{ steps.plan.outputs.packaging }}
@@ -91,13 +92,16 @@ jobs:
       # fails neither ci ok nor the run; 'true' makes it block like every other job, once ci-verdict.sh counts 10 green
       # runs in a row on main.
       install_acts_blocks: 'false'
+      # The same switch for macos-card, which a tag's run has too: with 'true', take it out of require-green-gates.sh's
+      # advisory jobs as well.
+      macos_card_blocks: 'false'
       # The one condition for signing and attesting packages: a push of a v* tag, and main's weekly schedule, which
       # proves signing still works between releases. A push to main, a dispatch and every other event package unsigned;
       # adding an event here signs its packages too.
       signed_packages: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main') }}
       # Whether the change touched what a setup step reads, so ci ok calls a failed setup step a regression.
       setup: ${{ steps.plan.outputs.setup }}
-      # False only for a task branch's plan, which ci no longer runs: a local plan tests the backend on Linux alone.
+      # False only for a local plan, which tests the backend on Linux alone; every run here gets true.
       every_runner: ${{ steps.plan.outputs.every_runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -111,7 +115,15 @@ jobs:
         shell: bash
         env:
           PLAN_EVERYTHING: ${{ inputs.tag_tier || inputs.signing_rehearsal }}
+          PLAN_TASK_PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'dependabot/') }}
         run: bash scripts/verify.sh plan
+
+      - name: Check whether the Alpine CLI is in the build
+        id: musl
+        shell: bash
+        run: |
+          enabled="$(jq -L scripts/lib -r 'include "published-by"; any(.components.cli.targets[]; .rid == "linux-musl-x64" and built)' release-targets.json)"
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
 
   # It skips wherever plan skips.
   checks:
@@ -119,7 +131,7 @@ jobs:
     needs: plan
     if: ${{ !inputs.only_tools }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -177,7 +189,7 @@ jobs:
     needs: plan
     if: ${{ !inputs.only_tools && (needs.plan.outputs.backend == 'true' || needs.plan.outputs.desktop == 'true') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -388,6 +400,28 @@ jobs:
           chmod +x artifacts/release/linux-x64/keypaste
           bash scripts/verify.sh aot --test-only
 
+  # The musl CLI as release.yml builds it: published in .NET's Alpine SDK image, then run on a clean Alpine 3.23, its floor,
+  # where Alpine's own KeePassXC reads what it writes (SECURITY.md law 14). GitHub's own steps don't run in Alpine, so
+  # scripts/musl-cli.sh runs both in containers.
+  aot-musl:
+    name: aot publish and KeePassXC (linux-musl-x64)
+    needs: plan
+    if: ${{ !inputs.only_tools && needs.plan.outputs.backend == 'true' && needs.plan.outputs.musl == 'true' }}
+    runs-on: ubuntu-24.04
+    # Unmeasured: aot's limit, plus the KeePassXC check, until its green runs give a slowest time to double.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Publish the musl CLI in Alpine and verify it on Alpine 3.23
+        shell: bash
+        run: |
+          bash scripts/musl-cli.sh publish
+          bash scripts/musl-cli.sh check
+
   targets:
     needs: plan
     if: ${{ !inputs.only_tools && needs.plan.outputs.packaging == 'true' }}
@@ -419,7 +453,8 @@ jobs:
 
   # The format job checks this solution's format too.
   # One build per runner: the desktop tests, then the app, the CLI and an agent as real processes: approvals, locks, saves
-  # and the session's lifecycle, and on Linux the clipboard's markers.
+  # and the session's lifecycle, and on Linux the clipboard's markers. The tests that draw the screens, which on Linux include
+  # the state checks, are desktop-screens': both sets on one runner would pass the time limit.
   desktop:
     name: desktop tests and gates (${{ matrix.os }})
     needs: plan
@@ -429,7 +464,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -441,9 +476,9 @@ jobs:
           nuget-cache: save
           native-libraries: save
 
-      - name: Restore, build and test desktop and consistency
+      - name: Restore, build and test desktop and consistency, but the drawn screens
         shell: bash
-        run: bash scripts/verify.sh desktop
+        run: bash scripts/verify.sh desktop-app
 
       - name: Keep the desktop test logs
         if: always()
@@ -464,6 +499,50 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-test-results-${{ matrix.os }}
+          path: artifacts/test-results/**/*.trx
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # require-green-gates.sh counts every job whose name starts with "desktop tests", so a release needs these green too.
+  desktop-screens:
+    name: desktop tests of the drawn screens (${{ matrix.os }})
+    needs: plan
+    if: ${{ !inputs.only_tools && needs.plan.outputs.desktop == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+        with:
+          native-libraries: restore
+
+      - name: Restore, build and test the drawn screens
+        shell: bash
+        run: bash scripts/verify.sh desktop-screens
+
+      - name: Keep the drawn screens' test logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-screens-test-logs-${{ matrix.os }}
+          path: artifacts/test-logs/app-*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Keep the test reports and their timings
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-screens-test-results-${{ matrix.os }}
           path: artifacts/test-results/**/*.trx
           if-no-files-found: ignore
           retention-days: 7
@@ -517,7 +596,7 @@ jobs:
     needs: plan
     if: ${{ !inputs.only_tools && needs.plan.outputs.desktop == 'true' }}
     runs-on: macos-15
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -736,15 +815,14 @@ jobs:
         with:
           subject-path: artifacts/dist/keypaste-app-*.AppImage
 
-      # The .deb, the .rpm and the unsigned repository metadata naming them, which sign-linux-repo.sh checks before it signs.
-      - name: Attest the Linux system packages and their repository metadata
+      # The .deb and the .rpm; the linux repository job attests the metadata naming every CPU's.
+      - name: Attest the Linux system packages
         if: needs.plan.outputs.signed_packages == 'true' && github.ref_type == 'tag' && matrix.linux_packages && steps.rehearsal.outputs.trusted == ''
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             artifacts/dist/keypaste-app-*.deb
             artifacts/dist/keypaste-app-*.rpm
-            artifacts/dist/keypaste-app-*-repository.tar.gz
 
       - name: Attest the internal DMG
         if: needs.plan.outputs.signed_packages == 'true' && github.ref_type == 'tag' && matrix.dmg && steps.rehearsal.outputs.trusted == ''
@@ -801,12 +879,114 @@ jobs:
       KEYPASTE_CRASH_URL: none
     steps: *package-steps
 
+  # The one apt and dnf repository metadata archive, from every Linux target's .deb and .rpm as its package job built them,
+  # unsigned: sign-linux-repo.sh checks it before it signs. It keeps the linux-x64 name it had before arm64 joined.
+  linux-repository:
+    name: package (linux repository)
+    needs: [plan, package]
+    if: ${{ needs.plan.outputs.signed_packages != 'true' }}
+    runs-on: ubuntu-24.04
+    # Unmeasured: two downloads, a package install and the metadata of four packages, until green runs give a time.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps: &linux-repository-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: app-linux-*
+          path: ${{ runner.temp }}/packages
+          merge-multiple: true
+
+      - name: Build the repository metadata and check it
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/apt-install.sh --no-install-recommends apt-utils createrepo-c
+          # The definition's name around a placeholder version gives what comes before and after it.
+          named="$(scripts/verify-desktop-candidate.sh --name VERSION linux-x64 deb)"
+          found="$(find "$RUNNER_TEMP/packages" -maxdepth 1 -type f -name "${named%%VERSION*}*${named#*VERSION}")"
+          [ "$(printf '%s' "$found" | grep -c .)" = 1 ] || { echo "::error::the package jobs left no single linux-x64 .deb"; exit 1; }
+          version="$(basename "$found")"; version="${version#"${named%%VERSION*}"}"; version="${version%"${named#*VERSION}"}"
+          packages=()
+          for rid in $(jq -r '.components.app.targets[] | select([.packages[]? | select(.kind == "deb")] | length > 0) | .rid' release-targets.json); do
+            for kind in deb rpm; do
+              name="$(scripts/verify-desktop-candidate.sh --name "$version" "$rid" "$kind")"
+              (cd "$RUNNER_TEMP/packages" && sha256sum -c "$name.sha256")
+              packages+=("$RUNNER_TEMP/packages/$name")
+            done
+          done
+          archive="$(bash scripts/build-linux-packages.sh --repository "$version" artifacts/dist "${packages[@]}")"
+          bash scripts/verify-linux-packages.sh --repository "$archive" "$version" "${packages[@]}"
+          name="$(basename "$archive")"
+          (cd artifacts/dist && sha256sum "$name" > "$name.sha256" && sha256sum -c "$name.sha256")
+
+      - name: Attest the repository metadata
+        if: needs.plan.outputs.signed_packages == 'true' && github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: artifacts/dist/keypaste-app-*-repository.tar.gz
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-linux-repository
+          path: artifacts/dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  linux-repository-signed:
+    name: package-signed (linux repository)
+    needs: [plan, package-signed]
+    if: ${{ needs.plan.outputs.signed_packages == 'true' }}
+    runs-on: ubuntu-24.04
+    # Unmeasured: two downloads, a package install and the metadata of four packages, until green runs give a time.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps: *linux-repository-steps
+
+  # The bundle this run packaged, on the first macOS whose AppKit puts a class of its own on the windows of an app that names
+  # its SDK. The package jobs run on macOS 15, where a card that this keeps from becoming a panel still becomes one.
+  # plan's macos_card_blocks decides whether a failure here fails ci ok and the run.
+  macos-card:
+    name: macos-card (macos-26)
+    needs: [plan, package, package-signed]
+    if: ${{ !cancelled() && (needs.package.result == 'success' || needs.package-signed.result == 'success') }}
+    continue-on-error: ${{ needs.plan.outputs.macos_card_blocks != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/check-macos-card.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-bundle-osx-arm64
+          path: ${{ runner.temp }}/bundle
+
+      - name: Make the bundle's unlock card and hold it to being a panel
+        shell: bash
+        run: |
+          set -euo pipefail
+          ditto -x -k "$RUNNER_TEMP/bundle/keypaste.app.zip" "$RUNNER_TEMP/app"
+          scripts/check-macos-card.sh "$RUNNER_TEMP/app/keypaste.app"
+
   # This run's Linux package installed on a fresh runner, then the install exercise and the desktop acts through
   # install-desktop.yml. A tag's packages carry no -dryrun suffix and are installed by install-desktop.yml's own dispatch.
   # plan's install_acts_blocks decides whether a failure here fails ci ok and the run.
   install-acts:
-    needs: [plan, package, package-signed]
-    if: ${{ !cancelled() && github.ref_type != 'tag' && (needs.package.result == 'success' || needs.package-signed.result == 'success') }}
+    needs: [plan, package, package-signed, linux-repository, linux-repository-signed]
+    if: ${{ !cancelled() && github.ref_type != 'tag' && (needs.linux-repository.result == 'success' || needs.linux-repository-signed.result == 'success') }}
     uses: ./.github/workflows/install-desktop.yml
     with:
       ci_run_id: ${{ github.run_id }}
@@ -940,17 +1120,16 @@ jobs:
         shell: bash
         run: bash scripts/verify.sh tools
 
-  # Finds the push run that tested a release branch's pull request's commit. When there is none, ci ok is skipped rather
-  # than failed: its verdict would only say a run is missing, which the push run's own ci ok already decides.
+  # Finds the push run that tested a release branch's pull request's commit. When there is none, ci ok fails,
+  # since a skipped check would read as a pass for a commit nothing tested.
   push-run:
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 40
     permissions:
       actions: read
     outputs:
       run_id: ${{ steps.find.outputs.run_id }}
-      found: ${{ steps.find.outputs.found }}
     steps:
       - name: Find the push run for the same commit
         id: find
@@ -975,49 +1154,44 @@ jobs:
             echo "::error::gh api $1 failed 10 times in a row" >&2
             return 1
           }
-          # The push and the pull request's event arrive together, so the push run may not be listed yet; a branch
+          # GitHub can deliver a push event minutes late, so this waits up to 30 minutes for the push run; a branch
           # pushed again at the same commit has several, and the latest decides.
           run_id=''
-          for _ in $(seq 20); do
+          for _ in $(seq 120); do
             run_id="$(api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=$HEAD_REF&head_sha=$HEAD_SHA&per_page=100" \
               --jq '.workflow_runs | max_by(.created_at) | .id // empty')"
             [ -n "$run_id" ] && break
             sleep 15
           done
           if [ -z "$run_id" ]; then
-            echo "::notice::no ci push run for $HEAD_SHA, so ci ok is skipped; push the branch again to start one"
-            echo found=false >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error::no ci push run for $HEAD_SHA after 30 minutes; if it has appeared since, rerun this run's failed jobs, otherwise push a new commit"
+            exit 1
           fi
-          echo found=true >> "$GITHUB_OUTPUT"
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
 
   # The one check a pull request needs green: a skipped job passes, and any other result does not. It runs on a cancelled
-  # run too and fails it, since a skipped required check would pass a commit nothing finished checking. An advisory job
+  # run too and fails it, since a skipped check would pass a commit nothing finished checking. An advisory job
   # (continue-on-error) reads as success here when it fails, and ci-verdict.sh labels its failure as a warning; a
   # cancelled job fails ci ok whichever it is, since nothing finished checking it.
   # On a pull request whose push run tested its commit, every other job skips and ci ok waits for that run and reports
-  # its ci ok, so both ci ok checks on the commit agree whichever one the ruleset reads; the wait is bounded by the push
+  # its ci ok, so both ci ok checks on the commit agree; the wait is bounded by the push
   # run's own longest path.
-  # A task branch's pull request into main has no push run to report, since ci runs on no task branch's push, so ci ok
-  # skips there with every other job rather than failing for a run that was never meant to exist; so does a release
-  # branch's pull request whose push run push-run did not find.
   ok:
     name: ci ok
-    if: ${{ always() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.head_ref, 'release/')) && needs.push-run.outputs.found != 'false' }}
-    needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
+    if: always()
+    needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, aot-musl, targets, desktop, desktop-screens, extension, desktop-macos, package, package-signed, linux-repository, linux-repository-signed, macos-card, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) && 3 || 120 }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/') && 120 || 3 }}
     # Reading the run's jobs and their annotations, to label each failure.
     permissions:
       contents: read
       actions: read
       checks: read
     env:
-      KEYPASTE_ADVISORY_JOBS: ${{ needs.plan.outputs.install_acts_blocks == 'true' && 'branded-browsers cultures-full scaled-tests' || 'branded-browsers cultures-full scaled-tests install-acts' }}
+      KEYPASTE_ADVISORY_JOBS: branded-browsers cultures-full scaled-tests${{ needs.plan.outputs.install_acts_blocks != 'true' && ' install-acts' || '' }}${{ needs.plan.outputs.macos_card_blocks != 'true' && ' macos-card' || '' }}
     steps:
       - name: Report the push run's ci ok for the same commit
-        if: ${{ !(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) }}
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/') && needs.push-run.result == 'success' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1081,12 +1255,13 @@ jobs:
         shell: bash
         env:
           INSTALL_ACTS: ${{ needs.install-acts.result }}
+          MACOS_CARD: ${{ needs.macos-card.result }}
           BRANDED_BROWSERS: ${{ needs.branded-browsers.result }}
           CULTURES_FULL: ${{ needs.cultures-full.result }}
           SCALED_TESTS: ${{ needs.scaled-tests.result }}
         run: |
           ran=false
-          for result in "$INSTALL_ACTS" "$BRANDED_BROWSERS" "$CULTURES_FULL" "$SCALED_TESTS"; do
+          for result in "$INSTALL_ACTS" "$MACOS_CARD" "$BRANDED_BROWSERS" "$CULTURES_FULL" "$SCALED_TESTS"; do
             case "$result" in ''|skipped) ;; *) ran=true ;; esac
           done
           echo "ran=$ran" >> "$GITHUB_OUTPUT"
@@ -1101,7 +1276,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       # Labels only; the verdict above is already decided. On a rerun it also names each flake, a job that failed before
-      # and passed now; for install-acts while advisory, it counts its green runs in a row.
+      # and passed now; for install-acts and macos-card while advisory, it counts their green runs in a row.
       - name: Label each failed job, with its rerun or reproduce command
         if: always() && (steps.verdict.outcome == 'failure' || steps.advisory.outputs.ran == 'true' || github.run_attempt != '1')
         continue-on-error: true
@@ -1111,13 +1286,13 @@ jobs:
           KEYPASTE_SETUP_CHANGED: ${{ needs.plan.outputs.setup }}
           KEYPASTE_VERDICT: ${{ steps.verdict.outcome }}
           KEYPASTE_RUN_ATTEMPT: ${{ github.run_attempt }}
-          KEYPASTE_BASE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
+          KEYPASTE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bash scripts/ci-verdict.sh "$GITHUB_RUN_ID" .github/workflows/ci.yml
 
   # On main's schedule only, so a branch's failure opens no issue: one open issue per advisory job, labelled
   # ci-advisory, commented with each failed run and closed when the job passes again. Only it may write issues.
   advisory-report:
-    needs: [ok, install-acts, branded-browsers, cultures-full, scaled-tests]
+    needs: [ok, macos-card, install-acts, branded-browsers, cultures-full, scaled-tests]
     if: ${{ always() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -1136,4 +1311,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci-advisory.sh "$GITHUB_RUN_ID" install-acts branded-browsers cultures-full scaled-tests
+        run: bash scripts/ci-advisory.sh "$GITHUB_RUN_ID" macos-card install-acts branded-browsers cultures-full scaled-tests

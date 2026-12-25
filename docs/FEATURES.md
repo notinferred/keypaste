@@ -36,7 +36,7 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | `keypaste env set`, `rm`, `export`, `diff`, `tag` and `untag` | The same verb under `keypaste project` |
 | `-p`, `--profile` and `--profiles` on `run` and the project commands | `-s`, `--stage` and `--stages`; the old flags still work through 1.x and print a one-line notice |
 | The app's Environments and its Environment template | Projects and the Project template |
-| The item kind `environment`, kept in the file and given to agents | `project`; `environment` is still read, and keypaste's next save rewrites it |
+| The item kind `environment`, stored in the vault and returned to agents | `project`. The vault upgrade at first unlock renames the kind in items and their history and saves the change. |
 | `keypaste clients [<agent>] [--set …] [--run …] [--forget …] [--remove]` | `keypaste agents [ls]`, `agents set <agent> <value>=ask\|block\|every` or `--run on\|off`, `agents forget <agent> <key>`, `agents rm <agent>` ([keypaste agents](cli/agents.md)) |
 | `keypaste setup --client <a,b>` and `keypaste log --client <text>` | `setup --tool` and `log --agent`; the old flag keeps working with a notice until 2.0 |
 | `keypaste share --print`, `project export --dotenv` and `project export --force` | `--reveal`, `--reveal` and `--yes`, which also answers `export`'s new question before replacing a file; the old flags still work through 1.x and print a one-line notice |

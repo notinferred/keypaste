@@ -94,12 +94,12 @@ internal sealed partial class KeePassInterop
             return _hmac.GetHashAndReset();
         }
 
-        internal byte[] Of(PwGroup group) => Digest(group, dated: true);
+        internal byte[] Of(PwGroup group) => Digest(group, stamps: true);
 
-        /// <summary>A group's digest without when it was last changed, which an edit of an item in it dates too.</summary>
-        internal byte[] OfUndated(PwGroup group) => Digest(group, dated: false);
+        /// <summary>A group's digest without what an edit of an entry in it, or only viewing it, changes.</summary>
+        internal byte[] OfDetails(PwGroup group) => Digest(group, stamps: false);
 
-        private byte[] Digest(PwGroup group, bool dated)
+        private byte[] Digest(PwGroup group, bool stamps)
         {
             _hmac.AppendData("group"u8);
             Add(group.Uuid);
@@ -108,13 +108,13 @@ internal sealed partial class KeePassInterop
             Add((long)group.IconId);
             Add(group.CustomIconUuid);
             Add(Second(group.CreationTime));
-            Add(dated ? Second(group.LastModificationTime) : 0L);
+            Add(stamps ? Second(group.LastModificationTime) : 0);
             Add(Second(group.ExpiryTime));
             Add(group.Expires);
             Add(group.DefaultAutoTypeSequence);
             Add(group.EnableAutoType);
             Add(group.EnableSearching);
-            Add(group.LastTopVisibleEntry);
+            Add(stamps ? group.LastTopVisibleEntry : PwUuid.Zero);
             Add(TagsOf(group));
             Add(group.CustomData);
             return _hmac.GetHashAndReset();

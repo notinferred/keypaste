@@ -1,8 +1,9 @@
 # The .deb and .rpm of the desktop app, built by scripts/build-linux-packages.sh from the payload the AppImage carries.
-# That script sets the ${KEYPASTE_*} variables, and nothing else here changes per release. nfpm 2.49 expands variables in
-# version and the other package fields, but in a contents entry's src and dst only where the entry says expand: true.
+# That script sets the ${KEYPASTE_*} variables, arch among them, and nothing else here changes per release or CPU. nfpm
+# 2.49 expands variables in arch, version and the other package fields, but in a contents entry's src and dst only where
+# the entry says expand: true.
 name: keypaste
-arch: amd64
+arch: ${KEYPASTE_PACKAGE_ARCH}
 platform: linux
 version: ${KEYPASTE_PACKAGE_VERSION}
 version_schema: none

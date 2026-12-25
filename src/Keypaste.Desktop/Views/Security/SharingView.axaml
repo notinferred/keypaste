@@ -16,21 +16,8 @@
 
         <StackPanel Classes="section" IsVisible="{Binding HasRows}">
           <Grid Classes="section-head" ColumnDefinitions="*,Auto">
-            <TextBlock Name="CheckedText" Classes="caption table-inset" VerticalAlignment="Center" Text="{Binding CheckedText}"
-                       ToolTip.Tip="{x:Static res:Strings.ChooseShareInAnItemsMenuToMakeOne}" />
-            <Button Grid.Column="1"
-                    x:Name="CheckStatus"
-                    Classes="sm"
-                    Classes.busy="{Binding RefreshCommand.IsRunning}"
-                    ToolTip.Tip="{x:Static res:Strings.AskTheShareServerHowManyViewsXbaa6a2}"
-                    Command="{Binding RefreshCommand}"
-                    AutomationProperties.Name="{x:Static res:Strings.CheckStatus}">
-              <StackPanel Classes="icon-label">
-                <ctl:KpIcon Classes="small" Icon="refresh-cw" Classes.spinning="{Binding RefreshCommand.IsRunning}" />
-                <TextBlock Text="{x:Static res:Strings.CheckStatus}" IsVisible="{Binding !RefreshCommand.IsRunning}" />
-                <TextBlock Text="{x:Static res:Strings.CheckingStatus}" IsVisible="{Binding RefreshCommand.IsRunning}" />
-              </StackPanel>
-            </Button>
+            <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.LinksHeading}" />
+            <TextBlock Grid.Column="1" Name="CheckedText" Classes="caption" VerticalAlignment="Center" Text="{Binding CheckedText}" />
           </Grid>
 
           <ctl:BoxedTable x:Name="Shares" ClipToBounds="True">
@@ -47,18 +34,20 @@
                                 Command="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).ConfirmRevokeCommand}"
                                 CommandParameter="{Binding}" />
                       </Grid>
-                      <Grid Classes="share-cells" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding !IsConfirming}">
+                      <!-- The drawn widths, 181, 262 and 150, as shares of the row, so they give way together where the pane is narrow. -->
+                      <Grid Classes="share-cells" ColumnDefinitions="181*,262*,150*" IsVisible="{Binding !IsConfirming}">
                         <StackPanel Classes="share-lines">
-                          <TextBlock Classes="mono" Text="{Binding What}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding What}" />
-                          <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
-                          <TextBlock Name="ShareReceipt" Classes="caption" Text="{Binding Receipt}" TextWrapping="Wrap"
+                          <TextBlock Name="ShareTitle" Classes="mono" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding What}" />
+                          <TextBlock Name="ShareDetail" Classes="cell-small" Text="{Binding Detail}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Classes="share-lines">
+                          <TextBlock Name="ShareState" Classes="share-state" Text="{Binding State}" TextWrapping="Wrap" />
+                          <TextBlock Name="ShareWhen" Classes="cell-small" Text="{Binding When}" TextWrapping="Wrap"
+                                     IsVisible="{Binding When, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <TextBlock Name="ShareReceipt" Classes="cell-small" Text="{Binding Receipt}" TextWrapping="Wrap"
                                      IsVisible="{Binding Receipt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Classes="status-line" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                          <Border Classes="dot" Classes.ok="{Binding IsOk}" Classes.info="{Binding IsInfo}" />
-                          <TextBlock Classes="status label" Classes.ok="{Binding IsOk}" Classes.info="{Binding IsInfo}" Text="{Binding Status}" />
-                        </StackPanel>
-                        <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center" Classes.persistent="{Binding Opens}">
+                        <ctl:HoverActions Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Classes.persistent="{Binding Opens}">
                           <Button Name="RevokeRow"
                                   Classes="sm row-action"
                                   Classes.ghost="{Binding !Opens}"
@@ -74,7 +63,6 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ctl:BoxedTable>
-          <TextBlock x:Name="LinksNotShownAgain" Classes="caption table-inset" TextWrapping="Wrap" Text="{x:Static res:Strings.LinksCantBeShownAgain}" />
         </StackPanel>
       </StackPanel>
 </UserControl>

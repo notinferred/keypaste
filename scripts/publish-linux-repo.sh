@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Makes a release's apt and dnf metadata, with the signatures the founder made, the live repository at dl.keypaste.com;
-# run by publish-linux-repo.yml, which holds the bucket's credentials and never the key that signs (docs/RELEASE.md).
+# Publishes locally signed apt and dnf metadata to dl.keypaste.com.
+# publish-linux-repo.yml supplies the bucket credentials. The signing key stays local (docs/RELEASE.md).
 #
 # What it refuses, before anything is uploaded:
 #   - a version release-targets.json does not record published for the app and advertised, or a prerelease;
@@ -54,7 +54,7 @@ selftest() {
   # shellcheck disable=SC2064 # the folder is known now.
   trap "GNUPGHOME='$tmp/signer' gpgconf --kill all >/dev/null 2>&1; GNUPGHOME='$tmp/other' gpgconf --kill all >/dev/null 2>&1; GNUPGHOME='$tmp/verifier' gpgconf --kill all >/dev/null 2>&1; rm -rf '$tmp'" EXIT
   mkdir -m 700 "$tmp/signer" "$tmp/other" "$tmp/verifier"
-  # The checks' own gpg runs in a home of their own, never the person's.
+  # Keep every GnuPG operation in a temporary home.
   export GNUPGHOME="$tmp/verifier"
   GNUPGHOME="$tmp/signer" gpg --batch --quiet --passphrase '' --quick-generate-key 'throwaway repository key' ed25519 sign 1d 2>/dev/null
   GNUPGHOME="$tmp/other" gpg --batch --quiet --passphrase '' --quick-generate-key 'another key' ed25519 sign 1d 2>/dev/null
@@ -99,12 +99,16 @@ selftest() {
   printf '<more/>\n' >> "$tmp/changed-rpm/rpm/repodata/repomd.xml"
   expect refused 'a repomd.xml changed after signing' linux_repo_verify_signatures "$tmp/public.asc" "$tmp/changed-rpm"
 
-  # The origin, as a curl that answers with FAKE_STATUS and a Packages naming FAKE_LIVE.
+  # The fake origin serves a live apt version or a file at the expected dnf URL.
   mkdir -p "$tmp/bin"
   cat > "$tmp/bin/curl" <<'CURL'
 #!/usr/bin/env bash
-out=''
-while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac; done
+out='' url=''
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; https://*) url="$1"; shift ;; *) shift ;; esac; done
+if [ -n "${FAKE_PRIMARY:-}" ]; then
+  [ "$url" = "$FAKE_PRIMARY_URL" ] && [ -f "$FAKE_PRIMARY" ] || exit 22
+  exec cp "$FAKE_PRIMARY" "$out"
+fi
 [ "$FAKE_STATUS" != fail ] || exit 6
 [ -z "$out" ] || printf 'Package: keypaste\nFilename: v%s/keypaste_%s_amd64.deb\n' "$FAKE_LIVE" "$FAKE_LIVE" > "$out"
 printf '%s' "$FAKE_STATUS"
@@ -137,35 +141,47 @@ CURL
   expect refused 'back with no live repository' back 404 '' withdrawn 1.0.1
   expect refused 'back with an origin that does not answer' back fail '' withdrawn 1.0.1
 
-  # Rebuilt metadata: the published Packages and packages, dated later.
-  rebuilt() { # rebuilt <folder> <date> <rpm-sha256> <Packages text>
-    mkdir -p "$1/dists/stable/main/binary-amd64" "$1/rpm/repodata"
-    printf '%s\n' "$4" > "$1/dists/stable/main/binary-amd64/Packages"
-    gzip -9 -n -c "$1/dists/stable/main/binary-amd64/Packages" > "$1/dists/stable/main/binary-amd64/Packages.gz"
-    printf 'Origin: keypaste\nDate: %s\n' "$2" > "$1/dists/stable/Release"
-    printf '<package><checksum type="sha256" pkgid="YES">%s</checksum></package>\n' "$3" | gzip -n > "$1/rpm/repodata/abc-primary.xml.gz"
-    printf 'Types: deb\n' > "$1/keypaste.sources"
-    printf 'repo_gpgcheck=1\n' > "$1/keypaste.repo"
-  }
-  rebuilt "$tmp/published" 'Tue, 01 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'
-  rebuilt "$tmp/later" 'Wed, 09 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'
-  rebuilt "$tmp/same-date" 'Tue, 01 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'
-  rebuilt "$tmp/other-rpm" 'Wed, 09 Dec 2026 10:00:00 UTC' bbbb 'Filename: v1.0.1/keypaste.deb'
-  rebuilt "$tmp/other-deb" 'Wed, 09 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.2/keypaste.deb'
-  expect accepted 'rebuilt metadata naming the published packages, dated later' linux_repo_check_rebuilt "$tmp/published" "$tmp/later"
-  expect refused 'rebuilt metadata dated no later, the old one replayed' linux_repo_check_rebuilt "$tmp/published" "$tmp/same-date"
-  expect refused 'rebuilt metadata naming another .rpm' linux_repo_check_rebuilt "$tmp/published" "$tmp/other-rpm"
-  expect refused 'rebuilt metadata with another Packages' linux_repo_check_rebuilt "$tmp/published" "$tmp/other-deb"
-  rebuilt "$tmp/other-repo" 'Wed, 09 Dec 2026 10:00:00 UTC' aaaa 'Filename: v1.0.1/keypaste.deb'
-  printf 'repo_gpgcheck=0\n' > "$tmp/other-repo/keypaste.repo"
-  expect refused 'rebuilt metadata with another keypaste.repo' linux_repo_check_rebuilt "$tmp/published" "$tmp/other-repo"
+  # Both the local signer and the publisher check the attested files before accepting rebuilt metadata.
+  python3 -I -S "$ROOT/scripts/fixtures/linux-repo.py" "$tmp"
+  local x64="$tmp/keypaste-app-9.9.8-linux-x64" fixture
+  local packages=(linux_repo_check_packages "$ROOT/release-targets.json" 9.9.8)
+  expect accepted 'the published x64 packages alone' "${packages[@]}" "$tmp/published" published "$x64.deb" "$x64.rpm"
+  expect accepted 'the published packages for both CPUs' "${packages[@]}" "$tmp/published-both" published "$tmp/"*.deb "$tmp/"*.rpm
+  expect refused 'no arm64 records for published arm64 files' "${packages[@]}" "$tmp/published" published "$tmp/"*.deb "$tmp/"*.rpm
+  expect refused 'an arm64 record for an x64-only release' "${packages[@]}" "$tmp/published-both" published "$x64.deb" "$x64.rpm"
+  expect refused 'the wrong architecture in a published apt index' "${packages[@]}" "$tmp/wrong-apt-arch" published "$tmp/"*.deb "$tmp/"*.rpm
+
+  expect accepted 'rebuilt x64 metadata dated later' linux_repo_check_rebuilt "$tmp/published" "$tmp/later"
+  expect refused 'rebuilt metadata dated no later, the old one replayed' linux_repo_check_rebuilt "$tmp/published" "$tmp/published"
+  expect accepted 'both CPUs in a different order' linux_repo_check_rebuilt "$tmp/published-both" "$tmp/later-both"
+  expect refused 'a newer dnf revision with the old apt date' linux_repo_check_rebuilt "$tmp/published-both" "$tmp/same-date"
+  expect refused 'a nonnumeric published revision' linux_repo_check_rebuilt "$tmp/bad-original" "$tmp/later-both"
+  for fixture in same-revision older-revision bad-revision missing-revision two-revisions; do
+    expect refused "newer apt metadata with $fixture" linux_repo_check_rebuilt "$tmp/published-both" "$tmp/$fixture"
+  done
+  expect refused 'rebuilt metadata dropping the arm64 index' linux_repo_check_rebuilt "$tmp/published-both" "$tmp/later"
+  expect refused 'rebuilt metadata adding an arm64 index' linux_repo_check_rebuilt "$tmp/published" "$tmp/later-both"
+  for fixture in other-deb swap-arches swap-locations swap-digests missing extra duplicate wrong-base wrong-hash decoy two-primary; do
+    expect refused "rebuilt metadata with $fixture" linux_repo_check_rebuilt "$tmp/published-both" "$tmp/$fixture"
+  done
+  printf 'repo_gpgcheck=0\n' > "$tmp/later/keypaste.repo"
+  expect refused 'rebuilt metadata with another keypaste.repo' linux_repo_check_rebuilt "$tmp/published" "$tmp/later"
+
+  local primary=rpm/repodata/b-primary.xml.gz
+  # shellcheck disable=SC2329 # expect runs it.
+  readback() { PATH="$tmp/bin:$PATH" FAKE_PRIMARY_URL="$ORIGIN/$primary" FAKE_PRIMARY="$2" linux_repo_check_served_primary "$ORIGIN" "$1"; }
+  expect accepted 'the x64 primary index' readback "$tmp/published" "$tmp/published/$primary"
+  expect accepted 'the referenced two-CPU index despite a decoy' readback "$tmp/later-both" "$tmp/later-both/$primary"
+  expect refused 'a missing primary index' readback "$tmp/later-both" "$tmp/absent"
+  gzip -dc "$tmp/later-both/$primary" | gzip -1 -n > "$tmp/recompressed.gz"
+  expect refused 'the same primary XML served with different bytes' readback "$tmp/later-both" "$tmp/recompressed.gz"
 
   [ "$failed" -eq 0 ] || die "publish-linux-repo.sh's refusals do not hold"
   echo "publish-linux-repo.sh refuses what it should"
 }
 
 if [ "${1:-}" = --selftest ]; then
-  for tool in gpg gpgv gpgconf; do command -v "$tool" >/dev/null 2>&1 || die "no $tool on this computer"; done
+  for tool in gpg gpgv gpgconf python3; do command -v "$tool" >/dev/null 2>&1 || die "no $tool on this computer"; done
   selftest
   exit 0
 fi
@@ -177,7 +193,7 @@ case "${1:-}" in
   --back-to) [ $# -eq 4 ] || usage; mode=back version="$2" metadata="$3" signatures="$4" ;;
   *) [ $# -eq 2 ] || usage; version="$1" signatures="$2" ;;
 esac
-for tool in gpg gpgv curl jq tar gh; do command -v "$tool" >/dev/null 2>&1 || die "no $tool on this runner"; done
+for tool in gpg gpgv curl jq tar gh python3; do command -v "$tool" >/dev/null 2>&1 || die "no $tool on this runner"; done
 [ -f "$PUBLIC_KEY" ] || die "no public key at $PUBLIC_KEY"
 linux_repo_require_advertised "$DEFINITION" "$version"
 
@@ -192,14 +208,16 @@ linux_repo_fetch "$ROOT" "$DEFINITION" "$version" "$work"
 if [ "$mode" = prepare ]; then
   for tool in apt-ftparchive createrepo_c; do command -v "$tool" >/dev/null 2>&1 || die "no $tool; it rebuilds the metadata"; done
   linux_repo_require_back_to "$ORIGIN" "$DEFINITION" "$version" "$work" "$ROOT"
-  rpm_name="$(jq -r '.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == "rpm") | .pattern' "$DEFINITION" \
-    | tr -d '\r' | sed -e "s/{version}/$version/g" -e 's/{rid}/linux-x64/g')"
-  [ -f "$work/release/$rpm_name" ] || die "the published release holds no $rpm_name"
-  mkdir -p "$out/dists/stable/main/binary-amd64" "$out/rpm" "$work/rpms"
-  cp "$work/dists/stable/main/binary-amd64/Packages" "$work/dists/stable/main/binary-amd64/Packages.gz" "$out/dists/stable/main/binary-amd64/"
+  mkdir -p "$out/rpm" "$work/rpms"
+  # Each architecture the published metadata indexed, and each .rpm the release published: a release before arm64 joined
+  # has amd64's alone, and linux_repo_check_rebuilt refuses any other set than the published one.
+  for index in $(linux_repo_indexes "$work"); do
+    mkdir -p "$out/$(dirname "$index")"
+    cp "$work/$index" "$out/$index"
+  done
   cp "$work/keypaste.sources" "$work/keypaste.repo" "$out/"
   linux_repo_write_release "$out/dists/stable"
-  cp "$work/release/$rpm_name" "$work/rpms/"
+  cp "$work/release/"*.rpm "$work/rpms/"
   createrepo_c --no-database --general-compress-type gz --revision "$(date -u +%s)" --baseurl "$ORIGIN/v$version/" \
     --outputdir "$out/rpm" "$work/rpms" >&2
   linux_repo_check_rebuilt "$work" "$out"
@@ -239,8 +257,7 @@ for file in "$work"/rpm/repodata/*; do
   case "$(basename "$file")" in repomd.xml | repomd.xml.asc) continue ;; esac
   put "$file" "rpm/repodata/$(basename "$file")" 'public, max-age=31536000, immutable'
 done
-put "$work/dists/stable/main/binary-amd64/Packages" dists/stable/main/binary-amd64/Packages no-cache
-put "$work/dists/stable/main/binary-amd64/Packages.gz" dists/stable/main/binary-amd64/Packages.gz no-cache
+for index in $(linux_repo_indexes "$work"); do put "$work/$index" "$index" no-cache; done
 put "$PUBLIC_KEY" keypaste.asc no-cache
 put "$work/keypaste.sources" keypaste.sources no-cache
 put "$work/keypaste.repo" keypaste.repo no-cache
@@ -250,13 +267,14 @@ put "$work/rpm/repodata/repomd.xml.asc" rpm/repodata/repomd.xml.asc no-cache
 put "$work/rpm/repodata/repomd.xml" rpm/repodata/repomd.xml no-cache
 
 # 5. What the origin serves now is what was verified here.
-for key in dists/stable/Release dists/stable/Release.gpg dists/stable/InRelease dists/stable/main/binary-amd64/Packages \
-  dists/stable/main/binary-amd64/Packages.gz rpm/repodata/repomd.xml rpm/repodata/repomd.xml.asc keypaste.gpg keypaste.sources keypaste.repo; do
+for key in dists/stable/Release dists/stable/Release.gpg dists/stable/InRelease $(linux_repo_indexes "$work") \
+  rpm/repodata/repomd.xml rpm/repodata/repomd.xml.asc keypaste.gpg keypaste.sources keypaste.repo; do
   curl -fsS -H 'Cache-Control: no-cache' -o "$work/served" "$ORIGIN/$key" || die "$ORIGIN/$key is not served"
   local_copy="$work/$key"
   [ "$key" != keypaste.gpg ] || local_copy="$work/keyring.gpg"
   [ "$(sha256_of "$work/served")" = "$(sha256_of "$local_copy")" ] || die "$ORIGIN/$key is not what was verified here"
 done
+linux_repo_check_served_primary "$ORIGIN" "$work"
 curl -fsS -H 'Cache-Control: no-cache' -o "$work/served" "$ORIGIN/keypaste.asc" || die "$ORIGIN/keypaste.asc is not served"
 [ "$(sha256_of "$work/served")" = "$(sha256_of "$PUBLIC_KEY")" ] || die "$ORIGIN/keypaste.asc is not packaging/linux/keypaste.asc"
 echo "keypaste $version is the live apt and dnf repository at $ORIGIN, signed by $fingerprint"

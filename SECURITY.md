@@ -37,7 +37,9 @@ The published release is 1.0.2. The desktop app's first release was 1.0.0, with 
 
 There is no long-term support line before 1.0. Fixes go to `main` and the next release. Published archives never change, so an old download keeps its defects.
 
-**If you installed `v0.1.0`, `v0.2.0`, 1.0.0 or 1.0.1, replace it with the current release, 1.0.2** ([changelog](CHANGELOG.md#102)). These are the recorded defects of the superseded versions:
+**If you installed `v0.1.0`, `v0.2.0`, 1.0.0 or 1.0.1, replace it with the current release, 1.0.2** ([changelog](CHANGELOG.md#102)). These are the recorded defects of published versions; 1.0.2 doesn't fix the last one:
+
+<!-- defects:1.0.2 -->
 
 | Defect | In | Fixed in |
 |---|---|---|
@@ -54,7 +56,7 @@ There is no long-term support line before 1.0. Fixes go to `main` and the next r
 | on Windows 11 24H2 and Windows Server 2025, a save can fail when another keypaste or KeePass program is saving at the same time; nothing is lost | `v0.1.0`, `v0.2.0` | `v0.3.0` |
 | an agent asking for item names on a loaded machine can be told to start keypaste agent for a process that is already running; nothing is lost | `v0.2.0` | `v0.3.0` |
 | an agent can get a KeePass 2 HOTP seed (`HmacOtp-*` fields), on request or without asking under a custom fields Allow; reset that token at its issuer | `v1.0.0` | `v1.0.1` |
-| a custom field typed One-time code under a name other than `otp`, such as `GITHUB_2FA`, gives its setup key rather than its current code: to an agent on request, or without asking under a custom fields Allow, and to `keypaste run`, `{S:}` placeholders, share links, `keypaste get --field` and `show --reveal`; set that one-time code up again at its site | 1.0.1, 1.0.2 | 1.1.0, unreleased |
+| a custom field typed One-time code under a name other than `otp`, such as `GITHUB_2FA`, gives its setup key rather than its current code: to an agent on request, or without asking under a custom fields Allow, and to `keypaste run`, `{S:}` placeholders, share links, `keypaste get --field` and `show --reveal`; set that one-time code up again at its site, and until 1.1.0 keep the new key on a login item of its own, with Add one-time code… in the app, which agents and share links never read, though `show --reveal` and `get --field otp` still print it | 1.0.1, 1.0.2 | 1.1.0, unreleased |
 
 ## Verifying a release
 
@@ -63,6 +65,8 @@ Each version's downloads at `https://dl.keypaste.com/v<version>/` include:
 - `SHA256SUMS`, a `.sha256` file per asset, and the corresponding source.
 - From `v0.3.0`, a manifest, `keypaste-<version>-manifest.json`, and an attestation bundle, `keypaste-<version>-provenance.sigstore.jsonl`. `v0.2.0` and earlier have neither.
 - In a version that publishes the desktop packages, a second manifest and bundle, `keypaste-app-<version>-manifest.json` and `keypaste-app-<version>-provenance.sigstore.jsonl`.
+
+Unreleased: from 1.1.0, [GitHub Releases](https://github.com/notinferred/keypaste/releases) holds a copy of the same files. The checks below work on either copy.
 
 Up to `v0.3.0`, the binaries are unsigned and un-notarized, so Gatekeeper and SmartScreen may warn. [Install](docs/install.md) shows the macOS quarantine workaround, and its install blocks keep quarantine in place. From 1.0.0, the Windows programs and MSI are signed with keypaste's Authenticode identity, and the macOS code is signed with its Developer ID and notarized, with the disk image's ticket stapled; Linux binaries stay unsigned. 1.0.2: keypaste's apt and dnf repository is signed with keypaste's repository key, and the system checks each `.deb` or `.rpm` against it ([RELEASE](docs/RELEASE.md#linux-repository)). SmartScreen may still warn while the identity builds reputation.
 

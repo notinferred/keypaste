@@ -189,6 +189,9 @@ internal sealed class MacWindowKeyboard : IWindowKeyboard
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate nint AllocateWithZone(nint type, nint selector, nint zone);
 
+    /// <summary>Whether macOS made <paramref name="card"/> a window that can take the keyboard without its app coming forward.</summary>
+    internal static bool CanTakeKeyboard(Window card) => IsPanel(WindowOf(card));
+
     internal static bool IsPanel(nint window) => window != 0 && (byte)Send(window, "isKindOfClass:", Class("NSPanel")) != 0;
 
     private static nint WindowOf(Window card) => (card.TryGetPlatformHandle() as IMacOSTopLevelPlatformHandle)?.NSWindow ?? 0;

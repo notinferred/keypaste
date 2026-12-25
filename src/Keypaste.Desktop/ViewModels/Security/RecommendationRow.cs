@@ -45,6 +45,9 @@ internal sealed partial class RecommendationRow : ObservableObject, IRecommendat
 
     internal bool HasOneKey => !HasSeveralKeys;
 
+    /// <summary>What the row's one key was recognised as, shown before its name; empty where nothing recognised it or it has several.</summary>
+    internal string TokenKind => HasOneKey ? Keys[0].TokenKind ?? string.Empty : string.Empty;
+
     /// <summary>The row's first line: the one key, or how many there are and where.</summary>
     internal string Heading => HasSeveralKeys
         ? UseText.KeysInNotes(Keys.Count, Entry)

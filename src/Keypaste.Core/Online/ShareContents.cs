@@ -32,6 +32,20 @@ public sealed partial class ShareContents : IEquatable<ShareContents>
         return named.Count > 0 ? new(named) : throw new ArgumentException("a link that is not the whole item names its fields", nameof(fields));
     }
 
+    /// <summary>What a share's record says it carries, read back from <see cref="Text"/>.</summary>
+    public static ShareContents Recorded(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return text switch
+        {
+            WholeWord => Whole,
+            LoginWord => Login,
+            _ when text.StartsWith("field ", StringComparison.Ordinal) && ReadsAsWord().IsMatch(text[6..]) => new([text[6..]]),
+            _ => new([.. text.Split(", ")]),
+        };
+    }
+
     /// <summary>What a word typed at a terminal means: <see cref="WholeWord"/>, <see cref="LoginWord"/>, or the one field it names.</summary>
     /// <param name="word">The word.</param>
     /// <returns>What a link made with it carries.</returns>

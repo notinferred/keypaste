@@ -221,6 +221,33 @@ public sealed class SecurityRowsTests
         Assert.Equal("Mail", security.Chosen?.Title);
     });
 
+    /// <summary>A finding named by a key or a tag has its heading in the monospace, as its row; one named by an item has not.</summary>
+    [Fact]
+    public Task A_findings_heading_is_in_the_monospace_when_its_row_is() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell(
+            "keypaste-security-heading-",
+            vault =>
+            {
+                vault.AddEntry(new VaultEntry { Title = "Mail", Password = "hunter2" });
+                vault.AddEntry(new VaultEntry { Title = "Server", Password = "Zq8#vT2!pL9@xR4$mN7&wB5^", Notes = "DEPLOY_KEY=one" });
+            });
+        await ShowSecurity(shell);
+
+        foreach (var (title, machine) in new[] { ("Mail", false), ("DEPLOY_KEY", true) })
+        {
+            Open(shell, title);
+            var heading = shell.Named<TextBlock>("PlaceHeading");
+            Assert.Equal(title, heading.Text);
+            Assert.Equal(machine, heading.Classes.Contains("mono"));
+        }
+
+        // A key nothing recognised has no kind before it, so its name starts where the line under it does.
+        var name = shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "RecommendationKey");
+        var lines = name.FindAncestorOfType<StackPanel>()!.FindAncestorOfType<StackPanel>()!;
+        Assert.Equal(InWindow(lines.Children[1], shell).Left, InWindow(name, shell).Left, 0.5);
+    });
+
     private static Rect InWindow(Visual visual, RenderedShell shell) =>
         new Rect(visual.Bounds.Size).TransformToAABB(visual.TransformToVisual(shell.Window)!.Value);
 }

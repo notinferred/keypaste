@@ -44,6 +44,9 @@ public sealed class LockedAppEndpoint : IDisposable
     private static readonly TimeSpan _stateConnectBound = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan _lineBound = TimeSpan.FromSeconds(1);
 
+    /// <summary>How long a bridge asks the app what became of a withdrawn request before it answers without knowing.</summary>
+    public static readonly TimeSpan WithdrawalBound = TimeSpan.FromSeconds(2);
+
     private readonly KnockListener _listener;
     private volatile bool _stopped;
 
@@ -141,8 +144,9 @@ public sealed class LockedAppEndpoint : IDisposable
             (_name, _id, _receipts, _byReference) = (name, id, receipts, byReference);
 
         /// <summary>Withdraws this notice and asks whether the app recorded the cancellation.</summary>
+        /// <param name="bound">How long to ask.</param>
         /// <returns>The app's write result, or null if unknown, and whether the app confirmed a write in progress.</returns>
-        public Task<(bool? Recorded, bool Pending)> CancelAsync() => CancelAgentAsync(_name, _id, _receipts, _byReference);
+        public Task<(bool? Recorded, bool Pending)> CancelAsync(TimeSpan bound) => CancelAgentAsync(_name, _id, _receipts, _byReference, bound);
     }
 
     /// <summary>Shows that the agent asked for names, without waiting for the vault's unlock.</summary>
@@ -204,17 +208,19 @@ public sealed class LockedAppEndpoint : IDisposable
     }
 
     /// <summary>Withdraws a held agent request under its own bound and asks for the outcome of the append.</summary>
-    internal static async Task<(bool? Recorded, bool Pending)> CancelAgentAsync(string name, string id, string? receipts, bool byReference = false)
+    internal static async Task<(bool? Recorded, bool Pending)> CancelAgentAsync(string name, string id, string? receipts, bool byReference = false, TimeSpan? within = null)
     {
+        var limit = within ?? WithdrawalBound;
         var request = new JsonObject { ["kind"] = "cancel-wait", [byReference ? "reference" : "token"] = id, ["progress"] = true };
-        using var bound = new CancellationTokenSource(_lineBound + _lineBound);
+        using var bound = new CancellationTokenSource(limit);
         var unanswered = 0;
         var pending = false;
 
         // Repeating just the withdrawal recovers a dropped acknowledgement without starting a second wait.
         while (!bound.IsCancellationRequested && (Ipc.ApproverEndpoint.MayListen(name) || (receipts is not null && Ipc.ApproverEndpoint.MayListen(receipts))))
         {
-            var reply = await FollowAsync(name, receipts, request, _lineBound, bound.Token).ConfigureAwait(false);
+            // Two tries fit the limit, so one lost reply is asked for again.
+            var reply = await FollowAsync(name, receipts, request, limit / 2, bound.Token).ConfigureAwait(false);
             if (reply?["recorded"] is JsonValue value && value.TryGetValue<bool>(out var recorded))
             {
                 return (recorded, false);

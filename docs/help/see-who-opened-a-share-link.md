@@ -8,10 +8,11 @@ Check whether each link you sent has been opened, and by whom.
 2. Click **Check status**. Each link then says what keypaste.com recorded, such as:
    - **Opened by bob@example.com · 29 Nov**: they opened it signed in to their keypaste account.
    - **Opened (not signed in) · 29 Nov**: someone opened it without an account.
-   - **Not opened yet**.
+   - **Active · 0 of 1 views**: nobody has opened it yet.
+   - **Opened or revoked**, with **Not opened yet** under it: it stopped working without being opened.
 3. To stop a link that hasn't been used up, click **Revoke…** beside it and confirm. It stops working for good.
 
-![Security › Shared links after Check status, showing who opened each link](images/share-links-status.png)
+![Security › Shared links after Check status, showing who opened each link](images/share-links-status-dark.png)
 
 ## If it doesn't work
 

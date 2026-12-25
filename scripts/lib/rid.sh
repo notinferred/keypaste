@@ -15,6 +15,10 @@ host_rid() {
     arm64|aarch64) arch=arm64 ;;
     *) echo "::error::no RID for $(uname -m)" >&2; return 1 ;;
   esac
+  # A glibc machine can also have musl's loader installed. Check the system libc.
+  if [ "$os" = linux ]; then
+    case "$(ldd --version 2>&1 || true)" in *"musl libc"*) os=linux-musl ;; esac
+  fi
   echo "$os-$arch"
 }
 

@@ -12,7 +12,9 @@
 #   - the wrong assets, against a number and a floor, per component. Equality with the number
 #     release-targets.json advertises catches a target that failed to build. A floor of every RID that
 #     component has already published catches the edit that drops a target from the definition, which
-#     equality alone would happily agree with, even when the same edit adds another target.
+#     equality alone would happily agree with, even when the same edit adds another target. The number
+#     counts only the targets this version publishes (scripts/lib/published-by.jq), and the floor still
+#     holds every RID already published.
 #   - a file that is not a release asset. The upload is recursive, so a stray vault fixture, a build
 #     log or an .env picked up by a future edit to packaging would be published silently. The
 #     expected names come from the definition, not from a list written out here.
@@ -24,11 +26,12 @@
 #   - a PACKAGE offered for publication that is not signed. A package is a thing a stranger
 #     double-clicks, so it is published signed or it is not published at all. The cli
 #     declares no packages, so this rule cannot reach it; it starts deciding the day the definition
-#     offers one. Two exceptions, by name: the linux-x64 AppImage, which Linux gives no platform
-#     signature to check, publishes unsigned when it records unsigned_basis "attestation" and its
-#     component names the provenance that attests it, as the Linux CLI archives do; and the linux-x64
-#     .deb, .rpm and repository metadata, which record unsigned_basis "repository": apt and dnf check
-#     them against the repository metadata the founder signs after publication (docs/RELEASE.md), and
+#     offers one. Two exceptions, by name: the linux-x64 and linux-arm64 AppImages, which Linux gives no
+#     platform signature to check, publish unsigned when they record unsigned_basis "attestation" and their
+#     component names the provenance that attests them, as the Linux CLI archives do; and the linux-x64 and
+#     linux-arm64 .deb and .rpm with the linux-x64 repository metadata, which record unsigned_basis
+#     "repository": apt and dnf check them against the repository metadata signed on a local computer after
+#     publication (docs/RELEASE.md), and
 #     their component names the provenance that attests them until then. Any other package claiming
 #     either basis is refused.
 #
@@ -52,6 +55,8 @@
 set -euo pipefail
 
 readonly DEFINITION="${KEYPASTE_RELEASE_DEFINITION:-release-targets.json}"
+LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
+readonly LIB
 
 die() { echo "::error::$*" >&2; exit 1; }
 
@@ -98,9 +103,10 @@ if [ "$PUBLISHABLE" = true ]; then
   # shellcheck disable=SC2016 # the jq program names its own $variables
   unsigned="$(jqr --arg c "$c" '.components[$c] as $comp | [$comp.targets[] | .rid as $rid | (.packages // [])[]
     | select(.internal == false and .signed != true)
-    | select(($rid == "linux-x64" and .signed == false and ($comp.provenance.workflow // "") != ""
+    | select((($rid == "linux-x64" or $rid == "linux-arm64") and .signed == false and ($comp.provenance.workflow // "") != ""
               and ((.kind == "appimage" and .unsigned_basis == "attestation")
-                   or ((.kind == "deb" or .kind == "rpm" or .kind == "repository") and .unsigned_basis == "repository"))) | not)] | length' "$DEFINITION")"
+                   or ((.kind == "deb" or .kind == "rpm") and .unsigned_basis == "repository")
+                   or (.kind == "repository" and $rid == "linux-x64" and .unsigned_basis == "repository"))) | not)] | length' "$DEFINITION")"
   # shellcheck disable=SC2016 # the jq program names its own $variables
   policy="$(jqr --arg c "$c" '.components[$c].signing.policy // ""' "$DEFINITION")"
   # shellcheck disable=SC2016 # the jq program names its own $variables
@@ -137,7 +143,8 @@ DIR="${2:-}"
 # happens to carry. A component publishing two packages for one RID must not read as two RIDs.
 pairs_of() {
   # shellcheck disable=SC2016 # the jq program names its own $variables
-  jqr --arg v "$VERSION" --arg c "$1" '
+  jqr -L "$LIB" --arg v "$VERSION" --arg c "$1" '
+    include "published-by";
     .components[$c] as $comp
     | if ($comp.publishes // "") == "packages"
       then $comp.targets[] | . as $t | (.packages // [])[] | select(.internal == false)
@@ -145,7 +152,7 @@ pairs_of() {
            | split("{version}") | join($v)
            | split("{rid}")     | join($t.rid)
            | [$t.rid, .]
-      else $comp.targets[] | . as $t | $comp.archive_pattern
+      else $comp.targets[] | select(published_by($v)) | . as $t | $comp.archive_pattern
            | split("{version}") | join($v)
            | split("{rid}")     | join($t.rid)
            | split("{ext}")     | join($t.archive)
@@ -156,11 +163,12 @@ pairs_of() {
 
 want_of() {
   # shellcheck disable=SC2016 # the jq program names its own $variables
-  jqr --arg c "$1" '
+  jqr -L "$LIB" --arg v "$VERSION" --arg c "$1" '
+    include "published-by";
     .components[$c] as $comp
     | if ($comp.publishes // "") == "packages"
       then [$comp.targets[] | [(.packages // [])[] | select(.internal == false)] | length] | add // 0
-      else $comp.targets | length
+      else [$comp.targets[] | select(published_by($v))] | length
       end' "$DEFINITION"
 }
 
@@ -194,12 +202,13 @@ offered_packages() {
   done
 }
 
-# The unsigned packages that may publish: the linux-x64 AppImage, attested in place of a signature, and the linux-x64
-# .deb, .rpm and repository metadata, which apt and dnf check against the signed repository.
+# The unsigned packages that may publish: the linux-x64 and linux-arm64 AppImages, attested in place of a signature, and
+# their .deb and .rpm with the one linux-x64 repository metadata, which apt and dnf check against the signed repository.
 unsigned_allowed() {
-  [ "$rid" = linux-x64 ] && [ "$signed" = false ] && [ -n "$attested_by" ] || return 1
-  case "$kind:$basis" in
-    appimage:attestation | deb:repository | rpm:repository | repository:repository) return 0 ;;
+  case "$rid" in linux-x64 | linux-arm64) ;; *) return 1 ;; esac
+  [ "$signed" = false ] && [ -n "$attested_by" ] || return 1
+  case "$kind:$basis:$rid" in
+    appimage:attestation:* | deb:repository:* | rpm:repository:* | repository:repository:linux-x64) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -211,7 +220,7 @@ while IFS="$US" read -r c rid kind policy signed basis attested_by; do
   # One line each, so a fixture can delete either and get a working script that fails open, rather
   # than a syntax error. A control that cannot reproduce the old answer proves nothing.
   [ "$signed" = "true" ] || unsigned_allowed || { echo "::error::$c/$rid: the $kind package is offered for publication and is not recorded signed" >&2; bad=1; }
-  [ -z "$basis" ] || unsigned_allowed || { echo "::error::$c/$rid: the $kind package claims $basis in place of a signature, which only the attested linux-x64 AppImage and the linux-x64 .deb, .rpm and repository metadata may" >&2; bad=1; }
+  [ -z "$basis" ] || unsigned_allowed || { echo "::error::$c/$rid: the $kind package claims $basis in place of a signature, which only the attested linux-x64 and linux-arm64 AppImages, their .deb and .rpm, and the linux-x64 repository metadata may" >&2; bad=1; }
   [ "$policy" != none ] || { echo "::error::$c/$rid: the $kind package is offered for publication while the $c signing policy is none" >&2; bad=1; }
 done < <(offered_packages)
 

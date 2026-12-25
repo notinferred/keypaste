@@ -57,6 +57,15 @@ public sealed class ApproverConnectionTests
         Assert.Equal([_followUpEntry, "env/dev/STRIPE_KEY"], approver.Received.Select(request => request.Entry).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>The tests of withdrawn calls wait longer, so the wait an agent really gets is pinned here.</summary>
+    [Fact]
+    public async Task AWithdrawnCall_WaitsTwoSecondsForTheLockedAppsAnswer()
+    {
+        await using var connection = new ApproverConnection("keypaste-connection-tests", _vault);
+
+        Assert.Equal(TimeSpan.FromSeconds(2), connection.WithdrawalBound);
+    }
+
     /// <summary>
     /// A caller that gave up must not have its request sent a second time.
     /// </summary>
