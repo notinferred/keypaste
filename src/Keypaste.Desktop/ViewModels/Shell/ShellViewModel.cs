@@ -41,7 +41,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private readonly Action<Action>? _post;
     private readonly ITimer? _statusTimer;
     private VaultFileWatch? _ownWatch;
-    private readonly Dictionary<AppVaultSession, VaultFileWatch?> _followed = [];
+    private readonly Dictionary<AppVaultSession, FollowedWatch?> _followed = [];
     private AppVaultSession? _statusSession;
     private ITimer? _countdownTimer;
     private TimeSpan _lockWindow;
@@ -2148,15 +2148,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
             if (_followed.TryGetValue(session, out var followed))
             {
-                if (ReferenceEquals(followed, watch))
+                if (ReferenceEquals(followed?.Watch, watch))
                 {
                     continue;
                 }
 
-                if (followed is not null)
-                {
-                    followed.Changed -= OnWatchChanged;
-                }
+                followed?.Stop();
             }
             else
             {
@@ -2170,12 +2167,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.Changes.Changed += OnCanChange;
             }
 
-            if (watch is not null)
-            {
-                watch.Changed += OnWatchChanged;
-            }
-
-            _followed[session] = watch;
+            _followed[session] = watch is null ? null : new FollowedWatch(watch, () => OnWatchChanged(session, watch));
         }
     }
 
@@ -2191,34 +2183,41 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         session.Changes.Changed -= OnCanChange;
         _recentSearches.Remove(session);
 
-        if (_followed.TryGetValue(session, out var watch) && watch is not null)
+        if (_followed.Remove(session, out var watch))
         {
-            watch.Changed -= OnWatchChanged;
+            watch?.Stop();
         }
 
-        _followed.Remove(session);
         _updatedAt.Remove(session);
     }
 
-    /// <summary>A vault's watch saw its file change or a merge start or finish: the title bar reads the vault in view again, and the sidebar its marks.</summary>
-    private void OnWatchChanged(object? sender, EventArgs e)
+    /// <summary>One vault's watch and what answers it, which is given its vault here, since the watch answers on its own thread while the window's changes the list of vaults.</summary>
+    private sealed class FollowedWatch
     {
-        // Asked on the watch's own thread, since a file on a slow drive can take a while to answer.
-        foreach (var (session, _) in _followed.ToList().Where(followed => ReferenceEquals(followed.Value, sender)))
+        private readonly EventHandler _changed;
+
+        internal FollowedWatch(VaultFileWatch watch, Action changed)
         {
-            session.Changes.Look();
+            Watch = watch;
+            _changed = (_, _) => changed();
+            watch.Changed += _changed;
         }
 
-        Post(() => ShowWatched(sender));
+        internal VaultFileWatch Watch { get; }
+
+        internal void Stop() => Watch.Changed -= _changed;
     }
 
-    private void ShowWatched(object? sender)
+    /// <summary>A vault's watch saw its file change or a merge start or finish: the title bar reads the vault in view again, and the sidebar its marks.</summary>
+    private void OnWatchChanged(AppVaultSession session, VaultFileWatch watch)
     {
-        if (sender is not VaultFileWatch watch)
-        {
-            return;
-        }
+        // Asked on the watch's own thread, since a file on a slow drive can take a while to answer.
+        session.Changes.Look();
+        Post(() => ShowWatched(watch));
+    }
 
+    private void ShowWatched(VaultFileWatch watch)
+    {
         if (watch.Watches(ShownSession))
         {
             ReadVaultStatus();
@@ -2230,7 +2229,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>A vault's file was marked read-only or can be written again: the controls that change that vault go off or come back.</summary>
     private void OnCanChange(object? sender, EventArgs e) => Post(() =>
     {
-        if (_disposed || sender is not VaultChanges changes)
+        if (sender is not VaultChanges changes)
         {
             return;
         }

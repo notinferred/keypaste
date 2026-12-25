@@ -2499,8 +2499,18 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Report(null);
     }
 
-    private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null) =>
-        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, row => EditedFieldAsksType?.Invoke(row), EditSecrets, AddPastedFields, preset, text, Layout.Kind) { Picks = PickFields };
+    private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null)
+    {
+        var made = new EditedFieldRow(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, row => EditedFieldAsksType?.Invoke(row), EditSecrets, AddPastedFields, preset, text, Layout.Kind) { Picks = PickFields };
+        made.PropertyChanged += (_, e) =>
+        {
+            if (IsEditing && e.PropertyName is nameof(EditedFieldRow.IsChanged))
+            {
+                ChangedLast(made);
+            }
+        };
+        return made;
+    }
 
     /// <summary>
     /// Add N fields: each <c>KEY=value</c> line pasted into a new field after the first becomes a field of its own under it, named by its key, with
@@ -2667,7 +2677,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private void EndEdit()
     {
         ForgetSaveProblem();
-        _keyboardIn = null;
+        _changedLast.Clear();
         CloseEditedRows();
         IsEditing = false;
         Loosening = null;

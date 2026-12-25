@@ -33,6 +33,11 @@ internal sealed partial class EntryDetailViewModel
 
         base.OnPropertyChanged(e);
 
+        if (IsEditing && e.PropertyName is (nameof(DraftTitle) or nameof(DraftUsername) or nameof(PasswordChanged) or nameof(DraftUrl) or nameof(NotesChanged) or nameof(DraftExpires) or nameof(DraftTags)))
+        {
+            ChangedLast(e.PropertyName);
+        }
+
         if (e.PropertyName is nameof(Fields) or nameof(Kind) or nameof(Layout))
         {
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(EmptyTemplateRows)));
@@ -111,18 +116,21 @@ internal sealed partial class EntryDetailViewModel
     [NotifyPropertyChangedFor(nameof(ShowsReadOnlyNote))]
     internal partial bool HasSaveProblem { get; private set; }
 
-    // The field the keyboard was last in, which a press on Save leaves.
-    private object? _keyboardIn;
+    // What the edit changed, the last changed last: a row of the person's own, or the property an item's own field is typed into.
+    private readonly List<object> _changedLast = [];
 
-    /// <summary>The keyboard went into <paramref name="field"/>, an edited row or a built-in one.</summary>
-    internal void KeyboardIn(object field) => _keyboardIn = field;
+    private void ChangedLast(object field)
+    {
+        _changedLast.Remove(field);
+        _changedLast.Add(field);
+    }
 
     /// <summary>Each field the edit changed, in the order drawn, with how its line is said.</summary>
-    private IEnumerable<(object? Field, Action<string?> Say)> ChangedFields()
+    private IEnumerable<(object Field, Action<string?> Say)> ChangedFields()
     {
         if (DraftTitle != _editOpenedWith.Title)
         {
-            yield return (null, said => TitleSaveProblem = said);
+            yield return (nameof(DraftTitle), said => TitleSaveProblem = said);
         }
 
         foreach (var row in ChangedRows(EditedLeadFields))
@@ -132,12 +140,12 @@ internal sealed partial class EntryDetailViewModel
 
         if (DraftUsername != _editOpenedWith.Username)
         {
-            yield return (UsernameField, said => UsernameField.SaveProblem = said);
+            yield return (nameof(DraftUsername), said => UsernameField.SaveProblem = said);
         }
 
         if (PasswordChanged)
         {
-            yield return (PasswordField, said => PasswordField.SaveProblem = said);
+            yield return (nameof(PasswordChanged), said => PasswordField.SaveProblem = said);
         }
 
         foreach (var row in ChangedRows(EditedTrailFields))
@@ -147,22 +155,22 @@ internal sealed partial class EntryDetailViewModel
 
         if (DraftUrl != _editOpenedWith.Url)
         {
-            yield return (UrlField, said => UrlField.SaveProblem = said);
+            yield return (nameof(DraftUrl), said => UrlField.SaveProblem = said);
         }
 
         if (NotesChanged)
         {
-            yield return (NotesField, said => NotesField.SaveProblem = said);
+            yield return (nameof(NotesChanged), said => NotesField.SaveProblem = said);
         }
 
         if (ComposeExpiry() is not null)
         {
-            yield return (null, said => ExpiresSaveProblem = said);
+            yield return (nameof(DraftExpires), said => ExpiresSaveProblem = said);
         }
 
         if (TagsChanged)
         {
-            yield return (null, said => TagsSaveProblem = said);
+            yield return (nameof(DraftTags), said => TagsSaveProblem = said);
         }
 
         foreach (var row in ChangedRows(EditedFields))
@@ -170,14 +178,14 @@ internal sealed partial class EntryDetailViewModel
             yield return row;
         }
 
-        static IEnumerable<(object?, Action<string?>)> ChangedRows(IEnumerable<EditedFieldRow> rows) =>
-            rows.Where(row => row.IsChanged).Select(row => ((object?)row, (Action<string?>)(said => row.SaveProblem = said)));
+        static IEnumerable<(object, Action<string?>)> ChangedRows(IEnumerable<EditedFieldRow> rows) =>
+            rows.Where(row => row.IsChanged).Select(row => ((object)row, (Action<string?>)(said => row.SaveProblem = said)));
     }
 
     private Action<string?>? _saidSaveProblem;
 
     /// <summary>
-    /// Says why a save was refused under the field it changed: the one the keyboard was last in, or else the first. False for an edit that
+    /// Says why a save was refused under the field it changed: the one changed last. False for an edit that
     /// only removed or moved fields, which has no row to say it under, and for a refusal no field can put right.
     /// </summary>
     private bool SaysUnderTheField<T>(WriteResult<T> write, string problem)
@@ -188,14 +196,13 @@ internal sealed partial class EntryDetailViewModel
         }
 
         var changed = ChangedFields().ToList();
-        var at = changed.FindIndex(field => field.Field is not null && ReferenceEquals(field.Field, _keyboardIn));
 
         if (changed.Count == 0)
         {
             return false;
         }
 
-        var (_, say) = changed[Math.Max(at, 0)];
+        var (_, say) = changed.MaxBy(field => _changedLast.IndexOf(field.Field));
         var said = write switch
         {
             { Outcome: WriteOutcome.ChangedOnDisk, Merged: false } when _session.ConflictedCopies.Found.Count > 0 && _session.VaultPath is { } path =>
