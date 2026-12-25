@@ -200,8 +200,11 @@ internal sealed class BoxMenu : PointerMenu
                 if (chosen is not null || window.FocusManager?.GetFocusedElement() is null)
                 {
                     Return(box, selection);
+                }
 
-                    // Return held on a row of the menu is no press on the box, which would save the item.
+                // A key held on any row of the menu, Paste and the box's others included, is no press on the box, which would save or write.
+                if (box.IsKeyboardFocusWithin)
+                {
                     RowKeys.WaitForHeld(box);
                 }
 

@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
@@ -174,6 +175,54 @@ public sealed class BoxTabTests
         foreach (var stop in before.Concat(after).Reverse())
         {
             Assert.Equal(Stop(stop), Stop(Focused(shell)));
+            Press(shell, PhysicalKey.Tab, RawInputModifiers.Shift);
+        }
+    });
+
+    /// <summary>On a project variable's page the stage it is in, linked under its title, comes right after Save; in several stages there is no link there.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public Task A_variable_s_stage_follows_Save_both_ways(int stages) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-tab-stage-", vault =>
+        {
+            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(ProjectVariables.Home("billing"), out _));
+            Assert.Null(new EnvStore(vault).Set("billing", "dev", "STRIPE_KEY", RenderedShell.EnvValue).Refusal);
+
+            if (stages > 1)
+            {
+                Assert.True(vault.AddTag(new EntryName("env/billing", "STRIPE_KEY"), "env:shop:prod"));
+            }
+        });
+        shell.Shell.SearchBar.Run("stripe");
+        var items = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
+        items.Selected = Assert.Single(items.Rows);
+        shell.Settle();
+        items.Detail!.EditCommand.Press();
+        shell.Settle();
+        var link = shell.Named<Button>("VariableStage");
+        var pane = shell.Named<Control>("EntryPane");
+        Assert.Equal(stages == 1, link.IsEffectivelyVisible);
+        shell.Named<Control>("DraftTitle").Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        List<Control> stops = [];
+
+        for (; pane.IsKeyboardFocusWithin; Press(shell, PhysicalKey.Tab))
+        {
+            Assert.True(stops.Count < 50, "Tab went round inside the pane");
+            stops.Add(Focused(shell));
+        }
+
+        var save = stops.FindIndex(stop => stop.Name == "SaveEdit");
+        Assert.True(save > 0);
+        Assert.Equal(stages == 1 ? save + 1 : -1, stops.IndexOf(link));
+        stops[^1].Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+
+        foreach (var stop in Enumerable.Reverse(stops))
+        {
+            Assert.Same(stop, Focused(shell));
             Press(shell, PhysicalKey.Tab, RawInputModifiers.Shift);
         }
     });
@@ -477,6 +526,81 @@ public sealed class BoxTabTests
             RenderedShell.Drain();
             swallow = false;
             Assert.Same(box, Focused(shell));
+        }
+    });
+
+    /// <summary>Return held on a row of the menu, one the menu adds or one the box always had, stops there: it neither saves a new item nor an edit, nor writes over a note.</summary>
+    [Theory]
+    [InlineData("NewEntryPassword", "Reveal")]
+    [InlineData("NewEntryPassword", "Generate a password")]
+    [InlineData("NewEntryPassword", "Paste")]
+    [InlineData("NewEntryPassword", "Select all")]
+    [InlineData("DraftTitle", "Cut")]
+    [InlineData("DraftTitle", "Copy")]
+    [InlineData("DraftTitle", "Select all")]
+    [InlineData("DraftNotes", "Paste")]
+    [InlineData("DraftNotes", "Select all")]
+    public Task Return_held_on_a_row_does_not_go_on_to_the_box(string name, string choice) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-box-held-row-", Seed);
+        var edit = name != "NewEntryPassword";
+        var entries = edit ? Edit(shell) : NewItem(shell);
+
+        if (!edit)
+        {
+            entries.NewItem!.Title = "held";
+        }
+
+        var box = edit ? shell.Named<Control>(name) : shell.Named<MaskedInput>(name).Editor!;
+        box.Focus(NavigationMethod.Tab);
+
+        if (!edit)
+        {
+            WindowInput.Type(shell.Window, "SENTINEL-TYPED-91c2");
+        }
+
+        if (box is TextBox text)
+        {
+            (text.SelectionStart, text.SelectionEnd) = (0, 1);
+        }
+
+        RenderedShell.Drain();
+        var length = (box as SecretEditor)?.MaskedLength;
+        var menu = OpenBoxMenu(shell);
+
+        for (var step = 0; Focused(shell) is not MenuItem { Header: string words } || words != choice; step++)
+        {
+            Assert.True(step < 15, $"{choice} was not reached");
+            Press(shell, PhysicalKey.ArrowDown);
+        }
+
+        Hold(3);
+        Menus.WaitOutTheExit(menu);
+        Hold(5);
+        Assert.True(edit ? entries.Detail!.IsEditing : entries.IsAdding, "the held Return went on to save");
+
+        if (choice is "Select all" or "Reveal" || name == "DraftNotes")
+        {
+            Assert.Equal(length, (box as SecretEditor)?.MaskedLength);
+        }
+
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        RenderedShell.Drain();
+
+        if (choice == "Select all" && name != "DraftNotes")
+        {
+            Press(shell, PhysicalKey.Enter);
+            shell.Settle();
+            Assert.False(edit ? entries.Detail!.IsEditing : entries.IsAdding, "a fresh Return no longer saves");
+        }
+
+        void Hold(int repeats)
+        {
+            for (var repeat = 0; repeat < repeats; repeat++)
+            {
+                shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                RenderedShell.Drain();
+            }
         }
     });
 
