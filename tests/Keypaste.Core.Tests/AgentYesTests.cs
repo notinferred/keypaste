@@ -1,0 +1,248 @@
+using Keypaste.Core.Agents;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>What a card says a yes covers, what the sentences it writes let the engine answer, and what Activity says of it are one thing.</summary>
+[Trait("Level", "Integration")]
+public sealed class AgentYesTests : IDisposable
+{
+    private const AccessActions _none = AccessActions.None;
+    private static readonly DateTimeOffset _now = new(2026, 12, 24, 14, 5, 0, TimeSpan.FromHours(-6));
+    private static readonly DateTimeOffset _six = new(2026, 12, 24, 18, 0, 0, TimeSpan.FromHours(-6));
+    private static readonly Who _claude = Who.Agent("claude-code");
+    private static readonly Who _other = Who.Agent("cursor");
+    private static readonly RuledType _privateKey = new(FieldType.PrivateKey);
+
+    private readonly AccessVault _vault = new();
+    private readonly AskedKey _database;
+    private readonly AskedKey _resend;
+    private readonly AskedKey _production;
+    private readonly AskedKey _signing;
+    private readonly AskedKey _blog;
+    private readonly AskedKey _cloudflare;
+
+    public AgentYesTests()
+    {
+        _database = _vault.Key("shopfront", "dev", "DATABASE_URL");
+        _resend = _vault.Key("shopfront", "dev", "RESEND_API_KEY");
+        _production = _vault.Key("shopfront", "production", "DATABASE_URL");
+        _signing = _vault.Key("shopfront", "dev", "SIGNING_KEY") with { Kind = _privateKey, Title = "release signing key" };
+        _blog = _vault.Key("blog", "dev", "BLOG_TOKEN");
+        _cloudflare = _vault.Login("Work", "Cloudflare DNS token");
+    }
+
+    public void Dispose() => _vault.Dispose();
+
+    public static TheoryData<AskedFor, YesSize, bool, bool, bool, string> Yeses()
+    {
+        TheoryData<AskedFor, YesSize, bool, bool, bool, string> all = [];
+
+        foreach (var asked in new[] { AskedFor.Command, AskedFor.WebRequest, AskedFor.Read, AskedFor.Make, AskedFor.Save, AskedFor.Rename, AskedFor.Trash, AskedFor.DeleteForever, AskedFor.Replace, AskedFor.Pick })
+        {
+            foreach (var size in new[] { YesSize.Key, YesSize.Environment, YesSize.Project, YesSize.Projects, YesSize.Sight })
+            {
+                foreach (var isOn in new[] { true, false })
+                {
+                    all.Add(asked, size, isOn, false, false, "keypaste locks");
+                    all.Add(asked, size, isOn, true, true, "18:00 today");
+                }
+
+                all.Add(asked, size, true, false, true, "I remove it");
+            }
+        }
+
+        return all;
+    }
+
+    /// <summary>Every yes a card can give, held against the engine: the rows are read as a person reads them, and each request in the vault is answered as they say.</summary>
+    [Theory]
+    [MemberData(nameof(Yeses))]
+    public void TheEngineAnswersAsTheRowsSay(AskedFor asked, YesSize size, bool switches, bool privateKeys, bool forAll, string until)
+    {
+        var ask = Ask(asked);
+
+        if (!AgentYes.Sizes(ask, _vault, _now).Contains(size))
+        {
+            Assert.Contains((asked, size), NotOffered);
+            return;
+        }
+
+        Assert.DoesNotContain((asked, size), NotOffered);
+        var yes = AgentYes.First(ask, _vault, _now)! with
+        {
+            Size = size,
+            With = switches ? AccessActions.Make | AccessActions.Replace | AccessActions.DeleteForever : _none,
+            WithPrivateKeys = privateKeys,
+            ForAllAgents = forAll,
+            Until = until switch { "keypaste locks" => AccessEnd.AtLock, "18:00 today" => AccessEnd.At(_six), _ => null },
+        };
+        var terms = YesTerms.Of(yes, _vault, _now);
+        var rows = YesWords.Rows(terms, _now);
+        var logged = Word.Join(YesWords.Logged(terms, _now));
+        var kept = terms.Read(_vault);
+        var rest = _vault.Read(kept.Sentences.Lasting(_now, hasLocked: true));
+
+        Assert.Equal(until, Text(rows, YesPart.Until));
+        AssertAnswers(kept, _now, rows, holds: true);
+        AssertAnswers(kept, _six, rows, holds: until != "18:00 today");
+        AssertAnswers(rest, _now, rows, holds: until != "keypaste locks");
+        Assert.All(rows, row => Assert.Contains(Word.Join(row.Value), logged, StringComparison.OrdinalIgnoreCase));
+        Assert.All(rows.Where(row => row.IsOn is not null), row => Assert.Contains($"{row.Label} {(row.IsOn == true ? "too" : "still asks")}", logged, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static IReadOnlyList<(AskedFor, YesSize)> NotOffered { get; } =
+    [
+        (AskedFor.Make, YesSize.Key), (AskedFor.Save, YesSize.Key),
+        (AskedFor.Pick, YesSize.Environment), (AskedFor.Pick, YesSize.Project), (AskedFor.Pick, YesSize.Projects), (AskedFor.Pick, YesSize.Sight),
+    ];
+
+    private void AssertAnswers(LinkedAccess access, DateTimeOffset at, IReadOnlyList<YesRow> rows, bool holds)
+    {
+        var covered = Text(rows, YesPart.Covers);
+        var (label, isForAll) = (rows[0].Label, Text(rows, YesPart.For) == "All agents");
+        (AskedKey Key, string Project, string Environment)[] all =
+        [
+            (_database, "shopfront", "dev"), (_resend, "shopfront", "dev"), (_production, "shopfront", "production"),
+            (_signing, "shopfront", "dev"), (_blog, "blog", "dev"), (_cloudflare, string.Empty, string.Empty),
+        ];
+
+        foreach (var (key, project, environment) in all)
+        {
+            var isNamed = covered.Contains(key.Title, StringComparison.Ordinal) && (project.Length == 0 || environment == "dev");
+            var isInside = covered switch
+            {
+                "shopfront dev keys" or "shopfront dev" => project == "shopfront" && environment == "dev",
+                "shopfront, all environments" or "shopfront" => project == "shopfront",
+                "All projects" => project.Length > 0,
+                "Everything it can see" => project.Length > 0,
+                _ => isNamed,
+            };
+            var isUnnamedPrivateKey = key.Kind == _privateKey && !isNamed && !IsOn(rows, "Private keys and passkeys");
+
+            foreach (var (who, isMeant) in new[] { (_claude, true), (_other, isForAll) })
+            {
+                foreach (var action in new[] { AccessActions.Read, AccessActions.Commands, AccessActions.WebRequests, AccessActions.Save, AccessActions.Edit, AccessActions.Replace, AccessActions.DeleteForever })
+                {
+                    var isAnswered = Labels(action) == label || IsOn(rows, Labels(action));
+                    var expected = holds && isMeant && isInside && isAnswered && !isUnnamedPrivateKey;
+                    var answer = access.Request(who, action, key.Item!, key.Field, key.Kind)!.Decide(at).Answer;
+                    Assert.True(expected == (answer == AccessRule.Allow), $"\"{label}: {covered}\" at {at:HH:mm} left {who.Name} {action} of {project} {environment} {key.Title} at {answer}");
+                }
+            }
+        }
+
+        foreach (var place in _vault.Places)
+        {
+            var isInside = covered switch
+            {
+                "shopfront dev keys" or "shopfront dev" => place is { Project: "shopfront", Environment: "dev" },
+                "shopfront, all environments" or "shopfront" => place.Project == "shopfront",
+                "All projects" or "Everything it can see" => true,
+                _ => false,
+            };
+            var answer = access.RequestForNewItem(_claude, AccessActions.Make, "password", new RuledType(FieldType.Secret), place.Tags, []).Decide(at).Answer;
+            Assert.True((holds && isInside && IsOn(rows, "Make new secrets")) == (answer == AccessRule.Allow), $"\"{label}: {covered}\" left making in {place.Project} {place.Environment} at {answer}");
+        }
+    }
+
+    private static string Labels(AccessActions action) => action switch
+    {
+        AccessActions.Read => "Read values",
+        AccessActions.Commands or AccessActions.WebRequests => "Use",
+        AccessActions.Save => "Save keys it was given",
+        AccessActions.Edit => "Edit, move and Trash",
+        AccessActions.Replace => "Replace secrets",
+        _ => "Delete forever",
+    };
+
+    private static bool IsOn(IReadOnlyList<YesRow> rows, string label) => rows.Any(row => row.Label == label && row.IsOn == true);
+
+    private static string Text(IReadOnlyList<YesRow> rows, YesPart part) => Word.Join(rows.Single(row => row.Part == part).Value);
+
+    /// <summary>A private key goes to nothing but its own yes, and a card for one offers no larger size, since no larger one would answer it.</summary>
+    [Fact]
+    public void APrivateKey_IsOfferedOnItsOwn()
+    {
+        var ask = Ask(AskedFor.Command) with { Keys = [_signing] };
+
+        Assert.Equal([YesSize.Key], AgentYes.Sizes(ask, _vault, _now));
+        Assert.Equal("Use your release signing key?", AskWords.Of(ask).Question);
+        _vault.Keep(YesTerms.Of(AgentYes.First(ask, _vault, _now)!, _vault, _now));
+        Assert.Equal(AccessRule.Allow, ask.Decide(_vault.Current, _now).Answer);
+        Assert.Equal(AccessRule.Ask, Ask(AskedFor.Command).Decide(_vault.Current, _now).Answer);
+    }
+
+    /// <summary>Using brings making with it, so a yes with Make new secrets off has to say that making asks.</summary>
+    [Fact]
+    public void WithMakingOff_MakingAsks()
+    {
+        var yes = AgentYes.First(Ask(AskedFor.Command), _vault, _now)!;
+        _vault.Keep(YesTerms.Of(yes with { With = _none }, _vault, _now));
+
+        Assert.Equal(AccessRule.Allow, Ask(AskedFor.Command).Decide(_vault.Current, _now).Answer);
+        Assert.Equal(AccessRule.Ask, Ask(AskedFor.Make).Decide(_vault.Current, _now).Answer);
+    }
+
+    /// <summary>What was set to never isn't offered as a switch, and a yes given beside it leaves it never.</summary>
+    [Fact]
+    public void ANeverOnMaking_IsLeftAlone()
+    {
+        _vault.Keep(_vault.Current.With(new AccessSentence("never", Who.AllAgents, AccessActions.Make, new AccessPlace { Vault = _vault.Current.Vault, Stages = StageKind.Any }, null, AccessRule.Block)));
+        var terms = YesTerms.Of(AgentYes.First(Ask(AskedFor.Command), _vault, _now)!, _vault, _now);
+        _vault.Keep(terms);
+
+        Assert.Empty(terms.Switches);
+        Assert.Equal(AccessRule.Block, Ask(AskedFor.Make).Decide(_vault.Current, _now).Answer);
+        Assert.Equal(AccessRule.Allow, Ask(AskedFor.Command).Decide(_vault.Current, _now).Answer);
+    }
+
+    /// <summary>A wide yes doesn't reach an environment set to never, and the card says so.</summary>
+    [Fact]
+    public void AWideYes_SaysWhatItLeavesOut()
+    {
+        var production = _vault.Place("shopfront", "production");
+        _vault.Keep(_vault.Current.With(new AccessSentence("never", _claude, AccessActions.Use, new AccessPlace { Vault = _vault.Current.Vault, Project = production.ProjectId, Stage = production.EnvironmentId }, null, AccessRule.Block)));
+        var terms = YesTerms.Of(AgentYes.First(Ask(AskedFor.Command), _vault, _now)! with { Size = YesSize.Project }, _vault, _now);
+
+        Assert.Equal([production], terms.Still);
+        Assert.Equal("except shopfront production", YesWords.Rows(terms, _now)[0].Except);
+        Assert.Contains("except shopfront production", Word.Join(YesWords.Logged(terms, _now)), StringComparison.Ordinal);
+        Assert.Empty(YesTerms.Of(terms.Yes with { Size = YesSize.Environment }, _vault, _now).Still);
+    }
+
+    /// <summary>An agent without a name is held to what all agents are, so a lasting yes for it would be everyone's.</summary>
+    [Fact]
+    public void AnAgentWithoutAName_IsOfferedNoLastingYes()
+    {
+        Assert.Null(AgentYes.First(Ask(AskedFor.Command) with { Who = Who.AllAgents }, _vault, _now));
+        Assert.NotNull(AgentYes.First(Ask(AskedFor.Command), _vault, _now));
+    }
+
+    [Theory]
+    [InlineData(AskedFor.Add)]
+    [InlineData(AskedFor.MoveIn)]
+    public void AYesForOneTime_IsOfferedNoLastingYes(AskedFor asked) => Assert.Null(AgentYes.First(Ask(asked), _vault, _now));
+
+    [Theory]
+    [InlineData(AskedFor.Command, YesSize.Environment)]
+    [InlineData(AskedFor.Read, YesSize.Key)]
+    [InlineData(AskedFor.Make, YesSize.Environment)]
+    [InlineData(AskedFor.Rename, YesSize.Project)]
+    [InlineData(AskedFor.DeleteForever, YesSize.Key)]
+    [InlineData(AskedFor.Pick, YesSize.Key)]
+    public void ACardStartsWith(AskedFor asked, YesSize size) => Assert.Equal(size, AgentYes.First(Ask(asked), _vault, _now)!.Size);
+
+    private AgentAsk Ask(AskedFor asked) => new(_claude, "Claude Code", asked, asked switch
+    {
+        AskedFor.Command => [_database, _resend],
+        AskedFor.Make or AskedFor.Save or AskedFor.Add => [new AskedKey("SESSION_SECRET", "SESSION_SECRET", null, "password", new RuledType(FieldType.Secret))],
+        AskedFor.Pick => [_cloudflare],
+        _ => [_database],
+    })
+    {
+        In = asked == AskedFor.Pick ? null : _vault.Place("shopfront", "dev"),
+        What = asked == AskedFor.Command ? "npm run migrate" : "Renamed",
+        At = _now,
+    };
+}

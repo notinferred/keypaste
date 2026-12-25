@@ -1,0 +1,151 @@
+namespace Keypaste.Core.Agents;
+
+/// <summary>What an agent asks for.</summary>
+public enum AskedFor
+{
+    /// <summary>Run a command that has the keys.</summary>
+    Command = 0,
+
+    /// <summary>Send a web request that carries them.</summary>
+    WebRequest = 1,
+
+    /// <summary>Get the value itself.</summary>
+    Read = 2,
+
+    /// <summary>Have keypaste make a new secret.</summary>
+    Make = 3,
+
+    /// <summary>Have the person type a key that isn't saved.</summary>
+    Add = 4,
+
+    /// <summary>Save a key it sends.</summary>
+    Save = 5,
+
+    /// <summary>Rename an item.</summary>
+    Rename = 6,
+
+    /// <summary>Change an item in another way that gives nobody more, such as moving it to another folder.</summary>
+    Edit = 7,
+
+    /// <summary>Send an item to Trash.</summary>
+    Trash = 8,
+
+    /// <summary>Delete an item with no way back.</summary>
+    DeleteForever = 9,
+
+    /// <summary>Put an item where the agent could then use it without asking.</summary>
+    MoveIn = 10,
+
+    /// <summary>Put a new value in place of the one that is there.</summary>
+    Replace = 11,
+
+    /// <summary>Use something it described and can't see, which the person picks.</summary>
+    Pick = 12,
+}
+
+/// <summary>An environment of a project, as a card names it and as a sentence does.</summary>
+/// <param name="Project">The project's name.</param>
+/// <param name="Environment">The environment's name.</param>
+/// <param name="ProjectId">The project's ID.</param>
+/// <param name="EnvironmentId">The environment's ID.</param>
+public sealed record AskedPlace(string Project, string Environment, string ProjectId, string EnvironmentId)
+{
+    /// <summary>The place as a request names it.</summary>
+    public KeyStage Stage => new(Project, Environment);
+
+    /// <summary>The tags an item made here gets.</summary>
+    internal IReadOnlyList<string> Tags => ProjectTag.TryFor(Project, Environment, out var tag, out _) ? [tag] : [];
+}
+
+/// <summary>One key a request is about.</summary>
+/// <param name="Name">What the agent gets it as, such as a variable's name.</param>
+/// <param name="Title">The item's title.</param>
+/// <param name="Item">The item's UUID as hex, or null for one not made yet.</param>
+/// <param name="Field">Its field.</param>
+/// <param name="Kind">The kind of value it holds.</param>
+public sealed record AskedKey(string Name, string Title, string? Item, RequestSubject Field, RuledType Kind)
+{
+    /// <summary>Where the person keeps it, such as its folder, to tell two of one title apart.</summary>
+    public string Where { get; init; } = string.Empty;
+
+    /// <summary>When it was last used, for the two values of a key that is being switched.</summary>
+    public DateTimeOffset? LastUsed { get; init; }
+}
+
+/// <summary>
+/// One request an agent makes. What its card says (<see cref="AskWords"/>), the sentences an Always allow writes (<see cref="AgentYes"/>)
+/// and the line in Activity are all made from it, so none can say what the others don't.
+/// </summary>
+/// <param name="Who">Who asks: one agent, or all agents for one without a name of its own.</param>
+/// <param name="Agent">What the agent is called, as keypaste knows it, or as it names itself.</param>
+/// <param name="For">What it asks for.</param>
+/// <param name="Keys">The keys it is about; for <see cref="AskedFor.Pick"/> those the person picks from.</param>
+public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList<AskedKey> Keys)
+{
+    /// <summary>The tool's ID in <see cref="Clients.McpClientCatalog"/>, whose own mark the card draws, or null for one it doesn't know.</summary>
+    public string? Tool { get; init; }
+
+    /// <summary>The environment the keys are in, or are to be in; null for a key in no project.</summary>
+    public AskedPlace? In { get; init; }
+
+    /// <summary>The command, the web address with its method, or an item's new name.</summary>
+    public string What { get; init; } = string.Empty;
+
+    /// <summary>The agent's own words for why, which nothing checks.</summary>
+    public string Reason { get; init; } = string.Empty;
+
+    /// <summary>The service that issues the key, by its name, or null when none is known.</summary>
+    public string? IssuedBy { get; init; }
+
+    /// <summary>Another environment that has a value for a key that isn't saved, whose value the person can use.</summary>
+    public string? AlsoIn { get; init; }
+
+    /// <summary>When it asked.</summary>
+    public DateTimeOffset At { get; init; }
+
+    /// <summary>What Always allow would answer from then on; nothing where a yes is only ever for this one time.</summary>
+    public AccessActions Lasting => For switch
+    {
+        AskedFor.Command or AskedFor.WebRequest or AskedFor.Make or AskedFor.Pick => AccessActions.Use,
+        AskedFor.Read => AccessActions.Read,
+        AskedFor.Save => AccessActions.Save,
+        AskedFor.Rename or AskedFor.Edit or AskedFor.Trash => AccessActions.Edit,
+        AskedFor.Replace => AccessActions.Replace,
+        AskedFor.DeleteForever => AccessActions.DeleteForever,
+        _ => AccessActions.None,
+    };
+
+    /// <summary>The one thing it asks to do, as the sentences are asked about it.</summary>
+    public AccessActions Doing => For switch
+    {
+        AskedFor.Command or AskedFor.Pick => AccessActions.Commands,
+        AskedFor.WebRequest => AccessActions.WebRequests,
+        AskedFor.Make or AskedFor.Add => AccessActions.Make,
+        AskedFor.MoveIn => AccessActions.Edit,
+        _ => Lasting,
+    };
+
+    /// <summary>This request once the person picked one of its keys.</summary>
+    /// <param name="key">The key.</param>
+    /// <returns>The request for that key alone.</returns>
+    public AgentAsk Picked(AskedKey key) => this with { Keys = [key] };
+
+    /// <summary>The answer to it.</summary>
+    /// <param name="access">What decides.</param>
+    /// <param name="now">The time.</param>
+    /// <returns>The strictest answer for its keys.</returns>
+    public AccessDecision Decide(LinkedAccess access, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        return Decide(access, Doing, now);
+    }
+
+    /// <summary>The answer for doing something else with the same keys.</summary>
+    internal AccessDecision Decide(LinkedAccess access, AccessActions action, DateTimeOffset now) =>
+        AccessRequest.DecideAll(Keys.Select(key => Request(access, key, action)).OfType<AccessRequest>(), now);
+
+    private AccessRequest? Request(LinkedAccess access, AskedKey key, AccessActions action) =>
+        key.Item is { } item && action != AccessActions.Make
+            ? access.Request(Who, action, item, key.Field, key.Kind, In?.Stage)
+            : access.RequestForNewItem(Who, action, key.Field, key.Kind, In?.Tags ?? [], []);
+}
