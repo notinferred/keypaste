@@ -319,14 +319,14 @@ public sealed class ProjectMemberships
             return found;
         }
 
-        if (item.Lost.Any(lost => _places.LiveMeant(lost.Project).Contains(place) && (stagePlace is null || stagePlace.Names.Contains(lost.Environment, StringComparer.Ordinal))))
+        if (item.Lost.Any(lost => _places.LiveMeant(lost.Project).Contains(place) && (stagePlace is null || stagePlace.Names.Contains(lost.Environment, StringComparer.Ordinal) || place.LiveStagesOnce(lost.Environment).Contains(stagePlace))))
         {
             found = Strictest(found, StageMembership.Left);
         }
 
         // A tag no link explains, spelled as the stage was before a rename, may be one the rename missed.
         if (stagePlace is not null && item.Named.Any(named => _places.LiveMeant(named.Project).Contains(place)
-            && place.LiveStagesOnce(named.Environment).Contains(stagePlace) && !item.EveryLink.Any(link => link.Named == named)))
+            && place.LiveStagesOnce(named.Environment).Contains(stagePlace) && !links.Exists(link => link.Named == named) && !IsCertain(item, named)))
         {
             found = Strictest(found, StageMembership.Asks);
         }
