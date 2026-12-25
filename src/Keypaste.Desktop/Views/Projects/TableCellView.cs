@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
@@ -314,7 +315,22 @@ internal sealed class TableCellView : Border
             (content.DataContext as IDisposable)?.Dispose();
             Opened = null;
             ShowActions();
-            _grid.FocusSpot();
+
+            if (this.IsAttachedToVisualTree())
+            {
+                _grid.FocusSpot();
+            }
+            else
+            {
+                // The rows are being built again under the popover, and can't be laid out until that ends.
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (_grid.IsAttachedToVisualTree())
+                    {
+                        _grid.FocusSpot();
+                    }
+                });
+            }
         };
         Opened = popover;
         Classes.Add("open");
