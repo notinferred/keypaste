@@ -425,7 +425,7 @@ public sealed class UpgradeMergeFindingTests : IDisposable
     private static EntryName? ItemOf(string path, string name)
     {
         using var vault = Open(path, 50);
-        return vault.ReadEntries().Where(entry => entry.GroupPath == "env/shop" && entry.Title == name).Select(entry => new EntryName(entry.GroupPath, entry.Title)).FirstOrDefault();
+        return vault.ReadEntries().Where(entry => entry.GroupPath == "env/shop" && entry.Title == name).Select(entry => new EntryName(entry.GroupPath, entry.Title) { Uuid = entry.Uuid }).FirstOrDefault();
     }
 
     private static bool IsHome(PwEntry entry) => entry.Strings.ReadSafe(PwDefs.TitleField) == ".env" && entry.ParentGroup.Name == "shop";
