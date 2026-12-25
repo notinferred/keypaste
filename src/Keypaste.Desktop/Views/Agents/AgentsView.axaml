@@ -16,6 +16,7 @@
       <!-- The agents connected. Names are what agents say about themselves or their connections were given: display only (T-3, T-36). -->
       <Border x:Name="ListColumn" Classes="list-pane" ZIndex="1">
         <DockPanel>
+          <agents:WaitingForYouView DockPanel.Dock="Top" DataContext="{Binding WaitingForYou}" IsVisible="{Binding HasRows, FallbackValue=False, TargetNullValue=False}" />
           <StackPanel DockPanel.Dock="Top" Classes="list-head">
             <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto">
               <TextBlock Name="AgentsTitle" Classes="list-title" Text="{x:Static res:Strings.Agents}" />

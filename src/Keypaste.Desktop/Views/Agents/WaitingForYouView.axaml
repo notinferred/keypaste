@@ -21,9 +21,9 @@
         <DataTemplate x:DataType="vm:UnansweredRow">
           <Button Name="WaitingRequest" Classes="ghost place-row waiting-row" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Spoken}">
             <Grid ColumnDefinitions="Auto,*">
-              <ctl:KpIcon Icon="cpu" />
+              <ctl:KpIcon Icon="cpu" Mark="{Binding Mark}" />
               <StackPanel Grid.Column="1">
-                <TextBlock Name="WaitingAsks" Text="{Binding Asks}" />
+                <ctl:WordsText x:Name="WaitingAsks" Words="{Binding Words}" />
                 <TextBlock Name="WaitingLine" Classes="waiting-line" Text="{Binding Line}" />
               </StackPanel>
             </Grid>

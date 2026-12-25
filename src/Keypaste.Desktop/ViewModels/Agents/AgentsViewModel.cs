@@ -31,6 +31,9 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
         Refresh();
     }
 
+    /// <summary>The requests nobody answered in time, over the agents, or null where none are kept.</summary>
+    internal WaitingForYouViewModel? WaitingForYou { get; init; }
+
     /// <summary>The agents connected.</summary>
     internal ObservableCollection<AgentListRow> Agents { get; } = [];
 

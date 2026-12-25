@@ -1461,7 +1461,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal IAgentTools? AgentTools { get; set; }
 
     private AgentsViewModel AgentsScreen(IAgentAccess access, IAgentTools tools) =>
-        new(access, tools, Clipboard, _clock, () => Current = Destinations.Of(DestinationKind.Log));
+        new(access, tools, Clipboard, _clock, () => Current = Destinations.Of(DestinationKind.Log)) { WaitingForYou = _waitingForYou };
 
     /// <summary>Agents, on the vault in view or the one its picker chose, since each vault keeps its own agents' rules.</summary>
     private AgentActivityViewModel Activity()

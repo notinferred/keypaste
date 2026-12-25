@@ -263,17 +263,51 @@ public sealed class AgentCardTests
         Assert.Equal(typed, card.Composed());
     });
 
-    [Fact]
-    public Task A_request_nobody_answered_waits_with_its_age_and_can_still_be_answered() => Shown(on => on.Seed(), (_, card, window, clock) =>
+    [Theory]
+    [InlineData(5, "DATABASE_URL expires in 5 days, 29 December", false)]
+    [InlineData(-3, "DATABASE_URL expired 3 days ago, 21 December", true)]
+    [InlineData(60, "", false)]
+    public Task A_key_near_its_expiry_says_so_once_and_can_still_be_allowed(int days, string said, bool warns) => Shown(on => on.SeedExpiring(days), (_, card, window, clock) =>
     {
-        card.Wait();
-        WindowInput.Drain();
-        Assert.False(Named<Control>(window, "TimeBar").IsEffectivelyVisible);
-        Assert.Equal("12 minutes ago", Text(window, "Age"));
-        Assert.False(card.IsAnswered);
+        var line = Named<Control>(window, "Expiry");
+        Assert.Equal(said.Length > 0, line.IsEffectivelyVisible);
+        Assert.Equal(warns, line.Classes.Contains("warn"));
+        Assert.Equal(said, Word.Join(card.ExpiryWords));
+        Assert.Equal(said.Length > 0 ? 2 : 1, card.Opening.Split("expire", StringSplitOptions.None).Length);
+        Assert.Empty(card.ExpirySaid);
+
         clock.Advance(PromptWindow.FrontDelay);
         WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
         Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
+    });
+
+    [Fact]
+    public Task Among_keys_to_pick_from_only_the_one_picked_says_when_it_expires() => Shown(
+        on => on.Pick() is var pick ? pick with { Keys = [pick.Keys[0], pick.Keys[1] with { Expires = on.Clock.GetLocalNow().AddDays(5) }] } : pick,
+        (_, card, _, _) =>
+        {
+            Assert.False(card.HasExpiry);
+            card.Picked = card.Options[1];
+            Assert.EndsWith(" expires in 5 days, 29 December", card.ExpirySaid, StringComparison.Ordinal);
+            card.Picked = card.Options[0];
+            Assert.False(card.HasExpiry);
+        });
+
+    [Fact]
+    public Task Opened_from_the_waiting_list_it_says_when_it_was_asked_and_what_follows_an_allow() => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        var card = on.CardAgain(on.Seed(), "Asked 12 minutes ago", "Runs when Claude Code asks again");
+        Shown(card, (window, clock) =>
+        {
+            Assert.Equal("Asked 12 minutes ago", Text(window, "AskedAgo"));
+            Assert.Equal("Runs when Claude Code asks again", Named<TextBlock>(window, "AfterwardsText").Text);
+            Assert.EndsWith("Asked 12 minutes ago. Runs when Claude Code asks again.", card.Opening, StringComparison.Ordinal);
+            Assert.False(card.IsAnswered);
+            clock.Advance(PromptWindow.FrontDelay);
+            WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
+            Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
+        });
     });
 
     [Fact]

@@ -73,6 +73,9 @@ public sealed record AskedKey(string Name, string Title, string? Item, RequestSu
 
     /// <summary>When it was last used, for the two values of a key that is being switched.</summary>
     public DateTimeOffset? LastUsed { get; init; }
+
+    /// <summary>When its item expires or expired, or null for one with no such date.</summary>
+    public DateTimeOffset? Expires { get; init; }
 }
 
 /// <summary>
@@ -111,6 +114,9 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
 
     /// <summary>When it asked.</summary>
     public DateTimeOffset At { get; init; }
+
+    /// <summary>How many days before its expiry a key is said to expire soon, as Settings reminds of it; with 0 only one that has expired is.</summary>
+    public int ExpiryReminderDays { get; init; } = Settings.AppSettings.DefaultExpiryReminderDays;
 
     /// <summary>What Always allow would answer from then on; nothing where a yes is only ever for this one time.</summary>
     public AccessActions Lasting => For switch

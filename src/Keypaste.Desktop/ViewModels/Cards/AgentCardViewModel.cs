@@ -51,6 +51,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
             ? [new AgentCardVersion("Current", LastUsed(current)), new AgentCardVersion("New", LastUsed(next))]
             : [];
 
+        Expiry = Options.Count > 0 ? null : KeyExpiry.Of(ask, clock.GetLocalNow());
         ChooseCommand = new RelayCommand(Choose, () => CanAllow && OffersChoosing && !IsAnswered && !IsChoosing);
         BackCommand = new RelayCommand(GoBack, () => IsChoosing && !IsSuggestion && !IsAnswered);
         KeepCommand = new RelayCommand(Keep, () => IsChoosing && AlwaysAllowCommand.CanExecute(null));
@@ -130,9 +131,27 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     partial void OnPickedChanged(AgentCardOption? value)
     {
+        Expiry = value is null ? null : KeyExpiry.Of(Ask.Picked(value.Key), _clock.GetLocalNow());
         Start(value is null ? null : Ask.Picked(value.Key));
         Refresh();
     }
+
+    /// <summary>What it says of a key that has expired or soon does, or null. Among keys to pick from, only of the one picked.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ExpiryWords), nameof(HasExpiry), nameof(HasExpired), nameof(ExpirySaid))]
+    internal partial KeyExpiry? Expiry { get; private set; }
+
+    /// <summary>That line.</summary>
+    internal IReadOnlyList<Word> ExpiryWords => Expiry?.Words ?? [];
+
+    /// <summary>Whether it shows.</summary>
+    internal bool HasExpiry => Expiry is not null;
+
+    /// <summary>Whether a key has expired, which the line is drawn as a warning for.</summary>
+    internal bool HasExpired => Expiry is { HasExpired: true };
+
+    /// <summary>What a screen reader is told as a key is picked; the opening says it otherwise, so it is said once.</summary>
+    internal string ExpirySaid => HasOptions ? Word.Join(ExpiryWords) : string.Empty;
 
     /// <summary>The two values a card asks to switch between, by when each was used and never by what it is.</summary>
     internal IReadOnlyList<AgentCardVersion> Versions { get; }
@@ -177,33 +196,14 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         _ => "Allow once",
     };
 
-    /// <summary>Whether the request's time ran out and it waits in line.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTimer))]
-    internal partial bool IsWaiting { get; private set; }
-
-    /// <summary>How long ago it was asked, once the card waits; empty until then.</summary>
-    [ObservableProperty]
-    internal partial string Age { get; private set; } = string.Empty;
-
-    /// <summary>
-    /// Leaves the request open once its time runs out: the card keeps its answers, says how long ago it was asked and counts nothing down.
-    /// Called on the UI thread, and again as time passes.
-    /// </summary>
-    internal void Wait()
-    {
-        IsWaiting = true;
-        Age = SettingWords.Ago(Ask.At, _clock.GetLocalNow());
-    }
-
-    /// <summary>Whether the card counts down: not once it waits, while the person types a key or chooses what Always allow covers.</summary>
-    internal bool HasTimer => !IsWaiting && (IsAsking || IsSuggestion) && Value is null && !IsExpired;
+    /// <summary>Whether the card counts down: not while the person types a key or chooses what Always allow covers.</summary>
+    internal bool HasTimer => (IsAsking || IsSuggestion) && Value is null && !IsExpired;
 
     /// <inheritdoc/>
-    protected override string AtTheEnd => "Joins the waiting line";
+    protected override string AtTheEnd => "Joins the waiting list";
 
     /// <inheritdoc/>
-    protected override string TimeSaid(string limit) => HasTimer ? $"After {limit} it waits in line." : "It waits for you.";
+    protected override string TimeSaid(string limit) => HasTimer ? $"After {limit} it waits in the list." : "It waits for you.";
 
     /// <inheritdoc/>
     internal override string RequesterExplained => Ask.Tool is null
@@ -216,7 +216,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <inheritdoc/>
     protected override string Asks => IsSuggestion
         ? $"{Head}: {Question} {ReasonSaid} {RowsSaid}"
-        : string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid]).Where(part => part.Length > 0));
+        : string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty]).Where(part => part.Length > 0));
 
     private string ReasonSaid => Words.Reason.Length == 0 ? string.Empty : $"Says, not verified: “{ShownName.Cut(Words.Reason, 200)}”";
 

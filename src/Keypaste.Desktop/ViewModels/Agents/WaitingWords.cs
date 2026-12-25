@@ -1,4 +1,9 @@
+using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Clients;
+using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
@@ -8,27 +13,44 @@ internal static class WaitingWords
 {
     internal const string Heading = "Waiting for you";
 
-    /// <summary>What a request asks, in one line.</summary>
+    /// <summary>What a request asks, in one line, with its projects, keys and programs as names.</summary>
     /// <param name="prompt">What its card showed.</param>
-    internal static string Asks(object prompt) => prompt switch
+    internal static IReadOnlyList<Word> Asks(object prompt) => prompt switch
     {
-        RunPrompt { Project.Length: > 0 } run => run.Profile.Length > 0 ? $"Use {run.Project} {run.Profile} keys" : $"Use {run.Project} keys",
-        RunPrompt run => $"Run {run.Program[(run.Program.LastIndexOfAny(['/', '\\']) + 1)..]}",
-        ApprovalPrompt value => $"Use {value.ItemTitle} {value.Field}",
-        SetPrompt { Fields: [var only] } => $"Use {only.ItemTitle} {only.Field}",
-        SetPrompt set => $"Use {Resources.UseText.Count(set.Fields.Count)} fields",
-        SavePrompt save => $"Save {save.Field} to {save.Place}",
-        SuppliedValuePrompt supplied => $"Save {supplied.Field} to {supplied.Place}",
-        ValuePrompt missing => $"Enter {missing.Variable} for {missing.Place}",
-        ItemChangePrompt { DeletesForGood: true } change => $"Delete {change.ItemTitle} for good",
-        ItemChangePrompt { Change: Core.Requests.ItemChangeKind.MoveToTrash } change => $"Move {change.ItemTitle} to Trash",
-        ItemChangePrompt change => $"Mark {change.ItemTitle} as expired",
-        _ => "A request",
+        RunPrompt { Project.Length: > 0 } run => [new("Use "), Name(run.Project), new(run.Profile.Length > 0 ? $" {run.Profile} keys" : " keys")],
+        RunPrompt run => [new("Run "), Name(run.Program[(run.Program.LastIndexOfAny(['/', '\\']) + 1)..])],
+        ApprovalPrompt value => [new("Use "), Item(value.ItemTitle), new(" "), Field(value.Field)],
+        SetPrompt { Fields: [var only] } => [new("Use "), Item(only.ItemTitle), new(" "), Field(only.Field)],
+        SetPrompt set => [new($"Use {UseText.Count(set.Fields.Count)} fields")],
+        SavePrompt save => [new("Save "), Field(save.Field), new(" to "), .. Place(save.Place, save.ForProject)],
+        SuppliedValuePrompt supplied => [new("Save "), Field(supplied.Field), new(" to "), .. Place(supplied.Place, supplied.ForProject)],
+        ValuePrompt missing => [new("Enter "), Field(missing.Variable), new(" for "), .. Place(missing.Place, !missing.ForField)],
+        ItemChangePrompt { DeletesForGood: true } change => [new("Delete "), Item(change.ItemTitle), new(" for good")],
+        ItemChangePrompt { Change: Core.Requests.ItemChangeKind.MoveToTrash } change => [new("Move "), Item(change.ItemTitle), new(" to Trash")],
+        ItemChangePrompt change => [new("Mark "), Item(change.ItemTitle), new(" as expired")],
+        _ => [new("A request")],
     };
+
+    private static Word Name(string name) => new(ShownName.Of(name), IsName: true);
+
+    private static Word Field(string field) => new(ShownName.Of(field), EnvConvention.IsEnvNamedField(field));
+
+    // In quotation marks unless it is a key, as an item's title can read as keypaste's own words.
+    private static Word Item(string title) =>
+        EnvConvention.IsEnvNamedField(title) ? Name(title) : ShownName.Of(title) is ['“', ..] quoted ? new(quoted) : new($"“{ShownName.Of(title)}”");
+
+    private static IReadOnlyList<Word> Place(string place, bool isProject) =>
+        !isProject ? [Item(place)] : place.LastIndexOf(' ', StringComparison.Ordinal) is var at and > 0 ? [Name(place[..at]), new(place[at..])] : [Name(place)];
+
+    /// <summary>The mark of the tool that asks, or null for one keypaste doesn't know.</summary>
+    /// <param name="prompt">What its card showed.</param>
+    internal static string? Mark(object prompt) => Identity(prompt) is { } asker ? Marks.OfTool(McpClientCatalog.Find(asker.Agent)?.Id) : null;
 
     /// <summary>Who asks, named as the Agents page names it.</summary>
     /// <param name="prompt">What its card showed.</param>
-    internal static string Who(object prompt) => (prompt switch
+    internal static string Who(object prompt) => Identity(prompt) is { } asker ? AccessStripViewModel.Shown(asker.Agent) : "An agent";
+
+    private static RequesterIdentity? Identity(object prompt) => prompt switch
     {
         RunPrompt run => run.Identity,
         ApprovalPrompt value => value.Identity,
@@ -38,7 +60,7 @@ internal static class WaitingWords
         ValuePrompt missing => missing.Identity,
         ItemChangePrompt change => change.Identity,
         _ => null,
-    })?.Agent is { } agent ? AccessStripViewModel.Shown(agent) : "An agent";
+    };
 
     /// <summary>What follows an allow while no agent's call waits on the card: who acts next. Empty where the card's own answers say it.</summary>
     /// <param name="prompt">What the card shows.</param>
@@ -56,7 +78,7 @@ internal static class WaitingWords
     /// <summary>How long ago a request was asked, on its line, which lasts an hour.</summary>
     /// <param name="elapsed">The time since.</param>
     internal static string Age(TimeSpan elapsed) =>
-        elapsed < TimeSpan.FromMinutes(1) ? Resources.Strings.TimeJustNow : $"{Resources.UseText.Count((int)elapsed.TotalMinutes)} min ago";
+        elapsed < TimeSpan.FromMinutes(1) ? Strings.TimeJustNow : $"{UseText.Count((int)elapsed.TotalMinutes)} min ago";
 
     /// <summary>When a request was asked, on its card.</summary>
     /// <param name="ago">How long ago, as "12 minutes ago".</param>

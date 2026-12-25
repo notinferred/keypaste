@@ -8,6 +8,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -42,6 +43,8 @@ public sealed class UnansweredRequestsTests
         var row = Assert.Single(list.Rows);
         Assert.Equal("Use DEPLOY_KEY password", row.Asks);
         Assert.StartsWith("Claude Code · ", row.Line, StringComparison.Ordinal);
+        Assert.Equal("claude", row.Mark);
+        Assert.Equal("DEPLOY_KEY", Assert.Single(row.Words, word => word.IsName).Text);
         Assert.EndsWith("just now", row.Line, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(Sentinel, row.Spoken, StringComparison.Ordinal);
 
@@ -202,7 +205,7 @@ public sealed class UnansweredRequestsTests
         using var list = List(app);
         await LeftUnansweredAsync(app, app.AskSave());
         await PromptedApp.UntilAsync(() => list.HasRows);
-        Assert.Equal("Save WEBHOOK_SECRET to Stripe", list.Rows[0].Asks);
+        Assert.Equal("Save WEBHOOK_SECRET to “Stripe”", list.Rows[0].Asks);
 
         var opened = list.Rows[0].OpenCommand.ExecuteAsync(null);
         var card = await app.PromptAsync(2);
@@ -240,6 +243,28 @@ public sealed class UnansweredRequestsTests
         Click(shown[0], "Deny");
         Assert.Equal(waits ? ApprovalAnswer.Denied : ApprovalAnswer.AskedOnly, await asked.WaitAsync(_wait, Token));
         await PromptedApp.WithdrawnAsync(shown[0]);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_agents_page_lists_it_whichever_page_the_app_shows(bool isNew) => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using var sample = new AgentsSample().WithClaude();
+        using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock) { Unanswered = app.Unanswered };
+
+        if (isNew)
+        {
+            (shell.AgentAccess, shell.AgentTools) = (sample, sample);
+        }
+
+        await LeftUnansweredAsync(app, app.Ask());
+        shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.AgentActivity);
+        var window = new Window { Width = 1000, Height = 700, Content = isNew ? new AgentsView { DataContext = shell.Content } : new AgentActivityView { DataContext = shell.Content } };
+        window.Show();
+        await PromptedApp.UntilAsync(() => window.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "WaitingRequest" && button.IsEffectivelyVisible));
+        window.Close();
     });
 
     private static WaitingForYouViewModel List(PromptedApp app) => new(app.Unanswered, app.Clock, Keypaste.Desktop.Platform.UiThread.Post);

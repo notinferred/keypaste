@@ -8,6 +8,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Session;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -56,10 +57,16 @@ public sealed class WaitingScreensExport
         await LeaveAsync(app, () => app.Ask(), TimeSpan.FromMinutes(1));
         Draw("3-three-waiting");
 
+        using var sample = new AgentsSample("shopfront").WithThree();
+        (shell.AgentAccess, shell.AgentTools) = (sample, sample);
+        shell.Current = Destinations.Of(DestinationKind.Settings);
+        shell.Current = Destinations.Of(DestinationKind.AgentActivity);
+        Draw("4-on-the-new-page");
+
         await OpenedAsync(0, "5-run-card-from-the-list");
         await OpenedAsync(1, "5-save-card-from-the-list");
 
-        var end = new SaveEnd("Claude Code", "PAYMENTS_KEY", "shopfront dev");
+        var end = new SaveEnd("claude-code", "PAYMENTS_KEY", "shopfront dev");
         Notice("6-saved", end);
         Notice("6-not-saved", end with { Problem = "the vault file is read-only" });
         Notice("6-locked", end with { Problem = "the vault locked first", Locked = true });

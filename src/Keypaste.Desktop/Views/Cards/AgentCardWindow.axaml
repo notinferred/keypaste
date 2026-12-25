@@ -172,6 +172,14 @@
           </ItemsControl>
         </ScrollViewer>
 
+        <StackPanel IsVisible="{Binding IsAsking}">
+          <StackPanel Name="Expiry" Classes="claim-note" Classes.warn="{Binding HasExpired}" IsVisible="{Binding HasExpiry}" ctl:Announcer.Says="{Binding ExpirySaid}">
+            <ctl:KpIcon Classes="claim-muted" Icon="clock" />
+            <ctl:WordsText x:Name="ExpiryText" Classes="claim-line" Words="{Binding ExpiryWords}" />
+          </StackPanel>
+          <views:PromptAfterwards />
+        </StackPanel>
+
         <UniformGrid Classes="claim-answers agent-card-answers" IsVisible="{Binding IsAsking}">
           <Button Name="Deny" Classes="answer" Classes.danger="{Binding IsRefusal}" Classes.secondary="{Binding IsRefusal}" Content="{Binding DenyLabel}" Command="{Binding DenyCommand}" />
           <Button Name="AllowOnce" Classes="answer primary" Content="{Binding OnceLabel}" Command="{Binding AllowOnceCommand}" />
@@ -186,7 +194,7 @@
                      AutomationProperties.Name="{Binding DeniesIn}" IsVisible="{Binding HasTimer}" />
         <DockPanel Classes="claim-footer agent-card-foot" IsVisible="{Binding HasDetails}">
           <ToggleButton Name="DetailsToggle" Classes="claim-foot-details" Content="Details" IsChecked="{Binding DetailsOpen}" />
-          <TextBlock Name="Age" Classes="claim-foot-line" Text="{Binding Age}" />
+          <TextBlock Name="AskedAgo" Classes="claim-foot-line" Text="{Binding AskedAgo}" IsVisible="{Binding HasAskedAgo}" />
         </DockPanel>
       </StackPanel>
     </Panel>

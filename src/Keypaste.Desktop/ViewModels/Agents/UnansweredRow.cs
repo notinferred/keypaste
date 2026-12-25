@@ -1,3 +1,4 @@
+using Keypaste.Core.Agents;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
@@ -15,7 +16,9 @@ internal sealed partial class UnansweredRow : ObservableObject
     {
         Request = request;
         _bringForward = bringForward;
-        Asks = WaitingWords.Asks(request.Question.Prompt);
+        Words = WaitingWords.Asks(request.Question.Prompt);
+        Asks = Word.Join(Words);
+        Mark = WaitingWords.Mark(request.Question.Prompt);
         Who = WaitingWords.Who(request.Question.Prompt);
         OpenCommand = new AsyncRelayCommand(OpenAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions);
         Tick(now);
@@ -25,6 +28,12 @@ internal sealed partial class UnansweredRow : ObservableObject
 
     /// <summary>Whether its card is up again, where the waiting line counts it.</summary>
     internal bool IsUp { get; private set; }
+
+    /// <summary>What it asks, its names apart.</summary>
+    internal IReadOnlyList<Word> Words { get; }
+
+    /// <summary>The mark of the tool that asks, or null for the plain icon.</summary>
+    internal string? Mark { get; }
 
     /// <summary>What it asks, in one line.</summary>
     internal string Asks { get; }
