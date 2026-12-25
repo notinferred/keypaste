@@ -241,7 +241,7 @@ internal static class AgentsCommand
             return ExitCode.InternalError;
         }
 
-        var unsealed = $"written unsealed, since {KeypasteHome.NoApp(context.Environment.Get(KeypasteHome.EnvironmentVariable), "the vault open")}, so every agent gets the defaults, every value asked and no runs, until you start the rules over in the app with `keypaste agents start-over`";
+        var unsealed = $"written unsealed, since {KeypasteHome.NoApp(context.Environment.Get(KeypasteHome.EnvironmentVariable), "the vault open")}, so keypaste doesn't follow it: it asks about every value it doesn't block, and no agent may run commands, until you start the rules over in the app with `keypaste agents start-over`";
         Record(context, verb, every ? Core.Ownership.SessionAuthority.EveryAgent : agent, $"{what}; {unsealed}");
         Done(context, shown, $"{what}; {unsealed}");
         return ExitCode.Success;
@@ -321,7 +321,7 @@ internal static class AgentsCommand
 
         if (read is { Present: true, Seal: null })
         {
-            context.Stderr.WriteLine($"{_verb}: {file.Path} is not sealed, so keypaste ignores it and every agent gets the defaults until you start the rules over in the app with `keypaste agents start-over`");
+            context.Stderr.WriteLine($"{_verb}: {file.Path} is not sealed, so keypaste ignores it, asks about every value it doesn't block and lets no agent run commands, until you start the rules over in the app with `keypaste agents start-over`");
         }
 
         if (line.GetValue(CliOptions.Json))

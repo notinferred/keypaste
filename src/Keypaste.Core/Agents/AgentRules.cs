@@ -788,8 +788,9 @@ public sealed record AgentRules
     internal AgentRules WithRecordsFull() => this with { RecordsFull = true };
 
     /// <summary>
-    /// What any of several rules refuse, over the defaults, with every type not recorded counted as at least a Secret: every block and each
-    /// agent's run that is off, with the agents they name; nothing they allow, or ask in a block's place, is left.
+    /// What any of several rules refuse, over the defaults, with every type not recorded counted as at least a Secret: every block, each
+    /// agent's run that is off, with the agents they name, and each recorded type no looser than a Secret, the strictest where they differ;
+    /// nothing they allow, or ask in a block's place, is left.
     /// </summary>
     /// <param name="several">The rules.</param>
     internal static AgentRules OnlyBlocks(IReadOnlyList<AgentRules> several)
@@ -804,7 +805,16 @@ public sealed record AgentRules
             .OrderByDescending(agent => agent.Run == false || named.Contains(agent.Name))
             .Take(MaximumAgents);
 
-        return Defaults.WithRecordsFull() with { Agents = [.. agents], Rules = rules, Answers = answers };
+        // Of two as strict, the one a rule blocks; a Secret is what an unrecorded field counts as.
+        var records = several.SelectMany(each => each.Records)
+            .Where(record => record.Value != FieldType.Secret && FieldTypes.Strictness(record.Value) >= FieldTypes.Strictness(FieldType.Secret))
+            .GroupBy(record => record.Key, record => record.Value, StringComparer.Ordinal)
+            .Select(same => (same.Key, Type: same.OrderByDescending(type => FieldTypes.Strictness(type)).ThenByDescending(type => rules.Exists(rule => rule.Type == new RuledType(type))).First()))
+            .OrderByDescending(record => FieldTypes.Strictness(record.Type))
+            .Take(MaximumRecords)
+            .ToDictionary(record => record.Key, record => record.Type, StringComparer.Ordinal);
+
+        return Defaults.WithRecordsFull() with { Agents = [.. agents], Rules = rules, Answers = answers, Records = records };
     }
 
     /// <summary>These rules asking about each type an agent would get unasked by default, while the rules a person set can't be followed; what they block stays blocked.</summary>

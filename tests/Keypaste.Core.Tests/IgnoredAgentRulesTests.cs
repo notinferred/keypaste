@@ -433,11 +433,12 @@ public sealed class IgnoredAgentRulesTests : IDisposable
             File.Delete(file.Path);
         }
 
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Ask, SealedAgentRules.UncountedText), Held());
+        var note = hasFile ? AccessRule.Block : AccessRule.Ask;
+        Assert.Equal((false, AccessRule.Ask, note, SealedAgentRules.UncountedText), Held());
         Refuses(SealedAgentRules.UncountedText);
 
         Assert.True(_rules.TryStartOver(SealedAgentRules.UncountedText, out var problem), problem);
-        Assert.Null(Held().Ignored);
+        Assert.Equal((note, null), (Held().Note, Held().Ignored));
         Change(rules => rules.WithRun("cursor", run: true));
 
         File.WriteAllText(file.Path, earlier);
@@ -475,6 +476,95 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Single(Directory.GetFiles(OldDirectory));
         Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out var problem), problem);
         Assert.Null(Held().Ignored);
+    }
+
+    /// <summary>A file that can't be read for a moment is read again once it can, so its blocks hold.</summary>
+    [Fact]
+    public void A_file_busy_for_a_moment_is_read_again()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("a file's mode is set on Unix alone");
+            return;
+        }
+
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        var first = RulesOf(_first).Path;
+        File.SetUnixFileMode(first, UnixFileMode.None);
+        _ = Held();
+        File.SetUnixFileMode(first, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
+        Assert.Equal(AccessRule.Block, Held().Note);
+    }
+
+    /// <summary>With the vault's count damaged and its kept seal whole, the file that seal is of keeps its blocks.</summary>
+    [Fact]
+    public void A_damaged_count_keeps_the_blocks_of_the_file_sealed_last()
+    {
+        _vault.WriteRecord(new EntryName(ReservedGroups.Keys, SealedAgentRules.CountTitle(RulesOf(_first).HomeId()!)), AcafIds.Agent, "count", "damaged");
+        _vault.Save();
+
+        Assert.Equal((false, AccessRule.Ask, AccessRule.Block), (Held().Runs, Held().Secret, Held().Note));
+    }
+
+    /// <summary>A field recorded as a blocked type stays blocked at a new path when its stored type is a looser one.</summary>
+    [Fact]
+    public void A_field_recorded_as_a_blocked_type_stays_blocked_at_a_new_path()
+    {
+        var item = new string('a', 32);
+        Change(rules => rules.Confirming(new ConfirmedType(item, "PEM", FieldType.PrivateKey)));
+        Assert.Equal(AccessRule.Block, Pem());
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+
+        Assert.Equal(AccessRule.Block, Pem());
+
+        AccessRule Pem()
+        {
+            Assert.True(_rules.TryRead(out var held, out var problem), problem);
+            return held.Decide(_agent, item, RequestSubject.OfField("PEM"), FieldType.Text, []).Rule;
+        }
+    }
+
+    /// <summary>Where files record different types for one field, the strictest holds, and of two as strict the one that is blocked; a type looser than a Secret is not kept.</summary>
+    [Fact]
+    public void Types_recorded_at_other_paths_hold_as_the_strictest()
+    {
+        var item = new string('b', 32);
+        AgentRules Recording(params (string Field, FieldType Type)[] types) =>
+            types.Aggregate(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block), (rules, each) => rules.Confirming(new ConfirmedType(item, each.Field, each.Type)));
+
+        var held = AgentRules.OnlyBlocks(
+        [
+            Recording(("KEY", FieldType.PrivateKey), ("MEMO", FieldType.Certificate), ("HOST", FieldType.Text)),
+            Recording(("KEY", FieldType.Secret), ("MEMO", FieldType.Note), ("HOST", FieldType.Text)),
+        ]);
+
+        Assert.Equal((FieldType.PrivateKey, FieldType.Note, FieldType.Secret), (held.ConfirmedFor(item, "KEY"), held.ConfirmedFor(item, "MEMO"), held.ConfirmedFor(item, "HOST")));
+    }
+
+    /// <summary>Rules don't start over while a file that may hold their blocks can't be opened, since nothing looks for it afterwards.</summary>
+    [Fact]
+    public void Starting_over_waits_for_a_file_that_cannot_be_opened()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("a file's mode is set on Unix alone");
+            return;
+        }
+
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        var first = RulesOf(_first).Path;
+        File.SetUnixFileMode(first, UnixFileMode.None);
+
+        Assert.False(_rules.TryStartOver(Held().Ignored, out var problem));
+        Assert.Contains(first, problem, StringComparison.Ordinal);
+
+        File.SetUnixFileMode(first, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        Assert.True(_rules.TryStartOver(Held().Ignored, out problem), problem);
+        Assert.Equal((AccessRule.Block, null), (Held().Note, Held().Ignored));
     }
 
     private static void Edit(AgentRulesFile file)

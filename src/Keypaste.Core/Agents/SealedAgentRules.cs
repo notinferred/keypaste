@@ -140,7 +140,7 @@ public sealed class SealedAgentRules(
             string? reason = null;
 
             // A file whose seal does not hold may have dropped records to loosen a type, so every field it does not record counts as at least a Secret.
-            rules = (holds ? read!.Rules : Blocks(open, read, out reason).AskingByDefault()) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
+            rules = (holds ? read!.Rules : Blocks(open, read, out reason, out _).AskingByDefault()) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
             rules = WithSeen(open, rules);
             _ignored = reason;
             return true;
@@ -154,43 +154,51 @@ public sealed class SealedAgentRules(
     /// <param name="open">The unlocked vault, or null.</param>
     /// <param name="own">What the vault's own file says, or null when it can't be read.</param>
     /// <param name="reason">Why the file's rules don't hold.</param>
-    private AgentRules Blocks(Vault? open, RulesFileRead? own, out string reason)
+    /// <param name="unopened">Another file that couldn't be opened now, whose blocks may be missing, or null.</param>
+    private AgentRules Blocks(Vault? open, RulesFileRead? own, out string reason, out string? unopened)
     {
+        unopened = null;
+
         if (open is null || KeyOf(open) is not { } key || _file.HomeId() is not { } home)
         {
             reason = own is { Present: true } ? IgnoredText : MissingText;
             return AgentRules.Defaults.WithRecordsFull();
         }
 
-        if (Count(open, home) is not { } count)
-        {
-            reason = UncountedText;
-            return AgentRules.Defaults.WithRecordsFull();
-        }
-
+        // With the count damaged, the seal the vault kept last still says where to look.
+        var counted = Count(open, home);
+        var count = counted ?? KeptCount(open, home);
         var others = _file.Others();
-        var stamp = string.Create(CultureInfo.InvariantCulture, $"{home} {count} {own?.Seal} {own?.Covered}")
+        var stamp = string.Create(CultureInfo.InvariantCulture, $"{home} {counted} {count} {own?.Seal} {own?.Covered}")
             + string.Concat(others.Select(file => $"\n{file.Written}"));
 
         // Looked for once for the same files and count, not at every request.
         if (_found is not { } found || found.Stamp != stamp)
         {
-            var isNewer = own is { Present: true } && IsSealedWithin(own, first: 1);
+            var isNewer = own is { Present: true } && IsSealedWithin(own, first: counted is null ? 0 : 1);
+            string? unread = null;
             List<AgentRules> fit = isNewer ? [own!.Rules] : [];
 
             foreach (var file in others)
             {
-                if (AgentRulesFile.TryReadFile(file.Path, out var read, out _) && IsSealedWithin(read, first: 0))
+                if (!AgentRulesFile.TryReadFile(file.Path, out var read, out _))
+                {
+                    unread = AgentRulesFile.CanOpen(file.Path) ? unread : file.Path;
+                }
+                else if (IsSealedWithin(read, first: 0))
                 {
                     fit.Add(read.Rules);
                 }
             }
 
-            found = new Found(stamp, AgentRules.OnlyBlocks(fit), isNewer, IsElsewhere: fit.Count > (isNewer ? 1 : 0));
-            _found = found;
+            found = new Found(stamp, AgentRules.OnlyBlocks(fit), isNewer, IsElsewhere: fit.Count > (isNewer ? 1 : 0), unread);
+
+            // A file that couldn't be opened may be the one whose blocks hold, so it is looked for again.
+            _found = unread is null ? found : null;
         }
 
-        reason = found.IsNewer ? NewerText : found.IsElsewhere ? MayBeCopyText : own is { Present: true } ? IgnoredText : MissingText;
+        reason = counted is null ? UncountedText : found.IsNewer ? NewerText : found.IsElsewhere ? MayBeCopyText : own is { Present: true } ? IgnoredText : MissingText;
+        unopened = found.Unopened;
         return found.Blocks;
 
         bool IsSealedWithin(RulesFileRead read, int first) =>
@@ -198,7 +206,7 @@ public sealed class SealedAgentRules(
             && Enumerable.Range(first, _changesAhead + 1 - first).Any(ahead => count <= ulong.MaxValue - (ulong)ahead && Matches(Seal(key, home, count + (ulong)ahead, read.Covered), seal));
     }
 
-    private sealed record Found(string Stamp, AgentRules Blocks, bool IsNewer, bool IsElsewhere);
+    private sealed record Found(string Stamp, AgentRules Blocks, bool IsNewer, bool IsElsewhere, string? Unopened);
 
     /// <summary>Settles a change that stopped part-way through, unless one is under way.</summary>
     private void SettleIfFree(Vault? open)
@@ -370,7 +378,13 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        var fresh = WithSeen(open, Blocks(open, _file.TryReadFile(out var own, out _) ? own : null, out _) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) });
+        var fresh = WithSeen(open, Blocks(open, _file.TryReadFile(out var own, out _) ? own : null, out _, out var unopened) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) });
+
+        if (unopened is not null)
+        {
+            problem = $"{unopened} can't be opened now, and it may hold what this vault's earlier agent rules block; try again, or fix or move that file first";
+            return false;
+        }
 
         if (fresh.Rules.Count > AgentRules.MaximumRules || fresh.Answers.Count > AgentRules.MaximumRemembered)
         {

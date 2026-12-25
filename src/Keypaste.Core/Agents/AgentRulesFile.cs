@@ -332,6 +332,21 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return true;
     }
 
+    /// <summary>Whether a file can be opened and read now, whatever it says.</summary>
+    /// <param name="path">The file.</param>
+    internal static bool CanOpen(string path)
+    {
+        try
+        {
+            _ = ReadBounded(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>A file's bytes, no further than one past the most a rules file may hold, or null when there is none; another program can put anything there, however large, or a pipe.</summary>
     /// <exception cref="IOException">It is not a file, or can't be read.</exception>
     private static byte[]? ReadBounded(string path)
