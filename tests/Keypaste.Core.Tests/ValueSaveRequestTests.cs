@@ -26,6 +26,7 @@ public sealed class ValueSaveRequestTests : IDisposable
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-value-save-").FullName;
     private readonly ManualClock _clock = new();
     private readonly FakeChannel _channel = new();
+    private readonly FakeAgentRules _rules = new();
     private readonly ApprovalGate _gate;
     private readonly Vault _vault;
     private readonly OwnerLog _log;
@@ -47,7 +48,7 @@ public sealed class ValueSaveRequestTests : IDisposable
         _authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
             () => _lifetime,
-            new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, IAgentRules.Of(TestRules.Open)),
+            new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, _rules),
             () => _logOpens ? _log.Log : null,
             clock: _clock,
             saver: new SessionSaver(_gate, lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null, Write, _clock, narrate: null));
@@ -215,11 +216,12 @@ public sealed class ValueSaveRequestTests : IDisposable
     [Theory]
     [InlineData("other/**", AuditMethod.OutOfScope)]
     [InlineData("**", AuditMethod.InvalidRequest)]
-    public async Task A_place_the_agent_cannot_see_or_name_is_refused_unasked(string exposure, AuditMethod method)
+    public async Task A_place_the_agent_cannot_see_or_name_is_refused_unasked(string view, AuditMethod method)
     {
         var request = method == AuditMethod.OutOfScope
-            ? new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = [exposure] }
-            : new SaveRequest { Item = "work/github", Field = "password", Project = "acme-api", Reason = "both", Exposure = [exposure] };
+            ? new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = ["**"] }
+            : new SaveRequest { Item = "work/github", Field = "password", Project = "acme-api", Reason = "both", Exposure = ["**"] };
+        _rules.Rules = TestRules.Open.Viewing(view);
 
         var reply = await SaveAsync(request);
 

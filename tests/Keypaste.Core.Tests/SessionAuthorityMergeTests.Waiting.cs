@@ -44,7 +44,7 @@ public sealed partial class SessionAuthorityMergeTests
 
         var pending = client.RequestAsync(Request(_github), Token).AsTask();
         await owner.HoldsAsync(1);
-        _settings.Rules = TestRules.Open.Setting(TypeRuleTesting.Scope(FieldType.Secret), AccessRule.Block, confirmed: true);
+        _settings.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block);
         owner.Authority.Merge(_vault, Swap, _surface);
         var reply = await pending.WaitAsync(_wait, Token);
 
@@ -179,7 +179,7 @@ public sealed partial class SessionAuthorityMergeTests
     [Fact]
     public async Task TheLinesLimits_HoldForOneRequester_AndInAll()
     {
-        _settings.Rules = TestRules.Open.Letting(FieldType.Secret);
+        _settings.Rules = TestRules.Open.Connecting([.. Enumerable.Range(0, WaitingToUnlock.MostWaiting / WaitingToUnlock.MostPerRequester + 1).Select(i => $"agent-{i}"), "one-more"]).Letting(FieldType.Secret);
         await using var owner = Owner.Start(this);
         List<ApproverClient> clients = [];
         InFile(database => Edit(database, _github, _theirs));

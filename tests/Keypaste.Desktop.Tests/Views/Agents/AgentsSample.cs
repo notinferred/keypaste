@@ -93,6 +93,8 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         return SaveAsync(change);
     }
 
+    public bool HasUnnamed { get; set; }
+
     /// <summary>The agents connected in the vault, in order.</summary>
     internal List<string> Connected { get; } = [];
 

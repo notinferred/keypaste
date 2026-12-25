@@ -59,6 +59,9 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     public IReadOnlyList<ConnectedAgent> Agents { get; private set; } = [];
 
     /// <inheritdoc/>
+    public bool HasUnnamed => _lines.Exists(line => line.Actor == AuditActor.Agent && !AgentNames.IsNamed(line.Label));
+
+    /// <inheritdoc/>
     public VaultHoldings Holds => new(
         Path.GetFileNameWithoutExtension(_authority.Session.VaultPath) ?? string.Empty,
         [.. _contents.Places.DistinctBy(place => place.ProjectId, StringComparer.Ordinal).Select(place => new HeldPlace(place.ProjectId, place.Project))],

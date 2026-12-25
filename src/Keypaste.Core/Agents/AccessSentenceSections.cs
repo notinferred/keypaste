@@ -93,6 +93,11 @@ internal sealed class AccessSentenceSections
                 writer.Text("type", kind.Token);
             }
 
+            if (said.Picks.Count > 0)
+            {
+                writer.Strings("picks", [.. said.Picks]);
+            }
+
             Statement(writer, said);
         }
 
@@ -136,7 +141,7 @@ internal sealed class AccessSentenceSections
             case _access:
                 var actions = section.List("may").Select(word => _actions.FirstOrDefault(each => each.Word == word).Action).ToList();
                 var kind = section.Text("type") is not { } token ? (RuledType?)null : RuledType.TryParse(token, out var type) ? type : section.Wrong<RuledType>();
-                _said.Add(Completed(new AccessSentence(id, Asker(section), actions.Aggregate(AccessActions.None, (one, other) => one | other), Place(section), kind, section.OneOf("answer", _answers) ?? section.Wrong<AccessRule>()), section));
+                _said.Add(Completed(new AccessSentence(id, Asker(section), actions.Aggregate(AccessActions.None, (one, other) => one | other), Place(section), kind, section.OneOf("answer", _answers) ?? section.Wrong<AccessRule>()) { Picks = section.Has("picks") ? section.List("picks") : [] }, section));
                 section.Refuse(actions.Count == 0 || actions.Contains(AccessActions.None));
                 break;
             case _sight:
@@ -397,6 +402,8 @@ internal sealed class AccessSentenceSections
             Refuse(isWrong: true);
             return null;
         }
+
+        internal bool Has(string key) => table.TryGet(key, out _);
 
         internal List<string> List(string key)
         {

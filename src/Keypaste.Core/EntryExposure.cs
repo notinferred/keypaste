@@ -302,6 +302,19 @@ public sealed class EntryExposure : Approval.IAgentSight
                 && projects.Any(project => _selectors.Any(selector => selector.Environment is null && MatchOne(selector.Project, project))));
     }
 
+    /// <summary>What a setup line's patterns limit an agent to, or null where they limit nothing: none, the default or every item.</summary>
+    /// <param name="patterns">The patterns.</param>
+    /// <returns>The limit; one that reaches nothing where a pattern can't be read.</returns>
+    internal static EntryExposure? LimitOf(IReadOnlyList<string> patterns)
+    {
+        if (patterns.Count == 0 || patterns.SequenceEqual(_defaultGlobs, StringComparer.Ordinal))
+        {
+            return null;
+        }
+
+        return !TryCreate(patterns, out var limit, out _) ? Nothing : limit.Covers(Create([DoubleStar])) ? null : limit;
+    }
+
     /// <summary>Whether this exposure provably reaches at least as far as another, entry by entry.</summary>
     /// <param name="other">The other exposure.</param>
     /// <returns>

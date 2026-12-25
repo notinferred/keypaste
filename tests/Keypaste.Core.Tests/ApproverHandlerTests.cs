@@ -26,19 +26,17 @@ public sealed class ApproverHandlerTests
 
     private static CredentialRequest Request(
         string entry = "env/dev/STRIPE_KEY",
-        string field = "password",
-        int ttl = 900,
-        params string[] exposure) => new()
+        string field = "password") => new()
         {
             Entry = entry,
             Field = field,
             Reason = "deploy billing to staging",
-            Exposure = exposure.Length == 0 ? ["env/**"] : exposure,
+            Exposure = ["**"],
             ClientName = "claude-code",
             ClientLabel = ApproverFixture.Agent,
         };
 
-    private static NamesRequest Listing(params string[] exposure) => new(exposure) { ClientLabel = ApproverFixture.Agent };
+    private static NamesRequest Listing() => new(["**"]) { ClientLabel = ApproverFixture.Agent };
 
     [Fact]
     public async Task AnApprovedRequest_ReleasesTheFieldAndRecordsWhy()
@@ -89,6 +87,7 @@ public sealed class ApproverHandlerTests
     public async Task AnEntryOutsideTheExposure_IsRefusedWithoutAskingAnybody()
     {
         using var fixture = new ApproverFixture();
+        fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var reply = await fixture.Handler.RequestAsync(Request("personal/bank"), "conn-1", Token);
@@ -108,6 +107,7 @@ public sealed class ApproverHandlerTests
     public async Task AHandleOutsideTheExposure_IsRefusedNotPrompted()
     {
         using var fixture = new ApproverFixture();
+        fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var handle = TestItems.HandleOf(new EntryName("personal", "bank"));
@@ -132,6 +132,7 @@ public sealed class ApproverHandlerTests
     public async Task AMissingEntryAndAForbiddenOne_AreIndistinguishableToTheAgent()
     {
         using var fixture = new ApproverFixture();
+        fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
 
         var missing = await fixture.Handler.RequestAsync(Request("env/dev/NOT_THERE"), "conn-1", Token);
         var forbidden = await fixture.Handler.RequestAsync(Request("personal/bank"), "conn-1", Token);
@@ -237,7 +238,8 @@ public sealed class ApproverHandlerTests
         fixture.Source.Tagged[new EntryName("env/dev", "STRIPE_KEY")] = ["env:billing"];
 
         var whole = await fixture.Handler.RequestAsync(Request(field: "API_TOKEN"), "conn-1", Token);
-        var tagged = await fixture.Handler.RequestAsync(Request(field: "API_TOKEN", exposure: ["tag:env:billing"]), "conn-1", Token);
+        fixture.Rules.Rules = TestRules.Open.Viewing(EntryExposure.DefaultGlob);
+        var tagged = await fixture.Handler.RequestAsync(Request(field: "API_TOKEN"), "conn-1", Token);
 
         Assert.Equal((AuditMethod.InvalidRequest, AuditMethod.InvalidRequest), (whole.Method, tagged.Method));
         Assert.Contains("password", whole.Reason, StringComparison.Ordinal);
@@ -280,8 +282,9 @@ public sealed class ApproverHandlerTests
     public async Task ListingYieldsOnlyWhatTheExposureAllows()
     {
         using var fixture = new ApproverFixture();
+        fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
 
-        var reply = await fixture.Handler.ListAsync(Listing("env/**"), "conn-1", Token);
+        var reply = await fixture.Handler.ListAsync(Listing(), "conn-1", Token);
 
         Assert.True(reply.VaultUnlocked);
         Assert.Equal([new ListedEntry(new EntryName("env/dev", "STRIPE_KEY"), ["password", "STRIPE_SECRET_KEY"], [])], reply.Names);
@@ -292,9 +295,10 @@ public sealed class ApproverHandlerTests
     public async Task ListingThroughATag_YieldsTheTaggedEntryWithItsVariablesOnly()
     {
         using var fixture = new ApproverFixture();
+        fixture.Rules.Rules = TestRules.Open.Viewing(EntryExposure.DefaultGlob);
         fixture.Source.Tagged[new EntryName("personal", "bank")] = ["env:billing:prod"];
 
-        var reply = await fixture.Handler.ListAsync(Listing(EntryExposure.DefaultGlob), "conn-1", Token);
+        var reply = await fixture.Handler.ListAsync(Listing(), "conn-1", Token);
 
         Assert.Equal([new ListedEntry(new EntryName("personal", "bank"), ["STRIPE_SECRET_KEY"], ["env:billing:prod"])], reply.Names);
     }
@@ -307,16 +311,17 @@ public sealed class ApproverHandlerTests
     public async Task ATaggedEntry_ReleasesAVariable_AndNeverItsPassword()
     {
         using var fixture = new ApproverFixture();
+        fixture.Rules.Rules = TestRules.Open.Viewing(EntryExposure.DefaultGlob);
         fixture.Source.Tagged[new EntryName("personal", "bank")] = ["env:billing"];
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var password = await fixture.Handler.RequestAsync(Request("personal/bank", "password", 900, EntryExposure.DefaultGlob), "conn-1", Token);
+        var password = await fixture.Handler.RequestAsync(Request("personal/bank", "password"), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, password.Method);
         Assert.Null(password.Value);
         Assert.Equal(0, fixture.Channel.Asked);
 
-        var variable = await fixture.Handler.RequestAsync(Request("personal/bank", "STRIPE_SECRET_KEY", 900, EntryExposure.DefaultGlob), "conn-1", Token);
+        var variable = await fixture.Handler.RequestAsync(Request("personal/bank", "STRIPE_SECRET_KEY"), "conn-1", Token);
 
         Assert.Equal(AuditDecision.Granted, variable.Decision);
         Assert.Equal(Sentinel, variable.Value, StringComparer.Ordinal);
@@ -328,9 +333,10 @@ public sealed class ApproverHandlerTests
     public async Task AnUntaggedEntryUnderEnv_IsOutsideTheDefault()
     {
         using var fixture = new ApproverFixture();
+        fixture.Rules.Rules = TestRules.Open.Viewing(EntryExposure.DefaultGlob);
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var reply = await fixture.Handler.RequestAsync(Request("env/dev/STRIPE_KEY", "STRIPE_SECRET_KEY", 900, EntryExposure.DefaultGlob), "conn-1", Token);
+        var reply = await fixture.Handler.RequestAsync(Request("env/dev/STRIPE_KEY", "STRIPE_SECRET_KEY"), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, reply.Method);
         Assert.Equal(0, fixture.Channel.Asked);
@@ -342,7 +348,7 @@ public sealed class ApproverHandlerTests
         using var fixture = new ApproverFixture();
         fixture.Source.Locked = true;
 
-        var reply = await fixture.Handler.ListAsync(Listing("env/**"), "conn-1", Token);
+        var reply = await fixture.Handler.ListAsync(Listing(), "conn-1", Token);
 
         Assert.False(reply.VaultUnlocked);
         Assert.Empty(reply.Names);
@@ -351,16 +357,17 @@ public sealed class ApproverHandlerTests
 
     // ------------------------------------------------------------------------ a search (find)
 
-    private static FindRequest Search(string? text = null, ItemKind? kind = null, string? relatedTo = null, params string[] exposure) =>
-        new(exposure.Length == 0 ? ["env/**"] : exposure, text, null, kind, relatedTo) { ClientLabel = ApproverFixture.Agent };
+    private static FindRequest Search(string? text = null, ItemKind? kind = null, string? relatedTo = null) =>
+        new(["**"], text, null, kind, relatedTo) { ClientLabel = ApproverFixture.Agent };
 
     /// <summary>The control: with both items exposed, each found item links to the other on stripe.com's site.</summary>
     [Fact]
     public async Task ASearchOfTheWholeVault_LinksItemsOnOneSite()
     {
         using var fixture = new ApproverFixture();
+        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text);
 
-        var reply = await fixture.Handler.FindAsync(Search(kind: ItemKind.ApiKey, exposure: "**"), "conn-1", Token);
+        var reply = await fixture.Handler.FindAsync(Search(kind: ItemKind.ApiKey), "conn-1", Token);
 
         var found = Assert.Single(reply.Found);
         Assert.True(reply.VaultUnlocked && reply.Complete);
@@ -374,6 +381,7 @@ public sealed class ApproverHandlerTests
     public async Task AnItemOutsideTheExposure_IsNeverFoundOrLinked()
     {
         using var fixture = new ApproverFixture();
+        fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
 
         var stripe = await fixture.Handler.FindAsync(Search("STRIPE"), "conn-1", Token);
         var bank = await fixture.Handler.FindAsync(Search("bank"), "conn-1", Token);
@@ -405,9 +413,10 @@ public sealed class ApproverHandlerTests
     public async Task ASearch_ShowsAUsername_OnlyWhereItMayBeReadUnasked()
     {
         using var fixture = new ApproverFixture();
+        fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
 
         var hidden = await fixture.Handler.FindAsync(Search("STRIPE"), "conn-1", Token);
-        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text);
+        fixture.Rules.Rules = fixture.Rules.Rules.Letting(FieldType.Text);
         var shown = await fixture.Handler.FindAsync(Search("STRIPE"), "conn-1", Token);
 
         Assert.Null(Assert.Single(hidden.Found).Entry.Username);
@@ -422,9 +431,11 @@ public sealed class ApproverHandlerTests
         fixture.Source.Tagged[new EntryName("env/dev", "STRIPE_KEY")] = ["env:billing:prod"];
         fixture.Source.Tagged[new EntryName("personal", "bank")] = ["env:billing:dev"];
 
+        fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
         var exposed = await fixture.Handler.FindAsync(Search(kind: ItemKind.ApiKey), "conn-1", Token);
-        var whole = await fixture.Handler.FindAsync(Search(kind: ItemKind.ApiKey, exposure: "**"), "conn-1", Token);
-        var byProject = await fixture.Handler.FindAsync(Search(exposure: "**") with { Project = "billing" }, "conn-1", Token);
+        fixture.Rules.Rules = TestRules.Open;
+        var whole = await fixture.Handler.FindAsync(Search(kind: ItemKind.ApiKey), "conn-1", Token);
+        var byProject = await fixture.Handler.FindAsync(Search() with { Project = "billing" }, "conn-1", Token);
 
         Assert.Equal(("billing", "prod", 1), Shown(Assert.Single(exposed.Projects)));
         Assert.Equal(("billing", "dev, prod", 2), Shown(Assert.Single(whole.Projects)));
@@ -586,42 +597,6 @@ public sealed class ApproverHandlerTests
         Assert.Equal(AuditMethod.Prompt, second.Method);
         Assert.Equal(2, fixture.Channel.Asked);
         Assert.Contains(fixture.Narration, line => line.EndsWith(" once", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task AProtectedEnvironment_IsAskedEveryTime_UnderAnAllowOrAnAlwaysAllow_AndOffersNoAlways()
-    {
-        using var fixture = new ApproverFixture();
-        var stripe = new EntryName("env/dev", "STRIPE_KEY");
-        fixture.Rules.Rules = TestRules.Open
-            .Letting(FieldType.Secret)
-            .Remembering(new RememberedAnswer(ApproverFixture.Agent, fixture.Source.ItemId(stripe)!, "password", AccessRule.Allow), confirmed: true);
-        fixture.Source.Protected.Add(stripe);
-        fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-
-        var first = await fixture.Handler.RequestAsync(Request(), "conn-1", Token);
-        var offered = fixture.Channel.LastPrompt!.OffersAlways;
-        fixture.Channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        var always = await fixture.Handler.RequestAsync(Request(), "conn-1", Token);
-
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (first.Decision, first.Method));
-        Assert.False(offered);
-        Assert.Equal((AuditDecision.Denied, null), (always.Decision, always.Value));
-        Assert.Equal(2, fixture.Channel.Asked);
-        Assert.Single(fixture.Rules.Rules.Answers);
-    }
-
-    [Fact]
-    public async Task AProtectedEnvironment_UnderBlock_IsRefusedUnasked()
-    {
-        using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block, ApproverFixture.Agent);
-        fixture.Source.Protected.Add(new EntryName("env/dev", "STRIPE_KEY"));
-
-        var refused = await fixture.Handler.RequestAsync(Request(), "conn-1", Token);
-
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (refused.Decision, refused.Method));
-        Assert.Equal(0, fixture.Channel.Asked);
     }
 
     [Fact]

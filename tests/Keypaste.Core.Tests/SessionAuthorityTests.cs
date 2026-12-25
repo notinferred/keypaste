@@ -47,6 +47,7 @@ public sealed class SessionAuthorityTests : IDisposable
     [Fact]
     public async Task AnAttachedListing_IsAnsweredFromTheVaultAndNamesTheSession()
     {
+        _fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);
 
@@ -511,8 +512,9 @@ public sealed class SessionAuthorityTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AnUnexposedEntry_IsRefusedByTheOwner_ByPathAndByHandle_Unasked(bool byHandle)
+    public async Task AnEntryTheAgentDoesNotSee_IsRefusedByTheOwner_ByPathAndByHandle_Unasked(bool byHandle)
     {
+        _fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
         await using var client = await ConnectAsync(owner.PipeName);

@@ -14,6 +14,9 @@ internal interface IAgentAccess : IAccessReader
     /// <summary>The agents connected, in the order they are listed.</summary>
     IReadOnlyList<ConnectedAgent> Agents { get; }
 
+    /// <summary>Whether an AI tool without a name asked here lately. It gets what all agents get, within what its own setup line shows, so nothing can be chosen for it until it is set up with a name.</summary>
+    bool HasUnnamed { get; }
+
     /// <summary>What the vault holds.</summary>
     VaultHoldings Holds { get; }
 

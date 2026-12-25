@@ -37,6 +37,7 @@ public sealed class ItemChangeRequestTests : IDisposable
     private readonly SessionLifetime _lifetime = new("session-one");
     private readonly SessionAuthority _authority;
     private bool _logOpens = true;
+    private readonly FakeAgentRules _rules = new() { Rules = TestRules.Open };
     private Action? _beforeApply;
     private bool _saveFails;
 
@@ -55,7 +56,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         _authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
             () => _lifetime,
-            new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, IAgentRules.Of(TestRules.Open)),
+            new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, _rules),
             () => _logOpens ? _log.Log : null,
             clock: _clock,
             saver: new SessionSaver(_gate, unlockedFor, Write, _clock, narrate: null),
@@ -209,10 +210,12 @@ public sealed class ItemChangeRequestTests : IDisposable
     [Theory]
     [InlineData("other/**", "work/github")]
     [InlineData("**", ".keypaste/shares/link")]
-    [InlineData("tag:env:acme:*", "env/acme/dev")]
+    [InlineData("tag:env:acm*:*", "env/acme/dev")]
     public async Task A_tag_on_an_item_the_agent_does_not_see_whole_is_refused(string exposure, string entry)
     {
-        var reply = await ChangeAsync(Change(entry, ItemChangeRules.MarkNeedsUpdate) with { Exposure = [exposure] });
+        _rules.Rules = TestRules.Open.Viewing(exposure);
+
+        var reply = await ChangeAsync(Change(entry, ItemChangeRules.MarkNeedsUpdate));
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), (reply.Decision, reply.Method));
         Assert.Equal("denied", Assert.Single(_log.Lines()).GetProperty("decision").GetString());
@@ -286,12 +289,13 @@ public sealed class ItemChangeRequestTests : IDisposable
     [Theory]
     [InlineData("other/**", "work/github")]
     [InlineData("**", ".keypaste/shares/link")]
-    [InlineData("tag:env:acme:*", "env/acme/dev")]
+    [InlineData("tag:env:acm*:*", "env/acme/dev")]
     public async Task An_item_the_agent_does_not_see_whole_is_refused_unasked(string exposure, string entry)
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _rules.Rules = TestRules.Open.Viewing(exposure);
 
-        var reply = await ChangeAsync(Change(entry, ItemChangeRules.MoveToRecycleBin) with { Exposure = [exposure] });
+        var reply = await ChangeAsync(Change(entry, ItemChangeRules.MoveToRecycleBin));
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), (reply.Decision, reply.Method));
         Assert.Equal(0, _channel.Asked);
@@ -301,7 +305,9 @@ public sealed class ItemChangeRequestTests : IDisposable
     [Fact]
     public async Task A_project_tag_reach_is_told_it_changes_nothing()
     {
-        var reply = await ChangeAsync(Change("env/acme/dev", ItemChangeRules.MarkNeedsUpdate) with { Exposure = ["tag:env:acme:*"] });
+        _rules.Rules = TestRules.Open.Viewing("tag:env:acm*:*");
+
+        var reply = await ChangeAsync(Change("env/acme/dev", ItemChangeRules.MarkNeedsUpdate));
 
         Assert.Contains("environment tag", reply.Reason, StringComparison.Ordinal);
     }
@@ -311,7 +317,9 @@ public sealed class ItemChangeRequestTests : IDisposable
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var outside = await ChangeAsync(Change(TestItems.HandleIn(_vault, _github), ItemChangeRules.MarkExpired) with { Exposure = ["other/**"] });
+        _rules.Rules = TestRules.Open.Viewing("other/**");
+        var outside = await ChangeAsync(Change(TestItems.HandleIn(_vault, _github), ItemChangeRules.MarkExpired));
+        _rules.Rules = TestRules.Open;
         var inside = await ChangeAsync(Change(TestItems.HandleIn(_vault, _github), ItemChangeRules.MarkExpired));
 
         Assert.Equal(AuditMethod.OutOfScope, outside.Method);
@@ -328,16 +336,21 @@ public sealed class ItemChangeRequestTests : IDisposable
         var second = _vault.ReadEntries().Single(entry => entry.Username == "second").Uuid!;
         _vault.AddTag(_github with { Uuid = second }, "env:mail");
         _vault.Save();
-        ItemChangeRequest Asking(string exposure, string entry = "work/github") => Change(entry, ItemChangeRules.MarkNeedsUpdate) with { Exposure = [exposure] };
 
-        var both = await ChangeAsync(Asking("**"));
-        var one = await ChangeAsync(Asking("tag:env:mail"));
-        var neither = await ChangeAsync(Asking("other/**"));
-        var alone = await ChangeAsync(Asking("other/**", EntryHandle.For(_github with { Uuid = first })));
+        var both = await Seeing("**");
+        var one = await Seeing("tag:env:mai*");
+        var neither = await Seeing("other/**");
+        var alone = await Seeing("other/**", EntryHandle.For(_github with { Uuid = first }));
 
         Assert.Equal(AuditMethod.InvalidRequest, both.Method);
         Assert.Contains("environment tag", one.Reason, StringComparison.Ordinal);
         Assert.Equal((AuditMethod.OutOfScope, alone.Reason), (neither.Method, neither.Reason));
+
+        async Task<ItemChangeReply> Seeing(string pattern, string entry = "work/github")
+        {
+            _rules.Rules = TestRules.Open.Viewing(pattern);
+            return await ChangeAsync(Change(entry, ItemChangeRules.MarkNeedsUpdate));
+        }
     }
 
     [Fact]

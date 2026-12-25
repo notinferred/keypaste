@@ -395,14 +395,13 @@ public sealed class AccessSentencesTests
         var timed = With(Over(lasting), hour);
         Assert.Equal(new AccessDecision(AccessRule.Allow, hour.Id), At(timed, _now));
         Assert.Equal(new AccessDecision(older, lasting.Id), At(timed, _now.AddHours(1)));
-        Assert.DoesNotContain(timed.Lasting(_now.AddHours(1), hasLocked: false).Access, sentence => sentence.Id == hour.Id);
-        Assert.Equal(timed.Access, timed.Lasting(_now, hasLocked: true).Access);
+        Assert.Equal(timed.Access, timed.SinceUnlock(new HashSet<string>(StringComparer.Ordinal)).Access);
 
         var until = With(timed, session);
         Assert.DoesNotContain(until.Access, sentence => sentence.Id == hour.Id);
         Assert.Equal(new AccessDecision(AccessRule.Allow, "session"), At(until, _now.AddYears(1)));
-        Assert.Equal(until.Access, until.Lasting(_now, hasLocked: false).Access);
-        Assert.Equal(new AccessDecision(older, lasting.Id), At(until.Lasting(_now, hasLocked: true), _now));
+        Assert.Equal(until.Access, until.SinceUnlock(until.UntilLock).Access);
+        Assert.Equal(new AccessDecision(older, lasting.Id), At(until.SinceUnlock(new HashSet<string>(StringComparer.Ordinal)), _now));
 
         // Written with no end, a sentence takes the place of both.
         Assert.Equal([.. AccessSentences.Defaults.Access.Select(sentence => sentence.Id), "new"], With(until, lasting with { Id = "new" }).Access.Select(sentence => sentence.Id));

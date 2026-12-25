@@ -37,6 +37,7 @@ public sealed partial class ApproverHandler
 {
     // Enough for a login or a project's item, without letting one item fill the agent's reply.
     private const int _maximumFieldsNamed = 20;
+    private const int _mostPicks = 8;
 
     private readonly ICredentialSource _source;
     private readonly IEntryNameLister _lister;
@@ -230,10 +231,11 @@ public sealed partial class ApproverHandler
 
     /// <summary>What one agent sees of the open vault and may do in it, read now.</summary>
     /// <param name="label">The bridge's label, or null for an agent without a name.</param>
+    /// <param name="line">The patterns its setup line gives the bridge, which limit only an agent without a name.</param>
     /// <param name="access">What decides its request, when it could be read.</param>
     /// <param name="refusal">Why not, otherwise null.</param>
     /// <returns>False when the rules or the vault can't be read, which refuses the request.</returns>
-    public bool TryAccess(string? label, [NotNullWhen(true)] out AgentAccess? access, [NotNullWhen(false)] out CredentialReply? refusal)
+    public bool TryAccess(string? label, IReadOnlyList<string> line, [NotNullWhen(true)] out AgentAccess? access, [NotNullWhen(false)] out CredentialReply? refusal)
     {
         (access, refusal) = (null, null);
 
@@ -250,7 +252,7 @@ public sealed partial class ApproverHandler
             return false;
         }
 
-        access = new AgentAccess(linked, rules, label, _gate.Now);
+        access = new AgentAccess(linked, rules, label, line, _gate.Now);
         return true;
     }
 
@@ -308,7 +310,8 @@ public sealed partial class ApproverHandler
             }
         }
 
-        if (access.Rules.AsksUnlessBlocked)
+        // A type recorded as a secret holds a mark on what the vault now stores as plain back until the person confirms the change.
+        if (access.Rules.AsksUnlessBlocked || (recorded is { } known && FieldTypes.Strictness(known) > FieldTypes.Strictness(type)))
         {
             decided = decided with { Unconfirmed = true };
         }
@@ -371,7 +374,7 @@ public sealed partial class ApproverHandler
         // Complete on all three paths: this handler hands on every name the lister gave it, and a
         // refusal that names nothing has left nothing out. What one frame can carry is decided in
         // ApproverProtocol, which is the only place that knows what a name costs to encode.
-        if (!TryAccess(request.ClientLabel, out var sight, out var unread))
+        if (!TryAccess(request.ClientLabel, request.Exposure, out var sight, out var unread))
         {
             return ValueTask.FromResult(new NamesReply(false, [], unread.Reason, true) { Refusal = unread.Method });
         }
@@ -404,7 +407,7 @@ public sealed partial class ApproverHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!TryAccess(request.ClientLabel, out var sight, out var unread))
+        if (!TryAccess(request.ClientLabel, request.Exposure, out var sight, out var unread))
         {
             return ValueTask.FromResult(new FindReply(false, [], unread.Reason, true) { Refusal = unread.Method });
         }
@@ -461,7 +464,7 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!TryAccess(request.ClientLabel, out var access, out var unread))
+        if (!TryAccess(request.ClientLabel, request.Exposure, out var access, out var unread))
         {
             return unread;
         }
@@ -500,7 +503,7 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.InvalidRequest, "that field is never given to an agent or a command");
         }
 
-        if (!TryAccess(request.ClientLabel, out var access, out var unread))
+        if (!TryAccess(request.ClientLabel, request.Exposure, out var access, out var unread))
         {
             return unread;
         }
@@ -733,9 +736,9 @@ public sealed partial class ApproverHandler
     private static bool MayAlways(AgentAccess access, string? item, DecidedRule decided) =>
         access.Who.Name is not null && item is not null && !decided.Target.NamedOnly && access.Linked.Vault is not null;
 
-    /// <summary>Keeps a person's Always allow as a sentence for this agent and this field.</summary>
+    /// <summary>Keeps a person's Always allow as a sentence for this agent and this field, with the name it settles when the person picked the item (<see cref="AccessSentence.Picks"/>).</summary>
     /// <returns>Null once it holds, otherwise why it does not.</returns>
-    private string? Keep(AgentAccess access, string item, RequestSubject field, AlwaysAllowLasts lasts) => Remember(held =>
+    private string? Keep(AgentAccess access, string item, RequestSubject field, AlwaysAllowLasts lasts, string? pick = null) => Remember(held =>
     {
         if (!_source.TryLink(held.Sentences, out var linked, out var failure))
         {
@@ -743,9 +746,12 @@ public sealed partial class ApproverHandler
         }
 
         AccessPlace place = new() { Vault = linked.Vault, Item = item, Field = field };
+        AccessSentence yes = new(AccessStatement.NewId(), access.Who, AccessActions.Read, place, null, AccessRule.Allow) { End = lasts == AlwaysAllowLasts.UntilLocked ? AccessEnd.AtLock : null };
+        var earlier = held.Sentences.Access.Where(said => said.Who == yes.Who && said.Place == place && said.Kind is null && said.Answer == AccessRule.Allow && said.End == yes.End).SelectMany(said => said.Picks);
+
         return held with
         {
-            Sentences = linked.With(new AccessSentence(AccessStatement.NewId(), access.Who, AccessActions.Read, place, null, AccessRule.Allow) { End = lasts == AlwaysAllowLasts.UntilLocked ? AccessEnd.AtLock : null }),
+            Sentences = linked.With(yes with { Picks = [.. (pick is null ? earlier : earlier.Append(pick)).Distinct(StringComparer.Ordinal).TakeLast(_mostPicks)] }),
         };
     });
 
@@ -781,7 +787,7 @@ public sealed partial class ApproverHandler
 
     /// <summary>
     /// Asks the person to pick which of the items an agent's request names it gets, when more than one it can see does:
-    /// the agent did not name one item, so nothing is released unasked, whatever the rule for the field.
+    /// the agent did not name one item, so nothing is released unasked, whatever the rule for the field, but for the item an Always allow was given with for that very name.
     /// </summary>
     /// <remarks>
     /// Only the items the agent can see whose field is not Blocked are offered, so one it cannot get is never shown to be
@@ -801,6 +807,14 @@ public sealed partial class ApproverHandler
 
         List<AnsweringItem> offered = [.. seen.Where(item => Decide(sight, AskedFor.Read, item.Name, subject).Rule != AccessRule.Block)];
 
+        var name = AccessSentence.PickOf(request.Entry, items.Select(item => item.Name.Uuid!));
+
+        // The yes the person gave with a pick settles that name, as long as it is still what decides the item.
+        if (offered.Find(item => Decide(sight, AskedFor.Read, item.Name, subject) is { Rule: AccessRule.Allow, Said: AccessSentence said } && said.Picks.Contains(name, StringComparer.Ordinal)) is { } settled)
+        {
+            return await DecideAsync(request, sight, settled.Name, connectionId, cancellationToken).ConfigureAwait(false);
+        }
+
         switch (offered.Count)
         {
             case 0 when seen.Count > 0:
@@ -819,7 +833,7 @@ public sealed partial class ApproverHandler
                 return Refused(AuditMethod.InvalidRequest, lacking, EntryName.Shown(offered[0].Name));
             }
 
-            // One left is still put to the person: the agent named several items, and a rule never settles which.
+            // One left is still put to the person: the agent named several items, and only their own pick settles which.
             offered = [.. offered.Where(item => _source.Holds(item.Name, request.Field, out _))];
         }
 
@@ -851,7 +865,7 @@ public sealed partial class ApproverHandler
         };
         var pick = await _gate.AskPickingAsync(cooldownKeys, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
         var picked = pick.Picked is { } index ? candidates[index] : null;
-        var unremembered = (pick.Answer, picked) is (ApprovalAnswer.AlwaysAllowed, not null) ? Keep(sight, picked.Item, subject, lasts) : null;
+        var unremembered = (pick.Answer, picked) is (ApprovalAnswer.AlwaysAllowed, not null) ? Keep(sight, picked.Item, subject, lasts, name) : null;
         SayNotKept(unremembered);
         var approved = (pick.Answer, lasts, unremembered) switch
         {

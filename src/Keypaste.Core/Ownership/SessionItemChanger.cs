@@ -87,7 +87,7 @@ public sealed class SessionItemChanger
                 return Refused(AuditMethod.Failed, "the vault's file could not be read to compare");
         }
 
-        if (!decider.TryAccess(request.ClientLabel, out var access, out var unread))
+        if (!decider.TryAccess(request.ClientLabel, request.Exposure, out var access, out var unread))
         {
             return Refused(unread.Method, unread.Reason);
         }

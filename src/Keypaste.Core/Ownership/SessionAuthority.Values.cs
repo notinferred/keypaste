@@ -120,7 +120,7 @@ public sealed partial class SessionAuthority
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!_inner.TryAccess(request.ClientLabel, out var access, out var unread))
+        if (!_inner.TryAccess(request.ClientLabel, request.Exposure, out var access, out var unread))
         {
             return Refused(unread.Method, unread.Reason);
         }
@@ -134,11 +134,12 @@ public sealed partial class SessionAuthority
         IReadOnlyList<ValueSuggestion> suggestions;
 
         // Offered as an approved read of it would be: what this agent may see, never one blocked for this agent or released as anything
-        // but its value.
+        // but its value, and never a protected stage's item, which is offered nowhere else.
         bool MayOffer(EntryName item, string field)
         {
             var tags = vault.Tags(item) ?? [];
-            return access.Permits(item, tags, field)
+            return !EnvProfileNames.RequiresLiveApproval(tags)
+                && access.Permits(item, tags, field)
                 && _inner.Decide(access, AskedFor.Read, item, field) is { Rule: not AccessRule.Block, Release: ReleaseForm.Value } decided
                 && FieldRelease.Reaches(decided.Type);
         }

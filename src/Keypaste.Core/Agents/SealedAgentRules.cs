@@ -98,6 +98,7 @@ public sealed class SealedAgentRules(
     private readonly AgentRulesFile _file = file ?? throw new ArgumentNullException(nameof(file));
     private readonly Func<Vault?> _vault = vault ?? throw new ArgumentNullException(nameof(vault));
     private readonly Func<Func<Vault, bool>, AgentSave> _save = save ?? throw new ArgumentNullException(nameof(save));
+    private volatile IReadOnlySet<string> _saidSinceUnlock = new HashSet<string>(StringComparer.Ordinal);
     private volatile string? _ignored;
     private volatile Found? _found;
 
@@ -147,6 +148,7 @@ public sealed class SealedAgentRules(
 
             // A file whose seal does not hold may have dropped records to loosen a type, so every field it does not record counts as at least a Secret.
             rules = (before ?? (holds ? Said(read!, open) : Blocks(open, read, out reason, out _).AskingByDefault())) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
+            rules = rules with { Sentences = rules.Sentences.SinceUnlock(_saidSinceUnlock) };
 
             if (holds && open is not null)
             {
@@ -552,6 +554,7 @@ public sealed class SealedAgentRules(
                 Settle(written, next);
             }
 
+            _saidSinceUnlock = next.Sentences.UntilLock;
             _ignored = null;
             return true;
         }

@@ -10,9 +10,9 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// Remembered answers on the request path, with a real vault, the owner's own authority and log, and only the person faked.
-/// The most specific answer decides, an item's field, then the agent's category, then Settings; an always holds only once
-/// confirmed, Remove asks again, a remembered pick answers that agent alone for that name, and a lock releases nothing.
+/// Kept answers on the request path, with a real vault, the owner's own authority and log, and only the person faked.
+/// The most specific answer decides, an item's field, then what the agent may do, then what all agents may; a never wins over each,
+/// removing an answer asks again, and a lock releases nothing.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class RememberedAnswerRequestTests : IDisposable
@@ -75,36 +75,46 @@ public sealed class RememberedAnswerRequestTests : IDisposable
     }
 
     [Fact]
-    public async Task An_items_answer_decides_before_the_agents_rule_which_decides_before_Settings()
+    public async Task An_items_answer_decides_before_the_agents_which_decides_before_everyones()
     {
-        var item = new RememberedAnswer(_agent, GithubId, "password", AccessRule.Allow);
-        _rules.Rules = AgentRules.Defaults
-            .Allowing(FieldType.Secret)
-            .Ruling(FieldType.Secret, AccessRule.Block, _agent)
-            .Remembering(item, confirmed: true);
+        var everyones = TestRules.Open.Letting(FieldType.Secret);
+        var agents = everyones.Saying(FieldType.Secret, AccessRule.Ask, _agent);
+        _channel.Answer = ApprovalAnswer.Denied;
 
+        _rules.Rules = agents.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, Password, agent: _agent);
         var byItem = await RequestAsync("work/github", "password");
-        _rules.Rules = _rules.Rules.Forgetting(item);
+        _rules.Rules = agents;
         var byAgent = await RequestAsync("work/github", "password");
-        _rules.Rules = _rules.Rules.Ruling(FieldType.Secret, null, _agent);
-        var bySettings = await RequestAsync("work/github", "password");
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        _rules.Rules = everyones;
+        var byEveryones = await RequestAsync("work/github", "password");
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, _password), (byItem.Decision, byItem.Method, byItem.Value));
-        Assert.Equal("released without asking: the person always allows this item's secret to this agent", byItem.Reason);
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (byAgent.Decision, byAgent.Method, byAgent.Value));
-        Assert.Equal("the person blocks secrets for claude-code", byAgent.Reason);
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (bySettings.Decision, bySettings.Method));
-        Assert.Equal("released without asking: the person allows secrets for every agent", bySettings.Reason);
+        Assert.Equal("released without asking: the person set Read values to Without asking for this agent, for this field", byItem.Reason);
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (byAgent.Decision, byAgent.Method, byAgent.Value));
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (byEveryones.Decision, byEveryones.Method));
+        Assert.Equal("released without asking: the person set Read values to Without asking for all agents, for everything", byEveryones.Reason);
+        Assert.Equal(1, _channel.Asked);
+        Assert.Equal([("granted", "allowed"), ("denied", "prompt"), ("granted", "allowed")], Lines());
+    }
+
+    /// <summary>A never wins over an answer for a smaller place, a kept one included.</summary>
+    [Fact]
+    public async Task A_never_refuses_what_a_kept_answer_allows()
+    {
+        _rules.Rules = TestRules.Open.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, Password, agent: _agent).Saying(AccessActions.Read, AccessRule.Block, agent: _agent);
+
+        var reply = await RequestAsync("work/github", "password");
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal("the person set Read values to Never for this agent, for everything", reply.Reason);
         Assert.Equal(0, _channel.Asked);
-        Assert.Equal([("granted", "allowed"), ("denied", "blocked"), ("granted", "allowed")], Lines());
     }
 
     [Fact]
-    public async Task An_agents_rule_and_its_items_answers_decide_nothing_for_another_agent()
+    public async Task An_agents_answers_decide_nothing_for_another_agent()
     {
-        _rules.Rules = AgentRules.Defaults
-            .Allowing(FieldType.Secret, _agent)
-            .Remembering(new RememberedAnswer(_agent, GithubId, "password", AccessRule.Allow), confirmed: true);
+        _rules.Rules = TestRules.Open.Letting(FieldType.Secret, _agent).SayingIn(_vault, AccessActions.Read, AccessRule.Allow, Password, agent: _agent);
         _channel.Answer = ApprovalAnswer.Denied;
 
         var password = await RequestAsync("work/github", "password", _other);
@@ -115,23 +125,27 @@ public sealed class RememberedAnswerRequestTests : IDisposable
         Assert.Equal(2, _channel.Asked);
     }
 
+    /// <summary>An agent without a name has no answer of its own to keep, so its card offers none and an answer that says so is a refusal.</summary>
     [Fact]
-    public async Task A_bridge_with_no_label_is_decided_by_Settings_and_offered_no_always()
+    public async Task An_agent_without_a_name_is_offered_no_always()
     {
-        _rules.Rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent, GithubId, "password", AccessRule.Allow), confirmed: true);
+        _rules.Rules = TestRules.Open.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, Password, agent: _agent);
+        var before = _rules.Rules.Sentences;
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
 
         var reply = await RequestAsync("work/github", "password", label: null);
 
         Assert.False(_channel.LastPrompt!.OffersAlways);
         Assert.Equal((AuditDecision.Denied, null), (reply.Decision, reply.Value));
-        Assert.Single(_rules.Rules.Answers);
+        Assert.Equal(before, _rules.Rules.Sentences);
     }
 
-    [Fact]
-    public async Task Always_allow_confirmed_on_the_prompt_releases_now_and_then_without_asking()
+    [Theory]
+    [InlineData(AlwaysAllowLasts.UntilRemoved, "a person approved this request and always allows this item's field to this agent")]
+    [InlineData(AlwaysAllowLasts.UntilLocked, UntilLockedAnswers.ApprovedUntilLocked)]
+    public async Task Always_allow_on_the_prompt_releases_now_and_then_without_asking(AlwaysAllowLasts lasts, string because)
     {
-        _rules.Rules = UntilRemoved;
+        _rules.Rules = TestRules.Open with { AlwaysAllowLasts = lasts };
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
 
         var first = await RequestAsync("work/github", "password");
@@ -139,44 +153,36 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
         Assert.True(_channel.LastPrompt!.OffersAlways);
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, _password), (first.Decision, first.Method, first.Value));
-        Assert.Equal("a person approved this request and always allows this item's field to this agent", first.Reason);
+        Assert.Equal(because, first.Reason);
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, _password), (second.Decision, second.Method, second.Value));
         Assert.Equal(1, _channel.Asked);
-        Assert.Equal(new RememberedAnswer(_agent, GithubId.ToLowerInvariant(), "password", AccessRule.Allow), Assert.Single(_rules.Rules.Answers));
+        var kept = Assert.Single(_rules.Rules.Sentences.Access, said => said.Who == Who.Agent(_agent));
+        Assert.Equal((AccessActions.Read, AccessRule.Allow, RequestSubject.OfField("password")), (kept.Actions, kept.Answer, kept.Place.Field));
+        Assert.Equal(lasts == AlwaysAllowLasts.UntilLocked ? AccessEnd.AtLock : null, kept.End);
     }
 
+    /// <summary>A kept answer is for the field that was asked about: another field of the item, and a command using this one, still ask.</summary>
     [Fact]
-    public void Nothing_is_kept_without_the_persons_confirmation()
+    public async Task Always_allow_covers_reading_that_field_and_nothing_else()
     {
-        var answer = new RememberedAnswer(_agent, GithubId, "password", AccessRule.Allow);
-        var pick = new RememberedPick(_agent, "services/Mail", "password", GithubId);
-
-        Assert.Equal(AgentRules.Defaults, AgentRules.Defaults.Remembering(answer, confirmed: false));
-        Assert.Equal(AgentRules.Defaults, AgentRules.Defaults.Remembering(pick, confirmed: false));
-        Assert.Equal(AgentRules.Defaults, AgentRules.Defaults.Setting(TypeRuleTesting.Scope(FieldType.Secret, _agent), AccessRule.Allow, confirmed: false));
-        Assert.Throws<ArgumentException>(() => AgentRules.Defaults.Narrowing(TypeRuleTesting.Scope(FieldType.Secret, _agent), AccessRule.Allow));
-    }
-
-    [Fact]
-    public async Task An_always_answer_on_a_prompt_that_did_not_offer_it_is_a_refusal()
-    {
-        _rules.Rules = Full();
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-
-        var reply = await RequestAsync("work/github", "password");
-
-        Assert.False(_channel.LastPrompt!.OffersAlways);
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (reply.Decision, reply.Method, reply.Value));
-        Assert.Equal(AgentRules.MaximumRemembered, _rules.Rules.Answers.Count);
-    }
-
-    [Fact]
-    public async Task Remove_asks_again()
-    {
-        _rules.Rules = UntilRemoved;
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
         await RequestAsync("work/github", "password");
-        _rules.Rules = _rules.Rules.Forgetting(Assert.Single(_rules.Rules.Answers));
+        await RequestAsync("env/acme-api/variables", "DATABASE_URL");
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var username = await RequestAsync("work/github", "username");
+        var run = await RunAsync();
+
+        Assert.Equal((AuditMethod.Prompt, AuditMethod.Prompt), (username.Method, run.Method));
+        Assert.Equal(4, _channel.Asked);
+    }
+
+    [Fact]
+    public async Task Removing_the_answer_asks_again()
+    {
+        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        await RequestAsync("work/github", "password");
+        _rules.Rules = _rules.Rules with { Sentences = _rules.Rules.Sentences with { Access = [.. _rules.Rules.Sentences.Access.Where(said => said.Who != Who.Agent(_agent))] } };
         _channel.Answer = ApprovalAnswer.Denied;
 
         var reply = await RequestAsync("work/github", "password");
@@ -185,11 +191,11 @@ public sealed class RememberedAnswerRequestTests : IDisposable
         Assert.Equal(2, _channel.Asked);
     }
 
+    /// <summary>An answer for reading a passkey's field that doesn't name its type leaves it refused.</summary>
     [Fact]
-    public async Task A_passkey_stays_Blocked_under_any_remembered_answer()
+    public async Task A_passkey_stays_refused_under_an_answer_that_does_not_name_it()
     {
-        _rules.Rules = AgentRules.Defaults
-            .Remembering(new RememberedAnswer(_agent, GithubId, "KPEX_PASSKEY_PRIVATE_KEY_PEM", AccessRule.Allow), confirmed: true);
+        _rules.Rules = TestRules.Open.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, new AccessPlace { Item = GithubId }, agent: _agent);
 
         var reply = await RequestAsync("work/github", "KPEX_PASSKEY_PRIVATE_KEY_PEM");
 
@@ -197,45 +203,131 @@ public sealed class RememberedAnswerRequestTests : IDisposable
         Assert.Equal(0, _channel.Asked);
     }
 
+    /// <summary>A yes given with a pick reads that item from then on, asked for by the same name or by its own handle, and settles nothing else.</summary>
     [Fact]
-    public async Task The_pickers_Always_allow_answers_that_agent_alone_for_that_name_with_the_picked_item()
+    public async Task Always_allow_on_a_pick_settles_that_name_for_that_agent_and_field()
     {
-        _rules.Rules = UntilRemoved;
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        _channel.Pick = prompt => prompt.Candidates.ToList().FindIndex(candidate => candidate.Username == "bob");
+        PickBobAlways();
 
         var picked = await RequestAsync("services/Mail", "password");
         var again = await RequestAsync("services/Mail", "password");
-        _channel.Answer = ApprovalAnswer.Denied;
-        var other = await RequestAsync("services/Mail", "password", _other);
+        var byItem = await RequestAsync(TestItems.HandleOf(new EntryName("services", "Mail") { Uuid = Uuid("bob") }), "password");
 
-        Assert.Equal(("SENTINEL-bob", "SENTINEL-bob"), (picked.Value, again.Value));
-        Assert.Equal((AuditMethod.Prompt, AuditMethod.Allowed), (picked.Method, again.Method));
-        Assert.Equal("released without asking: the person always picks this item for that name for this agent", again.Reason);
-        Assert.Equal((AuditDecision.Denied, null), (other.Decision, other.Value));
+        Assert.Equal((AuditMethod.Prompt, "SENTINEL-bob"), (picked.Method, picked.Value));
+        Assert.Equal((AuditMethod.Allowed, "SENTINEL-bob"), (again.Method, again.Value));
+        Assert.Equal((AuditMethod.Allowed, "SENTINEL-bob"), (byItem.Method, byItem.Value));
+        Assert.Equal(1, _channel.PickersAsked);
+
+        _channel.Answer = ApprovalAnswer.Denied;
+        Assert.Null((await RequestAsync("services/Mail", "username")).Value);
+        Assert.Null((await RequestAsync("services/Mail", "password", label: "codex")).Value);
+        Assert.Equal(3, _channel.PickersAsked);
+    }
+
+    /// <summary>A second name picked for the same item is settled beside the first.</summary>
+    [Fact]
+    public async Task Always_allow_on_a_pick_by_another_name_keeps_the_first()
+    {
+        PickBobAlways();
+
+        await RequestAsync("services/Mail", "password");
+        await RequestAsync("Mail", "password");
+        var first = await RequestAsync("services/Mail", "password");
+        var second = await RequestAsync("Mail", "password");
+
+        Assert.Equal((AuditMethod.Allowed, AuditMethod.Allowed), (first.Method, second.Method));
         Assert.Equal(2, _channel.PickersAsked);
-        Assert.Equal("services/Mail", Assert.Single(_rules.Rules.Picks).Name);
+    }
+
+    /// <summary>What the person picked among is not what answers to the name once an item is added, renamed or removed.</summary>
+    [Theory]
+    [InlineData("added")]
+    [InlineData("renamed")]
+    [InlineData("removed")]
+    public async Task A_pick_is_asked_again_once_other_items_answer_to_the_name(string change)
+    {
+        _vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Mail", Username = "carol", Password = "SENTINEL-carol" });
+        _vault.Save();
+        PickBobAlways();
+        await RequestAsync("services/Mail", "password");
+        EntryName carol = new("services", "Mail") { Uuid = Uuid("carol") };
+
+        switch (change)
+        {
+            case "added":
+                _vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Mail", Username = "dave", Password = "SENTINEL-dave" });
+                break;
+            case "renamed":
+                Assert.Equal(OrganizeOutcome.Renamed, _vault.RenameEntry(carol, "Post", out _));
+                break;
+            default:
+                _vault.RemoveEntry(carol);
+                break;
+        }
+
+        _vault.Save();
+        _channel.Answer = ApprovalAnswer.Denied;
+        var asked = await RequestAsync("services/Mail", "password");
+
+        Assert.Equal((AuditMethod.Prompt, null), (asked.Method, asked.Value));
+        Assert.Equal(2, _channel.PickersAsked);
     }
 
     [Fact]
-    public async Task A_remembered_pick_is_not_followed_to_an_item_the_person_always_blocks()
+    public async Task A_pick_is_asked_again_once_its_answer_is_taken_back()
     {
-        var bob = Uuid("bob");
-        _rules.Rules = AgentRules.Defaults
-            .Remembering(new RememberedPick(_agent, "services/Mail", "password", bob), confirmed: true)
-            .Remembering(new RememberedAnswer(_agent, bob, "password", AccessRule.Block), confirmed: true);
+        PickBobAlways();
+        await RequestAsync("services/Mail", "password");
+        _rules.Rules = _rules.Rules with { Sentences = _rules.Rules.Sentences with { Access = [.. _rules.Rules.Sentences.Access.Where(said => said.Answer != AccessRule.Allow)] } };
+        _channel.Answer = ApprovalAnswer.Denied;
+
+        var asked = await RequestAsync("services/Mail", "password");
+
+        Assert.Equal((AuditMethod.Prompt, null), (asked.Method, asked.Value));
+        Assert.Equal(2, _channel.PickersAsked);
+    }
+
+    /// <summary>A never over a picked item leaves the pick to nobody: the other item is asked about, and the picked one is refused.</summary>
+    [Fact]
+    public async Task A_never_over_a_picked_item_ends_what_the_pick_let_through()
+    {
+        PickBobAlways();
+        await RequestAsync("services/Mail", "password");
+        _rules.Rules = _rules.Rules.SayingIn(_vault, AccessActions.Read, AccessRule.Block, new AccessPlace { Item = Uuid("bob"), Field = RequestSubject.OfField("password") }, agent: _agent);
+        _channel.Answer = ApprovalAnswer.Denied;
+
+        var byName = await RequestAsync("services/Mail", "password");
+        var byItem = await RequestAsync(TestItems.HandleOf(new EntryName("services", "Mail") { Uuid = Uuid("bob") }), "password");
+
+        Assert.Equal((AuditMethod.Prompt, null), (byName.Method, byName.Value));
+        Assert.Equal((AuditMethod.Blocked, null), (byItem.Method, byItem.Value));
+    }
+
+    private void PickBobAlways()
+    {
+        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        _channel.Pick = prompt => prompt.Candidates.ToList().FindIndex(candidate => candidate.Username == "bob");
+    }
+
+    /// <summary>An item set to never is left out of the pick, and the one that is left is asked about by itself.</summary>
+    [Fact]
+    public async Task An_item_set_to_never_is_not_offered_among_those_that_share_a_name()
+    {
+        _rules.Rules = TestRules.Open.SayingIn(_vault, AccessActions.Read, AccessRule.Block, new AccessPlace { Item = Uuid("bob") }, agent: _agent);
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var reply = await RequestAsync("services/Mail", "password");
 
         Assert.Equal(("SENTINEL-alice", AuditMethod.Prompt), (reply.Value, reply.Method));
+        Assert.Equal(0, _channel.PickersAsked);
     }
 
     [Fact]
-    public async Task A_lock_releases_nothing_under_a_remembered_answer_and_keeps_no_always_it_withdrew()
+    public async Task A_lock_releases_nothing_under_a_kept_answer_and_keeps_none_it_withdrew()
     {
         _channel.Hold = true;
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        var before = _rules.Rules.Sentences;
 
         var asking = RequestAsync("work/github", "password");
         await _channel.Waiting.WaitAsync(TimeSpan.FromSeconds(10), Token);
@@ -243,9 +335,9 @@ public sealed class RememberedAnswerRequestTests : IDisposable
         var withdrawn = await asking.AsTask().WaitAsync(TimeSpan.FromSeconds(10), Token);
 
         Assert.Equal((AuditDecision.Denied, null), (withdrawn.Decision, withdrawn.Value));
-        Assert.Empty(_rules.Rules.Answers);
+        Assert.Equal(before, _rules.Rules.Sentences);
 
-        _rules.Rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent, GithubId, "password", AccessRule.Allow), confirmed: true);
+        _rules.Rules = TestRules.Open.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, Password, agent: _agent);
         var locked = await RequestAsync("work/github", "password", attach: false);
 
         Assert.Equal((AuditDecision.Denied, null), (locked.Decision, locked.Value));
@@ -253,64 +345,19 @@ public sealed class RememberedAnswerRequestTests : IDisposable
     }
 
     [Fact]
-    public async Task A_run_is_refused_a_variable_the_agent_blocks()
+    public async Task A_run_is_refused_a_variable_set_to_never_for_the_agent()
     {
-        _rules.Rules = AgentRules.Defaults.WithRun(_agent, run: true).Ruling(FieldType.Secret, AccessRule.Block, _agent);
+        _rules.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block, _agent);
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var reply = await RunAsync();
 
         Assert.Equal(AuditMethod.Blocked, reply.Method);
-        Assert.Contains("the person blocks secrets for claude-code", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains("to Never for this agent, for everything", reply.Reason, StringComparison.Ordinal);
         Assert.Null(_channel.LastRunPrompt);
     }
 
-    /// <summary>A terminal proves no person agreed, so it may change an agent's rules only to what releases nothing more unasked.</summary>
-    [Fact]
-    public void A_terminal_narrows_an_agents_rules_and_never_widens_them()
-    {
-        var allowing = AgentRules.Defaults.Allowing(FieldType.Secret).Ruling(FieldType.Secret, AccessRule.Block, _agent);
-
-        Assert.Equal(AccessRule.Ask, AgentRuleTarget.Apply(allowing, _agent, "secret=ask").RuleFor(new RuledType(FieldType.Secret), _agent));
-        Assert.Throws<ArgumentException>(() => AgentRuleTarget.Apply(allowing, _agent, "secret=every"));
-        Assert.Throws<ArgumentException>(() => AgentRuleTarget.Apply(allowing, _agent, "secret=allow"));
-        Assert.Throws<ArgumentException>(() => AgentRuleTarget.Apply(allowing, _agent, "password=block"));
-        Assert.Throws<ArgumentException>(() => AgentRuleTarget.Apply(AgentRules.Defaults, _agent, "private-key=ask"));
-        Assert.Null(AgentRuleTarget.Apply(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block, _agent), _agent, "note=every").RuleFor(new RuledType(FieldType.Note), _agent));
-    }
-
-    [Fact]
-    public void A_terminal_forgets_an_Always_allow_or_a_pick_by_its_key_and_never_an_Always_block()
-    {
-        var allow = new RememberedAnswer(_agent, GithubId, "password", AccessRule.Allow);
-        var block = new RememberedAnswer(_agent, GithubId, "notes", AccessRule.Block);
-        var pick = new RememberedPick(_agent, "services/Mail", "password", Uuid("bob"));
-        var rules = AgentRules.Defaults.Remembering(allow, confirmed: true).Remembering(block, confirmed: true).Remembering(pick, confirmed: true);
-
-        var forgotten = rules.ForgettingKey(_agent, AgentRules.KeyOf(allow)).ForgettingKey(_agent, AgentRules.KeyOf(pick));
-
-        Assert.Equal(AccessRule.Block, Assert.Single(forgotten.Answers).Rule);
-        Assert.Empty(forgotten.Picks);
-        Assert.Throws<ArgumentException>(() => rules.ForgettingKey(_agent, AgentRules.KeyOf(block)));
-        Assert.Throws<ArgumentException>(() => rules.ForgettingKey(_other, AgentRules.KeyOf(allow)));
-        Assert.Equal(AgentRules.KeyOf(allow), AgentRules.KeyOf(allow with { Item = GithubId.ToUpperInvariant() }));
-    }
-
-    /// <summary>Rules with no room left to remember another answer.</summary>
-    /// <summary>Rules under which a new Always allow is kept in the file until removed.</summary>
-    private static AgentRules UntilRemoved => AgentRules.Defaults with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved };
-
-    private static AgentRules Full()
-    {
-        var rules = UntilRemoved;
-
-        for (var i = 0; i < AgentRules.MaximumRemembered; i++)
-        {
-            rules = rules.Remembering(new RememberedAnswer(_agent, $"{i:x32}", "password", AccessRule.Block), confirmed: true);
-        }
-
-        return rules;
-    }
+    private AccessPlace Password => new() { Item = GithubId, Field = RequestSubject.OfField("password") };
 
     private string Uuid(string username) => _vault.ReadEntries().Single(entry => entry.Username == username).Uuid!;
 
