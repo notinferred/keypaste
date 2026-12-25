@@ -72,6 +72,9 @@ public static partial class FieldTypeGuesser
     /// <summary>Whether a name says its value is secret, or could be written to look as if it did not.</summary>
     private static bool SaysSecret(string name) => string.IsNullOrWhiteSpace(name) || HoldsAny(name, _secretWords) || IsDisguised(name);
 
+    /// <summary>Whether a name says its value is secret though it is a web address: as any other's does, but for the word webhook, which only says what the address is.</summary>
+    private static bool SaysSecretAddress(string name) => SaysSecret(name.Replace("webhook", "hook", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>The type the name alone decides: the fields KeePassXC and KeePass 2 keep one-time codes and passkeys in.</summary>
     private static FieldType? ByName(string name, string value)
     {
@@ -131,7 +134,7 @@ public static partial class FieldTypeGuesser
     }
 
     /// <summary>
-    /// An http or https address, whatever its field's name: a URL, or a Secret when a password or a placeholder is inside it. Null for a value
+    /// An http or https address: a URL, or a Secret when its field's name says so or a password or a placeholder is inside it. Null for a value
     /// that is none, such as one still being typed or with something around it, which only a name kept for plain values shows.
     /// </summary>
     private static FieldType? OfWebAddress(string name, string value, bool showsKnownValues)
@@ -154,7 +157,7 @@ public static partial class FieldTypeGuesser
             return null;
         }
 
-        return showsKnownValues || !(SaysSecret(name) || CarriesCredential(address) || HoldsPassword(value)) ? FieldType.Url : FieldType.Secret;
+        return (showsKnownValues ? SaysSecretAddress(name) : SaysSecret(name) || CarriesCredential(address) || HoldsPassword(value)) ? FieldType.Secret : FieldType.Url;
     }
 
     /// <summary>User info before a host, in the address or in one it holds, or a query or fragment part named as a password, however often it was escaped.</summary>
@@ -162,7 +165,7 @@ public static partial class FieldTypeGuesser
     {
         string read = value;
 
-        while (!AnyUserInfoPattern().IsMatch(read) && !PasswordPartPattern().IsMatch(read))
+        while (!AnyUserInfoPattern().IsMatch(read) && !SplitUserInfoPattern().IsMatch(read) && !PasswordPartPattern().IsMatch(read))
         {
             string unescaped = Uri.UnescapeDataString(read);
 
@@ -357,7 +360,12 @@ public static partial class FieldTypeGuesser
     [GeneratedRegex(@"//[^/?#\s]*@", RegexOptions.CultureInvariant)]
     private static partial Regex AnyUserInfoPattern();
 
-    [GeneratedRegex(@"[?&;#](pass|password|passwd|passphrase|passcode|pwd)=[^&;#]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // A port with an @ later in the path is a password holding a slash, or reads as one.
+    [GeneratedRegex(@"//[^/?#\s@]*:[^/?#\s@]*/[^?#\s]*@", RegexOptions.CultureInvariant)]
+    private static partial Regex SplitUserInfoPattern();
+
+    // pw is matched only at a name's end, since it is part of ordinary words elsewhere.
+    [GeneratedRegex(@"[?&;#]([^=&;#]*(pass|pwd|psw)[^=&;#]*|[^=&;#]*pw\]?)=[^&;#]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PasswordPartPattern();
 
     [GeneratedRegex(@"[A-Za-z0-9+/=]{20,}", RegexOptions.CultureInvariant)]

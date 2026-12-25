@@ -54,6 +54,12 @@ public sealed class ValueDecisionTests
         "https://web.example/open?to=https%253A%252F%252Fsam%253Ahunter2%2540example.com",
         "https://example.com/login?user=sam&password=hunter2",
         "https://example.com/#pwd=hunter2",
+        "https://example.com/login?user_password=hunter2",
+        "https://example.com/login?dbPassword=hunter2",
+        "https://example.com/login?pw=hunter2",
+        "https://example.com/login?user[password]=hunter2",
+        "https://example.com/login?user%5Bpw%5D=hunter2",
+        "https://sam:2024/hunter@example.com/",
         "https:\\\\sam:hunter2@example.com",
         "https:/sam:hunter2@example.com",
         "0123456789abcdef0123456789abcdef@o1.ingest.example",
@@ -121,7 +127,6 @@ public sealed class ValueDecisionTests
         { "CALLBACK_URL", "https://example.com/oauth/callback?state=abc&next=%2Fhome#top", FieldType.Url },
         { "Report", "https://bucket.example/report.pdf?X-Amz-Signature=0123456789abcdef0123456789abcdef", FieldType.Url },
         { "SLACK_WEBHOOK_URL", "https://hooks.example/services/T0EXAMPLE/B0EXAMPLE/test_1234_EFGH_5678_ijkl_example", FieldType.Url },
-        { "API_KEY_URL", "https://example.com/keys/1a2B3c4D5e6F7g8H9i0J1k2L", FieldType.Url },
         { "SUPPORT_EMAIL", "help@example.com", FieldType.Email },
         { "SUPPORT_EMAIL", "first.last+tag@mail.example.co.uk", FieldType.Email },
         { "DEBUG", "true", FieldType.Checkbox },
@@ -165,6 +170,7 @@ public sealed class ValueDecisionTests
         ("AUTH_ENABLED", "true"),
         ("TOKEN_EXPIRES_ON", "2027-01-31"),
         ("PASSWORD_RESET_EMAIL", "help@example.com"),
+        ("API_KEY_URL", "https://example.com/keys"),
         ("AWS_REGION", "eu-moon-1"),
         ("port", "3000"),
         ("Region", "eu-west-1"),
@@ -188,7 +194,7 @@ public sealed class ValueDecisionTests
 
         // 48151623 and 482913 are no port, and nothing else here is what one of the nine names takes.
         Assert.Empty(shown);
-        Assert.Equal((20, 91), (_names.Length, _secrets.Length));
+        Assert.Equal((20, 97), (_names.Length, _secrets.Length));
     }
 
     [Theory]
@@ -200,7 +206,7 @@ public sealed class ValueDecisionTests
     public void Everything_else_stays_hidden_however_ordinary()
     {
         Assert.All(_ordinaryHidden, setting => Assert.False(IsShown(FieldTypeGuesser.Guess(setting.Name, setting.Value, isProtected: false, showsKnownValues: true)), setting.Name));
-        Assert.Equal((29, 20), (Settings.Count, _ordinaryHidden.Length));
+        Assert.Equal((28, 21), (Settings.Count, _ordinaryHidden.Length));
     }
 
     /// <summary>The names that show by themselves are the ones the owner recorded, no more.</summary>
@@ -213,21 +219,20 @@ public sealed class ValueDecisionTests
         Assert.All(KnownSettings.Names, name => Assert.False(IsShown(FieldTypeGuesser.Guess(name, "hunter", isProtected: false, showsKnownValues: true))));
     }
 
-    /// <summary>A name that says secret hides an email address, a date and a checkbox, spelled plainly or to be overlooked, and never a web address.</summary>
+    /// <summary>A name that says secret hides everything that would show, spelled plainly or to be overlooked.</summary>
     [Theory]
     [InlineData("CLIENT_SECRET")]
     [InlineData("Api Key")]
     [InlineData("ACCESS_TOKEN")]
     [InlineData("db_password")]
-    [InlineData("SLACK_WEBHOOK")]
+    [InlineData("WEBHOOK_SECRET_URL")]
     [InlineData("pass\u200bword")]
     [InlineData("tоken")]
     [InlineData("ＫＥＹ")]
     [InlineData(" ")]
-    public void A_name_that_says_secret_hides_all_but_a_web_address(string name)
+    public void A_name_that_says_secret_hides_all(string name)
     {
-        Assert.All(["help@example.com", "2027-01-31", "true"], value => Assert.Equal(FieldType.Secret, FieldTypeGuesser.Guess(name, value, isProtected: false, showsKnownValues: true)));
-        Assert.Equal(FieldType.Url, FieldTypeGuesser.Guess(name, "https://example.com/?q=1", isProtected: false, showsKnownValues: true));
+        Assert.All(["help@example.com", "2027-01-31", "true", "https://example.com/?q=1", "https://hooks.example/services/T0EXAMPLE/B0EXAMPLE/one"], value => Assert.Equal(FieldType.Secret, FieldTypeGuesser.Guess(name, value, isProtected: false, showsKnownValues: true)));
     }
 
     [Fact]
