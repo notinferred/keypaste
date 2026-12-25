@@ -109,6 +109,49 @@ public sealed class UpgradeMergeTests : IDisposable
         Assert.Equal("BAR=bar-1 FOO=foo-4", Run(target));
     }
 
+    /// <summary>Each copy made a Trash of its own before its upgrade, so KeePassXC brings one in as an ordinary folder with the .env item in it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Two_upgraded_copies_with_a_Trash_each_give_a_command_the_later_value(bool intoFirst)
+    {
+        Seed(note: false);
+        AddTrash(A);
+        AddTrash(B);
+        Upgrade(A, 2);
+        Upgrade(B, 3);
+        Set(A, 4, "FOO", "foo-4");
+        var (target, source) = intoFirst ? (A, B) : (B, A);
+
+        KeePassXcModel.Merge(target, source, _password);
+        Upgrade(target, 6);
+
+        Assert.Equal("BAR=bar-1 FOO=foo-4", Run(target));
+    }
+
+    /// <summary>Two copies upgraded apart each make a record of the project, under the same IDs, and one then renames a stage.</summary>
+    [Fact]
+    public void A_stage_renamed_after_two_upgrades_goes_by_one_name_once_the_copies_are_merged()
+    {
+        Seed(note: false);
+        ForeignEdit.InFile(A, _password, database => database.RootGroup.GetEntries(true).Single(IsHome).AddTag("env:shop:prod"));
+        File.Copy(A, B, overwrite: true);
+        Upgrade(A, 2);
+        Upgrade(B, 3);
+        var stage = string.Empty;
+        InKeypaste(A, 4, vault =>
+        {
+            stage = Assert.Single(ProjectMemberships.Read(vault).StageIdsOf(Assert.Single(ProjectMemberships.Read(vault).IdsOf("shop")), "prod"));
+            Assert.True(StageRename.Preview(vault, "shop", "prod", "live").TryApply(vault, out var problem), problem);
+        });
+
+        MergeCopy(A, B, 6);
+
+        using var merged = Open(A, 7);
+        var places = ProjectMemberships.Read(merged).Places;
+        Assert.Equal(["live"], places.Projects.SelectMany(project => project.Stages).Single(each => each.Key == places.KeyOf(stage)).Names);
+    }
+
     /// <summary>KeePassXC, open on a copy no keypaste upgraded, merges the upgraded one in.</summary>
     [Fact]
     public void An_upgraded_copy_KeePassXC_merges_into_an_old_one_gives_a_command_the_later_value()
@@ -385,7 +428,7 @@ public sealed class UpgradeMergeTests : IDisposable
 
     /// <summary>KeePassXC's merge applies no deletion, so an upgraded old copy's item for a variable removed before the upgrade arrives live.</summary>
     [Fact]
-    public void A_variable_removed_before_the_upgrade_goes_to_the_Trash_when_KeePassXC_brings_it_back()
+    public void A_variable_removed_before_the_upgrade_goes_again_when_KeePassXC_brings_it_back()
     {
         Seed(note: false);
         OldEdit(A, 3, "FOO", null);
@@ -509,12 +552,7 @@ public sealed class UpgradeMergeTests : IDisposable
 
         if (hasTrash)
         {
-            ForeignEdit.InFile(A, _password, database =>
-            {
-                var bin = new PwGroup(true, true, "Recycle Bin", PwIcon.TrashBin);
-                database.RootGroup.AddGroup(bin, true);
-                database.RecycleBinUuid = bin.Uuid;
-            });
+            AddTrash(A);
             File.Copy(A, B, overwrite: true);
         }
 
@@ -523,6 +561,10 @@ public sealed class UpgradeMergeTests : IDisposable
         List<string> set = ["foo-1", "bar-1"];
         List<string> steps = [];
         HashSet<string> upgraded = [];
+
+        // The changes an older keypaste made on .env items that each copy holds. KeePassXC keeps one of two such items changed apart whole, as it did before any upgrade, so keypaste merges those.
+        Dictionary<string, HashSet<int>> held = new(StringComparer.Ordinal) { [A] = [], [B] = [] };
+        bool KeepsBoth() => held[A].IsSubsetOf(held[B]) || held[B].IsSubsetOf(held[A]);
 
         // The copy a removal in the other has not reached: an older keypaste changing its .env item, still whole, is one setting the variable again.
         string? unaware = null;
@@ -545,6 +587,7 @@ public sealed class UpgradeMergeTests : IDisposable
                 case 0 or 1 when path != unaware:
                     steps.Add($"{step} old {Path.GetFileName(path)} {name}");
                     madeHome |= OldKeypasteSets(path, day, name, value);
+                    held[path].Add(step);
                     last[name] = value;
                     set.Add(value);
                     break;
@@ -564,20 +607,22 @@ public sealed class UpgradeMergeTests : IDisposable
                 case 3 when upgraded.Count == 0 && set.Count == 2 && last.Count == 2:
                     steps.Add($"{step} old {Path.GetFileName(path)} removes {name}");
                     OldEdit(path, day, name, null);
+                    held[path].Add(step);
                     last.Remove(name);
                     unaware = other;
                     break;
                 case 4 or 5:
                     steps.Add($"{step} keypaste merges {Path.GetFileName(other)} into {Path.GetFileName(path)}");
                     MergeCopy(path, other, day);
+                    held[path].UnionWith(held[other]);
                     upgraded.Add(path);
                     unaware = path == unaware ? null : unaware;
                     break;
 
-                // Two .env items no copy has split are one item to KeePassXC, whose merge keeps the newer whole.
-                case 6 or 7 when upgraded.Count > 0:
+                case 6 or 7 when KeepsBoth():
                     steps.Add($"{step} KeePassXC merges {Path.GetFileName(other)} into {Path.GetFileName(path)}");
                     KeePassXcModel.Merge(path, other, _password);
+                    held[path].UnionWith(held[other]);
                     unaware = path == unaware ? null : unaware;
                     break;
                 default:
@@ -588,7 +633,7 @@ public sealed class UpgradeMergeTests : IDisposable
             }
         }
 
-        if (upgraded.Count > 0 && random.Next(2) == 0)
+        if (KeepsBoth() && random.Next(2) == 0)
         {
             steps.Add("KeePassXC merges b.kdbx into a.kdbx");
             KeePassXcModel.Merge(A, B, _password);
@@ -683,6 +728,14 @@ public sealed class UpgradeMergeTests : IDisposable
     private static HashSet<string> Live(string path) =>
         ForeignEdit.Read(path, _password, database => database.RootGroup.GetEntries(true).Where(entry => !entry.ParentGroup.Uuid.Equals(database.RecycleBinUuid))
             .SelectMany(entry => entry.Strings).Select(field => field.Value.ReadString()).ToHashSet(StringComparer.Ordinal));
+
+    private static void AddTrash(string path) =>
+        ForeignEdit.InFile(path, _password, database =>
+        {
+            var bin = new PwGroup(true, true, "Recycle Bin", PwIcon.TrashBin);
+            database.RootGroup.AddGroup(bin, true);
+            database.RecycleBinUuid = bin.Uuid;
+        });
 
     /// <summary>An older keypaste puts the .env item in the Trash.</summary>
     private static void InTrash(string path, int day) =>
