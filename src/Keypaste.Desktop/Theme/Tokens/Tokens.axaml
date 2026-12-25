@@ -357,10 +357,14 @@
   <x:Double x:Key="KpCardSuggestionLinesGap">2</x:Double>
   <x:Double x:Key="KpCardSuggestionNoteGap">4</x:Double>
   <x:Double x:Key="KpBarPad">16</x:Double>
-  <!-- The room macOS's traffic lights take at the bar's left. A Windows caption button's width. Linux's caption circles: their size and the room between two; Avalonia's row keeps 2 of that room and the margin the rest. -->
+  <!-- The room macOS's traffic lights take at the bar's left. A Windows caption button's width, and its sign's size and stroke, in the icons' grid units. Linux's caption circles: their size, their signs' and the room between two; Avalonia's row keeps 2 of that room and the margin the rest. -->
   <x:Double x:Key="KpTrafficLightsRoom">80</x:Double>
   <x:Double x:Key="KpWindowsCaptionWidth">46</x:Double>
+  <x:Double x:Key="KpWindowsCaptionSignSize">12</x:Double>
+  <x:Double x:Key="KpWindowsCaptionSignStroke">1.2</x:Double>
   <x:Double x:Key="KpCaptionCircleSize">22</x:Double>
+  <x:Double x:Key="KpCaptionCircleSignSize">10</x:Double>
+  <x:Double x:Key="KpCaptionCircleSignStroke">1.8</x:Double>
   <x:Double x:Key="KpCaptionCircleGap">8</x:Double>
   <Thickness x:Key="KpCaptionCircleMargin">0,0,6,0</Thickness>
   <!-- The app menu's button on Windows and Linux: the room it and its gap take in the bar, and the gap to the window controls. -->
