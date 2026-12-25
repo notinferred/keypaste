@@ -1,0 +1,464 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls"
+        xmlns:res="using:Keypaste.Desktop.Resources">
+
+  <!--
+    Grouped rows, the design's one container on every screen: inset panels as System Settings draws them.
+      StackPanel.sections    a page's column of sections, 20 apart, at most 640 wide from the page's left edge
+      StackPanel.section     one section: its heading, its group and a caption under it, 6 apart
+      ctl:FieldRow           (its ControlTheme in Theme/Parts) a row 38 high: its label in the body size, regular, in the secondary text in a fixed column, its value from one fixed x after it, quiet actions, and an optional Detail under
+                             the label; add adaptive to put the label above while the row is narrow, mono-label for a machine name; LabelContent puts a control, such as a field's name being typed, in the label's place;
+                             ctl:FieldRow.LabelWidth on an ancestor gives its rows one label column that dragging resizes
+      ctl:FieldCell          (its ControlTheme in Theme/Parts) a field's value in a 28-high cell, 8 in from a 1px edge, and the 52-wide slot at the row's end for its icons, faint until the row is pointed at or holds
+                             the keyboard; in-place draws the edit line under the same cell for a value being typed, its bare input inside, so nothing moves between view and edit
+      ctl:CopyableValue      a FieldCell whose slot holds the eye or open icon, then copy
+      ctl:FieldRow.item-field  an item's row: its value left-aligned in the primary text, 13/400, a hidden one in the monospace at 14
+      ctl:PressToCopy        a value that copies when pressed, on Button; quiet draws the value alone, with no glyph, surface or padding
+  -->
+
+  <Style Selector="StackPanel.sections">
+    <Setter Property="Spacing" Value="{StaticResource KpSectionsGap}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpSectionsMaxWidth}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="StackPanel.section">
+    <Setter Property="Spacing" Value="{StaticResource KpSectionLinesGap}" />
+  </Style>
+
+  <!-- An inset adorner stays inside the viewport and leaves the edit and error lines on the field. -->
+  <Style Selector="Button.place-row, RadioButton.radio-row, Button.boxed-row, Button.projects-start">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border IsHitTestVisible="False" CornerRadius="{DynamicResource KpRadiusRow}" BoxShadow="{DynamicResource KpFocusRow}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border IsHitTestVisible="False" Margin="{DynamicResource KpFieldRowReach}" CornerRadius="{DynamicResource KpRadiusRow}" BoxShadow="{DynamicResource KpFocusRow}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Every field's label, one style everywhere: the body size, regular, in the secondary text. -->
+  <Style Selector="ctl|FieldRow /template/ TextBlock#Label">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <!-- A row named by a control, such as a custom field's name being typed, keeps its value where the label's row keeps it. -->
+  <Style Selector="ctl|FieldRow:named /template/ TextBlock#Label">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ctl|FieldRow:named /template/ ContentPresenter#LabelContent">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="ctl|FieldRow:resizable /template/ Border#LabelGrip">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="ctl|FieldRow.adaptive:narrow /template/ Border#LabelGrip, ctl|FieldRow:no-value /template/ Border#LabelGrip">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ctl|FieldRow:follows /template/ Border#Rule">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="ctl|FieldRow:no-value /template/ DockPanel#LabelLine">
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+  </Style>
+  <Style Selector="ctl|FieldRow.adaptive:narrow /template/ DockPanel#LabelLine">
+    <Setter Property="Grid.ColumnSpan" Value="3" />
+    <Setter Property="Margin" Value="{StaticResource KpStackedLabelMargin}" />
+  </Style>
+  <!-- An agent was released the field within the recent window: the agent mark 8 after its label, as the list marks an item (DESIGN, Agent mark). -->
+  <Style Selector="ctl|FieldRow:agent /template/ Border#AgentMark">
+    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="Margin" Value="{StaticResource KpAgentMarkAfter}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ctl|FieldRow.adaptive:narrow /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Grid.Row" Value="1" />
+    <Setter Property="Grid.Column" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+  </Style>
+  <Style Selector="ctl|FieldRow.adaptive:narrow /template/ ContentPresenter#Actions">
+    <Setter Property="Grid.Row" Value="1" />
+  </Style>
+  <!-- A narrow row with no value gives its actions the whole line under its label, so a long action never runs past the row. -->
+  <Style Selector="ctl|FieldRow.adaptive:narrow:no-value /template/ ContentPresenter#Actions">
+    <Setter Property="Grid.Column" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Grid.ColumnSpan" Value="3" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style Selector="ctl|FieldRow.mono-label /template/ TextBlock#Label">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.top-label /template/ TextBlock#Label">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpTopLabelMargin}" />
+  </Style>
+  <!-- Beside a value's cell, the label sits on the cell's first line, where a one-line row has it. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field.top-label /template/ TextBlock#Label">
+    <Setter Property="Margin" Value="{StaticResource KpCellLabelMargin}" />
+  </Style>
+
+  <!-- A field's value in its cell and its icons in the slot after it. The cell is 28 high, 8 in from a 1px edge that is transparent while the value is only read,
+       so the value starts at one x in every row and in edit as in view; the slot is always laid out, so the icons never lie over the value and nothing moves when
+       they light, when a value is revealed or copied, or when the item is edited. -->
+  <!-- A value edited in place: no box and no fill, only the edit line under the whole cell, and the danger line while what was typed cannot be kept. -->
+  <Style Selector="ctl|FieldCell.in-place /template/ Border#Cell">
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
+  <Style Selector="ctl|FieldCell.in-place:error /template/ Border#Cell">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
+  </Style>
+  <!-- Inputs set bare inside a cell: the cell draws their line and padding, so their text starts where a read value's does. -->
+  <Style Selector="TextBox.bare">
+    <Setter Property="MinHeight" Value="{StaticResource KpBareInputHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpBareInputPadding}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBox.bare /template/ Border#PART_BorderElement,
+                   TextBox.bare:pointerover /template/ Border#PART_BorderElement,
+                   TextBox.bare:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
+  </Style>
+
+  <!-- On a group's panel the window's hover is nearly its ground, so a pointed control in a group takes the active ground and a press a step beyond. -->
+  <Style Selector="ctl|BoxedTable Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   ctl|BoxedTable ToggleButton.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   ctl|BoxedTable Button.ghost:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable Button.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                   ctl|BoxedTable ToggleButton.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpBgActiveHover}" />
+  </Style>
+
+  <!-- A field's value: 13/400 in the primary text from the cell's start; a hidden one in the monospace at 14, masked, shown and typed alike, its digits and
+       symbols in their own colours once shown (DESIGN Type, Label and Mono). -->
+  <Style Selector="ctl|FieldRow.item-field :is(TextBlock).value">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingValue}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="TextAlignment" Value="Left" />
+  </Style>
+  <!-- A mask drawn as text, such as a literal in a file's comparison: the mask's size, spacing and colour. -->
+  <Style Selector="TextBlock.mask">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMask}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMask}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <!-- What is typed in a secret's editor is masked as a stored value is: its dots the mask's spacing apart. -->
+  <Style Selector="ctl|SecretEditor">
+    <Setter Property="MaskSpacing" Value="{StaticResource KpLetterSpacingMask}" />
+  </Style>
+  <!-- A shown secret is in the monospace wherever it is, so 0 never reads as O nor I as l, while its dots keep their item's face. A note reads as words. -->
+  <Style Selector=":is(ctl|RevealedValue)">
+    <Setter Property="ShownFontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMask}" />
+    <Setter Property="MaskBrush" Value="{DynamicResource KpMuted}" />
+    <Setter Property="MaskSpacing" Value="{StaticResource KpLetterSpacingMask}" />
+    <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
+    <Setter Property="SymbolBrush" Value="{DynamicResource KpRevealSymbol}" />
+  </Style>
+  <!-- Its editor draws the shown value while it has the keyboard, at the same size. -->
+  <Style Selector="ctl|MaskedInput:editing-reveal /template/ ctl|SecretEditor#PART_Editor">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+  </Style>
+  <Style Selector="ctl|RevealedValue.note">
+    <Setter Property="ShownFontFamily" Value="{x:Null}" />
+  </Style>
+  <Style Selector="ctl|FieldCell ctl|RevealedValue">
+    <Setter Property="KeepsMaskRoom" Value="True" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMask}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+
+  <Style Selector="ctl|ListDetail.place-frame StackPanel.sections">
+    <Setter Property="MaxWidth" Value="Infinity" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Spacing" Value="{StaticResource KpSectionGap}" />
+  </Style>
+  <Style Selector="ctl|ListDetail.place-frame StackPanel.section">
+    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
+  </Style>
+  <!--
+    A place's boxed table, as Settings draws it: rows 38 high whose words sit 14 in and 12 from the end,
+    the name column the design's 220 in the muted text, then the value, then the row's control at the end.
+      ctl:BoxedTable          a table with an inset ring and a shorter name column in a sheet
+      ctl:FieldRow.boxed      one of its rows; tall for a row whose value runs to more than one line, as a top-label row's may
+      TextBlock.cell          a row's value in ink; muted for a description, mono for a path or a command
+      TextBlock.table-note    one line under a table, in the label size and the muted text
+  -->
+  <Style Selector="ctl|FieldRow.item-field:not(.boxed), ctl|BoxedTable.received ctl|FieldRow">
+    <Setter Property="AlignCell" Value="True" />
+  </Style>
+  <!-- Leave room for a rule menu before the name takes its usual width. -->
+  <Style Selector="ctl|BoxedTable.rule-editor > ctl|GroupedRows > ctl|FieldRow">
+    <Setter Property="MinimumValueWidth" Value="{StaticResource KpNameColumnWidth}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.in-sheet">
+    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpSheetLabelWidth}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.received">
+    <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpSheetsRowLabelWidth}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.boxed">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="ctl|FieldRow.boxed /template/ Grid#Columns">
+    <Setter Property="Margin" Value="{StaticResource KpBoxedRowInset}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- The rows share the widest action's column. A value with no action can fill that space. -->
+  <Style Selector="ctl|FieldRow.boxed /template/ ContentPresenter#Actions">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style Selector="ctl|FieldRow.boxed:not(:actions) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+  </Style>
+  <Style Selector="ctl|FieldRow.boxed.top-label /template/ Grid#Columns">
+    <Setter Property="Margin" Value="{StaticResource KpTableTallRowPad}" />
+  </Style>
+  <!-- Lines in a value's cell keep the cell's own room, so a hidden note's row is as high as a hidden password's. -->
+  <Style Selector="ctl|FieldRow.boxed.top-label.in-cell /template/ Grid#Columns">
+    <Setter Property="Margin" Value="{StaticResource KpTableRowPad}" />
+  </Style>
+  <!-- A value in a cell starts where the card's plain values do, a column gap after the name column. -->
+  <Style Selector="ctl|BoxedTable#RevisionCard ctl|FieldRow.in-cell">
+    <Setter Property="AlignCell" Value="True" />
+  </Style>
+  <Style Selector="ctl|BoxedTable#RevisionCard ctl|FieldRow.in-cell /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Margin" Value="{StaticResource KpBoxedCellMargin}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.boxed.in-cell ctl|FoldedLines">
+    <Setter Property="Margin" Value="{StaticResource KpNoteLinesMargin}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.boxed > :is(ctl|RevealedValue)">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- A link stays in ink throughout, and is read rather than a stop of Tab's, as any value in a cell. -->
+  <Style Selector="ctl|SelectableReveal.in-ink">
+    <Setter Property="DigitBrush" Value="{x:Null}" />
+    <Setter Property="SymbolBrush" Value="{x:Null}" />
+    <Setter Property="IsTabStop" Value="False" />
+  </Style>
+  <!-- Around the value alone, so a button beside a value of one line keeps the row at its usual height. -->
+  <Style Selector="ctl|FieldRow.boxed.tall /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Margin" Value="{StaticResource KpTallValueMargin}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.boxed /template/ TextBlock#Label">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <!-- Beside a value that may run to lines, the label is level with the first, as in the item. -->
+  <Style Selector="ctl|BoxedTable#RevisionCard ctl|FieldRow.top-label:not(.in-cell) /template/ TextBlock#Label">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpBoxedLinesLabelMargin}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable#RevisionCard ctl|FieldRow.top-label.in-cell /template/ TextBlock#Label,
+                   ctl|BoxedTable.received ctl|FieldRow.top-label /template/ TextBlock#Label">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpCellLabelMargin}" />
+  </Style>
+  <!-- A boxed table round a form, its words 14 in, 14 down and 12 up from its foot. -->
+  <Style Selector="ctl|BoxedTable.padded">
+    <Setter Property="Padding" Value="{StaticResource KpTableFormPad}" />
+  </Style>
+  <!-- A form's buttons at its end, and a row of a section's buttons, 8 apart. -->
+  <Style Selector="StackPanel.form-buttons.end">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style Selector="WrapPanel.button-row">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpFormSpacing}" />
+    <Setter Property="LineSpacing" Value="{StaticResource KpFormSpacing}" />
+  </Style>
+  <!-- A form's fields 14 apart, each its label over its input 6 apart, and the line that says a change is under way. -->
+  <Style Selector="StackPanel.form-fields">
+    <Setter Property="Spacing" Value="{StaticResource KpFormFieldsGap}" />
+  </Style>
+  <Style Selector="StackPanel.field-stack">
+    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
+  </Style>
+  <Style Selector="StackPanel.busy-line">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
+  </Style>
+  <!-- A row of radio choices, a hardware key's slots, 16 apart. -->
+  <Style Selector="StackPanel.choice-row">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpChoiceGap}" />
+  </Style>
+  <!-- In a boxed table a field's label is small and quiet, 4 over its input of 34, one field 14 under the other, and the buttons 16 under the last. -->
+  <Style Selector="ctl|BoxedTable.padded StackPanel.field-stack">
+    <Setter Property="Spacing" Value="{StaticResource KpFormLabelGap}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.padded StackPanel.field-stack > TextBlock.label">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.padded StackPanel.field-stack > ctl|MaskedInput">
+    <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.padded StackPanel.form-fields > StackPanel.form-body.fields">
+    <Setter Property="Spacing" Value="{StaticResource KpFormFieldsGap}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.padded StackPanel.form-fields > StackPanel.form-buttons.end">
+    <Setter Property="Margin" Value="{StaticResource KpFormEndMargin}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.padded StackPanel.form-body > StackPanel.form-buttons.end">
+    <Setter Property="Margin" Value="{StaticResource KpFormAnswerMargin}" />
+  </Style>
+  <!-- The form 10 under the table it belongs to, and the line that stands in its place 12 under. -->
+  <Style Selector="ctl|BoxedTable.padded.under-table">
+    <Setter Property="Margin" Value="{StaticResource KpFormUnderTableMargin}" />
+  </Style>
+  <Style Selector="StackPanel.section > StackPanel.busy-line">
+    <Setter Property="Margin" Value="{StaticResource KpBusyUnderTableMargin}" />
+  </Style>
+  <!-- A warning at the head of a form's question: its sign, 9 on its words. -->
+  <Style Selector="Grid.warn-line > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="Margin" Value="{StaticResource KpNoteIconGap}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <!-- What a sheet shows that may run long, a crash report's JSON, scrolling past 420. -->
+  <Style Selector="ScrollViewer.sheet-scroll">
+    <Setter Property="MaxHeight" Value="{StaticResource KpSheetScrollHeight}" />
+  </Style>
+  <!-- A row named by what it lists, a crash report's day, in ink. -->
+  <Style Selector="ctl|FieldRow.boxed.ink-label /template/ TextBlock#Label">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector=":is(TextBlock).cell">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <!-- A value that can be selected and copied with the pointer is read, not a stop of Tab's, which reaches only what acts. -->
+  <Style Selector="SelectableTextBlock.cell">
+    <Setter Property="IsTabStop" Value="False" />
+  </Style>
+  <Style Selector=":is(TextBlock).cell.muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector=":is(TextBlock).cell.wraps">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="None" />
+  </Style>
+  <Style Selector=":is(TextBlock).cell.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
+  </Style>
+  <!-- A value's lines, 4 apart, and a note under it in the label size and the muted text. -->
+  <Style Selector="StackPanel.cell-lines">
+    <Setter Property="Spacing" Value="{StaticResource KpCellLinesGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.cell-lines > ProgressBar.thin">
+    <Setter Property="Width" Value="{StaticResource KpCellProgressWidth}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Margin" Value="{StaticResource KpCellProgressMargin}" />
+  </Style>
+  <Style Selector=":is(TextBlock).cell-note">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector=":is(TextBlock).table-note">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpTableNoteMargin}" />
+  </Style>
+  <!-- A row's name with its icon 9 before it, as a paired browser's globe. -->
+  <Style Selector="StackPanel.icon-name">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpIconNameGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- A boxed table's row that opens something, pressed anywhere along it. -->
+  <Style Selector="Button.boxed-row">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Button.boxed-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
+  <!-- The paired device row takes the hover fill beneath its button. -->
+  <Style Selector="Button.row">
+    <Setter Property="MinHeight" Value="{StaticResource KpRowButtonHeight}" />
+    <Setter Property="Height" Value="{StaticResource KpRowButtonHeight}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.boxed.reveals-actions">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ctl|FieldRow.boxed.reveals-actions:pointerover">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
+  <!-- A row's controls at its end, Change… and a switch, 4 apart. -->
+  <Style Selector="StackPanel.cell-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpCellActionGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ctl|Note > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpNoteRowGap}" />
+  </Style>
+  <Style Selector="ctl|Note > TextBlock, ctl|Note > Grid > TextBlock, ctl|Note > Grid > StackPanel > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
+  </Style>
+  <Style Selector="ctl|Note.warn > Grid > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="ctl|Note > DockPanel > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="Margin" Value="{StaticResource KpNoteIconGap}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector=":is(TextBlock).note-text">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- A form's sentence: the body size in ink. -->
+  <Style Selector=":is(TextBlock).form-text">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+</Styles>

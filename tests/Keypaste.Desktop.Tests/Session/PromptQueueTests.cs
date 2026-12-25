@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -6,7 +5,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Cards;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -151,20 +150,6 @@ public sealed class PromptQueueTests
             line.Turns.DismissHeld();
             await Until(() => !line.Shown[0].IsVisible && line.Turns.Current is null);
         });
-
-    /// <summary>A card's edge sits 8 px in from the right, under the menu bar or above the tray, or centred under the Mac's icon and kept on screen; its window carries a 24 px shadow band.</summary>
-    [Fact]
-    public void A_card_sits_at_the_top_right_under_the_icon_or_at_the_bottom_right_above_the_tray()
-    {
-        var area = new PixelRect(0, 25, 1600, 975);
-        var card = new PixelSize(428, 348);
-
-        Assert.Equal(new PixelPoint(1188, 25), CardPlacement.At(area, card, 1, atBottom: false));
-        Assert.Equal(new PixelPoint(1188, 668), CardPlacement.At(area, card, 1, atBottom: true));
-        Assert.Equal(new PixelPoint(1186, 25), CardPlacement.At(area, card, 1, atBottom: false, icon: new PixelRect(1390, 0, 20, 24)));
-        Assert.Equal(new PixelPoint(1188, 25), CardPlacement.At(area, card, 1, atBottom: false, icon: new PixelRect(1580, 0, 20, 24)));
-        Assert.Equal(new PixelPoint(2376, 50), CardPlacement.At(new PixelRect(0, 50, 3200, 1950), new PixelSize(856, 696), 2, atBottom: false));
-    }
 
     private static ApprovalPrompt Prompt(string entry) => ApprovalPrompt.For("claude-code", new EntryName("env/dev", entry), "password", "deploy");
 

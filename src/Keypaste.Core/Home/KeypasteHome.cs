@@ -26,9 +26,6 @@ public static class KeypasteHome
     /// <summary>The browsers keypaste set up for its extension and those the person turned off.</summary>
     public const string BrowserHostsFileName = "browser-hosts.toml";
 
-    /// <summary>Release 1.0.0's folder links, which the app moves into each folder's sealed <c>.env.keypaste</c> at each vault's unlock.</summary>
-    public const string ProjectsFileName = "projects.json";
-
     /// <summary>The mark a finished uninstall leaves, so no request starts keypaste until the person opens it (<c>Install.UninstalledMark</c>).</summary>
     public const string UninstalledFileName = "uninstalled";
 
@@ -49,6 +46,19 @@ public static class KeypasteHome
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return Path.GetFullPath(Path.Combine(profile, DirectoryName));
     }
+
+    /// <summary>What a command says of a vault no app has open that it can see: with the variable set, an app opened without it uses another home, and may have the vault open.</summary>
+    /// <param name="fromEnvironment">The variable's value.</param>
+    /// <param name="claim">What the app does not have, such as <c>the vault open</c>.</param>
+    /// <returns>The sentence, naming the home when the variable chose it.</returns>
+    public static string NoApp(string? fromEnvironment, string claim) =>
+        Using(fromEnvironment) is { } home ? $"no keypaste app {home} has {claim}" : $"the keypaste app does not have {claim}";
+
+    /// <summary>Which home a command looked in, when the variable chose it.</summary>
+    /// <param name="fromEnvironment">The variable's value.</param>
+    /// <returns>Such as <c>using KEYPASTE_HOME=/tmp/home</c>, or null when the variable is unset or empty.</returns>
+    public static string? Using(string? fromEnvironment) =>
+        string.IsNullOrEmpty(fromEnvironment) ? null : $"using {EnvironmentVariable}={DisplayTextSanitizer.Sanitize(Resolve(fromEnvironment), 1024).Text}";
 
     /// <summary>Resolves the audit log's path. The file is not created.</summary>
     public static string AuditPath(string? fromEnvironment) =>
@@ -79,11 +89,6 @@ public static class KeypasteHome
     /// <remarks>It names browsers and nothing else; deleting it lets keypaste set up every browser its extension is in.</remarks>
     public static string BrowserHostsPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), BrowserHostsFileName);
-
-    /// <summary>Resolves release 1.0.0's folder links, read only to move them. The file is not created.</summary>
-    /// <remarks>It names directories and commands on this machine and never holds a value.</remarks>
-    public static string ProjectsPath(string? fromEnvironment) =>
-        Path.Combine(Resolve(fromEnvironment), ProjectsFileName);
 
     /// <summary>The recommendations dismissed on this machine.</summary>
     public const string RecommendationsFileName = "recommendations.json";
@@ -164,7 +169,10 @@ public static class KeypasteHome
     public static string PendingSignInsPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), PendingSignInsFileName);
 
+    /// <summary>The home's random identity.</summary>
+    public const string HomeIdFileName = "agents.id";
+
     /// <summary>Resolves this home's random identity, which every vault's sealed rules cover. The file is not created.</summary>
     public static string HomeIdPath(string? fromEnvironment) =>
-        Path.Combine(Resolve(fromEnvironment), "agents.id");
+        Path.Combine(Resolve(fromEnvironment), HomeIdFileName);
 }

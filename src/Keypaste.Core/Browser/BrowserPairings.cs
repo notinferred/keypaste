@@ -698,6 +698,12 @@ public sealed class BrowserPairings(string path)
                 return null;
             }
 
+            if (vault.Vault.WriteBlock is { } block)
+            {
+                problem = $"the vault was not saved: {VaultWriteBlocks.Why(block)}";
+                return null;
+            }
+
             var counted = (count + 1).ToString(CultureInfo.InvariantCulture);
             var saved = vault.Save(open =>
             {

@@ -4,14 +4,15 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Home;
-using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.JourneyDriver;
 
@@ -75,7 +76,7 @@ public sealed class ProjectsJourneyTests
                 using var lifetime = new ClassicDesktopStyleApplicationLifetime();
                 Attach(lifetime);
                 var preferences = new DesktopPreferences(fixture.Home);
-                preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true });
+                preferences.Update(settings => settings with { StayInTray = true, CloseAsked = true });
 
                 using var app = new App
                 {
@@ -104,41 +105,30 @@ public sealed class ProjectsJourneyTests
                 DrawnFrame.Capture(main);
 
                 // Both projects under the vault's Environments, each value's entry, the entry two stages share and the ignored tag.
-                PressRow(main, "Nav", row => row is SectionRow { IsPlace: true });
-                PressRow(main, "EnvironmentRows", row => row is EnvListRow { Name: "billing" });
+                PressRow(main, "Nav", row => row is ProjectRow { Name: "billing" });
                 var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
                 var names = AutomationNames(main);
                 Assert.Contains("web", names);
                 Assert.Contains("billing", names);
-                Assert.Contains("From Stripe", names);
-                Assert.DoesNotContain("From Mail", names);
+                Assert.Contains("Stripe", names);
+                Assert.Contains("Mail", names);
                 Assert.Contains("Add stage", names);
-                Assert.Contains("Odd's tag Prod isn't a stage name.", names);
+                Assert.Contains("Odd's tag env:billing:Prod isn't a stage name, so no stage reads it", names);
                 Assert.DoesNotContain("Run in a terminal", names);
                 AccentElements.AssertOne(main, null, "a project's keys and entries, which has no primary action while nothing is open");
 
-                // An entry added to staging, under Edit's Items in each stage: asked first, nothing written when declined.
+                // An entry added to staging, under Edit's Items in each stage: found by name and tagged at once.
                 ChooseFromMore(main, "ProjectItems");
                 Assert.Contains("also dev", AutomationNames(main));
                 Press(main, ByName<Button>(main, "Add an item to staging"));
-                AccentElements.AssertOne(main, null, "the add-entry form, which has no action until an item is chosen");
+                AccentElements.AssertOne(main, null, "the add-item search, whose rows are its actions");
                 Fill(main, "Find an item", "Queue");
-                PressRow(main, "EntryCandidates", candidate => candidate is EnvEntryCandidate { Display: "Queue" });
-                Assert.Contains("Queue adds QUEUE_KEY to staging.", AutomationNames(main));
-                AssertOneRevealed(main, Named<Button>(main, "ConfirmTagChange"), "adding an entry, asked");
-                Unchanged(vault, () => Press(main, Named<Button>(main, "CancelTagChange")));
-                PressRow(main, "EntryCandidates", candidate => candidate is EnvEntryCandidate { Display: "Queue" });
-                Press(main, Named<Button>(main, "ConfirmTagChange"));
+                Press(main, ByName<Button>(main, "Queue"));
                 Assert.Null(screen.Error);
                 Assert.Contains("env:billing:staging", Saved(vault, queue));
 
-                // Mail taken out of dev, kept with its field; declined first.
+                // Mail taken out of dev, kept with its field, at once.
                 Press(main, ByName<Button>(main, "Remove Mail from dev"));
-                Assert.Contains("Leaving billing/dev: MAIL_KEY.", AutomationNames(main));
-                AccentElements.AssertOne(main, null, "taking an entry out, asked, whose Remove is the danger tint");
-                Unchanged(vault, () => Press(main, Named<Button>(main, "CancelTagChange")));
-                Press(main, ByName<Button>(main, "Remove Mail from dev"));
-                Press(main, Named<Button>(main, "ConfirmTagChange"));
                 Assert.Null(screen.Error);
                 Assert.Empty(Saved(vault, mail));
                 Assert.NotNull(unlocked.ReadField(mail, "MAIL_KEY"));
@@ -164,6 +154,7 @@ public sealed class ProjectsJourneyTests
 
                 // A variable typed in the add row lands on its own item at once, no item asked for: the name in capitals as it is
                 // typed, = moving to the Value; a name core refuses says why under the row on Save and writes nothing.
+                Press(main, Named<Button>(main, "AddVariable"));
                 WindowInput.Click(main, Named<TextBox>(main, "NewVariableName"));
                 WindowInput.Type(main, "url=" + _typed);
                 Assert.Equal("URL", project.Paste.NewName);
@@ -171,11 +162,13 @@ public sealed class ProjectsJourneyTests
                 Unchanged(vault, () => Key(main, PhysicalKey.Enter, RawInputModifiers.None));
                 Assert.NotNull(project.Paste.NewProblem);
                 Key(main, PhysicalKey.Escape, RawInputModifiers.None);
+                Assert.True(project.Paste.HasDraft, "Escape lost what was typed without asking");
+                Press(main, Named<Button>(main, "ConfirmDiscard"));
                 Assert.False(project.Paste.HasDraft);
+                Press(main, Named<Button>(main, "AddVariable"));
                 WindowInput.Click(main, Named<TextBox>(main, "NewVariableName"));
                 WindowInput.Type(main, "new key=" + _typed);
                 Assert.DoesNotContain(_typed, AutomationNames(main));
-                AssertOneRevealed(main, Named<Button>(main, "SaveNewVariable"), "the add row");
                 Key(main, PhysicalKey.Enter, RawInputModifiers.None);
                 Assert.Null(screen.Error);
                 Assert.False(project.Paste.IsPreviewing);
@@ -184,7 +177,7 @@ public sealed class ProjectsJourneyTests
                 Assert.True(unlocked.Fields(Own("NEW_KEY"))!.Single(field => field.Name == "NEW_KEY").IsProtected);
 
                 // A .env from anywhere imported, its file kept as it was, after its review.
-                ChooseFromMore(main, "ProjectImportEnv");
+                project.Folder.ChooseFileCommand.Press();
                 await Until(() => project.Folder.IsReviewingMove, () => screen.Error ?? "no review");
                 AssertOneRevealed(main, Named<Button>(main, "ConfirmMove"), "the import's review");
                 Press(main, Named<Button>(main, "ImportKeep"));
@@ -205,14 +198,40 @@ public sealed class ProjectsJourneyTests
                     session.FoldersOf(open)!.TryRemove(fixture.Home, out _)
                     && session.FoldersOf(open)!.TryAllow(billingDirectory, Core.Projects.ProjectRecords.Find(open, "billing")!.Id, string.Empty, DateTimeOffset.UnixEpoch, out _), false));
                 project.Folder.Refresh(project.Folder.Stages);
-                Assert.False(File.Exists(Path.Combine(fixture.Home, KeypasteHome.ProjectsFileName)));
+                Assert.False(File.Exists(Path.Combine(fixture.Home, "projects.json")));
                 Assert.True(project.Folder.OffersMove);
                 Assert.Contains("1 variable that isn't in dev yet", project.Folder.BannerText, StringComparison.Ordinal);
-                Unchanged(vault, () => Press(main, Named<Button>(main, "MoveIntoKeypaste")));
+                var offer = Named<ToastBox>(main, "MoveBanner");
+                var import = ByCommand(main, project.Folder.BeginMoveCommand);
+                Assert.Equal("Import…", import.Content);
+                var source = Path.Combine(billingDirectory, ".env");
+                var beforeImport = File.ReadAllBytes(source);
+                Unchanged(vault, () => Press(main, import));
+                Assert.True(project.Folder.IsReviewingMove);
+                Assert.False(offer.IsEffectivelyVisible);
+                Assert.Equal("FOLDER_KEY", Assert.Single(project.Folder.MoveRows).Key);
+                Assert.DoesNotContain(_moved, AutomationNames(main));
+                Unchanged(vault, () => Press(main, ByCommand(main, project.Folder.CancelMoveCommand)));
+                Assert.True(offer.IsEffectivelyVisible);
+
+                // Dismiss the discovery, then choose the very same file with Project › Import .env….
+                var dismiss = ByCommand(main, project.Folder.DismissCommand);
+                Assert.Equal("Dismiss", AutomationProperties.GetName(dismiss));
+                Unchanged(vault, () => Press(main, dismiss));
+                project.Folder.Refresh(project.Folder.Stages);
+                Assert.False(offer.IsEffectivelyVisible);
+                Assert.False(project.Folder.OffersMove);
+                Assert.True(project.Folder.ChooseFileCommand.CanExecute(null));
+                picker.DotEnvPath = source;
+                Unchanged(vault, () => project.Folder.ChooseFileCommand.Press());
+                await Until(() => project.Folder.IsReviewingMove, () => screen.Error ?? "no review after dismissal");
+                Assert.Equal(PathIdentity.Canonical(billingDirectory), picker.StartedIn);
+                Assert.Equal(beforeImport, File.ReadAllBytes(source));
+                Assert.False(File.Exists(Path.Combine(billingDirectory, EnvReferenceFile.FileName)));
                 // The row's own words; its type menu and link command are objects of their own, compared by what they say.
                 Assert.Equal(
-                    [("FOLDER_KEY", "new", string.Empty, false, "→ field on billing · dev", "FOLDER_KEY, field on billing, stage dev", "secret, guessed")],
-                    project.Folder.MoveRows.Select(row => (row.Key, row.Change, row.Also, row.IsRefused, row.Destination, row.Spoken, row.TypeText)));
+                    [("FOLDER_KEY", "new", string.Empty, false, "→ field on billing · dev", "FOLDER_KEY, field on billing, stage dev", (FieldType?)FieldType.Secret)],
+                    project.Folder.MoveRows.Select(row => (row.Key, row.Change, row.Also, row.IsRefused, row.Destination, row.Spoken, row.Type)));
                 Assert.DoesNotContain(_moved, AutomationNames(main));
                 AssertOneRevealed(main, Named<Button>(main, "ConfirmMove"), "moving the folder's .env");
                 Press(main, Named<Button>(main, "ConfirmMove"));
@@ -273,7 +292,8 @@ public sealed class ProjectsJourneyTests
     {
         Press(window, Named<Button>(window, "ProjectMore"));
         var menu = Assert.IsAssignableFrom<MenuFlyout>(Named<Button>(window, "ProjectMore").Flyout);
-        menu.Items.OfType<MenuItem>().Single(entry => entry.Name == item).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        var entry = menu.Items.OfType<MenuItem>().Single(candidate => candidate.Name == item);
+        entry.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
         WindowInput.Drain();
     }

@@ -146,11 +146,17 @@ public static class BrowserFeatures
     /// </summary>
     public const string Version = "version";
 
+    /// <summary>
+    /// A request for a new password may say what the person chose, whose answer is held in memory until a second one says it is used
+    /// (<see cref="BrowserGenerateRequest.Settings"/>, <see cref="BrowserGenerateRequest.Used"/>).
+    /// </summary>
+    public const string Generator = "generator";
+
     /// <summary>The most features an attachment is told.</summary>
     public const int MaximumCount = 16;
 
     /// <summary>Every feature this owner decides.</summary>
-    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version];
+    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator];
 }
 
 /// <summary>Asks the vault's owner to fill the one login the person picked in a page's list, under the one pairing the relay checked.</summary>
@@ -289,6 +295,12 @@ public sealed record BrowserGenerateRequest(string Pairing, string Identificatio
     /// <summary>The field's <c>pattern</c> as the page wrote it, or empty.</summary>
     public string Pattern { get; init; } = string.Empty;
 
+    /// <summary>What the person chose in the browser's popup, as <see cref="BrowserGeneratorSettings"/> reads it, or null for a password kept at once.</summary>
+    public string? Settings { get; init; }
+
+    /// <summary>The id of a password this owner holds that the person applied or copied, which is then kept in the generator history; null asks for a new one.</summary>
+    public string? Used { get; init; }
+
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
 
@@ -305,11 +317,17 @@ public sealed record BrowserGenerateRequest(string Pairing, string Identificatio
 /// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
 public sealed record BrowserGenerateReply(BrowserOutcome Outcome, string Reason)
 {
-    /// <summary>The password, kept in the generator history before it left; empty unless <see cref="Outcome"/> is <see cref="BrowserOutcome.Done"/>.</summary>
+    /// <summary>The password, kept in the generator history before it left, or held in memory until used when settings came with the request; empty for one reported used and unless <see cref="Outcome"/> is <see cref="BrowserOutcome.Done"/>.</summary>
     public string Password { get; init; } = string.Empty;
 
-    /// <summary>The generator history's id for it, which a later draft names instead of sending the password back.</summary>
+    /// <summary>The generator history's id for it, which a later draft names instead of sending the password back; for one held in memory, the id that says it is used.</summary>
     public string Generated { get; init; } = string.Empty;
+
+    /// <summary>The estimate of a held password's strength in bits, as the app's generator rates it, or null.</summary>
+    public uint? Bits { get; init; }
+
+    /// <summary>What the site takes, for a held password, as <see cref="PagePasswordRules"/> says it; null when it states nothing.</summary>
+    public string? Limits { get; init; }
 
     /// <summary>A description with the password left out.</summary>
     /// <returns>The outcome and the history's id.</returns>
@@ -358,7 +376,7 @@ public sealed record BrowserSaveRequest(string Pairing, string IdentificationKey
     /// <summary>The login an update names, as the page's list named it, or empty.</summary>
     public string Uuid { get; init; } = string.Empty;
 
-    /// <summary>The folder a new login goes in, as the vault names it, or empty for the vault's top.</summary>
+    /// <summary>The folder a new login goes in, as the vault names it, or empty for No folder.</summary>
     public string Folder { get; init; } = string.Empty;
 
     /// <summary>The generator history's id of the password a draft holds, as a generate answered it, or empty.</summary>

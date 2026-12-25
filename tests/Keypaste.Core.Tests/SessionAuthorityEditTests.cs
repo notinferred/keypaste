@@ -79,18 +79,21 @@ public sealed class SessionAuthorityEditTests : IDisposable
 
         BeforeApply?.Invoke();
 
-        if (!apply(_vault))
-        {
-            return AgentSave.Unchanged;
-        }
+        return OwnersWrite.To(_vault, apply, FailSaveWith);
+    }
 
-        if (FailSaveWith is { } failure)
-        {
-            return failure;
-        }
+    [Fact]
+    public async Task An_edit_of_a_read_only_vault_is_refused_unasked_with_the_reason()
+    {
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath);
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
 
-        _vault.Save();
-        return AgentSave.Saved;
+        var reply = await client.EditAsync(Edit(new SetPassword(_github, NewSecret.Of(_sentinel))), Token);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Failed, "the vault file is read-only, so nothing was changed"), (reply!.Decision, reply.Method, reply.Reason));
+        Assert.Null(_fixture.Channel.LastEditPrompt);
+        Assert.Empty(Edited);
     }
 
     [Fact]
@@ -115,6 +118,7 @@ public sealed class SessionAuthorityEditTests : IDisposable
 
         var line = Assert.Single(_log.Lines());
         Assert.Equal(AuditTools.Edit, line.GetProperty("tool").GetString());
+        Assert.Equal("terminal", line.GetProperty("actor").GetString());
         Assert.Equal("prompt", line.GetProperty("method").GetString());
         Assert.DoesNotContain(_sentinel, _log.Text(), StringComparison.Ordinal);
         Assert.Single(Edited);
@@ -281,6 +285,7 @@ public sealed class SessionAuthorityEditTests : IDisposable
                 line.GetProperty("decision").GetString(),
                 line.GetProperty("method").GetString(),
                 line.GetProperty("reason").GetString())));
+        Assert.All(_log.Lines(), line => Assert.Equal("terminal", line.GetProperty("actor").GetString()));
         Assert.DoesNotContain("old-password", _log.Text(), StringComparison.Ordinal);
     }
 
@@ -334,7 +339,7 @@ public sealed class SessionAuthorityEditTests : IDisposable
         await using var owner = Owner.Start(this);
         await using var client = await owner.AttachAsync();
 
-        var reply = await client.EditAsync(Edit(new SetDetails(new EntryName("work", "new"), "dan", null, null, NewSecret.Of(_sentinel))), Token);
+        var reply = await client.EditAsync(Edit(new SetDetails(new EntryName("work", "new"), "alex", null, null, NewSecret.Of(_sentinel))), Token);
 
         Assert.Equal(EditOutcome.Created, reply!.Done!.Outcome);
         var line = Assert.Single(_log.Lines());

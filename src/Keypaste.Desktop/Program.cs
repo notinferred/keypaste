@@ -7,14 +7,15 @@ using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.Theme;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Theme.Tokens;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Desktop;
@@ -38,6 +39,10 @@ internal static class Program
     /// manual checklist in <c>docs/desktop-checklist.md</c>, and the workflow comment says so.
     /// </remarks>
     internal const string SelfTestFlag = "--selftest";
+
+    /// <summary>The flag that makes the unlock card without showing it and says whether macOS made it a window that can take the keyboard.</summary>
+    /// <remarks>Apart from <see cref="SelfTestFlag"/>, which must pass where there is no display.</remarks>
+    internal const string CardCheckFlag = "--selftest-card";
 
     /// <summary>The flag that prints the version and exits, so a release can be checked against its tag.</summary>
     internal const string VersionFlag = "--version";
@@ -104,18 +109,24 @@ internal static class Program
                         Preferences = preferences,
                         Crashes = crashes,
                         DockIcon = OperatingSystem.IsMacOS() ? MacDock.Show : null,
+                        OpenAgain = OperatingSystem.IsMacOS() ? MacForward.Come : null,
+                        FollowStart = OperatingSystem.IsMacOS() ? MacStart.Follow : null,
                         HideApp = OperatingSystem.IsMacOS() ? MacDock.Hide : null,
                         SendBehind = OperatingSystem.IsMacOS() ? null : WindowLowering.SendBehind,
                         RaiseWithoutFocus = WindowRaising.RaiseWithoutFocus,
-                        DockIconWithoutFocus = OperatingSystem.IsMacOS() ? MacDock.ShowWithoutFocus : null,
+                        WindowKeyboard = OperatingSystem.IsMacOS() ? new MacWindowKeyboard() : new SystemWindowKeyboard(),
                         HandedPath = HandedFile.FromArguments(args, Environment.CurrentDirectory),
                         HandedLink = HandedLink.FromArguments(args),
                         BrowserHostsFor = () => browserHosts,
                         SetsUpBrowsers = true,
                         GlobalShortcutFor = PlatformShortcut.ForThisProcess,
+                        AwayFor = PlatformAway.ForThisProcess,
                         UpdaterFor = CoreUpdater.ForThisProcess,
+                        SiteIconsFor = SiteIcons.FromLibrary,
                         RouteFor = () => InstallRoute.ForThisProcess(KeypasteProgram.App),
                         MoveFor = MoveToApplications.ForThisProcess,
+                        AppRemovalFor = route => AppRemoval.ForThisProcess(route, KeypasteProgram.App),
+                        NotRemoved = args.Contains(AppRemoval.NotRemovedFlag, StringComparer.Ordinal),
                     },
                     showsInDock: !hidden).StartWithClassicDesktopLifetime(args);
             }),
@@ -254,6 +265,12 @@ internal static class Program
         if (Array.Exists(args, a => string.Equals(a, SelfTestFlag, StringComparison.Ordinal)))
         {
             exitCode = SelfTest.Run(stdout, stderr);
+            return true;
+        }
+
+        if (Array.Exists(args, a => string.Equals(a, CardCheckFlag, StringComparison.Ordinal)))
+        {
+            exitCode = SelfTest.RunCard(stdout, stderr);
             return true;
         }
 

@@ -46,13 +46,26 @@ agree_and_unlock() {
     && act unlocked drive find id:LockButton
 }
 
-# Settings links keypaste, once unlocked, as a person does: on macOS the link to <bundle>'s keypaste is made with
-# sudo while Link is offered, since a runner has nobody to answer the administrator dialog, so Link then finds this
-# copy already linked and asks for nothing.
+# Settings links keypaste, once unlocked, as a person does, by turning on its switch: on macOS the link to <bundle>'s
+# keypaste is made with sudo while the switch is offered, since a runner has nobody to answer the administrator
+# dialog, so the switch then finds this copy already linked and asks for nothing.
 link_from_settings() { # link_from_settings <bundle>
   act settings go RailSettings || return 1
   if [ "$(platform)" = macos ]; then
     act link-offered drive find id:LinkCli && act link-made mac_cli_link "$1/Contents/MacOS/keypaste" || return 1
   fi
-  act link-cli drive invoke id:LinkCli && act linked says id:CliLinkLine "A terminal runs this app's keypaste from "
+  act link-cli drive check id:LinkCli on && act linked settles_on id:LinkCli
+}
+
+# A switch whose work runs after it turns, such as Settings' link, is disabled while it works and turns back off when
+# the work fails; settles_on waits up to 30 s for it to be enabled and on.
+settles_on() { # settles_on <locator>
+  local enabled='' checked=''
+  for _ in $(seq 1 30); do
+    enabled="$(drive enabled "$1" 2>&1 | tr -d '\r')"; checked="$(drive checked "$1" 2>&1 | tr -d '\r')"
+    if [ "$enabled" = enabled ] && [ "$checked" = on ]; then echo "$1 is on, its work done"; return 0; fi
+    sleep 1
+  done
+  echo "$1 is $checked and $enabled after 30 s, not on and enabled"
+  return 1
 }

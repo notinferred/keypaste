@@ -127,7 +127,13 @@ public readonly record struct RecycledEntryId
 /// This carries no <c>Password</c>, <c>Username</c>, <c>Url</c> or <c>Notes</c>, for the reason
 /// <see cref="EntryName"/> gives: a listing type that could hold a secret is one refactor away
 /// from holding one, and a trash view holds its whole list for as long as it is open. A restored
-/// entry is read back through <see cref="Vault.Find(EntryName)"/> like any other.
+/// entry is read back through <see cref="Vault.Find(EntryName)"/> like any other. The one a person
+/// opens is a <see cref="RecycledItem"/>, which names its fields and holds no value either.
+/// </para>
+/// <para>
+/// <see cref="Tell"/> is the one exception: among items of one name, the username or website's host a person
+/// needs to choose the right one. No other row carries either, and none carries a whole address, whose other
+/// parts can hold a password.
 /// </para>
 /// <para>
 /// The rule is held by a test rather than by this paragraph —
@@ -148,6 +154,21 @@ public sealed record RecycledEntry(
     string? OriginalGroupPath,
     DateTime DeletedUtc)
 {
+    /// <summary>The item's kind, by the one rule <see cref="ItemKinds"/> keeps.</summary>
+    public ItemKind Kind { get; init; }
+
+    /// <summary>Its own tags, which say the projects it was in.</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+
+    /// <summary>
+    /// What tells it from the others of its name in the bin, unsanitized: a username only it has, else its website's host when only it has that;
+    /// empty when neither does, and null when no other has its name.
+    /// </summary>
+    public string? Tell { get; init; }
+
+    /// <summary>When its content last changed, which a delete doesn't touch.</summary>
+    public DateTime ModifiedUtc { get; init; }
+
     /// <summary>The entry title, verbatim.</summary>
     /// <remarks>
     /// Untrusted text, exactly as <see cref="EntryName.Title"/> is: it came from a file anything

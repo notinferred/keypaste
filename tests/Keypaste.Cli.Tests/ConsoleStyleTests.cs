@@ -103,7 +103,7 @@ public sealed class ConsoleStyleTests : IDisposable
     /// <summary>The tones DESIGN's command-line output adds: warnings amber, labels dim, an agent lilac, each its colour value.</summary>
     [Theory]
     [InlineData((int)Tone.Warn, "232;195;122", 180)]
-    [InlineData((int)Tone.Dim, "93;104;120", 60)]
+    [InlineData((int)Tone.Dim, "120;132;149", 102)]
     [InlineData((int)Tone.Agent, "180;166;255", 147)]
     public void The_warn_dim_and_agent_tones_take_their_design_colours(int tone, string rgb, int indexed)
     {

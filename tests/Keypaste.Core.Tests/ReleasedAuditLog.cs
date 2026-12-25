@@ -5,7 +5,7 @@ using Keypaste.Core.Audit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>Writes audit lines as keypaste 1.0.0 wrote them: no signature field, and a checkpoint signed with the vault's key.</summary>
+/// <summary>Writes audit lines as keypaste 1.0.0 wrote them: no actor and no signature field, and a checkpoint signed with the vault's key.</summary>
 /// <remarks>The checkpoint's MAC is computed here from 1.0.0's format rather than by keypaste, so the fixture pins what 1.0.0 wrote.</remarks>
 internal static class ReleasedAuditLog
 {
@@ -25,7 +25,7 @@ internal static class ReleasedAuditLog
         Write(path, (sequence, previous) => new AuditRecord
         {
             Tool = "checkpoint",
-            Client = AuditClient.Unknown,
+            Client = AuditClient.UnnamedAgent,
             Decision = AuditDecision.Denied,
             Method = AuditMethod.Checkpoint,
             Reason = "the vault's owner signed the log up to here",
@@ -40,7 +40,8 @@ internal static class ReleasedAuditLog
     {
         var (sequence, previous) = AuditLog.TryReadLatest(path, out var latest) ? (latest.Sequence + 1, latest.Hash) : (1L, AuditChain.Genesis);
         var composed = Encoding.UTF8.GetString(AuditLog.Compose(recordAt(sequence, previous), null, Timestamp, sequence, previous, withReasonExcerpt: true, out _));
-        var body = composed[..composed.IndexOf(",\"sig\":", StringComparison.Ordinal)];
+        var actor = composed.IndexOf(",\"actor\":", StringComparison.Ordinal);
+        var body = composed[..actor] + composed[composed.IndexOf(",\"client\":", StringComparison.Ordinal)..composed.IndexOf(",\"sig\":", StringComparison.Ordinal)];
         var committed = $"{body},\"prev\":\"{previous}\"";
         File.AppendAllText(path, $"{committed},\"hash\":\"{AuditChain.HashOf(Encoding.UTF8.GetBytes(committed))}\"}}\n");
     }

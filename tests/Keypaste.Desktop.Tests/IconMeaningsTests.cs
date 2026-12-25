@@ -1,19 +1,19 @@
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Desktop.Presentation;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
 
 /// <summary>
-/// Each item kind and field type draws the icon Theme/icon-meanings.json gives it, the file the design kit's icons are
+/// Each item kind and field type draws the icon Theme/Icons/icon-meanings.json gives it, the file the design kit's icons are
 /// generated from too, so the app and its drawings show one icon per meaning.
 /// </summary>
 [Trait("Level", "Rules")]
 public sealed class IconMeaningsTests
 {
-    private static readonly JsonElement _meanings = JsonElement.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Theme", "icon-meanings.json")));
+    private static readonly JsonElement _meanings = JsonElement.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Theme", "Icons", "icon-meanings.json")));
 
     [Fact]
     public void Each_kind_draws_its_listed_icon() =>

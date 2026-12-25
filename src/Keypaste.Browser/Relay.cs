@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
+using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
@@ -43,7 +44,7 @@ internal sealed class Relay : IAsyncDisposable
 
     // The extension gives a status check 500 ms in all, however many vaults are locked; an owner that is up keeps a listener waiting, so it answers at once.
     private static readonly TimeSpan _statusConnectTimeout = TimeSpan.FromMilliseconds(50);
-    // How often a request held for an unlock looks for an unlocked vault.
+    // How often a request whose unlock is done looks for the unlocked vault's owner.
     private static readonly TimeSpan _unlockPoll = TimeSpan.FromMilliseconds(250);
     // A browser's request goes to the front of the waiting line, so at first it waits for the card on screen and its own; the owner's word on its place moves the bound as the line does.
     private static readonly TimeSpan _answerBound = LineWaits.For(1);
@@ -507,11 +508,26 @@ internal sealed class Relay : IAsyncDisposable
             return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
         }
 
+        var settings = inner.GetValueOrDefault("settings");
+        var used = inner.GetValueOrDefault("used");
+
+        if ((settings is not null && used is not null) || settings?.Length > BrowserGeneratorSettings.LongestText || used?.Length > AttachClient.MaximumLength)
+        {
+            return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
+        }
+
         var (page, refusal) = await PageAsync(GeneratePassword, inner, knock, stop).ConfigureAwait(false);
 
         if (page is null)
         {
             return refusal!;
+        }
+
+        // Asked of the owner this page was just checked with: one that doesn't know them would make a password the person didn't ask for,
+        // or a second one where one was used.
+        if ((settings is not null || used is not null) && !Decides(BrowserFeatures.Generator))
+        {
+            return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
         }
 
         var request = new BrowserGenerateRequest(page.Paired.Id, page.Paired.Key, page.Url)
@@ -520,6 +536,8 @@ internal sealed class Relay : IAsyncDisposable
             MinLength = minimum,
             MaxLength = maximum,
             Pattern = inner.GetValueOrDefault("pattern") ?? string.Empty,
+            Settings = settings,
+            Used = used,
             Vault = VaultPath,
             Session = page.Session,
         };
@@ -538,6 +556,17 @@ internal sealed class Relay : IAsyncDisposable
             {
                 writer.WriteString("password", reply.Password);
                 writer.WriteString("generated", reply.Generated);
+
+                // As strings, since a message's members are read as strings on both sides.
+                if (reply.Bits is { } bits)
+                {
+                    writer.WriteString("bits", bits.ToString(CultureInfo.InvariantCulture));
+                }
+
+                if (reply.Limits is { Length: > 0 } limits)
+                {
+                    writer.WriteString("limits", limits);
+                }
             }),
             _ => Refusal(GeneratePassword, reply?.Outcome, requestId),
         };
@@ -737,7 +766,9 @@ internal sealed class Relay : IAsyncDisposable
         var request = new BrowserShowRequest(shown) { VaultName = vaultName, Url = url, Vault = VaultPath, Session = session };
         var reply = await ExchangeAsync((link, token) => link.ShowAsync(request, token), stop).ConfigureAwait(false);
 
-        return reply is { Outcome: BrowserOutcome.Done } ? Sealed(OpenKeypaste, replyNonce) : Error(OpenKeypaste, ExtensionError.ActionCancelledOrDenied);
+        return reply is { Outcome: BrowserOutcome.Done }
+            ? Sealed(OpenKeypaste, replyNonce)
+            : Error(OpenKeypaste, ExtensionError.ActionCancelledOrDenied, words: reply?.Reason);
     }
 
     /// <summary>
@@ -902,30 +933,13 @@ internal sealed class Relay : IAsyncDisposable
 
     /// <summary>
     /// Waits until the app says a vault was unlocked for the held request, and returns the session that holds it; null when the app
-    /// let it go, stopped answering, or it expired. Only that answer lets the relay attach, so a vault unlocked for anything else, as
+    /// let it go, is gone, or it expired. Only that answer lets the relay attach, so a vault unlocked for anything else, as
     /// after the person refused, finishes nothing.
     /// </summary>
-    private async Task<string?> AwaitUnlockAsync(string name, string token, CancellationToken stop)
-    {
-        var deadline = _options.Clock.GetUtcNow() + WaitingToUnlock.Expiry + _unlockPoll;
-
-        while (_options.Clock.GetUtcNow() < deadline)
-        {
-            await Task.Delay(_unlockPoll, _options.Clock, stop).ConfigureAwait(false);
-
-            switch (await BrowserUnlockEndpoint.StateAsync(name, token, stop).ConfigureAwait(false))
-            {
-                case BrowserUnlockState.Waiting:
-                    continue;
-                case BrowserUnlockState.Unlocked:
-                    return await AttachAfterUnlockAsync(stop).ConfigureAwait(false);
-                default:
-                    return null;
-            }
-        }
-
-        return null;
-    }
+    private async Task<string?> AwaitUnlockAsync(string name, string token, CancellationToken stop) =>
+        await BrowserUnlockEndpoint.UnlockedAsync(name, token, _options.Clock, stop).ConfigureAwait(false)
+            ? await AttachAfterUnlockAsync(stop).ConfigureAwait(false)
+            : null;
 
     /// <summary>Attaches to the owner the unlock just started, which may take a moment to listen.</summary>
     private async Task<string?> AttachAfterUnlockAsync(CancellationToken stop)
@@ -1183,12 +1197,12 @@ internal sealed class Relay : IAsyncDisposable
     }
 
     /// <summary>KeePassXC's error reply: in plaintext and with no nonce, which is how the extension tells it from an answer.</summary>
-    private static byte[] Error(string action, ExtensionError error, string? requestId = null, Action<Utf8JsonWriter>? extra = null) =>
+    private static byte[] Error(string action, ExtensionError error, string? requestId = null, Action<Utf8JsonWriter>? extra = null, string? words = null) =>
         Json(writer =>
         {
             writer.WriteString("action", Echoed(action));
             writer.WriteString("errorCode", ((int)error).ToString(CultureInfo.InvariantCulture));
-            writer.WriteString("error", Words(error));
+            writer.WriteString("error", words is { Length: > 0 } ? words : Words(error));
 
             if (requestId is not null)
             {

@@ -1,6 +1,6 @@
 # Third-party notices
 
-keypaste is distributed under AGPL-3.0-only and incorporates KeePassLib, BouncyCastle's Twofish, the Argon2 reference implementation, libsodium, the EFF long word list, SecLists' list of common passwords, Mozilla's Public Suffix List, Apple's password rules for sites and its list of sites that share a sign-in, the Gantari, JetBrains Mono, Instrument Sans and Fragment Mono typefaces, the notinferred icons library's interface icons, Lucide icons and Simple Icons' brand icons, and links Polly and System.CommandLine. Its desktop app also links Yubico's .NET SDK, and its Windows package the Windows SDK's .NET projection, and its tests carry one KeePassXC test database. Its browser extension is a separate GPL-3.0 program forked from KeePassXC-Browser, with its own components under [keypaste's browser extension](#keypastes-browser-extension). Every NuGet package a release carries, direct or indirect, is listed with its licence and copyright under [NuGet packages a release carries](#nuget-packages-a-release-carries).
+keypaste is distributed under AGPL-3.0-only and incorporates KeePassLib, BouncyCastle's Twofish, the Argon2 reference implementation, libsodium, the EFF long word list, SecLists' list of common passwords, Mozilla's Public Suffix List, Apple's password rules for sites and its list of sites that share a sign-in, the Gantari, JetBrains Mono, Instrument Sans and Fragment Mono typefaces, the notinferred icons library's interface icons and Lucide icons, and links Polly and System.CommandLine. Its desktop app also links Yubico's .NET SDK, and its Windows package the Windows SDK's .NET projection, and its tests carry one KeePassXC test database. Its browser extension is a separate GPL-3.0 program forked from KeePassXC-Browser, with its own components under [keypaste's browser extension](#keypastes-browser-extension). Every NuGet package a release carries, direct or indirect, is listed with its licence and copyright under [NuGet packages a release carries](#nuget-packages-a-release-carries).
 
 ## KeePassLib
 
@@ -80,7 +80,7 @@ The Regular, Medium and SemiBold faces of [release 2.000](https://github.com/Laf
 
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono). Licensed under the SIL Open Font License, Version 1.1; the full text is in `src/Keypaste.Desktop/Assets/Fonts/OFL-JetBrainsMono.txt`.
 
-The Regular, Medium and SemiBold faces of [release 2.304](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304), the TrueType files in its `fonts/ttf/`, are embedded unmodified in the desktop app's `Assets/Fonts/`, with the licence beside them, and the app draws what a machine reads in them. The fonts remain under the OFL.
+The Regular, Medium and SemiBold faces of JetBrains Mono NL, the version without joined signs, from [release 2.304](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304), the TrueType files in its `fonts/ttf/`, are embedded unmodified in the desktop app's `Assets/Fonts/`, with the licence beside them, and the app draws what a machine reads in them. The fonts remain under the OFL.
 
 ## Instrument Sans
 
@@ -98,17 +98,11 @@ The Regular face is kept unmodified beside `scripts/demo/render-gif.py`, which d
 
 The [notinferred icons library](https://github.com/notinferred/icons)'s interface drawings are original work licensed under the GNU Affero General Public License version 3 only; the full text is in `third_party/notinferred-icons/LICENSE`, and [UPSTREAM.md](third_party/notinferred-icons/UPSTREAM.md) records the commit.
 
-The interface family is vendored as SVG at `third_party/notinferred-icons/`. [icons-to-axaml.py](scripts/icons-to-axaml.py) converts the ones the desktop app uses into path geometry in `src/Keypaste.Desktop/Theme/Icons.axaml`, and [macos-dmg-window.py](scripts/macos-dmg-window.py) draws the disk image window's arrow from one. The shapes are not otherwise modified.
+The interface family is vendored as SVG at `third_party/notinferred-icons/`. [icons-to-axaml.py](scripts/icons-to-axaml.py) converts the ones the desktop app uses into path geometry in `src/Keypaste.Desktop/Theme/Icons/Icons.axaml`, and [macos-dmg-window.py](scripts/macos-dmg-window.py) draws the disk image window's arrow from one. The shapes are not otherwise modified.
 
 ## Lucide
 
 Copyright (c) Lucide Contributors 2022; portions copyright (c) Cole Bemis 2013-2022 as part of Feather (MIT). Licensed under the ISC License. The browser extension inlines the Lucide icons it uses as SVG and carries the licence's full text on its options page.
-
-## Simple Icons
-
-Simple Icons' brand icons, by Simple Icons' contributors, are dedicated to the public domain under CC0 1.0 Universal; the full text is in `third_party/simple-icons/LICENSE.md`, and [UPSTREAM.md](third_party/simple-icons/UPSTREAM.md) records the release. As Simple Icons' disclaimer, `third_party/simple-icons/DISCLAIMER.md`, says, CC0 covers the drawings and not the marks: each brand icon is a trademark of its owner, and keypaste draws one only to show which service an item belongs to, implying no endorsement.
-
-The icons keypaste draws are vendored as SVG at `third_party/simple-icons/icons/`, with their entries from Simple Icons' data file. [simple-icons-to-axaml.py](scripts/simple-icons-to-axaml.py) converts them into path geometry and colours in `src/Keypaste.Desktop/Theme/ServiceIcons.axaml`. The shapes are not otherwise modified.
 
 ## Polly
 

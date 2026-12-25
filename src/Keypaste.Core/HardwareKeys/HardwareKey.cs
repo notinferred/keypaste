@@ -30,6 +30,7 @@ public sealed class HardwareKey : IDisposable
     private byte[]? _lastResponse;
     private CancellationTokenSource? _waiting;
     private bool _touchShown;
+    private bool _asksNoMore;
     private bool _disposed;
 
     /// <summary>A factor answered by <paramref name="slot"/> of the key <paramref name="device"/> reaches.</summary>
@@ -58,6 +59,19 @@ public sealed class HardwareKey : IDisposable
     {
         lock (_gate)
         {
+            _waiting?.Cancel();
+        }
+    }
+
+    /// <summary>
+    /// Asks the key nothing more: a wait under way stops, and a new challenge fails as a stopped wait does. The last answer still serves the
+    /// save it was given for, so one the key has answered finishes.
+    /// </summary>
+    public void StopAsking()
+    {
+        lock (_gate)
+        {
+            _asksNoMore = true;
             _waiting?.Cancel();
         }
     }
@@ -112,6 +126,11 @@ public sealed class HardwareKey : IDisposable
                     return [.. answered];
                 }
 
+                if (_asksNoMore)
+                {
+                    throw Stopped(new OperationCanceledException());
+                }
+
                 waiting = new CancellationTokenSource();
                 _waiting = waiting;
             }
@@ -135,6 +154,9 @@ public sealed class HardwareKey : IDisposable
         }
     }
 
+    private static HardwareKeyException Stopped(Exception inner) =>
+        new(HardwareKeyFailure.Cancelled, "Stopped waiting for the hardware key. Nothing was opened or saved.", inner);
+
     private byte[] Ask(byte[] challenge, CancellationTokenSource waiting)
     {
         byte[] response;
@@ -144,7 +166,7 @@ public sealed class HardwareKey : IDisposable
         }
         catch (OperationCanceledException ex)
         {
-            throw new HardwareKeyException(HardwareKeyFailure.Cancelled, "Stopped waiting for the hardware key. Nothing was opened or saved.", ex);
+            throw Stopped(ex);
         }
         catch (Exception ex) when (ex is not HardwareKeyException)
         {

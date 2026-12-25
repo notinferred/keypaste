@@ -1,0 +1,244 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+  xmlns="https://github.com/avaloniaui"
+             xmlns:itemsvm="using:Keypaste.Desktop.ViewModels.Items"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Items.TrashView"
+             x:DataType="itemsvm:TrashViewModel">
+
+  <Panel>
+  <DockPanel>
+
+    <!-- A vault with no Trash deletes for good, which is a limit the person should see rather than find out. -->
+    <TextBlock DockPanel.Dock="Top" Margin="{StaticResource KpTrashNoteMargin}" IsVisible="{Binding !RecyclesDeletedEntries}" Text="{Binding Note}" TextWrapping="Wrap" Classes="subtitle" />
+
+    <!-- The open item beside the bin is read-only. -->
+    <ctl:ListDetail x:Name="Split"
+                    ListWidth="{x:Static shell:WindowChrome.ListWidth}"
+                    DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
+                    ShowsDetail="{Binding HasSelection}">
+
+      <!-- A recycled row carries the name, origin and age, and what tells it from another of its name. -->
+      <Border x:Name="ListColumn" Classes="list-pane" ZIndex="1">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" ZIndex="1" Classes="list-head">
+            <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+              <TextBlock x:Name="ListTitle" Classes="list-title" Text="{Binding ListTitle}" />
+              <TextBlock x:Name="TrashCount" Grid.Column="1" Classes="list-count" Text="{Binding CountText}" />
+              <Button Grid.Column="3" Name="EmptyButton" Classes="ghost sm" IsVisible="{Binding !IsEmpty}" Command="{Binding EmptyCommand}"
+                      Content="{x:Static res:Strings.EmptyTrash}" AutomationProperties.Name="{x:Static res:Strings.EmptyTrash}" />
+              <Button x:Name="SortMenu"
+                      Grid.Column="4"
+                      Classes="more"
+                      IsVisible="{Binding !IsEmpty}"
+                      ToolTip.Tip="{x:Static res:Strings.SortThisList}"
+                      AutomationProperties.Name="{Binding SortName}">
+                <ctl:KpIcon Icon="list-filter" />
+                <Button.Flyout>
+                  <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding SortChoices}" ItemContainerTheme="{StaticResource SortChoiceItem}" />
+                </Button.Flyout>
+              </Button>
+            </Grid>
+          </StackPanel>
+          <Panel>
+            <ctl:EmptyState x:Name="TrashEmpty" Text="{Binding EmptyNote}" IsVisible="{Binding IsEmpty}" />
+
+            <ListBox Name="TrashRows" AutomationProperties.Name="{x:Static res:Strings.DeletedItems}"
+                     Classes="line-rows"
+                     IsVisible="{Binding !IsEmpty}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ItemsSource="{Binding Rows}"
+                     SelectionMode="Multiple"
+                     SelectedItems="{Binding SelectedRows}"
+                     SelectedItem="{Binding Selected}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="itemsvm:TrashRow">
+                  <!-- Its kind's icon, the name, how long ago it went in the dim text at the end; under the name, what tells it from another
+                       of its name (A11); where it came from on the tooltip. -->
+                  <Grid Classes="item-row" Classes.two="{Binding Tell, Converter={x:Static ObjectConverters.IsNotNull}}" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto" ToolTip.Tip="{Binding Summary}">
+                    <Panel Grid.RowSpan="2">
+                      <ctl:KpIcon Classes="row-kind" Icon="{Binding KindIcon}" />
+                    </Panel>
+                    <TextBlock Grid.Column="1" Classes="row-title" Classes.mono="{Binding IsMachineName}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Name="TrashTell" Grid.Row="1" Grid.Column="1" Classes="caption row-tell" TextWrapping="NoWrap" Text="{Binding Tell}" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding Tell, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="{Binding Tell}" />
+                    <TextBlock Grid.Column="2" Grid.RowSpan="2" Classes="row-state" Text="{Binding Age}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Panel>
+        </DockPanel>
+      </Border>
+
+      <!-- What the chosen row shows, or, narrow, the Back that replaced the list. -->
+      <DockPanel>
+        <Border DockPanel.Dock="Top" IsVisible="{Binding #Split.ShowsBack}">
+          <Button x:Name="BackToList"
+                  Classes="ghost sm"
+                  HorizontalAlignment="Left"
+                  Margin="{StaticResource KpBackLinkMargin}"
+                  Command="{Binding CloseDetailCommand}"
+                  AutomationProperties.Name="{Binding ListTitle, StringFormat={x:Static res:Strings.BackToValue}}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource KpBackLinkSpacing}">
+              <ctl:KpIcon Classes="small" Icon="chevron-left" />
+              <TextBlock Text="{Binding ListTitle}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Border>
+
+        <Panel>
+          <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItem}" IsVisible="{Binding OffersChoice}" />
+
+          <!-- Several rows chosen: how many, and the two things that act on all of them. -->
+          <ctl:EmptyState x:Name="SeveralChosen" Classes="buttons" Text="{Binding SeveralSelected}" IsVisible="{Binding HasSeveralSelected}">
+            <StackPanel>
+              <Button Name="RestoreSeveral" Command="{Binding RestoreCommand}" AutomationProperties.Name="{x:Static res:Strings.Restore}">
+                <StackPanel Classes="mark-words">
+                  <ctl:KpIcon Classes="small" Icon="restore" VerticalAlignment="Center" />
+                  <TextBlock Text="{x:Static res:Strings.Restore}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Name="PurgeSeveral" Classes="danger" Command="{Binding PurgeCommand}" Content="{x:Static res:Strings.DeleteForever}" />
+            </StackPanel>
+          </ctl:EmptyState>
+
+          <DockPanel IsVisible="{Binding ShowsItem}">
+            <!-- The item's tile and title, as Items heads it, with Restore and Delete forever at the header's right; read-only while in the bin. -->
+            <Border x:Name="TrashHeader" Classes="item-header" DockPanel.Dock="Top" ZIndex="1">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <ctl:IconTile Icon="{Binding Item.Row.KindIcon, FallbackValue=file}" ToolTip.Tip="{Binding Item.KindLabel, FallbackValue={x:Null}}" />
+                <StackPanel Grid.Column="1" Classes="item-heading">
+                  <TextBlock x:Name="DetailTitle"
+                             Classes="item-title"
+                             Classes.mono="{Binding IsMachineTitle}"
+                             Text="{Binding DetailTitle}"
+                             TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding DetailTitle}" />
+                  <TextBlock x:Name="DetailPlace" Classes="item-sub" Classes.mono="{Binding Selected.IsFromProject, FallbackValue=False}" Text="{Binding Selected.Where, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Classes="item-toolbar" VerticalAlignment="Center">
+                  <Button Name="RestoreButton" Classes="capsule" Command="{Binding RestoreCommand}" AutomationProperties.Name="{x:Static res:Strings.Restore}">
+                    <StackPanel Classes="mark-words">
+                      <ctl:KpIcon Classes="small" Icon="restore" VerticalAlignment="Center" />
+                      <TextBlock Text="{x:Static res:Strings.Restore}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                  <Button Name="PurgeButton" Classes="danger" Command="{Binding PurgeCommand}" Content="{x:Static res:Strings.DeleteForever}" AutomationProperties.Name="{x:Static res:Strings.DeleteForever}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Classes="item-column">
+                <StackPanel Classes="fields-block">
+                  <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpMuted}" HorizontalAlignment="Right" Text="{x:Static res:Strings.ReadOnlyInTrash}" />
+                  <Border Classes="fields">
+                    <ctl:GroupedRows>
+                      <ItemsControl x:Name="TrashFields" ItemsSource="{Binding Item.Fields, FallbackValue={x:Null}}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:RecycledFieldRow">
+                            <ctl:FieldRow Classes="item-field" Classes.top-label="{Binding HasLines}" Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}"
+                                          Classes.mono-dots="{Binding $parent[ItemsControl].((itemsvm:TrashViewModel)DataContext).Item.DotsInMonospace, FallbackValue=False}"
+                                          Label="{Binding DisplayName}" ctl:RowKeys.Reads="True">
+                              <Panel>
+                                <ctl:CopyableValue Words="True" IsVisible="{Binding IsPlain}" Command="{Binding CopyCommand}" Subject="{Binding DisplayName}" CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
+                                  <ctl:FoldedLines IsOpen="{Binding $parent[ItemsControl].((itemsvm:TrashViewModel)DataContext).Item.ShowsAllLines, FallbackValue=False}" VerticalAlignment="Center">
+                                    <ctl:SelectableValueText Classes="value lines" Text="{Binding DisplayValue}" />
+                                  </ctl:FoldedLines>
+                                </ctl:CopyableValue>
+                                <ctl:CopyableValue Words="True" Masked="True" IsVisible="{Binding IsRevealable}" Command="{Binding CopyCommand}" Subject="{Binding DisplayName}" CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
+                                  <ctl:FoldedLines IsOpen="{Binding $parent[ItemsControl].((itemsvm:TrashViewModel)DataContext).Item.ShowsAllLines, FallbackValue=False}" VerticalAlignment="Center">
+                                    <ctl:RevealedValue Classes="lines" Classes.note="{Binding IsMultiline}" Source="{Binding}" MaskedLength="{Binding MaskedLength}" AutomationProperties.Name="{Binding DisplayName}" />
+                                  </ctl:FoldedLines>
+                                </ctl:CopyableValue>
+                                <!-- What identifies a value that never shows, such as a key's fingerprint, or its dots alone. -->
+                                <ctl:FieldCell Classes="words" IsVisible="{Binding IsFact}">
+                                  <TextBlock Classes="value" Text="{Binding DisplayValue}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </ctl:FieldCell>
+                                <ctl:FieldCell Classes="words" IsVisible="{Binding IsSealed}">
+                                  <ctl:RevealedValue MaskedLength="{Binding MaskedLength}" AutomationProperties.Name="{Binding DisplayName}" />
+                                </ctl:FieldCell>
+                              </Panel>
+                            </ctl:FieldRow>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ctl:GroupedRows>
+                  </Border>
+                </StackPanel>
+                <StackPanel Classes="details">
+                  <TextBlock Classes="table-label" Text="{x:Static res:Strings.Details}" />
+                  <ctl:BoxedTable x:Name="TrashDetails">
+                    <ctl:GroupedRows>
+                      <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.WasIn}">
+                        <TextBlock x:Name="WasInText" Classes="value" TextTrimming="CharacterEllipsis">
+                          <Run Text="{Binding Item.PlaceLead, FallbackValue=''}" /><Run Classes.mono="{Binding Selected.IsFromProject, FallbackValue=False}" Text="{Binding Selected.Where, FallbackValue=''}" />
+                        </TextBlock>
+                      </ctl:FieldRow>
+                      <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.Deleted}">
+                        <TextBlock x:Name="DeletedText" Classes="value" Text="{Binding Item.Deleted, FallbackValue=''}" />
+                      </ctl:FieldRow>
+                      <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.Created}">
+                        <TextBlock x:Name="CreatedText" Classes="value" Text="{Binding Item.Created, FallbackValue=''}" />
+                      </ctl:FieldRow>
+                    </ctl:GroupedRows>
+                  </ctl:BoxedTable>
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Panel>
+      </DockPanel>
+
+    </ctl:ListDetail>
+  </DockPanel>
+
+  <!-- KpDanger marks the two ways to erase. Each asks in DESIGN's confirmation form, a sheet over the window: the action as its title,
+       one boxed statement, up to three items with what tells them apart and their age, then Cancel, the default, and the action named for what it does. -->
+  <ctl:WindowSheet Name="TrashConfirmation" TakesKeyboard="True" Foot="{Binding #TrashConfirmationFoot}" IsOpen="{Binding IsConfirming}">
+    <ctl:SheetBox Name="TrashConfirmationForm" Classes="sheet"
+            ctl:FormKeys.Cancel="{Binding CancelConfirmCommand}">
+      <StackPanel Spacing="{StaticResource KpSheetBodySpacing}">
+        <TextBlock x:Name="PurgePrompt" Classes="dialog-title" TextWrapping="Wrap" ctl:MachineRuns.InText="True" Text="{Binding ConfirmTitle}" />
+        <ctl:Note>
+          <Grid ColumnDefinitions="Auto,*">
+            <ctl:KpIcon Classes="danger" Icon="alert-triangle" VerticalAlignment="Top" />
+            <TextBlock Grid.Column="1" Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{Binding ConfirmStatement}" />
+          </Grid>
+        </ctl:Note>
+        <ctl:BoxedTable>
+          <StackPanel>
+            <ItemsControl Name="TrashConfirmRows" ItemsSource="{Binding ConfirmRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="itemsvm:TrashRow">
+                  <Border Classes="boxed-row">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource KpIconNameGap}">
+                      <ctl:KpIcon Classes="muted small" Icon="{Binding KindIcon}" VerticalAlignment="Center" />
+                      <WrapPanel Grid.Column="1" Classes="name-tell" VerticalAlignment="Center">
+                        <TextBlock Classes.mono="{Binding IsMachineName}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Name="ConfirmTell" Classes="muted" TextWrapping="Wrap" Text="{Binding Tell}" IsVisible="{Binding Tell, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      </WrapPanel>
+                      <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding Age}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Classes="boxed-row" IsVisible="{Binding ConfirmMore, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Classes="muted" Text="{Binding ConfirmMore}" VerticalAlignment="Center" />
+            </Border>
+          </StackPanel>
+        </ctl:BoxedTable>
+        <TextBlock Name="LookAlikeLeft" TextWrapping="Wrap" Text="{x:Static res:Strings.AnotherDeletedItemLooksTheSame}" IsVisible="{Binding LeavesLookAlike}" />
+        <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+          <StackPanel Name="TrashConfirmationFoot" Grid.Column="1">
+            <Button Name="CancelTrashConfirmation" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelConfirmCommand}" />
+            <Button Name="ConfirmTrashConfirmation" Classes="danger" Content="{Binding ConfirmAction}" Command="{Binding ConfirmCommand}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+  </Panel>
+</UserControl>

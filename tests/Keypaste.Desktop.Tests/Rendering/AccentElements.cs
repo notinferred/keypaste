@@ -1,10 +1,8 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Xunit;
@@ -33,7 +31,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </para>
 /// <para>
 /// <b>Not counted</b> either, because they take the accent as a state rather than as a signal:
-/// the keyboard's focus ring, a focused field's border and glow and the lock field's caret. The search's scope pill is the accent DESIGN gives it. The marks' dot is a fixed system blue that never follows the accent, and no button holds a mark.
+/// the keyboard's focus ring, a focused field's border and glow and the lock field's caret. The search's scope pill marks the current scope.
+/// The title bar's New is the window's own main button, the same over every place, so it belongs to no form or place in view. The marks' dot is a fixed system blue that never follows the accent, and no button holds a mark.
 /// </para>
 /// </remarks>
 internal static class AccentElements
@@ -109,20 +108,25 @@ internal static class AccentElements
         }
 
         var accent = Accent(window);
-        var (pixels, width, height) = Read(frame);
+        var width = frame.PixelSize.Width;
+        var height = frame.PixelSize.Height;
         var scaling = window.RenderScaling;
-        var zoom = Keypaste.Desktop.Views.InterfaceZoom.Factor;
-        var mask = new bool[width * height];
+        var zoom = Keypaste.Desktop.Platform.InterfaceZoom.Factor;
         var surface = Surface(window, scaling, width, height);
-
-        for (var y = surface.Y; y < surface.Bottom; y++)
+        var mask = FramePixels.Read(frame, pixels =>
         {
-            for (var x = surface.X; x < surface.Right; x++)
+            var matches = new bool[width * height];
+            for (var y = surface.Y; y < surface.Bottom; y++)
             {
-                var i = (y * width) + x;
-                mask[i] = accent.Matches(pixels[i * 4 + 2], pixels[i * 4 + 1], pixels[i * 4]);
+                var row = pixels.Row(y);
+                for (var x = surface.X; x < surface.Right; x++)
+                {
+                    matches[(y * width) + x] = accent.Matches(row[(x * 4) + 2], row[(x * 4) + 1], row[x * 4]);
+                }
             }
-        }
+
+            return matches;
+        });
 
         foreach (var excluded in Excluded(window, scaling))
         {
@@ -180,7 +184,7 @@ internal static class AccentElements
     /// <summary>Each form or dialog that holds more than one filled accent button in the frame the window draws now, described; empty when the rule holds.</summary>
     internal static IReadOnlyList<string> CrowdedForms(TopLevel window) => CrowdedForms(window, In(window));
 
-    /// <summary>Asserts no form or dialog in <paramref name="frame"/>, which the window has just drawn, holds more than one filled accent button (DESIGN, Colour); a frame with subpixel text is drawn again in grayscale.</summary>
+    /// <summary>Asserts no form or dialog in <paramref name="frame"/>, which the window has just drawn, holds more than one filled accent button. A frame with subpixel text is drawn again in grayscale.</summary>
     internal static void AssertOnePerForm(TopLevel window, Bitmap frame, string at)
     {
         var crowded = CrowdedForms(window, DrawsTextInGrayscale(window) ? In(window, frame) : In(window));
@@ -201,7 +205,7 @@ internal static class AccentElements
         var centre = new Point((box.X + (box.Width / 2d)) / scaling, (box.Y + (box.Height / 2d)) / scaling);
 
         return window.GetVisualAt(centre)?.GetSelfAndVisualAncestors().FirstOrDefault(ancestor =>
-                ancestor is SheetBox || ancestor is Border border && border.Classes.Contains("form")
+                ancestor is SheetBox or Card
                 || ancestor is Control control && (FormKeys.GetConfirm(control) is not null || FormKeys.GetCancel(control) is not null)
                 || ancestor is TopLevel)
             ?? window;
@@ -222,7 +226,8 @@ internal static class AccentElements
                 : throw new InvalidOperationException($"{key} does not resolve in {window.ActualThemeVariant}");
 
         var (fill, text) = (Resolve("KpAccent"), Resolve("KpAccentText"));
-        return new AccentMatch(HueAndChroma(fill.R, fill.G, fill.B).Hue, Math.Min(HueAndChroma(fill.R, fill.G, fill.B).Chroma, HueAndChroma(text.R, text.G, text.B).Chroma) * _chromaShare);
+        var (hue, chroma) = HueAndChroma(fill.R, fill.G, fill.B);
+        return new AccentMatch(hue, Math.Min(chroma, Chroma(text.R, text.G, text.B, out _)) * _chromaShare);
     }
 
     /// <summary>A pixel within <see cref="_hueWithin"/> of the accent's hue and at least <paramref name="MinimumChroma"/> from grey.</summary>
@@ -230,28 +235,41 @@ internal static class AccentElements
     {
         internal bool Matches(byte r, byte g, byte b)
         {
-            var (hue, chroma) = HueAndChroma(r, g, b);
-            var apart = Math.Abs(hue - Hue) % 360;
-            return chroma >= MinimumChroma && Math.Min(apart, 360 - apart) <= _hueWithin;
+            var chroma = Chroma(r, g, b, out var max);
+            if (!(chroma >= MinimumChroma))
+            {
+                return false;
+            }
+
+            var apart = Math.Abs(HueOf(r, g, b, max, chroma) - Hue) % 360;
+            return Math.Min(apart, 360 - apart) <= _hueWithin;
         }
     }
 
     internal static (double Hue, double Chroma) HueAndChroma(byte r, byte g, byte b)
     {
-        int max = Math.Max(r, Math.Max(g, b));
-        int min = Math.Min(r, Math.Min(g, b));
-        double chroma = max - min;
+        var chroma = Chroma(r, g, b, out var max);
+        return (HueOf(r, g, b, max, chroma), chroma);
+    }
 
+    private static double Chroma(byte r, byte g, byte b, out int max)
+    {
+        max = Math.Max(r, Math.Max(g, b));
+        return max - Math.Min(r, Math.Min(g, b));
+    }
+
+    private static double HueOf(byte r, byte g, byte b, int max, double chroma)
+    {
         if (chroma == 0)
         {
-            return (0, 0);
+            return 0;
         }
 
         var hue = max == r ? 60d * ((g - b) / chroma % 6)
             : max == g ? 60d * (((b - r) / chroma) + 2)
             : 60d * (((r - g) / chroma) + 4);
 
-        return (hue < 0 ? hue + 360 : hue, chroma);
+        return hue < 0 ? hue + 360 : hue;
     }
 
     private static PixelRect Surface(TopLevel window, double scaling, int width, int height)
@@ -273,10 +291,15 @@ internal static class AccentElements
             yield return Bounds(mark, window, scaling, inflate: 1);
         }
 
-        // DESIGN's Search draws the search's scope pill in the accent: a part of the search that says where it looks, not an action.
-        foreach (var scope in window.GetVisualDescendants().OfType<Button>().Where(button => button is { Name: "Scope", IsEffectivelyVisible: true } && button.FindAncestorOfType<Keypaste.Desktop.Views.SearchBarView>() is not null))
+        // The accent pill inside the search field identifies its scope.
+        foreach (var scope in window.GetVisualDescendants().OfType<Button>().Where(button => button is { Name: "Scope", IsEffectivelyVisible: true } && button.FindAncestorOfType<Keypaste.Desktop.Views.Search.SearchBarView>() is not null))
         {
             yield return Bounds(scope, window, scaling, inflate: 1);
+        }
+
+        foreach (var add in window.GetVisualDescendants().OfType<Button>().Where(button => button is { Name: "NewButton", Parent: StackPanel { Name: "TitleActions" }, IsEffectivelyVisible: true }))
+        {
+            yield return Bounds(add, window, scaling, inflate: 1);
         }
 
         if (window.FocusManager?.GetFocusedElement() is Control { IsEffectivelyVisible: true } focused)
@@ -318,60 +341,67 @@ internal static class AccentElements
     }
 
     /// <summary>Each connected region, joined across a word's space, of at least <see cref="_minimumPixels"/> pixels; all three measures grow with the zoom, so an element is the same element at any size.</summary>
-    private static List<(PixelRect Box, int Pixels)> Components(bool[] mask, int width, int height, double zoom)
+    internal static List<(PixelRect Box, int Pixels)> Components(bool[] mask, int width, int height, double zoom)
     {
         var joinAcross = (int)Math.Ceiling(_joinAcross * zoom);
         var joinDown = (int)Math.Ceiling(_joinDown * zoom);
         var minimumPixels = (int)Math.Ceiling(_minimumPixels * zoom * zoom);
-        var seen = new bool[mask.Length];
         var found = new List<(PixelRect Box, int Pixels)>();
-        var queue = new Queue<int>();
+        var queue = new Queue<(int Y, int Start, int End)>();
+
+        // Adjacent pixels always belong together. Claim the entire run, even beyond the current search rectangle.
+        int ClaimRun(int x, int y)
+        {
+            var row = mask.AsSpan(y * width, width);
+            var start = row[..x].LastIndexOf(false) + 1;
+            var length = row[x..].IndexOf(false);
+            var end = length < 0 ? width : x + length;
+            row[start..end].Clear();
+            queue.Enqueue((y, start, end));
+            return end;
+        }
 
         for (var start = 0; start < mask.Length; start++)
         {
-            if (!mask[start] || seen[start])
+            if (!mask[start])
             {
                 continue;
             }
 
             int left = width, top = height, right = 0, bottom = 0, count = 0;
-            seen[start] = true;
-            queue.Enqueue(start);
+            ClaimRun(start % width, start / width);
 
-            while (queue.TryDequeue(out var at))
+            while (queue.TryDequeue(out var run))
             {
-                int x = at % width, y = at / width;
-                count++;
-                left = Math.Min(left, x);
-                top = Math.Min(top, y);
-                right = Math.Max(right, x);
-                bottom = Math.Max(bottom, y);
+                count += run.End - run.Start;
+                left = Math.Min(left, run.Start);
+                top = Math.Min(top, run.Y);
+                right = Math.Max(right, run.End);
+                bottom = Math.Max(bottom, run.Y);
 
-                for (var dy = -joinDown; dy <= joinDown; dy++)
+                // The union of all the neighbourhoods of a run is a single rectangle, including its own row.
+                var from = Math.Max(0, run.Start - joinAcross);
+                var until = Math.Min(width, run.End + joinAcross);
+                var lastRow = Math.Min(height - 1, run.Y + joinDown);
+                for (var y = Math.Max(0, run.Y - joinDown); y <= lastRow; y++)
                 {
-                    for (var dx = -joinAcross; dx <= joinAcross; dx++)
+                    var x = from;
+                    while (x < until)
                     {
-                        int nx = x + dx, ny = y + dy;
-
-                        if (nx < 0 || ny < 0 || nx >= width || ny >= height)
+                        var offset = mask.AsSpan((y * width) + x, until - x).IndexOf(true);
+                        if (offset < 0)
                         {
-                            continue;
+                            break;
                         }
 
-                        var next = (ny * width) + nx;
-
-                        if (mask[next] && !seen[next])
-                        {
-                            seen[next] = true;
-                            queue.Enqueue(next);
-                        }
+                        x = ClaimRun(x + offset, y);
                     }
                 }
             }
 
             if (count >= minimumPixels)
             {
-                found.Add((new PixelRect(left, top, right - left + 1, bottom - top + 1), count));
+                found.Add((new PixelRect(left, top, right - left, bottom - top + 1), count));
             }
         }
 
@@ -397,18 +427,15 @@ internal static class AccentElements
     internal static (byte[] Pixels, int Width, int Height) Read(Bitmap bitmap)
     {
         var size = bitmap.PixelSize;
-        using var copy = new WriteableBitmap(size, bitmap.Dpi, PixelFormat.Bgra8888, AlphaFormat.Premul);
-        using var buffer = copy.Lock();
-
-        bitmap.CopyPixels(buffer);
-
-        var bytes = new byte[size.Width * size.Height * 4];
-
-        for (var y = 0; y < size.Height; y++)
+        return FramePixels.Read(bitmap, pixels =>
         {
-            Marshal.Copy(buffer.Address + (y * buffer.RowBytes), bytes, y * size.Width * 4, size.Width * 4);
-        }
+            var bytes = new byte[size.Width * size.Height * 4];
+            for (var y = 0; y < size.Height; y++)
+            {
+                pixels.CopyRow(y, bytes, y * size.Width * 4);
+            }
 
-        return (bytes, size.Width, size.Height);
+            return (bytes, size.Width, size.Height);
+        });
     }
 }

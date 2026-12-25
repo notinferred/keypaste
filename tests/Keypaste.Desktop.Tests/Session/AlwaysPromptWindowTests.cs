@@ -8,8 +8,8 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Views.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
@@ -19,8 +19,7 @@ namespace Keypaste.Desktop.Tests.Session;
 /// Always allow on the app's card answers in one step, as Allow once does: a click answers at once, and a key presses it only
 /// once the prompt is armed. The answers sit in one row, Deny, then Allow once, then Always allow, the card opens with nothing
 /// focused and Tab's first stop is Deny. The button is always named Always allow, and one quiet line under the answers says what
-/// it keeps and how long, as the setting Always allow lasts says. A prompt that offers no always shows no button and no line,
-/// and says why in Details.
+/// it keeps and how long, as the setting Always allow lasts says. A prompt that offers no always shows no button and no line.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class AlwaysPromptWindowTests
@@ -40,7 +39,6 @@ public sealed class AlwaysPromptWindowTests
             var asking = screen.Ask(Offering());
             var window = await screen.ShownAsync();
 
-            Assert.Equal("Don't ask again for Claude Code and this key until the vault locks. Agents › Every agent sets how long this lasts.", ToolTip.GetTip(window.FindControl<Button>("AlwaysAllow")!));
             Assert.Equal("github password", Drawn(window, "TitleText"));
             Assert.False(IsArmed(window));
             Click(window, "AlwaysAllow");
@@ -108,34 +106,14 @@ public sealed class AlwaysPromptWindowTests
             var always = window.FindControl<Button>("AlwaysAllow")!;
 
             Assert.Equal("Always allow", always.Content);
-            Assert.Equal("Don't ask again for Claude Code and this key. Change it in Agents › Claude Code.", ToolTip.GetTip(always));
             Assert.Equal("Always allow stops asking for Claude Code and this key until you remove it in Limits.", Descendant<TextBlock>(window, "AlwaysLine").Text);
-            Assert.False(window.FindControl<Control>("LastsChangedLine")!.IsEffectivelyVisible);
 
             Key(window, PhysicalKey.Escape);
             Assert.Equal(ApprovalAnswer.Denied, await asking.WaitAsync(_wait, Token));
         });
 
     [Fact]
-    public Task The_first_prompt_after_an_upgrade_says_the_button_now_lasts_until_lock_and_links_to_the_setting() =>
-        HeadlessSession.On(async () =>
-        {
-            var opened = 0;
-            var screen = new Screen(() => opened++);
-            var asking = screen.Ask(Offering() with { SaysLastsChanged = true });
-            var window = await screen.ShownAsync();
-
-            Assert.True(window.FindControl<Control>("LastsChangedLine")!.IsEffectivelyVisible);
-            Assert.Equal(PromptViewModel.LastsChangedText, Text(window, "LastsChangedText"));
-            window.FindControl<Button>("LastsSetting")!.Command!.Execute(null);
-
-            Assert.Equal(1, opened);
-            Key(window, PhysicalKey.Escape);
-            Assert.Equal(ApprovalAnswer.Denied, await asking.WaitAsync(_wait, Token));
-        });
-
-    [Fact]
-    public Task Escape_denies_and_a_prompt_offering_no_always_says_why_in_Details() =>
+    public Task Escape_denies_and_a_prompt_offering_no_always_shows_no_button_and_no_line() =>
         HeadlessSession.On(async () =>
         {
             var screen = new Screen();
@@ -151,9 +129,6 @@ public sealed class AlwaysPromptWindowTests
 
             Assert.False(plain.FindControl<Button>("AlwaysAllow")!.IsEffectivelyVisible);
             Assert.False(Descendant<TextBlock>(plain, "AlwaysLine").IsEffectivelyVisible, "the always-allow line showed where Always allow is not offered");
-            Assert.Equal(
-                "Always allow: not offered, because this agent's bridge has no --client-label, so keypaste can't keep an Always allow for it.",
-                Text(plain, "NoAlwaysText"));
             plain.Close();
         });
 
@@ -174,9 +149,9 @@ public sealed class AlwaysPromptWindowTests
         private readonly List<Window> _windows = [];
         private readonly WindowApprovalChannel _channel;
 
-        internal Screen(Action? openLastsSetting = null)
+        internal Screen()
         {
-            _channel = new WindowApprovalChannel(Clock, ApprovalLimits.Default.Window, openLastsSetting: openLastsSetting);
+            _channel = new WindowApprovalChannel(Clock, ApprovalLimits.Default.Window);
             _channel.Shown += (_, window) => _windows.Add(window);
         }
 

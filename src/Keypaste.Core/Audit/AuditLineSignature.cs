@@ -103,7 +103,7 @@ internal static class AuditLineSignature
     internal static AuditRecord Marker(string tool, string vault, string session) => new()
     {
         Tool = tool,
-        Client = AuditClient.Unknown,
+        Client = AuditClient.Itself,
         Decision = AuditDecision.Granted,
         Method = AuditMethod.Checkpoint,
         Reason = string.Equals(tool, UnlockedTool, StringComparison.Ordinal)

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Avalonia.Automation.Peers;
@@ -5,14 +6,19 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Settings;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
@@ -39,7 +45,7 @@ public sealed partial class BrowserPairingTests
     public Task A_request_to_pair_shows_the_code_at_once_pairs_under_the_name_typed_and_Settings_lists_it() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync();
-        using var browserFill = new BrowserFillViewModel(app.Authority);
+        using var browserFill = new BrowserFillViewModel(app.Authority, clock: app.Clock);
         Assert.True(browserFill.HasNoRows);
 
         await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);
@@ -56,7 +62,7 @@ public sealed partial class BrowserPairingTests
         Assert.False(string.IsNullOrEmpty(window.FindControl<TextBox>("NameBox")!.Text));
 
         window.FindControl<TextBox>("NameBox")!.Text = "work laptop";
-        await PromptedApp.AdvanceAsync(app.Clock, Keypaste.Desktop.Views.PromptWindow.FrontDelay);
+        await PromptedApp.AdvanceAsync(app.Clock, Keypaste.Desktop.Views.Cards.PromptWindow.FrontDelay);
         Click(window, "Allow");
 
         var reply = await pairing.WaitAsync(_wait, Token);
@@ -65,8 +71,20 @@ public sealed partial class BrowserPairingTests
 
         var row = Assert.Single(browserFill.Rows);
         Assert.Equal(("work laptop", "keypaste's extension from the Chrome Web Store (kabnajpeogcbndlfgibmhiichfkgpdla)"), (row.Name, row.Identity));
-        Assert.StartsWith("Chrome · last used", row.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("Chrome · used just now", row.Summary, StringComparison.Ordinal);
     });
+
+    [Theory]
+    [InlineData("2026-12-13 14:00", "used just now")]
+    [InlineData("2026-12-13 11:00", "used 3 hours ago")]
+    [InlineData("2026-12-12 23:00", "used 15 hours ago")]
+    [InlineData("2026-12-12 09:00", "used yesterday")]
+    [InlineData("2026-12-11 18:00", "used 2 days ago")]
+    [InlineData("2026-12-08 14:00", "used 5 days ago")]
+    public void A_last_use_reads_as_how_long_ago_it_was(string at, string said) =>
+        Assert.Equal(said, UseText.UsedAgo(Local(at), Local("2026-12-13 14:00")));
+
+    private static DateTimeOffset Local(string at) => new(DateTime.SpecifyKind(DateTime.Parse(at, CultureInfo.InvariantCulture), DateTimeKind.Local));
 
     [Fact]
     public Task Pair_stays_disarmed_for_a_name_another_pairing_has_and_Deny_pairs_nothing() => HeadlessSession.On(async () =>
@@ -82,6 +100,9 @@ public sealed partial class BrowserPairingTests
         window.FindControl<TextBox>("NameBox")!.Text = "work laptop";
         app.Clock.Advance(PromptViewModel.ArmingDelay);
         await PromptedApp.UntilAsync(() => Text(window, "NameProblemText") == "Another pairing has this name.");
+        var name = window.FindControl<TextBox>("NameBox")!;
+        Assert.Contains(":error", name.Classes);
+        Assert.Equal(34, name.Bounds.Height);
         await PromptedApp.UntilAsync(() => IsArmed(window));
         Assert.False(window.FindControl<Button>("Allow")!.IsEffectivelyEnabled);
 
@@ -119,7 +140,8 @@ public sealed partial class BrowserPairingTests
         await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);
         Assert.Equal(BrowserOutcome.Done, (await link.CheckAsync(Check(app, "work laptop"), Token))?.Outcome);
 
-        using var browserFill = new BrowserFillViewModel(app.Authority);
+        var notices = new SaidNotices();
+        using var browserFill = new BrowserFillViewModel(app.Authority) { Toast = notices.Tell };
         var pairing = Assert.Single(browserFill.Rows);
         browserFill.AskRemoveCommand.Press(pairing);
         Assert.True(pairing.IsConfirmingRemove);
@@ -130,7 +152,7 @@ public sealed partial class BrowserPairingTests
         browserFill.RemoveCommand.Press(pairing);
 
         Assert.Empty(browserFill.Rows);
-        Assert.StartsWith("Removed the pairing work laptop.", browserFill.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Removed the pairing work laptop.", notices.Last, StringComparison.Ordinal);
         Assert.Equal(BrowserOutcome.NotPaired, (await link.CheckAsync(Check(app, "work laptop"), Token))?.Outcome);
     });
 
@@ -156,6 +178,13 @@ public sealed partial class BrowserPairingTests
         var tooOld = Assert.Single(browserFill.Rows);
         await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = older }, Token);
         var behind = Assert.Single(browserFill.Rows);
+
+        // Offline mode keeps keypaste from asking the extension to reach its browser's store.
+        Assert.True((await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = older }, Token))?.CheckForUpdate);
+        app.Preferences.Update(settings => settings with { OfflineMode = true });
+        // What the app runs as decides, not an edit of the file it takes at its next start.
+        await File.WriteAllTextAsync(KeypasteHome.SettingsPath(app.Home), "[[internet]]\noffline_mode = 0\n", Token);
+        Assert.False((await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = older }, Token))?.CheckForUpdate);
         browserFill.UpdateCommand.Press(behind);
         await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = expected }, Token);
         var current = Assert.Single(browserFill.Rows);
@@ -163,19 +192,56 @@ public sealed partial class BrowserPairingTests
         Assert.False(unseen.CanUpdate);
         Assert.DoesNotContain("extension", unseen.Summary, StringComparison.Ordinal);
         Assert.DoesNotContain("extension", throughOldRelay.Summary, StringComparison.Ordinal);
-        Assert.StartsWith("Chrome · old extension · last used ", tooOld.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("Chrome · old extension · used ", tooOld.Summary, StringComparison.Ordinal);
         Assert.Contains($"\nIts extension is older than {first}, which first says its version.", tooOld.Tip, StringComparison.Ordinal);
         Assert.Equal(BrowserIdentity.ChromeWebStore.Described, tooOld.Identity);
         Assert.Equal(ExtensionVersions.FirstReporting <= ExtensionVersions.Expected, tooOld.CanUpdate);
         Assert.True(behind.CanUpdate);
-        Assert.StartsWith($"Chrome · extension {older} · last used ", behind.Summary, StringComparison.Ordinal);
+        Assert.StartsWith($"Chrome · extension {older} · used ", behind.Summary, StringComparison.Ordinal);
         Assert.EndsWith($"\nkeypaste expects extension {expected} or later.", behind.Tip, StringComparison.Ordinal);
         Assert.Equal(
             "The browser updates the extension from its store within a few hours. To update now, open chrome://extensions (brave://extensions in Brave), turn on Developer mode and press Update.",
             browserFill.Message);
         Assert.False(current.CanUpdate);
-        Assert.StartsWith($"Chrome · extension {expected} · last used ", current.Summary, StringComparison.Ordinal);
+        Assert.StartsWith($"Chrome · extension {expected} · used ", current.Summary, StringComparison.Ordinal);
         Assert.Equal(BrowserIdentity.ChromeWebStore.Described, current.Identity);
+    });
+
+    /// <summary>A paired browser's row keeps room for the buttons it can show itself, not for another row's, and pointing at it moves nothing.</summary>
+    [Fact]
+    public Task A_paired_browser_keeps_room_for_its_own_buttons_alone() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        await PairAsync(app, "behind");
+        await PairAsync(app, "current");
+        await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);
+        var older = new Version(ExtensionVersions.Expected.Major, ExtensionVersions.Expected.Minor, ExtensionVersions.Expected.Build - 1).ToString(3);
+        await link.CheckAsync(Check(app, "behind") with { ExtensionVersion = older }, Token);
+        await link.CheckAsync(Check(app, "current") with { ExtensionVersion = ExtensionVersions.Shown(ExtensionVersions.Expected) }, Token);
+        using var browserFill = new BrowserFillViewModel(app.Authority);
+        using var settings = new SettingsViewModel(app.Authority.Session, app.Home, new DesktopPreferences(app.Home)) { BrowserFill = browserFill, Section = SettingsSectionChoice.Browser };
+        var window = new Window { Width = 720, Height = 700, Content = new SettingsView { DataContext = settings } };
+        window.Show();
+        WindowInput.Drain();
+
+        try
+        {
+            FieldRow Row(string name) => window.GetVisualDescendants().OfType<FieldRow>().Single(row => row.DataContext is PairingItem item && item.Name == name);
+            double Room(string name) => Assert.IsType<Panel>(Row(name).Content).Bounds.Width;
+            var update = Row("behind").GetVisualDescendants().OfType<Button>().Single(button => button.IsVisible && Equals(button.Content, Strings.UpdateEllipsis));
+            var atRest = Room("current");
+
+            Assert.True(atRest >= Room("behind") + update.Bounds.Width, $"{atRest} of room beside a row with Update… has {Room("behind")}");
+
+            WindowInput.Hover(window, Row("current"));
+
+            Assert.True(HoverActions.GetActive(Row("current")));
+            Assert.Equal(atRest, Room("current"));
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     /// <summary>
@@ -221,8 +287,10 @@ public sealed partial class BrowserPairingTests
         Assert.True(card.IsEffectivelyVisible);
 
         var said = card.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text ?? string.Empty).ToList();
+        // A33: each row names its browser; the pairing's own name is in the row's tip and its buttons' names.
         Assert.Contains("Paired browsers", said);
-        Assert.Contains("work laptop", said);
+        Assert.Contains("Chrome", said);
+        Assert.Contains(card.GetVisualDescendants().OfType<FieldRow>(), row => ToolTip.GetTip(row) is string tip && tip.StartsWith("work laptop", StringComparison.Ordinal));
         Assert.DoesNotContain("Fills without asking", said);
         Assert.DoesNotContain(Keypaste.Desktop.Resources.Strings.PairInTheExtension, said);
         Assert.DoesNotContain(said, text => Retired().IsMatch(text));
@@ -256,14 +324,15 @@ public sealed partial class BrowserPairingTests
     });
 
     [Fact]
-    public Task A_sign_in_frame_of_another_site_is_asked_about_in_the_app_and_Settings_lists_it_until_Remove() => HeadlessSession.On(async () =>
+    public Task A_sign_in_frame_of_another_site_is_asked_about_in_the_app_and_Settings_lists_it_until_Stop_allowing() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync(seed: vault =>
             vault.AddEntry(new VaultEntry { GroupPath = "web", Title = "Shop sign-in", Username = "dana", Password = "sso-s3cret", Url = "https://login.sso.example" }));
         await PairAsync(app, "laptop");
         await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);
         Assert.Equal(BrowserOutcome.Done, (await link.CheckAsync(Check(app, "laptop"), Token))?.Outcome);
-        using var browserFill = new BrowserFillViewModel(app.Authority);
+        var notices = new SaidNotices();
+        using var browserFill = new BrowserFillViewModel(app.Authority) { Toast = notices.Tell };
         Assert.False(browserFill.HasFrames);
 
         var listing = link.ListAsync(List(app, "https://login.sso.example/frame") with { TopUrl = "https://www.shop.example/" }, Token).AsTask();
@@ -290,7 +359,7 @@ public sealed partial class BrowserPairingTests
         browserFill.RemoveFrameCommand.Press(row);
 
         Assert.Empty(browserFill.Frames);
-        Assert.StartsWith("keypaste no longer allows sign-in from login.sso.example on www.shop.example.", browserFill.Message, StringComparison.Ordinal);
+        Assert.StartsWith("keypaste no longer allows sign-in from login.sso.example on www.shop.example.", notices.Last, StringComparison.Ordinal);
         Assert.Empty(app.Authority.FrameTrusts());
     });
 
@@ -314,6 +383,30 @@ public sealed partial class BrowserPairingTests
         Assert.Matches("^[0-9a-f]{64}$", attached!.DatabaseHash!);
         return link;
     }
+
+    /// <summary>A removal the vault's lock overtook is named to the person, since the pairing still stands.</summary>
+    [Fact]
+    public Task Removing_a_pairing_the_lock_overtakes_is_named_and_the_pairing_stands() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        await PairAsync(app, "work laptop");
+        var session = app.Authority.Session;
+        List<DroppedEdit> lost = [];
+        session.NotSavedAtLock += (_, edit) => lost.Add(edit);
+        using var held = LockDuringASaveTests.Held.At(session.Unlocked!, "writing");
+        var removing = Task.Run(() => app.Authority.RemovePairing("work laptop"), Token);
+        held.WaitUntilReached();
+
+        var locking = session.LockAsync(VaultLockReason.Manual);
+        await Eventually.HoldsAsync(() => !session.IsUnlocked, _wait, "the vault stayed open");
+        app.Clock.Advance(TimeSpan.FromSeconds(10));
+        await session.KeyDropped.WaitAsync(_wait, Token);
+        held.Release();
+        await locking.WaitAsync(_wait, Token);
+
+        Assert.False((await removing.WaitAsync(_wait, Token)).Removed);
+        Assert.Equal("paired browsers", Assert.Single(lost).Item);
+    });
 
     private static async Task PairAsync(PromptedApp app, string name)
     {

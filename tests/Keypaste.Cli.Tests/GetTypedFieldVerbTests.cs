@@ -81,6 +81,23 @@ public sealed class GetTypedFieldVerbTests : IDisposable
         Assert.DoesNotContain(_privateKey, _harness.Out, StringComparison.Ordinal);
     }
 
+    /// <summary>A text field an earlier build typed File is a Secret, so this terminal is given its value and told that type.</summary>
+    [Fact]
+    public void A_text_field_stored_as_a_file_is_given_as_a_secret()
+    {
+        const string text = "SENTINEL-CLI-TYPED-FILE";
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            vault.SetFields(new EntryName(string.Empty, "GitHub"), [new FieldWrite("BUNDLE", text, Protect: true, FieldType.File)]);
+            vault.Save();
+        }
+
+        _harness.AssertExit(ExitCode.Success, Run("get", "GitHub", "--field", "BUNDLE", "--reveal", "--json"));
+        using var given = JsonDocument.Parse(_harness.Out);
+        Assert.Equal("secret", given.RootElement.GetProperty("field").GetProperty("type").GetString());
+        Assert.Equal(text, given.RootElement.GetProperty("value").GetString());
+    }
+
     /// <summary><c>get --json</c> names the field as <c>{name, type, release}</c>, so a script sees it was given a current code.</summary>
     [Fact]
     public void Get_json_names_a_typed_one_time_code_with_its_type_and_release()

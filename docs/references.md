@@ -29,7 +29,7 @@ A project's variable reference may end with `?id=` and the variable's ID, such a
 
   Rename the field back, or write the reference as the warning or `keypaste project export` gives it now.
 - A reference without an ID resolves by its name, as it always has.
-- The app's Copy reference and Copy references write each reference with its ID, giving the project and its variables IDs the first time.
+- The app's Copy reference writes a reference with its ID, giving the project and its variables IDs the first time.
 
 ## Reference fields
 
@@ -55,7 +55,7 @@ The seal is HMAC-SHA256 under the project's seal key, which a protected field of
 
 Before the seal holds, keypaste reads only three things from the file, all covered by the seal: the format version, which must be `1`, the key ID, which must be the project's current key, and the project ID, which must name a project in an unlocked vault. Through the app, the ID finds its vault among the vaults the app has unlocked, and two holding it are refused, naming both; a run with no app checks it in the vault it opens, the vault in use or `--vault`. Nothing else in an unverified file chooses or loosens anything: no stage, vault or format comes from it. A second project line, a seal line anywhere but last, a line after the seal, a seal in another format, bytes that are not UTF-8 or a NUL are refused, never read some other way.
 
-A teammate who holds the vault seals their own edit, so it loads on your computer without a question. A file whose seal fails or is missing is never used as it is: the app shows it against the copy last verified on this computer and offers Seal again, which seals it as it is, at your click, and counts every value in the clear the change adds. A comparison longer than the window shows whole, or with a line too long to show, offers no Seal again: read the file in an editor, then run `keypaste project use` in the folder, which prints the whole comparison and every literal with its value and seals only when you answer `y`.
+A teammate who holds the vault seals their own edit, so it loads on your computer without a question. A file whose seal fails or is missing is never used as it is: at the next `keypaste run` or shell hook load there, the app shows it against the copy last verified on this computer and offers Seal again, which seals it as it is, at your click, and counts every value in the clear the change adds. A comparison longer than the window shows whole, or with a line too long to show, offers no Seal again: read the file in an editor, then run `keypaste lock`, then `keypaste project use` in the folder, which prints the whole comparison and every literal with its value and seals only when you answer `y`.
 
 ### Which file a folder uses
 
@@ -63,7 +63,7 @@ A teammate who holds the vault seals their own edit, so it loads on your compute
 
 On macOS and Linux a `.env.keypaste` another user owns is passed over as if it were not there, and the search goes on up. Outside your home folder, with no repository root on the way, the search reaches the filesystem's root, through folders such as `/tmp` that anyone can write to; this way a file someone else put there neither blocks your folder nor asks you anything. A file whose owner keypaste could not read is refused, never passed over. Windows reads no owner, so there the search goes up only to your home folder or a repository's root: in a folder under neither, only that folder's own file is used, and never one further up toward the drive's root.
 
-A file without a project line, as keypaste wrote before 1.0.1, is not sealed, and `run`, the shell hook and the app refuse it: `keypaste project use <project>` in the folder gives it its project line and seals it, after showing you every line.
+A file without a project line, as keypaste wrote before 1.0.1, is not sealed, and `run`, the shell hook and the app refuse it: `keypaste project use <project>` in the folder, after `keypaste lock` if the app has the vault unlocked, shows you every line, then gives it its project line and seals it.
 
 ### Allow this folder
 

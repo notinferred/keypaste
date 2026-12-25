@@ -17,30 +17,25 @@ internal enum ClipboardStatus
 }
 
 /// <summary>
-/// The system clipboard, reached through whatever tool the platform ships.
+/// The system clipboard, as each platform reaches it.
 /// </summary>
 /// <remarks>
-/// <b>No member returns clipboard text.</b> Auto-clear only needs to know whether the clipboard
-/// still holds what keypaste put there, so the seam exposes a hash instead. Returning the text
-/// would pull the user's entire clipboard — including secrets keypaste never wrote — into this
-/// process for no benefit, and would give some future caller something to accidentally log.
+/// <b>No member reads what the clipboard holds.</b> Auto-clear only needs to know whether keypaste's copy is still the
+/// current one, and each system can say so without it. Reading would pull the person's whole clipboard, secrets
+/// keypaste never wrote included, into this process, and on macOS can ask them for permission first.
 /// </remarks>
 internal interface IClipboard
 {
     /// <summary>Puts <paramref name="text"/> on the clipboard.</summary>
-    ClipboardStatus TrySet(string text, out string error);
+    /// <param name="text">What to copy.</param>
+    /// <param name="clearedLater">Whether this process stays to ask <see cref="IsStillOurs"/> and clear the copy; without it the copy only has to outlive the process.</param>
+    /// <param name="error">Why the copy failed.</param>
+    ClipboardStatus TrySet(string text, bool clearedLater, out string error);
 
-    /// <summary>
-    /// Hashes the clipboard's current contents with SHA-256, without exposing them.
-    /// </summary>
-    /// <remarks>
-    /// The comparison baseline is taken by calling this immediately after
-    /// <see cref="TrySet"/>, which makes the scheme robust rather than merely tidy: whatever a
-    /// platform's read-back does to the bytes — appending a newline, re-encoding — it does
-    /// identically both times, so the read-back need only be deterministic, never faithful.
-    /// </remarks>
-    ClipboardStatus TryReadHash(out byte[] sha256, out string error);
+    /// <summary>Whether the clipboard still holds this object's last copy, which the same text copied again by anyone else is not.</summary>
+    /// <returns><see langword="null"/> when the system can't say.</returns>
+    bool? IsStillOurs();
 
-    /// <summary>Empties the clipboard.</summary>
+    /// <summary>Empties the clipboard, whatever it holds.</summary>
     ClipboardStatus TryClear(out string error);
 }

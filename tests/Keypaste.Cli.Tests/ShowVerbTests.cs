@@ -105,6 +105,42 @@ public sealed class ShowVerbTests : IDisposable
         Assert.DoesNotContain("--reveal prints them", _harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>Hiding a note is for the app's screen: the terminal prints, and masks, the same as before.</summary>
+    [Fact]
+    public void Show_and_get_print_the_same_whether_a_note_is_hidden()
+    {
+        var item = new EntryName("api", "Stripe");
+        string[][] verbs =
+        [
+            ["show", "api/Stripe"], ["show", "api/Stripe", "--json"], ["show", "api/Stripe", "--reveal"], ["show", "api/Stripe", "--reveal", "--json"],
+            ["get", "api/Stripe", "--field", "notes", "--reveal"], ["get", "api/Stripe", "--field", "Runbook", "--reveal"],
+        ];
+        List<string> printed = [];
+
+        foreach (var hidden in new[] { false, true })
+        {
+            using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+            {
+                Assert.True(vault.SetFields(item, [new FieldWrite("Runbook", "custom note line", Type: FieldType.Note)]));
+                Assert.Equal(hidden, vault.SetNoteHidden(item, "Notes", hidden));
+                Assert.Equal(hidden, vault.SetNoteHidden(item, "Runbook", hidden));
+                vault.Save();
+            }
+
+            foreach (var verb in verbs)
+            {
+                var (outputs, errors) = (_harness.Out.Length, _harness.Err.Length);
+                var exit = Run(verb);
+                printed.Add($"{exit}\n{_harness.Out[outputs..]}\n{_harness.Err[errors..]}");
+            }
+        }
+
+        Assert.DoesNotContain("custom note line", printed[0] + printed[1], StringComparison.Ordinal);
+        Assert.Contains("custom note line", printed[2], StringComparison.Ordinal);
+        Assert.Contains("custom note line", printed[5], StringComparison.Ordinal);
+        Assert.Equal(printed[..6], printed[6..]);
+    }
+
     [Fact]
     public void An_empty_standard_field_is_left_out()
     {

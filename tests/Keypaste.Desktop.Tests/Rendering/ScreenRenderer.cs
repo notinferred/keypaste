@@ -1,11 +1,11 @@
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Platform;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
-/// Every screen of the app drawn with a demo vault, checked rather than kept: each control within reach at each zoom
-/// and in a long and a right-to-left language, and the security prompts the same
+/// Every screen of the app drawn with a demo vault, checked rather than kept: each control within reach, each field labelled
+/// and no view drawn twice at each zoom and in a long and a right-to-left language, and the security prompts the same
 /// under right to left. A row is one group of screens, so a failure names its screen. <see cref="ScreenExport"/>
 /// writes the same frames to files.
 /// </summary>
@@ -74,7 +74,7 @@ public sealed class ScreenRenderer
         }
     });
 
-    /// <summary>Draws one group of screens keeping no file, and fails naming every control a frame cuts off.</summary>
+    /// <summary>Draws one group of screens keeping no file, and fails naming every control a frame cuts off, field without a label and view drawn twice.</summary>
     private static async Task WalkForReach(string walk, string screen)
     {
         ScreenDrawing.CutOff = [];

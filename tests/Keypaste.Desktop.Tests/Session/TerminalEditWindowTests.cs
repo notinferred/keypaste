@@ -7,8 +7,8 @@ using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Views.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
@@ -36,7 +36,7 @@ public sealed class TerminalEditWindowTests
 
             Assert.Equal("work/github", Text(window, "TitleText"));
             Assert.Equal("keypaste set", Text(window, "CommandText"));
-            Assert.Equal("Any program you run could have sent this. Allow only a change you made.", Text(window, "WarningText"));
+            Assert.Equal("Any program you run could have sent this.", Text(window, "WarningText"));
             Assert.Equal(["Replaces the password of work/github with the password the terminal sent; the old one stays in its history."], Changes(window));
             AssertNothingFocused(window, "the prompt opened with a control focused");
             Assert.False(IsArmed(window));
@@ -163,7 +163,7 @@ public sealed class TerminalEditWindowTests
             var (imitating, imitatingLayout) = Layout(Prompt(hostile, [.. Enumerable.Range(0, 40).Select(_ => hostile)]));
 
             Assert.Equal(ordinaryLayout, imitatingLayout);
-            Assert.Equal(["Deny", "Change"], Buttons(imitating).Select(button => button.Content as string));
+            Assert.Equal(["Deny", "Change", "Details"], Buttons(imitating).Select(button => button.Content as string));
 
             ordinary.Close();
             imitating.Close();

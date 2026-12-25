@@ -71,6 +71,7 @@ internal sealed partial class KeePassInterop
                     key = _database.MasterKey;
                     _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
                     KeepInferredKinds();
+                    GiveLineEndsTheFileKeeps();
                     MarkRecords();
                     seen = version();
 
@@ -191,9 +192,9 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>Each entry's UUID and keyed content digest, in order.</summary>
+    /// <summary>Each entry's UUID, keyed content digest and hidden notes by name, which the digest leaves out, in order.</summary>
     private static List<string> Fingerprint(PwDatabase database, ContentDigests digests) =>
-        [.. database.RootGroup.GetEntries(true).Select(entry => entry.Uuid.ToHexString() + Convert.ToHexString(digests.Of(entry))).Order(StringComparer.Ordinal)];
+        [.. database.RootGroup.GetEntries(true).Select(entry => entry.Uuid.ToHexString() + Convert.ToHexString(digests.Of(entry)) + entry.CustomData.Get(_hiddenNotes)).Order(StringComparer.Ordinal)];
 
     /// <summary>The vault as KDBX bytes, written to memory, where closing KeePassLib's streams cannot fail.</summary>
     /// <remarks>
@@ -226,6 +227,7 @@ internal sealed partial class KeePassInterop
     /// with no file yet is created by <see cref="WriteFirstFile"/>, whose rename refuses a file that arrived meanwhile.
     /// </remarks>
     /// <exception cref="VaultChangedOnDiskException">Something else wrote to the vault; nothing was replaced.</exception>
+    /// <exception cref="VaultNotSavedException">The file was marked read-only meanwhile; nothing was replaced.</exception>
     private void Replace(byte[] bytes, Func<bool>? hasChangedOnDisk)
     {
         // Resolved on every save, since a link can be pointed elsewhere while the vault is open.
@@ -260,10 +262,24 @@ internal sealed partial class KeePassInterop
                 throw;
             }
 
+            // Closed while this wrote, as when a lock's wait ran out: the file may belong to another unlock by now.
+            if (!inPlace && _disposed)
+            {
+                VaultFiles.Discard(writtenTo);
+                throw new ObjectDisposedException(nameof(Vault));
+            }
+
             if (!inPlace && hasChangedOnDisk is not null && hasChangedOnDisk())
             {
                 VaultFiles.Discard(writtenTo);
                 throw new VaultChangedOnDiskException();
+            }
+
+            // Asked again here, since the rename needs only the folder's permission and would replace a file marked while this wrote.
+            if (!inPlace && ReadOnlyMarks.Of(target) is { } marked)
+            {
+                VaultFiles.Discard(writtenTo);
+                throw new VaultNotSavedException(marked);
             }
 
             transaction.CommitWrite();
@@ -401,11 +417,6 @@ internal sealed partial class KeePassInterop
     /// <param name="state">The vault's lock, which every edit takes, held while the bytes are made.</param>
     /// <param name="version">Read under <paramref name="state"/>: a number every edit of the vault raises, so bytes made while one landed are made again.</param>
     /// <param name="asWritten">Called under <paramref name="state"/> as the bytes are kept, so the caller reads the vault as they hold it.</param>
-    /// <param name="cancellationToken">
-    /// Fails an attempt still waiting for the gate, or about to wait for it, with
-    /// <see cref="OperationCanceledException"/>, so a save queued behind another writes nothing once
-    /// its caller has given up on it; an attempt that holds the gate finishes.
-    /// </param>
     internal byte[] Save(
         Lock state,
         Func<bool>? hasChangedOnDisk,
@@ -416,8 +427,7 @@ internal sealed partial class KeePassInterop
         Action<string>? beforeReplacing = null,
         KeyChange? keyChange = null,
         Func<long>? version = null,
-        Action? asWritten = null,
-        CancellationToken cancellationToken = default)
+        Action? asWritten = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -445,7 +455,7 @@ internal sealed partial class KeePassInterop
             var wait = waitBetweenAttempts ?? (attempt => SleepAfter(attempt, Clock));
             var attempt = 0;
             Retries.OnThisThread(attempts, outcome => outcome is { Exception: null, Result: false }, retry => clock.Wait(() => wait(retry)))
-                .Execute(() => TryAttempt(bytes, hasChangedOnDisk, clock, ++attempt, attempts, duringAttempt, ref beforeReplacing, cancellationToken));
+                .Execute(() => TryAttempt(bytes, hasChangedOnDisk, clock, ++attempt, attempts, duringAttempt, ref beforeReplacing));
 
             _entriesOnDisk = produced.Entries;
             _saveCount = produced.SaveCount;
@@ -460,8 +470,7 @@ internal sealed partial class KeePassInterop
     }
 
     // The cause is named, not merely kept as an inner exception nobody prints: the disk is full, the file is open in KeePassXC, permissions changed.
-    private VaultException CouldNotSave(Exception ex) =>
-        new($"Could not save '{_database.IOConnectionInfo.Path}': {ex.Message}", ex);
+    private static VaultNotSavedException CouldNotSave(Exception ex) => new(VaultNotSavedException.WhyOf(ex), ex);
 
     /// <summary>Sleeps after a refused save attempt, <see cref="SaveRetryDelayMilliseconds"/> times its number, on <paramref name="clock"/>.</summary>
     internal static void SleepAfter(int attempt, TimeProvider clock)
@@ -501,11 +510,10 @@ internal sealed partial class KeePassInterop
         int attempt,
         int attempts,
         Action<int>? duringAttempt,
-        ref Action<string>? beforeReplacing,
-        CancellationToken cancellationToken)
+        ref Action<string>? beforeReplacing)
     {
         clock.BeginAttempt();
-        var gated = EnterGateIfTransacting(clock, cancellationToken);
+        var gated = EnterGateIfTransacting(clock);
         var strandedATemporary = false;
 
         try
@@ -587,15 +595,25 @@ internal sealed partial class KeePassInterop
     /// between this check and KeePassLib's own, whose attempt transacts ungated
     /// (<c>TheVendoredSaveTransactsOnlyOverAnExistingFile</c> pins the rule this restates).
     /// </para>
+    /// <para>Closing the vault ends the wait, and nothing else does: a save that has begun is not given up for waiting its turn.</para>
     /// </remarks>
-    private bool EnterGateIfTransacting(SaveClock clock, CancellationToken cancellationToken)
+    private bool EnterGateIfTransacting(SaveClock clock)
     {
         if (!File.Exists(_database.IOConnectionInfo.Path))
         {
             return false;
         }
 
-        clock.WaitForGate(Volatile.Read(ref _gateHolder), () => _saveGate.Wait(cancellationToken));
+        try
+        {
+            clock.WaitForGate(Volatile.Read(ref _gateHolder), () => _saveGate.Wait(_closed));
+        }
+        catch (OperationCanceledException)
+        {
+            // Closed before its turn came, as when a lock's wait ran out.
+            throw CouldNotSave(new ObjectDisposedException(nameof(Vault)));
+        }
+
         Volatile.Write(ref _gateHolder, clock.Operation);
         return true;
     }

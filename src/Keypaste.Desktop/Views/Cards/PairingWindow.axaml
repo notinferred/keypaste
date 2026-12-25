@@ -1,0 +1,64 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+                    xmlns:views="using:Keypaste.Desktop.Views.Cards"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    x:Class="Keypaste.Desktop.Views.Cards.PairingWindow"
+                    x:DataType="vm:PairingViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="keypaste: a browser asks to pair"
+                    Width="{StaticResource KpCardWindowWidth}"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
+  </Window.Styles>
+
+  <!-- A claim card whose requester line keypaste can't check: the build is what the browser named, never proof of it (THREATS.md
+       T-48), so it waits under Details, the code is the person's check, drawn large, and no key is drawn. Fixed heights, as in the other cards. No button is
+       the default: Enter pairs nothing, and Escape denies. -->
+
+  <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
+    <StackPanel>
+      <StackPanel Classes="claim-body">
+        <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
+        <views:PromptHead />
+
+        <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+
+        <Border Classes="claim-block" Padding="{StaticResource KpPairingCodePad}">
+          <StackPanel Spacing="{StaticResource KpPairingCodeGap}" HorizontalAlignment="Center">
+            <TextBlock Name="CodeText" Classes="size-20" Text="{Binding Code}" FontFamily="{DynamicResource KpMono}" FontWeight="{StaticResource KpWeightStrong}" LineHeight="{StaticResource KpPairingCodeLineHeight}"
+                       LetterSpacing="{StaticResource KpLetterSpacingPairingCode}" Foreground="{DynamicResource KpInk}" HorizontalAlignment="Center"
+                       AutomationProperties.Name="{Binding Code, StringFormat='Code {0}'}" />
+            <TextBlock Name="CheckText" Classes="claim-line size-13" Text="{Binding Check}" HorizontalAlignment="Center" TextAlignment="Center" />
+          </StackPanel>
+        </Border>
+
+        <StackPanel Spacing="{StaticResource KpCardFieldGap}">
+          <TextBlock Classes="label" Text="Name" />
+          <TextBox Name="NameBox" Classes="field awaits-keyboard" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Text="{Binding Name}" MaxLength="64" AutomationProperties.Name="Name of this pairing" />
+          <TextBlock Name="NameProblemText" Height="{StaticResource KpCardNoteHeight}" Classes="size-13" Foreground="{DynamicResource KpDanger}"
+                     ctl:Announcer.Says="{Binding NameProblem}" Text="{Binding NameProblem}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" IsVisible="{Binding DetailsOpen}">
+          <TextBlock Classes="fact" Text="Extension" />
+          <TextBlock Grid.Column="1" Name="IdentityText" Text="{Binding Identity}" />
+        </Grid>
+        <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
+          <Button Name="Deny" Classes="answer danger secondary" Content="Deny" IsCancel="True" Command="{Binding DenyCommand}" />
+          <Button Name="Allow" Classes="answer primary" Content="Pair" Command="{Binding AllowOnceCommand}" />
+        </UniformGrid>
+        <views:PromptFoot />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+
+</views:PromptWindow>

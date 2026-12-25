@@ -1,4 +1,5 @@
 using System.Globalization;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.Globalization;
 
@@ -19,29 +20,45 @@ internal static class PersonTime
     /// <summary>The date alone.</summary>
     internal static string Date(DateTimeOffset at) => Read(at.DateTime, "d", "yyyy-MM-dd");
 
+    /// <summary>
+    /// The day, the month abbreviated and the year in the culture's own order, "12 Aug 2025" or "Aug 12, 2025"; with no culture to follow,
+    /// "12 Aug 2025", as the design writes a day.
+    /// </summary>
+    internal static string DayMonthYear(DateTimeOffset at)
+    {
+        var monthDay = Culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal);
+        var pattern = monthDay.StartsWith('M', StringComparison.Ordinal) ? $"{monthDay}, yyyy" : $"{monthDay} yyyy";
+        return Read(at.DateTime, pattern, "d MMM yyyy");
+    }
+
+    /// <summary>The day and the time to the minute in the design's words: "12 Dec 2026, 18:20".</summary>
+    internal static string DayMonthYearAndClock(DateTimeOffset at) => UseText.DayAndClock(DayMonthYear(at), Clock(at));
+
     /// <summary>The time to the minute.</summary>
     internal static string Clock(DateTimeOffset at) => Read(at.DateTime, "t", "HH:mm");
 
     /// <summary>The time to the second.</summary>
     internal static string ClockWithSeconds(DateTimeOffset at) => Read(at.DateTime, "T", "HH:mm:ss");
 
-    /// <summary>The day of the week, abbreviated as the culture writes it.</summary>
-    internal static string Weekday(DateTimeOffset at) => Read(at.DateTime, "ddd", "ddd");
-
     /// <summary>The day of the week in full, as the culture writes it.</summary>
     internal static string WeekdayName(DateTimeOffset at) => Read(at.DateTime, "dddd", "dddd");
 
-    /// <summary>The month and the day, the month abbreviated, in the culture's order.</summary>
-    internal static string MonthDay(DateTimeOffset at) =>
-        Read(at.DateTime, Culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal), "MM-dd");
-
-    /// <summary>A day in words, with the year only where it is not this one or the culture always writes it.</summary>
-    internal static string Day(DateTime day, DateTime today)
+    /// <summary>The day and the time to the minute: "Today, 14:02", "Yesterday, 09:41", or "12 Dec 2026, 18:20" for an earlier day.</summary>
+    internal static string DayAndClock(DateTimeOffset at, DateTimeOffset now)
     {
-        var withNoCulture = day.Year == today.Year ? "dddd, MMMM d" : "MMMM d, yyyy";
+        var day = (now.Date - at.Date).Days switch
+        {
+            0 => Strings.Today,
+            1 => Strings.Yesterday,
+            _ => DayMonthYear(at),
+        };
 
-        return Read(day, "D", Culture.Name.Length == 0 ? withNoCulture : "yyyy-MM-dd");
+        return UseText.DayAndClock(day, Clock(at));
     }
+
+    /// <summary>The day and the month abbreviated in the culture's own order, "8 Dec" or "Dec 8"; with no culture to follow, "8 Dec", as the design writes a day.</summary>
+    internal static string DayMonth(DateTime day) =>
+        Read(day, Culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal), "d MMM");
 
     private static string Read(DateTime at, string culturePattern, string isoPattern)
     {

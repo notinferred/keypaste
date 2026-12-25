@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -444,9 +445,79 @@ public sealed class RelayTests
 
         // The app has answered two more of the relay's asks of where its request stands since the owner listened, each still waiting.
         var since = answered.Timers;
-        Eventually.Holds(() => answered.Timers >= since + 2, _wait, "the relay stopped asking where its request stands");
-        Assert.False(asking.IsCompleted, "the relay finished a request on an unlock that was not done for it");
+        Eventually.Holds(() => answered.Timers >= since + 2, _wait, () => $"the relay stopped asking where its request stands; {EndOf(asking)}");
+        Assert.False(asking.IsCompleted, $"the relay finished a request on an unlock that was not done for it; {EndOf(asking)}");
         unlocks.Refused();
+        var answer = await asking.WaitAsync(_wait, Token);
+
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.Empty(rig.Owner.Asked);
+    }
+
+    /// <summary>A busy app can leave a check of where the request stands unanswered: the relay asks again, and the request finishes once the person unlocks.</summary>
+    /// <remarks>Never two in a row, which would leave a slow machine no room for a miss of its own before the third ends the wait.</remarks>
+    [Theory]
+    [InlineData("-")]
+    [InlineData("-+-+-")]
+    public async Task A_held_request_outlasts_checks_a_busy_app_leaves_unanswered(string checks)
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        using var app = new BusyApp(rig, checks);
+        rig.Owner.ListReply = new BrowserListReply(BrowserOutcome.Done, string.Empty) { Site = "github.com", Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada")] };
+
+        var asking = await app.HoldAsync();
+        Eventually.Holds(() => app.Left == 0 || asking.IsCompleted, _wait, () => $"the relay stopped asking where its request stands; {EndOf(asking)}");
+        rig.Owner.Listen();
+        app.Unlocks.Waiting.Unlocked(rig.VaultPath);
+        var list = await asking.WaitAsync(_wait, Token);
+
+        Assert.Null(list.ErrorCode);
+        Assert.Equal("GitHub", (string?)list.Message!["entries"]![0]!["name"]);
+    }
+
+    /// <summary>A check left unanswered is no unlock: with a vault open for something else, the request is finished neither then nor once the person refuses it.</summary>
+    [Fact]
+    public async Task A_held_request_refused_after_an_unanswered_check_reaches_no_owner()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        using var app = new BusyApp(rig, "-");
+
+        var asking = await app.HoldAsync();
+        rig.Owner.Listen();
+        Eventually.Holds(() => app.Left == 0, _wait, () => $"the relay never asked where its request stands; {EndOf(asking)}");
+        app.Unlocks.Refused();
+        var answer = await asking.WaitAsync(_wait, Token);
+
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.Empty(rig.Owner.Asked);
+    }
+
+    /// <summary>An app that answers nobody is gone after three checks in a row, and a vault open then finishes nothing.</summary>
+    [Fact]
+    public async Task A_held_request_ends_after_three_unanswered_checks_and_reaches_no_owner()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        using var app = new BusyApp(rig, "----");
+
+        var asking = await app.HoldAsync();
+        rig.Owner.Listen();
+        var answer = await asking.WaitAsync(_wait, Token);
+
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.Equal(1, app.Left);
+        Assert.Empty(rig.Owner.Asked);
+    }
+
+    [Fact]
+    public async Task A_held_request_whose_app_quits_ends_and_reaches_no_owner()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        using var app = new BusyApp(rig, "+");
+
+        var asking = await app.HoldAsync();
+        rig.Owner.Listen();
+        Eventually.Holds(() => app.Left == 0, _wait, () => $"the relay never asked where its request stands; {EndOf(asking)}");
+        app.Dispose();
         var answer = await asking.WaitAsync(_wait, Token);
 
         Assert.Equal("1", answer.ErrorCode);
@@ -756,6 +827,43 @@ public sealed class RelayTests
     }
 
     [Fact]
+    public async Task Generate_password_carries_the_person_s_choices_and_what_was_used_only_to_an_owner_that_decides_them()
+    {
+        var chosen = new JsonObject { ["url"] = "https://shop.example/", ["settings"] = "password length=20 lower" };
+        await using var olderRig = await RelayRig.KeyedAsync();
+        await CheckAsync(olderRig, Key());
+        var older = olderRig.Owner.Asked.Count;
+
+        Assert.Equal("6", (await olderRig.Browser.RequestAsync("generate-password", chosen.DeepClone().AsObject(), Token)).ErrorCode);
+        Assert.Equal("6", (await olderRig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/", ["used"] = "g" }, Token)).ErrorCode);
+        Assert.Equal(older, olderRig.Owner.Asked.Count);
+
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = [BrowserFeatures.Generator];
+        rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "held-pw", Generated = "g", Bits = 94, Limits = "max=16 lower" };
+        await CheckAsync(rig, Key());
+
+        var held = await rig.Browser.RequestAsync("generate-password", chosen.DeepClone().AsObject(), Token);
+        Assert.Equal("password length=20 lower", Assert.IsType<BrowserGenerateRequest>(rig.Owner.Asked[^1]).Settings);
+        Assert.Equal(("held-pw", "94", "max=16 lower"), ((string?)held.Message!["password"], (string?)held.Message["bits"], (string?)held.Message["limits"]));
+
+        await rig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/", ["used"] = "g" }, Token);
+        Assert.Equal("g", Assert.IsType<BrowserGenerateRequest>(rig.Owner.Asked[^1]).Used);
+
+        // What the owner decides is known only once it has been checked with, so a first request is not refused for it.
+        await using var fresh = await RelayRig.KeyedAsync();
+        fresh.Owner.Features = [BrowserFeatures.Generator];
+        fresh.Owner.GenerateReply = rig.Owner.GenerateReply;
+        var first = new JsonObject { ["url"] = "https://shop.example/", ["settings"] = "password length=20 lower", ["id"] = _pairing, ["key"] = Key() };
+        Assert.Null((await fresh.Browser.RequestAsync("generate-password", first, ExtensionClient.NewNonce(), triggerUnlock: true, Token)).ErrorCode);
+
+        var asked = rig.Owner.Asked.Count;
+        chosen["used"] = "g";
+        Assert.Equal("6", (await rig.Browser.RequestAsync("generate-password", chosen, Token)).ErrorCode);
+        Assert.Equal(asked, rig.Owner.Asked.Count);
+    }
+
+    [Fact]
     public async Task Generate_password_with_a_length_that_is_not_a_number_or_before_a_check_reaches_no_owner()
     {
         await using var rig = await RelayRig.KeyedAsync();
@@ -887,6 +995,20 @@ public sealed class RelayTests
 
         Assert.NotNull(answer.Message);
         Assert.Equal(new BrowserShowRequest(shown) { VaultName = vault, Url = url, Vault = rig.VaultPath, Session = "session-one" }, Assert.IsType<BrowserShowRequest>(rig.Owner.Asked[^1]));
+    }
+
+    [Fact]
+    public async Task Open_keypaste_the_owner_refuses_is_answered_with_its_reason()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        await CheckAsync(rig, Key());
+        rig.Owner.ShowReply = new BrowserReply(BrowserOutcome.Refused, "ask again later");
+
+        var answer = await rig.Browser.RequestAsync("open-keypaste", new JsonObject { ["what"] = "unlock", ["vault"] = "Acme", ["url"] = string.Empty }, Token);
+
+        Assert.Null(answer.Message);
+        Assert.Equal("6", answer.ErrorCode);
+        Assert.Equal("ask again later", (string?)answer.Reply["error"]);
     }
 
     [Fact]
@@ -1205,6 +1327,14 @@ public sealed class RelayTests
     private static JsonObject Request(string action, string message, string nonce) =>
         new() { ["action"] = action, ["message"] = message, ["nonce"] = nonce, ["clientID"] = ExtensionClient.NewNonce() };
 
+    /// <summary>Whether a request has ended, and with which error, for a failure's message.</summary>
+    private static string EndOf(Task<Answer> asking) => asking switch
+    {
+        { IsCompletedSuccessfully: true } => $"the request had ended with error {asking.Result.ErrorCode ?? "none"}",
+        { IsCompleted: true } => $"the request had ended with {asking.Exception?.InnerException?.GetType().Name ?? "a cancellation"}",
+        _ => "the request had not ended",
+    };
+
     private static string Key() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(NaclBox.KeyLength));
 
     /// <summary>
@@ -1224,6 +1354,56 @@ public sealed class RelayTests
         };
         File.WriteAllText(pairings.Path, new JsonObject { ["v"] = 1, ["home"] = new string('a', 32), ["pairings"] = new JsonArray(pairing) }.ToJsonString());
         return pairings;
+    }
+
+    /// <summary>
+    /// A locked app that hangs up on chosen checks of where the request it holds stands, as one too busy to answer in time does. Each
+    /// check goes as the next of its marks says, <c>-</c> unanswered and <c>+</c> answered; every later one is answered.
+    /// </summary>
+    private sealed class BusyApp : IDisposable
+    {
+        private readonly RelayRig _rig;
+        private readonly string _key = Key();
+        private readonly TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ConcurrentQueue<char> _checks = new();
+        private readonly BrowserUnlockEndpoint _endpoint;
+
+        internal BusyApp(RelayRig rig, string checks)
+        {
+            _rig = rig;
+            Unlocks = new BrowserUnlocks(Paired(rig, _key), new WaitingToUnlock(TimeProvider.System), TimeProvider.System, EveryVaultLocked);
+            _endpoint = BrowserUnlockEndpoint.Listen(rig.UnlockName, rig.Identity, Unlocks, _ => Held(checks), _ => { });
+        }
+
+        internal BrowserUnlocks Unlocks { get; }
+
+        /// <summary>How many of the chosen checks have not come yet.</summary>
+        internal int Left => _checks.Count;
+
+        /// <summary>Sends a request and returns once the app holds it, with the answer still to come.</summary>
+        internal async Task<Task<Answer>> HoldAsync()
+        {
+            var asking = _rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = _key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+            await _held.Task.WaitAsync(_wait, Token);
+            return asking;
+        }
+
+        public void Dispose() => _endpoint.Dispose();
+
+        // Before the app's reply, so no check comes first.
+        private void Held(string checks)
+        {
+            foreach (var check in checks)
+            {
+                _checks.Enqueue(check);
+            }
+
+            _held.TrySetResult();
+        }
+
+        // Read while a check is answered, where an exchange that fails hangs up without a reply.
+        private bool EveryVaultLocked() =>
+            _checks.TryDequeue(out var check) && check == '-' ? throw new IOException("left unanswered on purpose") : true;
     }
 
     /// <summary>The system's clock, counting the timers made on it: the app's endpoint bounds each connection it answers with one.</summary>

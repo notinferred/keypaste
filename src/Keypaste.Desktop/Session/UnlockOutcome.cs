@@ -57,4 +57,7 @@ internal enum UnlockOutcome
 
     /// <summary>Another program saved the vault while keypaste was upgrading it, so nothing was changed and it was not opened.</summary>
     UpgradeFileChanged = 13,
+
+    /// <summary>A lock arrived while the vault was being opened, such as the computer going to sleep, so it was not opened.</summary>
+    LockedMeanwhile = 14,
 }

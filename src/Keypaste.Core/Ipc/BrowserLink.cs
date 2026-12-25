@@ -47,7 +47,7 @@ public sealed class BrowserLink : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(pipeName);
 
-        return await ApproverClient.ConnectPipeAsync(pipeName, timeout, cancellationToken).ConfigureAwait(false) is { } pipe
+        return (await ApproverClient.ConnectPipeAsync(pipeName, timeout, cancellationToken).ConfigureAwait(false)).Pipe is { } pipe
             ? new BrowserLink(pipe)
             : null;
     }

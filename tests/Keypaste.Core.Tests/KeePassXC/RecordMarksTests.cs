@@ -58,6 +58,33 @@ public sealed class RecordMarksTests
         AssertMarked(file.Current());
     }
 
+    /// <summary>The mark of a hidden note is the item's own data, which KeePassXC keeps when it saves the vault and when it edits the item.</summary>
+    [Theory]
+    [InlineData("work/github")]
+    [InlineData("work/gitlab")]
+    public void KeePassXC_keeps_which_notes_are_hidden_through_its_own_save(string edited)
+    {
+        using var file = new KeePassXcVault();
+        var item = new EntryName("work", "github");
+
+        using (var vault = file.Create())
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "github", Password = "123456", Notes = "own lines" });
+            vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "gitlab", Password = "old" });
+            Assert.True(vault.SetFields(item, [new FieldWrite("Runbook", "custom lines", Type: FieldType.Note)]));
+            Assert.True(vault.SetNoteHidden(item, "Notes", hidden: true));
+            Assert.True(vault.SetNoteHidden(item, "Runbook", hidden: true));
+            vault.Save();
+        }
+
+        KeePassXcCli.Run("edit", file.Path_, "-u", "edited-in-keepassxc", edited);
+
+        Assert.Equal("[\"Notes\",\"Runbook\"]", CustomData(KeePassXcVault.Entry(file.Current(), "github"), "keypaste.hidden-notes"));
+        using var reopened = file.Open();
+        Assert.True(FieldTypes.StartsHidden(reopened.NotesField(item)!, ItemKind.Login));
+        Assert.True(FieldTypes.StartsHidden(reopened.Fields(item)!.Single(field => field.Name == "Runbook"), ItemKind.Login));
+    }
+
     /// <summary>What KeePassXC reads of the vault: each record noted, hidden from browsers and out of reports, the group hidden, and the item's own marks.</summary>
     private static void AssertMarked(XDocument export)
     {

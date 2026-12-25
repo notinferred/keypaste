@@ -84,14 +84,16 @@ public sealed class SaveTimingTests : IDisposable
         restoring.Start();
         Assert.True(inside.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
 
+        using var listening = new ManualResetEventSlim();
         var releasing = new Thread(() =>
         {
-            Thread.Sleep(_hold);
+            HoldOnceItWaits(listening.Set);
             release.Set();
         })
         { IsBackground = true };
 
         releasing.Start();
+        Assert.True(listening.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
         var waited = SaveTimings.Of(() => waiter.SaveWaiting(null, attempts: 1));
 
         Assert.True(restoring.Join(TimeSpan.FromSeconds(30)) && releasing.Join(TimeSpan.FromSeconds(30)));
@@ -107,15 +109,13 @@ public sealed class SaveTimingTests : IDisposable
         using var holder = SavedVault("holder").Vault;
         using var doomed = DoomedVault("doomed");
 
+        // The holder keeps the gate until this save has ended, so a save that waited for it in any way would never end.
         var (_, waited) = WhileInsideAnAttempt(
-            holder, () => Assert.Throws<VaultException>(() => doomed.SaveWaiting(null, attempts: 1)));
+            holder, () => Assert.Throws<VaultNotSavedException>(() => doomed.SaveWaiting(null, attempts: 1)), waits: false);
 
         Assert.True(
             waited.Attempts.All(attempt => attempt.Gate is null),
             $"a save that cannot transact waited at the gate: {SaveTimings.Describe(waited)}");
-        Assert.True(
-            waited.Total < _hold / 2,
-            $"a save that cannot transact still waited out the holder: {SaveTimings.Describe(waited)}");
     }
 
     [Fact]
@@ -217,7 +217,10 @@ public sealed class SaveTimingTests : IDisposable
     }
 
     /// <summary>Runs <paramref name="waiter"/> while <paramref name="holder"/> is blocked inside its only attempt.</summary>
-    private static (SaveTiming Holding, SaveTiming Waited) WhileInsideAnAttempt(Vault holder, Action waiter)
+    /// <param name="holder">The vault whose save holds the gate.</param>
+    /// <param name="waiter">The other save.</param>
+    /// <param name="waits">Whether the other save must wait at the gate, or end while it is held.</param>
+    private static (SaveTiming Holding, SaveTiming Waited) WhileInsideAnAttempt(Vault holder, Action waiter, bool waits = true)
     {
         using var inside = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
@@ -231,7 +234,8 @@ public sealed class SaveTimingTests : IDisposable
             inside,
             release,
             waiter,
-            "the holder never entered its attempt");
+            "the holder never entered its attempt",
+            waits);
     }
 
     /// <summary>
@@ -285,15 +289,14 @@ public sealed class SaveTimingTests : IDisposable
     }
 
     private static (SaveTiming Holding, SaveTiming Waited) Concurrently(
-        Action holder, ManualResetEventSlim holding, ManualResetEventSlim release, Action waiter, string neverHeld)
+        Action holder, ManualResetEventSlim holding, ManualResetEventSlim release, Action waiter, string neverHeld, bool waits = false)
     {
         SaveTiming holderTiming = default;
         SaveTiming waiterTiming = default;
         ExceptionDispatchInfo? failure = null;
 
-        Thread Start(Action save, Action<SaveTiming> record)
-        {
-            var thread = new Thread(() =>
+        Thread Saving(Action save, Action<SaveTiming> record) =>
+            new(() =>
             {
                 try
                 {
@@ -306,21 +309,50 @@ public sealed class SaveTimingTests : IDisposable
                 }
             })
             { IsBackground = true };
-            thread.Start();
-            return thread;
-        }
 
-        var holderThread = Start(holder, timing => holderTiming = timing);
+        var holderThread = Saving(holder, timing => holderTiming = timing);
+        holderThread.Start();
         Assert.True(holding.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), neverHeld);
         failure?.Throw();
 
-        var waiterThread = Start(waiter, timing => waiterTiming = timing);
-        Thread.Sleep(_hold);
+        var waiterThread = Saving(waiter, timing => waiterTiming = timing);
+        var ended = true;
+
+        if (waits)
+        {
+            HoldOnceItWaits(waiterThread.Start);
+        }
+        else
+        {
+            waiterThread.Start();
+            ended = waiterThread.Join(TimeSpan.FromSeconds(30));
+        }
+
         release.Set();
 
         Assert.True(holderThread.Join(TimeSpan.FromSeconds(30)) && waiterThread.Join(TimeSpan.FromSeconds(30)));
         failure?.Throw();
+        Assert.True(ended, $"the other save ended only once the holder let go: {SaveTimings.Describe(waiterTiming)}");
         return (holderTiming, waiterTiming);
+    }
+
+    /// <summary>Calls <paramref name="begin"/>, which lets the save start, and returns <see cref="_hold"/> after that save began to wait at the gate, however long it took to get there.</summary>
+    private static void HoldOnceItWaits(Action begin)
+    {
+        using var waiting = new ManualResetEventSlim();
+        void OnWaiting(long holder) => waiting.Set();
+
+        SaveClock.WaitingForGate += OnWaiting;
+        try
+        {
+            begin();
+            waiting.Wait(TimeSpan.FromSeconds(30));
+            Thread.Sleep(_hold);
+        }
+        finally
+        {
+            SaveClock.WaitingForGate -= OnWaiting;
+        }
     }
 
     /// <summary>A saved vault whose name is held by a transaction; skips where that cannot be arranged.</summary>

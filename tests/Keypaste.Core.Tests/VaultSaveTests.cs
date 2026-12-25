@@ -177,7 +177,7 @@ public sealed class VaultSaveTests : IDisposable
 
         Directory.Delete(home, recursive: true);
 
-        Assert.Throws<VaultException>(vault.Save);
+        Assert.Throws<VaultNotSavedException>(vault.Save);
 
         Assert.Equal(
             Enumerable.Range(1, KeePassInterop.SaveAttempts - 1).Select(attempt => TimeSpan.FromMilliseconds(KeePassInterop.SaveRetryDelayMilliseconds * attempt)),
@@ -191,9 +191,8 @@ public sealed class VaultSaveTests : IDisposable
     }
 
     /// <summary>
-    /// A save that cannot succeed still reports, and reports <em>why</em>. Without the cause the
-    /// user gets "Could not save 'vault.kdbx'." and no way to tell a full disk from a file open in
-    /// KeePassXC — and on CI it cost two round trips to learn what was actually failing.
+    /// A save that cannot succeed still reports, and reports <em>why</em> in words that name no path, keeping the system's own failure for a
+    /// report: without the cause nobody can tell a full disk from a file open in KeePassXC.
     /// </summary>
     [Fact]
     public void ASaveThatCannotSucceed_ReportsTheReasonItFailed()
@@ -203,14 +202,10 @@ public sealed class VaultSaveTests : IDisposable
 
         Directory.Delete(home, recursive: true);
 
-        var error = Assert.Throws<VaultException>(vault.Save);
+        var error = Assert.Throws<VaultNotSavedException>(vault.Save);
 
-        Assert.Contains("vault.kdbx", error.Message, StringComparison.Ordinal);
+        Assert.Equal("Couldn't save: the vault's folder is no longer there.", error.Message);
         Assert.NotNull(error.InnerException);
-
-        // Says more than the path: it carries whatever the operating system said.
-        Assert.Contains(":", error.Message[error.Message.IndexOf("vault.kdbx", StringComparison.Ordinal)..],
-            StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -227,7 +222,7 @@ public sealed class VaultSaveTests : IDisposable
         Directory.Delete(home, recursive: true);
 
         var started = Environment.TickCount64;
-        var timing = SaveTimings.Of(() => Assert.Throws<VaultException>(vault.Save));
+        var timing = SaveTimings.Of(() => Assert.Throws<VaultNotSavedException>(vault.Save));
         var elapsed = Environment.TickCount64 - started;
 
         Assert.True(
@@ -268,7 +263,7 @@ public sealed class VaultSaveTests : IDisposable
 
         var lastResumed = Stopwatch.GetTimestamp();
 
-        var timing = SaveTimings.Of(() => Assert.Throws<VaultException>(() => vault.SaveWaiting(attempt =>
+        var timing = SaveTimings.Of(() => Assert.Throws<VaultNotSavedException>(() => vault.SaveWaiting(attempt =>
         {
             attempts = attempt;
             work.Add((long)Stopwatch.GetElapsedTime(lastResumed).TotalMilliseconds);
@@ -547,7 +542,7 @@ public sealed class VaultSaveTests : IDisposable
         Assert.All(readers, reader => Assert.True(reader.Join(TimeSpan.FromSeconds(40)), "a reader was left waiting for a write"));
         Assert.Equal(before.Length, new FileInfo(path).Length);
         Assert.Equal(before, File.ReadAllBytes(path));
-        Assert.IsType<VaultException>(failure);
+        Assert.IsType<VaultNotSavedException>(failure);
         Assert.False(File.Exists(temporary));
     }
 
@@ -630,10 +625,10 @@ public sealed class VaultSaveTests : IDisposable
             throw new IOException("No space left on device", OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28);
         };
 
-        var error = Assert.Throws<VaultException>(vault.Save);
+        var error = Assert.Throws<VaultNotSavedException>(vault.Save);
 
         Assert.Equal(1, attempts);
-        Assert.Equal($"Could not save '{path}': No space left on device", error.Message);
+        Assert.Equal("Couldn't save: the disk is full.", error.Message);
         Assert.False(File.Exists(written));
         Assert.Empty(Directory.GetFiles(home, "*.tmp"));
         Assert.Equal(before, File.ReadAllBytes(path));

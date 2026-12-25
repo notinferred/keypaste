@@ -10,9 +10,13 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.Tests.ViewModels;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Items;
+using Keypaste.Desktop.Views.Projects;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;
@@ -456,7 +460,7 @@ public sealed class SecretFieldAutomationTests
         {
             Model.Selected = Model.Rows.Single(row => row.Title == "github");
             Drain();
-            Model.Detail!.EditPartCommand.Press(ItemParts.Field("API_TOKEN"));
+            Model.Detail!.EditCommand.Press();
             Drain();
         }
 
@@ -480,7 +484,7 @@ public sealed class SecretFieldAutomationTests
         {
             Model.Selected = Model.Rows.Single(row => row.Title == "github");
             Drain();
-            Model.Detail!.EditPartCommand.Press(ItemParts.Password);
+            Model.Detail!.EditCommand.Press();
             Drain();
         }
 
@@ -505,13 +509,14 @@ public sealed class SecretFieldAutomationTests
 
         internal EnvProjectViewModel Project => Model.OpenProject!;
 
-        internal MaskedInput NewVariableValue => Field("NewVariableValue");
+        internal SecretEditor NewVariableValue => Window.GetVisualDescendants().OfType<SecretEditor>().Single(input => input.Name == "NewVariableValue");
 
         internal MaskedInput ReplacementEnvValue => Field("ReplacementEnvValue");
 
         internal void BeginAdd()
         {
             Project.Paste.Forget();
+            Project.Paste.FocusCommand.Execute(null);
             Drain();
         }
 

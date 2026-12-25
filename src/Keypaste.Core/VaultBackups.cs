@@ -355,7 +355,7 @@ public static class VaultBackups
             VaultFiles.Discard(reserved);
 
             throw new VaultBackupException(
-                $"Could not back '{vaultPath}' up to '{directory}': {ex.Message}", ex);
+                NotKept(ex), ex);
         }
     }
 
@@ -478,6 +478,7 @@ public static class VaultBackups
     {
         var vaultPath = validated.VaultPath;
         var target = WriteTarget(vaultPath);
+        RefuseReadOnly(vaultPath);
 
         SweepStaged(target);
 
@@ -513,6 +514,17 @@ public static class VaultBackups
             throw;
         }
     }
+
+    /// <exception cref="VaultRestoreException">Something marks the vault's file read-only, so no backup takes its place.</exception>
+    private static void RefuseReadOnly(string vaultPath)
+    {
+        if (VaultWriteBlocks.Of(vaultPath) is { } block)
+        {
+            throw NotRestored(VaultWriteBlocks.Why(block));
+        }
+    }
+
+    private static VaultRestoreException NotRestored(string why, Exception? cause = null) => new($"Couldn't restore: {why}.", cause!);
 
     /// <summary>The file the restore replaces, which is a link's target rather than the link.</summary>
     private static string WriteTarget(string vaultPath)
@@ -572,7 +584,7 @@ public static class VaultBackups
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            throw new VaultRestoreException($"Could not stage the backup beside '{vaultPath}': {ex.Message}", ex);
+            throw NotRestored(VaultNotSavedException.WhyOf(ex), ex);
         }
     }
 
@@ -629,8 +641,7 @@ public static class VaultBackups
         if (!Retrying(outcome => outcome is { Exception: null, Result: false } && (refusal is null || MayClear(refusal)), waitBetweenAttempts)
             .Execute(() => TryMove(staged, vaultPath, observed, out refusal, out flushed)))
         {
-            throw new VaultRestoreException(
-                $"Could not replace '{vaultPath}': {refusal?.Message ?? "it could not be read"}", refusal!);
+            throw NotRestored(refusal is null ? "the vault file could not be read" : VaultNotSavedException.WhyOf(refusal), refusal);
         }
 
         return flushed;
@@ -655,6 +666,8 @@ public static class VaultBackups
             throw new VaultChangedOnDiskException(
                 "The vault file changed while the backup was being restored, so it was not replaced.");
         }
+
+        RefuseReadOnly(vaultPath);
 
         try
         {
@@ -791,9 +804,12 @@ public static class VaultBackups
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             throw new VaultBackupException(
-                $"Could not create the backup directory '{directory}': {ex.Message}", ex);
+                NotKept(ex), ex);
         }
     }
+
+    private static string NotKept(Exception ex) =>
+        $"Couldn't keep a copy of the vault first, so nothing was changed: {VaultNotSavedException.WhyOf(ex)}.";
 
     /// <summary>Drops every backup <see cref="Keeps"/> does not keep.</summary>
     /// <remarks>

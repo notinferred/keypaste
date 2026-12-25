@@ -1,0 +1,1573 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+  xmlns="https://github.com/avaloniaui"
+             xmlns:itemsvm="using:Keypaste.Desktop.ViewModels.Items"
+             xmlns:shellvm="using:Keypaste.Desktop.ViewModels.Shell"
+             xmlns:items="using:Keypaste.Desktop.Views.Items"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:app="using:Keypaste.Desktop"
+             xmlns:platform="using:Keypaste.Desktop.Platform"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:presentation="using:Keypaste.Desktop.Presentation"
+             xmlns:genvm="using:Keypaste.Desktop.ViewModels.Generator"
+             x:Class="Keypaste.Desktop.Views.Items.EntriesView"
+             x:DataType="itemsvm:EntriesViewModel">
+
+  <UserControl.Styles>
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/ItemSheet.axaml" />
+  </UserControl.Styles>
+
+  <UserControl.Resources>
+
+    <!-- A template's own field while the item is in Edit, labelled by its name as New item draws it: its value in the input cell where the item shows it,
+         a one-line value its type shows in the clear in a bare text box, any other, a Note's lines included, drawn by the secret editor and kept unless
+         typed over, with its eye and its menu in the row's slot. -->
+    <DataTemplate x:Key="TemplateFieldRow" x:DataType="itemsvm:EditedFieldRow">
+      <ctl:FieldRow x:Name="TemplateField" Classes="item-field editing" Classes.top-label="{Binding HasLines}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
+        <StackPanel>
+          <ctl:FieldCell Classes="in-place" IsEnabled="{Binding IsWritable}">
+            <Panel ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
+              <TextBox x:Name="TemplateFieldText"
+                       Classes="bare lines"
+                       IsVisible="{Binding TakesText}"
+                       Text="{Binding Text}"
+                       PlaceholderText="{Binding ValuePlaceholder}"
+                       AutomationProperties.Name="{Binding DisplayName}" />
+              <ctl:SecretEditor x:Name="TemplateFieldValue"
+                                Classes="in-place lines"
+                                CopyValueCommand="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CopyEditedPasswordCommand, FallbackValue={x:Null}}"
+                                Classes.notes-editor="{Binding TakesLines}"
+                                AcceptsReturn="{Binding TakesLines}"
+                                DrawsLines="True"
+                                ShowsWhileInFront="True"
+                                Masked="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.IsEditMasked, FallbackValue=True}"
+                                IsVisible="{Binding TakesSecret}"
+                                Sink="{Binding Value}"
+                                MaskedLength="{Binding Value.MaskedLength}"
+                                AutomationProperties.Name="{Binding DisplayName}" />
+            </Panel>
+            <ctl:FieldCell.Actions>
+              <Grid Classes="cell-actions">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{DynamicResource KpCellActionColumn}" />
+                  <ColumnDefinition Width="{DynamicResource KpCellActionColumn}" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="TemplateFieldMenu"
+                        Grid.Column="1"
+                        Classes="icon ghost sm"
+                        ToolTip.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreForValue}}"
+                        AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreForValue}}">
+                  <ctl:KpIcon Classes="small" Icon="ellipsis" />
+                  <Button.Flyout>
+                    <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
+                      <MenuItem x:Name="TemplateFieldGenerate" Header="{x:Static res:Strings.GenerateAValue}" IsVisible="{Binding CanGenerate}" Command="{Binding GenerateCommand}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="wand-2" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem x:Name="TemplateFieldRemove" Classes="danger" Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}"
+                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
+                      </MenuItem>
+                    </ctl:ButtonMenu>
+                  </Button.Flyout>
+                </Button>
+              </Grid>
+            </ctl:FieldCell.Actions>
+          </ctl:FieldCell>
+          <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Value.Note.Length}" Text="{Binding Value.Note}" />
+        </StackPanel>
+      </ctl:FieldRow>
+    </DataTemplate>
+
+    <!-- A person's own field while the item is in Edit: its name typed in the label's place, its value in the cell its type takes where the item shows it,
+         and its eye and menu in the slot, the menu holding Generate, its type, Move up and down, and Remove. A hidden value not read here is kept unless typed over. -->
+    <DataTemplate x:Key="NamedFieldRow" DataType="itemsvm:EditedFieldRow">
+      <StackPanel>
+      <items:PastedLinesView DataContext="{Binding Paste}" IsVisible="{Binding IsOffered}" />
+      <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" Classes.top-label="{Binding HasLines}" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
+        <ctl:FieldRow.LabelContent>
+          <TextBox x:Name="EditedFieldName"
+                   Classes="bare field-name"
+                   Classes.mono="{Binding IsMachineName}"
+                   IsEnabled="{Binding IsWritable}"
+                   Text="{Binding Name}"
+                   ctl:EditorSwap.Paste="{Binding NamePaste.PasteCommand}"
+                   PlaceholderText="{x:Static res:Strings.Name}"
+                   ctl:FocusOn.Request="{Binding Paste.NameRequest}"
+                   AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
+        </ctl:FieldRow.LabelContent>
+        <StackPanel>
+          <!-- The type chip ends the row; the menu's place before it stays empty until the row is pointed at or typed in. -->
+          <ctl:ValueAndType>
+          <ctl:FieldCell Classes="in-place" IsEnabled="{Binding IsWritable}">
+            <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}" ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
+              <TextBox x:Name="EditedFieldText"
+                       Classes="bare lines"
+                       Classes.mono="{Binding IsMachineName}"
+                       IsVisible="{Binding ShowsTextBox}"
+                       Text="{Binding Text}"
+                       PlaceholderText="{Binding ValuePlaceholder}"
+                       AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+              <ctl:SecretEditor x:Name="EditedFieldValue"
+                                Classes="in-place lines"
+                                CopyValueCommand="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CopyEditedPasswordCommand, FallbackValue={x:Null}}"
+                                Classes.notes-editor="{Binding TakesLines}"
+                                AcceptsReturn="{Binding TakesLines}"
+                                DrawsLines="True"
+                                ShowsWhileInFront="True"
+                                Masked="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.IsEditMasked, FallbackValue=True}"
+                                IsVisible="{Binding TakesSecret}"
+                                PlaceholderText="{Binding ValuePlaceholder}"
+                                Sink="{Binding Value}"
+                                MaskedLength="{Binding Value.MaskedLength}"
+                                AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+              <CalendarDatePicker x:Name="EditedFieldDate"
+                                  Classes="in-cell"
+                                  HorizontalAlignment="Stretch"
+                                  IsVisible="{Binding TakesDate}"
+                                  SelectedDate="{Binding Date}"
+                                  AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+              <!-- A linked value shows where it leads, "Item › Field", with Unlink; typing @ in a value opens the picker below (DX-023, DX-038). -->
+              <StackPanel x:Name="EditedFieldLinked" Classes="linked-value" IsVisible="{Binding IsLinked}" VerticalAlignment="Center">
+                <ctl:KpIcon Classes="muted small" Icon="link" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Linked}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Button x:Name="EditedFieldUnlink" Classes="link" Content="{x:Static res:Strings.Unlink}" Command="{Binding UnlinkCommand}" VerticalAlignment="Center" />
+              </StackPanel>
+              <Popup x:Name="EditedFieldPicker"
+                     PlacementTarget="{Binding #EditedFieldText}"
+                     Placement="BottomEdgeAlignedLeft"
+                     IsOpen="{Binding IsPicking, Mode=OneWay}"
+                     ShouldUseOverlayLayer="True">
+                <Border Classes="popover field-picker"
+                        AutomationProperties.Name="{x:Static res:Strings.LinkToAField}">
+                  <items:FieldPicks />
+                </Border>
+              </Popup>
+              <CheckBox x:Name="EditedFieldCheck"
+                        IsVisible="{Binding TakesCheckbox}"
+                        IsChecked="{Binding IsChecked}"
+                        AutomationProperties.Name="{Binding DisplayName}" />
+            </Panel>
+            <ctl:FieldCell.Actions>
+              <Grid Classes="cell-actions">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="{DynamicResource KpCellActionColumn}" />
+                  <ColumnDefinition Width="{DynamicResource KpCellActionColumn}" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="EditedFieldMenu"
+                        Grid.Column="1"
+                        Classes="icon ghost sm"
+                        ToolTip.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreForValue}}"
+                        AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreForValue}}">
+                  <ctl:KpIcon Classes="small" Icon="ellipsis" />
+                  <Button.Flyout>
+                    <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
+                      <MenuItem x:Name="EditedFieldGenerate" Header="{x:Static res:Strings.GenerateAValue}" IsVisible="{Binding CanGenerate}" Command="{Binding GenerateCommand}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="wand-2" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem x:Name="EditedFieldChangeType" Header="{x:Static res:Strings.ChangeTypeEllipsis}" IsVisible="{Binding !OffersType}" Command="{Binding ChangeTypeCommand}"
+                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.ChangeTypeOfValue}}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="pencil" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem x:Name="EditedFieldUp" Header="{x:Static res:Strings.MoveUp}" Command="{Binding MoveUpCommand}"
+                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoveValueUp}}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="arrow-up" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem x:Name="EditedFieldDown" Header="{x:Static res:Strings.MoveDown}" Command="{Binding MoveDownCommand}"
+                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoveValueDown}}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="arrow-down" /></MenuItem.Icon>
+                      </MenuItem>
+                      <Separator />
+                      <MenuItem x:Name="EditedFieldRemove" Classes="danger" Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}"
+                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.RemoveValue}}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
+                      </MenuItem>
+                    </ctl:ButtonMenu>
+                  </Button.Flyout>
+                </Button>
+              </Grid>
+            </ctl:FieldCell.Actions>
+          </ctl:FieldCell>
+          <items:FieldTypeChip />
+          </ctl:ValueAndType>
+          <!-- A protected field given a plain type says so before Save, as Save's own lines do. -->
+          <TextBlock x:Name="LosesProtection"
+                     Classes="caption field-note"
+                     TextWrapping="Wrap"
+                     IsVisible="{Binding LosesProtection}"
+                     ctl:Announcer.Says="{Binding ProtectionNote}"
+                     Text="{x:Static res:Strings.FieldNoLongerProtected}" />
+          <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding NamePaste.Note.Length}" ctl:Announcer.Says="{Binding NamePaste.Note}" Text="{Binding NamePaste.Note}" />
+          <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Value.Note.Length}" Text="{Binding Value.Note}" />
+        </StackPanel>
+      </ctl:FieldRow>
+      <ContentControl Classes="item-field-problem" IsVisible="{Binding HasNameProblem}"
+                      ctl:Announcer.Says="{Binding ShownNameProblem}" Content="{Binding ShownNameProblem}" />
+      <!-- Said only while the person is in the row, under it. -->
+      <ContentControl x:Name="EditedFieldStartsHidden" Classes="item-field-problem help" IsHitTestVisible="False" IsVisible="{Binding SaysStartsHidden}"
+                      ctl:Announcer.Says="{Binding StartsHiddenNote}" Content="{Binding StartsHiddenNote}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <!-- A one-time code's value, the item's own or a field's, as any field's (DESIGN, Field types): the code in the value column at the values'
+         size, Copy, then its time left as a ring at the row's end; its setup key never shows here. A click on its row copies it too. -->
+    <DataTemplate x:Key="OneTimeCodeValue" x:DataType="itemsvm:EntryTotpRow">
+      <Grid Classes="code-value" ColumnDefinitions="*,Auto">
+        <ctl:CopyableValue x:Name="CopyCode" Words="True" Command="{Binding CopyCommand}" Subject="{Binding Label}" CopyTip="{Binding CopyTip}">
+          <TextBlock x:Name="CodeText" Classes="value mono" Text="{Binding Code}" VerticalAlignment="Center" />
+        </ctl:CopyableValue>
+        <ctl:CodeRing x:Name="CodeTimeLeft" Grid.Column="1" Left="{Binding Left}" ToolTip.Tip="{Binding Countdown}" AutomationProperties.Name="{Binding Countdown}" />
+      </Grid>
+    </DataTemplate>
+
+    <!-- Built-in, template and named fields share the same row. Only the value template selected for the type is built. -->
+    <items:ItemFieldTemplate x:Key="ItemFieldRow">
+      <items:ItemFieldTemplate.Row>
+        <DataTemplate x:DataType="itemsvm:ItemField">
+          <ctl:FieldRow Classes="item-field" IsVisible="{Binding IsShown}" Classes.editing="{Binding IsEditing}" Classes.top-label="{Binding HasLinesUnder}"
+                        Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}" Classes.mono-dots="{Binding Owner.DotsInMonospace}"
+                        Label="{Binding DisplayName}" HasAgentMark="{Binding HasAgentMark}" AgentMarkWords="{Binding AgentMarkWords}"
+                        ctl:RowClick.Command="{Binding RowCommand}" ctl:RowKeys.Edit="{Binding Owner.EditCommand}">
+            <StackPanel Classes="field-lines">
+              <StackPanel x:Name="AgentsGetLine" Classes="mark-words agents-get" IsVisible="{Binding HasAgentsGet}">
+                <ctl:KpIcon Classes="muted small" Icon="info" VerticalAlignment="Center" />
+                <TextBlock Classes="caption" Text="{Binding AgentsGet}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              </StackPanel>
+            </StackPanel>
+          </ctl:FieldRow>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Row>
+      <items:ItemFieldTemplate.Copy>
+        <DataTemplate x:DataType="itemsvm:ItemField">
+          <ctl:CopyableValue Words="True" IsVisible="{Binding ShowsValue}" Masked="{Binding RevealSource, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             Command="{Binding CopyValueCommand}" CommandClick="{Binding ClickCommand}"
+                             ClickIcon="{Binding ClickIcon}" ClickVerb="{Binding ClickVerb}"
+                             Subject="{Binding DisplayName}" CopyTip="{Binding CopyTip}" />
+        </DataTemplate>
+      </items:ItemFieldTemplate.Copy>
+      <items:ItemFieldTemplate.Plain>
+        <DataTemplate x:DataType="itemsvm:ItemField">
+          <ctl:FoldedLines IsOpen="{Binding Owner.ShowsAllLines}">
+            <ctl:SelectableValueText Classes="value lines" Text="{Binding DisplayValue}" />
+          </ctl:FoldedLines>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Plain>
+      <items:ItemFieldTemplate.Masked>
+        <DataTemplate x:DataType="itemsvm:ItemField">
+          <ctl:FoldedLines IsOpen="{Binding Owner.ShowsAllLines}">
+            <ctl:RevealedValue Classes="lines" Source="{Binding RevealSource}" MaskedLength="{Binding RevealSource.MaskedLength, FallbackValue=0}" AutomationProperties.Name="{Binding ValueName}" />
+          </ctl:FoldedLines>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Masked>
+      <items:ItemFieldTemplate.Note>
+        <DataTemplate x:DataType="itemsvm:ItemField">
+          <!-- One cell for every note: its lines as text to read and select, or, once hidden, drawn by the control every hidden value is. -->
+          <ctl:FoldedLines IsOpen="{Binding Owner.ShowsAllLines}">
+          <Panel>
+            <ctl:SelectableValueText Classes="value lines" Text="{Binding DisplayValue}" IsVisible="{Binding !IsMasked}" VerticalAlignment="Center" />
+            <ctl:RevealedValue Classes="lines note" Source="{Binding RevealSource}" MaskedLength="{Binding RevealSource.MaskedLength, FallbackValue=0}" IsVisible="{Binding IsMasked}"
+                               AutomationProperties.Name="{Binding ValueName}" />
+          </Panel>
+          </ctl:FoldedLines>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Note>
+      <items:ItemFieldTemplate.Code>
+        <DataTemplate x:DataType="itemsvm:ItemField">
+          <Panel>
+            <ContentControl Content="{Binding Code}" ContentTemplate="{StaticResource OneTimeCodeValue}" IsVisible="{Binding HasCode}" />
+            <ctl:FieldCell IsVisible="{Binding HasCodeProblem}">
+              <TextBlock Classes="value" TextWrapping="Wrap"
+                         ctl:Announcer.Says="{Binding CodeProblem}" Text="{Binding CodeProblem}" />
+            </ctl:FieldCell>
+          </Panel>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Code>
+      <items:ItemFieldTemplate.Checkbox>
+        <DataTemplate x:DataType="itemsvm:EntryFieldRow">
+          <!-- A checkbox toggles on a click and has no editing state. -->
+          <ctl:FieldCell Classes="words">
+            <CheckBox x:Name="FieldCheck" IsChecked="{Binding IsChecked, Mode=OneWay}" Command="{Binding ToggleCommand}" IsEnabled="{Binding IsWritable}"
+                      Content="{Binding CheckedText}" AutomationProperties.Name="{Binding DisplayName}" />
+          </ctl:FieldCell>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Checkbox>
+      <items:ItemFieldTemplate.PrivateKey>
+        <DataTemplate x:DataType="itemsvm:EntryFieldRow">
+          <!-- A private key: its kind and fingerprint, never the key; Copy public key sits in the item's header. -->
+          <ctl:FieldCell Classes="words">
+            <StackPanel Classes="value-line" VerticalAlignment="Center">
+              <ctl:TagChip IsVisible="{Binding Key, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <StackPanel Classes="mark-words">
+                  <ctl:KpIcon Classes="small" Icon="lock" VerticalAlignment="Center" />
+                  <TextBlock Classes="mono" Text="{Binding Key.KeyType, FallbackValue=''}" />
+                </StackPanel>
+              </ctl:TagChip>
+              <TextBlock x:Name="KeyFingerprint" Classes="mono value" Text="{Binding KeyText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </ctl:FieldCell>
+        </DataTemplate>
+      </items:ItemFieldTemplate.PrivateKey>
+      <items:ItemFieldTemplate.Certificate>
+        <DataTemplate x:DataType="itemsvm:EntryFieldRow">
+          <!-- A certificate: the name it is for and until when, its facts in the table under it. -->
+          <ctl:FieldCell Classes="words">
+            <Grid ColumnDefinitions="Auto,*" Classes="value-line" VerticalAlignment="Center">
+              <ctl:TagChip IsVisible="{Binding HasCertificateFacts}">
+                <StackPanel Classes="mark-words">
+                  <ctl:KpIcon Classes="small" Icon="shield-check" VerticalAlignment="Center" />
+                  <TextBlock Text="{x:Static res:Strings.X509}" />
+                </StackPanel>
+              </ctl:TagChip>
+              <TextBlock Grid.Column="1" Classes="value" TextTrimming="CharacterEllipsis" Text="{Binding CertificateName}" VerticalAlignment="Center" />
+            </Grid>
+            <ctl:FieldCell.Actions>
+              <Button x:Name="SaveCertificateCopy" Classes="hover-button" ToolTip.Tip="{x:Static res:Strings.SaveACopy}" Command="{Binding SaveCopyCommand}" IsVisible="{Binding HasCertificateFacts}"
+                      AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.SaveACopyOfValue}}">
+                <StackPanel Classes="action-words">
+                  <ctl:KpIcon Classes="small" Icon="download" VerticalAlignment="Center" />
+                  <TextBlock Classes="gives-way" Text="{x:Static res:Strings.SaveACopy}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </ctl:FieldCell.Actions>
+          </ctl:FieldCell>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Certificate>
+      <items:ItemFieldTemplate.Passkey>
+        <DataTemplate x:DataType="itemsvm:EntryFieldRow">
+          <!-- A passkey: its site and account; no Copy or Reveal, since it is never released. -->
+          <ctl:FieldCell Classes="words">
+            <StackPanel Classes="value-line" VerticalAlignment="Center">
+              <ctl:TagChip >
+                <StackPanel Classes="mark-words">
+                  <ctl:KpIcon Classes="small" Icon="user" VerticalAlignment="Center" />
+                  <TextBlock Text="{x:Static res:Strings.FieldTypePasskey}" />
+                </StackPanel>
+              </ctl:TagChip>
+              <TextBlock Classes="value" Text="{Binding PasskeyAccount}" VerticalAlignment="Center" />
+              <TextBlock Classes="muted" Text="{Binding PasskeySite}" VerticalAlignment="Center" />
+            </StackPanel>
+          </ctl:FieldCell>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Passkey>
+      <items:ItemFieldTemplate.Reference>
+        <DataTemplate x:DataType="itemsvm:EntryFieldRow">
+          <!-- A reference: its source as Item › Field, in the warning tone once the source is gone; Go to field opens the source. -->
+          <ctl:FieldCell Classes="words">
+            <Grid ColumnDefinitions="Auto,*" Classes="value-line" VerticalAlignment="Center">
+              <ctl:KpIcon Classes="muted small" Icon="link" VerticalAlignment="Center" />
+              <TextBlock x:Name="ReferenceSource" Grid.Column="1" Classes="value" Classes.warn="{Binding ReferenceMissing}" Text="{Binding ReferenceText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </Grid>
+            <ctl:FieldCell.Actions>
+              <Button x:Name="GoToSource" Classes="hover-button" ToolTip.Tip="{x:Static res:Strings.GoToField}" Command="{Binding GoToSourceCommand}"
+                      AutomationProperties.Name="{x:Static res:Strings.GoToField}">
+                <StackPanel Classes="action-words">
+                  <ctl:KpIcon Classes="small" Icon="chevron-right" VerticalAlignment="Center" />
+                  <TextBlock Classes="gives-way" Text="{x:Static res:Strings.GoToField}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </ctl:FieldCell.Actions>
+          </ctl:FieldCell>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Reference>
+      <items:ItemFieldTemplate.Held>
+        <DataTemplate x:DataType="itemsvm:EntryFieldRow">
+          <!-- A type loosened outside this app waits here, the stricter type still deciding for agents, until the person confirms it. -->
+          <Grid x:Name="HeldType" Classes="held-type" ColumnDefinitions="Auto,*,Auto">
+            <ctl:KpIcon Classes="warn small" Icon="alert-triangle" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Classes="caption warn" Text="{Binding HeldText}" TextWrapping="Wrap" VerticalAlignment="Center" ctl:Announcer.Says="{Binding HeldText}" />
+            <Button x:Name="ConfirmHeldType" Grid.Column="2" Classes="sm" Content="{Binding ConfirmTypeText}" Command="{Binding ConfirmTypeCommand}" />
+          </Grid>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Held>
+      <items:ItemFieldTemplate.Placeholder>
+        <DataTemplate x:DataType="itemsvm:BuiltInField">
+          <ctl:FieldCell IsVisible="{Binding ShowsPlaceholder}">
+            <TextBlock Classes="value placeholder" VerticalAlignment="Center" Text="{Binding Placeholder}" />
+          </ctl:FieldCell>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Placeholder>
+      <items:ItemFieldTemplate.UsernameEditor>
+        <DataTemplate x:DataType="itemsvm:BuiltInField">
+          <StackPanel IsVisible="{Binding Owner.IsEditing}">
+          <ctl:FieldCell x:Name="UsernameEditor" Classes="in-place" ctl:FormKeys.Confirm="{Binding Owner.SaveCommand}" ctl:FormKeys.Cancel="{Binding Owner.CancelCommand}">
+            <ctl:UsernameBox x:Name="DraftUsername"
+                             Classes="bare lines no-actions"
+                             ListsAsTyped="True"
+                             ctl:EditorSwap.Paste="{Binding Owner.UsernamePaste.PasteCommand}"
+                             Text="{Binding Owner.DraftUsername, Mode=TwoWay}"
+                             ItemsSource="{Binding Owner.UsedUsernames}"
+                             Suggest="{Binding Owner.SuggestUsernames}"
+                             Suggestions="{Binding Owner.SuggestedUsernames}"
+                             ctl:Announcer.Says="{Binding Owner.SuggestedUsernamesSpoken}"
+                             AutomationProperties.Name="{x:Static res:Strings.Username}" />
+          </ctl:FieldCell>
+            <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Owner.UsernamePaste.Note.Length}" ctl:Announcer.Says="{Binding Owner.UsernamePaste.Note}" Text="{Binding Owner.UsernamePaste.Note}" />
+          </StackPanel>
+        </DataTemplate>
+      </items:ItemFieldTemplate.UsernameEditor>
+      <items:ItemFieldTemplate.PasswordEditor>
+        <DataTemplate x:DataType="itemsvm:BuiltInField">
+          <StackPanel IsVisible="{Binding Owner.IsEditing}">
+            <ctl:FieldCell x:Name="PasswordEditor" Classes="in-place" ctl:FormKeys.Confirm="{Binding Owner.SaveCommand}" ctl:FormKeys.Cancel="{Binding Owner.CancelCommand}">
+              <ctl:SecretEditor x:Name="ReplacementPassword"
+                                Classes="in-place lines"
+                                CopyValueCommand="{Binding Owner.CopyEditedPasswordCommand}"
+                                DrawsLines="True"
+                                ShowsWhileInFront="True"
+                                Masked="{Binding Owner.IsEditMasked}"
+                                Sink="{Binding Owner.NewPassword}"
+                                MaskedLength="{Binding Owner.NewPassword.MaskedLength}"
+                                AutomationProperties.Name="{x:Static res:Strings.Password}" />
+              <ctl:FieldCell.Actions>
+                <Button x:Name="ReplacementPasswordGenerate"
+                        Classes="icon ghost sm"
+                        Command="{Binding Owner.OpenGeneratorCommand}"
+                        ToolTip.Tip="{x:Static res:Strings.GenerateAPassword}"
+                        AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
+                  <ctl:KpIcon Classes="small" Icon="wand-2" />
+                </Button>
+              </ctl:FieldCell.Actions>
+            </ctl:FieldCell>
+            <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Owner.NewPassword.Note.Length}" Text="{Binding Owner.NewPassword.Note}" />
+          </StackPanel>
+        </DataTemplate>
+      </items:ItemFieldTemplate.PasswordEditor>
+      <items:ItemFieldTemplate.UrlEditor>
+        <DataTemplate x:DataType="itemsvm:BuiltInField">
+          <StackPanel Classes="url-lines">
+            <StackPanel.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                <Binding Path="Owner.IsEditing" />
+                <Binding Path="Owner.ShowsUrlNote" />
+              </MultiBinding>
+            </StackPanel.IsVisible>
+            <ctl:FieldCell x:Name="UrlEditor" Classes="in-place" IsVisible="{Binding Owner.IsEditing}" ctl:FormKeys.Confirm="{Binding Owner.SaveCommand}" ctl:FormKeys.Cancel="{Binding Owner.CancelCommand}">
+              <TextBox x:Name="DraftUrl" Classes="bare lines no-actions" Text="{Binding Owner.DraftUrl}" ctl:EditorSwap.Paste="{Binding Owner.UrlPaste.PasteCommand}" PlaceholderText="https://" AutomationProperties.Name="{x:Static res:Strings.URL}" />
+            </ctl:FieldCell>
+            <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Owner.UrlPaste.Note.Length}" ctl:Announcer.Says="{Binding Owner.UrlPaste.Note}" Text="{Binding Owner.UrlPaste.Note}" />
+            <TextBlock x:Name="UrlNote"
+                       Classes="caption url-note"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding Owner.ShowsUrlNote}"
+                       Text="{x:Static res:Strings.KeypasteOpensOnlyWebAddressesStartingHttpX58cb44}" />
+          </StackPanel>
+        </DataTemplate>
+      </items:ItemFieldTemplate.UrlEditor>
+      <items:ItemFieldTemplate.NotesEditor>
+        <DataTemplate x:DataType="itemsvm:BuiltInField">
+          <ctl:FieldCell x:Name="NotesEditor" Classes="in-place" IsVisible="{Binding Owner.IsEditing}" ctl:FormKeys.Confirm="{Binding Owner.SaveCommand}" ctl:FormKeys.Cancel="{Binding Owner.CancelCommand}">
+            <!-- Drawn, never held by a text control, as every secret in Edit is: Return adds a line, and it masks with them. -->
+            <ctl:SecretEditor x:Name="DraftNotes"
+                              Classes="in-place notes-editor no-actions"
+                              AcceptsReturn="True"
+                              ShowsWhileInFront="True"
+                              Masked="{Binding Owner.IsEditMasked}"
+                              Sink="{Binding Owner.NewNotes}"
+                              MaskedLength="{Binding Owner.NewNotes.MaskedLength}"
+                              AutomationProperties.Name="{x:Static res:Strings.Notes}" />
+          </ctl:FieldCell>
+        </DataTemplate>
+      </items:ItemFieldTemplate.NotesEditor>
+      <items:ItemFieldTemplate.Custom>
+        <DataTemplate x:DataType="itemsvm:EntryFieldRow">
+          <Grid RowDefinitions="Auto,Auto">
+            <!-- While edited, the row is its editor, in the same place: a template's field labelled by its name, a person's own with its name and type chip. -->
+            <ContentControl Content="{Binding Editor}" IsVisible="{Binding Editor.IsNamed, FallbackValue=False}" ContentTemplate="{StaticResource NamedFieldRow}" />
+            <ContentControl Content="{Binding Editor}" IsVisible="{Binding Editor.IsTemplate, FallbackValue=False}" ContentTemplate="{StaticResource TemplateFieldRow}" />
+          </Grid>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Custom>
+      <items:ItemFieldTemplate.CertificateFacts>
+        <DataTemplate x:DataType="itemsvm:EntryFieldRow">
+          <!-- The facts span the row, outside the certificate value's column. -->
+          <ctl:BoxedTable Grid.Row="1" Classes="cert-facts" IsVisible="{Binding IsShown}">
+            <ctl:GroupedRows>
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Subject}">
+                <TextBlock Classes="cell mono" Text="{Binding CertificateSubject}" />
+              </ctl:FieldRow>
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Issuer}">
+                <TextBlock Classes="cell" Text="{Binding CertificateIssuer}" />
+              </ctl:FieldRow>
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Expires}">
+                <Grid Classes="expiry-line" ColumnDefinitions="Auto,*,Auto">
+                  <ctl:KpIcon Classes="warn small" Icon="alert-triangle" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
+                  <TextBlock x:Name="CertificateExpiry" Grid.Column="1" Classes="cell" Classes.warn="{Binding ExpiresSoon}" Text="{Binding CertificateExpires}" />
+                  <TextBlock Grid.Column="2" Classes="caption" Text="{Binding WarnWindow}" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
+                </Grid>
+              </ctl:FieldRow>
+              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Names}">
+                <TextBlock Classes="cell mono" Text="{Binding CertificateNames}" />
+              </ctl:FieldRow>
+            </ctl:GroupedRows>
+          </ctl:BoxedTable>
+        </DataTemplate>
+      </items:ItemFieldTemplate.CertificateFacts>
+    </items:ItemFieldTemplate>
+  </UserControl.Resources>
+
+
+  <!-- The list on the left and the chosen item on the right. -->
+  <DockPanel>
+
+    <!-- Under 860 pixels wide, an open item replaces the list. The back arrow returns to the list. -->
+    <ctl:ListDetail x:Name="Split" ListWidth="{x:Static shell:WindowChrome.ListWidth}" DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}" ShowsDetail="{Binding HasOpenPane}" Background="{DynamicResource KpPaneItem}">
+
+      <!-- The list, drawn above the item so its menus can lie over it. -->
+      <items:ItemListView x:Name="List" ZIndex="1" />
+
+      <!-- What the chosen thing shows, or a choice of one, or, narrow, the Back that replaced the list. -->
+      <DockPanel>
+        <Border DockPanel.Dock="Top" IsVisible="{Binding #Split.ShowsBack}">
+          <Button x:Name="BackToList"
+                  Classes="ghost sm back-link"
+                  Command="{Binding CloseItemCommand}"
+                  AutomationProperties.Name="{Binding ListTitle, StringFormat={x:Static res:Strings.BackToValue}}">
+            <StackPanel>
+              <ctl:KpIcon Classes="small" Icon="chevron-left" />
+              <TextBlock Text="{Binding ListTitle}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Border>
+
+        <Panel>
+        <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItem}" IsVisible="{Binding ShowsPlaceholder}" />
+
+      <!-- The item's pane (DX-026): its header, its rows on the pane, each a name in the 220 column and its value, the health line and Details.
+           The password is dots until its eye shows it, and no binding here carries it. A click selects a value. An empty field can offer Edit, which opens every row. -->
+      <ContentControl x:Name="EntryPane"
+                      IsVisible="{Binding !IsAdding}"
+                      Content="{Binding Detail}">
+        <ContentControl.DataTemplates>
+          <DataTemplate DataType="itemsvm:EntryDetailViewModel">
+            <DockPanel IsEnabled="{Binding !IsSaving}">
+              <!-- The item's header: its 36 tile, its title in the monospace, typed in place in Edit, the kind and the vault under it, and its
+                   buttons at the right; a menu drawn over the rows. -->
+              <Border x:Name="ItemHeader" Classes="item-header" DockPanel.Dock="Top" ZIndex="1">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <ctl:IconTile x:Name="ItemTile" Icon="{Binding KindIcon}" Website="{Binding Url}" ToolTip.Tip="{Binding KindLabel}" />
+                  <StackPanel Grid.Column="1" Classes="item-heading">
+                    <Panel Classes="title-cells">
+                      <!-- The title and its editor take the same height, so editing it moves nothing under it. -->
+                      <ctl:FieldCell x:Name="TitleCell" Classes.mono="{Binding IsMachineTitle}" Background="Transparent" IsVisible="{Binding !IsEditing}">
+                        <TextBlock x:Name="EntryTitle" Classes="item-title" Classes.mono="{Binding IsMachineTitle}" Classes.unnamed="{Binding IsUnnamed}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      </ctl:FieldCell>
+                      <ctl:FieldCell x:Name="TitleEditor" Classes.mono="{Binding IsMachineTitle}" Classes="in-place title" HasError="{Binding HasTitleProblem}" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                        <TextBox x:Name="DraftTitle" Classes="bare item-title" Classes.mono="{Binding IsMachineTitle}" Text="{Binding DraftTitle}" ctl:EditorSwap.Paste="{Binding TitlePaste.PasteCommand}" MinHeight="0" Padding="0" VerticalContentAlignment="Center" AutomationProperties.Name="{x:Static res:Strings.Title}" />
+                      </ctl:FieldCell>
+                    </Panel>
+                    <TextBlock x:Name="ItemSubtitle" Classes="item-sub" Classes.mono="{Binding IsProjectItem}" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsVariable}" />
+                    <!-- A project variable: its kind, then the stage it is in, which opens it in Projects, or how many it is in, which Details lists. -->
+                    <Grid x:Name="VariableLine" Classes="variable-line" ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding IsVariable}">
+                      <TextBlock Classes="item-sub" Text="{Binding KindLabel}" />
+                      <TextBlock Grid.Column="1" Classes="item-sub" Text="{x:Static res:UseText.DetailSeparator}" />
+                      <Button x:Name="VariableStage" Grid.Column="2" Classes="link stage" Command="{Binding OpenOnlyStageCommand}" ToolTip.Tip="{Binding StageLine}" AutomationProperties.Name="{Binding StageLine}" IsVisible="{Binding LinksStage}">
+                        <TextBlock Text="{Binding StageLine}" TextTrimming="CharacterEllipsis" />
+                      </Button>
+                      <TextBlock x:Name="VariableStageCount" Grid.Column="2" Classes="item-sub" Text="{Binding StageLine}" ToolTip.Tip="{Binding StageLine}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !LinksStage}" />
+                    </Grid>
+                    <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding TitlePaste.Note.Length}" ctl:Announcer.Says="{Binding TitlePaste.Note}" Text="{Binding TitlePaste.Note}" />
+                    <TextBlock x:Name="TitleProblem"
+                               Classes="caption danger"
+                               TextWrapping="Wrap"
+                               ctl:Announcer.Says="{Binding TitleProblem}" Text="{Binding TitleProblem}">
+                      <TextBlock.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="IsEditing" />
+                          <Binding Path="HasTitleProblem" />
+                        </MultiBinding>
+                      </TextBlock.IsVisible>
+                    </TextBlock>
+                    <TextBlock x:Name="RenameAgentNote" Classes="caption" TextWrapping="Wrap" Text="{Binding RenameAgentNote}" IsVisible="{Binding RenameAgentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <StackPanel x:Name="ItemToolbar" Grid.Column="2" Classes="item-toolbar" VerticalAlignment="Center">
+                <!-- A save in progress, then its outcome for a moment: the spinner with "Saving…", then "Saved" (final 409a, 409b). -->
+                <StackPanel x:Name="SaveState" Classes="item-save-state" IsVisible="{Binding HasSaveWords}">
+                  <ctl:Spinner IsVisible="{Binding IsSaving}" />
+                  <TextBlock x:Name="SaveWords" Classes="size-12-5" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center"
+                             Text="{Binding SaveWords}" ctl:Announcer.Says="{Binding SaveWords}" />
+                </StackPanel>
+                <!-- A project's variables copy as one .env, from here (DESIGN, item header). -->
+                <Button x:Name="CopyAsDotEnv" Classes="capsule" Command="{Binding CopyAsDotEnvCommand}"
+                        AutomationProperties.Name="{x:Static res:Strings.CopyAsDotEnv}">
+                  <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="OffersCopyAsDotEnv" />
+                        <Binding Path="IsViewing" />
+                    </MultiBinding>
+                  </Button.IsVisible>
+                  <StackPanel Classes="icon-words">
+                    <ctl:KpIcon Classes="small" Icon="copy" />
+                    <TextBlock Text="{x:Static res:Strings.CopyAsDotEnv}" />
+                  </StackPanel>
+                </Button>
+                <!-- A private key's public half is copied from here, once, since the key's own row offers nothing (final F2-2). -->
+                <Button x:Name="CopyPublicKey" Classes="capsule" Command="{Binding CopyPublicKeyCommand}"
+                        AutomationProperties.Name="{x:Static res:Strings.CopyPublicKey}">
+                  <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="HasPublicKey" />
+                        <Binding Path="IsViewing" />
+                    </MultiBinding>
+                  </Button.IsVisible>
+                  <StackPanel Classes="mark-words">
+                    <ctl:KpIcon Classes="small" Icon="copy" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Static res:Strings.CopyPublicKey}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <!-- The history in place of the fields (DESIGN 208): its one way back. -->
+                <Button x:Name="BackToFields" Classes="capsule" IsVisible="{Binding History.IsOpen}" Command="{Binding History.ToggleCommand}"
+                        AutomationProperties.Name="{x:Static res:Strings.BackToFields}">
+                  <StackPanel Classes="mark-words">
+                    <ctl:KpIcon Classes="small" Icon="chevron-left" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Static res:Strings.BackToFields}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <!-- Edit opens every field at once, the header's most visible button; Share is a quiet icon beside the star (A76). -->
+                <Button x:Name="EditItem" Content="{x:Static res:Strings.Edit}" Command="{Binding EditCommand}"
+                        ToolTip.Tip="{x:Static platform:ShortcutText.EditHint}" AutomationProperties.Name="{x:Static res:Strings.Edit}">
+                  <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                      <Binding Path="IsViewing" />
+                      <Binding Path="!History.IsOpen" />
+                    </MultiBinding>
+                  </Button.IsVisible>
+                </Button>
+                <Button x:Name="ShareItem"
+                        Classes="capsule icon"
+                        Command="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShareCommand, FallbackValue={x:Null}}"
+                        CommandParameter="{Binding Name}"
+                        ToolTip.Tip="{x:Static res:Strings.Share}"
+                        AutomationProperties.Name="{x:Static res:Strings.ShareThisItem}">
+                  <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                      <Binding Path="IsViewing" />
+                      <Binding Path="!History.IsOpen" />
+                    </MultiBinding>
+                  </Button.IsVisible>
+                  <ctl:KpIcon Icon="upload" />
+                </Button>
+                <!-- In Edit, Cancel and Save take the header's buttons' place, as New item has them. -->
+                <Button x:Name="CancelEdit" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding IsEditing}" />
+                <Button x:Name="SaveEdit" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding SaveCommand}" IsVisible="{Binding IsEditing}" />
+                <Button x:Name="FavoriteItem"
+                        Classes="capsule icon"
+                        Classes.favorite="{Binding IsFavorite}"
+                        Command="{Binding ToggleFavoriteCommand}"
+                        ToolTip.Tip="{Binding FavoriteLabel}"
+                        AutomationProperties.Name="{Binding FavoriteLabel}">
+                  <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                      <Binding Path="!History.IsOpen" />
+                      <Binding Path="IsViewing" />
+                    </MultiBinding>
+                  </Button.IsVisible>
+                  <ctl:KpIcon Icon="star" />
+                </Button>
+                <Button x:Name="EntryMenu"
+                        Classes="capsule more"
+                        ToolTip.Tip="{x:Static res:Strings.MoreActions}"
+                        AutomationProperties.Name="{x:Static res:Strings.MoreActions}">
+                  <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                      <Binding Path="!History.IsOpen" />
+                      <Binding Path="IsViewing" />
+                    </MultiBinding>
+                  </Button.IsVisible>
+                  <ctl:KpIcon Icon="ellipsis" />
+                  <Button.Flyout>
+                    <!-- The item's menu as 311 draws it, Share on the header's own button: History, Add tag, Duplicate, Move to…, Import as variables… and Copy reference, then Move to Trash. -->
+                    <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
+                      <MenuItem x:Name="HistoryToggle" Header="{x:Static res:Strings.History}" Command="{Binding History.ToggleCommand}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="history" /></MenuItem.Icon>
+                      </MenuItem>
+                      <!-- Add tag, for an item with no tags, which shows no Tags row to add one in. -->
+                      <MenuItem x:Name="AddTagFromPane" Header="{x:Static res:Strings.AddTag}" IsVisible="{Binding OffersAddTag}" Command="{Binding EditCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Tags}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="tag" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem x:Name="DuplicateEntry" Header="{x:Static res:Strings.Duplicate}" InputGesture="{x:Static app:AppCommands.DuplicateShown}" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DuplicateCommand}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="copy" /></MenuItem.Icon>
+                      </MenuItem>
+                      <!-- Move to…: DESIGN's Move popover under ⋯, a query over the vault's folders, No folder and New folder…. -->
+                      <MenuItem x:Name="MoveToFolderFromPane" Header="{x:Static res:Strings.MoveToEllipsis}"
+                                Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).BeginMoveCommand}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="folder-input" /></MenuItem.Icon>
+                      </MenuItem>
+                      <!-- Always listed, so the place to find it stays put; it can run only while the item holds .env text to preview. -->
+                      <MenuItem x:Name="ImportAsVariables" Header="{x:Static res:Strings.ImportAsVariablesEllipsis}" Command="{Binding ImportVariablesCommand}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="braces" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem x:Name="CopyReference" Header="{x:Static res:Strings.CopyReference}" IsVisible="{Binding HasReference}" Command="{Binding CopyReferenceCommand}" ToolTip.Tip="{Binding Reference}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="link" /></MenuItem.Icon>
+                      </MenuItem>
+                      <Separator />
+                      <MenuItem x:Name="DeleteEntry" Header="{Binding DeleteLabel}" Classes="danger" InputGesture="{x:Static app:AppCommands.DeleteShown}" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DeleteCommand}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
+                      </MenuItem>
+                    </ctl:ButtonMenu>
+                  </Button.Flyout>
+                </Button>
+                  </StackPanel>
+                <Popup x:Name="MovePopover"
+                       Grid.Column="2"
+                       PlacementTarget="{Binding #EntryMenu}"
+                       Placement="BottomEdgeAlignedRight"
+                       IsLightDismissEnabled="True"
+                       ShouldUseOverlayLayer="True"
+                       DataContext="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext)}"
+                       x:DataType="itemsvm:EntriesViewModel"
+                       IsOpen="{Binding IsChoosingMove, Mode=TwoWay}"
+                       Opened="OnMovePopoverOpened">
+                  <Border Classes="popover move-box"
+                          ctl:FormKeys.Confirm="{Binding MoveToFirstMatchCommand}"
+                          ctl:FormKeys.Cancel="{Binding CloseMoveCommand}">
+                    <StackPanel>
+                      <ctl:SearchField x:Name="MoveQuery"
+                                       Text="{Binding MoveQuery}"
+                                       PlaceholderText="{Binding MoveTitle}"
+                                       AutomationProperties.Name="{Binding MoveTitle}" />
+                      <TextBlock Classes="section-heading menu-heading" Text="{x:Static res:Strings.Folders}" />
+                      <!-- No folder first, then the folders with their counts; where the item is already is checked. -->
+                      <ItemsControl x:Name="MoveMatches" ItemsSource="{Binding MoveMatches}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:ListOrderChoice">
+                            <Button Classes="menu-row" Command="{Binding Command}" CommandParameter="{Binding Parameter}"
+                                    AutomationProperties.Name="{Binding Spoken}">
+                              <Grid ColumnDefinitions="Auto,*,Auto">
+                                <ctl:KpIcon Icon="{Binding Mark}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding Count}" IsVisible="{Binding ShowsCount}" />
+                                <ctl:KpIcon Grid.Column="2" Classes="current" Icon="check" IsVisible="{Binding IsCurrent}" />
+                              </Grid>
+                            </Button>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Separator Classes="menu" />
+                      <Button x:Name="MoveNewFolder" Classes="menu-row" Command="{Binding NewFolderForChosenItemsCommand}"
+                              AutomationProperties.Name="{x:Static res:Strings.NewFolderLabel}">
+                        <Grid ColumnDefinitions="Auto,*">
+                          <ctl:KpIcon Icon="folder-plus" />
+                          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.NewFolderLabel}" />
+                        </Grid>
+                      </Button>
+                    </StackPanel>
+                  </Border>
+                </Popup>
+                </Grid>
+              </Border>
+              <!-- The vault can't be changed from here: one line across the pane says why, and no field opens for editing (final 407). -->
+              <ctl:Note x:Name="ReadOnlyNote" DockPanel.Dock="Top" Classes="read-only-note" IsVisible="{Binding IsReadOnlyVault}">
+                <StackPanel>
+                  <ctl:KpIcon Classes="muted small" Icon="lock" VerticalAlignment="Center" />
+                  <TextBlock Classes="size-13" Foreground="{DynamicResource KpText2}" Text="{Binding ReadOnlyReason}" TextWrapping="Wrap" VerticalAlignment="Center" ctl:Announcer.Says="{Binding ReadOnlyReason}" />
+                </StackPanel>
+              </ctl:Note>
+
+            <ScrollViewer Classes="item-rows" HorizontalScrollBarVisibility="Disabled">
+              <Panel>
+              <StackPanel x:Name="ItemColumn" Classes="item-column">
+
+                  <!-- The fields, in place of which the history shows (DESIGN 208). -->
+                  <StackPanel Classes="item-body" IsVisible="{Binding !History.IsOpen}">
+                    <StackPanel Classes="fields-block">
+                    <!-- What asks or tells before the rows: Save's lines, the server update, a shared title, Rotate's ask and the delete form. -->
+                      <ctl:Note x:Name="SaveLines" IsVisible="{Binding IsConfirmingSave}" ctl:ShowInView.OnShow="True">
+                        <ItemsControl ItemsSource="{Binding SaveLines}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <TextBlock Text="{Binding}" TextWrapping="Wrap" Classes="primary size-13 save-line" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ctl:Note>
+                      <ctl:Note x:Name="ServerUpdate" IsVisible="{Binding OffersServerUpdate}">
+                        <CheckBox x:Name="UpdateOtherUsers" IsChecked="{Binding UpdateOtherUsers}" AutomationProperties.Name="{Binding ServerUpdateLabel}">
+                          <TextBlock Text="{Binding ServerUpdateLabel}" TextWrapping="Wrap" />
+                        </CheckBox>
+                      </ctl:Note>
+
+                      <!-- Another item has this title and nothing else tells them apart: one line saying so, and Rename, which opens Edit. -->
+                      <ctl:Note x:Name="NothingTellsItApart" IsVisible="{Binding NothingTellsItApart}">
+                        <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto">
+                          <ctl:KpIcon Classes="muted small" Icon="info" />
+                          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.SharedNameNothingTells}" TextWrapping="Wrap" />
+                          <Button x:Name="RenameShared"
+                                  Grid.Column="2"
+                                  Classes="link"
+                                  Content="{x:Static res:Strings.Rename}"
+                                  Command="{Binding EditCommand}" />
+                        </Grid>
+                      </ctl:Note>
+
+                      <!-- Rotate asks first: the old value stays in history and the new one is never shown here. -->
+                      <ctl:Note IsVisible="{Binding IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRotateCommand}" ctl:FormKeys.Cancel="{Binding CancelRotateCommand}">
+                        <StackPanel Classes="form-body">
+                          <TextBlock Text="{Binding RotatePrompt}" TextWrapping="Wrap" Classes="primary size-13" />
+                          <StackPanel Classes="form-buttons">
+                            <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRotateCommand}" />
+                            <Button x:Name="ConfirmRotate" Classes="primary" Content="{x:Static res:Strings.Rotate}" Command="{Binding ConfirmRotateCommand}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </ctl:Note>
+
+                      <!-- The screen's form about this entry: deleting it. -->
+                      <StackPanel x:DataType="itemsvm:EntriesViewModel"
+                                  DataContext="{Binding $parent[items:EntriesView].DataContext}"
+                                  IsVisible="{Binding IsConfirmingDelete}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelDeleteCommand}">
+                        <!-- Asked only where the vault has its Trash turned off; with one, Delete moves the item there at once. -->
+                        <ctl:Card Classes="danger">
+                          <StackPanel Classes="form-body">
+                            <TextBlock Text="{Binding DeletePrompt}" TextWrapping="Wrap" Classes="primary size-13" />
+                            <StackPanel Classes="form-buttons">
+                              <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelDeleteCommand}" />
+                              <Button Classes="danger" Content="{x:Static res:Strings.DeleteForever}" Command="{Binding ConfirmDeleteCommand}" />
+                            </StackPanel>
+                          </StackPanel>
+                        </ctl:Card>
+                      </StackPanel>
+                    <Border Classes="fields" x:Name="ItemFields">
+                      <StackPanel>
+                        <ctl:GroupedRows>
+                        <!-- The item's template's own fields lead in its order, so a database's Engine, Host and Port sit above its user, a card's Number above its notes. -->
+                        <ItemsControl x:Name="LeadFields" ItemsSource="{Binding LeadFields}" IsVisible="{Binding LeadFields.Count}" ItemTemplate="{StaticResource ItemFieldRow}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+
+                        <ContentControl Content="{Binding UsernameField}" IsVisible="{Binding ShowsUsernameRow}" ContentTemplate="{StaticResource ItemFieldRow}" />
+                        <ContentControl Content="{Binding PasswordField}" IsVisible="{Binding ShowsPasswordRow}" ContentTemplate="{StaticResource ItemFieldRow}" />
+                        <ContentControl Content="{Binding CodeField}" IsVisible="{Binding ShowsCodeRow}" ContentTemplate="{StaticResource ItemFieldRow}" />
+
+                        <!-- The kind's own fields the item does not hold yet, each an empty row Edit fills. -->
+                      <ItemsControl x:Name="EmptyTemplateFields" ItemsSource="{Binding EmptyTemplateRows}" IsVisible="{Binding EmptyTemplateRows.Count}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:EmptyTemplateRow">
+                            <Panel>
+                              <ctl:FieldRow Classes="item-field" Label="{Binding Name}" IsVisible="{Binding IsShown}" ctl:RowClick.Command="{Binding RowCommand}"
+                                            ctl:RowKeys.Edit="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.EditCommand, FallbackValue={x:Null}}">
+                                <ctl:FieldCell>
+                                  <TextBlock Classes="value placeholder" VerticalAlignment="Center" Text="{x:Static res:Strings.AddAValue}" />
+                                </ctl:FieldCell>
+                              </ctl:FieldRow>
+                              <ContentControl Content="{Binding Editor}" IsVisible="{Binding IsEdited}" ContentTemplate="{StaticResource TemplateFieldRow}" />
+                            </Panel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+
+                      <!-- The template's fields that follow the password, such as a database's SSL mode, DATABASE_URL and Access. -->
+                        <ItemsControl x:Name="TrailFields" ItemsSource="{Binding TrailFields}" IsVisible="{Binding TrailFields.Count}" ItemTemplate="{StaticResource ItemFieldRow}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+
+                        <!-- A placeholder fills in unencoded, so a user or password a URL reserves a character of breaks DATABASE_URL; it names neither. -->
+                        <TextBlock x:Name="DatabaseUrlBreaks" Classes="caption url-breaks" TextWrapping="Wrap" IsVisible="{Binding DatabaseUrlBreaks}" Text="{x:Static res:Strings.DatabaseUrlBreaks}" />
+
+                        <ContentControl Content="{Binding UrlField}" IsVisible="{Binding ShowsUrlRow}" ContentTemplate="{StaticResource ItemFieldRow}" />
+                        <ContentControl Content="{Binding NotesField}" IsVisible="{Binding ShowsNotesRow}" ContentTemplate="{StaticResource ItemFieldRow}" />
+
+                        <!-- An expiry KeePassXC set; once the session's clock passes it, Security's health line below says so. -->
+                        <ctl:FieldRow x:Name="ExpiresRow" Classes="item-field" Classes.editing="{Binding IsEditing}" Label="{Binding ExpiryLabel}" IsVisible="{Binding ShowsExpiryEdit}"
+                                      ctl:RowKeys.Edit="{Binding EditCommand}">
+                          <Panel>
+                            <ctl:FieldCell IsVisible="{Binding !IsEditing}">
+                              <ctl:SelectableValueText x:Name="ExpiryText" Classes="value" Classes.danger="{Binding IsExpired}" Text="{Binding Expiry}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </ctl:FieldCell>
+                            <!-- KeePass's own expiry, which KeePassXC shows too. Cleared, it never expires. -->
+                            <ctl:FieldCell x:Name="ExpiresEditor" Classes="in-place" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                              <CalendarDatePicker x:Name="DraftExpires"
+                                                  Classes="in-cell"
+                                                  HorizontalAlignment="Stretch"
+                                                  SelectedDate="{Binding DraftExpires}"
+                                                  PlaceholderText="{x:Static res:Strings.NeverExpires}"
+                                                  AutomationProperties.Name="{x:Static res:Strings.Expires}" />
+                              <ctl:FieldCell.Actions>
+                                <Button x:Name="ClearExpires"
+                                        Classes="icon ghost sm"
+                                        HorizontalAlignment="Right"
+                                        Command="{Binding ClearExpiresCommand}"
+                                        IsVisible="{Binding DraftExpires, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                        ToolTip.Tip="{x:Static res:Strings.ExpiresNever}"
+                                        AutomationProperties.Name="{x:Static res:Strings.ExpiresNever}">
+                                  <ctl:KpIcon Classes="small" Icon="x" />
+                                </Button>
+                              </ctl:FieldCell.Actions>
+                            </ctl:FieldCell>
+                          </Panel>
+                        </ctl:FieldRow>
+
+                        <!-- The item's own tags, edited in Edit; Details' Projects says a project's. -->
+                        <ctl:FieldRow x:Name="TagsRow" Classes="item-field" Classes.top-label="{Binding IsEditing}" Classes.editing="{Binding IsEditing}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTagsRow}"
+                                      ctl:RowKeys.Edit="{Binding EditCommand}">
+                          <Panel>
+                          <!-- Edited in place: the tags as chips with ×, and a box whose Return adds one; a project tag change is named before it is kept. -->
+                          <ctl:TagEditor x:Name="TagsEditor" IsVisible="{Binding IsEditing}" Tags="{Binding DraftTags}"
+                                         AddCommand="{Binding AddTagCommand}" RemoveLastCommand="{Binding RemoveLastTagCommand}" RestoreCommand="{Binding RestoreTagCommand}"
+                                         ctl:Announcer.Says="{Binding TagChange}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                            <AutoCompleteBox x:Name="EditTag" Classes="bare mono" AutomationProperties.Name="{x:Static res:Strings.AddTag}"
+                                             AutomationProperties.LabeledBy="{Binding #TagsRow.LabelElement}"
+                                             Text="{Binding DraftTag, Mode=TwoWay}" ItemsSource="{Binding TagSuggestions}" />
+                          </ctl:TagEditor>
+                          <!-- Each tag as written; Details' Projects says a project's. A malformed project tag stays, in the warning colour. -->
+                          <ctl:FieldCell Classes="words" IsVisible="{Binding !IsEditing}">
+                            <ItemsControl x:Name="RowTags" Classes="tags" ItemsSource="{Binding RowTags}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="presentation:EntryTagChip">
+                                  <ctl:TagChip Classes="item-tag" Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}" Content="{Binding Written}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </ctl:FieldCell>
+                          </Panel>
+                        </ctl:FieldRow>
+                      </ctl:GroupedRows>
+                      <!-- The person's own fields follow the item's rows in the same list, then a quiet Add field row, which opens Edit with an empty row. -->
+                      <StackPanel x:Name="CustomFieldList">
+                        <ItemsControl x:Name="CustomFields" ItemsSource="{Binding CustomRows}">
+                          <ItemsControl.DataTemplates>
+                            <StaticResource ResourceKey="ItemFieldRow" />
+                            <StaticResource ResourceKey="NamedFieldRow" />
+                          </ItemsControl.DataTemplates>
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <ctl:FieldRow Classes="item-field add-row">
+                          <WrapPanel ItemSpacing="{StaticResource KpFormFieldsGap}">
+                            <Button x:Name="AddEditedField" Classes="field-add" Command="{Binding BeginAddFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.AddField}">
+                              <StackPanel>
+                                <ctl:KpIcon Classes="small" Icon="plus" />
+                                <TextBlock Text="{x:Static res:Strings.AddField}" />
+                              </StackPanel>
+                            </Button>
+                            <ctl:FieldActionButton x:Name="AddItemNote" Classes="field-add" DataContext="{Binding NotesField}" x:DataType="itemsvm:BuiltInField"
+                                    IsVisible="{Binding Owner.ShowsAddNote}" Command="{Binding Owner.AddNoteCommand}" AutomationProperties.Name="{x:Static res:Strings.AddANote}">
+                              <StackPanel>
+                                <ctl:KpIcon Classes="small" Icon="plus" />
+                                <TextBlock Text="{x:Static res:Strings.AddANote}" />
+                              </StackPanel>
+                            </ctl:FieldActionButton>
+                          </WrapPanel>
+                        </ctl:FieldRow>
+                      </StackPanel>
+                      </StackPanel>
+                    </Border>
+                    </StackPanel>
+
+                    <!-- What Security's last check says of the password, in one line under the fields: strong, or weak, reused or expired and why in
+                         its tip, and the one way to change it (Q4, 2026-12-17). -->
+                    <Grid x:Name="SecurityCard" Classes="health" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasSecurity}" ToolTip.Tip="{Binding Security.Explanation, FallbackValue={x:Null}}">
+                      <Panel VerticalAlignment="Center">
+                        <ctl:KpIcon Classes="ok small" Icon="shield-check" IsVisible="{Binding Security.IsStrong, FallbackValue={x:False}}" />
+                        <ctl:KpIcon Classes="warn small" Icon="alert-triangle" IsVisible="{Binding !Security.IsStrong, FallbackValue={x:False}}" />
+                      </Panel>
+                      <TextBlock x:Name="SecurityTitle" Grid.Column="1" Text="{Binding Security.Title, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
+                      <Button x:Name="ChangePassword" Grid.Column="2" Classes="link" Content="{x:Static res:Strings.ChangePasswordLabel}" Command="{Binding GeneratePasswordCommand}" />
+                    </Grid>
+
+                    <!-- A database user's server: every Database item of the same engine, host and port, each one user, with Add another user… to make the next. Names, never a value. -->
+                    <StackPanel x:Name="ServerCard" Classes="server-card" IsVisible="{Binding ShowsServer}">
+                      <TextBlock Classes="section-heading table-inset" Text="{x:Static res:Strings.UsersOnThisServer}" />
+                      <ctl:BoxedTable>
+                        <ctl:GroupedRows>
+                          <ctl:FieldRow Classes="boxed item-field" Label="{Binding ServerAddress}">
+                            <TextBlock x:Name="ServerCount" Classes="value" Text="{Binding ServerCount}" TextTrimming="CharacterEllipsis" />
+                          </ctl:FieldRow>
+                          <ItemsControl x:Name="ServerUsers" ItemsSource="{Binding ServerUsers}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="itemsvm:ServerUserRow">
+                                <ctl:FieldRow Classes="boxed item-field top-label" Label="{Binding Label}">
+                                  <Panel HorizontalAlignment="Right">
+                                    <Button x:Name="OpenServerUser"
+                                            Classes="link"
+                                            IsVisible="{Binding IsOther}"
+                                            HorizontalAlignment="Right"
+                                            Command="{Binding OpenCommand}"
+                                            ToolTip.Tip="{x:Static res:Strings.OpenThisUser}"
+                                            AutomationProperties.Name="{Binding Spoken}">
+                                      <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" TextAlignment="Right" />
+                                    </Button>
+                                    <TextBlock Classes="secondary size-13" IsVisible="{Binding IsThis}" Text="{Binding Detail}" TextWrapping="Wrap" TextAlignment="Right" HorizontalAlignment="Right" />
+                                  </Panel>
+                                </ctl:FieldRow>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <ctl:FieldRow Classes="boxed item-field add-row">
+                            <Button x:Name="AddAnotherUser" Classes="ghost sm add-field" HorizontalAlignment="Left" Command="{Binding AddUserCommand}" ToolTip.Tip="{x:Static res:Strings.AddAnotherUserTip}" AutomationProperties.Name="{x:Static res:Strings.AddAnotherUser}">
+                              <StackPanel Classes="mark-words">
+                                <ctl:KpIcon Classes="small" Icon="plus" />
+                                <TextBlock Text="{x:Static res:Strings.AddAnotherUser}" VerticalAlignment="Center" />
+                              </StackPanel>
+                            </Button>
+                          </ctl:FieldRow>
+                        </ctl:GroupedRows>
+                      </ctl:BoxedTable>
+                    </StackPanel>
+
+
+                    <!-- The item's attachments and tags, calm rows with at most one quiet action each.
+                         Attachments by name and size, never their content; nothing here opens or runs one. Names, never a value. -->
+                    <Border Classes="fields" x:Name="ItemExtras" IsVisible="{Binding Attachments.HasRows}">
+                      <ctl:GroupedRows>
+
+                      <ItemsControl x:Name="AttachmentRows" ItemsSource="{Binding Attachments.Rows}" IsVisible="{Binding Attachments.HasRows}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:EntryAttachmentRow">
+                            <!-- Save… is its one action; Replace and Remove are its context menu's and the Item menu's. -->
+                            <ctl:FieldRow Classes="item-field mono-label" Label="{Binding DisplayName}">
+                              <TextBlock Classes="value" Text="{Binding SizeText}" VerticalAlignment="Center" />
+                              <ctl:FieldRow.Actions>
+                                <Button x:Name="SaveAttachment" Classes="ghost sm" Content="{x:Static res:Strings.SaveEllipsis}"
+                                        ToolTip.Tip="{x:Static res:Strings.SaveACopyToAFile}"
+                                        AutomationProperties.Name="{Binding SaveLabel}"
+                                        Command="{Binding SaveCommand}" />
+                              </ctl:FieldRow.Actions>
+                            </ctl:FieldRow>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+
+
+                    </ctl:GroupedRows>
+                    </Border>
+
+                  </StackPanel>
+
+                  <!-- History, in the item pane in place of its fields (DESIGN 208): its earlier versions as a boxed table of when and what changed,
+                       newest first, each with Restore while pointed at or chosen; Back to fields in the header closes it. -->
+                  <StackPanel x:Name="HistoryForm" Classes="history-form" IsVisible="{Binding History.IsOpen}">
+                    <StackPanel Classes="history-list">
+                      <Grid Classes="history-heading" ColumnDefinitions="*,Auto">
+                        <TextBlock x:Name="HistoryHeading" Classes="label" Text="{Binding History.Heading}" />
+                        <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.RestoringKeepsThisVersionToo}" />
+                      </Grid>
+
+                      <ctl:EmptyState x:Name="HistoryEmpty"
+                                      Classes="table caption"
+                                      IsVisible="{Binding History.ShowsEmptyNote}"
+                                      Text="{Binding History.EmptyNote}" />
+
+                      <ctl:BoxedTable IsVisible="{Binding History.Rows.Count}">
+                        <ListBox x:Name="Revisions"
+                                 Classes="history revisions"
+                                 AutomationProperties.Name="{x:Static res:Strings.EarlierVersions}"
+                                 ItemsSource="{Binding History.Rows}"
+                                 SelectedItem="{Binding History.Selected}">
+                          <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="itemsvm:EntryRevisionRow">
+                              <Grid Classes="revision-row" ColumnDefinitions="Auto,*,Auto">
+                                <TextBlock Grid.Column="0" Classes="size-13 revision-when" Foreground="{DynamicResource KpMuted}" Text="{Binding When}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1"
+                                           x:Name="RevisionChanges"
+                                           Text="{Binding Changes}"
+                                           Classes="size-13"
+                                           Foreground="{DynamicResource KpText2}"
+                                           ctl:MachineRuns.InText="True"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                                <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center">
+                                  <Button x:Name="RestoreRow"
+                                          Classes="sm"
+                                          Command="{Binding $parent[ListBox].((itemsvm:EntryDetailViewModel)DataContext).History.RestoreRowCommand}"
+                                          CommandParameter="{Binding}"
+                                          AutomationProperties.Name="{x:Static res:Strings.RestoreThisRevision}">
+                                    <StackPanel Classes="mark-words">
+                                      <ctl:KpIcon Classes="small" Icon="history" />
+                                      <TextBlock Text="{x:Static res:Strings.Restore}" />
+                                    </StackPanel>
+                                  </Button>
+                                </ctl:HoverActions>
+                              </Grid>
+                            </DataTemplate>
+                          </ListBox.ItemTemplate>
+                        </ListBox>
+                      </ctl:BoxedTable>
+                    </StackPanel>
+
+                    <!-- What the chosen revision held where the item differs now, each a row of its label and the old value, as the item's own rows read.
+                         Its password is dots until its eye shows it, and its copy icon or Copy copies it as the current one is copied.
+                         Custom fields by name and protection, and the tags: never a field's value. Restore is its one quiet action. -->
+                    <ctl:BoxedTable x:Name="RevisionCard" IsVisible="{Binding History.HasSelection}">
+                      <StackPanel>
+                        <ctl:GroupedRows DataContext="{Binding History.Selected}" x:DataType="itemsvm:EntryRevisionRow">
+                          <ctl:FieldRow Classes="boxed item-field top-label" Classes.in-cell="{Binding HasPassword}" Label="{x:Static res:Strings.Password}" IsVisible="{Binding PasswordDiffers}">
+                            <Panel>
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding !HasPassword}" />
+                              <ctl:CopyableValue x:Name="CopyRevisionPassword"
+                                                 Masked="True"
+                                                 IsVisible="{Binding HasPassword}"
+                                                 Command="{Binding CopyPasswordCommand}"
+                                                 Subject="{x:Static res:Strings.Password}"
+                                                 CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
+                                <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
+                                <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}">
+                                  <ctl:RevealedValue x:Name="RevisionPassword"
+                                                     Classes="lines"
+                                                     Source="{Binding}"
+                                                     MaskedLength="{Binding MaskedLength}"
+                                                     AutomationProperties.Name="{Binding Subject}" />
+                                </ctl:FoldedLines>
+                              </ctl:CopyableValue>
+                            </Panel>
+                          </ctl:FieldRow>
+                          <ctl:FieldRow Classes="boxed item-field top-label" Label="{x:Static res:Strings.Username}" IsVisible="{Binding UsernameDiffers}">
+                            <Panel>
+                              <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}">
+                                <ctl:SelectableValueText x:Name="RevisionUsername" Classes="value lines" Text="{Binding DisplayUsername}" />
+                              </ctl:FoldedLines>
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayUsername, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                            </Panel>
+                          </ctl:FieldRow>
+                          <ctl:FieldRow Classes="boxed item-field top-label" Label="{x:Static res:Strings.URL}" IsVisible="{Binding UrlDiffers}">
+                            <Panel>
+                              <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}">
+                                <ctl:SelectableValueText x:Name="RevisionUrl" Classes="value lines" Text="{Binding DisplayUrl}" />
+                              </ctl:FoldedLines>
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                            </Panel>
+                          </ctl:FieldRow>
+                          <ctl:FieldRow Classes="boxed item-field top-label" Classes.in-cell="{Binding NotesHidden}" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding NotesDiffer}">
+                            <Panel>
+                              <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}" IsVisible="{Binding !NotesHidden}">
+                                <ctl:SelectableValueText x:Name="RevisionNotes" Classes="value lines" Text="{Binding DisplayNotes}" />
+                              </ctl:FoldedLines>
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding NotesAreEmpty}" />
+                              <ctl:CopyableValue x:Name="CopyRevisionNotes" Masked="{Binding NotesHidden}" IsVisible="{Binding NotesHidden}"
+                                                 Command="{Binding CopyNotesCommand}" Subject="{x:Static res:Strings.Notes}"
+                                                 CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
+                                <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}">
+                                  <ctl:RevealedValue x:Name="RevisionHiddenNotes" Classes="lines note" Source="{Binding NotesShown}" MaskedLength="{Binding NotesShown.MaskedLength}"
+                                                     AutomationProperties.Name="{x:Static res:Strings.Notes}" />
+                                </ctl:FoldedLines>
+                              </ctl:CopyableValue>
+                            </Panel>
+                          </ctl:FieldRow>
+                          <ctl:FieldRow Classes="boxed item-field top-label" Label="{x:Static res:Strings.CustomFields}" IsVisible="{Binding FieldNamesDiffer}">
+                            <Panel>
+                              <TextBlock x:Name="RevisionFields" Classes="value mono" Text="{Binding FieldsSummary}" TextWrapping="Wrap" />
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.None}" IsVisible="{Binding FieldsSummary, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                            </Panel>
+                          </ctl:FieldRow>
+                          <ctl:FieldRow Classes="boxed item-field top-label" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding TagsDiffer}">
+                            <Panel>
+                              <TextBlock x:Name="RevisionTags" Classes="value mono" Text="{Binding TagsSummary}" TextWrapping="Wrap" />
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.None}" IsVisible="{Binding TagsSummary, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                            </Panel>
+                          </ctl:FieldRow>
+                        </ctl:GroupedRows>
+                        <Separator />
+                        <Button x:Name="RestoreRevision"
+                                Classes="ghost sm restore-revision"
+                                HorizontalAlignment="Right"
+                                Content="{x:Static res:Strings.RestoreThisRevision}"
+                                Command="{Binding History.RestoreCommand}" />
+                      </StackPanel>
+                    </ctl:BoxedTable>
+
+                    <!-- A restore that puts back other project tags is written only after the person has seen what
+                         it does to the item's projects, as every tag change is. -->
+                    <ctl:Note IsVisible="{Binding History.IsConfirmingRestore}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding History.ConfirmRestoreCommand}" ctl:FormKeys.Cancel="{Binding History.CancelRestoreCommand}">
+                      <StackPanel Classes="form-body">
+                        <ItemsControl ItemsSource="{Binding History.RestoreLines}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <TextBlock Text="{Binding}" TextWrapping="Wrap" Classes="primary size-13" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Classes="form-buttons">
+                          <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding History.CancelRestoreCommand}" />
+                          <Button Classes="primary" Content="{x:Static res:Strings.Restore}" Command="{Binding History.ConfirmRestoreCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </ctl:Note>
+                  </StackPanel>
+
+
+
+                  <!-- The values the generator history keeps for this item, masked, newest first, in a table of their own above Details as A10 draws
+                       them: each named by when it was made, its eye showing it and Copy copying it through the clipboard that clears itself (THREATS T-71). -->
+                  <StackPanel x:Name="GeneratedPasswordsCard" Classes="details" IsVisible="{Binding HasGeneratedPasswords}">
+                    <TextBlock Classes="table-label" Text="{x:Static res:Strings.GeneratedPasswords}" />
+                    <ctl:BoxedTable>
+                      <ItemsControl x:Name="GeneratedPasswordLines" ItemsSource="{Binding GeneratedPasswords}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="genvm:GeneratedPasswordRow">
+                            <ctl:FieldRow Classes="boxed item-field" Label="{Binding Generated}">
+                              <ctl:RevealedValue x:Name="GeneratedPasswordValue"
+                                                 Classes="generated"
+                                                 Source="{Binding}"
+                                                 MaskedLength="{Binding MaskedLength}"
+                                                 AutomationProperties.Name="{Binding Spoken}" />
+                              <ctl:FieldRow.Actions>
+                                <StackPanel Classes="generated-actions">
+                                  <ctl:RevealButton Classes="icon ghost sm" Target="{Binding #GeneratedPasswordValue}" Subject="{Binding Spoken}" />
+                                  <Button Classes="icon ghost sm" Command="{Binding CopyCommand}" ToolTip.Tip="{x:Static res:Strings.Copy}" AutomationProperties.Name="{Binding CopyName}">
+                                    <ctl:KpIcon Classes="small" Icon="copy" />
+                                  </Button>
+                                </StackPanel>
+                              </ctl:FieldRow.Actions>
+                            </ctl:FieldRow>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ctl:BoxedTable>
+                  </StackPanel>
+
+                  <!-- Details, under its label: where the item is, the agents released it and its projects, then when it was made and changed (DESIGN, Boxed table). -->
+                  <StackPanel x:Name="ItemDetails" Classes="details">
+                    <TextBlock Classes="table-label" Text="{x:Static res:Strings.Details}" />
+                    <ctl:BoxedTable x:Name="DetailsRows">
+                      <ctl:GroupedRows>
+                    <ctl:FieldRow x:Name="LocationRow" Classes="boxed item-field" Label="{x:Static res:Strings.Location}" IsVisible="{Binding HasLocationLine}">
+                      <TextBlock x:Name="LocationText" Classes="value" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding LocationLead}" /><Run Classes.mono="{Binding IsProjectItem}" Text="{Binding LocationName}" />
+                      </TextBlock>
+                    </ctl:FieldRow>
+
+                    <!-- The item's marks, each value a choice in place: Security's checks, Checked or Left out, and Browser fill, Offered or Hidden. -->
+                    <ctl:FieldRow x:Name="ChecksRow" Classes="boxed item-field" Label="{x:Static res:Strings.SecurityChecks}">
+                      <ComboBox x:Name="ChecksChoice" Classes="quiet mark"
+                                ItemsSource="{Binding ChecksChoices}" SelectedItem="{Binding ChecksChoice, Mode=TwoWay}"
+                                IsEnabled="{Binding !IsReadOnlyVault}"
+                                AutomationProperties.Name="{x:Static res:Strings.SecurityChecks}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:ItemMarkChoice">
+                            <TextBlock Text="{Binding Words}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                        <ComboBox.SelectionBoxItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:ItemMarkChoice">
+                            <StackPanel Classes="mark-words">
+                              <ctl:KpIcon Classes="muted small" Icon="{Binding Icon}" IsVisible="{Binding HasIcon}" VerticalAlignment="Center" />
+                              <TextBlock Text="{Binding Value}" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ComboBox.SelectionBoxItemTemplate>
+                      </ComboBox>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow x:Name="BrowserFillRow" Classes="boxed item-field" Label="{x:Static res:Strings.BrowserFill}">
+                      <ComboBox x:Name="BrowserFillChoice" Classes="quiet mark"
+                                ItemsSource="{Binding BrowserFillChoices}" SelectedItem="{Binding BrowserFillChoice, Mode=TwoWay}"
+                                IsEnabled="{Binding ChoosesBrowserFill}"
+                                ToolTip.Tip="{Binding BrowserFillTip}"
+                                AutomationProperties.Name="{x:Static res:Strings.BrowserFill}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:ItemMarkChoice">
+                            <TextBlock Text="{Binding Words}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                        <ComboBox.SelectionBoxItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:ItemMarkChoice">
+                            <StackPanel Classes="mark-words">
+                              <ctl:KpIcon Classes="muted small" Icon="{Binding Icon}" IsVisible="{Binding HasIcon}" VerticalAlignment="Center" />
+                              <TextBlock Text="{Binding Value}" VerticalAlignment="Center" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ComboBox.SelectionBoxItemTemplate>
+                      </ComboBox>
+                    </ctl:FieldRow>
+
+                    <!-- Agents: who received this entry, when last and how often, never a value, after the agent mark. -->
+                    <ctl:FieldRow x:Name="AgentAccessCard"
+                                  Classes="boxed item-field top-label"
+                                  Label="{x:Static res:Strings.AgentAccess}"
+                                  IsVisible="{Binding ShowsAgentsRow}"
+                                  ToolTip.Tip="{Binding AgentAccessTip}">
+                      <StackPanel>
+                        <TextBlock x:Name="AgentAccessSummary"
+                                   Classes="value"
+                                   IsVisible="{Binding ShowsAgentAccessSummary}"
+                                   Text="{Binding AgentAccessSummary}"
+                                   TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding AgentLines}" IsVisible="{Binding AgentLines.Count}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <DockPanel Classes="agent-line">
+                                <Border Classes="agent-mark" DockPanel.Dock="Left" />
+                                <TextBlock Classes="value" Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                              </DockPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </ctl:FieldRow>
+
+                    <!-- Each field whose value an agent supplied, until the value changes: who, when, and to rotate it. Never a value. SECURITY's guarantees and THREATS T-79
+                         promise this line in Details. -->
+                    <ctl:FieldRow x:Name="OriginsCard" Classes="boxed item-field top-label" Label="{x:Static res:Strings.SuppliedByAnAgent}" IsVisible="{Binding ShowsOrigins}">
+                      <ItemsControl x:Name="OriginLines" ItemsSource="{Binding Origins}" HorizontalAlignment="Right">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <TextBlock Classes="size-13 secondary origin-line" Text="{Binding}" TextWrapping="Wrap" HorizontalAlignment="Right" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ctl:FieldRow>
+
+                    <!-- Each project stage the item's own tags put it in: "keypaste-services › prod" for the only one, else a line for each project with its stages.
+                         Each stage says whether it is protected. Names, never a value. -->
+                    <ctl:FieldRow x:Name="EnvironmentsCard" Classes="boxed item-field top-label" Label="{x:Static res:Strings.Projects}" IsVisible="{Binding ShowsEnvironments}">
+                      <ItemsControl x:Name="EnvironmentLines" ItemsSource="{Binding ProjectLines}">
+                        <ItemsControl.DataTemplates>
+                          <DataTemplate x:DataType="itemsvm:EnvironmentRow">
+                            <!-- The stage, then its tag or status after it; the status keeps its room and wraps, and the stage's words give way, so a long
+                                 project's name stays inside the line. -->
+                            <DockPanel Classes="stage-line">
+                              <ctl:TagChip Classes="after" DockPanel.Dock="Right" Content="{x:Static res:Strings.ProtectedStage}" IsVisible="{Binding IsProtected}" />
+                              <TextBlock Classes="muted after"
+                                         DockPanel.Dock="Right"
+                                         Classes.danger="{Binding IsUnusable}"
+                                         Text="{Binding Status}"
+                                         IsVisible="{Binding !IsProtected}"
+                                         TextWrapping="Wrap" />
+                              <Button Classes="link stage" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Tag.Tip, FallbackValue={x:Null}}" AutomationProperties.Name="{Binding Stage}">
+                                <TextBlock Text="{Binding Stage}" TextTrimming="CharacterEllipsis" />
+                              </Button>
+                            </DockPanel>
+                          </DataTemplate>
+                          <DataTemplate x:DataType="itemsvm:StageGroup">
+                            <ItemsControl Classes="stage-words" ItemsSource="{Binding Words}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                  <ctl:SeparatedWrapPanel />
+                                </ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.DataTemplates>
+                                <DataTemplate x:DataType="itemsvm:ProjectWord">
+                                  <DockPanel Classes="project-word">
+                                    <TextBlock Classes="separator" DockPanel.Dock="Right" Text="{x:Static res:UseText.StageMark}" />
+                                    <TextBlock Classes="project" Text="{Binding Name}" TextWrapping="Wrap" />
+                                  </DockPanel>
+                                </DataTemplate>
+                                <DataTemplate x:DataType="itemsvm:StageWord">
+                                  <DockPanel Classes="stage-line">
+                                    <TextBlock Classes="separator next" DockPanel.Dock="Right" Text="{x:Static res:UseText.DetailSeparator}" IsVisible="{Binding !EndsLine}" />
+                                    <ctl:TagChip Classes="after" DockPanel.Dock="Right" Content="{x:Static res:Strings.ProtectedStage}" IsVisible="{Binding ShowsProtected}" />
+                                    <TextBlock Classes="muted after" DockPanel.Dock="Right" Classes.danger="{Binding Stage.IsUnusable}" Text="{Binding Stage.Status}" IsVisible="{Binding ShowsStatus}" TextWrapping="Wrap" />
+                                    <Button Classes="link stage" Command="{Binding Stage.OpenCommand}" ToolTip.Tip="{Binding Stage.Tag.Tip, FallbackValue={x:Null}}" AutomationProperties.Name="{Binding Stage.Stage}">
+                                      <TextBlock Text="{Binding Stage.StageName}" TextWrapping="Wrap" />
+                                    </Button>
+                                  </DockPanel>
+                                </DataTemplate>
+                              </ItemsControl.DataTemplates>
+                            </ItemsControl>
+                          </DataTemplate>
+                        </ItemsControl.DataTemplates>
+                      </ItemsControl>
+                    </ctl:FieldRow>
+
+                    <ctl:FieldRow x:Name="CreatedRow" Classes="boxed item-field" Label="{x:Static res:Strings.Created}" IsVisible="{Binding CreatedDay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <ctl:SelectableValueText x:Name="CreatedText" Classes="value" Text="{Binding CreatedDay}" ToolTip.Tip="{Binding TimesTip}" TextTrimming="CharacterEllipsis" />
+                    </ctl:FieldRow>
+                    <ctl:FieldRow x:Name="ChangedRow" Classes="boxed item-field" Label="{x:Static res:Strings.Changed}" IsVisible="{Binding ChangedLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                      <ctl:SelectableValueText x:Name="ChangedText" Classes="value" Text="{Binding ChangedLine}" ToolTip.Tip="{Binding TimesTip}" TextTrimming="CharacterEllipsis" />
+                    </ctl:FieldRow>
+                      </ctl:GroupedRows>
+                    </ctl:BoxedTable>
+                  </StackPanel>
+                  <!-- The pane's smaller forms: an attachment's removal, a kind change, a field's removal and the one-time code's setup and removal. -->
+                  <ctl:Card Classes="danger" IsVisible="{Binding Attachments.IsRemoving}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding Attachments.CancelRemoveCommand}">
+                    <StackPanel Classes="form-body">
+                      <TextBlock Text="{Binding Attachments.RemovePrompt}" TextWrapping="Wrap" />
+                      <StackPanel Classes="form-buttons">
+                        <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Attachments.CancelRemoveCommand}" />
+                        <Button x:Name="RemoveAttachmentConfirm" Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding Attachments.ConfirmRemoveCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </ctl:Card>
+                  <!-- A kind change that gives agents fields more freely is written only after the person has seen
+                       which fields and which rules. -->
+                  <ctl:Card IsVisible="{Binding IsConfirmingKindChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmKindChangeCommand}" ctl:FormKeys.Cancel="{Binding CancelKindChangeCommand}">
+                    <StackPanel Classes="form-body">
+                      <ItemsControl ItemsSource="{Binding KindChangeLines}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <StackPanel Classes="form-buttons">
+                        <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelKindChangeCommand}" />
+                        <Button Name="ConfirmKindChange" Classes="primary" Content="{x:Static res:Strings.ChangeKind}" Command="{Binding ConfirmKindChangeCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </ctl:Card>
+                  <ctl:Card Classes="danger" IsVisible="{Binding IsRemovingField}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveFieldCommand}">
+                    <StackPanel Classes="form-body">
+                      <TextBlock Text="{Binding RemoveFieldPrompt}" TextWrapping="Wrap" />
+                      <StackPanel Classes="form-buttons">
+                        <Button x:Name="KeepField" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveFieldCommand}" />
+                        <Button Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding ConfirmRemoveFieldCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </ctl:Card>
+
+                  <!-- Core keeps the setup as KeePassXC 2.8 keeps a TOTP, and refuses one it cannot compute, naming no value. -->
+                  <ctl:Card IsVisible="{Binding IsSettingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmSetTotpCommand}" ctl:FormKeys.Cancel="{Binding CancelSetTotpCommand}" ctl:FormKeys.Draft="{Binding SetTotpDraft}">
+                    <StackPanel Classes="form-body">
+                      <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SetUpAOneTimeCode}" />
+                      <TextBlock Classes="label" Text="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
+                      <ctl:MaskedInput x:Name="NewTotp"
+                                       Classes="field setup-key" DataValidationErrors.HasErrors="{Binding HasTotpSetupProblem}"
+                                       HorizontalAlignment="Left"
+                                       Sink="{Binding NewTotp}"
+                                       MaskedLength="{Binding NewTotp.MaskedLength}"
+                                       AutomationProperties.Name="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
+                      <TextBlock x:Name="TotpSetupProblem"
+                                 Classes="caption danger"
+                                 TextWrapping="Wrap"
+                                 IsVisible="{Binding HasTotpSetupProblem}"
+                                 ctl:Announcer.Says="{Binding TotpSetupProblem}" Text="{Binding TotpSetupProblem}" />
+                      <TextBlock Classes="caption" IsVisible="{Binding NewTotp.Note.Length}" Text="{Binding NewTotp.Note}" />
+                      <TextBlock Classes="caption" Text="{x:Static res:Strings.StaysHiddenAfterYouSave}" />
+                      <!-- The code the key gives now, to check against the site before its setup page is gone (final F2-6). -->
+                      <ctl:BoxedTable x:Name="SetupCodeCheck" Classes="setup-check" HorizontalAlignment="Left" IsVisible="{Binding HasSetupCode}">
+                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.CurrentCode}">
+                          <ctl:FieldRow.Actions>
+                            <TextBlock Classes="seconds" Text="{Binding SetupCodeLeft}" />
+                          </ctl:FieldRow.Actions>
+                          <TextBlock Classes="cell mono" DataContext="{Binding SetupCheck}" x:DataType="itemsvm:ShownCode" Text="{Binding Code}" />
+                        </ctl:FieldRow>
+                      </ctl:BoxedTable>
+                      <TextBlock Classes="caption" IsVisible="{Binding HasSetupCode}" Text="{x:Static res:Strings.EnterTheCurrentCodeOnTheSiteToFinish}" />
+                      <StackPanel Classes="form-buttons">
+                        <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelSetTotpCommand}" />
+                        <Button x:Name="SaveTotp" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmSetTotpCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </ctl:Card>
+
+                  <ctl:Card Classes="danger" IsVisible="{Binding IsRemovingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveTotpCommand}">
+                    <StackPanel Classes="form-body">
+                      <TextBlock Text="{x:Static res:Strings.RemoveTheOneTimeCodeFromThisItem}" TextWrapping="Wrap" />
+                      <StackPanel Classes="form-buttons">
+                        <Button x:Name="KeepTotp" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveTotpCommand}" />
+                        <Button x:Name="ConfirmRemoveTotp" Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding ConfirmRemoveTotpCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </ctl:Card>
+              </StackPanel>
+              <!-- Outside the column, whose spacing would count each of them as a row and scroll a pane that fits. -->
+              <!-- A type that gives agents more waits on the rules' Confirmation form, as a sheet over the pane (#25, #26); Cancel keeps the type. -->
+              <Popup x:Name="LooseningPopup"
+                     PlacementTarget="{Binding #ItemFields}"
+                     Placement="Center"
+                     IsOpen="{Binding ShowsLoosening}"
+                     ShouldUseOverlayLayer="True">
+                <ctl:SheetBox x:Name="TypeLoosening" Width="{DynamicResource KpSheetWidth}">
+                  <agents:LooseningFormView DataContext="{Binding Loosening}" />
+                </ctl:SheetBox>
+              </Popup>
+              <Popup x:Name="EmptyEditPrompt"
+                     Placement="BottomEdgeAlignedLeft"
+                     IsLightDismissEnabled="True"
+                     ShouldUseOverlayLayer="True"
+                     Opened="OnEmptyEditOpened"
+                     Closed="OnEmptyEditClosed">
+                <Border x:Name="EmptyEditBox" x:DataType="itemsvm:EmptyEditText" DataContext="{x:Null}" Classes="popover edit-prompt" KeyboardNavigation.TabNavigation="Cycle">
+                  <StackPanel Classes="form-body">
+                    <StackPanel>
+                      <TextBlock x:Name="EmptyEditQuestion" Text="{Binding Question}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock x:Name="EmptyEditNotice" IsVisible="{Binding RevealsValues}" Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EditRevealsValues}" />
+                    </StackPanel>
+                    <StackPanel Classes="form-buttons end">
+                      <Button x:Name="CancelEmptyEdit" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Click="OnCancelEmptyEdit"
+                              AutomationProperties.HelpText="{Binding HelpText}" />
+                      <Button x:Name="ConfirmEmptyEdit" Classes="primary" Content="{x:Static res:Strings.Edit}" Click="OnConfirmEmptyEdit"
+                              AutomationProperties.HelpText="{Binding HelpText}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </Popup>
+              <!-- Type and rules for the field its ⋯ menu opened it from. -->
+              <Popup x:Name="TypeAndRulesPopup"
+                     PlacementTarget="{Binding #ItemFields}"
+                     Placement="BottomEdgeAlignedRight"
+                     IsLightDismissEnabled="True"
+                     ShouldUseOverlayLayer="True"
+                     Closed="OnTypeAndRulesClosed">
+                <Border x:Name="TypeAndRules" Classes="popover type-and-rules"
+                        DataContext="{Binding TypeAndRules}" x:DataType="itemsvm:TypeAndRulesViewModel"
+                        AutomationProperties.Name="{x:Static res:Strings.TypeAndRules}"
+                        ctl:FormKeys.Cancel="{Binding CloseCommand}">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="mono rules-field" Text="{Binding Field}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.TypeAndRules}" VerticalAlignment="Center" />
+                    </Grid>
+                    <ctl:BoxedTable Classes="in-sheet">
+                      <ctl:GroupedRows>
+                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.FieldType}">
+                          <Button x:Name="TypeAndRulesType" Classes="ghost sm" HorizontalAlignment="Left" IsEnabled="{Binding CanRetype}"
+                                  AutomationProperties.Name="{Binding TypeName}">
+                            <StackPanel Classes="mark-words">
+                              <ctl:KpIcon Classes="muted small" Icon="eye-off" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
+                              <ctl:TagChip Classes="guessed" IsVisible="{Binding IsGuessed}" />
+                              <TextBlock Text="{Binding TypeName}" VerticalAlignment="Center" />
+                              <ctl:KpIcon Classes="small" Icon="chevron-down" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Button.Flyout>
+                              <ctl:Popover Placement="BottomEdgeAlignedLeft">
+                                <items:FieldTypeMenuView DataContext="{Binding Menu}" />
+                              </ctl:Popover>
+                            </Button.Flyout>
+                          </Button>
+                        </ctl:FieldRow>
+                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.StartsHiddenLabel}">
+                          <ctl:FieldRow.Actions>
+                            <ToggleSwitch x:Name="TypeAndRulesHidden" IsChecked="{Binding StartsHidden, Mode=OneWay}" Command="{Binding HideCommand}" IsEnabled="{Binding CanHide}"
+                                          OnContent="" OffContent=""
+                                          ToolTip.Tip="{Binding HiddenTip}"
+                                          AutomationProperties.Name="{x:Static res:Strings.StartsHiddenLabel}"
+                                          AutomationProperties.HelpText="{Binding HiddenTip}" />
+                          </ctl:FieldRow.Actions>
+                        </ctl:FieldRow>
+                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Agents}">
+                          <StackPanel Classes="mark-words" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding AgentsRule}" />
+                            <TextBlock Classes="muted" Text="·" />
+                            <TextBlock Classes="muted" Text="{Binding AgentsWhy}" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                        </ctl:FieldRow>
+                      </ctl:GroupedRows>
+                    </ctl:BoxedTable>
+                    <TextBlock x:Name="TypeAndRulesAgent" Classes="caption" Text="{Binding AgentLine}" IsVisible="{Binding HasAgentLine}" TextWrapping="Wrap" />
+                    <TextBlock Classes="caption" Text="{Binding Gives}" IsVisible="{Binding HasGives}" TextWrapping="Wrap" />
+                    <Button x:Name="TypeAndRulesLimits" Classes="link" HorizontalAlignment="Left" Content="{x:Static res:Strings.ChangeInAgents}" Command="{Binding LimitsCommand}" />
+                  </StackPanel>
+                </Border>
+              </Popup>
+              </Panel>
+            </ScrollViewer>
+            </DockPanel>
+          </DataTemplate>
+        </ContentControl.DataTemplates>
+      </ContentControl>
+
+      <!-- New item opens in place in the item pane, in edit mode, over whatever the pane showed. -->
+      <items:NewItemSheet x:Name="NewItemPane" />
+
+        </Panel>
+      </DockPanel>
+    </ctl:ListDetail>
+
+  </DockPanel>
+
+</UserControl>

@@ -53,6 +53,82 @@ public sealed class VaultRecycleBinTests : IDisposable
         Assert.Equal("env/billing", recycled.OriginalGroupPath, StringComparer.Ordinal);
     }
 
+    [Fact]
+    public void Recycled_entries_of_one_name_are_told_apart_and_no_other_is()
+    {
+        using var vault = Seeded(out _);
+
+        foreach (var (group, title, username, url) in ((string, string, string, string)[])
+        [
+            ("servers/one", "Mail", "alice", "https://mail.example"),
+            ("servers/two", "Mail", "shared", "https://two.example"),
+            ("servers/three", "Mail", "shared", "https://mail.example"),
+            ("servers/four", "Router", "admin", "https://router.example"),
+        ])
+        {
+            vault.AddEntry(new VaultEntry { Title = title, Username = username, Password = "value", Url = url, GroupPath = group });
+            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName(group, title)));
+        }
+
+        var tells = vault.ReadRecycled().ToDictionary(row => row.OriginalGroupPath!, row => row.Tell, StringComparer.Ordinal);
+
+        Assert.Equal("alice", tells["servers/one"]);
+        Assert.Equal("two.example", tells["servers/two"]);
+        Assert.Equal("", tells["servers/three"]);
+        Assert.Null(tells["servers/four"]);
+    }
+
+    /// <summary>Of a web address only the site's host is told, since a password can stand in any other part of it, or alone in its place.</summary>
+    [Theory]
+    [InlineData("https://H.example:8443/x", "h.example")]
+    [InlineData("https://192.0.2.7/admin", "192.0.2.7")]
+    [InlineData("https://h.example/login?user=robot&password=Hunter2pw", "h.example")]
+    [InlineData("h.example/login?password=Hunter2pw", "h.example")]
+    [InlineData("https://h.example/#access_token=Hunter2pw", "h.example")]
+    [InlineData("https://hooks.example/services/T0/B0/a1b2c3d4e5f6g7h8Hunter2pw", "hooks.example")]
+    [InlineData("https://robot:Hunter2pw@h.example", "")]
+    [InlineData("robot:Hunter2pw@h.example", "")]
+    [InlineData("https://robot:Hunter2pw/x@h.example", "")]
+    [InlineData("postgres://robot:Hunter2pw/x@h.example/db", "")]
+    [InlineData("Server=h.example;User=robot;Password=Hunter2pw", "")]
+    [InlineData(" https://robot:Hunter2pw@h.example", "")]
+    [InlineData("\thttps://robot:Hunter2pw@h.example", "")]
+    [InlineData("https://robot:Hunter2pw x@h.example", "")]
+    [InlineData("https://robot:Hunter2pw/x@h.example/@team", "")]
+    [InlineData("https://robot:Hunter2pw#x@h.example/@team", "")]
+    [InlineData("//robot:Hunter2pw@h.example", "")]
+    [InlineData("cmd://plink robot@h.example -pw Hunter2pw", "")]
+    [InlineData("see https://robot:Hunter2pw@h.example", "")]
+    [InlineData("Hunter2pw", "")]
+    [InlineData("https://Hunter2pw/x@h.example", "")]
+    [InlineData("https://robot:12345/x@h.example", "")]
+    public void Only_the_host_of_a_web_address_tells_recycled_entries_apart(string url, string expected)
+    {
+        using var vault = Seeded(out _);
+
+        foreach (var (group, address) in new[] { ("one", url), ("two", "https://plain.example") })
+        {
+            vault.AddEntry(new VaultEntry { Title = "Mail", Username = "shared", Password = "value", Url = address, GroupPath = group });
+            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName(group, "Mail")));
+        }
+
+        Assert.Equal(expected, vault.ReadRecycled().Single(row => row.OriginalGroupPath == "one").Tell);
+    }
+
+    [Theory]
+    [InlineData("sam", "sam ", true)]
+    [InlineData("sam", "s\u200Bam", false)]
+    [InlineData("sam", "sam\u200B", true)]
+    [InlineData("sam", "sam\u3164", true)]
+    [InlineData("sam smith", "sam\u00A0 smith", true)]
+    [InlineData("sam", "Sam", false)]
+    public void Usernames_that_look_alike_tell_nothing(string first, string second, bool alike)
+    {
+        var tells = SameNames.Tells([(first, ""), (second, "")]);
+
+        Assert.Equal(alike ? ["", ""] : [first, second], tells);
+    }
+
     /// <summary>
     /// A tombstone says an object was deleted, and a merge that believed one would delete the
     /// entry in the other copy of the vault. Recycling is not that; purging is.
@@ -84,6 +160,63 @@ public sealed class VaultRecycleBinTests : IDisposable
 
         Assert.Equal(Assert.Single(vault.ReadRecycled()).Id, recycled);
         Assert.Equal(RestoreOutcome.Restored, vault.RestoreRecycled(recycled));
+    }
+
+    /// <summary>The Trash reads a deleted item's fields by its identity, named first and a value only when it is asked for.</summary>
+    [Fact]
+    public void A_recycled_items_fields_are_named_without_values_and_read_one_at_a_time()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "Host", out _));
+        vault.CreateEntry(
+            new VaultEntry { Title = "Resend", GroupPath = "Host", Username = "me", Password = "s3cret", Kind = ItemKind.ApiKey },
+            [new FieldWrite("Region", "eu-west", Protect: false, Type: FieldType.Text), new FieldWrite("Token", "t0ken", Type: FieldType.Secret)],
+            ["env:billing:prod"]);
+
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName("Host", "Resend"), out var id));
+
+        var item = vault.FindRecycled(id)!;
+        Assert.Equal((id, ItemKind.ApiKey), (item.Id, item.Kind));
+        var listed = Assert.Single(vault.ReadRecycled());
+        Assert.Equal(ItemKind.ApiKey, listed.Kind);
+        Assert.Equal(["env:billing:prod"], listed.Tags);
+        Assert.Equal(["UserName", "Password"], item.StandardFields);
+        Assert.Equal(["Region", "Token"], item.Fields.Select(field => field.Name));
+        Assert.DoesNotContain("s3cret", item.ToString(), StringComparison.Ordinal);
+
+        Assert.Equal("s3cret", vault.ReadRecycledField(id, "Password"));
+        Assert.Equal("t0ken", vault.ReadRecycledField(id, "Token"));
+        Assert.Null(vault.ReadRecycledField(id, "Absent"));
+    }
+
+    /// <summary>Only what is in the bin answers to a recycled identity: an item put back or erased no longer does.</summary>
+    [Fact]
+    public void A_restored_or_purged_item_can_not_be_read_by_its_old_identity()
+    {
+        using var vault = Seeded(out _);
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(_token, out var restored));
+        Assert.Equal(RestoreOutcome.Restored, vault.RestoreRecycled(restored));
+        Assert.Null(vault.FindRecycled(restored));
+        Assert.Null(vault.ReadRecycledField(restored, "Password"));
+
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(_token, out var purged));
+        Assert.True(vault.PurgeRecycled(purged));
+        Assert.Null(vault.FindRecycled(purged));
+        Assert.Null(vault.ReadRecycledField(purged, "Password"));
+        Assert.Null(vault.FindRecycled(default));
+    }
+
+    [Fact]
+    public void A_recycled_items_reference_still_names_its_source()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        vault.AddEntry(new VaultEntry { Title = "Source", Password = "s3cret" });
+        var uuid = vault.ReadEntries().Single().Uuid!;
+        vault.CreateEntry(new VaultEntry { Title = "Follower" }, [new FieldWrite("Key", $"{{REF:P@I:{uuid}}}", Type: FieldType.Reference)], []);
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName(string.Empty, "Follower"), out var id));
+
+        Assert.Equal("Source", vault.FollowRecycledReference(id, "Key")!.Source!.Title);
+        Assert.Null(vault.FollowRecycledReference(id, "Absent"));
     }
 
     /// <summary>
@@ -520,17 +653,17 @@ public sealed class VaultRecycleBinTests : IDisposable
         Assert.True(vault.RecyclesDeletedEntries);
     }
 
-    // ---------------------------------------------------------------- a deleted group
+    // ---------------------------------------------------------------- a group another app or an earlier version recycled whole
 
     /// <summary>A group goes into the bin whole, and each item in it is listed with the path it had and when its group went.</summary>
     [Fact]
-    public void AnItemOfADeletedGroup_IsListedWithThePathItHad_AndIsLiveNowhere()
+    public void AnItemOfARecycledGroup_IsListedWithThePathItHad_AndIsLiveNowhere()
     {
         var clock = new ManualClock();
         using var vault = Servers(out _, clock: clock);
         clock.Advance(TimeSpan.FromMinutes(1));
 
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers"));
+        vault.RecycleGroupUnchecked("servers");
 
         Assert.Equal(
             ["servers/db/B", "servers/web/A"],
@@ -545,13 +678,13 @@ public sealed class VaultRecycleBinTests : IDisposable
 
     /// <summary>Each item comes back at the path it had; a group on the way the vault no longer has is made again, once.</summary>
     [Fact]
-    public void RestoringItemsOfADeletedGroup_PutsEachBackAtItsPath_MakingItsGroupsOnce()
+    public void RestoringItemsOfARecycledGroup_PutsEachBackAtItsPath_MakingItsGroupsOnce()
     {
         var path = NewVaultPath();
 
         using (var vault = Servers(out _, path))
         {
-            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers"));
+            vault.RecycleGroupUnchecked("servers");
             vault.Save();
         }
 
@@ -575,12 +708,12 @@ public sealed class VaultRecycleBinTests : IDisposable
 
     /// <summary>Where the group that held the deleted one is itself gone into the bin, nothing says where to make it again.</summary>
     [Fact]
-    public void AnItemWhoseDeletedGroupsParentIsGoneToo_ComesBackAtTheRoot()
+    public void AnItemWhoseRecycledGroupsParentIsGoneToo_ComesBackAtTheRoot()
     {
         using var vault = Servers(out _);
 
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers/web"));
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers"));
+        vault.RecycleGroupUnchecked("servers/web");
+        vault.RecycleGroupUnchecked("servers");
 
         var row = vault.ReadRecycled().Single(recycled => recycled.Title == "A");
         Assert.Null(row.OriginalGroupPath);
@@ -590,10 +723,10 @@ public sealed class VaultRecycleBinTests : IDisposable
     }
 
     [Fact]
-    public void RestoringAnItemOfADeletedGroup_OntoANameTakenAgain_ComesBackBesideIt()
+    public void RestoringAnItemOfARecycledGroup_OntoANameTakenAgain_ComesBackBesideIt()
     {
         using var vault = Servers(out _);
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers"));
+        vault.RecycleGroupUnchecked("servers");
         vault.AddEntry(new VaultEntry { Title = "A", Password = "new-value", GroupPath = "servers/web" });
 
         var row = vault.ReadRecycled().Single(recycled => recycled.Title == "A");
@@ -602,10 +735,10 @@ public sealed class VaultRecycleBinTests : IDisposable
     }
 
     [Fact]
-    public void AnItemOfADeletedGroup_IsPurgedLikeAnyOther()
+    public void AnItemOfARecycledGroup_IsPurgedLikeAnyOther()
     {
         using var vault = Servers(out _);
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers"));
+        vault.RecycleGroupUnchecked("servers");
 
         Assert.True(vault.PurgeRecycled(vault.ReadRecycled().Single(row => row.Title == "A").Id));
 
@@ -615,13 +748,13 @@ public sealed class VaultRecycleBinTests : IDisposable
 
     /// <summary>A group whose items were all restored stays in the bin, empty, and emptying the bin still takes it and is a change to save.</summary>
     [Fact]
-    public void EmptyingTheBin_TakesADeletedGroupLeftWithNoItem()
+    public void EmptyingTheBin_TakesARecycledGroupLeftWithNoItem()
     {
         var path = NewVaultPath();
 
         using var vault = Seeded(out _, path);
         vault.Save();
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("env/billing"));
+        vault.RecycleGroupUnchecked("env/billing");
         Assert.Equal(RestoreOutcome.Restored, vault.RestoreRecycled(Assert.Single(vault.ReadRecycled()).Id));
         vault.Save();
 
@@ -643,7 +776,7 @@ public sealed class VaultRecycleBinTests : IDisposable
             Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "empty", out _));
             vault.Save();
 
-            Assert.Equal(GroupOutcome.DeletedPermanently, vault.DeleteGroup("empty"));
+            Assert.Equal(GroupOutcome.Deleted, vault.DeleteGroup("empty"));
             Assert.Equal(1, vault.TombstoneCount);
             Assert.Empty(vault.ReadRecycled());
             vault.Save();

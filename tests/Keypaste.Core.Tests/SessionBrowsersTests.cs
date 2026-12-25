@@ -27,11 +27,16 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
+    private bool _offline;
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-session-browsers-").FullName;
     private readonly ApproverFixture _fixture = new();
     private readonly OwnerLog _log;
     private readonly SessionLifetime _lifetime = new("session-one");
+    private AgentSave? _writeRefusal;
+    private Exception? _writeFailure;
+    private Action? _duringWrite;
     private Vault _vault;
+    private Action? _onBrowserRead;
     private readonly string _key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     public SessionBrowsersTests()
@@ -79,6 +84,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
         var line = Assert.Single(_log.Lines());
         Assert.Equal(AuditTools.Browser, line.GetProperty("tool").GetString());
+        Assert.Equal("browser", line.GetProperty("actor").GetString());
         Assert.Equal("pair", line.GetProperty("args").GetProperty("field").GetString());
         Assert.Equal("granted", line.GetProperty("decision").GetString());
         Assert.Equal("prompt", line.GetProperty("method").GetString());
@@ -93,6 +99,18 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Equal("848 873", PairingCode.Of(Convert.ToBase64String([.. Enumerable.Range(0, 32).Select(b => (byte)b)])));
         Assert.Null(PairingCode.Of(Convert.ToBase64String(new byte[31])));
         Assert.Null(PairingCode.Of("not a key"));
+    }
+
+    [Theory]
+    [InlineData(null, BrowserOutcome.Done)]
+    [InlineData("ask again later", BrowserOutcome.Refused)]
+    public async Task A_press_in_the_pages_list_is_answered_with_why_keypaste_did_not_show_it(string? refusal, BrowserOutcome outcome)
+    {
+        await using var owner = Owner.Start(this, showRefusal: refusal);
+
+        var reply = await owner.Browsers.ShowAsync(new BrowserShowRequest(BrowserShow.Unlock) { VaultName = "Acme" }, BrowserIdentity.ChromeWebStore, "one", Token);
+
+        Assert.Equal(new BrowserReply(outcome, refusal ?? string.Empty), reply);
     }
 
     [Fact]
@@ -227,6 +245,12 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
         // The first version heard and each change re-read Settings; the same version again does not.
         Assert.Equal(3, changes);
+
+        // An extension that looks for an update asks its browser's store, so Offline mode asks for none.
+        _offline = true;
+        var offline = await chrome.CheckAsync(Check("laptop", _key) with { ExtensionVersion = older }, Token);
+        Assert.Equal(BrowserOutcome.Done, offline?.Outcome);
+        Assert.False(offline?.CheckForUpdate);
     }
 
     [Fact]
@@ -327,7 +351,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Equal(PairingCheck.Unknown, pairings.Verify([other], "laptop", BrowserIdentity.ChromeWebStore, _key, out _));
         Assert.Equal(PairingCheck.Valid, pairings.Verify([other, _vault], "laptop", BrowserIdentity.ChromeWebStore, _key, out _));
 
-        besides.Add(new PairingVault(other, edit => Saving(other, edit)));
+        besides.Add(new PairingVault(other, edit => OwnersWrite.To(other, edit)));
         await using var link = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
         Assert.Equal(BrowserOutcome.Done, (await link.CheckAsync(Check("laptop", _key), Token))?.Outcome);
 
@@ -362,6 +386,8 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Equal("removed", lines[^2].GetProperty("method").GetString());
         Assert.Equal("granted", lines[^2].GetProperty("decision").GetString());
         Assert.Equal("laptop", lines[^2].GetProperty("client").GetProperty("label").GetString());
+        Assert.Equal("person", lines[^2].GetProperty("actor").GetString());
+        Assert.Equal("browser", lines[^1].GetProperty("actor").GetString());
         Assert.Equal("not-paired", lines[^1].GetProperty("method").GetString());
     }
 
@@ -788,6 +814,140 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Empty(lockedPick!.Logins);
     }
 
+    /// <summary>A fill of a login in the vault another program saved waits for its reload, and fills what the reloaded vault holds.</summary>
+    [Fact]
+    public async Task A_fill_waits_while_its_vault_waits_to_be_reloaded_then_fills_the_reloaded_password()
+    {
+        var github = AddLogin(string.Empty, "GitHub", "dana", "s3cret", "https://github.com");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        ForeignEdit.InFile(VaultPath, _master, database => SetPassword(database, "n3w-s3cret"));
+
+        var filling = link.ReleaseAsync(Release("https://github.com/", github), Token).AsTask();
+        await owner.HoldsAsync(1);
+        Assert.Equal((UnlockWaitKind.Browser, "laptop"), (owner.Line.WaitingForReload[0].Kind, owner.Line.WaitingForReload[0].Requester));
+        Assert.False(filling.IsCompleted);
+        Reload();
+        _fixture.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal("n3w-s3cret", Assert.Single((await filling.WaitAsync(_wait, Token))!.Logins).Password);
+        Assert.DoesNotContain("denied", _log.Lines().Select(line => line.GetProperty("decision").GetString()));
+    }
+
+    [Fact]
+    public async Task A_fill_nobody_reloads_for_is_refused_unfilled_and_recorded_with_its_page()
+    {
+        var github = AddLogin(string.Empty, "GitHub", "dana", "s3cret", "https://github.com");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        ForeignEdit.InFile(VaultPath, _master, database => SetPassword(database, "n3w-s3cret"));
+
+        var filling = link.ReleaseAsync(Release("https://github.com/", github), Token).AsTask();
+        await owner.HoldsAsync(1);
+        _fixture.Clock.Advance(WaitingToUnlock.Expiry);
+        var reply = await filling.WaitAsync(_wait, Token);
+
+        Assert.Equal((BrowserOutcome.Refused, "another program saved the vault, and nobody reloaded it in keypaste in time"), (reply!.Outcome, reply.Reason));
+        Assert.Empty(reply.Logins);
+        var line = _log.Lines()[^1];
+        Assert.Equal(("denied", "vault-changed", "fill"), (line.GetProperty("decision").GetString(), line.GetProperty("method").GetString(), line.GetProperty("args").GetProperty("field").GetString()));
+        Assert.Equal("another program saved the vault, and nobody reloaded it in keypaste in time, on https://github.com:443", line.GetProperty("reason").GetString());
+    }
+
+    /// <summary>A fill or a code a reload or a merge overtakes is refused with that reason, recorded, and never said to be a lock.</summary>
+    [Theory]
+    [InlineData(SessionWithdrawal.Reload, "the vault was reloaded from its file")]
+    [InlineData(SessionWithdrawal.Merge, "the vault was merged with another program's save")]
+    public async Task A_fill_or_code_overtaken_by_a_reload_is_refused_for_the_reload_and_not_for_a_lock(SessionWithdrawal withdrawal, string reason)
+    {
+        var github = AddLogin(string.Empty, "GitHub", "dana", "s3cret", "https://github.com");
+        _vault.SetTotp(_vault.EntryNameOf(github.ToUpperInvariant())!, _base32Secret);
+        _vault.Save();
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        _onBrowserRead = () => _lifetime.Withdraw(withdrawal);
+
+        var fill = await link.ReleaseAsync(Release("https://github.com/", github), Token);
+        var fillLine = _log.Lines()[^1];
+        var code = await link.CodeAsync(Code("https://github.com/", github), Token);
+        var codeLine = _log.Lines()[^1];
+
+        Assert.Equal((BrowserOutcome.Refused, $"{reason} before the login was filled", 0), (fill!.Outcome, fill.Reason, fill.Logins.Count));
+        Assert.Equal((BrowserOutcome.Refused, $"{reason} before the code was filled", string.Empty), (code!.Outcome, code.Reason, code.Code));
+        Assert.Equal(("denied", "vault-changed"), (fillLine.GetProperty("decision").GetString(), fillLine.GetProperty("method").GetString()));
+        Assert.StartsWith(fill.Reason, fillLine.GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Equal(("denied", "vault-changed"), (codeLine.GetProperty("decision").GetString(), codeLine.GetProperty("method").GetString()));
+        Assert.StartsWith(code.Reason, codeLine.GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>One vault waiting for its reload holds up only what is asked of it: another vault's fill and a page's list go on.</summary>
+    [Fact]
+    public async Task A_vault_waiting_for_its_reload_holds_up_no_other_vaults_fill_and_no_list_another_answers()
+    {
+        var github = AddLogin(string.Empty, "GitHub", "dana", "s3cret", "https://github.com");
+        using var other = new SecondVault(this, "acme");
+        var acme = other.AddLogin("GitHub", "dana@acme", "acme-s3cret", "https://github.com");
+        await using var owner = Owner.Start(this, () => [new PairingVault(_vault, edit => Write(_lifetime, edit)), other.Pairing]);
+        other.Serve(owner);
+        await using var link = await PairedLinkAsync(owner);
+        ForeignEdit.InFile(VaultPath, _master, database => SetPassword(database, "n3w-s3cret"));
+
+        var picked = await link.ReleaseAsync(Release("https://github.com/login", acme), Token).AsTask().WaitAsync(_wait, Token);
+        var listed = await link.ListAsync(List("https://github.com/login"), Token).AsTask().WaitAsync(_wait, Token);
+
+        Assert.Equal("acme-s3cret", Assert.Single(picked!.Logins).Password);
+        Assert.Equal(["acme"], listed!.Names.Select(name => name.Vault));
+
+        Reload();
+        ForeignEdit.InFile(other.Path_, _master, database => SetPassword(database, "acme-n3w"));
+        var filling = link.ReleaseAsync(Release("https://github.com/login", acme), Token).AsTask();
+        await owner.HoldsAsync(1);
+        var own = await CheckedLinkAsync(owner);
+        await using (own)
+        {
+            Assert.Equal("n3w-s3cret", Assert.Single((await own.ReleaseAsync(Release("https://github.com/login", github), Token).AsTask().WaitAsync(_wait, Token))!.Logins).Password);
+        }
+
+        other.Reload();
+        _fixture.Clock.Advance(TimeSpan.FromSeconds(1));
+        var filled = await filling.WaitAsync(_wait, Token);
+        Assert.Equal((BrowserOutcome.Done, string.Empty), (filled!.Outcome, filled.Reason));
+        Assert.Equal("acme-n3w", Assert.Single(filled.Logins).Password);
+    }
+
+    /// <summary>Changes the GitHub login's password as another KeePass app does.</summary>
+    private static void SetPassword(KeePassLib.PwDatabase database, string password)
+    {
+        var entry = database.RootGroup.GetEntries(true).Single(found => found.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == "GitHub");
+        entry.Strings.Set(KeePassLib.PwDefs.PasswordField, new KeePassLib.Security.ProtectedString(true, password));
+    }
+
+    /// <summary>What a page lists and gets of a login is the same whether its notes are readable or hidden, and holds none of them.</summary>
+    [Fact]
+    public async Task A_list_and_a_pick_are_the_same_whether_the_login_s_notes_are_hidden()
+    {
+        const string note = "SENTINEL-NOTE-5e21";
+        var uuid = AddLogin("dev", "GitHub", "ada", "hunter2", "https://github.com");
+        var item = new EntryName("dev", "GitHub");
+        Assert.True(_vault.SetFields(item, [new FieldWrite("Runbook", note, Type: FieldType.Note)]));
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        List<string> answers = [];
+
+        foreach (var hidden in new[] { false, true })
+        {
+            _vault.SetNoteHidden(item, "Runbook", hidden);
+            _vault.Save();
+            var listed = await link.ListAsync(List("https://github.com/login"), Token);
+            var filled = await link.ReleaseAsync(Release("https://github.com/login", uuid), Token);
+            Assert.True(filled is { Outcome: BrowserOutcome.Done }, filled?.Reason);
+            answers.Add($"{string.Join(";", listed!.Names)} {string.Join(";", filled!.Logins)}");
+        }
+
+        Assert.Equal(answers[0], answers[1]);
+        Assert.DoesNotContain(note, answers[0], StringComparison.Ordinal);
+    }
+
     /// <summary>Adds a login and returns its UUID as the vault's rules keep one, in lower case.</summary>
     private string AddLogin(string group, string title, string username, string password, string url, DateTimeOffset? expires = null)
     {
@@ -806,6 +966,11 @@ public sealed partial class SessionBrowsersTests : IDisposable
     private void EditElsewhere(Action<KeePassLib.PwDatabase> edit)
     {
         ForeignEdit.InFile(VaultPath, _master, edit);
+        Reload();
+    }
+
+    private void Reload()
+    {
         var reloaded = _vault.Reload();
         _vault.Dispose();
         _vault = reloaded;
@@ -855,18 +1020,15 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Equal(name, (await link.PairAsync(Pair(), Token))?.Pairing);
     }
 
-    private AgentSave Write(SessionLifetime asked, Func<Vault, bool> apply) =>
-        !ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive ? new AgentSave(AgentSaveOutcome.Locked, "the vault is locked") : Saving(_vault, apply);
-
-    private static AgentSave Saving(Vault vault, Func<Vault, bool> apply)
+    private AgentSave Write(SessionLifetime asked, Func<Vault, bool> apply)
     {
-        if (!apply(vault))
-        {
-            return AgentSave.Unchanged;
-        }
+        var during = _duringWrite;
+        _duringWrite = null;
+        during?.Invoke();
 
-        vault.Save();
-        return AgentSave.Saved;
+        return _writeFailure is { } failure ? throw failure
+        : _writeRefusal is { } refusal ? refusal
+        : !ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive ? new AgentSave(AgentSaveOutcome.Locked, "the vault is locked") : OwnersWrite.To(_vault, apply);
     }
 
     /// <summary>An owner of the test's vault on its own pipe, pairing through <see cref="SessionBrowsers"/>.</summary>
@@ -886,25 +1048,38 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
         internal OwnerPairings Pairings { get; private init; } = null!;
 
-        internal static Owner Start(SessionBrowsersTests test, Func<IReadOnlyList<PairingVault>>? besides = null, Func<IReadOnlyList<string>>? locked = null)
+        internal WaitingToUnlock Line => _served.Authority.Line;
+
+        /// <summary>Waits until that many requests wait in the line for a reload.</summary>
+        internal Task HoldsAsync(int count) =>
+            Eventually.HoldsAsync(() => Line.WaitingForReload.Count == count, _wait, () => $"{Line.WaitingForReload.Count} waiting for a reload, not {count}");
+
+        internal static Owner Start(SessionBrowsersTests test, Func<IReadOnlyList<PairingVault>>? besides = null, Func<IReadOnlyList<string>>? locked = null, string? showRefusal = null)
         {
             var identity = VaultIdentity.Of(test._directory, test.VaultPath);
-            var pairings = new OwnerPairings(BrowserPairings.In(Path.Combine(test._directory, "home")), besides, locked);
+            var pairings = new OwnerPairings(BrowserPairings.In(Path.Combine(test._directory, "home")), besides, locked, (_, _, _, _, _) => Task.FromResult(showRefusal));
             var browsers = new SessionBrowsers(
                 identity,
                 test._lifetime,
                 test._fixture.Gate,
-                lifetime => ReferenceEquals(lifetime, test._lifetime) && lifetime.IsLive ? test._vault : null,
+                lifetime =>
+                {
+                    test._onBrowserRead?.Invoke();
+                    return ReferenceEquals(lifetime, test._lifetime) && lifetime.IsLive ? test._vault : null;
+                },
                 test.Write,
                 () => test._log.Log,
                 pairings,
                 test._fixture.Clock,
-                narrate: null);
+                narrate: null,
+                notKept: null)
+            { IsOffline = () => test._offline };
             var authority = new SessionAuthority(
                 identity,
                 () => test._lifetime.IsLive ? test._lifetime : null,
                 test._fixture.Handler,
                 () => test._log.Log,
+                new SessionEnvironments(test._fixture.Gate, lifetime => ReferenceEquals(lifetime, test._lifetime) && lifetime.IsLive ? test._vault : null, test._fixture.Clock),
                 clock: test._fixture.Clock,
                 browsers: browsers);
             browsers.Removed += (_, pairing) => authority.Unbind(pairing);
@@ -935,7 +1110,16 @@ public sealed partial class SessionBrowsersTests : IDisposable
     {
         private readonly SessionBrowsersTests _test;
         private readonly string _path;
-        private readonly Vault _vault;
+        private Vault _vault;
+
+        internal string Path_ => _path;
+
+        internal void Reload()
+        {
+            var reloaded = _vault.Reload();
+            _vault.Dispose();
+            _vault = reloaded;
+        }
 
         internal SecondVault(SessionBrowsersTests test, string name)
         {
@@ -943,12 +1127,11 @@ public sealed partial class SessionBrowsersTests : IDisposable
             _path = Path.Combine(test._directory, name + ".kdbx");
             _vault = ClaimedVault.Create(_path, _master);
             _vault.Save();
-            Pairing = new PairingVault(_vault, edit => Saving(_vault, edit));
         }
 
         internal SessionLifetime Lifetime { get; } = new("session-acme");
 
-        internal PairingVault Pairing { get; }
+        internal PairingVault Pairing => new(_vault, edit => OwnersWrite.To(_vault, edit));
 
         internal string AddLogin(string title, string username, string password, string url)
         {
@@ -964,11 +1147,12 @@ public sealed partial class SessionBrowsersTests : IDisposable
                 Lifetime,
                 _test._fixture.Gate,
                 lifetime => ReferenceEquals(lifetime, Lifetime) && lifetime.IsLive ? _vault : null,
-                (_, edit) => Saving(_vault, edit),
+                (_, edit) => OwnersWrite.To(_vault, edit),
                 () => _test._log.Log,
                 owner.Pairings,
                 _test._fixture.Clock,
-                narrate: null);
+                narrate: null,
+                notKept: null);
 
         public void Dispose()
         {

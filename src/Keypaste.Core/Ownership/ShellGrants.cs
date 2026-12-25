@@ -1,8 +1,7 @@
 namespace Keypaste.Core.Ownership;
 
 /// <summary>
-/// The shells a person allowed to load a stage, each with the names, items and protection they were shown, and for a folder's file a
-/// digest of its text, for one unlock only.
+/// Shells approved for one unlock, bound to the names, items and protection shown, any folder link and the verified file text if present.
 /// </summary>
 /// <remarks>
 /// Held in the owner's memory alone, never in the vault or on disk. The lock that ends the unlock forgets every grant, and a
@@ -11,7 +10,7 @@ namespace Keypaste.Core.Ownership;
 internal sealed class ShellGrants
 {
     private readonly Lock _gate = new();
-    private readonly Dictionary<Key, EnvPreview> _grants = [];
+    private readonly Dictionary<Key, (EnvPreview Shown, string Vault)> _grants = [];
     private SessionLifetime? _unlock;
 
     /// <summary>How many grants the current unlock holds.</summary>
@@ -33,8 +32,9 @@ internal sealed class ShellGrants
     /// <param name="stage">The stage.</param>
     /// <param name="directory">The folder the person was shown.</param>
     /// <param name="shown">What the person was shown.</param>
-    /// <param name="file">A digest of the folder's verified file the person was shown, or null for a set no file names.</param>
-    internal void Grant(SessionLifetime lifetime, ShellBinding shell, string project, string stage, string directory, EnvPreview shown, string? file = null)
+    /// <param name="vault">The identity key of the vault the stage was released from.</param>
+    /// <param name="file">A digest of the folder link and any verified file, or null for an unlinked request.</param>
+    internal void Grant(SessionLifetime lifetime, ShellBinding shell, string project, string stage, string directory, EnvPreview shown, string vault, string? file = null)
     {
         ArgumentNullException.ThrowIfNull(lifetime);
 
@@ -45,7 +45,7 @@ internal sealed class ShellGrants
                 return;
             }
 
-            _grants[new Key(shell.Pid, shell.Started, shell.Terminal, project, stage, directory, file)] = shown;
+            _grants[new Key(shell.Pid, shell.Started, shell.Terminal, project, stage, directory, file)] = (shown, vault);
         }
     }
 
@@ -55,7 +55,7 @@ internal sealed class ShellGrants
     /// <param name="project">The project.</param>
     /// <param name="stage">The stage.</param>
     /// <param name="directory">The folder.</param>
-    /// <param name="file">A digest of the folder's verified file, or null for a set no file names: another file's text, a literal's value included, is another grant.</param>
+    /// <param name="file">A digest of the folder link and any verified file. A changed literal needs another grant.</param>
     /// <returns>The names, items and protection the person was shown, or null.</returns>
     internal EnvPreview? Of(SessionLifetime lifetime, ShellBinding shell, string project, string stage, string directory, string? file = null)
     {
@@ -64,21 +64,20 @@ internal sealed class ShellGrants
         lock (_gate)
         {
             return ReferenceEquals(_unlock, lifetime) && lifetime.IsLive
-                && _grants.TryGetValue(new Key(shell.Pid, shell.Started, shell.Terminal, project, stage, directory, file), out var shown)
-                    ? shown
+                && _grants.TryGetValue(new Key(shell.Pid, shell.Started, shell.Terminal, project, stage, directory, file), out var grant)
+                    ? grant.Shown
                     : null;
         }
     }
 
-    /// <summary>Forgets every shell's grant to load one stage, as renaming the stage does: a shell asks again for the stage by its new name.</summary>
-    /// <param name="project">The environment.</param>
-    /// <param name="stage">The stage's old name.</param>
+    /// <summary>Forgets every shell's grant to load one stage or any of a project's, as renaming or removing the stage and renaming or deleting the project do, so a shell asks again.</summary>
+    /// <param name="gone">The stage or the project, by its old name.</param>
     /// <returns>How many grants ended.</returns>
-    internal int End(string project, string stage)
+    internal int End(ShellGrantScope gone)
     {
         lock (_gate)
         {
-            var ended = _grants.Keys.Where(key => string.Equals(key.Project, project, StringComparison.Ordinal) && string.Equals(key.Stage, stage, StringComparison.Ordinal)).ToList();
+            var ended = _grants.Where(grant => gone.Covers(grant.Value.Vault, grant.Key.Project, grant.Key.Stage)).Select(grant => grant.Key).ToList();
             ended.ForEach(key => _grants.Remove(key));
             return ended.Count;
         }

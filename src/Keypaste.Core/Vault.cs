@@ -32,6 +32,7 @@ public sealed class Vault : IDisposable
     private long _usesSaved;
     private bool _writing;
     private bool _disposed;
+    private readonly List<Vault> _merging = [];
     private bool _backedUp;
     private bool _rekeyed;
     private VaultBackup? _lastKept;
@@ -42,6 +43,7 @@ public sealed class Vault : IDisposable
     private FileRead? _lastRead;
     private bool _keyDerivationChanged;
     private bool _upgradesFormat;
+    private readonly bool _asksBeforeUpgrade;
     private Func<Vault, bool>? _beforeEachSave;
     private ImmutableArray<Action<VaultUpkeep>> _onOpen = [];
     private ImmutableArray<Action<VaultUpkeep>> _beforeEachWrite = [];
@@ -59,6 +61,54 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             _interop.SeeEveryType();
+        }
+    }
+
+    /// <summary>
+    /// What keeps this vault's file as it is, or null while keypaste may save it: asked of the file each time, since it can be marked and
+    /// unmarked while the vault is open, and otherwise whether an upgrade made in memory waits for the next unlock.
+    /// </summary>
+    public VaultWriteBlock? WriteBlock => VaultWriteBlocks.Of(Path) ?? (AwaitsUpgrade ? VaultWriteBlock.Upgrade : null);
+
+    /// <summary>
+    /// Whether this vault opened from a read-only file and its first upgrade, which a person agrees to before it is written, was made in
+    /// memory alone. It is read as an upgraded vault is; nothing saves it until it is unlocked again.
+    /// </summary>
+    public bool AwaitsUpgrade => _upgradeWaits;
+
+    // Read without the lock, which a save holds, since a screen asks it while it draws.
+    private volatile bool _upgradeWaits;
+
+    /// <summary>
+    /// Counts what opening the vault converted as read from its file rather than as a change to save, since it follows from the file alone
+    /// and the file stays as it is; the next save writes it.
+    /// </summary>
+    /// <param name="asksFirst">Whether it is a first upgrade, which waits for the person's word.</param>
+    internal void KeepConversionInMemory(bool asksFirst)
+    {
+        lock (_state)
+        {
+            _pending = false;
+            _base = _interop.TakeBase(_baseKey);
+            _upgradeWaits = asksFirst;
+        }
+    }
+
+    /// <summary><see cref="KeepConversionInMemory"/> for a fresh copy of <paramref name="open"/>'s read-only file, or of one whose first upgrade <paramref name="open"/>'s person was not asked about.</summary>
+    private void KeepConversionAs(Vault open)
+    {
+        if (_pending && (VaultWriteBlocks.Of(Path) is not null || (_asksBeforeUpgrade && open.AwaitsUpgrade)))
+        {
+            KeepConversionInMemory(_asksBeforeUpgrade);
+        }
+    }
+
+    /// <exception cref="VaultNotSavedException">Something keeps the file as it is.</exception>
+    private void ThrowIfReadOnly()
+    {
+        if (WriteBlock is { } block)
+        {
+            throw new VaultNotSavedException(block);
         }
     }
 
@@ -96,6 +146,8 @@ public sealed class Vault : IDisposable
         {
             // A copy this vault opens to reload or merge its file holds what another program saved there, which may be what an earlier
             // keypaste wrote: the one that may save is converted as the unlock converted this one, before its upkeep reads it.
+            _asksBeforeUpgrade = Upgrades.VaultUpgrade.AsksFirst(this);
+
             if (claim is not null && interop.ConvertShapes() is { Changed: true } converted)
             {
                 _pending = true;
@@ -429,6 +481,25 @@ public sealed class Vault : IDisposable
         return _pending ? SavedRead.Unsaved : SavedRead.Current;
     }
 
+    /// <summary>Whether another program's save to the file waits to be taken in here, whatever change of this vault's waits too.</summary>
+    /// <returns>Null while a save here is writing or the file cannot be read, when it cannot be told.</returns>
+    /// <remarks>Reads the whole file only when <see cref="QuickSaveState"/> would, so a wait may poll it.</remarks>
+    internal bool? AwaitsReload()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return Compare(unlessUnchanged: true) switch
+            {
+                SavedRead.ChangedOnDisk => true,
+                SavedRead.Current => false,
+                SavedRead.Unsaved when !_writing && _stamp is not null => false,
+                _ => null,
+            };
+        }
+    }
+
     /// <summary>The size and last-write time of the file <see cref="Path"/> names, through a link; null when they cannot be read.</summary>
     private (long Length, DateTime WrittenAt)? FileFacts()
     {
@@ -446,7 +517,10 @@ public sealed class Vault : IDisposable
     /// <summary>What a whole read of the file found against <paramref name="Stamp"/>, and the size and time the file had before that read.</summary>
     private sealed record FileRead(byte[] Stamp, (long Length, DateTime WrittenAt) Facts, bool Matches);
 
-    /// <summary>Opens what the file holds now with the factors this vault was opened with.</summary>
+    /// <summary>
+    /// Opens what the file holds now with the factors this vault was opened with, and saves what opening it converted, as an unlock does,
+    /// since a vault that differs from its file releases nothing.
+    /// </summary>
     /// <returns>A new vault over <see cref="Path"/>. This one is left as it was, for the caller to dispose.</returns>
     /// <exception cref="InvalidMasterPasswordException">Those factors no longer open the file: another program changed them.</exception>
     /// <exception cref="HardwareKeyException">The hardware key did not answer.</exception>
@@ -455,7 +529,8 @@ public sealed class Vault : IDisposable
     /// For a person reloading after another program saved, as KeePassXC reloads. The key is
     /// the one this vault already holds, so no password is asked again; a hardware key is, because
     /// its answer depends on the file. The digest is taken before the file is read, so a write landing
-    /// between the two leaves the new vault changed on disk rather than stamped over what it missed.
+    /// between the two leaves the new vault changed on disk rather than stamped over what it missed. A conversion that could not be saved,
+    /// as in a file nothing may write, or that is the first upgrade, which a person is asked about before it is written, stays unsaved in the copy.
     /// </remarks>
     public Vault Reload()
     {
@@ -469,7 +544,28 @@ public sealed class Vault : IDisposable
         }
 
         var stamp = SourceSnapshot.Digest(Path) ?? throw new VaultException($"Could not read '{Path}'.");
-        return new Vault(KeePassInterop.Reopen(Path, key), Path, stamp, _claim, Clock, copyOf: this);
+        var reloaded = new Vault(KeePassInterop.Reopen(Path, key), Path, stamp, _claim, Clock, copyOf: this) { BeforeEachSave = BeforeEachSave };
+
+        reloaded.KeepConversionAs(this);
+
+        if (reloaded is { _pending: true, _asksBeforeUpgrade: false })
+        {
+            using var saving = Merging(reloaded);
+
+            // A test holds this save as it holds the open copy's.
+            reloaded._interop.WhileWriting = _interop.WhileWriting;
+
+            try
+            {
+                reloaded.Save();
+            }
+            catch (Exception ex) when (ex is VaultException or ObjectDisposedException)
+            {
+                // The person still gets the file's contents; the copy says it is unsaved, and its next save writes the conversion.
+            }
+        }
+
+        return reloaded;
     }
 
     /// <summary>Merges this open copy into <paramref name="file"/>, a fresh open of the file another program saved, leaving this copy as it was.</summary>
@@ -530,6 +626,7 @@ public sealed class Vault : IDisposable
     /// <param name="copyPath">The conflicted copy, opened with this unlock's key.</param>
     /// <param name="save">False only to say what merging would do.</param>
     /// <returns>What the merge took from the copy, or why there is no merge.</returns>
+    /// <exception cref="ObjectDisposedException">This vault was closed, which closes the copies it was merging; the file is as it was.</exception>
     public VaultMergeSave MergeConflictedCopy(string copyPath, bool save)
     {
         ArgumentNullException.ThrowIfNull(copyPath);
@@ -545,12 +642,22 @@ public sealed class Vault : IDisposable
         if (save)
         {
             ThrowUnlessHeld();
+
+            if (WriteBlock is { } block)
+            {
+                return new VaultMergeSave(VaultMergeSaveOutcome.SaveFailed, VaultWriteBlocks.Why(block));
+            }
         }
 
         try
         {
             using var copy = Reread(copyPath, key, claim: null, copyOf: this);
+            using var copyOpen = Merging(copy);
             using var file = Reread(Path, key, _claim, copyOf: this);
+            using var fileOpen = Merging(file);
+
+            // A test holds this save as it holds the open copy's.
+            file._interop.WhileWriting = _interop.WhileWriting;
             var merged = copy.MergeInto(file, out var report, forked: true);
 
             if (merged != VaultMergeOutcome.Merged)
@@ -608,7 +715,7 @@ public sealed class Vault : IDisposable
 
     /// <summary>Merges another program's save of this vault's file with this open copy and saves the result, leaving this copy as it was.</summary>
     /// <returns>
-    /// The merged copy and what the merge did, saved over the file unless it took nothing from this copy; or why there is none,
+    /// The merged copy and what the merge did, saved over the file unless it took nothing from this copy and opening the file converted nothing <see cref="Reload"/> would save; or why there is none,
     /// the file and this copy then as they were.
     /// </returns>
     /// <exception cref="VaultException">This vault has never been saved, or its access was changed, so it is opened again instead.</exception>
@@ -699,10 +806,15 @@ public sealed class Vault : IDisposable
 
             var handedOver = false;
             file.BeforeEachSave = BeforeEachSave;
+            var merging = Merging(file);
 
             try
             {
-                var merged = MergeInto(file, out var report);
+                file.KeepConversionAs(this);
+
+                // An upgrade made in memory alone is nothing of a person's to carry over.
+                VaultMergeReport? report = new(TookFromOpenCopy: false, [], [], []);
+                var merged = AwaitsUpgrade ? VaultMergeOutcome.Merged : MergeInto(file, out report);
 
                 if (merged != VaultMergeOutcome.Merged)
                 {
@@ -711,7 +823,8 @@ public sealed class Vault : IDisposable
                         : new VaultMergeSave(VaultMergeSaveOutcome.DuplicateUuids, "A copy of the vault holds two objects under one UUID, so keypaste did not merge it.");
                 }
 
-                if (!report!.TookFromOpenCopy)
+                // What opening the file converted is saved too, since a copy that differs from its file releases nothing, but a first upgrade only with something from the open copy, whose person agreed to it.
+                if (!report!.TookFromOpenCopy && (!file._pending || file._asksBeforeUpgrade))
                 {
                     handedOver = true;
                     return new VaultMergeSave(VaultMergeSaveOutcome.Updated, string.Empty) { Copy = file, Report = report };
@@ -721,7 +834,8 @@ public sealed class Vault : IDisposable
                     file.HasFileChangedSinceOpen, waitBetweenAttempts, KeePassInterop.SaveAttempts, duringAttempt, backUp: true, applyFloor: false);
 
                 handedOver = true;
-                return new VaultMergeSave(VaultMergeSaveOutcome.Saved, string.Empty) { Copy = file, Report = report, Kept = file._lastKept, LeftBehind = file.TakeLeftBehind(), Unflushed = file.TakeUnflushedSave() };
+                var outcome = report.TookFromOpenCopy ? VaultMergeSaveOutcome.Saved : VaultMergeSaveOutcome.Updated;
+                return new VaultMergeSave(outcome, string.Empty) { Copy = file, Report = report, Kept = file._lastKept, LeftBehind = file.TakeLeftBehind(), Unflushed = file.TakeUnflushedSave() };
             }
             catch (VaultChangedOnDiskException)
             {
@@ -733,10 +847,12 @@ public sealed class Vault : IDisposable
             }
             catch (VaultException ex)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.SaveFailed, ex.Message);
+                return new VaultMergeSave(VaultMergeSaveOutcome.SaveFailed, (ex as VaultNotSavedException)?.Why ?? ex.Message);
             }
             finally
             {
+                merging.Dispose();
+
                 if (!handedOver)
                 {
                     file.Dispose();
@@ -747,6 +863,36 @@ public sealed class Vault : IDisposable
         return new VaultMergeSave(
             VaultMergeSaveOutcome.ChangedAgain,
             $"Another program saved '{Path}' again each time keypaste merged it, so keypaste waits for its next save.");
+    }
+
+    /// <summary>Notes a copy being merged or saved in this vault's place, which holds the key too, so closing this vault closes it.</summary>
+    /// <returns>Forgets it again once disposed.</returns>
+    private MergedCopy Merging(Vault copy)
+    {
+        lock (_state)
+        {
+            if (_disposed)
+            {
+                copy.Dispose();
+            }
+            else
+            {
+                _merging.Add(copy);
+            }
+        }
+
+        return new MergedCopy(this, copy);
+    }
+
+    private readonly struct MergedCopy(Vault of, Vault copy) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (of._state)
+            {
+                of._merging.Remove(copy);
+            }
+        }
     }
 
     /// <summary>When the entry with this name was created and last modified, and when it expires.</summary>
@@ -1255,7 +1401,7 @@ public sealed class Vault : IDisposable
 
     /// <summary>Each group's own name from the top of the vault down to the one entry with this name, which a joined path cannot tell apart from a name holding a <c>/</c>.</summary>
     /// <param name="name">The entry.</param>
-    /// <returns>The names, empty at the top level, or null when the vault holds no such entry.</returns>
+    /// <returns>The names, empty for No folder, or null when the vault holds no such entry.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     public IReadOnlyList<string>? GroupNamesOf(EntryName name)
     {
@@ -1288,10 +1434,44 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>The own notes of the one entry with this name as a field, which says whether they start hidden (<see cref="FieldTypes.StartsHidden"/>) and never holds them.</summary>
+    /// <param name="name">The entry.</param>
+    /// <returns>The field, a <see cref="FieldType.Note"/> named <c>Notes</c>; or null when no entry answers to that name.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public EntryField? NotesField(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadNotesField(name);
+        }
+    }
+
+    /// <summary>
+    /// Hides one of an entry's notes on screen, or shows it again, as one edit with one history revision. What an agent, a command, a browser,
+    /// an export or a share gets does not change. Call <see cref="Save"/> to persist it.
+    /// </summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The custom field's name, or <c>Notes</c> for the entry's own.</param>
+    /// <param name="hidden">Whether to hide it.</param>
+    /// <returns><see langword="true"/> if the note was found and changed.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name. Nothing is changed.</exception>
+    public bool SetNoteHidden(EntryName name, string field, bool hidden)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentException.ThrowIfNullOrEmpty(field);
+
+        return Change(() => _interop.SetNoteHidden(name, field, hidden) > 0, changed => changed ? VaultEdit.Of(name) : null);
+    }
+
     /// <summary>The type that decides one custom field of the one entry with this name, read without reading its value.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The custom field's name, matched exactly.</param>
-    /// <returns>Its type by <see cref="FieldTypes.OfRequest"/>: <see cref="FieldType.Secret"/> for a field with no type, and for no such field.</returns>
+    /// <returns>Its type by <see cref="FieldTypes.OfCustom"/>: <see cref="FieldType.Secret"/> for a field with no type, and for no such field.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     public FieldType TypeOfCustom(EntryName name, string field)
     {
@@ -1300,7 +1480,25 @@ public sealed class Vault : IDisposable
 
         var entry = Find(name);
         var held = Fields(name)?.FirstOrDefault(custom => string.Equals(custom.Name, field, StringComparison.Ordinal));
-        return Types.Effective(entry?.Uuid, field, FieldTypes.OfRequest(field, entry?.Kind ?? ItemKind.None, held?.Type, held?.IsProtected ?? true));
+        return Types.Effective(entry?.Uuid, field, FieldTypes.OfCustom(field, entry?.Kind ?? ItemKind.None, held?.Type, held?.IsProtected ?? true));
+    }
+
+    /// <summary>Checks for an empty field without reading its value, even when it is protected.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The KeePass field name, standard or custom, matched exactly.</param>
+    /// <returns>False for a missing entry or custom field. A standard field omitted from the file is empty.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public bool IsFieldEmpty(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.IsFieldEmpty(name, field);
+        }
     }
 
     /// <summary>One custom field's value.</summary>
@@ -1577,7 +1775,21 @@ public sealed class Vault : IDisposable
     /// </returns>
     /// <remarks>What is shown or edited stays the stored text; only what leaves is filled in.</remarks>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    public PlaceholderFill? FillPlaceholders(EntryName name, string value)
+    public PlaceholderFill? FillPlaceholders(EntryName name, string value) => FillValue(name, value, draftField: null);
+
+    /// <summary>Fills a draft for Copy from the open item, refusing any path back to the field being edited.</summary>
+    /// <param name="name">The saved item.</param>
+    /// <param name="field">The field's name in the saved item, such as <c>Password</c> or <c>API_KEY</c>.</param>
+    /// <param name="value">The whole draft, before filling in placeholders.</param>
+    /// <returns>The filled value, a refusal or null if a referenced item could not be read.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public PlaceholderFill? FillDraftPlaceholders(EntryName name, string field, string value)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(field);
+        return FillValue(name, value, field);
+    }
+
+    private PlaceholderFill? FillValue(EntryName name, string value, string? draftField)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(value);
@@ -1587,7 +1799,7 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             // The person's own copy, open or terminal read: a placeholder may fill in a reference's source.
-            return Filled(value, () => _interop.ReadPlaceholderFields(name, follow: true));
+            return Filled(value, () => _interop.ReadPlaceholderFields(name, follow: true, draftField), draftField);
         }
     }
 
@@ -2176,6 +2388,34 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Each item outside the recycle bin that is a project variable of its own, with its stages; no value is read.</summary>
+    /// <returns>The items, depth-first.</returns>
+    public IReadOnlyList<VariableItem> ReadVariableItems()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadVariableItems();
+        }
+    }
+
+    /// <summary>One item as the project variable of its own it is, as <see cref="ReadVariableItems"/> judges it.</summary>
+    /// <param name="name">The item.</param>
+    /// <returns>The variable, or null for any other item or when no item answers to the name.</returns>
+    /// <exception cref="VaultException">More than one item answers to that name.</exception>
+    public VariableItem? ReadVariableItem(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadVariableItem(name);
+        }
+    }
+
     /// <summary>Every entry outside the recycle bin that carries a tag of its own, with those tags.</summary>
     /// <returns>Each such entry depth-first; two entries sharing a name are both listed.</returns>
     public IReadOnlyList<EntryTags> ReadTags()
@@ -2349,14 +2589,12 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>Saves the uses <see cref="CountUse"/> counted, when they are all the save would change.</summary>
-    /// <param name="cancellationToken">Cancelled once the save must not begin writing; nothing is written then.</param>
     /// <returns>
     /// Whether it saved; false when no use is pending, a change no save wrote is, the file is gone from its path, or the save would
     /// convert an older format, leave out another program's data or change the key derivation, none of which a use is worth.
     /// </returns>
     /// <exception cref="VaultChangedOnDiskException">Something else wrote the file, so saving would need a merge; nothing was written.</exception>
-    /// <exception cref="OperationCanceledException">Cancelled before the save began writing.</exception>
-    public bool SaveUses(CancellationToken cancellationToken = default)
+    public bool SaveUses()
     {
         lock (_state)
         {
@@ -2368,13 +2606,13 @@ public sealed class Vault : IDisposable
             }
         }
 
-        // A missing file reads as unchanged, and the save would write a new one where it was.
-        if (!File.Exists(Path))
+        // A missing file reads as unchanged, and the save would write a new one where it was. Uses are not worth a refusal on a read-only one.
+        if (!File.Exists(Path) || WriteBlock is not null)
         {
             return false;
         }
 
-        SaveUnlessCancelled(cancellationToken);
+        Save();
         return true;
     }
 
@@ -2383,11 +2621,15 @@ public sealed class Vault : IDisposable
     /// its own does; otherwise nothing is applied or saved.
     /// </summary>
     /// <param name="edit">The edit, such as a record of keypaste's own; it says whether it changed anything.</param>
-    /// <param name="cancellationToken">Ends a save waiting on another, which then writes nothing.</param>
     /// <returns>Whether it saved.</returns>
-    internal bool SaveOnly(Func<Vault, bool> edit, CancellationToken cancellationToken)
+    internal bool SaveOnly(Func<Vault, bool> edit)
     {
         ArgumentNullException.ThrowIfNull(edit);
+
+        if (WriteBlock is not null)
+        {
+            return false;
+        }
 
         lock (_state)
         {
@@ -2404,7 +2646,7 @@ public sealed class Vault : IDisposable
             }
         }
 
-        SaveUnlessCancelled(cancellationToken);
+        Save();
         return true;
     }
 
@@ -2533,6 +2775,16 @@ public sealed class Vault : IDisposable
 
             listing = _interop.ReadListing();
             return SavedRead.Current;
+        }
+    }
+
+    /// <summary>The items each live item references, by UUID, by name or by a text that could find them, by the referencing item's own UUID; no value leaves the read.</summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<string>> ReadReferences()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.ReadReferences();
         }
     }
 
@@ -2800,11 +3052,11 @@ public sealed class Vault : IDisposable
     /// <summary>What a reference gives on a path no agent rule decides, such as browser fill or auto-type (<see cref="EnvResolution.Through"/>).</summary>
     private static PlaceholderFill Through(FollowedReference followed, DateTimeOffset now) => EnvResolution.Through(followed, now);
 
-    private static PlaceholderFill? Filled(string value, Func<PlaceholderFields?> read)
+    private static PlaceholderFill? Filled(string value, Func<PlaceholderFields?> read, string? draftField = null)
     {
         if (KeePassPlaceholders.HoldsPlaceholder(value))
         {
-            return read() is { } fields ? KeePassPlaceholders.Fill(value, () => fields) : null;
+            return read() is { } fields ? KeePassPlaceholders.Fill(value, () => fields, draftField) : null;
         }
 
         // At most an escape is left to fill in, and an escape reads no field, so the item is not read.
@@ -2968,7 +3220,20 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return new VaultCheckpoint(this, _interop.Checkpoint(), _pending, _savedAt);
+            return new VaultCheckpoint(this, _interop.Checkpoint(), _pending, _savedAt, _keyDerivationChanged, _changes);
+        }
+    }
+
+    /// <summary>Whether anything in the vault changed, or was saved, since <paramref name="checkpoint"/>; a counted use is neither.</summary>
+    /// <param name="checkpoint">What <see cref="Checkpoint"/> took of this vault.</param>
+    /// <returns>Whether <see cref="Restore"/> would put anything back.</returns>
+    public bool HasChangedSince(VaultCheckpoint checkpoint)
+    {
+        ArgumentNullException.ThrowIfNull(checkpoint);
+
+        lock (_state)
+        {
+            return _changes != checkpoint.Changes;
         }
     }
 
@@ -2988,16 +3253,24 @@ public sealed class Vault : IDisposable
             throw new ArgumentException("the checkpoint is another vault's", nameof(checkpoint));
         }
 
+        bool changed;
+
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
+            changed = _changes != checkpoint.Changes;
             _interop.Restore(checkpoint.Taken);
+            _keyDerivationChanged = checkpoint.KeyDerivationChanged;
             _pending = checkpoint.WasPending || !Nullable.Equals(_savedAt, checkpoint.SavedAt);
             _changes++;
         }
 
-        Edited?.Invoke(this, VaultEdit.Everything);
+        // An edit refused before it changed anything said nothing, so there is nothing to take back out loud.
+        if (changed)
+        {
+            Edited?.Invoke(this, VaultEdit.Everything);
+        }
     }
 
     /// <summary>Puts back what one record write changed, and says the vault matches its file again when nothing else changed or was saved since.</summary>
@@ -3091,7 +3364,21 @@ public sealed class Vault : IDisposable
     /// </para>
     /// </remarks>
     /// <param name="includeReserved">Whether entries in <see cref="ReservedGroups"/> are found too.</param>
-    public IReadOnlyList<EntryMatch> Search(string query, bool includeReserved = false)
+    public IReadOnlyList<EntryMatch> Search(string query, bool includeReserved = false) => Found(query, includeReserved, shown: false);
+
+    /// <summary>
+    /// What the app's search finds: every entry <see cref="Search(string, bool)"/> finds, with the same score, then those whose remaining words
+    /// are in what else their page shows unmasked: their fields' and attachments' names, and the values and notes <see cref="FieldTypes.ShowsValue"/> says are shown.
+    /// </summary>
+    /// <param name="query">What to look for, as <see cref="Search(string, bool)"/> reads it.</param>
+    /// <returns>Each entry found in the vault's order; a field's value is named by its field, never returned.</returns>
+    /// <remarks>
+    /// Apart from <see cref="Search(string, bool)"/> so the terminal, which reads the vault for whoever runs it, finds no more than names. A value that
+    /// starts hidden is never read here either: that a query found one would confirm it.
+    /// </remarks>
+    public IReadOnlyList<EntryMatch> SearchShown(string query) => Found(query, includeReserved: false, shown: true);
+
+    private IReadOnlyList<EntryMatch> Found(string query, bool includeReserved, bool shown)
     {
         ArgumentNullException.ThrowIfNull(query);
 
@@ -3099,7 +3386,7 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            var matches = _interop.Search(SearchQuery.Parse(query), SearchQuery.Filters(query), Clock.GetLocalNow(), Clock.LocalTimeZone);
+            var matches = _interop.Search(SearchQuery.Parse(query), SearchQuery.Filters(query), Clock.GetLocalNow(), Clock.LocalTimeZone, shown ? _changes : null);
 
             return includeReserved ? matches : [.. matches.Where(match => !ReservedGroups.IsReserved(match.Name.GroupPath))];
         }
@@ -3155,14 +3442,14 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>Every item outside the recycle bin and keypaste's own groups as a smart group's conditions read it, in the order <see cref="ReadEntries"/> lists them; no value is read.</summary>
-    internal IReadOnlyList<SmartItem> ReadSmartItems()
+    /// <summary>Every item outside the recycle bin and keypaste's own groups as a smart group's conditions read it, in the order <see cref="ReadEntries"/> lists them; no value is read but, when <paramref name="shown"/>, what its page shows unmasked.</summary>
+    internal IReadOnlyList<SmartItem> ReadSmartItems(bool shown = false)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return _interop.ReadSmartItems();
+            return _interop.ReadSmartItems(shown ? _changes : null);
         }
     }
 
@@ -3727,54 +4014,66 @@ public sealed class Vault : IDisposable
         return outcome;
     }
 
-    /// <summary>Deletes one group with everything under it. Call <see cref="Save"/> to persist it.</summary>
+    /// <summary>Deletes one group and every group inside it. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="groupPath">The group to delete, slash-separated and excluding the root.</param>
-    /// <returns>
-    /// <see cref="GroupOutcome.Recycled"/> or <see cref="GroupOutcome.DeletedPermanently"/> for what happened,
-    /// and every reason it did not otherwise.
-    /// </returns>
+    /// <returns><see cref="GroupOutcome.Deleted"/>, or why nothing changed.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="groupPath"/> is null.</exception>
+    /// <exception cref="VaultException">More than one group answers to that path.</exception>
+    public GroupOutcome DeleteGroup(string groupPath) => DeleteGroup(groupPath, out _);
+
+    /// <summary>Deletes one group and every group inside it, and says what <see cref="RestoreDeletedGroup"/> takes to undo it. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="groupPath">The group to delete, slash-separated and excluding the root.</param>
+    /// <param name="deleted">What was removed, or null when nothing changed.</param>
+    /// <returns><see cref="GroupOutcome.Deleted"/>, or why nothing changed.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="groupPath"/> is null.</exception>
     /// <exception cref="VaultException">More than one group answers to that path.</exception>
     /// <remarks>
     /// <para>
-    /// Where the vault has a recycle bin the whole group goes into it, as KeePassXC deletes one: every entry
-    /// keeps its identity, fields and history, <see cref="ReadRecycled"/> lists each, and
-    /// <see cref="RestoreRecycled"/> puts one back at the path it had, making again any group on the way the
-    /// vault no longer has. Like recycling an entry, this writes the file as KDBX 4.1.
+    /// The groups are gone for good, each with the file's own deletion record, so a merge or another app does not bring
+    /// them back. Each item goes loose into the recycle bin with its identity, fields and history;
+    /// <see cref="RestoreRecycled"/> then puts it in the root group, since the group it was in is gone. Like
+    /// recycling an entry, this writes the file as KDBX 4.1.
     /// </para>
     /// <para>
-    /// Without a recycle bin only an empty group is deleted, for good; one holding an item or a group is
-    /// <see cref="GroupOutcome.NotEmpty"/>. The env root, keypaste's own groups and a group holding the
-    /// recycle bin are <see cref="GroupOutcome.NameReserved"/>, and the bin itself is not a group this
-    /// reaches.
+    /// Without a recycle bin only an empty group is deleted; one holding an item or a group is
+    /// <see cref="GroupOutcome.NotEmpty"/>. Only a group <see cref="VaultFolders.IsFolder"/> calls a folder is deleted:
+    /// keypaste's own groups, the env root and a project's group are <see cref="GroupOutcome.NameReserved"/>. A folder
+    /// holding the recycle bin is <see cref="GroupOutcome.HoldsRecycleBin"/>, and the bin itself is not a group this reaches.
     /// </para>
     /// </remarks>
-    public GroupOutcome DeleteGroup(string groupPath)
+    public GroupOutcome DeleteGroup(string groupPath, out DeletedGroup? deleted)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(groupPath);
 
         List<EntryName> beneath = [];
-        return Change(
+        DeletedGroup? removed = null;
+        var outcome = Change(
             () =>
             {
                 beneath = Beneath(groupPath);
-                return _interop.DeleteGroup(groupPath);
+                return _interop.DeleteGroup(groupPath, out removed);
             },
-            deleted => deleted is GroupOutcome.Recycled or GroupOutcome.DeletedPermanently ? VaultEdit.Of(beneath) : null);
+            deleting => deleting == GroupOutcome.Deleted ? VaultEdit.Of(beneath) : null);
+        deleted = removed;
+        return outcome;
     }
 
-    /// <summary>Puts the group most recently deleted from this path back, with everything under it. Call <see cref="Save"/> to persist it.</summary>
-    /// <param name="groupPath">The path the group had when it was deleted.</param>
-    /// <returns><see cref="GroupOutcome.Restored"/>, or why nothing changed.</returns>
-    public GroupOutcome RestoreRecycledGroup(string groupPath)
+    /// <summary>Undoes a group's deletion: the group, the groups inside it and their items, each where it was. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="deleted">What the deletion removed.</param>
+    /// <returns>
+    /// <see cref="GroupOutcome.Restored"/>, or why nothing changed: the group's place is gone or taken, or one of its items is not in
+    /// the recycle bin any more.
+    /// </returns>
+    public GroupOutcome RestoreDeletedGroup(DeletedGroup deleted)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(groupPath);
+        ArgumentNullException.ThrowIfNull(deleted);
 
+        var path = string.Empty;
         return Change(
-            () => _interop.RestoreRecycledGroup(groupPath),
-            restored => restored == GroupOutcome.Restored ? VaultEdit.Of(Beneath(groupPath)) : null);
+            () => _interop.RestoreDeletedGroup(deleted, out path),
+            restored => restored == GroupOutcome.Restored ? VaultEdit.Of(Beneath(path)) : null);
     }
 
     /// <summary>Every live entry in the group at this path or under it, keypaste's own included.</summary>
@@ -4109,53 +4408,6 @@ public sealed class Vault : IDisposable
     public int ClearGeneratorHistory() =>
         Change(() => _interop.ClearGenerated(), count => count > 0 ? VaultEdit.Of() : null);
 
-    /// <summary>Keeps one conversion's import record in <see cref="ReservedGroups.Imports"/>. Call <see cref="Save"/> to persist it.</summary>
-    /// <param name="original">The original file's bytes, kept protected; the caller zeroes them.</param>
-    /// <param name="title">The record's title, as another KeePass app lists it.</param>
-    /// <param name="json">What the conversion did, by name and never a value.</param>
-    /// <returns>The record's id.</returns>
-    internal string KeepImport(byte[] original, string title, string json)
-    {
-        ArgumentNullException.ThrowIfNull(original);
-        ArgumentNullException.ThrowIfNull(title);
-        ArgumentNullException.ThrowIfNull(json);
-
-        return Change(() => _interop.KeepImport(original, title, json), _ => VaultEdit.Of());
-    }
-
-    /// <summary>Every import record's id and what it says, as this vault holds it now; no original file is read.</summary>
-    internal IReadOnlyList<(string Id, string? Json)> ReadImports()
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadImports();
-        }
-    }
-
-    /// <summary>The original file's bytes an import record keeps, which the caller zeroes, or null when the vault no longer holds it.</summary>
-    internal byte[]? ReadImportOriginal(string id)
-    {
-        ArgumentNullException.ThrowIfNull(id);
-
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadImportOriginal(id);
-        }
-    }
-
-    /// <summary>Deletes one import record for good. Call <see cref="Save"/> to persist it.</summary>
-    /// <returns>Whether the vault held it.</returns>
-    internal bool ForgetImport(string id)
-    {
-        ArgumentNullException.ThrowIfNull(id);
-
-        return Change(() => _interop.ForgetImport(id), forgotten => forgotten ? VaultEdit.Of() : null);
-    }
-
     /// <summary>Whether an item's switch lists it on any page of its registrable domain in a browser.</summary>
     /// <param name="name">The item.</param>
     /// <returns>Whether it is on, or null when no item answers to the name.</returns>
@@ -4231,6 +4483,10 @@ public sealed class Vault : IDisposable
     internal void SetGroupAutoTypeUnchecked(string groupPath, bool? enabled, string sequence) =>
         Change(() => _interop.SetGroupAutoTypeUnchecked(groupPath, enabled, sequence));
 
+    /// <summary>Sets a group's notes. A test seam; KeePass and KeePassXC are what write them.</summary>
+    internal void SetGroupNotesUnchecked(string groupPath, string notes) =>
+        Change(() => _interop.SetGroupNotesUnchecked(groupPath, notes));
+
     /// <summary>Sets custom fields without <see cref="FieldNameRules"/>. A test seam; KeePassXC is what writes its own attributes, such as <c>otp</c>.</summary>
     internal void SetFieldsUnchecked(EntryName name, IReadOnlyList<FieldWrite> writes) =>
         Change(() => _interop.SetFields(name, writes), VaultEdit.Of(name));
@@ -4244,6 +4500,10 @@ public sealed class Vault : IDisposable
     internal void AddGroupUnchecked(string parentGroupPath, string name) =>
         Change(() => _interop.AddGroupUnchecked(parentGroupPath, name));
 
+    /// <summary>Moves a whole group into the recycle bin, as KeePassXC deletes one. A test seam; keypaste itself puts no group there.</summary>
+    internal void RecycleGroupUnchecked(string groupPath) =>
+        Change(() => _interop.RecycleGroupUnchecked(groupPath));
+
     /// <summary>Everything in the recycle bin, or an empty list when there is nothing to recover.</summary>
     /// <remarks>
     /// The rows carry no field values — see <see cref="RecycledEntry"/>. A restored entry is read
@@ -4256,6 +4516,50 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             return _interop.ReadRecycled();
+        }
+    }
+
+    /// <summary>What one recycled entry is and which fields it holds, without a value, or null when the bin holds no such entry.</summary>
+    /// <param name="id">The identity from <see cref="ReadRecycled"/>.</param>
+    public RecycledItem? FindRecycled(RecycledEntryId id)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.FindRecycled(id);
+        }
+    }
+
+    /// <summary>One field's value of one recycled entry, for a person who asks to see or copy it in the Trash.</summary>
+    /// <param name="id">The identity from <see cref="ReadRecycled"/>.</param>
+    /// <param name="field">The field's name, as <see cref="RecycledItem"/> gives it.</param>
+    /// <returns>The value, or null when the bin holds no such entry or it no such field.</returns>
+    public string? ReadRecycledField(RecycledEntryId id, string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadRecycledField(id, field);
+        }
+    }
+
+    /// <summary>Where one recycled entry's custom field that is a reference leads, as <see cref="FollowReference"/> follows it.</summary>
+    /// <param name="id">The identity from <see cref="ReadRecycled"/>.</param>
+    /// <param name="field">The custom field's name.</param>
+    /// <returns>The source and its field, or why it leads nowhere; null when there is no such item or field, or it holds no reference.</returns>
+    public FollowedReference? FollowRecycledReference(RecycledEntryId id, string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.FollowRecycledReference(id, field);
         }
     }
 
@@ -4356,19 +4660,6 @@ public sealed class Vault : IDisposable
         Commit(HasFileChangedSinceOpen, null, KeePassInterop.SaveAttempts, backUp: !_backedUp);
     }
 
-    /// <summary>Writes the vault as <see cref="Save"/> does, unless <paramref name="cancellationToken"/> is
-    /// cancelled while the save waits behind another save in this process.</summary>
-    /// <param name="cancellationToken">Cancelled once the save must not begin writing, as when the unlock it was made under ends.</param>
-    /// <exception cref="OperationCanceledException">Cancelled before the save began writing; nothing was written.</exception>
-    /// <exception cref="VaultChangedOnDiskException">Something else wrote to <see cref="Path"/>.</exception>
-    public void SaveUnlessCancelled(CancellationToken cancellationToken)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ThrowIfRekeyed();
-
-        Commit(HasFileChangedSinceOpen, null, KeePassInterop.SaveAttempts, backUp: !_backedUp, cancellationToken: cancellationToken);
-    }
-
     /// <summary>Changes the bytes a save produced, so a test can stand in for a writer that made a bad file.</summary>
     internal Func<byte[], byte[]>? AfterSerializing { set => _interop.AfterSerializing = value; }
 
@@ -4444,6 +4735,8 @@ public sealed class Vault : IDisposable
         {
             throw new VaultException("This vault has not been saved yet, so there is no file to change.");
         }
+
+        ThrowIfReadOnly();
 
         if (RefuseAccessChange(change, keyfilePath, newPassword, confirmation) is { } refused)
         {
@@ -4774,10 +5067,12 @@ public sealed class Vault : IDisposable
         bool backUp = false,
         bool applyFloor = true,
         KeePassInterop.KeyChange? keyChange = null,
-        Action? afterReplacing = null,
-        CancellationToken cancellationToken = default)
+        Action? afterReplacing = null)
     {
         ThrowUnlessHeld();
+
+        // Before the bytes are made, which can ask a hardware key for its touch.
+        ThrowIfReadOnly();
 
         var clock = new SaveClock();
         var succeeded = false;
@@ -4829,8 +5124,7 @@ public sealed class Vault : IDisposable
                 backUp || mustKeepCopy ? path => keptBeforeSave = PreserveBefore(path, applyFloor && !mustKeepCopy, dropsForeignData || replacesOldFormat || upgradesFormat) : null,
                 keyChange,
                 () => _changes,
-                () => (written, changesWritten) = (_interop.TakeBase(_baseKey), _changes),
-                cancellationToken);
+                () => (written, changesWritten) = (_interop.TakeBase(_baseKey), _changes));
             _claim!.RememberSaveCount(_interop.SaveCount);
             afterReplacing?.Invoke();
 
@@ -4929,7 +5223,10 @@ public sealed class Vault : IDisposable
         return _lastKept;
     }
 
-    /// <summary>Releases the vault's key material and decrypted contents.</summary>
+    /// <summary>Whether <see cref="Dispose"/> has begun, after which nothing reads or saves the vault while its key is released.</summary>
+    public bool IsClosed => Volatile.Read(ref _disposed);
+
+    /// <summary>Releases the vault's key material and decrypted contents, and those of a copy still being merged or reloaded from it.</summary>
     public void Dispose()
     {
         lock (_state)
@@ -4939,9 +5236,18 @@ public sealed class Vault : IDisposable
                 return;
             }
 
+            // First, so a save the copies' closing ends knows why.
+            _disposed = true;
+
+            foreach (var copy in _merging)
+            {
+                copy.Dispose();
+            }
+
+            _merging.Clear();
+
             _interop.Dispose();
             CryptographicOperations.ZeroMemory(_baseKey);
-            _disposed = true;
         }
     }
 

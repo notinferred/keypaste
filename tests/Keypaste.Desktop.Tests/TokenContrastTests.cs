@@ -18,13 +18,10 @@ public sealed class TokenContrastTests
     private const double _edge = 3;
     private const double _visibleChange = 1.3;
 
-    // White on the accent is the design's primary button, at 3:1.
-    private const double _onAccent = 3;
-
     private static readonly string[] _grounds =
-        ["KpWindow", "KpPage", "KpSurface", "KpPaneSide", "KpPaneList", "KpPaneItem", "KpFillHover", "KpFillControl", "KpFillTable", "KpSel", "KpBgPanel"];
+        ["KpWindow", "KpSurface", "KpPaneSide", "KpPaneList", "KpPaneItem", "KpFillHover", "KpFillControl", "KpFillTable", "KpSel", "KpBgPanel"];
 
-    private static readonly string[] _accentFills = ["KpAccent", "KpAccentHover", "KpAccentPress"];
+    private static readonly string[] _mainButtonFills = ["AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed"];
 
     /// <summary>The Fluent theme's copies of the control edge, at rest and under the pointer, which stock fields and choices draw.</summary>
     private static readonly (string AtRest, string PointerOver)[] _controlEdges =
@@ -40,31 +37,29 @@ public sealed class TokenContrastTests
     /// <summary>Text, measured on every ground.</summary>
     private static readonly string[] _textTokens =
     [
-        "KpInk", "KpText2", "KpMuted", "KpAccentText", "KpAgent", "KpDanger", "KpSuccess", "KpWarn",
+        "KpInk", "KpText2", "KpMuted", "KpDim", "KpAccentText", "KpAgent", "KpDanger", "KpSuccess", "KpWarn",
         "KpInfo", "KpOnMatch", "KpRevealDigit", "KpRevealSymbol", "TextControlPlaceholderForeground",
     ];
 
     /// <summary>Hairlines, rings and edges: quiet, where WCAG 1.4.11 exempts the decorative ones.</summary>
     private static readonly string[] _edgeTokens =
     [
-        "KpLine", "KpRingSurface", "KpAgentLine", "KpWarnLine", "KpCheckboxRing", "KpSwitchOff", "KpBorderControl", "KpBorderStrong", "KpBorderSearch",
+        "KpLine", "KpRingSurface", "KpAgentLine", "KpWarnLine", "KpCheckboxRing", "KpSwitchOff", "KpBorderControl", "KpBorderStrong",
         .. _controlEdges.Select(edge => edge.AtRest),
     ];
 
     /// <summary>The accent as a ring or a mark, which reads at 3:1.</summary>
     private static readonly string[] _focusTokens = ["KpAccent", "TextControlBorderBrushFocused", "SystemControlFocusVisualPrimaryBrush"];
 
-    /// <summary>Disabled text, which WCAG 1.4.3 exempts.</summary>
-    private static readonly string[] _disabledTokens = ["KpDim", "TextControlForegroundDisabled", "ButtonForegroundDisabled"];
+    /// <summary>Disabled text, which WCAG 1.4.3 exempts; dim, which disabled text takes, reads as text too, since labels and counts are set in it.</summary>
+    private static readonly string[] _disabledTokens = ["TextControlForegroundDisabled", "ButtonForegroundDisabled"];
 
     /// <summary>Grounds, tints and marks, which nothing is measured against this table for: a ground is measured from the other side.</summary>
     private static readonly HashSet<string> _notTextOrEdge =
     [
-        .. _grounds, "KpOnAccent", "KpAccentHover", "KpAccentPress", "KpAgentTint", "KpAgentTintStrong", "KpDangerTint", "KpDangerTintHover",
+        .. _grounds, "KpOnAccent", "KpAgentTint", "KpAgentTintStrong", "KpDangerTint", "KpDangerTintHover",
         "KpDangerTintPressed", "KpWarnTint", "KpSuccessTint", "KpScrim", "KpTimerAgent", "KpTimerPlain", "KpProgressTrack", "KpSpinnerRing",
-        "KpSkeleton", "KpCommandChip", "KpDropDim", "KpDropTarget", "KpDropTargetLine", "KpSettingWordLine", "KpShareOptionRing",
-        "KpShareOptionFill", "KpBgActiveHover", "KpBgRaised", "KpBgSearch", "KpBgSearchHover", "KpBgSearchFocused", "KpMatch",
-        "KpMonogram1", "KpMonogram2", "KpMonogram3", "KpMonogram4", "KpMonogram5", "KpMonogram6", "KpMonogram7", "KpOnMonogram",
+        "KpSkeleton", "KpCommandChip", "KpBgActiveHover", "KpBgRaised", "KpMatch",
     ];
 
     public static TheoryData<string, string> TextPairs()
@@ -88,11 +83,21 @@ public sealed class TokenContrastTests
         AssertReads(Colour(token), Colour(ground), _text, $"{token} on {ground}"));
 
     [Fact]
-    public Task Text_on_the_accent_reads() => HeadlessSession.On(() =>
+    public Task A_vault_access_change_keeps_both_actions_readable_on_the_tinted_confirmation() => HeadlessSession.On(() =>
     {
-        foreach (var fill in _accentFills)
+        var table = Over(TokenColour("KpFillTable"), Colour("KpPaneItem"));
+        var tint = TokenColour("KpDangerTint");
+        var form = Over(tint, table);
+        AssertReads(Colour("KpMuted"), form, _text, "Cancel on the confirmation");
+        AssertReads(Colour("KpDanger"), Over(tint, form), _text, "Change access on the confirmation");
+    });
+
+    [Fact]
+    public Task A_main_buttons_words_read_at_rest_pointed_at_and_pressed() => HeadlessSession.On(() =>
+    {
+        foreach (var fill in _mainButtonFills)
         {
-            AssertReads(Colour("KpOnAccent"), Colour(fill), _onAccent, $"KpOnAccent on {fill}");
+            AssertReads(Colour("KpOnAccent"), Colour(fill), _text, $"KpOnAccent on {fill}");
         }
     });
 
@@ -123,7 +128,7 @@ public sealed class TokenContrastTests
     [Fact]
     public Task Every_brush_in_the_tokens_is_measured_or_exempt_or_named_as_a_ground() => HeadlessSession.On(() =>
     {
-        var tokens = Assert.IsType<ResourceDictionary>(AvaloniaXamlLoader.Load(new Uri("avares://keypaste-app/Theme/Tokens.axaml")));
+        var tokens = Assert.IsType<ResourceDictionary>(AvaloniaXamlLoader.Load(new Uri("avares://keypaste-app/Theme/Tokens/Tokens.axaml")));
         var keys = tokens.Where(pair => pair.Value is SolidColorBrush).Select(pair => (string)pair.Key).ToList();
 
         foreach (var palette in tokens.ThemeDictionaries.Values.OfType<ResourceDictionary>())
@@ -136,10 +141,23 @@ public sealed class TokenContrastTests
         Assert.True(unmeasured.Count == 0, string.Join(", ", unmeasured));
     });
 
+    /// <summary>Fluent's disabled text and its scroll bar thumb under the pointer take dim itself, so they follow it wherever dim changes.</summary>
+    [Theory]
+    [InlineData("TextControlForegroundDisabled")]
+    [InlineData("ButtonForegroundDisabled")]
+    [InlineData("ComboBoxForegroundDisabled")]
+    [InlineData("ScrollBarThumbFillPointerOver")]
+    [InlineData("ScrollBarThumbFillPressed")]
+    public Task Fluents_copies_of_dim_are_dim(string key) => HeadlessSession.On(() =>
+    {
+        Assert.Equal(Colour("KpDim"), Colour(key));
+        Assert.Equal(Color.Parse("#788495"), Colour("KpDim"));
+    });
+
     [Fact]
     public Task The_tokens_hold_dark_alone() => HeadlessSession.On(() =>
     {
-        var tokens = Assert.IsType<ResourceDictionary>(AvaloniaXamlLoader.Load(new Uri("avares://keypaste-app/Theme/Tokens.axaml")));
+        var tokens = Assert.IsType<ResourceDictionary>(AvaloniaXamlLoader.Load(new Uri("avares://keypaste-app/Theme/Tokens/Tokens.axaml")));
 
         Assert.Equal([ThemeVariant.Dark.Key], tokens.ThemeDictionaries.Keys.Select(variant => variant.Key));
     });
@@ -151,11 +169,12 @@ public sealed class TokenContrastTests
     }
 
     /// <summary>A resource's colour as it draws over the window, so a translucent one is measured as it shows.</summary>
-    private static Color Colour(string key)
+    private static Color Colour(string key) => Over(TokenColour(key), TokenColour("KpWindow"));
+
+    private static Color TokenColour(string key)
     {
         Assert.True(Application.Current!.TryGetResource(key, ThemeVariant.Dark, out var value), $"{key} is not a Dark resource");
-        Assert.True(Application.Current!.TryGetResource("KpWindow", ThemeVariant.Dark, out var window), $"KpWindow is not a Dark resource");
-        return Over(Assert.IsType<SolidColorBrush>(value).Color, Assert.IsType<SolidColorBrush>(window).Color);
+        return Assert.IsType<SolidColorBrush>(value).Color;
     }
 
     private static Color Over(Color tint, Color ground)

@@ -5,7 +5,7 @@ using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 

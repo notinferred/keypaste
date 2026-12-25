@@ -110,7 +110,7 @@ public sealed class CrashReportTests
     }
 
     [Fact]
-    public void A_first_start_opens_on_unlock_keeping_nothing_an_older_date_waits_for_the_new_terms_and_an_app_toml_that_does_not_read_is_left_as_it_is()
+    public void A_first_start_sends_reports_without_a_word_an_older_agreement_holds_nothing_back_and_an_app_toml_that_does_not_read_keeps_none()
     {
         using var setup = new Setup();
         using var endpoint = Endpoint.Start(setup, silent: false);
@@ -119,8 +119,8 @@ public sealed class CrashReportTests
         using (var app = Launch(setup, passed, endpoint.Url))
         {
             app.WaitForOutput("^screen unlock");
-            Assert.False(File.Exists(Path.Combine(passed, "app.toml")), "a first start wrote app.toml before anything was asked");
-            Assert.False(Directory.Exists(Path.Combine(passed, "crash-reports")), "a first start wrote an outbox before reports were turned on");
+            Assert.False(File.Exists(Path.Combine(passed, "app.toml")), "a first start wrote an answer nobody gave");
+            Assert.True(File.Exists(Path.Combine(passed, "crash-reports", "running")), "a first start set no run marker");
             Quit(app);
         }
 
@@ -139,10 +139,7 @@ public sealed class CrashReportTests
         using (var app = Launch(setup, older, endpoint.Url))
         {
             app.WaitForOutput("^screen unlock");
-            Assert.False(File.Exists(Path.Combine(older, "crash-reports", "running")), "the run marker was set before the new terms were agreed to");
-            ReportsOn(app);
-            AssertChose(older, 1);
-            Assert.DoesNotContain("terms = \"2020-01-01\"", File.ReadAllText(Path.Combine(older, "app.toml")), StringComparison.Ordinal);
+            Assert.True(File.Exists(Path.Combine(older, "crash-reports", "running")), "reports waited for terms to be agreed to");
             Quit(app);
         }
 
@@ -259,7 +256,6 @@ public sealed class CrashReportTests
     {
         var settings = File.ReadAllText(Path.Combine(home, "app.toml"));
         Assert.Contains($"\nsend_crash_reports = {reports}", settings, StringComparison.Ordinal);
-        Assert.Matches("(?m)^terms = \"[0-9]{4}-[0-9]{2}-[0-9]{2}\"", settings);
     }
 
     private static List<string> Waiting(string home) =>

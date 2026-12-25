@@ -17,7 +17,7 @@ namespace Keypaste.Core.Tests;
 public sealed partial class TestLabelRulesTests
 {
     private static readonly string[] _levels = ["Unit", "Integration", "Process", "UI", "Rules"];
-    private static readonly string[] _needs = ["Alone", "CultureFree", "Stress"];
+    private static readonly string[] _needs = ["Alone", "CultureFree", "LinuxOnly", "Stress"];
 
     [Fact]
     public void Every_test_class_has_one_known_level_and_only_known_needs()

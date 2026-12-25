@@ -1,9 +1,12 @@
+using System.Globalization;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Login;
 using Keypaste.Core.Removal;
 using Keypaste.Core.Settings;
@@ -11,8 +14,11 @@ using Keypaste.Core.Tests;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -28,6 +34,7 @@ namespace Keypaste.Desktop.Tests.Session;
 /// uninstall installing, or marking every later session's quit too. The app runs on the unlock screen,
 /// with no shell, so the test can cancel its shutdown as ClosingTheMainWindowTests does.
 /// </remarks>
+[Collection(nameof(ProcessHomeAccount))]
 [Trait("Level", "UI")]
 public sealed class QuitIntoUpdateTests
 {
@@ -72,7 +79,7 @@ public sealed class QuitIntoUpdateTests
     {
         using var run = await Running.StartAsync();
 
-        run.Preferences.Update(run.Preferences.Current with { CheckForUpdates = false });
+        run.Preferences.Update(settings => settings with { CheckForUpdates = false });
         run.App.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
         WindowInput.Drain();
 
@@ -90,13 +97,7 @@ public sealed class QuitIntoUpdateTests
         var login = new RecordingLoginItem();
         using (var run = await Running.StartAsync(login))
         {
-            run.App.Menus!.All.Single(command => command.Header == Resources.Strings.UninstallKeypasteEllipsis).Run();
-            var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(run.Lifetime.MainWindow!.FindControl<ContentControl>("Root")!.Content).DataContext);
-            var removal = Assert.IsType<ComputerRemovalViewModel>(unlock.Removal);
-            await ClosingTheMainWindowTests.Until(() => removal.IsConfirming);
-
-            await removal.RemoveCommand.ExecuteAsync(null);
-            WindowInput.Drain();
+            await run.UninstallAsync();
 
             Assert.Equal(1, login.Disables);
             Assert.True(run.QuitAsked);
@@ -108,6 +109,81 @@ public sealed class QuitIntoUpdateTests
         WindowInput.Drain();
 
         Assert.Equal([(Environment.ProcessId, false)], next.Updater.Finished);
+    });
+
+    /// <summary>
+    /// Uninstalling where keypaste can remove the app starts that removal once, waiting for this process, and quits without installing
+    /// the ready update; where nothing was given to remove the app, as in every other test, it only quits.
+    /// </summary>
+    [Fact]
+    public Task Finishing_uninstall_starts_the_apps_own_removal_for_this_process_and_quits() => HeadlessSession.On(async () =>
+    {
+        var removal = new RecordedRemoval();
+        using var run = await Running.StartAsync(new RecordingLoginItem(), removal);
+
+        var asked = await run.UninstallAsync();
+
+        Assert.Equal((Resources.Strings.TheApp, Resources.Strings.RemovalRemoved), (asked.Rows[0].Text, asked.Rows[0].Value));
+        var started = Assert.Single(removal.Started);
+        Assert.Equal(Environment.ProcessId.ToString(CultureInfo.InvariantCulture), started[4]);
+        Assert.Equal(KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)), started[5]);
+        Assert.True(run.QuitAsked);
+        Assert.Empty(run.Updater.Finished);
+    });
+
+    /// <summary>What a readied update left in keypaste's folder goes only with what the removal names there, never the updater's whole folder.</summary>
+    [Fact]
+    public Task Uninstalling_never_empties_the_updaters_folder_itself() => HeadlessSession.On(async () =>
+    {
+        using var run = await Running.StartAsync(new RecordingLoginItem(), new RecordedRemoval());
+        var before = run.Updater.Cleared;
+
+        await run.UninstallAsync();
+
+        Assert.True(run.QuitAsked);
+        Assert.Equal(before, run.Updater.Cleared);
+    });
+
+    /// <summary>The sign-in ends once the removal has started, so one that can't start leaves the person signed in.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_sign_in_ends_only_once_the_removal_has_started(bool fails) => HeadlessSession.On(async () =>
+    {
+        var home = AppsHomeAccount.Home;
+        using var server = new FakeShareServer();
+        var removal = new RecordedRemoval { Fails = fails ? new System.ComponentModel.Win32Exception(2) : null };
+        using var run = await Running.StartAsync(new RecordingLoginItem(), removal, server: server);
+        using var account = AppsHomeAccount.SignedIn();
+        var startedFirst = false;
+        server.OnRequest = _ => startedFirst = removal.Started.Count == 1;
+
+        await run.UninstallAsync();
+        await ClosingTheMainWindowTests.Until(() => fails || run.QuitAsked);
+
+        Assert.Equal((!fails, !fails), (startedFirst, run.QuitAsked));
+        Assert.Equal(fails, File.Exists(KeypasteHome.AccountPath(home)));
+        Assert.Equal(!fails, UninstalledMark.IsLeft(home));
+    });
+
+    [Fact]
+    public Task A_removal_the_system_could_not_start_keeps_the_app_open_and_says_what_is_left() => HeadlessSession.On(async () =>
+    {
+        using var run = await Running.StartAsync(new RecordingLoginItem(), new RecordedRemoval { Fails = new System.ComponentModel.Win32Exception(2) });
+
+        var asked = await run.UninstallAsync();
+
+        Assert.True(asked.IsUnfinished);
+        Assert.Equal((Resources.Strings.TheApp, Resources.Strings.YouDeleteIt), (asked.NotRemoved[0].Text, asked.NotRemoved[0].Value));
+        Assert.False(run.QuitAsked);
+    });
+
+    [Fact]
+    public Task The_app_started_again_after_its_removal_failed_says_so_over_the_unlock_screen() => HeadlessSession.On(async () =>
+    {
+        using var run = await Running.StartAsync(removal: new RecordedRemoval(), notRemoved: true);
+
+        Assert.True(run.Unlock.Removal is { IsUnfinished: true, NotRemoved: [{ Text: "The app" }, ..] });
     });
 
     /// <summary>
@@ -148,11 +224,11 @@ public sealed class QuitIntoUpdateTests
     {
         private readonly TempHome _home = new();
 
-        private Running(ILoginItem? login)
+        private Running(ILoginItem? login, RecordedRemoval? removal, bool notRemoved, FakeShareServer? server)
         {
             var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _home.Path : null, McpClientMachine.CurrentPlatform);
             Preferences = new DesktopPreferences(_home.Path);
-            Preferences.Update(Preferences.Current with { InstallUpdatesAutomatically = true });
+            Preferences.Update(settings => settings with { InstallUpdatesAutomatically = true });
             Preferences.KeepUpdateRecords(new FoundRelease("1.0.1", Clock.GetUtcNow() - TimeSpan.FromHours(49)), null);
             Lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(Lifetime);
@@ -161,8 +237,11 @@ public sealed class QuitIntoUpdateTests
                 KeyDerivation = CheapKeyDerivation.Policy,
                 Preferences = Preferences,
                 Clock = Clock,
-                UpdaterFor = _ => Updater,
+                UpdaterFor = (_, _) => Updater,
                 RemovalFor = () => new ComputerRemoval(machine, new NothingRuns()) { Login = login },
+                AppRemovalFor = removal is null ? null : _ => removal.App(),
+                NotRemoved = notRemoved,
+                ShareTransport = server,
             };
             App.Launch(Lifetime);
             Lifetime.ShutdownRequested += (_, e) =>
@@ -184,10 +263,23 @@ public sealed class QuitIntoUpdateTests
 
         internal bool QuitAsked { get; private set; }
 
-        /// <summary>Starts it; Uninstall keypaste… finds only <paramref name="login"/>, Open at login's entry, when one is given.</summary>
-        internal static async Task<Running> StartAsync(ILoginItem? login = null)
+        internal UnlockViewModel Unlock => Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(Lifetime.MainWindow!.FindControl<ContentControl>("Root")!.Content).DataContext);
+
+        /// <summary>Asks for Help › Uninstall keypaste… and agrees.</summary>
+        internal async Task<ComputerRemovalViewModel> UninstallAsync()
         {
-            var run = new Running(login);
+            App.Menus!.All.Single(command => command.Header == Resources.Strings.UninstallKeypasteEllipsis).Run();
+            var removal = Assert.IsType<ComputerRemovalViewModel>(Unlock.Removal);
+            await ClosingTheMainWindowTests.Until(() => removal.IsConfirming);
+            await removal.RemoveCommand.ExecuteAsync(null);
+            WindowInput.Drain();
+            return removal;
+        }
+
+        /// <summary>Starts it; Uninstall keypaste… finds only <paramref name="login"/>, Open at login's entry, when one is given.</summary>
+        internal static async Task<Running> StartAsync(ILoginItem? login = null, RecordedRemoval? removal = null, bool notRemoved = false, FakeShareServer? server = null)
+        {
+            var run = new Running(login, removal, notRemoved, server);
             run.Lifetime.MainWindow!.Show();
             run.Clock.Advance(AppUpdates.FirstCheck);
             await ClosingTheMainWindowTests.Until(() => run.App.Updates!.IsReady);
@@ -219,9 +311,9 @@ public sealed class QuitIntoUpdateTests
         public Task<UpdateInstall> PrepareAsync(UpdateFeed offer, IProgress<UpdateProgress>? progress, CancellationToken ct) =>
             Task.FromResult(UpdateInstall.Ready((id, reopen) => Finished.Add((id, reopen))));
 
-        public void ClearStaging()
-        {
-        }
+        internal int Cleared { get; private set; }
+
+        public void ClearStaging() => Cleared++;
 
         public void Dispose()
         {

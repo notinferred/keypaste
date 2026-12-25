@@ -10,7 +10,7 @@ namespace Keypaste.Cli.Clipboard;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This exists so <see cref="WindowsClipboardWriter"/>'s <b>ordering</b> can be asserted on any
+/// This exists so <see cref="WindowsClipboard"/>'s <b>ordering</b> can be asserted on any
 /// operating system. The order is the security property here — see that class — and a test that
 /// could only run on Windows would not run in CI's Linux matrix at all, which is where a
 /// reordering would otherwise land unnoticed.
@@ -42,6 +42,12 @@ internal interface IWin32Clipboard
     /// <summary>Places <paramref name="data"/> on the clipboard under <paramref name="format"/>.</summary>
     bool SetData(uint format, byte[] data);
 
+    /// <summary>Whether the clipboard offers <paramref name="format"/>, or null when Windows can't say. Needs no open.</summary>
+    bool? HasFormat(uint format);
+
+    /// <summary>What the clipboard holds under <paramref name="format"/>, or null on failure. Only valid while open.</summary>
+    byte[]? GetData(uint format);
+
     /// <summary>Releases the clipboard, which is what notifies every listener.</summary>
     bool Close();
 }
@@ -49,11 +55,8 @@ internal interface IWin32Clipboard
 /// <summary>The real Win32 clipboard.</summary>
 /// <remarks>
 /// <para>
-/// <b>This narrows the subprocess rule rather than contradicting it.</b> That rule chose subprocesses over
-/// P/Invoke to keep three native surfaces away from the trim and AOT analyzers, and it still holds
-/// for macOS and Linux, which keep their tools. Windows is the exception carved out for one
-/// reason: <c>clip.exe</c> cannot express the opt-out formats at all, so on Windows the choice was
-/// never subprocess-versus-P/Invoke, it was P/Invoke-versus-leaving-the-password-in-Win+V.
+/// <b>Native calls rather than <c>clip.exe</c>,</b> which cannot express the opt-out formats at all, so a value it
+/// copied would stay in Win+V.
 /// </para>
 /// <para>
 /// <b><c>DllImport</c> rather than <c>LibraryImport</c>, and the reason is not style.</b>
@@ -144,6 +147,45 @@ internal sealed class Win32Clipboard : IWin32Clipboard
     }
 
     /// <inheritdoc/>
+    public bool? HasFormat(uint format)
+    {
+        if (IsClipboardFormatAvailable(format))
+        {
+            return true;
+        }
+
+        return Marshal.GetLastWin32Error() == 0 ? false : null;
+    }
+
+    /// <inheritdoc/>
+    public byte[]? GetData(uint format)
+    {
+        // The clipboard owns the block, so it is copied out and never freed here.
+        var handle = GetClipboardData(format);
+        if (handle == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        var source = GlobalLock(handle);
+        if (source == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        try
+        {
+            var data = new byte[checked((int)GlobalSize(handle))];
+            Marshal.Copy(source, data, 0, data.Length);
+            return data;
+        }
+        finally
+        {
+            GlobalUnlock(handle);
+        }
+    }
+
+    /// <inheritdoc/>
     public bool Close() => CloseClipboard();
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
@@ -164,6 +206,13 @@ internal sealed class Win32Clipboard : IWin32Clipboard
     private static extern IntPtr SetClipboardData(uint uFormat, IntPtr hMem);
 
     [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+    private static extern IntPtr GetClipboardData(uint uFormat);
+
+    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsClipboardFormatAvailable(uint format);
+
+    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseClipboard();
 
@@ -176,6 +225,9 @@ internal sealed class Win32Clipboard : IWin32Clipboard
     [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GlobalUnlock(IntPtr hMem);
+
+    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+    private static extern UIntPtr GlobalSize(IntPtr hMem);
 
     [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
     private static extern IntPtr GlobalFree(IntPtr hMem);

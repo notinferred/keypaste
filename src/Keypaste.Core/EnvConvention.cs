@@ -119,14 +119,26 @@ public static class EnvConvention
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(title);
 
-        return IsEnvNamedField(name) || (Names(title, name) && IsAnyVariableName(name));
+        return IsEnvNamedField(name) || IsTitledVariable(name, title);
     }
 
-    /// <summary>Whether a title names a field: the field's name, or that name followed by <c> (n)</c>, as a second item for it is titled when the first holds the name.</summary>
-    private static bool Names(string title, string name) =>
-        title.StartsWith(name, StringComparison.Ordinal)
-        && (title.Length == name.Length
-            || (title.AsSpan(name.Length) is [' ', '(', .. var number, ')'] && number.Length > 0 && !number.ContainsAnyExceptInRange('0', '9')));
+    /// <summary>Whether an item's title names one of its fields as the variable the item is for, as keypaste titles a variable's own item.</summary>
+    /// <param name="name">The field's name.</param>
+    /// <param name="title">The item's title.</param>
+    /// <returns>Whether the item is titled with the variable the field holds.</returns>
+    private static bool IsTitledVariable(string name, string title) => string.Equals(TitledVariable(title), name, StringComparison.Ordinal);
+
+    /// <summary>The variable a title names, without the <c> (n)</c> a second item for it is titled with when the first holds the name.</summary>
+    /// <param name="title">The item's title.</param>
+    /// <returns>The variable's name, or null when the title names none.</returns>
+    internal static string? TitledVariable(string title)
+    {
+        var numbered = title.IndexOf(" (", StringComparison.Ordinal) is > 0 and var at
+            && title.AsSpan(at + 2) is [.. var number, ')'] && number.Length > 0 && !number.ContainsAnyExceptInRange('0', '9')
+                ? title[..at]
+                : title;
+        return IsAnyVariableName(numbered) ? numbered : null;
+    }
 
     /// <summary>Whether a variable name is one keypaste is willing to create.</summary>
     /// <param name="key">The variable name to check.</param>

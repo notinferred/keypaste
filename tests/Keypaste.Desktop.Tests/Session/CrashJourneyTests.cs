@@ -3,14 +3,16 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
-using Keypaste.Core.Terms;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Sheets;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -32,7 +34,7 @@ public sealed class CrashJourneyTests
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
     [Fact]
-    public Task A_fresh_home_opens_on_the_unlock_screen_asking_for_no_terms_and_keeping_no_reports() =>
+    public Task A_fresh_home_opens_on_the_unlock_screen_asking_for_no_terms_with_crash_reports_on_and_no_answer_written() =>
         HeadlessSession.On(async () =>
         {
             using var fixture = new TempVault();
@@ -51,9 +53,8 @@ public sealed class CrashJourneyTests
 
             Assert.IsType<UnlockView>(root.Content);
             Assert.Equal("keypaste", main.Title);
-            Assert.False(crashes.IsOn);
-            Assert.False(crashes.Crash(new InvalidOperationException(_message)));
-            Assert.False(Directory.Exists(KeypasteHome.CrashReportsPath(fixture.Home)));
+            Assert.True(crashes.IsOn);
+            Assert.Null(AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).SendCrashReports);
             Assert.Null(AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).TermsAgreed);
             Assert.DoesNotContain(lifetime.Windows, window => window is TermsAgreementWindow);
 
@@ -110,7 +111,7 @@ public sealed class CrashJourneyTests
             Assert.Contains("\"count\":2", Assert.Single(crashed.Crashes.Waiting()).Text, StringComparison.Ordinal);
         });
 
-    /// <summary>A launched app whose person agreed to the terms or turned reports off, unlocked with a password copied, then an exception on the UI thread.</summary>
+    /// <summary>A launched app whose person left reports as they are or turned them off, unlocked with a password copied, then an exception on the UI thread.</summary>
     private static async Task<Crashed> CrashedAsync(bool send)
     {
         var crashed = new Crashed();
@@ -119,7 +120,7 @@ public sealed class CrashJourneyTests
         {
             File.WriteAllText(
                 KeypasteHome.SettingsPath(crashed.Fixture.Home),
-                $"[[settings]]\nsend_crash_reports = {(send ? 1 : 0)}\nterms = \"{TermsOfUse.Carried.Version}\"\n");
+                send ? "[[settings]]\nidle_timeout_seconds = 900\n" : "[[settings]]\nsend_crash_reports = 0\n");
 
             crashed.Launch();
             var root = crashed.Main.FindControl<ContentControl>("Root")!;

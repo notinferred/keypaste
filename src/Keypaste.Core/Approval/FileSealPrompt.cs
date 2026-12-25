@@ -72,18 +72,12 @@ public sealed record FileSealPrompt
     /// <summary>Whether a shown line was shortened because it is longer than a prompt draws.</summary>
     public bool HasShortenedLine { get; init; }
 
-    /// <summary>
-    /// For a file with no project line, what sealing it rewrites, in one sentence: the comparison shows the file as it will be sealed, not
-    /// as it is on disk. Null for a file that already names its project, which is sealed as it is.
-    /// </summary>
-    public string? Rewritten { get; init; }
-
     /// <summary>Whether the person was shown every line whole, so Seal again may be offered; otherwise the file is reviewed in an editor.</summary>
     public bool CanSeal => MoreLines == 0 && !HasShortenedLine;
 
     /// <summary>What a person is told when the comparison is too long to seal from a prompt.</summary>
     public const string TooLongText =
-        "This comparison has more than a prompt can show whole, so it cannot be sealed here. Review .env.keypaste in an editor, then run `keypaste project use` in its folder, which prints the whole comparison before it seals.";
+        "This comparison has more than a prompt can show whole, so it cannot be sealed here. Review .env.keypaste in an editor, then run `keypaste lock`, then `keypaste project use` in its folder, which prints the whole comparison before it seals.";
 
     /// <summary>Who is asking: <c>keypaste run</c>, the hook, or an agent's run, and the app it runs in.</summary>
     public RequesterIdentity Identity { get; init; } = new(EnvReleasePrompt.RunnerName, null);

@@ -52,13 +52,13 @@ internal static class AppMenu
 
     /// <summary>The menu button's flyout on Windows and Linux: keypaste, then File, Edit, Item, Project, Agents, View, Window and Help.</summary>
     /// <remarks>A chord is shown, never bound: the window's chords already run it.</remarks>
-    internal static MenuFlyout Flyout(IReadOnlyList<AppMenuEntry> appMenu, IReadOnlyList<AppMenuGroup> menus)
+    internal static ButtonMenu Flyout(IReadOnlyList<AppMenuEntry> appMenu, IReadOnlyList<AppMenuGroup> menus)
     {
         ArgumentNullException.ThrowIfNull(appMenu);
         ArgumentNullException.ThrowIfNull(menus);
 
         var made = new List<Action>();
-        var flyout = new MenuFlyout();
+        var flyout = new ButtonMenu();
         flyout.Items.Add(Group("keypaste", appMenu, made));
 
         foreach (var group in menus)
@@ -66,22 +66,17 @@ internal static class AppMenu
             flyout.Items.Add(Group(group.Header, group.Entries, made));
         }
 
-        flyout.Opening += (_, _) =>
-        {
-            RevealedValue.HideShown();
-            made.ForEach(refresh => refresh());
-        };
-        ShowInView.GiveTheKeyboardToWhatItOpens(flyout);
+        flyout.Opening += (_, _) => made.ForEach(refresh => refresh());
         return flyout;
     }
 
     /// <summary>A row's context menu: the same commands as the menus, on exactly while each can run.</summary>
-    internal static MenuFlyout Context(IReadOnlyList<AppMenuEntry> entries)
+    internal static PointerMenu Context(IReadOnlyList<AppMenuEntry> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
 
         var made = new List<Action>();
-        var flyout = new MenuFlyout();
+        var flyout = new PointerMenu();
 
         foreach (var entry in entries)
         {
@@ -89,6 +84,7 @@ internal static class AppMenu
             {
                 AppCommand command => Item(command, made),
                 AppSubmenu submenu => Submenu(submenu, made),
+                AppMenuHeading heading => new MenuItem { Header = heading.Header, Classes = { "heading" } },
                 _ => new Separator(),
             });
         }
@@ -188,7 +184,15 @@ internal static class AppMenu
     private static MenuItem Item(AppCommand command, List<Action> made)
     {
         var relay = command.MenuCommand();
-        var item = new MenuItem { Header = command.HeaderNow, Command = relay, InputGesture = command.Shown, IsVisible = command.IsShown };
+        var item = new MenuItem
+        {
+            Header = command.HeaderNow,
+            Icon = Icon(command),
+            Command = relay,
+            InputGesture = command.Shown,
+            IsVisible = command.IsShown,
+        };
+        item.Classes.Set("danger", command.IsDestructive);
         ShowTip(item, command);
         command.Reworded += () =>
         {
@@ -214,9 +218,11 @@ internal static class AppMenu
         AutomationProperties.SetHelpText(item, tip);
     }
 
+    private static KpIcon? Icon(AppMenuEntry entry) => entry.Icon is { } icon ? new KpIcon { Icon = icon } : null;
+
     private static MenuItem Submenu(AppSubmenu submenu, List<Action> made)
     {
-        var item = new MenuItem { Header = submenu.Header };
+        var item = new MenuItem { Header = submenu.Header, Icon = Icon(submenu) };
         var own = new List<Action>();
         var shown = submenu.Entries();
         AddItems(item, shown, own);

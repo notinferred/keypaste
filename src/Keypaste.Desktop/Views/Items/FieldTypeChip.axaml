@@ -1,0 +1,35 @@
+<!-- A field's type while it is written: a chip that opens the grouped type menu on it, marked "guessed" until the person chooses (DESIGN, Field row,
+     Add field), drawn by Theme/Patterns/ItemPane.axaml. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Items"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:items="using:Keypaste.Desktop.Views.Items"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             x:Class="Keypaste.Desktop.Views.Items.FieldTypeChip"
+             x:DataType="vm:ITypedField"
+             HorizontalAlignment="Right"
+             IsVisible="{Binding OffersType}">
+  <Button x:Name="EditedFieldType" Classes="ghost sm type-chip" VerticalAlignment="Center" MinHeight="0" ClipToBounds="True" IsEnabled="{Binding IsWritable}"
+          ToolTip.Tip="{Binding TypeSubject, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
+    <AutomationProperties.Name>
+      <MultiBinding Converter="{x:Static items:FieldTypeChip.Spoken}">
+        <Binding Path="TypeSubject" />
+        <Binding Path="TypeName" />
+        <Binding Path="IsTypeGuessed" />
+      </MultiBinding>
+    </AutomationProperties.Name>
+    <!-- The type stays where the chip has no room for both. -->
+    <ctl:ChipWords>
+      <ctl:KpIcon Classes="muted small chip-lead" Icon="eye-off" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
+      <ctl:TagChip Classes="guessed chip-lead" ClipToBounds="True" ctl:ChipWords.GivesWay="True" IsVisible="{Binding IsTypeGuessed}" />
+      <TextBlock Classes="caption" Text="{Binding TypeName}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <ctl:KpIcon Classes="small chip-trail" Icon="chevron-down" VerticalAlignment="Center" />
+    </ctl:ChipWords>
+    <Button.Flyout>
+      <ctl:Popover>
+        <items:FieldTypeMenuView DataContext="{Binding TypeChooser}" />
+      </ctl:Popover>
+    </Button.Flyout>
+  </Button>
+</UserControl>

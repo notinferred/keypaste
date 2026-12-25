@@ -89,7 +89,7 @@ internal sealed class SaveValueTool(ServerOptions options, BridgeVaults vaults, 
 
         var record = RequestRecords.Save(client, asked, verdict.Decision, verdict.Method, verdict.Reason, verdict.Session, verdict.Route is { } route ? route.Key : vaults.SoleKey);
 
-        if (!verdict.Recorded && !audit.TryAppend(record, out _))
+        if (!verdict.AppOwnsLine && !audit.TryAppend(record, out _))
         {
             return ToolResults.Refuse(ToolText.AuditUnavailable);
         }
@@ -126,13 +126,24 @@ internal sealed class SaveValueTool(ServerOptions options, BridgeVaults vaults, 
     {
         var (reply, outcome, refusal) = await route.Connection.SaveAsync(asked, cancellationToken).ConfigureAwait(false);
 
-        if (reply is { Recorded: false })
+        if (outcome == ApproverOutcome.Recording)
         {
-            return new Verdict(AuditDecision.Denied, AuditMethod.Failed, McpAudit.Unrecorded, ToolText.AuditUnavailable, Session: reply.Session);
+            return new Verdict(AuditDecision.Denied, AuditMethod.Failed, ToolText.AuditPending, Refusal: ToolText.AuditPending) { AppOwnsLine = true };
+        }
+
+        var recorded = McpAudit.Confirmation(outcome, reply?.Recorded);
+        if (recorded is false)
+        {
+            return new Verdict(AuditDecision.Denied, AuditMethod.Failed, McpAudit.Unrecorded, ToolText.AuditUnavailable, Session: reply?.Session);
         }
 
         if (reply is null)
         {
+            if (cancellationToken.IsCancellationRequested || route.Connection.HasInputEnded)
+            {
+                return new Verdict(AuditDecision.Denied, AuditMethod.Cancelled, "the agent withdrew the request") { AppOwnsLine = recorded is true };
+            }
+
             return outcome switch
             {
                 ApproverOutcome.Busy => new Verdict(AuditDecision.Denied, AuditMethod.Busy, "another exchange was already in flight on this connection"),
@@ -141,18 +152,18 @@ internal sealed class SaveValueTool(ServerOptions options, BridgeVaults vaults, 
                 ApproverOutcome.Failed => new Verdict(AuditDecision.Denied, AuditMethod.Failed, "the approver could not be asked"),
 
                 // The app's line for the wait is this call's one record (law 3).
-                ApproverOutcome.StayedLocked => new Verdict(AuditDecision.Denied, AuditMethod.TimedOut, ToolText.WaitedReason, ToolText.AppLocked) { Recorded = true },
+                ApproverOutcome.StayedLocked => new Verdict(AuditDecision.Denied, AuditMethod.TimedOut, ToolText.WaitedReason, ToolText.AppLocked) { AppOwnsLine = true },
                 _ => new Verdict(
                     AuditDecision.Denied,
                     AuditMethod.NoApprover,
-                    "the keypaste app does not have the vault unlocked",
+                    ToolText.UnansweredReason(outcome),
                     ToolText.Unanswered(outcome)),
             };
         }
 
         return new Verdict(reply.Decision, reply.Method, reply.Reason, Session: reply.Session)
         {
-            Recorded = true,
+            AppOwnsLine = true,
             Where = reply.Decision == AuditDecision.Granted ? reply.Where : null,
             Reference = reply.Decision == AuditDecision.Granted ? reply.Reference : null,
         };
@@ -170,8 +181,8 @@ internal sealed class SaveValueTool(ServerOptions options, BridgeVaults vaults, 
     /// <summary>What was decided: the words for the log, and the answer for the agent.</summary>
     private readonly record struct Verdict(AuditDecision Decision, AuditMethod Method, string Reason, string? Refusal = null, string? Session = null)
     {
-        /// <summary>Whether the owner recorded this call, so the bridge writes no line of its own.</summary>
-        public bool Recorded { get; init; }
+        /// <summary>Whether the app recorded this call or is still writing its line.</summary>
+        public bool AppOwnsLine { get; init; }
 
         /// <summary>The vault the request went to, or null when it went to none.</summary>
         public VaultRoute? Route { get; init; }

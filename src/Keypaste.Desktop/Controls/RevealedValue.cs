@@ -2,15 +2,18 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Theme.Tokens;
 
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// A cell that shows dots, and shows a value from when somebody asks until they hide it, they leave it
-/// or its window stops being in front of them.
+/// A cell that shows dots, and shows a value from when somebody asks until they hide it, they leave it,
+/// its window stops being in front of them or Hide a revealed value after passes.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -27,7 +30,7 @@ namespace Keypaste.Desktop.Controls;
 /// TextBlock publishes a secret over AT-SPI as the automation <em>name</em> rather than through a
 /// value pattern. That is a different property on the same bus, and T-22's original wording, which
 /// reasons entirely about <c>IValueProvider</c>, does not cover it. <c>SelectableTextBlock</c> is
-/// worse again: it adds a selection and a clipboard path nobody asked for.
+/// worse again, with a clipboard path outside the app's clearing clipboard.
 /// </para>
 /// <para>
 /// <b>The value is not a styled property.</b> A <c>StyledProperty&lt;string&gt;</c> would put it in
@@ -46,7 +49,7 @@ namespace Keypaste.Desktop.Controls;
 /// remote-desktop session and a shoulder all still see it, and SECURITY.md says so.
 /// </para>
 /// </remarks>
-internal sealed class RevealedValue : Control
+internal class RevealedValue : Control
 {
     /// <summary>How many characters the hidden value has. All this control knows at rest.</summary>
     internal static readonly StyledProperty<int> MaskedLengthProperty =
@@ -59,9 +62,27 @@ internal sealed class RevealedValue : Control
     internal static readonly StyledProperty<FontFamily> FontFamilyProperty =
         AvaloniaProperty.Register<RevealedValue, FontFamily>(nameof(FontFamily), FontFamily.Default);
 
+    internal static readonly StyledProperty<FontFamily?> ShownFontFamilyProperty =
+        AvaloniaProperty.Register<RevealedValue, FontFamily?>(nameof(ShownFontFamily));
+
     /// <summary>The size to draw at: a masked value stays at 14px or larger.</summary>
     internal static readonly StyledProperty<double> FontSizeProperty =
-        AvaloniaProperty.Register<RevealedValue, double>(nameof(FontSize), 14d);
+        AvaloniaProperty.Register<RevealedValue, double>(nameof(FontSize));
+
+    /// <summary>Optional type size for the revealed text, leaving the mask at its own size.</summary>
+    internal static readonly StyledProperty<double?> ShownFontSizeProperty =
+        AvaloniaProperty.Register<RevealedValue, double?>(nameof(ShownFontSize));
+
+    /// <summary>How far apart the lines of a shown value are; its face's own height when unset.</summary>
+    internal static readonly StyledProperty<double> LineHeightProperty =
+        AvaloniaProperty.Register<RevealedValue, double>(nameof(LineHeight), double.NaN);
+
+    internal static readonly StyledProperty<bool> FillsLinesProperty =
+        AvaloniaProperty.Register<RevealedValue, bool>(nameof(FillsLines));
+
+    /// <summary>The most lines a value read as lines lays out, or 0 for all of them.</summary>
+    internal static readonly StyledProperty<int> MaxLinesProperty =
+        AvaloniaProperty.Register<RevealedValue, int>(nameof(MaxLines));
 
     internal static readonly StyledProperty<IBrush?> ForegroundProperty =
         AvaloniaProperty.Register<RevealedValue, IBrush?>(nameof(Foreground));
@@ -106,22 +127,32 @@ internal sealed class RevealedValue : Control
     internal static readonly StyledProperty<bool> KeepsMaskRoomProperty =
         AvaloniaProperty.Register<RevealedValue, bool>(nameof(KeepsMaskRoom));
 
-    /// <summary>How many dots every mask draws, whatever the value's length, so the mask tells nothing of it (DESIGN Type, Mono).</summary>
-    internal const int MaskDots = 12;
+    /// <summary>The room after each of the mask's dots, as the design's letter spacing sets them apart (DESIGN, mask).</summary>
+    internal static readonly StyledProperty<double> MaskSpacingProperty =
+        AvaloniaProperty.Register<RevealedValue, double>(nameof(MaskSpacing));
 
-    private const double _revealInset = 6;
-    private const double _revealEdge = 16;
+    /// <summary>Whether the value shows for as long as the control is on screen, as a link just made does: it takes no turn, no time runs and leaving the window keeps it.</summary>
+    internal static readonly StyledProperty<bool> StaysShownProperty =
+        AvaloniaProperty.Register<RevealedValue, bool>(nameof(StaysShown));
+
+    /// <summary>How many dots every mask draws, whatever the value's length, so the mask tells nothing of it (DESIGN Type, Mono).</summary>
+    internal const int MaskDots = Presentation.Mask.StoredDots;
+
+    private static double RevealInset => Token.Of<double>("KpRevealInset");
 
     private string? _shown;
     private IRevealSource? _reading;
+    private ITimer? _hides;
     private Window? _window;
+    private Rect? _inView;
+    private readonly WrappedLines _lines = new();
 
     public RevealedValue() => FlowDirection = FlowDirection.LeftToRight;
 
     static RevealedValue()
     {
-        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty);
-        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, WrapsShownValueProperty);
+        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty, MaskSpacingProperty);
+        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, FillsLinesProperty, WrapsShownValueProperty, MaskSpacingProperty, FieldCell.BesideFirstLineProperty);
     }
 
     /// <summary>Whichever cell is showing a value now: the app shows one at a time.</summary>
@@ -158,16 +189,70 @@ internal sealed class RevealedValue : Control
         set => SetValue(FontFamilyProperty, value);
     }
 
+    /// <summary>The face of a shown value, leaving the dots in <see cref="FontFamily"/>, which draws both when this is unset.</summary>
+    internal FontFamily? ShownFontFamily
+    {
+        get => GetValue(ShownFontFamilyProperty);
+        set => SetValue(ShownFontFamilyProperty, value);
+    }
+
+    internal FontFamily RenderedFontFamily => IsRevealed ? ShownFontFamily ?? FontFamily : FontFamily;
+
     internal double FontSize
     {
         get => GetValue(FontSizeProperty);
         set => SetValue(FontSizeProperty, value);
     }
 
+    internal double? ShownFontSize
+    {
+        get => GetValue(ShownFontSizeProperty);
+        set => SetValue(ShownFontSizeProperty, value);
+    }
+
+    internal int MaxLines
+    {
+        get => GetValue(MaxLinesProperty);
+        set => SetValue(MaxLinesProperty, value);
+    }
+
+    /// <summary>Whether a shown value's lines end only where the row does or at its own line breaks, as a key's do; words wrap between words.</summary>
+    internal bool FillsLines
+    {
+        get => GetValue(FillsLinesProperty);
+        set => SetValue(FillsLinesProperty, value);
+    }
+
+    private protected LineStyle LinesStyle => new(RenderedFontFamily, RenderedFontSize, LineHeight, Foreground, DigitBrush, SymbolBrush, FillsLines);
+
+    // No row is wide enough for this many characters, so a long value is not laid out whole only to find that it is long.
+    private const int _moreThanALine = 1024;
+
+    private bool FitsOneLine(double width) =>
+        _shown is { Length: < _moreThanALine } shown && !Presentation.SecretField.HasLines(shown)
+        && Layout().WidthIncludingTrailingWhitespace <= width;
+
+    // Only the lines in view are laid out for each frame, since a whole long value takes seconds.
+    private bool ReadsAsLines => WrapsShownValue && !double.IsNaN(LineHeight) && _shown is not null;
+
+    internal double LineHeight
+    {
+        get => GetValue(LineHeightProperty);
+        set => SetValue(LineHeightProperty, value);
+    }
+
+    internal double RenderedFontSize => !IsRevealed ? FontSize : ShownFontSize ?? FontSize;
+
     internal IBrush? Foreground
     {
         get => GetValue(ForegroundProperty);
         set => SetValue(ForegroundProperty, value);
+    }
+
+    internal bool StaysShown
+    {
+        get => GetValue(StaysShownProperty);
+        set => SetValue(StaysShownProperty, value);
     }
 
     internal double KeepsClear
@@ -221,6 +306,12 @@ internal sealed class RevealedValue : Control
         set => SetValue(SymbolBrushProperty, value);
     }
 
+    internal double MaskSpacing
+    {
+        get => GetValue(MaskSpacingProperty);
+        set => SetValue(MaskSpacingProperty, value);
+    }
+
     internal IBrush? MaskBrush
     {
         get => GetValue(MaskBrushProperty);
@@ -233,22 +324,33 @@ internal sealed class RevealedValue : Control
         set => SetValue(RevealBackgroundProperty, value);
     }
 
+    /// <summary>Whether the last value shown here was hidden by its time passing, rather than by anyone.</summary>
+    internal bool TimedOut { get; private set; }
+
     /// <summary>Whether a value is on screen right now.</summary>
     internal bool IsRevealed => _shown is not null;
 
-    /// <summary>How many characters of a long secret the cell keeps room for beside its buttons, so a revealed one is seldom cut.</summary>
-    internal const int SecretRoom = 32;
+    /// <summary>
+    /// How many characters of a long secret the cell keeps room for beside its buttons, so a revealed one is seldom cut: as many as fit beside
+    /// the hover buttons' words in the item pane of a window at the design's 1280, past its 220 name column.
+    /// </summary>
+    internal const int SecretRoom = 31;
 
-    /// <summary>The width <see cref="SecretRoom"/> characters take in this cell's face, the same whatever the value holds.</summary>
-    internal double RoomForASecret => Layout(new string('0', SecretRoom)).WidthIncludingTrailingWhitespace;
+    /// <summary><see cref="SecretRoom"/> while the buttons show their keys too, on Windows and Linux Ctrl R, the widest.</summary>
+    internal const int SecretRoomBesideKeys = 25;
+
+    /// <summary>The width a long secret is given in a shown value's face and size, the same whatever the value holds.</summary>
+    internal double RoomForASecret(bool besideKeys) =>
+        Layout(new string('0', besideKeys ? SecretRoomBesideKeys : SecretRoom), isValue: false, ShownFontFamily ?? FontFamily, ShownFontSize ?? FontSize).WidthIncludingTrailingWhitespace;
+
+    /// <summary>Whether a shown value needs more than the room kept for it beside its row's buttons and their keys.</summary>
+    internal bool PassesItsRoom => _shown is not null && WrapsShownValue && !FitsOneLine(RoomForASecret(besideKeys: true));
 
     /// <summary>
     /// What is on screen: the value while shown, otherwise dots.
     /// </summary>
     /// <remarks>
-    /// The only read path this control has, and it exists so a test can assert what is drawn rather
-    /// than assert that a method was called. <c>internal</c>, so it is reachable through
-    /// <c>InternalsVisibleTo</c> and by nothing else.
+    /// The generator uses the drawn text for hit testing while visible. This is never a bindable property.
     /// </remarks>
     internal string Rendered => _shown ?? (MaskedLength > 0 ? new string('•', MaskDots) : string.Empty);
 
@@ -277,7 +379,11 @@ internal sealed class RevealedValue : Control
             return;
         }
 
-        Shown?.EndReveal();
+        if (!StaysShown)
+        {
+            Shown?.EndReveal();
+        }
+
         _shown = source.Reveal();
 
         if (_shown is null)
@@ -286,12 +392,19 @@ internal sealed class RevealedValue : Control
             return;
         }
 
+        TimedOut = false;
         Read(source);
-        WatchForLeaving();
-        Shown = this;
-        ShownChanged?.Invoke();
+
+        if (!StaysShown)
+        {
+            WatchForLeaving();
+            StartTime();
+            Shown = this;
+            ShownChanged?.Invoke();
+        }
+
         InvalidateVisual();
-        InvalidateMeasure();
+        MeasureAgain();
     }
 
     /// <summary>Stops drawing the value and tells the row, even when nothing was shown, since a row may still hold the view model's single slot.</summary>
@@ -300,7 +413,7 @@ internal sealed class RevealedValue : Control
         StopShowing();
         Source?.Conceal();
         InvalidateVisual();
-        InvalidateMeasure();
+        MeasureAgain();
     }
 
     /// <summary>
@@ -325,27 +438,59 @@ internal sealed class RevealedValue : Control
         StopShowing();
         (change.OldValue as IRevealSource)?.Conceal();
         InvalidateVisual();
+        MeasureAgain();
+        ShowIfItStays();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ShowIfItStays();
+    }
+
+    private void ShowIfItStays()
+    {
+        if (StaysShown && this.IsAttachedToVisualTree())
+        {
+            BeginReveal();
+        }
+    }
+
+    // Its cell measures too, since what the row's buttons may show depends on what is shown beside them.
+    private void MeasureAgain()
+    {
         InvalidateMeasure();
+        this.FindAncestorOfType<FieldCell>()?.InvalidateMeasure();
     }
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        if (_shown is not null && KeepsMaskRoom && !WrapsShownValue)
+        var (dot, step) = Dot();
+        var mask = MaskWidth(MaskedLength > 0 ? MaskDots : 0, step);
+
+        if (_shown is null || (KeepsMaskRoom && !WrapsShownValue))
         {
-            var mask = Layout(MaskedLength > 0 ? new string('•', MaskDots) : string.Empty);
-            return new Size(mask.Width, mask.Height);
+            return new Size(mask, dot.Height);
+        }
+
+        if (ReadsAsLines)
+        {
+            var width = Math.Max(1, availableSize.Width - ShownEndInset);
+            _lines.Measure(_shown, LinesStyle, width, MaxLines, FieldCell.GetBesideFirstLine(this));
+            // The lines wrap in the room the row gives. Asking for their own width would show a value's length in the measures of what holds it.
+            return new Size(mask, _lines.Height);
         }
 
         var text = Layout();
 
-        var wraps = (HugsShownValue ? availableSize.Width - (2 * _revealInset) : availableSize.Width) - ShownEndInset;
+        var wraps = (HugsShownValue ? availableSize.Width - (2 * RevealInset) : availableSize.Width) - ShownEndInset;
 
         if (_shown is not null && WrapsShownValue && wraps is > 0 and < double.PositiveInfinity && text.Width > wraps)
         {
             text.MaxTextWidth = wraps;
         }
 
-        return new Size(text.Width, text.Height);
+        return new Size(text.Width, Math.Max(dot.Height, dot.Baseline - text.Baseline + text.Height));
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -369,18 +514,35 @@ internal sealed class RevealedValue : Control
         // Hit testing follows what is drawn, so the whole cell answers with its tooltip and not only the dots.
         var bounds = new Rect(Bounds.Size);
         context.FillRectangle(Brushes.Transparent, bounds);
+
+        // A shown value in another face stays on the baseline of its row's, so it is level with its label.
+        if (ReadsAsLines)
+        {
+            _lines.Draw(context, _shown!, LinesStyle, _inView ?? bounds, FirstBaseline(LinesStyle with { Face = FontFamily }) - FirstBaseline(LinesStyle));
+            return;
+        }
+
         var text = Layout();
 
         if (_shown is null)
         {
             // A cell narrower than the mask draws as many whole dots as it holds, never half of one.
-            if (MaskedLength > 0 && text.Width > bounds.Width && bounds.Width > 0)
+            var (dot, step) = Dot();
+            var dots = MaskedLength > 0 ? MaskDots : 0;
+
+            if (bounds.Width > 0 && MaskWidth(dots, step) > bounds.Width)
             {
-                text = Layout(new string('•', (int)(bounds.Width / (text.Width / MaskDots))));
+                dots = (int)((bounds.Width + MaskSpacing) / step);
             }
 
             // Inside a mirrored cell the mask keeps to the cell's start, as its note expects; only the letters stay left to right.
-            context.DrawText(text, HasMirrorTransform != KeepsToEnd ? new Point(EndOffset(bounds.Width, text.Width), 0) : default);
+            var first = HasMirrorTransform != KeepsToEnd ? EndOffset(bounds.Width, MaskWidth(dots, step)) : 0;
+
+            for (var i = 0; i < dots; i++)
+            {
+                context.DrawText(dot, new Point(first + (i * step), 0));
+            }
+
             return;
         }
 
@@ -389,7 +551,7 @@ internal sealed class RevealedValue : Control
         var room = Room(bounds.Width) - ShownEndInset;
         var end = bounds.Width - ShownEndInset;
 
-        var wraps = HugsShownValue ? end - (2 * _revealInset) : end;
+        var wraps = HugsShownValue ? end - (2 * RevealInset) : end;
 
         if (WrapsShownValue)
         {
@@ -407,23 +569,24 @@ internal sealed class RevealedValue : Control
 
         // A face as wide as the value stays inside the cell, so the value ends its inset short of where the dots end.
         var drawn = text.WidthIncludingTrailingWhitespace;
-        var hugged = Math.Min(drawn, Math.Max(0, end - (2 * _revealInset)));
+        var hugged = Math.Min(drawn, Math.Max(0, end - (2 * RevealInset)));
         var start = !KeepsToEnd || HasMirrorTransform ? 0
-            : HugsShownValue ? EndOffset(end - _revealInset, hugged)
+            : HugsShownValue ? EndOffset(end - RevealInset, hugged)
             : EndOffset(end, drawn);
-        var width = Math.Max(end, Math.Min(room, drawn + _revealInset));
+        var width = Math.Max(end, Math.Min(room, drawn + RevealInset));
+        var over = Token.Of<double>("KpRevealOverhang");
         var face = HugsShownValue
-            ? new Rect(start - _revealInset, -2, hugged + (2 * _revealInset), bounds.Height + 4)
-            : new Rect(-_revealInset, -2, width + _revealInset, bounds.Height + 4);
+            ? new Rect(start - RevealInset, -over, hugged + (2 * RevealInset), bounds.Height + (2 * over))
+            : new Rect(-RevealInset, -over, width + RevealInset, bounds.Height + (2 * over));
 
         using (context.PushClip(face))
         {
             if (RevealBackground is { } background)
             {
-                context.DrawRectangle(background, null, face, 4, 4);
+                context.DrawRectangle(background, null, new RoundedRect(face, Token.Of<CornerRadius>("KpRevealRadius")));
             }
 
-            context.DrawText(text, new Point(start, 0));
+            context.DrawText(text, new Point(start, Dot().Dot.Baseline - text.Baseline));
         }
     }
 
@@ -444,6 +607,11 @@ internal sealed class RevealedValue : Control
     private void StopShowing()
     {
         _shown = null;
+        _lines.Forget();
+        EffectiveViewportChanged -= OnInViewChanged;
+        _inView = null;
+        _hides?.Dispose();
+        _hides = null;
 
         if (IsCut)
         {
@@ -473,9 +641,33 @@ internal sealed class RevealedValue : Control
         }
     }
 
+    /// <summary>Starts the value's time on screen, Hide a revealed value after, or starts it again.</summary>
+    private void StartTime()
+    {
+        _hides?.Dispose();
+
+        // Each start makes a timer of its own, so one already on its way as the value's time began again hides nothing.
+        ITimer? started = null;
+        _hides = started = GetValue(CopyableValue.ClockProperty).CreateTimer(_ => UiThread.Post(() => EndTime(started)), null, Mask.HideRevealedAfter, Timeout.InfiniteTimeSpan);
+    }
+
+    private void EndTime(ITimer? passed)
+    {
+        if (_hides is not null && ReferenceEquals(_hides, passed))
+        {
+            TimedOut = true;
+            EndReveal();
+        }
+    }
+
     private void WatchForLeaving()
     {
         LayoutUpdated += OnLayoutUpdated;
+
+        if (WrapsShownValue)
+        {
+            EffectiveViewportChanged += OnInViewChanged;
+        }
 
         if (TopLevel.GetTopLevel(this) is Window window)
         {
@@ -483,6 +675,12 @@ internal sealed class RevealedValue : Control
             window.Deactivated += OnWindowLeft;
             window.PropertyChanged += OnWindowChanged;
         }
+    }
+
+    private void OnInViewChanged(object? sender, EffectiveViewportChangedEventArgs e)
+    {
+        _inView = e.EffectiveViewport;
+        InvalidateVisual();
     }
 
     private void OnWindowLeft(object? sender, EventArgs e) => EndReveal();
@@ -514,6 +712,7 @@ internal sealed class RevealedValue : Control
         }
 
         _shown = source.Reveal();
+        _lines.Forget();
 
         if (_shown is null)
         {
@@ -521,14 +720,24 @@ internal sealed class RevealedValue : Control
             return;
         }
 
+        if (source.ChangesByHand)
+        {
+            StartTime();
+        }
+
         InvalidateVisual();
-        InvalidateMeasure();
+        MeasureAgain();
     }
 
-    /// <summary>How wide a shown value may be drawn: the control's own width, or with a face, up to the clipping ancestor's edge.</summary>
+    /// <summary>How wide a shown value may be drawn: the control's own width, inside the insets of a face that hugs it, or with another face, up to the clipping ancestor's edge.</summary>
     private double Room(double own)
     {
-        if (RevealBackground is null || HugsShownValue)
+        if (HugsShownValue)
+        {
+            return Math.Max(0, own - (2 * RevealInset));
+        }
+
+        if (RevealBackground is null)
         {
             return Math.Max(0, own);
         }
@@ -540,7 +749,7 @@ internal sealed class RevealedValue : Control
             return Math.Max(0, own);
         }
 
-        return Math.Max(own, clip.Bounds.Width - origin.X - _revealEdge - KeepsClear);
+        return Math.Max(own, clip.Bounds.Width - origin.X - Token.Of<double>("KpRevealEdge") - KeepsClear);
     }
 
     /// <summary>
@@ -567,19 +776,47 @@ internal sealed class RevealedValue : Control
     /// </remarks>
     protected override AutomationPeer OnCreateAutomationPeer() => new NoneAutomationPeer(this);
 
-    private FormattedText Layout(string? drawn = null)
+    // One of the mask's dots, and how far each starts from the one before.
+    private (FormattedText Dot, double Step) Dot()
+    {
+        var dot = Layout("•");
+        return (dot, dot.WidthIncludingTrailingWhitespace + MaskSpacing);
+    }
+
+    private static double FirstBaseline(in LineStyle style)
+    {
+        using var text = style.Layout("0", double.PositiveInfinity, 1);
+        return text.Baseline;
+    }
+
+    private double MaskWidth(int dots, double step) => dots == 0 ? 0 : (dots * step) - MaskSpacing;
+
+    private FormattedText Layout(string? drawn = null) => Layout(drawn ?? Rendered, drawn is null, drawn is null ? RenderedFontFamily : FontFamily, drawn is null ? RenderedFontSize : FontSize);
+
+    private FormattedText Layout(string drawn, bool isValue, FontFamily face, double size)
     {
         var text = new FormattedText(
-            drawn ?? Rendered,
+            drawn,
             CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight,
-            new Typeface(FontFamily),
-            FontSize,
+            new Typeface(face),
+            size,
             _shown is null ? MaskBrush ?? Foreground : Foreground);
 
-        if (drawn is null && _shown is { } shown)
+        if (!double.IsNaN(LineHeight))
         {
-            Colour(text, shown, DigitBrush, SymbolBrush);
+            text.LineHeight = LineHeight;
+        }
+
+        if (isValue && _shown is not null)
+        {
+            // Default trimming can collapse an unbroken line before a newline to a single ellipsis.
+            if (WrapsShownValue)
+            {
+                text.Trimming = TextTrimming.None;
+            }
+
+            Colour(text, drawn, DigitBrush, SymbolBrush);
         }
 
         return text;
@@ -591,6 +828,18 @@ internal sealed class RevealedValue : Control
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(shown);
 
+        foreach (var (start, length, isDigit) in Tinted(shown))
+        {
+            if ((isDigit ? digits : symbols) is { } brush)
+            {
+                text.SetForegroundBrush(brush, start, length);
+            }
+        }
+    }
+
+    /// <summary>Each run of digits and of symbols; letters and spaces, which keep the text's brush, are left out.</summary>
+    internal static IEnumerable<(int Start, int Length, bool IsDigit)> Tinted(string shown)
+    {
         var start = 0;
 
         while (start < shown.Length)
@@ -603,9 +852,9 @@ internal sealed class RevealedValue : Control
                 end++;
             }
 
-            if ((kind == CharacterKind.Digit ? digits : kind == CharacterKind.Symbol ? symbols : null) is { } brush)
+            if (kind != CharacterKind.Letter)
             {
-                text.SetForegroundBrush(brush, start, end - start);
+                yield return (start, end - start, kind == CharacterKind.Digit);
             }
 
             start = end;
@@ -638,7 +887,7 @@ internal sealed class RevealedValue : Control
             }
 
             var text = cell.Layout();
-            text.MaxTextWidth = Math.Min(480, double.IsInfinity(availableSize.Width) ? 480 : availableSize.Width);
+            text.MaxTextWidth = Math.Min(Token.Of<double>("KpRevealTipWidth"), availableSize.Width);
             return new Size(text.WidthIncludingTrailingWhitespace, text.Height);
         }
 

@@ -1,0 +1,262 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    Surfaces, as classes on Border. Depth is lightness; only overlays (sheet-box, toast) cast shadows. The sheet-box, toast and
+    key hint are parts of their own, ctl:SheetBox, ctl:ToastBox and ctl:KeyHint, themed in Parts/Parts.axaml; the styles here set
+    the words put in them.
+      sheet-foot        a sheet's footer: a helper line at the left in muted, the buttons at the right 8 apart
+      backdrop          the modal scrim behind a dialog
+      terminal          a command or file preview; stays dark in the light theme
+      dot               6px status dot: add ok, danger or info
+  -->
+
+  <Style Selector="Grid.sheet-foot">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetFooterGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetFootMargin}" />
+  </Style>
+  <!-- Under a sheet's scrolling body rather than in it, where the body's own gap doesn't reach. -->
+  <Style Selector="Grid.sheet-foot.pinned">
+    <Setter Property="Margin" Value="{StaticResource KpSheetPinnedFootMargin}" />
+  </Style>
+  <Style Selector="Grid.sheet-foot > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="ctl|EmptyState.buttons > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpEmptyStateButtonsGap}" />
+  </Style>
+  <Style Selector="Grid.sheet-foot > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpSheetFooterGap}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- A sheet's sub line under its title: meta size, muted. -->
+  <Style Selector="TextBlock.sheet-sub">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- A boxed table's row of its own content, under a hairline after the first; flush where the content brings its own inset. -->
+  <Style Selector="Border.boxed-row">
+    <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpTableRowPad}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+  </Style>
+  <Style Selector="Border.boxed-row:nth-child(n+2), ContentPresenter:nth-child(n+2) > Border.boxed-row">
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
+  </Style>
+  <Style Selector="Border.boxed-row.flush">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <!-- A row's name, then what tells it from another of its name (A11), under it where the row has no room. -->
+  <Style Selector="WrapPanel.name-tell">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpInlineGap}" />
+  </Style>
+  <!-- DESIGN's field error: one line of danger text at label size under the row being edited. -->
+  <Style Selector="TextBlock.field-problem">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpProblemLineMargin}" />
+  </Style>
+
+  <!-- DESIGN's notice strip: strip-height, the sidebar's ground, a hairline above, meta text; warn and danger tint the words and icon. -->
+  <Style Selector="Border.strip">
+    <Setter Property="MinHeight" Value="{StaticResource KpStripHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpStripPad}" />
+    <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
+    <Setter Property="BackgroundSizing" Value="OuterBorderEdge" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
+  </Style>
+  <Style Selector="Border.strip > Grid > TextBlock, Border.strip > Grid > StackPanel > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <!-- A name in the monospace sits lower on its line, so the sentence moves up to share the links' middle. -->
+  <Style Selector="Border.strip > Grid > TextBlock.with-code">
+    <Setter Property="Margin" Value="{StaticResource KpStripCodeLineMargin}" />
+  </Style>
+  <Style Selector="Border.strip ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Border.strip.warn > Grid > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector="Border.strip.warn ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector="Border.strip.danger > Grid > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="Border.strip.danger ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <!-- The clipboard's toast, Copied, fades in over 180 ms each time it appears and moves nothing: a dissolve is what Reduce Motion asks for in place of motion, so it holds there too. -->
+  <Style Selector="ctl|ToastBox#ClipboardToast">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="ctl|ToastBox#ClipboardToast[IsVisible=True]">
+    <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
+  </Style>
+
+  <Style Selector="Border.backdrop">
+    <Setter Property="Background" Value="{DynamicResource KpScrim}" />
+    <Setter Property="Padding" Value="{StaticResource KpBackdropPad}" />
+  </Style>
+  <Style Selector="Panel.backdrop">
+    <Setter Property="Background" Value="{DynamicResource KpScrim}" />
+  </Style>
+
+
+  <Style Selector="Border.terminal">
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.terminal TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+
+  <Style Selector="ctl|TagChip.removable">
+    <Setter Property="Padding" Value="{StaticResource KpRemovableTagPadding}" />
+    <Setter Property="Margin" Value="{StaticResource KpRemovableTagMargin}" />
+  </Style>
+  <Style Selector="ctl|TagChip.removable > DockPanel > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.chip-remove">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Width" Value="{StaticResource KpTagRemoveWidth}" />
+    <Setter Property="Height" Value="{StaticResource KpItemTagHeight}" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="{StaticResource KpTagRemovePadding}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTag}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <!-- The ring stays inside the tag's end, clear of its words and of the next tag. -->
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="{StaticResource KpRemovableTagMargin}" CornerRadius="{StaticResource KpRadiusTag}" BoxShadow="{DynamicResource KpFocusInset}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.chip-remove > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
+  </Style>
+  <Style Selector="Button.chip-remove /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.chip-remove:pointerover, Button.chip-remove:focus">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+
+  <Style Selector="ctl|KeyHint > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.dot">
+    <Setter Property="Width" Value="{StaticResource KpStatusDotSize}" />
+    <Setter Property="Height" Value="{StaticResource KpStatusDotSize}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpStatusDotRadius}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Border.dot.ok">
+    <Setter Property="Background" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector="Border.dot.danger">
+    <Setter Property="Background" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="Border.dot.info">
+    <Setter Property="Background" Value="{DynamicResource KpInfo}" />
+  </Style>
+  <!-- An item that needs attention, in the accent as Mail's unread dot is: a state mark, never a filled button. -->
+  <Style Selector="Border.dot.attention">
+    <Setter Property="Width" Value="{StaticResource KpAttentionDotSize}" />
+    <Setter Property="Height" Value="{StaticResource KpAttentionDotSize}" />
+    <Setter Property="Background" Value="{DynamicResource KpAccentText}" />
+  </Style>
+  <!-- Agents' warnings differ in shape so both can be read without colour. -->
+  <Style Selector="Border.dot.stopped">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpMuted}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpStoppedDotBorderThickness}" />
+  </Style>
+  <Style Selector="Border.dot.refusing">
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="RenderTransform" Value="rotate(45deg)" />
+  </Style>
+
+  <!-- The agent mark (DESIGN, Agent mark): an 8 px square turned 45°, radius 1.5, in the agent's colour; it means only that an agent acted or has access. -->
+  <Style Selector="Border.agent-mark">
+    <Setter Property="Width" Value="{StaticResource KpAgentMarkSize}" />
+    <Setter Property="Height" Value="{StaticResource KpAgentMarkSize}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusAgentMark}" />
+    <Setter Property="Background" Value="{DynamicResource KpAgent}" />
+    <Setter Property="RenderTransform" Value="rotate(45deg)" />
+  </Style>
+
+
+  <!-- Every place's header (Settings, Security, Agents): its name and the line under it 4 apart, that line 1.4 times its size as the design sets text,
+       so the tables under the header start where the drawings put them. -->
+  <Style Selector="StackPanel.place-heading">
+    <Setter Property="Spacing" Value="{StaticResource KpPlaceHeadingGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.place-sub">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
+  </Style>
+  <!-- The open section's name, a heading under the place's own in its list. -->
+  <Style Selector="TextBlock.place-title">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="TextBlock.place-title.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+  </Style>
+
+  <!-- A loading row's bars (DESIGN, skeleton): the skeleton's grey, no motion. -->
+  <Style Selector="ctl|SkeletonRows">
+    <Setter Property="Margin" Value="{StaticResource KpSkeletonMargin}" />
+  </Style>
+  <Style Selector="StackPanel.skeleton-row">
+    <Setter Property="Height" Value="{StaticResource KpSkeletonRowHeight}" />
+    <Setter Property="Spacing" Value="{StaticResource KpSkeletonRowGap}" />
+  </Style>
+  <Style Selector="Border.skeleton">
+    <Setter Property="Background" Value="{DynamicResource KpSkeleton}" />
+    <Setter Property="Height" Value="{StaticResource KpSkeletonHeight}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpSkeletonRadius}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.skeleton.tile">
+    <Setter Property="Width" Value="{StaticResource KpSkeletonTileSize}" />
+    <Setter Property="Height" Value="{StaticResource KpSkeletonTileSize}" />
+  </Style>
+</Styles>

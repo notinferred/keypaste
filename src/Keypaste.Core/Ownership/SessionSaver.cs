@@ -69,6 +69,11 @@ public sealed partial class SessionSaver
             return Refused(AuditMethod.VaultLocked, "no vault is unlocked");
         }
 
+        if (vault.WriteBlock is { } block)
+        {
+            return Refused(AuditMethod.Failed, $"{VaultWriteBlocks.Why(block)}, so nothing is saved");
+        }
+
         switch (vault.SaveState().Status)
         {
             case VaultSaveStatus.ChangedOnDisk:
@@ -201,7 +206,7 @@ public sealed partial class SessionSaver
     private static SaveReply Withdrawn(SessionLifetime lifetime) =>
         lifetime.IsLive
             ? Refused(AuditMethod.VaultChanged, $"{lifetime.WithdrawnBecause} before this was saved")
-            : Refused(AuditMethod.VaultLocked, "the vault was locked before this was saved");
+            : Refused(AuditMethod.VaultLocked, Agents.AgentSave.LockedFirst.Reason);
 
     private static SaveReply Refused(AuditMethod method, string reason) => new(AuditDecision.Denied, method, reason);
 }

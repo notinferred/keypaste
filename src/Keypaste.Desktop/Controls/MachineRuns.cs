@@ -12,7 +12,7 @@ namespace Keypaste.Desktop.Controls;
 /// <remarks>
 /// <see cref="InTextProperty"/> finds what has a machine's shape, for sentences that come from core and the system: a path, a flag, a scope, a tag or a
 /// keypaste command. <see cref="WordsProperty"/> names what has no such shape: a key, an item's path or a command with arguments, each set where it first
-/// appears as a whole word. <see cref="TextBlock.Text"/> keeps the whole sentence, which is what a screen reader and a test read.
+/// appears as a whole word outside the longer ones. <see cref="TextBlock.Text"/> keeps the whole sentence, which is what a screen reader and a test read.
 /// </remarks>
 internal sealed partial class MachineRuns : AvaloniaObject
 {
@@ -103,9 +103,19 @@ internal sealed partial class MachineRuns : AvaloniaObject
         block.Inlines = runs;
     }
 
-    private static IEnumerable<(int Index, int Length)> Named(string text, string? words) =>
-        from word in (words ?? string.Empty).Split('|', StringSplitOptions.RemoveEmptyEntries)
-        let match = Regex.Match(text, $@"(?<![\w]){Regex.Escape(word)}(?![\w])", RegexOptions.CultureInvariant)
-        where match.Success
-        select (match.Index, match.Length);
+    private static List<(int Index, int Length)> Named(string text, string? words)
+    {
+        List<(int Index, int Length)> found = [];
+
+        foreach (var word in (words ?? string.Empty).Split('|', StringSplitOptions.RemoveEmptyEntries).OrderByDescending(word => word.Length))
+        {
+            if (Regex.Matches(text, $@"(?<![\w]){Regex.Escape(word)}(?![\w])", RegexOptions.CultureInvariant)
+                .FirstOrDefault(match => !found.Exists(longer => match.Index >= longer.Index && match.Index < longer.Index + longer.Length)) is { } first)
+            {
+                found.Add((first.Index, first.Length));
+            }
+        }
+
+        return found;
+    }
 }

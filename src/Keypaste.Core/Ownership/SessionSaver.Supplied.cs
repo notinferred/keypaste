@@ -134,7 +134,7 @@ public sealed partial class SessionSaver
             (new SuppliedTarget(
                 check.Creates && request.ForProject ? string.Empty : TerminalEdit.PathOf(holder),
                 EntryNameSanitizer.Sanitize(holder.Title).Text,
-                Place(holder),
+                holder.ShownFolder(),
                 check.Creates,
                 check.Replaces,
                 check.Replaces ? ValueChanges.Of(vault, holder, request.Named) : string.Empty), null),
@@ -158,12 +158,9 @@ public sealed partial class SessionSaver
                 continue;
             }
 
-            targets.Add((new SuppliedTarget(TerminalEdit.PathOf(member), EntryNameSanitizer.Sanitize(member.Title).Text, Place(member), Creates: false, Replaces: false), member));
+            targets.Add((new SuppliedTarget(TerminalEdit.PathOf(member), EntryNameSanitizer.Sanitize(member.Title).Text, member.ShownFolder(), Creates: false, Replaces: false), member));
         }
 
         return targets;
     }
-
-    private static string Place(EntryName name) =>
-        name.GroupPath.Length == 0 ? "the vault's top" : EntryNameSanitizer.SanitizePath(name.GroupPath).Text.Replace("/", " › ", StringComparison.Ordinal);
 }

@@ -159,18 +159,25 @@ internal sealed partial class KeePassInterop
             return DeletionOutcome.DeletedPermanently;
         }
 
-        PwGroup bin = EnsureBin();
-
-        found.Group.Entries.Remove(found.Entry);
-        found.Entry.PreviousParentGroup = found.Group.Uuid;
-
-        // Dates LocationChanged, which is when the entry was deleted, and leaves LastModificationTime and History alone: a delete is not an edit.
-        MoveInto(bin, found.Entry);
-
-        // The same identity ReadRecycled will list for this entry, from the same UUID.
-        recycled = RecycledEntryId.FromUuidHex(found.Entry.Uuid.ToHexString());
+        recycled = Recycle(found.Group, found.Entry);
         return DeletionOutcome.Recycled;
     }
+
+    /// <summary>Moves <paramref name="entry"/> out of <paramref name="group"/> into the recycle bin, naming the group it was in.</summary>
+    /// <returns>The identity <see cref="ReadRecycled"/> lists for it.</returns>
+    private RecycledEntryId Recycle(PwGroup group, PwEntry entry)
+    {
+        PwGroup bin = EnsureBin();
+
+        group.Entries.Remove(entry);
+        entry.PreviousParentGroup = group.Uuid;
+
+        // Dates LocationChanged, which is when the entry was deleted, and leaves LastModificationTime and History alone: a delete is not an edit.
+        MoveInto(bin, entry);
+        return IdentityOf(entry);
+    }
+
+    private static RecycledEntryId IdentityOf(PwEntry entry) => RecycledEntryId.FromUuidHex(entry.Uuid.ToHexString());
 
     /// <summary>Renames the one entry with this name, mutating it in place.</summary>
     internal OrganizeOutcome RenameEntry(EntryName name, string title, out EntryName? renamed)
@@ -636,6 +643,7 @@ internal sealed partial class KeePassInterop
         ulong used = entry.UsageCount;
 
         PruneLayout(entry);
+        PruneHiddenNotes(entry);
         Touch(entry);
         entry.LastAccessTime = accessed;
         entry.UsageCount = used;
@@ -821,7 +829,7 @@ internal sealed partial class KeePassInterop
 
         if (matches.Count > 1)
         {
-            string where = name.GroupPath.Length == 0 ? "the top level" : name.GroupPath;
+            string where = name.GroupPath.Length == 0 ? "No folder" : name.GroupPath;
             throw new VaultException(
                 $"'{name.Title}' in '{where}' names {matches.Count} items. keypaste will not guess " +
                 "which one you meant; rename one of them in KeePassXC.");

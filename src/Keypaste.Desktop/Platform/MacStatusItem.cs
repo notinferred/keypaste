@@ -37,7 +37,7 @@ internal static class MacStatusItem
             {
                 var window = SendIndex(windows, Selector("objectAtIndex:\0"u8.ToArray()), index);
 
-                if (window == IntPtr.Zero || Marshal.PtrToStringUTF8(ClassName(window)) != "NSStatusBarWindow")
+                if (!IsStatusBar(window))
                 {
                     continue;
                 }
@@ -53,6 +53,11 @@ internal static class MacStatusItem
 
         return null;
     }
+
+    // Asked by kind, since AppKit can put a class of its own on a window, to observe it.
+    internal static bool IsStatusBar(IntPtr window) =>
+        window != IntPtr.Zero && GetClass("NSStatusBarWindow\0"u8.ToArray()) is var kind && kind != IntPtr.Zero
+        && (byte)SendIndex(window, Selector("isKindOfClass:\0"u8.ToArray()), kind) != 0;
 
     private static CgRect FrameOf(IntPtr receiver, IntPtr selector)
     {
@@ -74,9 +79,6 @@ internal static class MacStatusItem
 
     [DllImport(_objc, EntryPoint = "sel_registerName")]
     private static extern IntPtr Selector(byte[] name);
-
-    [DllImport(_objc, EntryPoint = "object_getClassName")]
-    private static extern IntPtr ClassName(IntPtr instance);
 
     [DllImport(_objc, EntryPoint = "objc_msgSend")]
     private static extern IntPtr Send(IntPtr receiver, IntPtr selector);

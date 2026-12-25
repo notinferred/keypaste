@@ -3,7 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -44,9 +44,9 @@ public sealed class GuiOrganizeIsVisibleToTheCliTests
             var entries = screen.Model;
 
             entries.Selected = entries.Rows.Single(row => row.Title == "database");
-            await entries.Detail!.EditPartCommand.ExecuteAsync(ItemParts.Title);
+            entries.Detail!.EditCommand.Execute(null);
             entries.Detail.DraftTitle = "database-old";
-            await entries.Detail.KeepCommand.ExecuteAsync(null);
+            await entries.Detail.SaveCommand.ExecuteAsync(null);
 
             Assert.Null(entries.Error);
         }
@@ -63,7 +63,7 @@ public sealed class GuiOrganizeIsVisibleToTheCliTests
 
     /// <summary>
     /// A group moved through the app's session is where <c>keypaste get</c> reads what it holds; deleted, the CLI no
-    /// longer reaches it; and an item restored from it is read again at the path it had.
+    /// longer reaches it; and an item restored from it is read again, in no group.
     /// </summary>
     /// <remarks>
     /// Each change goes through the session's write, which every screen of the app saves through, so the
@@ -88,17 +88,16 @@ public sealed class GuiOrganizeIsVisibleToTheCliTests
 
         Assert.Equal(
             WriteOutcome.Saved,
-            fixture.Session.Write(vault => vault.DeleteGroup("archive/servers"), outcome => outcome == GroupOutcome.Recycled).Outcome);
+            fixture.Session.Write(vault => vault.DeleteGroup("archive/servers"), outcome => outcome == GroupOutcome.Deleted).Outcome);
 
         Assert.NotEqual(ExitCode.Success, fixture.Run("get", "archive/servers/database", "--reveal"));
 
         var recycled = Assert.Single(fixture.Unlocked.ReadRecycled());
-        Assert.Equal("archive/servers", recycled.OriginalGroupPath, StringComparer.Ordinal);
         Assert.Equal(
             WriteOutcome.Saved,
-            fixture.Session.Write(vault => vault.RestoreRecycled(recycled.Id), outcome => outcome == RestoreOutcome.Restored).Outcome);
+            fixture.Session.Write(vault => vault.RestoreRecycled(recycled.Id), outcome => outcome == RestoreOutcome.RestoredToRoot).Outcome);
 
-        Assert.Equal(ExitCode.Success, fixture.Run("get", "archive/servers/database", "--reveal"));
+        Assert.Equal(ExitCode.Success, fixture.Run("get", "database", "--reveal"));
         Assert.Equal("pg-secret", fixture.Cli.Out.Trim(), StringComparer.Ordinal);
     }
 

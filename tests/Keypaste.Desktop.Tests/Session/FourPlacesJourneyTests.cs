@@ -9,17 +9,22 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Home;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Sheets;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.JourneyDriver;
 
@@ -27,7 +32,7 @@ namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
 /// From the four places, through the app as launch composes it, every act is reached, and the sidebar lists the vault's places, its
-/// projects and its folders, with Security, Agents and Settings at its foot.
+/// projects and its folders, with Suggestions, Security, Agents and Settings at its foot.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -74,8 +79,7 @@ public sealed class FourPlacesJourneyTests
             KeePassInterop.WriteForeignUnchecked(foreign, Encoding.UTF8.GetBytes(_sourcePassword), null, "Argon2id", "ChaCha20");
             var picker = new FakeVaultFilePicker { ExistingPath = foreign };
             using var server = new FakeShareServer { Now = DateTimeOffset.UtcNow, AccountRequired = true, ConfirmAtOnce = true };
-            new AccountStore(KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable))).Forget();
-
+            using var account = AppsHomeAccount.SignedOut();
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
@@ -100,16 +104,20 @@ public sealed class FourPlacesJourneyTests
             var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
             DrawnFrame.Capture(main);
 
-            // The sidebar heads the vault in view and lists its places, then Security, Agents and Settings at its foot; there is one search, in the title bar.
+            // The sidebar heads the vault in view and lists its places, then Suggestions, Security, Agents and Settings at its foot; there is one search, in the title bar.
             Assert.Equal(shell.VaultInView.Title, Named<Button>(main, "VaultHeading").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "VaultTitle").Text);
+            // Suggestions lists at least the import, for so small a vault; how many more depends on this computer.
+            await Until(() => shell.Suggestions.Rows.Count > 0);
+            DrawnFrame.Capture(main);
             var foot = Names(Named<ListBox>(main, "FootNav"));
-            Assert.StartsWith("Security", foot[0], StringComparison.Ordinal);
-            Assert.StartsWith("Agents", foot[1], StringComparison.Ordinal);
-            Assert.Equal(["Settings"], foot[2..]);
+            Assert.StartsWith("Suggestions", foot[0], StringComparison.Ordinal);
+            Assert.StartsWith("Security", foot[1], StringComparison.Ordinal);
+            Assert.StartsWith("Agents", foot[2], StringComparison.Ordinal);
+            Assert.Equal(["Settings"], foot[3..]);
             var sidebar = Names(Named<ListBox>(main, "Nav"));
-            Assert.Equal(["All items", "Favorites", "Projects", "billing", "Folders", "Work", "Trash"], sidebar);
+            Assert.Equal(["All items", "Trash", "Projects", "billing", "Folders", "Work"], sidebar);
             Assert.DoesNotContain(main.GetVisualDescendants().OfType<Control>(), control => control.Name is "Search" or "McpCard");
-            Assert.Equal(["TitleSearch"], main.GetVisualDescendants().OfType<TextBox>().Where(box => box.Classes.Contains("search")).Select(box => box.Name));
+            Assert.Equal(["TitleSearch"], main.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.SearchField>().Where(box => box.IsEffectivelyVisible).Select(box => box.Name));
 
             // An item found by the one search, in the vault's one flat list.
             Chord(main, PhysicalKey.Digit1);
@@ -124,11 +132,10 @@ public sealed class FourPlacesJourneyTests
             AccentElements.AssertOne(main, null, "Items, an item open");
 
             // A project's variables, from Projects; the vault's All items returns to the items.
-            PressRow(main, "Nav", row => row is SectionRow { IsPlace: true });
-            PressRow(main, "EnvironmentRows", row => row is EnvListRow { Name: "billing" });
+            PressRow(main, "Nav", row => row is ProjectRow { Name: "billing" });
             var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
             Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
-            Assert.True(Named<Button>(main, "CopyMenu").IsEffectivelyEnabled);
+            Assert.True(Named<Button>(main, "CopyAsDotEnv").IsEffectivelyEnabled);
             AccentElements.AssertOne(main, null, "a project's variables, which have no primary action while nothing is open");
             Assert.False(shell.HasBack);
             PressRow(main, "Nav", row => row is PlaceRow { Place: ItemPlace.All, IsTop: false });
@@ -153,12 +160,11 @@ public sealed class FourPlacesJourneyTests
             await Until(() => !shell.HasImport);
             Assert.Contains(app.Authority!.Session.Unlocked!.ReadEntries(), entry => entry.Title == "Checking");
 
-            // Share…, from the item's ⋯ menu.
+            // Share…, from the item header's own button.
             Chord(main, PhysicalKey.Digit1);
             items = Assert.IsType<EntriesViewModel>(shell.Content);
             PressRow(main, "Rows", row => row is EntryRow { Title: "github" });
-            var (itemMenu, _) = Menus.Open(Named<Button>(main, "EntryMenu"));
-            Menus.Choose(itemMenu, Menus.Item(itemMenu, "ShareItem"));
+            Press(main, Named<Button>(main, "ShareItem"));
             Assert.True(shell.HasShare);
 
             // Signed out, the sheet signs in by an emailed link first, asking for the terms of use before the first link is mailed.
@@ -181,7 +187,8 @@ public sealed class FourPlacesJourneyTests
             AccentElements.AssertOne(main, Named<Button>(main, "CreateLink"), $"the share dialog ({CreateLinkState(main, shell.Share)})");
             Press(main, Named<Button>(main, "CreateLink"));
             await Until(() => main.GetVisualDescendants().OfType<Control>().Any(control => control.Name == "SharedLink" && control.IsEffectivelyVisible));
-            Press(main, Named<Button>(main, "DoneShare"));
+            AccentElements.AssertOne(main, Named<Button>(main, "CopySharedLink"), "the share dialog with its link made");
+            WindowInput.Escape(main);
             Assert.False(shell.HasShare);
             Assert.Single(server.Shares);
 

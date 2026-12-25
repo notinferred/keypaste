@@ -339,6 +339,51 @@ public sealed class ProjectRecordTests : IDisposable
         Assert.False(checkedQuality);
     }
 
+    /// <summary>Taking an item out of its project renames nothing, so it is no finding; its variables' IDs are refused for that reason and answer again once it is back.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_item_taken_out_of_its_project_is_no_finding_and_its_ids_answer_again_when_it_is_put_back(bool inAnotherProject)
+    {
+        using var vault = Open();
+        var staging = ProjectVariables.Home("acme-api", "staging");
+
+        if (inAnotherProject)
+        {
+            Assert.True(vault.AddTag(staging, "env:website"));
+        }
+
+        var stripe = ProjectRecords.Ensure(vault, "acme-api").Record!.Variables.Single(variable => variable.Field == "STRIPE_KEY").Id;
+        var line = $"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={stripe}\n";
+        Assert.True(vault.RemoveTags(staging, ["env:acme-api:staging"]));
+        vault.Save();
+
+        Assert.Empty(ProjectRecords.Findings(vault));
+        var refused = EnvReferenceResolution.Resolve(vault, Document(line), TimeProvider.System);
+        Assert.Empty(refused.Variables);
+        Assert.Contains("its ID names acme-api/STRIPE_KEY, whose item is no longer in acme-api", Assert.Single(refused.Problems).Reason, StringComparison.Ordinal);
+
+        Assert.True(vault.AddTag(staging, "env:acme-api:staging"));
+        vault.Save();
+
+        Assert.Empty(ProjectRecords.Findings(vault));
+        Assert.Equal("stripe-sentinel", Assert.Single(EnvReferenceResolution.Resolve(vault, Document(line), TimeProvider.System).Variables).Value);
+    }
+
+    /// <summary>Two items of one name each give their own variable its own ID.</summary>
+    [Fact]
+    public void Each_of_two_items_of_one_name_gives_its_variable_its_own_id()
+    {
+        using var vault = Open();
+        var twin = ProjectVariables.AddTwin(vault, "acme-api", "staging", "TWIN_KEY", "twin-sentinel");
+        var record = ProjectRecords.Ensure(vault, "acme-api").Record!;
+
+        var ids = ProjectRecords.IdsOf(vault, "acme-api", EnvResolution.List(vault, "acme-api", "staging").Sources);
+
+        Assert.Equal(["DATABASE_URL", "STRIPE_KEY", "TWIN_KEY"], ids.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(record.Variables.Single(variable => variable.Item == twin.Uuid).Id, ids["TWIN_KEY"]);
+    }
+
     [Fact]
     public void An_export_writes_the_projects_sealed_header_and_no_stage_named_reference()
     {

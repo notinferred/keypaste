@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -65,7 +66,11 @@ internal sealed class SessionHost : IDisposable
     private readonly Func<IReadOnlyList<AuditCheckpointKey>>? _otherKeys;
     private readonly Func<IReadOnlyList<UnlockedVault>>? _otherVaults;
     private readonly Action<SessionAuthority>? _started;
+    private readonly WaitingToUnlock? _line;
     private readonly Lock _gate = new();
+
+    // Held while an unlock's owner starts or stops, which waits for its connections; the window reads under _gate meanwhile.
+    private readonly Lock _changing = new();
     private Hosted? _hosted;
     private int _auditFailureTold;
     private bool _disposed;
@@ -82,6 +87,7 @@ internal sealed class SessionHost : IDisposable
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
     /// <param name="otherVaults">The other vaults unlocked in this app, where a folder's project ID may be found, or null for none.</param>
     /// <param name="started">What a test does to each unlock's authority as it starts; nothing unless a test gives one.</param>
+    /// <param name="line">The line this app's requests to a locked vault wait in, where a request waits for a reload too, or null for one of this vault's own.</param>
     internal SessionHost(
         AppVaultSession session,
         string? approverOverride,
@@ -94,7 +100,8 @@ internal sealed class SessionHost : IDisposable
         Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys = null,
         OwnerPairings? pairings = null,
         Func<IReadOnlyList<UnlockedVault>>? otherVaults = null,
-        Action<SessionAuthority>? started = null)
+        Action<SessionAuthority>? started = null,
+        WaitingToUnlock? line = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(approvals);
@@ -109,12 +116,13 @@ internal sealed class SessionHost : IDisposable
         _otherKeys = otherKeys;
         _otherVaults = otherVaults;
         _started = started;
+        _line = line;
         _pairings = pairings ?? new OwnerPairings(BrowserPairings.In(session.Home));
         _pairings.Changed += OnPairingsChanged;
         _launchName = servesLaunches ? LaunchEndpoint.NewName() : null;
 
         _session.Opened += OnOpened;
-        _session.Locked += OnLocked;
+        _session.EndpointEnds += OnEndpointEnds;
 
         if (_session.IsUnlocked)
         {
@@ -258,12 +266,7 @@ internal sealed class SessionHost : IDisposable
 
     /// <summary>Ends every shell's Allow in this terminal for a stage that was renamed; none while locked.</summary>
     /// <returns>How many ended.</returns>
-    internal int EndShellGrants(string project, string stage) => Current()?.EndShellGrants(project, stage) ?? 0;
-
-    /// <summary>Asks the person to seal a changed folder file again; false while locked.</summary>
-    /// <returns>Whether the person sealed it.</returns>
-    internal Task<bool> AskSealAgainAsync(Core.Approval.FileSealPrompt prompt, CancellationToken cancellationToken) =>
-        Current() is { } hosted ? hosted.AskSealAgainAsync(prompt, cancellationToken).AsTask() : Task.FromResult(false);
+    internal int EndShellGrants(ShellGrantScope gone) => Current()?.EndShellGrants(gone) ?? 0;
 
     private Hosted? Current()
     {
@@ -546,57 +549,67 @@ internal sealed class SessionHost : IDisposable
 
     private void OnOpened(object? sender, EventArgs e) => Start();
 
-    private void OnLocked(object? sender, VaultLockReason reason) => Stop();
+    private void OnEndpointEnds(object? sender, EventArgs e) => Stop(onlyEnded: true);
 
     private void Start()
     {
-        lock (_gate)
+        lock (_changing)
         {
-            if (_disposed)
+            Stop(onlyEnded: false);
+
+            lock (_gate)
             {
-                return;
+                StartUnderGate();
             }
-
-            StopLocked();
-
-            if (_session.Identity is not { } vault || _session.Lifetime is not { } lifetime)
-            {
-                return;
-            }
-
-            var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults, _started, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty));
-            _hosted = hosted;
-
-            // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
-            _session.MergeThrough(lifetime, hosted.Merge);
-            Endpoint = hosted.Endpoint;
-            Failure = hosted.Failure;
-            LaunchFailure = hosted.LaunchFailure;
         }
     }
 
-    private void Stop()
+    private void StartUnderGate()
     {
-        lock (_gate)
+        if (_disposed || _session.Identity is not { } vault || _session.Lifetime is not { } lifetime)
         {
-            StopLocked();
+            return;
         }
+
+        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults, _started, _line, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty));
+        _hosted = hosted;
+
+        // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
+        _session.MergeThrough(lifetime, hosted.Merge);
+        Endpoint = hosted.Endpoint;
+        Failure = hosted.Failure;
+        LaunchFailure = hosted.LaunchFailure;
     }
 
-    private void StopLocked()
+    /// <summary>Stops the owner of an unlock and waits for its connections to end.</summary>
+    /// <param name="onlyEnded">Whether to leave one whose unlock is still live, as when the vault opened again before its last lock got here.</param>
+    private void Stop(bool onlyEnded)
     {
-        var hosted = _hosted;
-        _hosted = null;
-
-        if (hosted is not null)
+        lock (_changing)
         {
-            _session.MergeThrough(hosted.Lifetime, null);
-        }
+            Hosted? hosted;
 
-        Endpoint = null;
-        Failure = null;
-        LaunchFailure = null;
-        hosted?.Dispose();
+            lock (_gate)
+            {
+                hosted = _hosted;
+
+                if (onlyEnded && hosted is { Lifetime.IsLive: true })
+                {
+                    return;
+                }
+
+                _hosted = null;
+                Endpoint = null;
+                Failure = null;
+                LaunchFailure = null;
+            }
+
+            if (hosted is not null)
+            {
+                _session.MergeThrough(hosted.Lifetime, null);
+                hosted.Dispose();
+            }
+        }
     }
 
     public void Dispose()
@@ -609,11 +622,12 @@ internal sealed class SessionHost : IDisposable
             }
 
             _disposed = true;
-            _session.Opened -= OnOpened;
-            _session.Locked -= OnLocked;
-            _pairings.Changed -= OnPairingsChanged;
-            StopLocked();
         }
+
+        _session.Opened -= OnOpened;
+        _session.EndpointEnds -= OnEndpointEnds;
+        _pairings.Changed -= OnPairingsChanged;
+        Stop(onlyEnded: false);
     }
 
     /// <summary>What saving an edit through a session's own save came to, as an owner's write reports it.</summary>
@@ -623,24 +637,30 @@ internal sealed class SessionHost : IDisposable
     {
         WriteOutcome.Saved => AgentSave.Saved,
         WriteOutcome.NothingToSave => AgentSave.Unchanged,
-        WriteOutcome.Locked => new AgentSave(AgentSaveOutcome.Locked, "the vault is locked"),
+        WriteOutcome.Locked => AgentSave.LockedFirst,
         WriteOutcome.ChangedOnDisk => new AgentSave(AgentSaveOutcome.ChangedOnDisk, "another program changed the vault since the app opened it; reload it in the app first"),
-        _ => new AgentSave(AgentSaveOutcome.Failed, written.Reason ?? "the vault could not be saved"),
+        _ => new AgentSave(AgentSaveOutcome.Failed, written.Why ?? "the vault could not be saved"),
     };
 
 #pragma warning disable RS0030 // The owner makes the share service's client for a terminal's share and share revoke, as the shell does for its share sheet.
-    private static readonly Lazy<HttpMessageHandler> _shareTransport = new(ShareClient.CreateTransport);
+    private static readonly ConditionalWeakTable<InternetAccess, HttpMessageHandler> _serviceTransports = [];
+
+    /// <summary>The app's transport to keypaste's services, which nobody disposes.</summary>
+    /// <param name="internet">The app's way to the internet; its transport lasts as long.</param>
+    /// <remarks>No lock closes it, so a share link the service makes just as the vault locks can still be withdrawn.</remarks>
+    internal static HttpMessageHandler ServiceTransport(InternetAccess internet) => _serviceTransports.GetValue(internet, ShareClient.CreateTransport);
 
     /// <summary>
     /// The share service a terminal's share and share revoke go through, saving through the save it is given: links are made on the
     /// service the app's share sheet uses and ended on the host their record names; null where that sheet says sharing is off.
     /// </summary>
-    private static Func<Func<Action, string?>, ShareService>? TerminalShares(AppVaultSession session, string auditPath) =>
+    private static Func<Func<Action<Core.Vault>, string?>, ShareService>? TerminalShares(AppVaultSession session, string auditPath) =>
         ShareEndpoint.TryResolve(null, Environment.GetEnvironmentVariable(ShareEndpoint.EnvironmentVariable), out var endpoint, out _)
             ? save => new ShareService(
-                new ShareClient(_shareTransport.Value, endpoint),
+                new ShareClient(ServiceTransport(session.Internet), endpoint),
                 session.Clock,
                 KeypasteHome.Resolve(session.Home),
+                AuditActor.Terminal,
                 () => AuditLog.TryOpen(auditPath, session.Clock, out var log, out _) ? log : null)
             {
                 Save = save,
@@ -654,15 +674,17 @@ internal sealed class SessionHost : IDisposable
     private sealed class Hosted : IDisposable
     {
         private readonly SessionServer _server;
+        private readonly AppVaultSession _session;
         private readonly AuditOpener _audit;
         private readonly LaunchEndpoint? _launches;
         private readonly CancellationTokenSource _stop = new();
         private readonly Task? _agents;
         private readonly Task? _launching;
 
-        private Hosted(SessionServer server, SessionLifetime lifetime, AuditOpener audit, string? endpoint, string? failure, LaunchEndpoint? launches, string? launchFailure)
+        private Hosted(SessionServer server, AppVaultSession session, SessionLifetime lifetime, AuditOpener audit, string? endpoint, string? failure, LaunchEndpoint? launches, string? launchFailure)
         {
             _server = server;
+            _session = session;
             Lifetime = lifetime;
             _audit = audit;
             _launches = launches;
@@ -708,10 +730,7 @@ internal sealed class SessionHost : IDisposable
         internal bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable) =>
             _server.Authority.LetAskAgain(session, requester, requesterLabel, where, variable);
 
-        internal int EndShellGrants(string project, string stage) => _server.Authority.EndShellGrants(project, stage);
-
-        internal ValueTask<bool> AskSealAgainAsync(Core.Approval.FileSealPrompt prompt, CancellationToken cancellationToken) =>
-            _server.Authority.AskSealAgainAsync(prompt, cancellationToken);
+        internal int EndShellGrants(ShellGrantScope gone) => _server.Authority.EndShellGrants(gone);
 
         internal ApproverActivity Activity => AnswersAgents ? _server.Authority.Activity : ApproverActivity.None;
 
@@ -772,6 +791,7 @@ internal sealed class SessionHost : IDisposable
             Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys,
             Func<IReadOnlyList<UnlockedVault>>? otherVaults,
             Action<SessionAuthority>? started,
+            WaitingToUnlock? line,
             Action? untilLockedChanged = null)
         {
             var auditPath = KeypasteHome.AuditPath(session.Home);
@@ -789,23 +809,26 @@ internal sealed class SessionHost : IDisposable
                     UnlockedFor = session.UnlockedFor,
                     Channel = channel,
                     Turns = turns,
+                    Line = line,
                     OtherCheckpointKeys = otherKeys ?? (() => []),
                     Rules = new SealedAgentRules(
                         AgentRulesFile.For(session.Home, vault),
                         () => session.UnlockedFor(lifetime),
                         edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
-                        AgentRulesFile.Shared(session.Home)),
+                        AgentRulesFile.Shared(session.Home),
+                        () => session.SayNotSaved(lifetime, DroppedEdit.Of(vault, Resources.Strings.AgentRules))),
                     Folders = Core.Projects.FolderAllowances.For(
                         session.Home,
                         vault,
                         () => session.UnlockedFor(lifetime),
-                        edit => Saved(session.WriteFor(lifetime, edit, changed => changed))),
+                        edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
+                        session.FoldersNotKept(lifetime, vault)),
                     SaveVault = edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
                     OtherVaults = otherVaults,
-                    LastsNotice = new Core.Settings.HomeLastsNotice(session.Home),
                     Audit = audit.Open,
                     AuditPath = auditPath,
                     KeepLogDays = () => Core.Settings.LogRetention.KeptDays(session.Home),
+                    IsOffline = () => session.Internet.IsOffline,
                     LockNow = requestLock,
                     Clock = session.Clock,
 
@@ -820,6 +843,7 @@ internal sealed class SessionHost : IDisposable
 
                     // A browser pairs once the person confirms the code it shows, for every vault open in this app.
                     BrowserPairings = pairings,
+                    PairingNotKept = () => session.SayNotSaved(lifetime, DroppedEdit.Of(vault, Resources.Strings.BrowserPairings)),
                 });
                 started?.Invoke(server.Authority);
 
@@ -843,7 +867,7 @@ internal sealed class SessionHost : IDisposable
                 }
 
                 var (endpoint, failure) = BindForAgents(server, approverOverride, vault);
-                var hosted = new Hosted(server, lifetime, audit, endpoint, failure, launches, launchFailure);
+                var hosted = new Hosted(server, session, lifetime, audit, endpoint, failure, launches, launchFailure);
                 audit = null;
                 server = null;
                 launches = null;
@@ -887,6 +911,7 @@ internal sealed class SessionHost : IDisposable
             }
         }
 
+        /// <summary>Stops answering, waits for the connections to end, and closes the audit log once the lock has finished: a merge it left to finish still writes its line.</summary>
         public void Dispose()
         {
             _stop.Cancel();
@@ -897,8 +922,18 @@ internal sealed class SessionHost : IDisposable
 
             _server.Dispose();
             _launches?.Dispose();
-            _audit.Dispose();
             _stop.Dispose();
+
+            var finished = _session.LockFinished;
+
+            if (finished.IsCompleted)
+            {
+                _audit.Dispose();
+            }
+            else
+            {
+                _ = finished.ContinueWith(_ => _audit.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            }
         }
 
         private static void Stopped(Task? accepting)

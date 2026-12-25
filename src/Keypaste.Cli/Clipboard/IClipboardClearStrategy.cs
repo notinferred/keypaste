@@ -12,15 +12,11 @@ namespace Keypaste.Cli.Clipboard;
 internal interface IClipboardClearStrategy
 {
     /// <summary>
-    /// Clears the clipboard <paramref name="delay"/> after the secret was copied, provided it
-    /// still holds <paramref name="expectedHash"/>, or unconditionally when there is none.
+    /// Clears the clipboard <paramref name="delay"/> after a secret was copied, unless something was copied since.
     /// </summary>
-    /// <param name="clipboard">The clipboard to clear.</param>
-    /// <param name="expectedHash">
-    /// SHA-256 of the clipboard taken immediately after the copy, from <see cref="ClipboardBaseline.Take"/>;
-    /// <see langword="null"/> when that read failed.
-    /// </param>
+    /// <param name="clipboard">The clipboard the secret was copied to.</param>
     /// <param name="delay">How long to leave the secret in place.</param>
     /// <param name="status">Receives progress messages; in practice stderr.</param>
-    void ClearAfter(IClipboard clipboard, byte[]? expectedHash, TimeSpan delay, TextWriter status);
+    /// <returns><see langword="null"/> once the secret is off the clipboard, or why it may still be there.</returns>
+    string? ClearAfter(IClipboard clipboard, TimeSpan delay, TextWriter status);
 }

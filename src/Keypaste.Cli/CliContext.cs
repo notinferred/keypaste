@@ -6,11 +6,13 @@ using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Import;
 using Keypaste.Core.Install;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
+using Keypaste.Core.Online;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Removal;
 using Keypaste.Core.Updates;
@@ -40,6 +42,19 @@ internal sealed class CliContext
 
     /// <summary>How the clipboard is cleared after a copy.</summary>
     internal required IClipboardClearStrategy ClipboardClear { get; init; }
+
+    /// <summary>Waits, then clears the last copy off <see cref="Clipboard"/>.</summary>
+    /// <returns><see cref="ExitCode.InternalError"/> when the copy may still be there, which stderr then says.</returns>
+    internal int ClearCopyAfter(string verb, TimeSpan delay)
+    {
+        if (ClipboardClear.ClearAfter(Clipboard, delay, Stderr) is not { } failure)
+        {
+            return ExitCode.Success;
+        }
+
+        Refuse($"keypaste {verb}: could not clear the clipboard: {failure}. The copy may still be on it; copy something else to replace it.");
+        return ExitCode.InternalError;
+    }
 
     /// <summary>Environment variable access.</summary>
     internal required IEnvironmentProbe Environment { get; init; }
@@ -112,19 +127,28 @@ internal sealed class CliContext
     /// <summary>The readers <c>import</c> asks about a file that is not a KeePass database.</summary>
     internal IReadOnlyList<IExportReader> ExportReaders { get; init; } = ExportImport.Readers;
 
-    /// <summary>What carries <c>share</c>'s requests; null for a transport of its own each run.</summary>
-#pragma warning disable RS0030 // share's transport, which tests replace.
+    /// <summary>What carries <c>share</c>'s and <c>account</c>'s requests in place of the internet; null outside a test.</summary>
+#pragma warning disable RS0030 // The transport to keypaste's services, whose far end tests replace.
     internal HttpMessageHandler? ShareTransport { get; init; }
+
+    /// <summary>A transport to keypaste's services, for the caller to dispose.</summary>
+    internal HttpMessageHandler NewServiceTransport() => ShareTransport is { } given ? Internet.Over(given) : ShareClient.CreateTransport(Internet);
 #pragma warning restore RS0030
 
     /// <summary>How this copy was installed, which <c>update</c> names; a test gives its own.</summary>
     internal Func<InstallRoute> InstallRoute { get; init; } = () => Core.Install.InstallRoute.ForThisProcess(KeypasteProgram.Cli);
 
+    /// <summary>What removes keypaste itself, by how it was installed, or null when keypaste can't; none unless the real program's context names it, so no test removes a program.</summary>
+    internal Func<InstallRoute, AppRemoval?> AppRemoval { get; init; } = _ => null;
+
     /// <summary>The running version <c>update</c> reports and compares; a test gives one it cannot read.</summary>
     internal string RunningVersion { get; init; } = CoreInfo.Version;
 
+    /// <summary>The command's way to the internet, which Offline mode in this home's settings closes.</summary>
+    internal InternetAccess Internet => InternetAccess.ForHome(Environment.Get(KeypasteHome.EnvironmentVariable));
+
     /// <summary>What <c>update</c> asks for the latest release; null for dl.keypaste.com's feed.</summary>
-    internal Func<string, CancellationToken, Task<UpdateFeed?>>? AskLatestRelease { get; init; }
+    internal Func<string, InternetAccess, CancellationToken, Task<UpdateFeed?>>? AskLatestRelease { get; init; }
 
     /// <summary>Runs the action on Ctrl+C in place of ending the process, until the returned registration is disposed; tests press it themselves.</summary>
     internal Func<Action, IDisposable> OnInterrupt { get; init; } = TrapInterrupt;
@@ -162,7 +186,7 @@ internal sealed class CliContext
             Stdout = stdout,
             Stderr = stderr,
             Prompt = new ConsoleSecretPrompt(stderr),
-            Clipboard = new SystemClipboard(processRunner, environment),
+            Clipboard = SystemClipboard.ForThisComputer(environment),
             ClipboardClear = new BlockingClearStrategy(TimeProvider.System),
             Environment = environment,
             ProcessLauncher = new SystemProcessLauncher(),
@@ -178,6 +202,7 @@ internal sealed class CliContext
             WindowsHelloKey = () => WindowsHelloKeyThroughApp.ForThisProcess(processRunner),
             TouchIdKeys = () => TouchIdKeysThroughApp.ForThisProcess(processRunner),
             ClosedApp = Core.Ownership.ClosedApp.ForThisProcess,
+            AppRemoval = route => Core.Removal.AppRemoval.ForThisProcess(route, KeypasteProgram.Cli),
             KeyDerivation = KeyDerivationPolicy.Production,
         };
     }

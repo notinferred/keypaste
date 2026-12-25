@@ -1,0 +1,29 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Sheets"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:sheets="using:Keypaste.Desktop.Views.Sheets"
+             x:Class="Keypaste.Desktop.Views.Sheets.ComputerRemovalDialog"
+             x:DataType="vm:ComputerRemovalViewModel">
+
+  <!-- Uninstall keypaste…, over the unlock screen or the window: the look, then the list, the removal and what is left, on the modal backdrop. -->
+  <Border Name="RemovalSheet" Classes="backdrop" IsVisible="{Binding IsOpen}">
+    <ctl:SheetBox Name="RemovalDialog" Classes="sheet"
+            ctl:FormKeys.Cancel="{Binding CloseCommand}">
+      <Grid RowDefinitions="Auto,Auto,*">
+        <TextBlock Classes="dialog-title" Text="{Binding Title}" />
+        <StackPanel Grid.Row="1" Classes="removal-stage" IsVisible="{Binding !ShowsForm}">
+          <TextBlock Name="RemovalLookStatus" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Status}" Classes="secondary size-13" TextWrapping="Wrap" Text="{Binding Status}" />
+          <ProgressBar Classes="thin" IsIndeterminate="True" IsVisible="{Binding IsLooking}" AutomationProperties.Name="{Binding Status}" />
+          <StackPanel Orientation="Horizontal" Spacing="{StaticResource KpSheetFooterGap}" HorizontalAlignment="Right">
+            <Button Name="CancelRemovalLook" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" IsVisible="{Binding IsLooking}" />
+            <Button Name="CloseRemovalLook" Classes="primary" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" IsVisible="{Binding !IsLooking}" />
+          </StackPanel>
+        </StackPanel>
+        <sheets:ComputerRemovalForms Grid.Row="2" IsVisible="{Binding ShowsForm}" />
+      </Grid>
+    </ctl:SheetBox>
+  </Border>
+
+</UserControl>

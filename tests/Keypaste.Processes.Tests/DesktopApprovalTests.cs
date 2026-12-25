@@ -98,7 +98,7 @@ public sealed class DesktopApprovalTests
             set.Send(edited);
             set.CloseInput();
             Assert.Contains(
-                $"command=keypaste set title={_entry} warning=Any program you run could have sent this. Allow only a change you made.",
+                $"command=keypaste set title={_entry} warning=Any program you run could have sent this. changes=",
                 app.WaitFor("^edit-prompt command="),
                 StringComparison.Ordinal);
             Assert.DoesNotContain(app.Driver.Output, line => line.Contains(edited, StringComparison.Ordinal));

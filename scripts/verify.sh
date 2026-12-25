@@ -27,7 +27,10 @@ scripts        Offline release/diagnostic fixtures and shell syntax, run in para
 format         dotnet format over both solutions and the consistency project; nothing builds.
 backend        Locked restore, Release build and backend tests, and Core's again under Turkish, German and Arabic with ICU.
 integration    Prepare the backend and exercise real CLI/MCP processes and the demo pages.
-desktop        Prepare the desktop solution and the consistency project, and run their tests.
+desktop        Prepare the desktop solution and the consistency project, and run their tests: desktop-app's
+               and desktop-screens' together.
+desktop-app    Desktop's tests but those that draw the screens.
+desktop-screens  Desktop's tests that draw the screens, which hosted CI runs in a job of their own on Linux and Windows.
 desktop-gates  Prepare as desktop does, and drive the app, the CLI and an agent as real processes: Processes.Tests, and
                the gates that need the app's own authority to answer, held by the app driver: approval, policy and,
                but on Windows, the shell hook. On Linux and macOS,
@@ -133,7 +136,7 @@ while [ "$#" -gt 0 ]; do
       shift
       exec bash scripts/plan.sh "$@"
       ;;
-    format|backend|desktop|desktop-gates|scripts|workflows|integration|compat|tools|compile|prepush|cultures-full|scaled|test|aot|extension)
+    format|backend|desktop|desktop-app|desktop-screens|desktop-gates|scripts|workflows|integration|compat|tools|compile|prepush|cultures-full|scaled|test|aot|extension)
       [ -z "$profile" ] || bad_usage 'choose one profile'
       profile="$1"
       ;;
@@ -145,8 +148,8 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 case "$phase:$profile" in
-  all:*|*:backend|*:desktop|*:desktop-gates|*:integration|*:aot|test-only:compat) ;;
-  *) bad_usage 'phase selection is only supported for backend, desktop, desktop-gates, integration, aot and compat --test-only' ;;
+  all:*|*:backend|*:desktop|*:desktop-app|*:desktop-screens|*:desktop-gates|*:integration|*:aot|test-only:compat) ;;
+  *) bad_usage 'phase selection is only supported for backend, desktop, desktop-app, desktop-screens, desktop-gates, integration, aot and compat --test-only' ;;
 esac
 if [ -n "$profile" ] && [ -n "$from" ]; then bad_usage '--from resumes a full run; it cannot accompany a named profile'; fi
 project_file() {
@@ -212,7 +215,9 @@ begin_profile() {
 # One results directory per test run, so the projects of a solution run keep the report names they choose.
 # The directory goes to dotnet test itself, before --: from SDK 11 it passes its own to the test program, so a second one after -- is refused.
 results=()
-trx=(--report-xunit-trx)
+# What each dotnet test run passes its test program: the TRX report, and a run whose tests all skip ending 8, as zero_tests_pass expects;
+# the testing platform's version 2 passes such a run unless told strict.
+test_options=(--report-xunit-trx --zero-tests-policy strict)
 trx_options() {
   results=(--results-directory "$PWD/artifacts/test-results/$current_profile/$1")
 }
@@ -303,7 +308,7 @@ test_projects() {
   while [ "$i" -lt "${#projects[@]}" ]; do
     name="$(basename "${projects[$i]%.csproj}")"
     trx_options "$name"
-    options=("${trx[@]}" ${project_filter[@]+"${project_filter[@]}"})
+    options=("${test_options[@]}" ${project_filter[@]+"${project_filter[@]}"})
     if [ "${projects[$i]}" = tests/Keypaste.Desktop.Tests ]; then options+=(--long-running 120); fi
     # A query filter is the only one whose values OR across classes and traits.
     # shellcheck disable=SC2206 # class names hold no spaces or glob characters
@@ -335,7 +340,7 @@ prepare_backend() {
 prepare_desktop() {
   build_argon2
   prepare keypaste.app.slnx
-  prepare tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj
+  if [ "${1:-}" != screens ]; then prepare tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj; fi
 }
 # Core and Infrastructure also run in the desktop's process, which has ICU and a person's culture, so their tests answer under cultures that differ in casing, numbers and calendar.
 # .NET reads culture data from ICU on every platform, so Linux's answers stand for Windows' and macOS'.
@@ -346,7 +351,7 @@ test_cultures() {
   for culture in tr-TR de-DE ar-SA; do
     trx_options "core-$culture"
     DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 KEYPASTE_TEST_CULTURE="$culture" \
-      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC --filter-not-trait Needs=CultureFree "${trx[@]}"
+      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC --filter-not-trait Needs=CultureFree "${test_options[@]}"
   done
 }
 # A Core.Tests class labelled Needs=Alone, as SaveTimingTests is for holding the process's one save gate for a second at a
@@ -355,14 +360,14 @@ test_backend() {
   local code=0 timing_code=0 timing_pid='' held=''
   trx_options alone
   if [ "$list" = true ]; then
-    run_tests 'test Core.Tests Needs=Alone' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-trait Needs=Alone "${trx[@]}"
+    run_tests 'test Core.Tests Needs=Alone' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-trait Needs=Alone "${test_options[@]}"
   else
     held="$(mktemp)"
-    run_tests 'test Core.Tests Needs=Alone' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-trait Needs=Alone "${trx[@]}" > "$held" 2>&1 &
+    run_tests 'test Core.Tests Needs=Alone' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-trait Needs=Alone "${test_options[@]}" > "$held" 2>&1 &
     timing_pid=$!
   fi
   trx_options solution
-  run_tests 'test keypaste.slnx' dotnet test keypaste.slnx --no-build -c Release "${results[@]}" -- --filter-not-trait Needs=Alone "${trx[@]}" || code=$?
+  run_tests 'test keypaste.slnx' dotnet test keypaste.slnx --no-build -c Release "${results[@]}" -- --filter-not-trait Needs=Alone "${test_options[@]}" || code=$?
   if [ -n "$timing_pid" ]; then
     wait "$timing_pid" || timing_code=$?
     cat "$held"
@@ -372,43 +377,60 @@ test_backend() {
   [ "$timing_code" = 0 ] || return "$timing_code"
   test_cultures
 }
-# One process drives one headless UI thread, so Desktop.Tests runs as four processes split by the times its test reports
-# measure (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, views and controls, and everything else.
+# One process drives one headless UI thread, so Desktop.Tests runs as processes split by the times its test reports measure
+# (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, the views, everything else and, on Linux alone, the
+# state checks. The rendering ones are the desktop-screens profile's and the others desktop-app's.
+# A trailing * takes the folders under a namespace too, whose tests would otherwise all fall to everything else.
 # No shard runs ScreenExport, which only writes files for export-screenshots.py and skips without its folder.
 # Four is the most the 3-core macOS runner takes before the shards slow each other more than they gain.
 app_test_shards=(
   "--filter-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer"
-  "--filter-namespace Keypaste.Desktop.Tests.Rendering --filter-not-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer Keypaste.Desktop.Tests.Rendering.ScreenExport"
-  "--filter-namespace Keypaste.Desktop.Tests.Views Keypaste.Desktop.Tests.Controls Keypaste.Desktop.Tests.Clipboard"
-  "--filter-not-namespace Keypaste.Desktop.Tests.Rendering Keypaste.Desktop.Tests.Views Keypaste.Desktop.Tests.Controls Keypaste.Desktop.Tests.Clipboard"
+  "--filter-namespace Keypaste.Desktop.Tests.Rendering* --filter-not-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer Keypaste.Desktop.Tests.Rendering.StateChecks Keypaste.Desktop.Tests.Rendering.ScreenExport"
+  "--filter-namespace Keypaste.Desktop.Tests.Views*"
+  "--filter-not-namespace Keypaste.Desktop.Tests.Rendering* Keypaste.Desktop.Tests.Views*"
 )
-app_test_shard_names=(ScreenRenderer 'other rendering' 'views and controls' 'everything else')
+app_test_shard_names=(ScreenRenderer 'other rendering' views 'everything else')
+app_test_shard_parts=(screens screens app app)
+# StateChecks is marked Needs=LinuxOnly, so elsewhere its process would find no test to run.
+if [ "$(uname -s)" = Linux ]; then
+  app_test_shards+=("--filter-class Keypaste.Desktop.Tests.Rendering.StateChecks")
+  app_test_shard_names+=(StateChecks)
+  app_test_shard_parts+=(screens)
+fi
+# Runs one part, app or screens, or both with none named.
 test_desktop() {
-  local shard i code=0 pids=() report
-  trx_options app-windows
-  run_tests 'test Desktop.Windows.Tests' dotnet test tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj --no-build -c Release "${results[@]}" -- "${trx[@]}"
+  local part="${1:-}" shard i code=0 pids=() report
+  if [ "$part" != screens ]; then
+    trx_options app-windows
+    run_tests 'test Desktop.Windows.Tests' dotnet test tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}"
+  fi
   mkdir -p artifacts/test-logs
+  # Needs=LinuxOnly marks tests that draw the same on every system, which only Linux runs.
+  local elsewhere=()
+  if [ "$(uname -s)" != Linux ]; then elsewhere=(--filter-not-trait Needs=LinuxOnly); fi
   for i in "${!app_test_shards[@]}"; do
+    [ -z "$part" ] || [ "${app_test_shard_parts[$i]}" = "$part" ] || continue
     read -r -a shard <<<"${app_test_shards[$i]}"
     # Run directly: under dotnet test the test program starts no hang-dump controller, so --hangdump never fires.
     run_tests "test Desktop.Tests shard $i (${app_test_shard_names[$i]})" dotnet artifacts/bin/Keypaste.Desktop.Tests/release/Keypaste.Desktop.Tests.dll \
-      "${shard[@]}" --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
+      "${shard[@]}" ${elsewhere[@]+"${elsewhere[@]}"} --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
       --report-xunit-trx --report-xunit-trx-filename "app-$i.trx" \
       >"artifacts/test-logs/app-$i.log" 2>&1 &
-    pids+=("$!")
+    pids[i]=$!
   done
   for i in "${!pids[@]}"; do
     wait "${pids[$i]}" || code=$?
     cat "artifacts/test-logs/app-$i.log"
-    # The shard's results directory holds its hang dumps, kept with the logs; its report joins the others.
+    # Keep dumps on the runner because they can contain test data. Move the report alongside the other test results.
     report="artifacts/test-logs/app-$i/app-$i.trx"
     if [ -f "$report" ]; then
       mkdir -p "artifacts/test-results/$current_profile/app-shard-$i" && mv "$report" "artifacts/test-results/$current_profile/app-shard-$i/" || true
     fi
   done
   [ "$code" = 0 ] || return "$code"
+  [ "$part" != screens ] || return 0
   trx_options consistency
-  run_tests 'test Consistency.Tests' dotnet test tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj --no-build -c Release "${results[@]}" -- "${trx[@]}"
+  run_tests 'test Consistency.Tests' dotnet test tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}"
 }
 # The macOS install and upgrade legs run under the stock bash 3.2. Their selftests read only fixtures, so they run beside
 # Processes.Tests rather than after it.
@@ -431,8 +453,12 @@ check_desktop_gates() {
       done
     fi
   fi
+  if [ "$(uname -s)" = Linux ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
+    timed 'clipboard programs' run bash scripts/apt-install.sh "${clipboard_packages[@]}"
+    export KEYPASTE_CLIPBOARD_TOOLS=required
+  fi
   trx_options processes
-  run_tests 'test Processes.Tests' dotnet test tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj --no-build -c Release "${results[@]}" -- "${trx[@]}" || code=$?
+  run_tests 'test Processes.Tests' dotnet test tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}" || code=$?
   for i in "${!pids[@]}"; do
     selftest_code=0
     wait "${pids[$i]}" || selftest_code=$?
@@ -464,7 +490,8 @@ check_app_gates() {
 # nspasteboard.org types on macOS, Klipper's hint on X11. Windows has no reader. The readings go to the log.
 # On macOS the readings use the person's own pasteboard, so a development machine reads them only when asked.
 clipboard_observer=artifacts/bin/Keypaste.ClipboardObserver/release/Keypaste.ClipboardObserver
-clipboard_packages=(xvfb xclip libx11-6 libice6 libsm6 libfontconfig1)
+# The clipboard readings' programs and the app's libraries, and the desktops Processes.Tests runs keypaste get on.
+clipboard_packages=(xvfb xclip xsel sway wl-clipboard libx11-6 libice6 libsm6 libfontconfig1)
 clipboard_markers_wanted() {
   [ "${GITHUB_ACTIONS:-}" = true ] || [ "${KEYPASTE_CLIPBOARD_MARKERS:-}" = 1 ]
 }
@@ -478,7 +505,6 @@ check_clipboard_markers() {
       timed 'clipboard markers' run bash scripts/verify-clipboard-markers.sh "$PWD/$clipboard_observer" artifacts/clipboard-markers
       ;;
     Linux)
-      if [ "${GITHUB_ACTIONS:-}" = true ]; then timed 'clipboard readers' run bash scripts/apt-install.sh "${clipboard_packages[@]}"; fi
       timed 'clipboard markers' run on_own_display bash scripts/verify-clipboard-markers.sh "$PWD/$clipboard_observer" artifacts/clipboard-markers
       ;;
   esac
@@ -910,7 +936,7 @@ profile_cultures_full() {
   for culture in tr-TR de-DE ar-SA; do
     trx_options "core-$culture"
     DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=0 KEYPASTE_TEST_CULTURE="$culture" \
-      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC "${trx[@]}"
+      run_tests "test Core.Tests $culture" dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-not-namespace Keypaste.Core.Tests.KeePassXC "${test_options[@]}"
   done
 }
 
@@ -951,6 +977,14 @@ profile_desktop() {
   fi
   if [ "$phase" != prepare-only ]; then test_desktop; fi
 }
+profile_desktop_app() {
+  if [ "$phase" != test-only ]; then prepare_desktop; fi
+  if [ "$phase" != prepare-only ]; then test_desktop app; fi
+}
+profile_desktop_screens() {
+  if [ "$phase" != test-only ]; then prepare_desktop screens; fi
+  if [ "$phase" != prepare-only ]; then test_desktop screens; fi
+}
 
 profile_test() {
   export MSBUILDDISABLENODEREUSE=1
@@ -987,7 +1021,7 @@ profile_compat() {
   timed verify-keepassxc-writeback run bash scripts/verify-keepassxc-writeback.sh artifacts/compat/local-writeback.kdbx
   if [ "$phase" != test-only ]; then
     trx_options core-keepassxc
-    KEYPASTE_KEEPASSXC=required run_tests 'test Core.Tests KeePassXC' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-namespace Keypaste.Core.Tests.KeePassXC "${trx[@]}"
+    KEYPASTE_KEEPASSXC=required run_tests 'test Core.Tests KeePassXC' dotnet test tests/Keypaste.Core.Tests/Keypaste.Core.Tests.csproj --no-build -c Release "${results[@]}" -- --filter-namespace Keypaste.Core.Tests.KeePassXC "${test_options[@]}"
   fi
   prepare tests/Keypaste.AppDriver/Keypaste.AppDriver.csproj
   timed verify-keepassxc-keyfile run bash scripts/verify-keepassxc-keyfile.sh artifacts/compat/local-keyfile.kdbx

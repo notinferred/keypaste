@@ -16,7 +16,7 @@ public sealed class FieldTypesTests
         { FieldType.Date, "date", FieldMenuGroup.CanBeShown, false, AccessRule.Allow, ReleaseForm.Value },
         { FieldType.Checkbox, "checkbox", FieldMenuGroup.CanBeShown, false, AccessRule.Allow, ReleaseForm.Value },
         { FieldType.Secret, "secret", FieldMenuGroup.Asked, true, AccessRule.Ask, ReleaseForm.Value },
-        { FieldType.Note, "note", FieldMenuGroup.Asked, true, AccessRule.Ask, ReleaseForm.Value },
+        { FieldType.Note, "note", FieldMenuGroup.Asked, false, AccessRule.Ask, ReleaseForm.Value },
         { FieldType.File, "file", FieldMenuGroup.Asked, false, AccessRule.Ask, ReleaseForm.Value },
         { FieldType.Certificate, "certificate", FieldMenuGroup.Asked, true, AccessRule.Ask, ReleaseForm.Value },
         { FieldType.OneTimeCode, "otp", FieldMenuGroup.Special, false, AccessRule.Ask, ReleaseForm.CurrentCode },
@@ -50,6 +50,42 @@ public sealed class FieldTypesTests
         Assert.Equal(
             [FieldType.Text, FieldType.Url, FieldType.Email, FieldType.Date, FieldType.Checkbox],
             FieldTypes.All.Where(descriptor => descriptor.IsFingerprinted).Select(descriptor => descriptor.Type));
+    }
+
+    /// <summary>Protection in the file hides a field whatever its type but a note, an item's own or a custom one, which only the person hides.</summary>
+    [Fact]
+    public void A_protected_field_starts_hidden_and_shows_no_value_unless_it_is_a_note()
+    {
+        foreach (var type in Enum.GetValues<FieldType>())
+        {
+            var field = new EntryField("Memo", IsProtected: true, IsReadOnly: false) { Type = type };
+            Assert.Equal(type != FieldType.Note, FieldTypes.StartsHidden(field, ItemKind.None));
+            Assert.Equal(type == FieldType.Note, FieldTypes.ShowsValue(field, ItemKind.None));
+        }
+
+        Assert.False(FieldTypes.StartsHidden(new EntryField("Notes", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note }, ItemKind.None));
+        AssertHidden(new EntryField("Memo", IsProtected: true, IsReadOnly: false));
+        AssertHidden(new EntryField("Memo", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true });
+        AssertHidden(new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true });
+        AssertHidden(new EntryField("Address", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true });
+        Assert.True(FieldTypes.ShowsValue(new EntryField("Address", IsProtected: false, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true }, ItemKind.None));
+
+        Assert.False(FieldTypes.StartsHidden(new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = FieldType.Text }, ItemKind.None));
+    }
+
+    /// <summary>A mark hides a note, an item's own or a custom one, whatever its protection.</summary>
+    [Theory]
+    [InlineData("Notes", false)]
+    [InlineData("Notes", true)]
+    [InlineData("Memo", false)]
+    [InlineData("Memo", true)]
+    public void A_marked_note_starts_hidden_and_shows_no_value(string name, bool isProtected) =>
+        AssertHidden(new EntryField(name, isProtected, IsReadOnly: false) { Type = FieldType.Note, IsMarkedHidden = true });
+
+    private static void AssertHidden(EntryField field)
+    {
+        Assert.True(FieldTypes.StartsHidden(field, ItemKind.None), $"{field} starts shown");
+        Assert.False(FieldTypes.ShowsValue(field, ItemKind.None), $"{field} shows its value");
     }
 
     [Fact]
@@ -155,4 +191,28 @@ public sealed class FieldTypesTests
     [InlineData("")]
     public void Anything_else_does_not_read_as_a_date(string value) =>
         Assert.False(FieldTypes.TryReadDate(value, out _), $"'{value}' read as a date");
+
+    /// <summary>A guess never cuts a value of several lines, and never turns a code's setup into a Note, which would release it.</summary>
+    [Theory]
+    [InlineData(FieldType.Text, "a\nb", FieldType.Note)]
+    [InlineData(FieldType.Url, "a\rb", FieldType.Note)]
+    [InlineData(FieldType.Text, "a", FieldType.Text)]
+    [InlineData(FieldType.Secret, "a\nb", FieldType.Secret)]
+    [InlineData(FieldType.PrivateKey, "a\nb", FieldType.PrivateKey)]
+    [InlineData(FieldType.OneTimeCode, "a\nb", FieldType.OneTimeCode)]
+    [InlineData(FieldType.Passkey, "a\nb", FieldType.Passkey)]
+    public void A_value_of_several_lines_is_guessed_a_type_that_keeps_them(FieldType guessed, string value, FieldType given) =>
+        Assert.Equal(given, FieldTypes.KeepingLines(guessed, value));
+
+    /// <summary>Only an attachment is a File, and a Passkey has no value to type, so a text field is offered neither.</summary>
+    [Fact]
+    public void A_text_field_can_be_given_every_type_but_File_and_Passkey() =>
+        Assert.Equal([FieldType.File, FieldType.Passkey], FieldTypes.All.Select(descriptor => descriptor.Type).Where(type => !FieldTypes.IsForText(type)));
+
+    /// <summary>What a type takes doesn't follow from how it shows: a Note is readable and takes several lines.</summary>
+    [Fact]
+    public void Only_a_note_and_the_types_that_start_hidden_take_several_lines() =>
+        Assert.Equal(
+            [FieldType.Certificate, FieldType.Note, FieldType.PrivateKey, FieldType.Secret],
+            FieldTypes.All.Select(descriptor => descriptor.Type).Where(FieldTypes.TakesLines).OrderBy(type => type.ToString(), StringComparer.Ordinal));
 }

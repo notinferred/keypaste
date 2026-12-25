@@ -25,7 +25,6 @@ public sealed class UntilLockedAnswerTests : IDisposable
     private readonly ManualClock _clock = new();
     private readonly FakeChannel _channel = new();
     private readonly FakeAgentRules _rules = new();
-    private readonly MemoryLastsNotice _notice = new();
     private readonly OwnerLog _log;
     private readonly Owner _owner;
 
@@ -56,7 +55,6 @@ public sealed class UntilLockedAnswerTests : IDisposable
         Assert.Equal(AlwaysAllowLasts.UntilLocked, AgentRules.Defaults.AlwaysAllowLasts);
         Assert.True(_channel.LastPrompt!.OffersAlways);
         Assert.Equal(AlwaysAllowLasts.UntilLocked, _channel.LastPrompt.AlwaysLasts);
-        Assert.False(_channel.LastPrompt.SaysLastsChanged);
     }
 
     [Theory]
@@ -90,38 +88,6 @@ public sealed class UntilLockedAnswerTests : IDisposable
         Assert.Equal((AuditMethod.Allowed, _password), (before.Method, before.Value));
         Assert.Equal((AuditMethod.Allowed, _password), (after.Method, after.Value));
         Assert.Equal(0, _channel.Asked);
-    }
-
-    [Fact]
-    public async Task The_first_prompt_after_the_upgrade_says_the_button_now_lasts_until_lock_and_no_later_one_does()
-    {
-        var bob = new EntryName("work", "gitlab");
-        _rules.Rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent, $"{0:x32}", "password", AccessRule.Allow), confirmed: true);
-        _channel.Answer = ApprovalAnswer.Denied;
-
-        await _owner.RequestAsync("work/github", "password");
-        var told = _channel.LastPrompt!;
-        await _owner.RequestAsync($"{bob.GroupPath}/{bob.Title}", "password");
-
-        Assert.True(told.SaysLastsChanged);
-        Assert.Equal(AlwaysAllowLasts.UntilLocked, told.AlwaysLasts);
-        Assert.False(_channel.LastPrompt!.SaysLastsChanged);
-        Assert.True(_notice.Shown);
-        Assert.Single(_rules.Rules.Answers);
-    }
-
-    [Fact]
-    public async Task A_prompt_nobody_answered_leaves_the_upgrade_notice_for_the_next()
-    {
-        _rules.Rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent, $"{0:x32}", "password", AccessRule.Allow), confirmed: true);
-        _channel.Answer = ApprovalAnswer.TimedOut;
-
-        await _owner.RequestAsync("work/github", "password");
-        _channel.Answer = ApprovalAnswer.Denied;
-        await _owner.RequestAsync("work/gitlab", "password");
-
-        Assert.True(_channel.LastPrompt!.SaysLastsChanged);
-        Assert.True(_notice.Shown);
     }
 
     [Fact]
@@ -283,6 +249,7 @@ public sealed class UntilLockedAnswerTests : IDisposable
         Assert.Equal(AuditMethod.Prompt, next.Method);
         Assert.Equal(rules, _rules.Rules);
         Assert.Equal(UntilLockedAnswers.EndedByForget, Ended().GetProperty("reason").GetString());
+        Assert.Equal("person", Ended().GetProperty("actor").GetString());
     }
 
     [Fact]
@@ -402,7 +369,12 @@ public sealed class UntilLockedAnswerTests : IDisposable
             Lines());
         Assert.All(
             _log.Lines().Where(line => line.GetProperty("method").GetString() == "until-locked-ended"),
-            line => Assert.Equal(_agent, line.GetProperty("client").GetProperty("label").GetString()));
+            line =>
+            {
+                Assert.Equal("keypaste", line.GetProperty("actor").GetString());
+                Assert.Equal(_agent, line.GetProperty("args").GetProperty("agent").GetString());
+                Assert.False(line.GetProperty("client").TryGetProperty("label", out _));
+            });
     }
 
     /// <summary>The access strip's End: the agent's answers held until the vault locks end at once and are recorded, its saved rules and another agent's answers stay.</summary>
@@ -423,6 +395,7 @@ public sealed class UntilLockedAnswerTests : IDisposable
 
         Assert.Equal(1, ended);
         Assert.Equal(UntilLockedAnswers.EndedByPerson, Ended().GetProperty("reason").GetString());
+        Assert.Equal("person", Ended().GetProperty("actor").GetString());
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (next.Decision, next.Method));
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (stillSaved.Decision, stillSaved.Method));
         Assert.Equal(saved, _rules.Rules);
@@ -500,10 +473,7 @@ public sealed class UntilLockedAnswerTests : IDisposable
             Authority = new SessionAuthority(
                 VaultIdentity.Of(test._directory, VaultPath),
                 () => Lifetime,
-                new ApproverHandler(new VaultCredentialSource(() => Lifetime.IsLive ? _vault : null, test._clock), new VaultEntryNameLister(() => _vault), _gate, rules)
-                {
-                    LastsNotice = test._notice,
-                },
+                new ApproverHandler(new VaultCredentialSource(() => Lifetime.IsLive ? _vault : null, test._clock), new VaultEntryNameLister(() => _vault), _gate, rules),
                 () => test._log.Log,
                 new SessionEnvironments(_gate, lifetime => ReferenceEquals(lifetime, Lifetime) && lifetime.IsLive ? _vault : null, test._clock),
                 clock: test._clock);

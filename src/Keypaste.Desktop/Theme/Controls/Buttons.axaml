@@ -1,0 +1,334 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    A button takes the control fill and secondary text unless its purpose calls for a variant.
+      primary               the main action
+      danger                a destructive action, or a refusal with secondary to keep the ordinary fill
+      answer                a fixed-height answer on a request card
+      ghost                 muted, with no fill until hovered or open
+      quiet                 a value and chevron at the edge of a table row, with no side padding
+      link                  an inline action, in accent text or danger for a destructive action, sm in a table and label beside a label
+      icon                  a square target for an icon alone, with ghost for no fill and sm or xs for a smaller target
+      inline-icon           an icon following text on the same line
+      more                  the ⋯ button that opens a menu
+      capsule               a header or toolbar button, with no fill for an icon or ⋯
+      disclosure            an expander's header toggle
+      sm / lg               small and large word buttons
+      busy                  keeps its appearance while its command runs and takes no presses
+  -->
+
+  <Style Selector="Button > StackPanel.icon-label">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpInlineGap}" />
+  </Style>
+  <!-- A header button's icon and words, 7 apart. -->
+  <Style Selector="Button > StackPanel.icon-words">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpButtonIconSpacing}" />
+  </Style>
+  <Style Selector="Button > StackPanel.icon-words > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.quiet > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpButtonQuietGap}" />
+  </Style>
+  <Style Selector="Button.quiet > StackPanel > ctl|KpIcon.chevron">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="Button.icon.xs > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+  </Style>
+
+  <!-- Each button's default theme, Fluent's beneath it: its variants as classes and its states as pseudo-classes. -->
+  <Styles.Resources>
+    <ControlTheme x:Key="{x:Type Button}" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Style Selector="^">
+        <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+        <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="MinHeight" Value="{StaticResource KpButtonHeight}" />
+        <Setter Property="Padding" Value="{StaticResource KpButtonPadding}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <!-- The focus ring extends outside the button. -->
+        <Setter Property="ClipToBounds" Value="False" />
+      </Style>
+      <Style Selector="^.sm">
+        <Setter Property="MinHeight" Value="{StaticResource KpButtonSmallHeight}" />
+        <Setter Property="Padding" Value="{StaticResource KpButtonSmallPadding}" />
+      </Style>
+      <Style Selector="^.lg">
+        <Setter Property="MinHeight" Value="{StaticResource KpButtonLargeHeight}" />
+        <Setter Property="Padding" Value="{StaticResource KpButtonLargePadding}" />
+      </Style>
+      <Style Selector="^.answer">
+        <Setter Property="MinHeight" Value="{StaticResource KpAnswerButtonHeight}" />
+        <Setter Property="Height" Value="{StaticResource KpAnswerButtonHeight}" />
+      </Style>
+
+      <!-- A running command disables itself. Restore the default face before applying the variants. -->
+      <Style Selector="^.busy">
+        <Setter Property="IsHitTestVisible" Value="False" />
+      </Style>
+      <Style Selector="^.busy:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource ButtonForeground}" />
+      </Style>
+
+      <Style Selector="^.primary">
+        <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+      </Style>
+      <Style Selector="^.primary /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
+      </Style>
+      <Style Selector="^.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentButtonBackgroundPointerOver}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentButtonForegroundPointerOver}" />
+      </Style>
+      <Style Selector="^.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentButtonBackgroundPressed}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentButtonForegroundPressed}" />
+      </Style>
+
+      <Style Selector="^.danger /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+      </Style>
+      <Style Selector="^.danger:not(.secondary) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+      </Style>
+      <Style Selector="^.danger:not(.secondary):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpDangerTintHover}" />
+      </Style>
+      <Style Selector="^.danger:not(.secondary):pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpDangerTintPressed}" />
+      </Style>
+
+      <Style Selector="^.ghost">
+        <Setter Property="Padding" Value="{StaticResource KpButtonGhostPadding}" />
+      </Style>
+      <Style Selector="^.quiet">
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="{StaticResource KpButtonSmallHeight}" />
+        <!-- A chevron alone stays at the row's edge with room to press beside it. -->
+        <Setter Property="MinWidth" Value="{StaticResource KpButtonExtraSmallSize}" />
+        <Setter Property="HorizontalContentAlignment" Value="Right" />
+      </Style>
+      <Style Selector="^.ghost /template/ ContentPresenter#PART_ContentPresenter,
+                       ^.capsule.icon /template/ ContentPresenter#PART_ContentPresenter,
+                       ^.capsule.more /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+      </Style>
+      <Style Selector="^.quiet /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^.more:not(.capsule) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+      </Style>
+      <Style Selector="^.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                       ^.ghost:flyout-open /template/ ContentPresenter#PART_ContentPresenter,
+                       ^.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                       ^.quiet:flyout-open /template/ ContentPresenter#PART_ContentPresenter,
+                       ^.more:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                       ^.capsule.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                       ^.capsule.more:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                       ^.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                       ^.more:pressed /template/ ContentPresenter#PART_ContentPresenter,
+                       ^.more:not(.capsule):flyout-open /template/ ContentPresenter#PART_ContentPresenter,
+                       ^.capsule.icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpSel}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+
+      <Style Selector="^.icon, ^.more">
+        <Setter Property="Width" Value="{StaticResource KpButtonHeight}" />
+        <Setter Property="Height" Value="{StaticResource KpButtonHeight}" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+      </Style>
+      <Style Selector="^.icon.sm">
+        <Setter Property="Width" Value="{StaticResource KpButtonSmallHeight}" />
+        <Setter Property="Height" Value="{StaticResource KpButtonSmallHeight}" />
+      </Style>
+      <Style Selector="^.icon.toast-close">
+        <Setter Property="Width" Value="{StaticResource KpToastButtonSize}" />
+        <Setter Property="Height" Value="{StaticResource KpToastButtonSize}" />
+      </Style>
+      <Style Selector="^.icon.xs">
+        <Setter Property="Width" Value="{StaticResource KpButtonExtraSmallSize}" />
+        <Setter Property="Height" Value="{StaticResource KpButtonExtraSmallSize}" />
+        <Setter Property="MinWidth" Value="{StaticResource KpButtonExtraSmallSize}" />
+        <Setter Property="MinHeight" Value="{StaticResource KpButtonExtraSmallSize}" />
+        <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+      <Style Selector="^.inline-icon">
+        <Setter Property="Height" Value="{StaticResource KpButtonInlineHeight}" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Padding" Value="{StaticResource KpButtonInlinePadding}" />
+        <Setter Property="Margin" Value="{StaticResource KpButtonInlineMargin}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+      <Style Selector="^.capsule">
+        <Setter Property="MinHeight" Value="{StaticResource KpButtonHeight}" />
+        <Setter Property="Height" Value="{StaticResource KpButtonHeight}" />
+      </Style>
+      <Style Selector="^.capsule.icon, ^.capsule.more">
+        <Setter Property="Width" Value="{StaticResource KpButtonHeaderIconWidth}" />
+      </Style>
+
+      <Style Selector="^.link">
+        <Setter Property="Padding" Value="{StaticResource KpButtonLinkPadding}" />
+        <Setter Property="MinHeight" Value="{StaticResource KpButtonLinkHeight}" />
+        <Setter Property="Cursor" Value="Hand" />
+      </Style>
+      <Style Selector="^.link.sm">
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+      </Style>
+      <Style Selector="^.link.label">
+        <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+      </Style>
+      <Style Selector="^.link /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
+      </Style>
+      <Style Selector="^.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^.link:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+      </Style>
+      <Style Selector="^.link.danger /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+      </Style>
+
+
+      <Style Selector="^:disabled:not(.busy) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+        <Setter Property="BoxShadow" Value="{DynamicResource KpDisabledButtonRing}" />
+      </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type ToggleButton}" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+      <Style Selector="^">
+        <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+        <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+        <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <!-- The focus ring is drawn 4px outside the button, which a button clips to its bounds by default. -->
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="MinHeight" Value="{StaticResource KpButtonHeight}" />
+        <Setter Property="Padding" Value="{StaticResource KpButtonPadding}" />
+        <Setter Property="BorderThickness" Value="0" />
+      </Style>
+      <Style Selector="^.sm">
+        <Setter Property="MinHeight" Value="{StaticResource KpButtonSmallHeight}" />
+        <Setter Property="Padding" Value="{StaticResource KpButtonSmallPadding}" />
+      </Style>
+      <!-- primary / accent -->
+      <Style Selector="^.primary">
+        <Setter Property="FontWeight" Value="{DynamicResource KpWeightEmphasis}" />
+      </Style>
+      <!-- A primary that opens a menu, such as Items' "+": the accent whether its menu is open or not. -->
+      <Style Selector="^.primary /template/ ContentPresenter#PART_ContentPresenter, ^.primary:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
+      </Style>
+      <Style Selector="^.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentButtonBackgroundPointerOver}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentButtonForegroundPointerOver}" />
+      </Style>
+      <Style Selector="^.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentButtonBackgroundPressed}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentButtonForegroundPressed}" />
+      </Style>
+      <!-- ghost -->
+      <Style Selector="^.ghost">
+        <Setter Property="Padding" Value="{StaticResource KpButtonGhostPadding}" />
+      </Style>
+      <Style Selector="^.ghost /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+      </Style>
+      <Style Selector="^.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter, ^.ghost:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^.ghost:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpSel}" />
+      </Style>
+      <!-- An Expander's header, which stays a ghost button whether it is open or not. -->
+      <Style Selector="^.disclosure">
+        <Setter Property="Height" Value="{StaticResource KpButtonSmallHeight}" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="{StaticResource KpButtonDisclosurePadding}" />
+      </Style>
+      <Style Selector="^.disclosure /template/ ContentPresenter#PART_ContentPresenter, ^.disclosure:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+      </Style>
+      <Style Selector="^.disclosure:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^.disclosure:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpSel}" />
+      </Style>
+      <!-- capsule: a header's button, the default button 30 high; an icon or ⋯ alone is the quiet button, no fill until hovered, 32 wide. -->
+      <Style Selector="^.capsule">
+        <Setter Property="MinHeight" Value="{DynamicResource KpButtonHeight}" />
+        <Setter Property="Height" Value="{DynamicResource KpButtonHeight}" />
+      </Style>
+      <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+        <Setter Property="BoxShadow" Value="{DynamicResource KpDisabledButtonRing}" />
+      </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type RepeatButton}" TargetType="RepeatButton" BasedOn="{StaticResource {x:Type RepeatButton}}">
+      <Style Selector="^">
+        <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+        <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+        <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <!-- The focus ring is drawn 4px outside the button, which a button clips to its bounds by default. -->
+        <Setter Property="ClipToBounds" Value="False" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
+
+  <!-- The adorner follows the live control, at its own corner radius. Its shadow extends outside the hit target. -->
+  <Style Selector=":is(TemplatedControl)">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border AdornerLayer.IsClipEnabled="False"
+                IsHitTestVisible="False"
+                CornerRadius="{Binding $self.((TemplatedControl)(AdornerLayer.AdornedElement)).CornerRadius}"
+                BoxShadow="{DynamicResource KpFocus}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <!-- Editors, scrolling rows, switches and sliders draw focus on their own surface. -->
+  <Style Selector="TextBox, ctl|SearchField, ctl|MaskedInput, ctl|SecretEditor, ComboBox, ComboBoxItem, ListBoxItem, MenuItem,
+                   Button.menu-row, RadioButton.segment, ToggleButton.segment, ToggleSwitch, Slider">
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+  </Style>
+
+
+</Styles>

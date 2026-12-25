@@ -8,7 +8,7 @@ namespace Keypaste.Core.Approval;
 /// <param name="Item">The item's UUID as hex: the one allowed, or the one picked.</param>
 /// <param name="Field">What a request names within the item, as <see cref="RememberedAnswer.Field"/>.</param>
 /// <param name="Name">For a pick, the name exactly as the agent's request gave it; null for an item's field.</param>
-public sealed record UntilLockedAnswer(string Agent, string Item, string Field, string? Name = null);
+public sealed record UntilLockedAnswer(string Agent, string Item, RequestSubject Field, string? Name = null);
 
 /// <summary>An answer that ended, with its item as the prompt showed it, since the vault may no longer be open to name it.</summary>
 /// <param name="Answer">The answer.</param>
@@ -18,7 +18,11 @@ public sealed record UntilLockedEnd(UntilLockedAnswer Answer, string Shown);
 /// <summary>Answers that ended, and why, as their audit lines say.</summary>
 /// <param name="Ended">The answers.</param>
 /// <param name="Because">Why they ended.</param>
-public sealed record UntilLockedEnding(IReadOnlyList<UntilLockedEnd> Ended, string Because);
+public sealed record UntilLockedEnding(IReadOnlyList<UntilLockedEnd> Ended, string Because)
+{
+    /// <summary>Whether the person ended them, rather than keypaste at a lock or a change of rules.</summary>
+    public bool ByPerson => UntilLockedAnswers.EndedByThePerson(Because);
+}
 
 /// <summary>
 /// The Always allows that last until the vault locks, each with the agent's rules it was given under, for one unlock only.
@@ -30,6 +34,12 @@ public sealed record UntilLockedEnding(IReadOnlyList<UntilLockedEnd> Ended, stri
 /// </remarks>
 public sealed class UntilLockedAnswers
 {
+    /// <summary>keypaste's own sentence for a release a person approved and allowed until the vault locks, which the activity log reads.</summary>
+    public const string ApprovedUntilLocked = "a person approved this request and allows this item's field to this agent until the vault locks";
+
+    /// <summary>keypaste's own sentence for a pick a person made and gave until the vault locks, which the activity log reads.</summary>
+    public const string PickedUntilLocked = "a person picked this item and gives it to this agent for that name until the vault locks";
+
     /// <summary>Why an answer ended at the vault's lock.</summary>
     public const string EndedAtLock = "the vault locked, which ends an Always allow that lasts until the vault locks";
 
@@ -47,6 +57,16 @@ public sealed class UntilLockedAnswers
 
     /// <summary>Why an answer ended when its field's type changed.</summary>
     public const string EndedByTypeChange = "the field's type changed, which ends an Always allow given for its earlier type";
+
+    /// <summary>Whether answers that ended for a reason were ended by the person, rather than by keypaste at a lock or a change of rules.</summary>
+    /// <param name="because">Why they ended, as their lines say it.</param>
+    /// <returns>Whether the person ended them.</returns>
+    public static bool EndedByThePerson(string because)
+    {
+        ArgumentNullException.ThrowIfNull(because);
+
+        return because.StartsWith(EndedByForget, StringComparison.Ordinal) || because.StartsWith(EndedByPerson, StringComparison.Ordinal);
+    }
 
     private readonly Lock _gate = new();
     private readonly Dictionary<UntilLockedAnswer, (string Governing, string Shown, FieldType? Type)> _held = [];
@@ -191,7 +211,7 @@ public sealed class UntilLockedAnswers
     /// <param name="name">The name exactly as the request gave it.</param>
     /// <param name="field">What the request names within the item.</param>
     /// <returns>The pick, or null.</returns>
-    public UntilLockedAnswer? PickFor(string agent, string name, string field)
+    public UntilLockedAnswer? PickFor(string agent, string name, RequestSubject field)
     {
         lock (_gate)
         {
@@ -199,7 +219,7 @@ public sealed class UntilLockedAnswers
                 held.Name is not null
                 && string.Equals(held.Agent, agent, StringComparison.Ordinal)
                 && string.Equals(held.Name, name, StringComparison.Ordinal)
-                && string.Equals(held.Field, field, StringComparison.Ordinal));
+                && held.Field == field);
         }
     }
 

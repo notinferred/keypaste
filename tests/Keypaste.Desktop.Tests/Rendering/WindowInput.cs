@@ -18,6 +18,7 @@ internal static class WindowInput
     /// <summary>Runs the window's queued work, and waits for any save the window started, as a person waits for Saved.</summary>
     internal static void Drain()
     {
+        HeadlessSession.AssertOnUIThread();
         Eventually.Holds(
             () =>
             {
@@ -34,12 +35,12 @@ internal static class WindowInput
     {
         control.BringIntoView();
         Drain();
-        DrawnFrame.Capture(window);
+        DrawnFrame.AssertDrawn(window);
     }
 
     internal static void Hover(TopLevel window, Visual control)
     {
-        DrawnFrame.Capture(window);
+        DrawnFrame.AssertDrawn(window);
         window.MouseMove(Centre(window, control));
         Drain();
     }
@@ -55,7 +56,7 @@ internal static class WindowInput
     /// <summary>Presses what <paramref name="find"/> returns once the window has drawn, so queued work that replaced the control while it drew cannot leave the press where the old one was.</summary>
     internal static void Press(TopLevel window, Func<Visual> find)
     {
-        DrawnFrame.Capture(window);
+        DrawnFrame.AssertDrawn(window);
         window.MouseDown(Centre(window, find()), MouseButton.Left);
         Drain();
     }
@@ -84,19 +85,24 @@ internal static class WindowInput
     internal static void CommandTap(TopLevel window, Visual control)
     {
         var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
-        DrawnFrame.Capture(window);
+        DrawnFrame.AssertDrawn(window);
         window.MouseDown(Centre(window, control), MouseButton.Left, command);
         window.MouseUp(Centre(window, control), MouseButton.Left, command);
         Drain();
     }
 
     /// <summary>What the platform does when the window stops being the one in front.</summary>
-    internal static void Deactivate(Window window)
+    internal static void Deactivate(Window window) => Tell(window, "Deactivated");
+
+    /// <summary>What the platform does when a window comes to the front from another app: that window alone is told, since no other of keypaste's was in front.</summary>
+    internal static void ActivateFromAnotherApp(Window window) => Tell(window, "Activated");
+
+    private static void Tell(Window window, string change)
     {
-        var deactivated = (Action)typeof(Avalonia.Platform.IWindowBaseImpl)
-            .GetProperty("Deactivated", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!
+        var tell = (Action)typeof(Avalonia.Platform.IWindowBaseImpl)
+            .GetProperty(change, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!
             .GetValue(window.PlatformImpl)!;
-        deactivated();
+        tell();
         Drain();
     }
 
@@ -120,12 +126,16 @@ internal static class WindowInput
         Drain();
     }
 
-    // A key whose press closed its window, as Return unlocking a card does, has no window left to release into.
+    // A key whose press closed its window, as Return unlocking a card does, has no window left to release into. The release runs the window's
+    // queued work before it delivers the key, so a close the press started on another thread can land there, after any check made first.
     private static void ReleaseUnlessClosed(TopLevel window, PhysicalKey key)
     {
-        if (window.PlatformImpl is not null)
+        try
         {
             window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        }
+        catch (ObjectDisposedException) when (window.PlatformImpl is null)
+        {
         }
     }
 

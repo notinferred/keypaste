@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,6 +28,8 @@
     <Compile Include="../Keypaste.Core.Tests/FakeAppStarter.cs" Link="FakeAppStarter.cs" />
     <!-- The core's owner on a real pipe, for the owners these tests start. -->
     <Compile Include="../Keypaste.Core.Tests/ServedOwner.cs" Link="ServedOwner.cs" />
+    <!-- A pipe this process may not connect to, for what an agent is told when the app turns its bridge away. -->
+    <Compile Include="../Keypaste.Core.Tests/RefusingPipe.cs" Link="RefusingPipe.cs" />
     <!-- Every vault these tests create takes a token Argon2 cost. -->
     <Compile Include="../Keypaste.Core.Tests/CheapKeyDerivation.cs" Link="CheapKeyDerivation.cs" />
   </ItemGroup>

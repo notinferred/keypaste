@@ -66,6 +66,7 @@ public sealed class TerminalClashPickTests : IDisposable
 
         var audit = File.ReadAllText(KeypasteHome.AuditPath(Path.Combine(_harness.Directory, ".keypaste")));
         Assert.Contains("\"tool\":\"pick_variable_item\"", audit, StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"terminal\"", audit, StringComparison.Ordinal);
         Assert.Contains("work/Payments", audit, StringComparison.Ordinal);
         Assert.DoesNotContain(_other, audit, StringComparison.Ordinal);
 
@@ -121,6 +122,35 @@ public sealed class TerminalClashPickTests : IDisposable
 
         Assert.Equal(_mine, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
         Assert.DoesNotContain("different values", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>One of two items that hold the variable gives no value: the run asks all the same, and the other one starts it.</summary>
+    [Theory]
+    [InlineData("deleted")]
+    [InlineData("expired")]
+    public void A_run_asks_which_of_two_to_use_though_one_gives_no_value(string cause)
+    {
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master, _changing))
+        {
+            var home = ProjectVariables.Home("myapp", "dev");
+
+            if (cause == "expired")
+            {
+                vault.SetExpiryUnchecked(home, new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero));
+            }
+            else
+            {
+                Assert.True(vault.SetFields(home, [new FieldWrite("STRIPE_KEY", "kp:///work/Gone#KEY")]));
+            }
+
+            vault.Save();
+        }
+
+        _harness.Prompt.Enqueue(_master, "y", "2");
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
+
+        Assert.Equal(_other, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
     }
 
     private void Seal(params string[] lines)

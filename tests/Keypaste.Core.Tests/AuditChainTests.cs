@@ -38,7 +38,7 @@ public sealed class AuditChainTests : IDisposable
     private static AuditRecord Record(string reason = "the vault is locked") => new()
     {
         Tool = "list_entry_names",
-        Client = new AuditClient("claude-code", "1.2.3", "work-laptop"),
+        Client = new AuditClient(AuditActor.Agent, "claude-code", "1.2.3", "work-laptop"),
         Decision = AuditDecision.Denied,
         Method = AuditMethod.VaultLocked,
         Reason = reason,

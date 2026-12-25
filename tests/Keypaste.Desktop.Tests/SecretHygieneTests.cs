@@ -5,9 +5,13 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
@@ -297,7 +301,7 @@ public sealed class SecretHygieneTests
         var row = Assert.Single(entries.Rows);
         Assert.Equal(SentinelTitle, row.Title);
         Assert.Equal(string.Empty, row.Why);
-        Assert.Equal(row.DisplayUsername, row.SecondLine);
+        Assert.Equal(UseText.MatchedUsername(row.DisplayUsername), row.SecondLine);
 
         AssertNoSecret(Surface(entries));
     }
@@ -385,6 +389,53 @@ public sealed class SecretHygieneTests
         }
     }
 
+    /// <summary>Trash rows of one name hold the username, else the website's host, that tells each from the others, and no other value.</summary>
+    [Fact]
+    public void Trash_rows_of_one_name_hold_only_what_tells_them_apart()
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        var vault = session.Unlocked!;
+        var name = new EntryName(SentinelGroup, SentinelTitle);
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(name));
+
+        foreach (var url in new[] { "https://twin.example", "https://robot:" + SentinelPassword + "@robot.example" })
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = SentinelGroup, Title = SentinelTitle, Username = "twin", Password = SentinelPassword, Url = url, Notes = SentinelNotes });
+            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(name));
+        }
+
+        var rows = vault.ReadRecycled();
+        Assert.Equal(["", SentinelUsername, "twin.example"], rows.Select(row => row.Tell).OrderBy(tell => tell!.Length == 0 ? 0 : tell == SentinelUsername ? 1 : 2));
+
+        foreach (var text in rows.SelectMany(Surface))
+        {
+            Assert.All([SentinelPassword, SentinelUrl, SentinelNotes], sentinel => Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>A deleted item open in Trash holds what the item pane shows in the clear, and never a value it hides.</summary>
+    [Fact]
+    public void An_open_trash_item_never_holds_a_hidden_value()
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        using var countdown = new Keypaste.Desktop.Clipboard.ClipboardCountdown(new FakeClipboard(), TimeProvider.System);
+        Assert.True(session.Unlocked!.SetNoteHidden(new EntryName(SentinelGroup, SentinelTitle), "Notes", true));
+        Assert.Equal(DeletionOutcome.Recycled, session.Unlocked!.RemoveEntry(new EntryName(SentinelGroup, SentinelTitle)));
+
+        using var trash = new TrashViewModel(session, countdown);
+        trash.Selected = Assert.Single(trash.Rows);
+        var item = trash.Item!;
+        Assert.Contains(item.Fields.SelectMany(Surface), text => text.Contains(SentinelUsername, StringComparison.Ordinal));
+
+        foreach (var text in Surface(trash).Concat(Surface(item)).Concat(item.Fields.SelectMany(Surface)))
+        {
+            Assert.DoesNotContain(SentinelPassword, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(SentinelNotes, text, StringComparison.Ordinal);
+        }
+    }
+
     /// <summary>
     /// Selecting an entry widens the surface to the fields that were asked for, and no further.
     /// </summary>
@@ -414,9 +465,9 @@ public sealed class SecretHygieneTests
             Assert.DoesNotContain(SentinelUnselectedPassword, text, StringComparison.Ordinal);
         }
 
-        // The mask says how long it is and nothing about what it is.
+        // The mask is told how long it is and nothing about what it is.
         Assert.Equal(SentinelPassword.Length, detail.PasswordLength);
-        Assert.DoesNotContain(SentinelPassword, detail.PasswordMask, StringComparison.Ordinal);
+        Assert.Equal(SentinelPassword.Length, detail.MaskedLength);
     }
 
     /// <summary>
@@ -688,10 +739,17 @@ public sealed class SecretHygieneTests
 
         shell.Current = Destinations.Of(DestinationKind.Trash);
         var trash = Assert.IsType<TrashViewModel>(shell.Content);
-        Assert.Contains(trash.Rows, row => row.Title == SentinelTitle);
+        trash.Selected = trash.Rows.Single(row => row.Title == SentinelTitle);
+        var deleted = trash.Item!;
+        var password = deleted.Fields.Single(row => row.DisplayName == Keypaste.Desktop.Resources.Strings.Password);
+        Assert.Equal(SentinelPassword, password.Reveal());
 
         session.Lock(VaultLockReason.Manual);
         shell.Dispose();
+
+        Assert.Null(trash.Item);
+        Assert.Null(password.Reveal());
+        Assert.Empty(deleted.Fields);
 
         foreach (var (model, name) in new (object, string)[]
         {
@@ -724,9 +782,157 @@ public sealed class SecretHygieneTests
         Assert.Equal(answeredBefore, Probe(entries).Answered);
     }
 
-    /// <summary>A Note opened to read, Type and rules and the one-time code sheet's code hold nothing once the vault locks.</summary>
+    /// <summary>A New item form closed by Cancel or by the lock holds nothing typed into it, in any field it has.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_closed_new_item_form_holds_nothing_typed(bool locks)
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        using var shell = new ShellViewModel(session, fixture.Home, authority: null);
+
+        foreach (var template in Enum.GetValues<ItemTemplate>())
+        {
+            shell.Current = Destinations.Of(DestinationKind.Entries);
+            var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+            entries.BeginAddOfKindCommand.Execute(template);
+            var form = entries.NewItem!;
+            Fill(form);
+            List<NewItemCustomField> rows = [.. form.CustomFields];
+
+            Assert.Contains(Surface(form), text => text.Contains(SentinelTitle, StringComparison.Ordinal));
+            Assert.Contains(Surface(form), text => text.Contains(SentinelPlainFieldValue, StringComparison.Ordinal));
+            var (answered, _) = Probe(form);
+
+            if (locks)
+            {
+                session.Lock(VaultLockReason.Manual);
+                shell.Dispose();
+            }
+            else
+            {
+                entries.CancelAddCommand.Press();
+            }
+
+            Assert.Null(entries.NewItem);
+            Assert.Null(form.UnsavedDraft);
+            Assert.Equal((answered, 0), Probe(form));
+
+            foreach (var text in Surface(form).Concat(rows.SelectMany(Surface)))
+            {
+                Assert.All(_everySentinel, sentinel => Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal));
+            }
+
+            Assert.All([form.Password, form.KeyValue, form.OneTimeCode, form.ConnectionString, .. rows.Select(row => row.Secret)], field => Assert.False(field.HasValue));
+
+            if (locks)
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>A closed edit's rows hold no text, no pasted line and no name typed, and the item's code goes with its pane.</summary>
     [Fact]
-    public void A_lock_takes_an_opened_note_type_and_rules_and_a_setup_code()
+    public async Task A_closed_edits_rows_and_the_items_code_hold_nothing()
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        var clipboard = new FakeClipboard();
+        using var shell = new ShellViewModel(session, fixture.Home, authority: null, clipboard: clipboard);
+
+        shell.Current = Destinations.Of(DestinationKind.Entries);
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == SentinelTitle);
+        var detail = entries.Detail!;
+        detail.BeginSetTotpCommand.Execute(null);
+
+        foreach (var c in "JBSWY3DPEHPK3PXP")
+        {
+            detail.NewTotp.Type(c);
+        }
+
+        detail.ConfirmSetTotpCommand.Press();
+        var code = detail.Totp!;
+        Assert.NotEmpty(code.Code);
+
+        detail.EditCommand.Press();
+        var region = detail.AllEditedFields.Single(row => row.OpenedName == "Region");
+        region.TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+        region.Text = SentinelPlainFieldValue;
+        detail.AddEditedFieldCommand.Press();
+        var pasted = detail.EditedFields[^1];
+        clipboard.Plant($"{SentinelEnvKey}={SentinelEnvValue}\nSECOND={SentinelOtherEnvValue}");
+        await pasted.Value.PasteAt(0);
+        Assert.True(pasted.Paste.IsOffered);
+        IReadOnlyList<PastedLine> lines = [.. pasted.Paste.Lines];
+
+        session.Lock(VaultLockReason.Manual);
+        shell.Dispose();
+
+        Assert.Equal(string.Empty, code.Code);
+        Assert.Empty(pasted.Paste.Lines);
+        Assert.All(lines, line => Assert.Equal((0, string.Empty), (line.Value.Length, line.Name)));
+
+        foreach (var text in Surface(pasted).Concat([region.Text, region.Name]))
+        {
+            Assert.All(_everySentinel, sentinel => Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>A closed edit's row holds nothing of the field it was linked to: its value, its name or the source it showed.</summary>
+    [Fact]
+    public void A_closed_edits_linked_row_holds_no_source()
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        using var shell = new ShellViewModel(session, fixture.Home, authority: null);
+
+        shell.Current = Destinations.Of(DestinationKind.Entries);
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == SentinelUnselectedTitle);
+        entries.Detail!.EditCommand.Press();
+        entries.Detail.AddEditedFieldCommand.Press();
+        var linked = entries.Detail.EditedFields[^1];
+        linked.Text = "@API_TOKEN";
+        linked.ChoosePickCommand.Execute(linked.PickOptions.First(pick => pick.Shown.Contains(SentinelTitle, StringComparison.Ordinal)));
+        Assert.Contains(SentinelTitle, linked.Linked, StringComparison.Ordinal);
+
+        session.Lock(VaultLockReason.Manual);
+        shell.Dispose();
+
+        Assert.Null(linked.Linked);
+        Assert.All(Surface(linked), text => Assert.All(_everySentinel, sentinel => Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal)));
+    }
+
+    /// <summary>What Save asked about names the project a typed tag puts the item in, and goes with the edit even where no field row was open.</summary>
+    [Fact]
+    public void A_closed_edit_holds_no_line_Save_asked_about()
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        using var shell = new ShellViewModel(session, fixture.Home, authority: null);
+
+        shell.Current = Destinations.Of(DestinationKind.Entries);
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == SentinelUnselectedTitle);
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        detail.DraftTag = $"env:{SentinelOtherProject}";
+        detail.SaveCommand.Press();
+        Assert.Empty(detail.AllEditedFields);
+        Assert.Contains(detail.SaveLines, line => line.Contains(SentinelOtherProject, StringComparison.Ordinal));
+
+        session.Lock(VaultLockReason.Manual);
+        shell.Dispose();
+
+        Assert.Empty(detail.SaveLines);
+    }
+
+    /// <summary>A hidden note, Type and rules and the one-time code sheet's code hold nothing once the vault locks.</summary>
+    [Fact]
+    public void A_lock_takes_a_hidden_note_type_and_rules_and_a_setup_code()
     {
         using var fixture = new SentinelVault();
         using var session = Unlocked(fixture);
@@ -738,8 +944,7 @@ public sealed class SecretHygieneTests
         var detail = entries.Detail!;
         var token = detail.Fields.Single(field => field.Name == "API_TOKEN");
 
-        detail.OpenNote(token);
-        Assert.Equal(SentinelFieldValue, detail.OpenedNote!.Reveal());
+        Assert.Equal(SentinelFieldValue, token.Reveal());
         detail.OpenTypeAndRules(token);
         detail.BeginSetTotpCommand.Execute(null);
 
@@ -753,7 +958,7 @@ public sealed class SecretHygieneTests
         session.Lock(VaultLockReason.Manual);
         shell.Dispose();
 
-        Assert.Null(detail.OpenedNote);
+        Assert.Null(token.Reveal());
         Assert.Null(detail.TypeAndRules);
         Assert.Equal(string.Empty, detail.SetupCode);
         Assert.All(Surface(detail), text => Assert.DoesNotContain(SentinelFieldValue, text, StringComparison.Ordinal));
@@ -867,6 +1072,32 @@ public sealed class SecretHygieneTests
         }
 
         return session;
+    }
+
+    /// <summary>Types a sentinel into every input the New item form has.</summary>
+    private static void Fill(NewItemViewModel form)
+    {
+        form.Title = SentinelTitle;
+        form.Username = SentinelUsername;
+        form.Url = SentinelUrl;
+        form.Host = SentinelProject;
+        form.KeyName = SentinelEnvKey;
+        form.Notes = SentinelNotes;
+        form.AddFieldCommand.Press();
+        form.CustomFields[^1].TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+        form.CustomFields[^1].Name = SentinelOtherProject;
+        form.AddFieldCommand.Press();
+        form.CustomFields[^1].TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
+
+        foreach (var row in form.CustomFields)
+        {
+            row.Fill(row.IsProtected ? SentinelFieldValue : SentinelPlainFieldValue);
+        }
+
+        foreach (var field in new[] { form.Password, form.KeyValue, form.OneTimeCode, form.ConnectionString })
+        {
+            field.Replace(SentinelPassword);
+        }
     }
 
     /// <summary>Every string a view model exposes, however it is shaped.</summary>

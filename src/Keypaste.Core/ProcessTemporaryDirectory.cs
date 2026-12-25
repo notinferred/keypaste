@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Keypaste.Core;
 
 /// <summary>
@@ -33,6 +35,9 @@ public static class ProcessTemporaryDirectory
     private static volatile string? _directory;
     private static volatile Dictionary<string, string?>? _originals;
     private static FileStream? _owner;
+
+    /// <summary>A test can time the registered handler's single release without moving it ahead of other handlers.</summary>
+    internal static Func<Action<TimeSpan>>? StartReleaseTiming { get; set; }
 
     /// <summary>
     /// The <c>TMP</c> and <c>TEMP</c> this process started with, and a child must be given back.
@@ -91,8 +96,32 @@ public static class ProcessTemporaryDirectory
             Environment.SetEnvironmentVariable("TEMP", directory);
 
             _directory = directory;
-            AppDomain.CurrentDomain.ProcessExit += (_, _) => Release();
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => ReleaseOnExit();
         }
+    }
+
+    private static void ReleaseOnExit()
+    {
+        if (StartReleaseTiming is not { } begin)
+        {
+            Release();
+            return;
+        }
+
+        Action<TimeSpan> report;
+        long started;
+        try
+        {
+            report = begin();
+        }
+        finally
+        {
+            // A failed diagnostic must not prevent the original cleanup.
+            started = Stopwatch.GetTimestamp();
+            Release();
+        }
+
+        report(Stopwatch.GetElapsedTime(started));
     }
 
     /// <summary>Deletes directories whose owning process is gone.</summary>

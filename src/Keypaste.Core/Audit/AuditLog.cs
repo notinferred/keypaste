@@ -217,6 +217,18 @@ public sealed class AuditLog : IDisposable
         }
     }
 
+    private static FileStream? TryWriteLock(string path)
+    {
+        try
+        {
+            return HomeFiles.Hold(path + LockSuffix);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The writer an append uses: append mode, so it cannot seek back over a line.</summary>
     /// <remarks>
     /// Readable and deletable while it is held, so `keypaste log` works on a live file — including on
@@ -249,8 +261,41 @@ public sealed class AuditLog : IDisposable
         ArgumentNullException.ThrowIfNull(record);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var written = Append([record], out error);
+        var written = Append([record], out error, out _);
         AppendFinished?.Invoke(written ? null : error);
+        return written;
+    }
+
+    /// <summary>Appends one record if no writer, in this process or another, holds the log now; never waits for one.</summary>
+    /// <param name="record">What happened.</param>
+    /// <param name="again">Whether this repeats a try whose failure was told already.</param>
+    /// <param name="busy">Whether another writer held the log, so the same line can be written later.</param>
+    internal bool TryAppendNow(AuditRecord record, bool again, out bool busy)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var written = false;
+        string? error = null;
+        busy = !_gate.TryEnter();
+
+        if (!busy)
+        {
+            try
+            {
+                written = Append([record], out error, out busy, waits: false);
+            }
+            finally
+            {
+                _gate.Exit();
+            }
+        }
+
+        if (written || !again)
+        {
+            AppendFinished?.Invoke(written ? null : error ?? $"another write to the audit log at '{Path}' is under way");
+        }
+
         return written;
     }
 
@@ -266,7 +311,7 @@ public sealed class AuditLog : IDisposable
         ArgumentNullException.ThrowIfNull(records);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var written = Append(records, out error);
+        var written = Append(records, out error, out _);
 
         if (!written)
         {
@@ -282,8 +327,10 @@ public sealed class AuditLog : IDisposable
         return true;
     }
 
-    private bool Append(IReadOnlyList<AuditRecord> records, out string error)
+    private bool Append(IReadOnlyList<AuditRecord> records, out string error, out bool busy, bool waits = true)
     {
+        busy = false;
+
         lock (_gate)
         {
             // Declared before the try and released unconditionally in the finally: the shape CA2000
@@ -300,9 +347,10 @@ public sealed class AuditLog : IDisposable
                     return false;
                 }
 
-                writeLock = AcquireWriteLock(Path);
+                writeLock = waits ? AcquireWriteLock(Path) : TryWriteLock(Path);
                 if (writeLock is null)
                 {
+                    busy = true;
                     error = $"the audit log at '{Path}' is locked by another keypaste process";
                     return false;
                 }
@@ -664,6 +712,7 @@ public sealed class AuditLog : IDisposable
             writer.WriteString("ts", timestamp);
             writer.WriteNumber("seq", sequence);
             writer.WriteNumber("pid", Environment.ProcessId);
+            writer.WriteString("actor", AuditActors.Wire(record.Client.Actor));
 
             writer.WriteStartObject("client");
             WriteOptional(writer, "name", record.Client.Name);
@@ -698,6 +747,7 @@ public sealed class AuditLog : IDisposable
 
             WriteOptional(writer, "item", args.Item);
             WriteOptional(writer, "field", args.Field);
+            WriteOptional(writer, "agent", args.Agent);
             if (withReasonExcerpt)
             {
                 WriteOptional(writer, "reason_excerpt", args.ReasonExcerpt);

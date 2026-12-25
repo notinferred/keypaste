@@ -22,6 +22,12 @@ public sealed record TermsOfUse(string Title, string Status, string Version, IRe
 
     private static readonly Lazy<TermsOfUse> _carried = new(ReadCarried);
 
+    /// <summary>Where the terms are published.</summary>
+    public const string Address = "https://keypaste.com/terms";
+
+    /// <summary>The day these terms were last changed, which their version is.</summary>
+    public DateOnly Updated => DateOnly.ParseExact(Version, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
     /// <summary>The terms this build carries.</summary>
     public static TermsOfUse Carried => _carried.Value;
 

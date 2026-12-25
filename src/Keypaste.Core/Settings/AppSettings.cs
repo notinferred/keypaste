@@ -12,7 +12,7 @@ namespace Keypaste.Core.Settings;
 /// <remarks>
 /// <para>
 /// <b>An unreadable file costs a preference and never costs a lock.</b> Every failure here — no
-/// file, no permission, a half-finished hand edit — produces <see cref="Default"/>, which locks
+/// file, no permission, a half-finished hand edit — produces the defaults, which lock
 /// after thirty minutes. That is the same direction <c>clients.toml</c> fails in (SECURITY.md law 7): the
 /// fallback has to be the state that protects the vault, never the state the file happened to ask
 /// for.
@@ -57,7 +57,7 @@ public sealed record AppSettings
     public const string WindowSectionName = "window";
 
     /// <summary>
-    /// The three keys the section carries.
+    /// The keys the section carries.
     /// </summary>
     /// <remarks>
     /// <c>internal</c> rather than <c>private</c> for the reason <see cref="AuditText"/> gives: the
@@ -68,9 +68,6 @@ public sealed record AppSettings
 
     /// <summary>Where an earlier app kept its light or dark choice; the app is dark only now, so the next save drops it.</summary>
     internal const string RetiredThemeKey = "theme";
-
-    /// <inheritdoc cref="IdleTimeoutKey"/>
-    internal const string LockWhenMinimizedKey = "lock_when_minimized";
 
     /// <inheritdoc cref="IdleTimeoutKey"/>
     internal const string StayInTrayKey = "stay_in_tray";
@@ -104,11 +101,10 @@ public sealed record AppSettings
     internal const string RetiredSearchSectionName = Upgrades.AppSettingsUpgrade.SearchSectionName;
 
     internal const string AccountVaultPathKey = "path";
-    internal const string KindsUsedSectionName = "new_item";
     internal const string QuickUnlockOffSectionName = "quick_unlock_off";
     internal const string QuickUnlockOffVaultKey = "vault";
-    internal const string KindsUsedVaultKey = "vault";
-    internal const string KindsUsedKey = "kinds";
+    internal const string HiddenSuggestionSectionName = "hidden_suggestion";
+    internal const string HiddenSuggestionKindKey = "kind";
     internal const string UpdatesSectionName = "updates";
     internal const string CheckForUpdatesKey = "check_automatically";
     internal const string InstallUpdatesKey = "install_automatically";
@@ -116,8 +112,31 @@ public sealed record AppSettings
     internal const string UpdateFoundAtKey = "found_at";
     internal const string UpdateInstalledKey = "installed";
     internal const string TraySectionName = "tray";
-    internal const string MinimizeToTrayKey = "minimize";
     internal const string CloseAskedKey = "close_asked";
+    internal const string ScreenSectionName = "screen";
+    internal const string HideFromCaptureKey = "hide_from_capture";
+    internal const string InternetSectionName = "internet";
+    internal const string OfflineModeKey = "offline_mode";
+    internal const string ProtectionSectionName = "protection";
+    internal const string LockOnSleepKey = "lock_on_sleep";
+    internal const string LockWithScreenKey = "lock_with_screen";
+    internal const string ClearCopiedKey = "clear_copied_seconds";
+    internal const string HideRevealedKey = "hide_revealed_seconds";
+
+    /// <summary>The shortest a copied or revealed value may be set to stay, in seconds: long enough to paste or read it.</summary>
+    public const int MinimumExposureSeconds = 5;
+
+    /// <summary>How long a copied value stays on the clipboard until chosen, in seconds.</summary>
+    public const int DefaultClearCopiedSeconds = 15;
+
+    /// <summary>The longest a copied value may be set to stay on the clipboard, in seconds.</summary>
+    public const int MaximumClearCopiedSeconds = 60;
+
+    /// <summary>How long a revealed value stays shown until chosen, in seconds.</summary>
+    public const int DefaultHideRevealedSeconds = 60;
+
+    /// <summary>The longest a revealed value may be set to stay shown, in seconds.</summary>
+    public const int MaximumHideRevealedSeconds = 5 * 60;
 
     /// <summary>How many days before an item expires Recommendations lists it, until chosen.</summary>
     public const int DefaultExpiryReminderDays = 14;
@@ -130,23 +149,25 @@ public sealed record AppSettings
 
     private const string _vaultComment = "the vault agents and the CLI use without --vault";
     private const string _accountVaultComment = "a vault the local account holds";
+    private const string _hiddenSuggestionComment = "a suggestion hidden in the desktop app";
     private const string _quickUnlockOffComment = "a vault whose Windows Hello or Touch ID the person turned off; only Settings turns it on again";
-    private const string _kindsUsedComment = "a vault, and the kinds New item made last in it, most recent first";
     private const string _searchShortcutComment = "the keys that bring keypaste forward to search from any app, or off";
 
-    private static readonly string[] _knownKeys = [IdleTimeoutKey, RetiredThemeKey, LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
+    private static readonly string[] _knownKeys = [IdleTimeoutKey, RetiredThemeKey, Upgrades.AppSettingsUpgrade.LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
     private static readonly string[] _knownWindowKeys = [WindowBoundsKey, WindowStateKey, WindowListShareKey, WindowSidebarHiddenKey, WindowZoomKey, WindowTableSortsKey, RetiredTableWidthsKey];
 
     private static readonly string[] _header =
     [
         "keypaste keeps the desktop app's preferences here, and the vault agents and the CLI use.",
-        "Delete this file to go back to the defaults.",
+        "Delete this file while keypaste is closed to go back to the defaults.",
     ];
 
     private readonly int _idleTimeoutSeconds;
     private readonly int _keepLogDays = AuditRetention.DefaultDays;
     private readonly int _expiryReminderDays = DefaultExpiryReminderDays;
     private readonly int _certificateWarningDays = DefaultCertificateWarningDays;
+    private readonly int _clearCopiedSeconds = DefaultClearCopiedSeconds;
+    private readonly int _hideRevealedSeconds = DefaultHideRevealedSeconds;
 
     /// <summary>What the app runs as when there is nothing usable to read.</summary>
     /// <remarks>
@@ -155,8 +176,10 @@ public sealed record AppSettings
     public static AppSettings Default { get; } = new()
     {
         IdleTimeoutSeconds = 1800,
-        LockWhenMinimized = false,
     };
+
+    /// <summary>What the app runs as when a file is there and can't be read: the defaults, but nothing sent, since the file may say so.</summary>
+    internal static AppSettings Unread { get; } = Default with { OfflineMode = true, SendCrashReports = false };
 
     /// <summary>How long the vault stays unlocked with nobody touching it.</summary>
     /// <value>
@@ -169,29 +192,24 @@ public sealed record AppSettings
         init => _idleTimeoutSeconds = Math.Clamp(value, MinimumIdleTimeoutSeconds, MaximumIdleTimeoutSeconds);
     }
 
-    /// <summary>Whether minimising the window locks the vault.</summary>
-    /// <remarks>
-    /// Off by default. It is a stricter setting than the idle timeout, not a looser one — the
-    /// timeout still applies to a minimised window — so it is safe to leave to the person who wants
-    /// it.
-    /// </remarks>
-    public required bool LockWhenMinimized { get; init; }
-
     /// <summary>Whether closing the window leaves the app in the menu bar or tray, its open vaults unlocked; null until chosen, when the platform decides.</summary>
     public bool? StayInTray { get; init; }
     /// <summary>The vault agents and the CLI use when no <c>--vault</c> or <c>KEYPASTE_VAULT</c> names one, or null.</summary>
     /// <remarks>A full path and never anything read from the vault.</remarks>
     public string? Vault { get; init; }
 
-    /// <summary>Whether the desktop app's crash reports are sent: the person's own answer on the first-launch screen or Settings' switch, never the terms of use; null until given.</summary>
+    /// <summary>Whether the desktop app's crash reports are sent: the person's own answer in Settings; null until given, when they are.</summary>
     /// <remarks>
-    /// Only <c>1</c> in a file that reads whole turns them on, since every failure to read gives <see cref="Default"/>. An earlier
-    /// <c>crash_reports</c> key reads as an answer only when it is 0, and a save drops it.
+    /// Any value but <c>1</c> is a no, and so is a file that can't be read. An earlier <c>crash_reports</c> key reads as an answer
+    /// only when it is no, and a save drops it.
     /// </remarks>
     public bool? SendCrashReports { get; init; }
 
-    /// <summary>The version of the terms of use the person last agreed to or changed crash reports under, or null.</summary>
+    /// <summary>The version of the terms of use the person last agreed to, or null.</summary>
     public string? TermsAgreed { get; init; }
+
+    /// <summary>The desktop generator's choices, or null until changed.</summary>
+    public GeneratorOptions? Generator { get; init; }
 
     /// <summary>How the person left the desktop app's window, or null until it has been kept or when the file's bounds make no window.</summary>
     public WindowLayout? Window { get; init; }
@@ -221,6 +239,10 @@ public sealed record AppSettings
     /// <summary>The vaults whose Windows Hello or Touch ID the person turned off in Settings, each a full path, so a password unlock never offers it again.</summary>
     /// <remarks>One <c>[[quick_unlock_off]]</c> section each; only turning it on in Settings removes a vault.</remarks>
     public IReadOnlyList<string> QuickUnlockOff { get; init; } = [];
+
+    /// <summary>The kinds of suggestion the person hid from the desktop's Suggestions, each once; a kind this version doesn't know is among them.</summary>
+    /// <remarks>One <c>[[hidden_suggestion]]</c> section each. Saving adds sections and never drops or changes one, since a line is hidden for good.</remarks>
+    public IReadOnlyList<string> HiddenSuggestions { get; init; } = [];
 
     /// <summary>How many days before an item expires Recommendations lists it, 0 for never.</summary>
     /// <value>Never above <see cref="MaximumExpiryReminderDays"/>; a longer period is shortened on the way in.</value>
@@ -263,43 +285,45 @@ public sealed record AppSettings
     /// <summary>The version an update installed at the last quit, until the desktop app's first start on it says so; null otherwise.</summary>
     public string? UpdateInstalled { get; init; }
 
-    /// <summary>The kinds New item made last in each vault, most recent first; none until it makes one.</summary>
-    public IReadOnlyList<VaultKinds> KindsUsed { get; init; } = [];
-
-    /// <summary>Whether minimizing the desktop app's window on Windows or Linux puts it in the tray rather than the taskbar; off until chosen.</summary>
-    /// <remarks>In its own section, <c>[[tray]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
-    public bool MinimizeToTray { get; init; }
-
     /// <summary>Whether the desktop app has asked, at a close of its window, whether closing keeps it running in the menu bar or tray; off until asked.</summary>
-    /// <remarks>In <c>[[tray]]</c> beside <see cref="MinimizeToTray"/>; the answer itself is <see cref="StayInTray"/>.</remarks>
+    /// <remarks>In its own section, <c>[[tray]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file; the answer itself is <see cref="StayInTray"/>.</remarks>
     public bool CloseAsked { get; init; }
 
-    /// <summary>How many vaults keep their kinds in <see cref="KindsUsed"/>, each a section of the file, which holds a limited number.</summary>
-    public const int VaultsKept = 8;
+    /// <summary>Whether the desktop app asks Windows to leave its windows out of the system's screen captures; off until chosen.</summary>
+    /// <remarks>In its own section, <c>[[screen]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
+    public bool HideFromCapture { get; init; }
 
-    /// <summary>How many kinds a vault keeps in <see cref="KindsUsed"/>.</summary>
-    public const int KindsKept = 8;
+    /// <summary>Whether keypaste sends nothing over the internet, whatever its other settings say, which it leaves as they are; off until turned on.</summary>
+    /// <remarks>
+    /// In its own section, <c>[[internet]]</c>. Only a 0 in the file is off: a value this version doesn't know is on and is written back as it was, and so is a
+    /// file that can't be read.
+    /// </remarks>
+    public bool OfflineMode { get; init; }
 
-    /// <summary>The kinds New item made last in <paramref name="vault"/>, most recent first.</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
-    public IReadOnlyList<string> KindsUsedIn(string vault)
+    /// <summary>Whether every vault locks as the computer goes to sleep; on until turned off, and only a 0 in the file turns it off.</summary>
+    /// <remarks>In its own section, <c>[[protection]]</c>, with the three beside it, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
+    public bool LockOnSleep { get; init; } = true;
+
+    /// <summary>Whether every vault locks when the computer's screen locks; on until turned off, and only a 0 in the file turns it off.</summary>
+    /// <remarks>In <c>[[protection]]</c>.</remarks>
+    public bool LockWithScreen { get; init; } = true;
+
+    /// <summary>How long the desktop leaves a copied value on the clipboard, in seconds.</summary>
+    /// <value>Always between <see cref="MinimumExposureSeconds"/> and <see cref="MaximumClearCopiedSeconds"/>, so no file turns the clear off.</value>
+    /// <remarks>In <c>[[protection]]</c>.</remarks>
+    public int ClearCopiedSeconds
     {
-        ArgumentNullException.ThrowIfNull(vault);
-        return KindsUsed.FirstOrDefault(kept => ChosenVault.Same(kept.Vault, vault))?.Kinds ?? [];
+        get => _clearCopiedSeconds;
+        init => _clearCopiedSeconds = Math.Clamp(value, MinimumExposureSeconds, MaximumClearCopiedSeconds);
     }
 
-    /// <summary>
-    /// These preferences with <paramref name="kind"/> made last in <paramref name="vault"/>, keeping its <see cref="KindsKept"/> latest and the
-    /// <see cref="VaultsKept"/> vaults made in last.
-    /// </summary>
-    /// <exception cref="ArgumentNullException"><paramref name="vault"/> or <paramref name="kind"/> is null.</exception>
-    public AppSettings WithKindUsed(string vault, string kind)
+    /// <summary>How long the desktop leaves a revealed value shown, in seconds.</summary>
+    /// <value>Always between <see cref="MinimumExposureSeconds"/> and <see cref="MaximumHideRevealedSeconds"/>, so no file leaves one shown for good.</value>
+    /// <remarks>In <c>[[protection]]</c>.</remarks>
+    public int HideRevealedSeconds
     {
-        ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(kind);
-
-        var kinds = KindsUsedIn(vault).Where(kept => !string.Equals(kept, kind, StringComparison.Ordinal)).Prepend(kind).Take(KindsKept).ToList();
-        return this with { KindsUsed = [.. KindsUsed.Where(kept => !ChosenVault.Same(kept.Vault, vault)).Append(new VaultKinds(vault, kinds)).TakeLast(VaultsKept)] };
+        get => _hideRevealedSeconds;
+        init => _hideRevealedSeconds = Math.Clamp(value, MinimumExposureSeconds, MaximumHideRevealedSeconds);
     }
 
     /// <summary>Whether the person turned Windows Hello or Touch ID off for <paramref name="vault"/>.</summary>
@@ -335,36 +359,9 @@ public sealed record AppSettings
         return QuickUnlockIsOff(from) ? WithQuickUnlockOff(from, false).WithQuickUnlockOff(to, true) : this;
     }
 
-    /// <summary>These preferences without the kinds made last in <paramref name="vault"/>, as a vault forgotten leaves them.</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
-    public AppSettings WithoutKindsIn(string vault)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        return this with { KindsUsed = [.. KindsUsed.Where(kept => !ChosenVault.Same(kept.Vault, vault))] };
-    }
-
-    /// <summary>
-    /// These preferences with the kinds made last in <paramref name="from"/> named by <paramref name="to"/>, as a vault found elsewhere keeps them;
-    /// a vault <paramref name="to"/> already names keeps its own.
-    /// </summary>
-    /// <exception cref="ArgumentNullException"><paramref name="from"/> or <paramref name="to"/> is null.</exception>
-    public AppSettings WithKindsMoved(string from, string to)
-    {
-        ArgumentNullException.ThrowIfNull(from);
-        ArgumentNullException.ThrowIfNull(to);
-
-        var holdsBoth = KindsUsed.Any(kept => ChosenVault.Same(kept.Vault, to));
-        return this with
-        {
-            KindsUsed = [.. KindsUsed
-                .Where(kept => !(holdsBoth && ChosenVault.Same(kept.Vault, from)))
-                .Select(kept => ChosenVault.Same(kept.Vault, from) ? kept with { Vault = to } : kept)],
-        };
-    }
-
     /// <summary>Reads the preferences.</summary>
     /// <param name="path">The file, from <see cref="KeypasteHome.SettingsPath"/>.</param>
-    /// <returns>What the file asked for, or <see cref="Default"/> when it asked for nothing usable.</returns>
+    /// <returns>What the file asked for, <see cref="Default"/> when there is none, or the defaults with nothing sent when it can't be read.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
     /// <remarks>
     /// <para>
@@ -393,11 +390,21 @@ public sealed record AppSettings
     /// <param name="problem">Why the file could not be read or parsed, such as <c>line 3: …</c>; empty otherwise.</param>
     /// <returns><see langword="false"/> when the file exists and could not be read or parsed.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
-    public static bool TryLoad(string path, out AppSettings settings, out string problem)
+    public static bool TryLoad(string path, out AppSettings settings, out string problem) => TryLoad(path, out settings, out _, out problem);
+
+    /// <summary>Reads the preferences and which answers on what keypaste sends the file itself holds, saying why a file that exists could not be read.</summary>
+    /// <param name="path">The file, from <see cref="KeypasteHome.SettingsPath"/>.</param>
+    /// <param name="settings">What <see cref="Load"/> returns.</param>
+    /// <param name="answers">The file's own answers; none when it isn't there or can't be read.</param>
+    /// <param name="problem">Why the file could not be read or parsed, such as <c>line 3: …</c>; empty otherwise.</param>
+    /// <returns><see langword="false"/> when the file exists and could not be read or parsed.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
+    public static bool TryLoad(string path, out AppSettings settings, out SendingAnswers answers, out string problem)
     {
         ArgumentNullException.ThrowIfNull(path);
 
         settings = Default;
+        answers = default;
         problem = string.Empty;
         byte[] bytes;
 
@@ -411,6 +418,7 @@ public sealed record AppSettings
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            settings = Unread;
             problem = ex.Message;
             return false;
         }
@@ -418,16 +426,23 @@ public sealed record AppSettings
         if (!Toml.TryDecode(bytes, TomlLimits.Paths, out var text, out problem)
             || !Toml.TryParse(text, TomlLimits.Paths, out var document, out problem))
         {
+            settings = Unread;
             return false;
         }
 
         foreach (var table in document.Tables)
         {
-            if (string.Equals(table.Name, SectionName, StringComparison.Ordinal))
+            if (IsSettingsSection(table))
             {
                 settings = Read(table);
+                answers = answers with { SendCrashReports = settings.SendCrashReports };
                 break;
             }
+        }
+
+        if (document.Tables.FirstOrDefault(IsGeneratorSection) is { } generator)
+        {
+            settings = settings with { Generator = GeneratorOptions.Read(generator) };
         }
 
         if (document.Tables.FirstOrDefault(IsWindowSection) is { } window)
@@ -461,9 +476,10 @@ public sealed record AppSettings
         }
 
         if (document.Tables.FirstOrDefault(IsUpdatesSection) is { } updates
-            && updates.TryGet(CheckForUpdatesKey, out var check) && check.Value.Kind == TomlValueKind.Number)
+            && updates.TryGet(CheckForUpdatesKey, out var check))
         {
-            settings = settings with { CheckForUpdates = check.Value.Number != 0 };
+            settings = settings with { CheckForUpdates = IsYes(check.Value) };
+            answers = answers with { CheckForUpdates = settings.CheckForUpdates };
         }
 
         if (document.Tables.FirstOrDefault(IsUpdatesSection) is { } updatesRead)
@@ -471,17 +487,33 @@ public sealed record AppSettings
             settings = ReadUpdates(updatesRead, settings);
         }
 
-        if (document.Tables.FirstOrDefault(IsTraySection) is { } tray)
+        if (document.Tables.FirstOrDefault(IsTraySection) is { } tray
+            && tray.TryGet(CloseAskedKey, out var asked) && asked.Value.Kind == TomlValueKind.Number)
         {
-            if (tray.TryGet(MinimizeToTrayKey, out var minimize) && minimize.Value.Kind == TomlValueKind.Number)
-            {
-                settings = settings with { MinimizeToTray = minimize.Value.Number != 0 };
-            }
+            settings = settings with { CloseAsked = asked.Value.Number != 0 };
+        }
 
-            if (tray.TryGet(CloseAskedKey, out var asked) && asked.Value.Kind == TomlValueKind.Number)
+        if (document.Tables.FirstOrDefault(IsScreenSection) is { } screen
+            && screen.TryGet(HideFromCaptureKey, out var hide) && hide.Value.Kind == TomlValueKind.Number)
+        {
+            settings = settings with { HideFromCapture = hide.Value.Number != 0 };
+        }
+
+        if (document.Tables.FirstOrDefault(IsInternetSection) is { } internet && internet.TryGet(OfflineModeKey, out var offline))
+        {
+            settings = settings with { OfflineMode = IsOffline(offline.Value) };
+            answers = answers with { OfflineMode = settings.OfflineMode };
+        }
+
+        if (document.Tables.FirstOrDefault(IsProtectionSection) is { } protection)
+        {
+            settings = settings with
             {
-                settings = settings with { CloseAsked = asked.Value.Number != 0 };
-            }
+                LockOnSleep = NumberOf(protection, LockOnSleepKey) != 0,
+                LockWithScreen = NumberOf(protection, LockWithScreenKey) != 0,
+                ClearCopiedSeconds = NumberOf(protection, ClearCopiedKey) ?? DefaultClearCopiedSeconds,
+                HideRevealedSeconds = NumberOf(protection, HideRevealedKey) ?? DefaultHideRevealedSeconds,
+            };
         }
 
         if (document.Tables.FirstOrDefault(IsShortcutSection) is { } shortcut)
@@ -523,21 +555,9 @@ public sealed record AppSettings
             settings = settings with { QuickUnlockOff = off };
         }
 
-        List<VaultKinds> kindsUsed = [];
-
-        foreach (var table in document.Tables.Where(IsKindsUsedSection))
+        if (HiddenSuggestionsIn(document) is { Count: > 0 } hidden)
         {
-            if (TextOf(table, KindsUsedVaultKey) is { } written && ChosenVault.FullPath(written) is { } vault
-                && table.TryGet(KindsUsedKey, out var kinds) && kinds.Value.Kind == TomlValueKind.Array
-                && !kindsUsed.Exists(known => ChosenVault.Same(known.Vault, vault)))
-            {
-                kindsUsed.Add(new VaultKinds(vault, [.. kinds.Value.Items.Take(KindsKept)]));
-            }
-        }
-
-        if (kindsUsed.Count > 0)
-        {
-            settings = settings with { KindsUsed = kindsUsed };
+            settings = settings with { HiddenSuggestions = hidden };
         }
 
         return true;
@@ -552,7 +572,7 @@ public sealed record AppSettings
     /// <para>
     /// A key of <c>[[settings]]</c> or a section this version does not read is written back as it was read,
     /// after the preferences, so a version older than the one that wrote it does not drop it. A
-    /// file that does not parse is replaced, as before. When what is kept cannot be written back as itself, or
+    /// file that is there and can't be read is never replaced, since it holds choices nobody has seen. When it is, when what is kept cannot be written back as itself, or
     /// the file would no longer read whole, nothing is written and this returns <see langword="false"/>.
     /// </para>
     /// <para>
@@ -569,6 +589,11 @@ public sealed record AppSettings
 
         var writer = new TomlWriter(TomlLimits.Paths);
 
+        if (Existing(path) is not { } existing)
+        {
+            return false;
+        }
+
         foreach (var line in _header)
         {
             writer.Comment(line);
@@ -577,8 +602,7 @@ public sealed record AppSettings
         writer
             .BlankLine()
             .Table(SectionName)
-            .Number(IdleTimeoutKey, settings.IdleTimeoutSeconds)
-            .Number(LockWhenMinimizedKey, settings.LockWhenMinimized ? 1 : 0, "1 or 0; this file has no booleans");
+            .Number(IdleTimeoutKey, settings.IdleTimeoutSeconds);
 
         if (settings.StayInTray is { } tray)
         {
@@ -592,7 +616,12 @@ public sealed record AppSettings
 
         if (settings.SendCrashReports is { } crashReports)
         {
-            writer.Number(CrashReportsKey, crashReports ? 1 : 0, "1 sends the app's crash reports to api.keypaste.com");
+            var kept = existing.Tables.FirstOrDefault(IsSettingsSection);
+
+            if (!TryKeepAnswer(writer, kept, CrashReportsKey, value => IsYes(value) == crashReports))
+            {
+                writer.Number(CrashReportsKey, crashReports ? 1 : 0, "0 stops the app's crash reports to api.keypaste.com");
+            }
         }
 
         if (settings.TermsAgreed is { } terms && writer.CanWrite(TermsKey, terms))
@@ -600,7 +629,7 @@ public sealed record AppSettings
             writer.Text(TermsKey, terms, "the terms of use agreed to");
         }
 
-        if (!TryKeep(writer, Existing(path), settings))
+        if (!TryKeep(writer, existing, settings))
         {
             return false;
         }
@@ -623,19 +652,23 @@ public sealed record AppSettings
         }
     }
 
-    /// <summary>The sections the file at <paramref name="path"/> holds, or none when it is absent or does not read whole.</summary>
-    private static TomlDocument Existing(string path)
+    /// <summary>The sections the file at <paramref name="path"/> holds, or null when it is there and does not read whole.</summary>
+    private static TomlDocument? Existing(string path)
     {
         try
         {
             return Toml.TryDecode(File.ReadAllBytes(path), TomlLimits.Paths, out var text, out _)
                 && Toml.TryParse(text, TomlLimits.Paths, out var document, out _)
                     ? document
-                    : TomlDocument.Empty;
+                    : null;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return TomlDocument.Empty;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return TomlDocument.Empty;
+            return null;
         }
     }
 
@@ -644,9 +677,10 @@ public sealed record AppSettings
     private static bool TryKeep(TomlWriter writer, TomlDocument existing, AppSettings settings)
     {
         var layout = settings.Window;
-        var section = existing.Tables.FirstOrDefault(table => string.Equals(table.Name, SectionName, StringComparison.Ordinal));
+        var section = existing.Tables.FirstOrDefault(IsSettingsSection);
 
         // With no layout to write, a [[window]] whose bounds did not read stays as a hand edit left it, among the other sections.
+        var generator = settings.Generator is null ? null : existing.Tables.FirstOrDefault(IsGeneratorSection);
         var window = layout is null ? null : existing.Tables.FirstOrDefault(IsWindowSection);
         var log = existing.Tables.FirstOrDefault(IsLogSection);
         var recommendations = existing.Tables.FirstOrDefault(IsRecommendationsSection);
@@ -654,6 +688,9 @@ public sealed record AppSettings
         var shortcut = existing.Tables.FirstOrDefault(IsShortcutSection);
         var updates = existing.Tables.FirstOrDefault(IsUpdatesSection);
         var tray = existing.Tables.FirstOrDefault(IsTraySection);
+        var screen = existing.Tables.FirstOrDefault(IsScreenSection);
+        var internet = existing.Tables.FirstOrDefault(IsInternetSection);
+        var protection = existing.Tables.FirstOrDefault(IsProtectionSection);
         var searches = existing.Tables.FirstOrDefault(IsRetiredSearchSection);
 
         try
@@ -661,6 +698,15 @@ public sealed record AppSettings
             if (section is not null && !TryWrite(writer, section.Pairs.Where(pair => !_knownKeys.Contains(pair.Key, StringComparer.Ordinal))))
             {
                 return false;
+            }
+
+            if (settings.Generator is { } options)
+            {
+                options.Write(writer);
+                if (generator is not null && !TryWrite(writer, generator.Pairs.Where(pair => !GeneratorOptions.Known(pair.Key))))
+                {
+                    return false;
+                }
             }
 
             if (layout is not null)
@@ -697,7 +743,7 @@ public sealed record AppSettings
 
             if (appearance is not null || settings.ReduceTransparency)
             {
-                writer.BlankLine().Table(AppearanceSectionName).Number(ReduceTransparencyKey, settings.ReduceTransparency ? 1 : 0, "1 draws the desktop's sidebar solid on macOS");
+                writer.BlankLine().Table(AppearanceSectionName).Number(ReduceTransparencyKey, settings.ReduceTransparency ? 1 : 0, "1 draws the app's window on a plain ground, nothing showing through");
 
                 if (appearance is not null && !TryWrite(writer, appearance.Pairs.Where(pair => !string.Equals(pair.Key, ReduceTransparencyKey, StringComparison.Ordinal))))
                 {
@@ -742,16 +788,58 @@ public sealed record AppSettings
                 }
             }
 
-            if (tray is not null || settings.MinimizeToTray || settings.CloseAsked)
+            var trayKept = tray?.Pairs.Where(pair => pair.Key is not (Upgrades.AppSettingsUpgrade.MinimizeKey or CloseAskedKey)).ToList() ?? [];
+
+            if (trayKept.Count > 0 || settings.CloseAsked)
             {
-                writer.BlankLine().Table(TraySectionName).Number(MinimizeToTrayKey, settings.MinimizeToTray ? 1 : 0, "1 minimizes the desktop app's window into the tray on Windows and Linux");
+                writer.BlankLine().Table(TraySectionName);
 
                 if (settings.CloseAsked)
                 {
                     writer.Number(CloseAskedKey, 1, "1 once the desktop app asked what closing its window does");
                 }
 
-                if (tray is not null && !TryWrite(writer, tray.Pairs.Where(pair => !string.Equals(pair.Key, MinimizeToTrayKey, StringComparison.Ordinal) && !string.Equals(pair.Key, CloseAskedKey, StringComparison.Ordinal))))
+                if (!TryWrite(writer, trayKept))
+                {
+                    return false;
+                }
+            }
+
+            if (screen is not null || settings.HideFromCapture)
+            {
+                writer.BlankLine().Table(ScreenSectionName).Number(HideFromCaptureKey, settings.HideFromCapture ? 1 : 0, "1 asks Windows to hide the desktop app from supported capture tools");
+
+                if (screen is not null && !TryWrite(writer, screen.Pairs.Where(pair => !string.Equals(pair.Key, HideFromCaptureKey, StringComparison.Ordinal))))
+                {
+                    return false;
+                }
+            }
+
+            if (internet is not null || settings.OfflineMode)
+            {
+                writer.BlankLine().Table(InternetSectionName);
+
+                if (!TryKeepAnswer(writer, internet, OfflineModeKey, value => IsOffline(value) == settings.OfflineMode))
+                {
+                    writer.Number(OfflineModeKey, settings.OfflineMode ? 1 : 0, "1 is Offline mode: keypaste sends nothing over the internet");
+                }
+
+                if (internet is not null && !TryWrite(writer, internet.Pairs.Where(pair => !string.Equals(pair.Key, OfflineModeKey, StringComparison.Ordinal))))
+                {
+                    return false;
+                }
+            }
+
+            if (protection is not null || !settings.LockOnSleep || !settings.LockWithScreen
+                || settings.ClearCopiedSeconds != DefaultClearCopiedSeconds || settings.HideRevealedSeconds != DefaultHideRevealedSeconds)
+            {
+                writer.BlankLine().Table(ProtectionSectionName)
+                    .Number(LockOnSleepKey, settings.LockOnSleep ? 1 : 0, "0 leaves the vaults unlocked when the computer sleeps")
+                    .Number(LockWithScreenKey, settings.LockWithScreen ? 1 : 0, "0 leaves the vaults unlocked when the screen locks")
+                    .Number(ClearCopiedKey, settings.ClearCopiedSeconds, "how long the desktop app leaves a copied value on the clipboard, 5 to 60")
+                    .Number(HideRevealedKey, settings.HideRevealedSeconds, "how long the desktop app leaves a revealed value shown, 5 to 300");
+
+                if (protection is not null && !TryWrite(writer, protection.Pairs.Where(pair => pair.Key is not (LockOnSleepKey or LockWithScreenKey or ClearCopiedKey or HideRevealedKey))))
                 {
                     return false;
                 }
@@ -767,16 +855,23 @@ public sealed record AppSettings
                 writer.BlankLine().Table(QuickUnlockOffSectionName).Text(QuickUnlockOffVaultKey, RecentVaults.Portable(vault), _quickUnlockOffComment);
             }
 
-            foreach (var used in settings.KindsUsed.Where(used => writer.CanWrite(KindsUsedVaultKey, RecentVaults.Portable(used.Vault), _kindsUsedComment) && writer.CanWriteStrings(KindsUsedKey, used.Kinds)))
+            foreach (var kind in settings.HiddenSuggestions.Except(HiddenSuggestionsIn(existing), StringComparer.Ordinal).Where(kind => writer.CanWrite(HiddenSuggestionKindKey, kind, _hiddenSuggestionComment)))
             {
-                writer.BlankLine().Table(KindsUsedSectionName).Text(KindsUsedVaultKey, RecentVaults.Portable(used.Vault), _kindsUsedComment).Strings(KindsUsedKey, used.Kinds);
+                writer.BlankLine().Table(HiddenSuggestionSectionName).Text(HiddenSuggestionKindKey, kind, _hiddenSuggestionComment);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, internet) && !ReferenceEquals(other, protection) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
             {
+                var kept = table.Pairs.Where(pair => !IsRetiredNotice(table, pair)).ToList();
+
+                if (kept.Count == 0 && table.Pairs.Count > 0)
+                {
+                    continue;
+                }
+
                 writer.BlankLine().Table(table.Name);
 
-                if (!TryWrite(writer, table.Pairs))
+                if (!TryWrite(writer, kept))
                 {
                     return false;
                 }
@@ -811,6 +906,18 @@ public sealed record AppSettings
         }
     }
 
+    /// <summary>Writes a value this version doesn't know back as it was, while the setting still means what that value reads as here.</summary>
+    /// <returns><see langword="false"/> when there is none to keep, or the person has chosen otherwise since.</returns>
+    private static bool TryKeepAnswer(TomlWriter writer, TomlTable? table, string key, Func<TomlValue, bool> meansTheSame) =>
+        table is not null && table.TryGet(key, out var pair)
+        && !(pair.Value.Kind == TomlValueKind.Number && pair.Value.Number is 0 or 1)
+        && meansTheSame(pair.Value) && TryWrite(writer, [pair]);
+
+    private static bool IsYes(TomlValue value) => value.Kind == TomlValueKind.Number && value.Number == 1;
+
+    // A value a later version wrote is not known to allow sending, so only a 0 is off.
+    private static bool IsOffline(TomlValue value) => value.Kind != TomlValueKind.Number || value.Number != 0;
+
     private static bool TryWrite(TomlWriter writer, IEnumerable<TomlPair> pairs)
     {
         foreach (var pair in pairs)
@@ -838,6 +945,10 @@ public sealed record AppSettings
     /// <remarks>A path holding a quote, a control character or, on Unix, a backslash cannot; nor can one longer than the file's strings.</remarks>
     internal static bool CanRecord(string vaultPath) =>
         new TomlWriter(TomlLimits.Paths).CanWrite(VaultKey, RecentVaults.Portable(vaultPath), _vaultComment);
+
+    private static bool IsSettingsSection(TomlTable table) => string.Equals(table.Name, SectionName, StringComparison.Ordinal);
+
+    private static bool IsGeneratorSection(TomlTable table) => string.Equals(table.Name, GeneratorOptions.Section, StringComparison.Ordinal);
 
     private static bool IsWindowSection(TomlTable table) => string.Equals(table.Name, WindowSectionName, StringComparison.Ordinal);
 
@@ -876,7 +987,19 @@ public sealed record AppSettings
 
     private static bool IsTraySection(TomlTable table) => string.Equals(table.Name, TraySectionName, StringComparison.Ordinal);
 
+    private static bool IsInternetSection(TomlTable table) => string.Equals(table.Name, InternetSectionName, StringComparison.Ordinal);
+
+    private static bool IsProtectionSection(TomlTable table) => string.Equals(table.Name, ProtectionSectionName, StringComparison.Ordinal);
+
+    private static int? NumberOf(TomlTable table, string key) =>
+        table.TryGet(key, out var pair) && pair.Value.Kind == TomlValueKind.Number ? pair.Value.Number : null;
+
+    private static bool IsScreenSection(TomlTable table) => string.Equals(table.Name, ScreenSectionName, StringComparison.Ordinal);
+
     private static bool IsRetiredSearchSection(TomlTable table) => string.Equals(table.Name, RetiredSearchSectionName, StringComparison.Ordinal);
+
+    private static bool IsRetiredNotice(TomlTable table, TomlPair pair) =>
+        string.Equals(table.Name, Upgrades.AppSettingsUpgrade.AgentsSectionName, StringComparison.Ordinal) && string.Equals(pair.Key, Upgrades.AppSettingsUpgrade.LastsNoticeKey, StringComparison.Ordinal);
 
     private static bool IsShortcutSection(TomlTable table) => string.Equals(table.Name, ShortcutSectionName, StringComparison.Ordinal);
 
@@ -884,7 +1007,15 @@ public sealed record AppSettings
 
     private static bool IsQuickUnlockOffSection(TomlTable table) => string.Equals(table.Name, QuickUnlockOffSectionName, StringComparison.Ordinal);
 
-    private static bool IsKindsUsedSection(TomlTable table) => string.Equals(table.Name, KindsUsedSectionName, StringComparison.Ordinal);
+    private static List<string> HiddenSuggestionsIn(TomlDocument document) =>
+    [
+        .. document.Tables.Where(table => string.Equals(table.Name, HiddenSuggestionSectionName, StringComparison.Ordinal))
+            .Select(table => TextOf(table, HiddenSuggestionKindKey))
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal),
+    ];
+
+    private static bool IsRetiredKindsUsedSection(TomlTable table) => string.Equals(table.Name, Upgrades.AppSettingsUpgrade.KindsUsedSectionName, StringComparison.Ordinal);
 
     private static string? TextOf(TomlTable table, string key) =>
         table.TryGet(key, out var pair) && pair.Value.Kind == TomlValueKind.Text ? pair.Value.Text : null;
@@ -896,7 +1027,7 @@ public sealed record AppSettings
                 table.TryGet(WindowStateKey, out var state) && state.Value.Kind == TomlValueKind.Text ? state.Value.Text : null,
                 table.TryGet(WindowSidebarHiddenKey, out var hidden) && hidden.Value.Kind == TomlValueKind.Number && hidden.Value.Number != 0,
                 ZoomText(table),
-                TextOf(table, WindowTableSortsKey))
+                Upgrades.AppSettingsUpgrade.TableSorts(TextOf(table, WindowTableSortsKey)))
             : null;
 
     // Written as a string, as the bounds are, so a hand edit such as "-50" stays this key's own problem: the file's reader refuses a bare negative number, and with it the whole file.
@@ -921,11 +1052,6 @@ public sealed record AppSettings
             table.TryGet(IdleTimeoutKey, out var idle) && idle.Value.Kind == TomlValueKind.Number
                 ? idle.Value.Number
                 : Default.IdleTimeoutSeconds,
-        LockWhenMinimized =
-            table.TryGet(LockWhenMinimizedKey, out var minimized)
-            && minimized.Value.Kind == TomlValueKind.Number
-                ? minimized.Value.Number != 0
-                : Default.LockWhenMinimized,
         StayInTray =
             table.TryGet(StayInTrayKey, out var tray) && tray.Value.Kind == TomlValueKind.Number
                 ? tray.Value.Number != 0
@@ -933,19 +1059,20 @@ public sealed record AppSettings
         Vault = table.TryGet(VaultKey, out var vault) && vault.Value.Kind == TomlValueKind.Text
             ? ChosenVault.FullPath(vault.Value.Text)
             : null,
-        SendCrashReports = table.TryGet(CrashReportsKey, out var crashReports) && crashReports.Value.Kind == TomlValueKind.Number
-            ? crashReports.Value.Number == 1
-            : table.TryGet(EarlierCrashReportsKey, out var earlier) && earlier.Value.Kind == TomlValueKind.Number && earlier.Value.Number != 1
+        SendCrashReports = table.TryGet(CrashReportsKey, out var crashReports)
+            ? IsYes(crashReports.Value)
+            : table.TryGet(EarlierCrashReportsKey, out var earlier) && !IsYes(earlier.Value)
                 ? false
                 : null,
         TermsAgreed = table.TryGet(TermsKey, out var terms) && terms.Value.Kind == TomlValueKind.Text ? terms.Value.Text : null,
     };
 }
 
-/// <summary>The kinds New item made last in one vault, most recent first, as the app names them.</summary>
-/// <param name="Vault">The vault's full path.</param>
-/// <param name="Kinds">The kinds, most recent first.</param>
-public sealed record VaultKinds(string Vault, IReadOnlyList<string> Kinds);
+/// <summary>The answers <c>app.toml</c> itself holds on what keypaste sends over the internet by itself, each null where it says nothing and the default stands.</summary>
+/// <param name="SendCrashReports">Whether crash reports are sent.</param>
+/// <param name="CheckForUpdates">Whether updates are looked for by themselves.</param>
+/// <param name="OfflineMode">Whether Offline mode is on.</param>
+public readonly record struct SendingAnswers(bool? SendCrashReports, bool? CheckForUpdates, bool? OfflineMode);
 
 /// <summary>A release a check found offered, and when this computer first found it.</summary>
 /// <param name="Version">The release's version, as the feed named it.</param>

@@ -15,10 +15,18 @@ using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.Tests.Views;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Tests.Views.Agents;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Sheets;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -119,10 +127,10 @@ public sealed partial class PlainWordsTests
         }
 
         // A field edited in place shows its words too.
-        detail.EditPartCommand.Press(ItemParts.Username);
+        detail.EditCommand.Press();
         RenderedShell.Drain();
         said.AddRange(Shown(shell.Window, "an item's field edited in place"));
-        detail.RestoreCommand.Press();
+        detail.CancelCommand.Press();
         RenderedShell.Drain();
 
         detail.History.ToggleCommand.Press();
@@ -220,7 +228,7 @@ public sealed partial class PlainWordsTests
         said.AddRange(Shown(notice, "the terms of use asked for"));
         notice.Close();
 
-        var terms = new TermsWindow { DataContext = TermsOfUse.Carried };
+        var terms = new LegalTextWindow { DataContext = LegalText.Terms };
         terms.Show();
         RenderedShell.Drain();
         said.AddRange(Shown(terms, "the terms of use"));
@@ -274,7 +282,7 @@ public sealed partial class PlainWordsTests
             Assert.Equal(UnlockOutcome.Opened, vaultSession.TryUnlock(fixture.Path_, master.Value));
         }
 
-        Assert.Equal(QuickUnlockOutcome.Done, vaultSession.KeepForQuickUnlock());
+        Assert.True(vaultSession.KeepsQuickUnlock);
         vaultSession.Lock(VaultLockReason.Manual);
 
         using (var resumable = new UnlockViewModel(vaultSession, fixture.Home, picker, () => { }, lockedBy: VaultLockReason.Manual))
@@ -290,7 +298,7 @@ public sealed partial class PlainWordsTests
                 Assert.Equal(UnlockOutcome.Opened, touchIdSession.TryUnlock(fixture.Path_, master.Value));
             }
 
-            Assert.Equal(QuickUnlockOutcome.Done, touchIdSession.KeepForQuickUnlock());
+            Assert.True(touchIdSession.KeepsQuickUnlock);
             touchIdSession.Lock(VaultLockReason.Manual);
 
             using var resumable = new UnlockViewModel(touchIdSession, fixture.Home, picker, () => { }, lockedBy: VaultLockReason.Manual);
@@ -354,31 +362,34 @@ public sealed partial class PlainWordsTests
               ]
             }
             """);
-        vaultSession.Unlocked!.AddEntry(new VaultEntry { GroupPath = "imported/Work", Title = "GitHub", Password = "plain-pw-held" });
+        vaultSession.Unlocked!.AddEntry(new VaultEntry { GroupPath = "imports/Work", Title = "GitHub", Password = "plain-pw-held" });
 
         using (var exported = new ExportImportViewModel(vaultSession, export, _ => { }))
         {
             var exportDialog = Show(new ExportImportView { DataContext = exported });
             await exported.ReadAsync();
-            exported.Into = "imported";
             RenderedShell.Drain();
-            said.AddRange(Shown(exportDialog, "the export dialog, its preview"));
+            said.AddRange(Shown(exportDialog, "the export dialog, its review"));
 
             exported.SkipHeld = true;
             RenderedShell.Drain();
             said.AddRange(Shown(exportDialog, "the export dialog, skipping the names the vault has"));
 
-            exported.Into = string.Empty;
-            RenderedShell.Drain();
-            said.AddRange(Shown(exportDialog, "the export dialog, a group it refuses"));
-
-            exported.Into = "imported";
-            exported.KeepHeld = true;
+            exported.SkipHeld = false;
             exported.ConfirmCommand.Press();
             RenderedShell.Drain();
             Assert.True(exported.IsImported, exported.Message);
             said.AddRange(Shown(exportDialog, "the export dialog, its report"));
             exportDialog.Close();
+        }
+
+        vaultSession.Unlocked!.AddGroupUnchecked(string.Empty, ExportImportViewModel.Folder);
+
+        using (var refused = new ExportImportViewModel(vaultSession, export, _ => { }))
+        {
+            await refused.ReadAsync();
+            Assert.False(refused.CanConfirm);
+            said.AddRange(Seen(new ExportImportView { DataContext = refused }, "the export dialog, a folder it can't import into"));
         }
 
         File.WriteAllText(export, """{ "encrypted": true, "passwordProtected": true }""");
@@ -410,7 +421,7 @@ public sealed partial class PlainWordsTests
         return said;
     }
 
-    private static IEnumerable<(string Name, Window Window)> Prompts()
+    internal static IEnumerable<(string Name, Window Window)> Prompts()
     {
         var preview = new EnvPreview("billing", ["STRIPE_KEY"]);
         var env = EnvReleasePrompt.For(preview, ["npm", "test"], "/home/maya/billing");
@@ -499,7 +510,14 @@ public sealed partial class PlainWordsTests
         var carried = new[] { item, new EntryName(ReservedGroups.Agents, "claude-code") };
         var said = new List<(string Where, string Text)>
         {
-            ("a saved merge", MergeNotice.Saved("billing.kdbx", new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, carried, true, DateTimeOffset.UnixEpoch))),
+            ("a saved merge", MergeNotice.Saved(new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, carried, true, DateTimeOffset.UnixEpoch), "billing.kdbx")),
+            ("a merged conflicted copy", MergeNotice.DifferencesOfConflictedCopy(report with
+            {
+                Removed = [new MergeRemovedItem(item, true), new MergeRemovedItem(item, false)],
+                Places = [.. Enum.GetValues<MergePlaceOutcome>().Select(outcome => new MergePlace(item, outcome))],
+                SmartGroups = [.. Enum.GetValues<MergeSmartGroupOutcome>().Select(outcome => new MergeSmartGroup("Work logins", outcome))],
+                ReplacedSmartGroups = ["Work logins"],
+            })),
         };
 
         foreach (var outcome in Enum.GetValues<VaultMergeSaveOutcome>())

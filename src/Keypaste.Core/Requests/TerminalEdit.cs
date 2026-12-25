@@ -293,13 +293,8 @@ public sealed record SetFields(EntryName Name, IReadOnlyList<FieldWrite> Fields)
     /// <inheritdoc/>
     public override bool IsComplete => Fields.All(write => write.Value is not null);
 
-    /// <summary>Whether a field set from text may take this type: any but a File, which is an attachment, and a Passkey, which has no value to type.</summary>
-    /// <param name="type">The type.</param>
-    /// <returns>Whether <c>--type</c> may name it.</returns>
-    /// <remarks>A Reference's text must be a whole reference (<see cref="FieldReferences.IsReference"/>), which <see cref="TryValidate"/> checks.</remarks>
-    public static bool Takes(FieldType type) => type is not (FieldType.File or FieldType.Passkey);
-
     /// <inheritdoc/>
+    /// <remarks>A Reference's text must be a whole reference (<see cref="FieldReferences.IsReference"/>).</remarks>
     public override bool TryValidate(out string reason)
     {
         if (!TryName(Name, out reason))
@@ -334,7 +329,7 @@ public sealed record SetFields(EntryName Name, IReadOnlyList<FieldWrite> Fields)
                 return false;
             }
 
-            if (field.Type is { } type && !Takes(type))
+            if (field.Type is { } type && !FieldTypes.IsForText(type))
             {
                 reason = $"a {FieldTypes.Word(type)} is not set as a field's text";
                 return false;

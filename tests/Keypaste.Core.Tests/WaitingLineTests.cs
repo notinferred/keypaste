@@ -31,6 +31,21 @@ public sealed class WaitingLineTests
         Assert.False(agent.HasHadTurn);
     }
 
+    /// <summary>The line counts its requests, the one shown and those behind it, and not a card held after its request ended.</summary>
+    [Fact]
+    public void The_line_counts_its_requests_and_not_a_held_card()
+    {
+        var turns = new PromptTurns();
+        var shown = turns.Join("agent\0claude-code")!;
+        turns.Join("agent\0cursor");
+        turns.Join("agent\0codex");
+        Assert.Equal(3, turns.Requests);
+
+        turns.Hold(shown);
+        turns.Finish(shown);
+        Assert.Equal(2, turns.Requests);
+    }
+
     [Fact]
     public void A_request_that_never_waits_takes_an_empty_line_and_is_busy_while_any_card_is_up()
     {

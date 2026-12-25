@@ -40,7 +40,7 @@ internal static class AutomationSurface
 
     /// <summary>
     /// The field is announced by what it is for: a non-empty name its view sets as a literal, which
-    /// <see cref="Views.InteractionRulesTests"/> holds every view to, so the name cannot move with what is typed.
+    /// <see cref="Views.Shell.InteractionRulesTests"/> holds every view to, so the name cannot move with what is typed.
     /// </summary>
     internal static void AssertNamedByPurpose(MaskedInput field)
     {

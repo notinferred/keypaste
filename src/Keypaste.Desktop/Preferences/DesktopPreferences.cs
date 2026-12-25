@@ -1,4 +1,5 @@
 using Keypaste.Core.Home;
+using Keypaste.Core.Online;
 using Keypaste.Core.Settings;
 
 namespace Keypaste.Desktop.Preferences;
@@ -10,13 +11,12 @@ namespace Keypaste.Desktop.Preferences;
 /// <para>
 /// <b>Read once, at composition, and shared from there.</b> The Settings screen and the session
 /// hold the same object, so the idle timeout shown is the one in force
-/// rather than a second read that happens to agree with the first. Only the chosen vault, and what
-/// this version does not read, are read again when saving; any other edit made by hand while the
-/// app is running takes effect at the next launch.
+/// rather than a second read that happens to agree with the first. A save writes the change alone into the
+/// file as it reads then, so an edit made by hand while the app is running stays, and takes effect at the next launch.
 /// </para>
 /// <para>
 /// <b>Loading never writes.</b> <see cref="AppSettings.Load"/> answers a file it cannot parse with
-/// <see cref="AppSettings.Default"/> and leaves the bytes exactly as they are; saving the
+/// the defaults, sending nothing, and leaves the bytes exactly as they are; saving the
 /// defaults back would destroy a hand edit at the moment its author was most likely to be part-way
 /// through making it.
 /// </para>
@@ -25,16 +25,40 @@ internal sealed class DesktopPreferences
 {
     private readonly string _path;
 
+    // Whether this run has seen the file, so one that is gone was deleted while the app runs.
+    private bool _wasThere;
+
+    // The file's answers on what is sent when it last said what the app runs as, so another one in it since was put there by someone else.
+    private SendingAnswers _known;
+
     /// <summary>Reads the preferences for a <c>KEYPASTE_HOME</c>.</summary>
     /// <param name="home">The value of <c>KEYPASTE_HOME</c>, or null for the default location.</param>
     internal DesktopPreferences(string? home)
     {
         _path = KeypasteHome.SettingsPath(home);
-        Current = AppSettings.Load(_path);
+        IsUnread = !AppSettings.TryLoad(_path, out var onDisk, out _known, out _);
+        Current = onDisk;
+        _wasThere = File.Exists(_path);
+        Internet = new InternetAccess(() => Current.OfflineMode);
     }
+
+    /// <summary>What a change that was refused says: the file is there and can't be read, so nothing was changed.</summary>
+    internal const string NotRead = "keypaste can't read app.toml, its settings file, so nothing was changed. Correct or delete the file, then try again.";
+
+    /// <summary>What a change that holds for this run alone says.</summary>
+    internal const string NotKept = "That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.";
+
+    /// <summary>What a change that stops something being sent says when the file can't be read: it holds for this run alone.</summary>
+    internal const string NotKeptUnread = "keypaste can't read app.toml, its settings file, so that change will not survive a restart. Correct or delete the file, then open Settings again to save it.";
+
+    /// <summary>Whether the file is there and has not been read, so the app runs on the defaults and sends nothing.</summary>
+    internal bool IsUnread { get; private set; }
 
     /// <summary>What the app is running as.</summary>
     internal AppSettings Current { get; private set; }
+
+    /// <summary>The app's one way to the internet, which Offline mode closes; everything the app sends goes over a transport from here.</summary>
+    internal InternetAccess Internet { get; }
 
     /// <summary>The idle timeout in the shape the session takes it.</summary>
     /// <remarks>
@@ -43,61 +67,193 @@ internal sealed class DesktopPreferences
     /// </remarks>
     internal TimeSpan IdleTimeout => TimeSpan.FromSeconds(Current.IdleTimeoutSeconds);
 
-    /// <summary>Whether minimizing the window counts as leaving.</summary>
-    /// <remarks>
-    /// Read at each minimize rather than handed out once, so ticking the box in Settings arms
-    /// <c>MinimizeLock</c> on the spot instead of at the next launch.
-    /// </remarks>
-    internal bool LockWhenMinimized => Current.LockWhenMinimized;
+    /// <summary>Whether every vault locks as the computer goes to sleep; read at each sleep, so Settings' switch is in force at once.</summary>
+    internal bool LocksOnSleep => Current.LockOnSleep;
+
+    /// <summary>Whether every vault locks when the screen locks; read at each lock, as <see cref="LocksOnSleep"/> is.</summary>
+    internal bool LocksWithScreen => Current.LockWithScreen;
+
+    /// <summary>How long a copied value stays on the clipboard; read at each copy, which keeps the time it started with.</summary>
+    internal TimeSpan ClearsCopiedAfter() => TimeSpan.FromSeconds(Current.ClearCopiedSeconds);
+
+    /// <summary>How long a revealed value stays shown.</summary>
+    internal TimeSpan HidesRevealedAfter => TimeSpan.FromSeconds(Current.HideRevealedSeconds);
 
     /// <summary>Whether closing the window leaves the app in the menu bar or tray, its open vaults unlocked until they lock.</summary>
     /// <remarks>A Linux desktop may show no tray at all, so there it is off until chosen.</remarks>
     internal bool StaysInTray => Current.StayInTray ?? !OperatingSystem.IsLinux();
 
-    /// <summary>Whether this system offers minimizing into the tray: Windows and Linux, since a Mac's apps minimize into the Dock.</summary>
-    internal static bool OffersMinimizeToTray => OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
-
-    /// <summary>Whether minimizing the window hides it into the tray; only while the app stays in the tray, whose icon brings it back.</summary>
-    /// <remarks>Read at each minimize, so a change in Settings holds at the next one.</remarks>
-    internal bool MinimizesToTray => OffersMinimizeToTray && StaysInTray && Current.MinimizeToTray;
-
     /// <summary>Whether the rail and the sidebar are drawn solid on macOS rather than over the system's vibrancy.</summary>
     internal bool ReduceTransparency => Current.ReduceTransparency;
 
-    /// <summary>Raised after <see cref="Update"/>, so what a setting drives follows it at once.</summary>
+    /// <summary>Whether Hide keypaste from screen capture is on; it acts only where <c>CaptureExclusion</c> is offered.</summary>
+    internal bool HidesFromCapture => Current.HideFromCapture;
+
+    /// <summary>Raised after <see cref="Update"/> and <see cref="ReadAgain"/>, so what a setting drives follows it at once.</summary>
     internal event EventHandler? Changed;
 
-    /// <summary>Takes a change and writes it.</summary>
-    /// <param name="settings">The new preferences.</param>
-    /// <returns><see langword="false"/> when the file could not be written.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
+    /// <summary>Takes a change the person made and writes it.</summary>
+    /// <param name="change">The change alone, applied to this copy and to the file's.</param>
+    /// <returns>Why it was not saved, or null once it is.</returns>
     /// <remarks>
-    /// The in-memory copy moves whether or not the write landed: a preference that cannot reach the
-    /// disk still holds for this run, and the caller says so rather than pretending it did not
-    /// happen. The chosen vault and the local account's vaults are kept as the file has them, because the first unlock,
-    /// each vault's unlock and <c>keypaste use</c> write them behind this copy, and the window's layout, the kinds New item made last, whether Terminal's offer was answered and the updater's own records as this copy has them, since a
-    /// screen may hold a copy older than it. The agreement to the terms of use is kept as the file has it too, since the CLI
-    /// records it behind this copy. A file that does not read whole is replaced.
+    /// The file is read again and gets the change, so nothing this copy only assumed becomes a choice, with what <see cref="Kept"/> adds. While the file can't be read, a change that only stops
+    /// something being sent holds for this run (<see cref="NotKeptUnread"/>), and any other changes nothing (<see cref="NotRead"/>); a file
+    /// that reads but can't be written leaves the change for this run. The chosen vault, the local account's vaults and the agreement to the
+    /// terms of use are taken from the file, since an unlock, <c>keypaste use</c> and the CLI write them behind this copy.
     /// </remarks>
-    internal bool Update(AppSettings settings)
+    internal string? Update(Func<AppSettings, AppSettings> change)
     {
-        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(change);
 
-        var read = AppSettings.TryLoad(_path, out var onDisk);
-
-        Current = settings with
+        if (!TryRead(out var onDisk, out var answers))
         {
-            Vault = read ? onDisk.Vault : Current.Vault,
-            AccountVaults = read ? onDisk.AccountVaults : Current.AccountVaults,
-            TermsAgreed = read && onDisk.TermsAgreed is { } agreed ? agreed : Current.TermsAgreed,
-            Window = Current.Window,
-            KindsUsed = Current.KindsUsed,
-            UpdateFound = Current.UpdateFound,
-            UpdateInstalled = Current.UpdateInstalled,
-        };
-        var saved = AppSettings.Save(_path, Current);
+            // A run that never read the file sends nothing already.
+            if (IsUnread || !OnlyStopsSending(Current, change(Current)))
+            {
+                return NotRead;
+            }
+
+            Current = change(Current);
+            Told();
+            return NotKeptUnread;
+        }
+
+        onDisk = onDisk with { TermsAgreed = onDisk.TermsAgreed ?? Current.TermsAgreed };
+        Current = change(IsUnread ? onDisk : Current) with { Vault = onDisk.Vault, AccountVaults = onDisk.AccountVaults, TermsAgreed = onDisk.TermsAgreed };
+        IsUnread = false;
+
+        var saved = Save(Kept(change(onDisk), answers));
+        Told();
+        return saved ? null : NotKept;
+    }
+
+    /// <summary>Writes what the app runs as into a file that lost it: all of it once the file is gone, else what <see cref="Kept"/> adds; a file that has it is left as it is.</summary>
+    internal void PutBack()
+    {
+        if (TryRead(out var onDisk, out var answers) && Kept(onDisk, answers) is var kept && (IsGone || kept != onDisk))
+        {
+            Save(kept);
+        }
+    }
+
+    /// <summary>Reads a file that couldn't be read at the start again, so one that reads now is in force, and puts back what one it had read has lost.</summary>
+    internal void ReadAgain()
+    {
+        PutBack();
+
+        if (IsUnread && AppSettings.TryLoad(_path, out var onDisk, out var answers, out _))
+        {
+            _known = answers;
+            Current = onDisk;
+            IsUnread = false;
+            Told();
+        }
+    }
+
+    private bool IsGone => _wasThere && !IsUnread && !File.Exists(_path);
+
+    /// <summary>Reads what a change is written onto: the file, or what the app runs as once a file it had read is gone.</summary>
+    private bool TryRead(out AppSettings settings, out SendingAnswers answers)
+    {
+        if (!AppSettings.TryLoad(_path, out settings, out answers, out _))
+        {
+            return false;
+        }
+
+        if (IsGone)
+        {
+            settings = Current;
+        }
+
+        return true;
+    }
+
+    /// <summary>The one place that decides what a file gets beside a change: what the person stopped being sent, where the file doesn't say otherwise.</summary>
+    /// <param name="settings">What would be written.</param>
+    /// <param name="answers">What the file says now.</param>
+    /// <remarks>
+    /// A file recreated from the defaults has no answer, and one mended after a stop that couldn't be saved has the answer from before it; both
+    /// would start the sending again at the next start. An answer the file didn't have before is somebody's edit, and stays. Nothing is
+    /// added for a file never read, whose stop was only assumed, and nothing the app sends is ever turned on here.
+    /// </remarks>
+    private AppSettings Kept(AppSettings settings, SendingAnswers answers)
+    {
+        if (IsUnread)
+        {
+            return settings;
+        }
+
+        if (Current.SendCrashReports == false && IsOld(answers.SendCrashReports, _known.SendCrashReports))
+        {
+            settings = settings with { SendCrashReports = false };
+        }
+
+        if (!Current.CheckForUpdates && IsOld(answers.CheckForUpdates, _known.CheckForUpdates))
+        {
+            settings = settings with { CheckForUpdates = false };
+        }
+
+        if (Current.OfflineMode && IsOld(answers.OfflineMode, _known.OfflineMode))
+        {
+            settings = settings with { OfflineMode = true };
+        }
+
+        return settings;
+
+        static bool IsOld(bool? answer, bool? known) => answer is null || answer == known;
+    }
+
+    private bool Save(AppSettings settings)
+    {
+        if (!AppSettings.Save(_path, settings))
+        {
+            return false;
+        }
+
+        _wasThere = true;
+
+        if (!IsUnread && AppSettings.TryLoad(_path, out var written, out var answers, out _))
+        {
+            _known = new SendingAnswers(
+                (written.SendCrashReports != false) == (Current.SendCrashReports != false) ? answers.SendCrashReports : _known.SendCrashReports,
+                written.CheckForUpdates == Current.CheckForUpdates ? answers.CheckForUpdates : _known.CheckForUpdates,
+                written.OfflineMode == Current.OfflineMode ? answers.OfflineMode : _known.OfflineMode);
+        }
+
+        return true;
+    }
+
+    /// <summary>Whether a change turns off something the app sends by itself, or all it sends, and turns none of it on.</summary>
+    private static bool OnlyStopsSending(AppSettings before, AppSettings after)
+    {
+        (bool Was, bool Is)[] sending =
+        [
+            (!before.OfflineMode, !after.OfflineMode),
+            (before.SendCrashReports != false, after.SendCrashReports != false),
+            (before.CheckForUpdates, after.CheckForUpdates),
+        ];
+
+        return sending.Any(each => each.Was && !each.Is) && sending.All(each => each.Was || !each.Is);
+    }
+
+    private void Told()
+    {
+        if (Current.OfflineMode)
+        {
+            Internet.EndRequests();
+        }
+
         Changed?.Invoke(this, EventArgs.Empty);
-        return saved;
+    }
+
+    /// <summary>Writes the generator options once at close, leaving other preferences and hand edits alone.</summary>
+    internal void KeepGenerator(GeneratorOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (options != Current.Generator)
+        {
+            Record(settings => settings with { Generator = options });
+        }
     }
 
     /// <summary>Keeps how the window was left, writing only when it changed.</summary>
@@ -112,11 +268,6 @@ internal sealed class DesktopPreferences
             Record(settings => settings with { Window = window });
         }
     }
-
-    /// <summary>Keeps that New item made an item of <paramref name="kind"/> in <paramref name="vault"/>, for its menu's kinds used last.</summary>
-    /// <param name="vault">The vault's full path.</param>
-    /// <param name="kind">The kind, as the app names it.</param>
-    internal void KeepKindUsed(string vault, string kind) => Record(settings => settings.WithKindUsed(vault, kind));
 
     /// <summary>Keeps the release a check found and when this computer first found it, and the version an update installed; the updater's own records.</summary>
     /// <param name="found">The release found, or null once none is offered.</param>
@@ -145,15 +296,16 @@ internal sealed class DesktopPreferences
     /// <param name="change">The change, applied to this copy and to the file's.</param>
     /// <remarks>
     /// Nobody pressed a save for this, so every other key stays as the file has it, hand edits made while the app runs
-    /// included, and a file that does not read whole is left alone and the change lasts for the run.
+    /// included, but for what <see cref="Kept"/> adds, and a file that does not read whole is left alone and the change lasts for the run.
     /// </remarks>
     /// <returns>Whether the file took it.</returns>
     internal bool Record(Func<AppSettings, AppSettings> change)
     {
         ArgumentNullException.ThrowIfNull(change);
 
+        var read = TryRead(out var onDisk, out var answers);
         Current = change(Current);
 
-        return AppSettings.TryLoad(_path, out var onDisk) && AppSettings.Save(_path, change(onDisk));
+        return read && Save(Kept(change(onDisk), answers));
     }
 }

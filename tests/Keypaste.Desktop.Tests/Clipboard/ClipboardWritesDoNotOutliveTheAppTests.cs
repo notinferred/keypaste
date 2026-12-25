@@ -174,29 +174,24 @@ public sealed class ClipboardWritesDoNotOutliveTheAppTests
 
         await countdown.CopyAsync(Secret, "Password");
 
-        clipboard.HoldReads = true;
+        clipboard.HoldAsks = true;
         countdown.Dispose();
         clipboard.ReplaceExternally("a shopping list");
-        clipboard.HoldReads = false;
-        clipboard.ReleaseReads();
+        clipboard.HoldAsks = false;
+        clipboard.ReleaseAsks();
         await Settle(countdown);
 
         Assert.Equal("a shopping list", clipboard.Content);
         Assert.Equal(0, clipboard.ClearCount);
     }
 
-    /// <summary>
-    /// The read-back is what tells the countdown whether the clipboard is still its own. When it
-    /// fails at the copy there is no baseline, and the deadline used to arrive and do nothing —
-    /// leaving the secret there for good, which is the opposite of <c>ClipboardClear.Should</c>'s
-    /// fail-closed rule.
-    /// </summary>
+    /// <summary>A system that never says whose copy it holds must not leave the secret there for good.</summary>
     [Fact]
-    public async Task A_read_back_that_fails_at_the_copy_still_clears_at_the_deadline()
+    public async Task A_system_that_cannot_tell_from_the_copy_on_still_clears_at_the_deadline()
     {
         var (countdown, clipboard, clock) = New();
         using var _disposable = countdown;
-        clipboard.ReadFails = true;
+        clipboard.CannotTell = true;
 
         await countdown.CopyAsync(Secret, "Password");
         Assert.True(countdown.IsCounting);
@@ -298,12 +293,12 @@ public sealed class ClipboardWritesDoNotOutliveTheAppTests
 
         await countdown.CopyAsync("SENTINEL-FIRST-PASSWORD-90ab3e", "Password");
 
-        clipboard.HoldReads = true;
+        clipboard.HoldAsks = true;
         var clear = countdown.ClearNowAsync();
         var copy = countdown.CopyAsync(Secret, "STRIPE_KEY");
 
-        clipboard.HoldReads = false;
-        clipboard.ReleaseReads();
+        clipboard.HoldAsks = false;
+        clipboard.ReleaseAsks();
         await clear;
         await copy;
 

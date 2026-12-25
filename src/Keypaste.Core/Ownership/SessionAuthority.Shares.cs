@@ -14,7 +14,7 @@ public sealed partial class SessionAuthority
     internal const string TakesNoShareRevokes = "this keypaste process does not make or end share links for a terminal";
 
     /// <summary>Makes the share service a terminal's share and share revoke go through, which saves through the save it is given; null when this owner ends none.</summary>
-    public Func<Func<Action, string?>, ShareService>? Shares { get; init; }
+    public Func<Func<Action<Vault>, string?>, ShareService>? Shares { get; init; }
 
     /// <summary>How long a terminal that asked for a receipt has to send it once its link's reply is written, before the link is ended.</summary>
     internal static readonly TimeSpan ReceiptWait = TimeSpan.FromSeconds(10);
@@ -124,7 +124,7 @@ public sealed partial class SessionAuthority
         }
 
         // Recorded whatever happens next: a lock or a shutdown during the delivery leaves the link open, which the line and the narration say.
-        var client = AuditClient.Of($"keypaste {asked.Edit.Verb}", CoreInfo.Version, null);
+        var client = AuditClient.Of(AuditActor.Terminal, $"keypaste {asked.Edit.Verb}", CoreInfo.Version, null);
         _recorder.Recorded(RequestRecords.Edit(client, asked.Edit, AuditDecision.Denied, AuditMethod.Undeliverable, asked.Session, VaultNamed(asked.Vault), created: false));
         Ending = _editor.EndUndeliveredAsync(Live(), shares, id);
     }

@@ -46,15 +46,16 @@
 # macOS it is a download that stopped halfway, a half-length DMG that hdiutil must refuse to attach.
 #
 # A fixture made by a release with projects also holds 1.0.0's projects.json linking three folders: one with no
-# .env.keypaste, one whose 1.0.0 .env.keypaste names only its project, and one saved with the stage staging. The lower
-# app's first unlock, where the lower app unlocks, must give each a sealed .env.keypaste and rename projects.json to
-# projects.json.1.0.0. The app then shows a summary window that the driver must dismiss.
+# .env.keypaste, one whose 1.0.0 .env.keypaste names only its project, and one saved with the stage staging. Where the
+# lower app unlocks, it must leave that list and every file in the three folders as 1.0.0 wrote them.
 #
 # Checks, in order: install-lower, fixture, upgrade, data-after-upgrade, interrupted, downgrade-refused,
-# uninstall. A check passes only on its evidence, is unreached when its action could not be done or an
+# uninstall, removes-itself. A check passes only on its evidence, is unreached when its action could not be done or an
 # earlier check failed, and is a contradiction when the action completed and the evidence disagrees.
 # downgrade-refused is not-applicable on Linux and macOS, where an AppImage or a keypaste.app has no installer to
-# refuse one.
+# refuse one. removes-itself puts the AppImage back and answers its keypaste uninstall in a terminal, as a person does: the
+# image and ~/.keypaste must go and the vault stay. It is not-applicable on macOS, where exercise-package-managers.sh does
+# it, and on Windows, where nothing here can answer a terminal's question.
 #
 # Usage:
 #   exercise-desktop-upgrade.sh <rid> <candidates-dir> <cli-version> <cli-dir> <output-dir>
@@ -69,7 +70,7 @@ export KEYPASTE_CRASH_URL=none
 readonly SELF="${BASH_SOURCE[0]}"
 ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
 readonly ROOT
-readonly CHECKS=(install-lower fixture upgrade data-after-upgrade interrupted downgrade-refused uninstall)
+readonly CHECKS=(install-lower fixture upgrade data-after-upgrade interrupted downgrade-refused uninstall removes-itself)
 readonly LOWER='0.0.1-upgrade'
 readonly HIGHER='0.0.2-upgrade'
 readonly THIRD='0.0.3-upgrade'
@@ -201,14 +202,13 @@ classify() {
       result=contradiction; why="Open at login did not register the lower app (${login:-no status})"
     elif [ "$platform" = macos ] && [ "$maker" != policy-file ] && ! { judge seal-rule && judge lower-lock && judge lower-locked && judge lower-rule; }; then :
     elif [ "$(fact_of "$dir" baseline)" != complete ]; then result=contradiction; why="the fixture left no complete baseline: $(fact_of "$dir" baseline)"
-    elif [ "$platform" != windows ] && [ "$maker" = current ] && [ "$(fact_of "$dir" projects_after_unlock)" != sealed ]; then
-      result=contradiction; why="the lower app's first unlock left 1.0.0's project folders as: $(fact_of "$dir" projects_after_unlock)"
-    elif [ "$platform" != windows ] && [ "$maker" = current ] && ! judge migration-done; then :
+    elif [ "$platform" != windows ] && [ "$maker" = current ] && [ "$(fact_of "$dir" projects_after_unlock)" != untouched ]; then
+      result=contradiction; why="the lower app's first unlock changed 1.0.0's project list or folders: $(fact_of "$dir" projects_after_unlock)"
     else
       result=pass; why="$made"
       if [ "$platform" = linux ]; then why="$why; Settings linked keypaste and a new terminal runs $LOWER through it, the login shell reading $(fact_of "$dir" shell_profile)"; fi
-      if [ "$platform" = macos ]; then why="$why. The runner made the link with sudo while Settings offered Link. Settings recognized it and a new terminal runs $LOWER through it. Open at login was $login."; fi
-      if [ "$(fact_of "$dir" projects_after_unlock)" = sealed ]; then why="$why; its first unlock sealed 1.0.0's three project folders and kept projects.json as projects.json.1.0.0"; fi
+      if [ "$platform" = macos ]; then why="$why. The runner made the link with sudo while Settings offered its switch. Settings recognized it and a new terminal runs $LOWER through it. Open at login was $login."; fi
+      if [ "$(fact_of "$dir" projects_after_unlock)" = untouched ]; then why="$why; its first unlock left 1.0.0's projects.json and its three project folders as they were"; fi
       if [ "$(fact_of "$dir" rehearsal)" = true ]; then why="$why; the CLI/MCP that made the data is a branch build of this commit, not a published release"; fi
     fi
   fi
@@ -315,6 +315,19 @@ classify() {
     fi
   fi
   emit uninstall
+
+  if [ "$platform" != linux ]; then
+    result=not-applicable; why='exercise-package-managers.sh removes the Mac app this way'
+    [ "$platform" = macos ] || why='nothing here can answer the question keypaste uninstall asks in a Windows terminal'
+    if [ -n "$blocked" ]; then result=unreached; why="$blocked did not pass"; fi
+  elif judge removes-itself; then
+    if [ "$(fact_of "$dir" app_after_removing_itself)" != absent ]; then result=contradiction; why="the AppImage is still at $(fact_of "$dir" app_after_removing_itself)"
+    elif [ "$(fact_of "$dir" home_after_removing_itself)" != absent ]; then result=contradiction; why="keypaste's folder still holds: $(fact_of "$dir" home_after_removing_itself)"
+    elif [ "$(fact_of "$dir" vault_after_removing_itself)" != identical ]; then result=contradiction; why='the vault changed or went as keypaste removed itself'
+    else result=pass; why="keypaste uninstall removed the AppImage and ~/.keypaste, and the vault is untouched"
+    fi
+  fi
+  emit removes-itself
 }
 
 # --- recording ------------------------------------------------------------------------------------
@@ -520,29 +533,25 @@ linked_folders() { # linked_folders <env|project>
       '. + [{vault: $v, project: $p, directory: $d, command: "npm start"} + (if $s == "dev" then {} else {stage: $s} end)]' <<< "$entries")"
   done
   jq --argjson e "$entries" -n '{projects: $e}' > "$HOME_DIR/projects.json"
+  linked_files > "$OUT/linked-files.txt"
 }
 
-# What the lower app's first unlock made of projects.json: sealed when each folder holds a sealed .env.keypaste for its
-# project and projects.json was renamed to projects.json.1.0.0, otherwise what is not so.
-projects_moved() {
-  local link project name stage file first last said=''
-  for link in "${LINKED[@]}"; do
-    read -r project name stage <<< "$link"
-    file="$(dirname "$VAULT")/folders/$name/.env.keypaste"
-    first="$(head -n 1 "$file" 2>/dev/null | tr -d "$CR")"
-    last="$(grep -v '^[[:space:]]*$' "$file" 2>/dev/null | tail -n 1 | tr -d "$CR")"
-    if [ "${first#"[$project id="}" = "$first" ] || [ "${last#'# keypaste-seal: 1 '}" = "$last" ]; then said="$said$name holds '${first:-no file}' … '$last'; "; fi
+# 1.0.0's list, any copy of it under another name, and every file in the folders it links, each with its hash.
+linked_files() {
+  local path
+  for path in "$HOME_DIR"/projects.json*; do
+    if [ -f "$path" ]; then printf '%s  %s\n' "$(sha256_of "$path")" "$(basename "$path")"; fi
   done
-  [ ! -e "$HOME_DIR/projects.json" ] || said="${said}projects.json is still there; "
-  [ -e "$HOME_DIR/projects.json.1.0.0" ] || said="${said}no projects.json.1.0.0; "
-  printf '%s' "${said:-sealed}"
+  ( cd "$(dirname "$VAULT")" && find folders -type f | LC_ALL=C sort ) | while IFS= read -r path; do
+    printf '%s  %s\n' "$(sha256_of "$(dirname "$VAULT")/$path")" "$path"
+  done
 }
 
-# The move runs as the vault opens, so its files are waited for, then the summary it shows once is dismissed.
-await_projects_moved() {
-  for _ in $(seq 1 120); do [ -e "$HOME_DIR/projects.json.1.0.0" ] && break; sleep 0.25; done
-  act migration-done drive --window 'Project folders now link by a sealed file' invoke id:MigrationDone || true
-  fact projects_after_unlock "$(projects_moved)"
+linked_changes() {
+  local differ
+  [ -s "$OUT/linked-files.txt" ] || { printf 'the list was never recorded'; return 0; }
+  differ="$(linked_files | diff "$OUT/linked-files.txt" - | tr -d "$CR" | grep '^[<>]' | tr '\n' ' ')" || true
+  printf '%s' "${differ:-untouched}"
 }
 
 # One recorded request, so ~/.keypaste holds an audit chain the transitions must not break, then the hashes
@@ -745,8 +754,9 @@ link_lower() {
   if [ "$PLATFORM" = linux ]; then act accessibility enable_accessibility || return 0; fi
   start_app "$APP" lower || true
   { act window drive window 120 && agree_and_unlock "$MASTER" "$conversion" \
-    && { [ "$MAKER" != current ] || await_projects_moved; } && link_from_settings "$APP" \
+    && link_from_settings "$APP" \
     && { [ "$PLATFORM" != macos ] || prepare_lower_mac; }; } || true
+  if [ "$MAKER" = current ]; then fact projects_after_unlock "$(linked_changes)"; fi
   app_stop
   LIVE_TITLE="$VARIABLE"
   probe fixture
@@ -1213,6 +1223,20 @@ uninstall() {
   read_after uninstall
 }
 
+# The image is the higher candidate again, which uninstall just deleted.
+removes_itself() {
+  local app before
+  app="$(candidate "$HIGHER")" || return 1
+  APP="$APPS/$(basename "$app")"
+  place "$app" "$APP"
+  before="$(sha256_of "$VAULT")"
+  answered "$APP" cli uninstall > "$OUT/removes-itself.log" 2>&1 || { echo "keypaste uninstall, answered y, exited $?: $(tail -n 3 "$OUT/removes-itself.log" | tr '\r\n' '  ')"; return 1; }
+  if [ -e "$APP" ]; then fact app_after_removing_itself "$APP"; else fact app_after_removing_itself absent; fi
+  if [ -e "$HOME_DIR" ]; then fact home_after_removing_itself "[$(find "$HOME_DIR" -mindepth 1 | tr '\n' ' ')]"; else fact home_after_removing_itself absent; fi
+  if [ -f "$VAULT" ] && [ "$(sha256_of "$VAULT")" = "$before" ]; then fact vault_after_removing_itself identical; else fact vault_after_removing_itself changed; fi
+  echo "answered y to the AppImage's keypaste uninstall"
+}
+
 # shellcheck disable=SC2016 # PowerShell expands its own variables, not bash.
 environment() {
   local os sha
@@ -1260,7 +1284,7 @@ run_all() {
       if [ "$PLATFORM" = macos ]; then unlock_upgraded; fi
       act interrupt interrupt || true
       if [ "$PLATFORM" = windows ]; then act downgrade downgrade || true; fi
-      act uninstall uninstall || true
+      if act uninstall uninstall && [ "$PLATFORM" = linux ]; then act removes-itself removes_itself || true; fi
     fi
   fi
   app_stop
@@ -1475,12 +1499,16 @@ FIXTURE_CLI
   passing_linux() {
     passing "$1"
     drop_action "$1" downgrade
+    set_fact "$1" app_after_removing_itself absent
+    set_fact "$1" home_after_removing_itself absent
+    set_fact "$1" vault_after_removing_itself identical
     printf '%s\n' \
       '{"action":"window","status":"ok","detail":"window keypaste"}' \
       '{"action":"unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"settings","status":"ok","detail":"clicked id:RailSettings at 26,400"}' \
-      '{"action":"link-cli","status":"ok","detail":"invoked Link the keypaste command"}' \
-      '{"action":"linked","status":"ok","detail":"A terminal runs this app\u0027s keypaste from /home/runner/.local/bin/keypaste."}' >> "$work/$1/driver.jsonl"
+      '{"action":"link-cli","status":"ok","detail":"\u0027id:LinkCli\u0027 is on"}' \
+      '{"action":"linked","status":"ok","detail":"id:LinkCli is on, its work done"}' \
+      '{"action":"removes-itself","status":"ok","detail":"answered y"}' >> "$work/$1/driver.jsonl"
     set_fact "$1" platform linux
     set_fact "$1" terminal_expected "$link"
     set_fact "$1" shell_profile '/home/runner/.profile; set aside /home/runner/.bash_profile, which read: export NVM_DIR=...'
@@ -1500,10 +1528,10 @@ FIXTURE_CLI
       '{"action":"window","status":"ok","detail":"window keypaste"}' \
       '{"action":"unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"settings","status":"ok","detail":"clicked id:RailSettings at 26,400"}' \
-      '{"action":"link-offered","status":"ok","detail":"found Link the keypaste command"}' \
+      '{"action":"link-offered","status":"ok","detail":"found \u0027id:LinkCli\u0027 as toggle button"}' \
       '{"action":"link-made","status":"ok","detail":"/usr/local/bin/keypaste -> /Applications/keypaste.app/Contents/MacOS/keypaste"}' \
-      '{"action":"link-cli","status":"ok","detail":"invoked Link the keypaste command"}' \
-      '{"action":"linked","status":"ok","detail":"A terminal runs this app\u0027s keypaste from /usr/local/bin/keypaste."}' \
+      '{"action":"link-cli","status":"ok","detail":"\u0027id:LinkCli\u0027 is on"}' \
+      '{"action":"linked","status":"ok","detail":"id:LinkCli is on, its work done"}' \
       '{"action":"open-at-login","status":"ok","detail":"id:OpenAtLogin is on"}' \
       '{"action":"login-item","status":"ok","detail":"Open at login is enabled"}' \
       '{"action":"upgraded-typed","status":"ok","detail":"typed 21 characters"}' \
@@ -1690,7 +1718,7 @@ FIXTURE_CLI
   passing_linux linux-not-unlocked
   refuse_action linux-not-unlocked unlocked "nothing named 'Lock now' appeared"
   passing_linux linux-not-linked
-  refuse_action linux-not-linked link-cli "no button 'Link the keypaste command'"
+  refuse_action linux-not-linked link-cli "no check box or switch 'id:LinkCli'"
   passing_linux linux-link-unread
   set_fact linux-link-unread terminal_after_fixture absent
   passing_linux linux-not-repointed
@@ -1705,6 +1733,14 @@ FIXTURE_CLI
   set_fact linux-interrupt-broke-the-link terminal_after_interrupt $'fails\t/home/runner/.local/bin/keypaste exited 127: not found'
   passing_linux linux-uninstall-link-gone
   set_fact linux-uninstall-link-gone terminal_after_uninstall absent
+  passing_linux linux-kept-itself
+  set_fact linux-kept-itself app_after_removing_itself /home/runner/Applications/keypaste.AppImage
+  passing_linux linux-kept-its-folder
+  set_fact linux-kept-its-folder home_after_removing_itself '[/home/runner/.keypaste/audit.jsonl ]'
+  passing_linux linux-took-the-vault
+  set_fact linux-took-the-vault vault_after_removing_itself changed
+  passing_linux linux-would-not-remove-itself
+  refuse_action linux-would-not-remove-itself removes-itself 'keypaste uninstall, answered y, exited 2'
 
   # macOS.
   check_session() (
@@ -1783,16 +1819,15 @@ VERIFY
   passing_current_mac() {
     passing_macos "$1"
     set_fact "$1" fixture_maker current
-    set_fact "$1" projects_after_unlock sealed
+    set_fact "$1" projects_after_unlock untouched
     printf '%s\n' \
-      '{"action":"migration-done","status":"ok","detail":"invoked id:MigrationDone"}' \
       '{"action":"seal-rule","status":"ok","detail":"sealed by the lower app"}' \
       '{"action":"lower-lock","status":"ok","detail":"invoked id:LockButton"}' \
       '{"action":"lower-locked","status":"ok","detail":"the vault was released"}' \
       '{"action":"lower-rule","status":"ok","detail":"run off"}' \
       '{"action":"upgraded-rule","status":"ok","detail":"run off"}' >> "$work/$1/driver.jsonl"
   }
-  passing_current_mac macos-folders-sealed
+  passing_current_mac macos-folders-untouched
   passing_current_mac macos-unsealed-rule
   refuse_action macos-unsealed-rule seal-rule 'written unsealed'
   passing_current_mac macos-still-saving
@@ -1805,13 +1840,11 @@ VERIFY
   set_fact macos-rule-changed unlock_changed 'recent.toml audit.jsonl vault.toml'
   passing_current_mac macos-rule-deleted
   set_fact macos-rule-deleted data_after_uninstall '< hash  vault.toml'
-  passing_current_mac macos-summary-refused
-  refuse_action macos-summary-refused migration-done 'no summary'
-  passing_current_mac macos-folders-left
-  set_fact macos-folders-left projects_after_unlock 'projects.json is still there; no projects.json.1.0.0; '
-  passing_linux linux-folders-unsealed
-  set_fact linux-folders-unsealed fixture_maker current
-  set_fact linux-folders-unsealed projects_after_unlock "plain holds 'no file' … ''; "
+  passing_current_mac macos-list-gone
+  set_fact macos-list-gone projects_after_unlock '< 1f2e  projects.json '
+  passing_linux linux-folder-written
+  set_fact linux-folder-written fixture_maker current
+  set_fact linux-folder-written projects_after_unlock '> 9a8b  folders/plain/.env.keypaste '
   passing_macos macos-link-unread
   set_fact macos-link-unread terminal_after_fixture absent
   passing_macos macos-upgraded-locked
@@ -1827,7 +1860,9 @@ VERIFY
   set_fact macos-uninstall-left-the-app installed_app_after_uninstall /Applications/keypaste.app
 
   local check
-  for check in "${CHECKS[@]}"; do expect all-pass "$check" pass; done
+  for check in "${CHECKS[@]}"; do
+    if [ "$check" = removes-itself ]; then expect all-pass "$check" not-applicable; else expect all-pass "$check" pass; fi
+  done
   expect lower-not-installed install-lower unreached
   expect lower-not-installed fixture unreached
   expect lower-not-installed uninstall unreached
@@ -1872,7 +1907,9 @@ VERIFY
   expect no-read-back interrupted unreached
   expect unfinished install-lower harness-failure
   expect unfinished uninstall harness-failure
-  for check in "${CHECKS[@]}"; do expect rehearsal "$check" pass; done
+  for check in "${CHECKS[@]}"; do
+    if [ "$check" = removes-itself ]; then expect rehearsal "$check" not-applicable; else expect rehearsal "$check" pass; fi
+  done
 
   expect install-off-path install-lower contradiction
   expect install-off-path fixture unreached
@@ -1911,9 +1948,13 @@ VERIFY
   expect linux-older-took-the-link upgrade contradiction
   expect linux-interrupt-broke-the-link interrupted contradiction
   expect linux-uninstall-link-gone uninstall pass
+  expect linux-kept-itself removes-itself contradiction
+  expect linux-kept-its-folder removes-itself contradiction
+  expect linux-took-the-vault removes-itself contradiction
+  expect linux-would-not-remove-itself removes-itself unreached
 
   for check in "${CHECKS[@]}"; do
-    if [ "$check" = downgrade-refused ]; then expect macos "$check" not-applicable; else expect macos "$check" pass; fi
+    if [ "$check" = downgrade-refused ] || [ "$check" = removes-itself ]; then expect macos "$check" not-applicable; else expect macos "$check" pass; fi
   done
   expect macos-not-linked fixture unreached
   expect macos-no-login-item fixture unreached
@@ -1925,17 +1966,16 @@ VERIFY
   expect macos-login-needs-approval data-after-upgrade contradiction
   expect macos-legacy-agent fixture contradiction
   expect macos-link-unread fixture contradiction
-  expect macos-folders-sealed fixture pass
-  expect macos-folders-sealed uninstall pass
+  expect macos-folders-untouched fixture pass
+  expect macos-folders-untouched uninstall pass
   expect macos-unsealed-rule fixture unreached
   expect macos-still-saving fixture unreached
   expect macos-not-locked fixture unreached
   expect macos-rule-lost data-after-upgrade unreached
   expect macos-rule-changed data-after-upgrade contradiction
   expect macos-rule-deleted uninstall contradiction
-  expect macos-summary-refused fixture unreached
-  expect macos-folders-left fixture contradiction
-  expect linux-folders-unsealed fixture contradiction
+  expect macos-list-gone fixture contradiction
+  expect linux-folder-written fixture contradiction
   expect all-pass fixture pass
   expect macos-upgraded-locked upgrade pass
   expect macos-upgraded-locked data-after-upgrade unreached

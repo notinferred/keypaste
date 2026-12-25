@@ -19,7 +19,7 @@ public sealed class RequestRecordsTests : IDisposable
     private const string _value = "sk_live_REQUEST_RECORDS_SENTINEL";
     private const string _session = "session-one";
 
-    private static readonly AuditClient _client = new("claude-code", "1.2.3", "cc");
+    private static readonly AuditClient _client = new(AuditActor.Agent, "claude-code", "1.2.3", "cc");
     private static readonly string[] _exposure = ["env/**"];
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-request-records-").FullName;
@@ -83,15 +83,15 @@ public sealed class RequestRecordsTests : IDisposable
     [Fact]
     public void AClient_IsSanitizedAndCapped_AndWhatItDidNotSayStaysAbsent()
     {
-        var client = AuditClient.Of("evil\nclient\u202e" + new string('n', 200), null, "work-laptop");
+        var client = AuditClient.Of(AuditActor.Agent, "evil\nclient\u202e" + new string('n', 200), null, "work-laptop");
 
         Assert.DoesNotContain('\n', client.Name!);
         Assert.DoesNotContain('\u202e', client.Name!);
         Assert.True(client.Name!.Length <= AuditClient.MaximumTextLength);
         Assert.Null(client.Version);
         Assert.Equal("work-laptop", client.Label);
-        Assert.Equal(AuditClient.Unknown, AuditClient.Of(null, null, null));
-        Assert.Equal(_client, AuditClient.Of("claude-code", "1.2.3", "cc"));
+        Assert.Equal(AuditClient.UnnamedAgent, AuditClient.Of(AuditActor.Agent, null, null, null));
+        Assert.Equal(_client, AuditClient.Of(AuditActor.Agent, "claude-code", "1.2.3", "cc"));
     }
 
     [Fact]
@@ -316,7 +316,7 @@ public sealed class RequestRecordsTests : IDisposable
         var line = RunLine(
             entries,
             Asked(command: [new string('é', 4 * AuditRecord.CommandLength)], project: new string('p', 100), reason: new string('r', 2000)),
-            AuditClient.Of(new string('n', 200), new string('v', 200), new string('l', 200)));
+            AuditClient.Of(AuditActor.Agent, new string('n', 200), new string('v', 200), new string('l', 200)));
 
         Assert.Equal(AuditRecord.CommandLength, line.Command!.Length);
         Assert.EndsWith("…", line.Command, StringComparison.Ordinal);
@@ -342,7 +342,7 @@ public sealed class RequestRecordsTests : IDisposable
         var line = RequestRecords.EnvRun("acme-api", "staging", AuditMethod.Prompt, Released(), _session, _vault);
 
         Assert.Equal(AuditTools.Run, line.Tool);
-        Assert.Equal(new AuditClient("keypaste run --session", CoreInfo.Version, null), line.Client);
+        Assert.Equal(new AuditClient(AuditActor.Terminal, "keypaste run --session", CoreInfo.Version, null), line.Client);
         Assert.Equal(new AuditArgs { Entry = "env/acme-api/staging" }, line.Args);
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, "2 variable(s)"), (line.Decision, line.Method, line.Reason));
         Assert.Equal(["env/acme-api/DATABASE_URL", "services/Stripe"], line.Entries!);
@@ -371,10 +371,10 @@ public sealed class RequestRecordsTests : IDisposable
     [Fact]
     public void ASetThatCreatesTheItem_SaysSo_AndOneOfAnItemThereSetsIt()
     {
-        var client = new AuditClient("keypaste set", CoreInfo.Version, null);
+        var client = new AuditClient(AuditActor.Terminal, "keypaste set", CoreInfo.Version, null);
         var name = new EntryName("work", "github");
         var password = new SetPassword(name, NewSecret.Of(_value));
-        var details = new SetDetails(name, "dan", null, null, NewSecret.Of(_value));
+        var details = new SetDetails(name, "alex", null, null, NewSecret.Of(_value));
 
         string Reason(TerminalEdit edit, bool created) =>
             RequestRecords.Edit(client, edit, AuditDecision.Granted, AuditMethod.Prompt, _session, _vault, created).Reason;

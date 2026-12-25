@@ -47,6 +47,15 @@ public static class WordList
     /// <summary>How much entropy one uniformly drawn word carries.</summary>
     public static double BitsPerWord { get; } = Math.Log2(Count);
 
+    /// <summary>How many characters the longest word has.</summary>
+    internal static int LongestWord => _words.Value.Max(word => word.Length);
+
+    /// <summary>How many characters the shortest word has.</summary>
+    internal static int ShortestWord => _words.Value.Min(word => word.Length);
+
+    /// <summary>Every character the words hold, once each.</summary>
+    internal static string Characters => string.Concat(_words.Value.SelectMany(word => word).Distinct());
+
     /// <summary>The words, in the order the vendored file lists them.</summary>
     /// <exception cref="InvalidOperationException">
     /// The embedded list is absent, is not the pinned one, or does not parse.

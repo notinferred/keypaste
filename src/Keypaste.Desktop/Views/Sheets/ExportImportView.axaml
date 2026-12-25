@@ -1,0 +1,183 @@
+<UserControl xmlns:sheetsvm="using:Keypaste.Desktop.ViewModels.Sheets"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+  xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Sheets.ExportImportView"
+             x:DataType="sheetsvm:ExportImportViewModel">
+
+  <!-- Another app's export, over the shell on the modal backdrop as the KeePass database's import is: the review (205) of
+       what comes in, the choice for names the vault already has and the folder it all goes into, and after the import (A62) what it did, what
+       it left out and that the file is to be deleted. -->
+  <ctl:SheetBox Classes="sheet" KeyboardNavigation.TabNavigation="Cycle">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <StackPanel>
+        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ReviewImport}" IsVisible="{Binding IsReviewing}" />
+        <TextBlock Classes="sheets-sub mono" Text="{Binding FileName}" ToolTip.Tip="{Binding FilePath}" IsVisible="{Binding IsReviewing}" />
+        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ImportAnotherAppsExport}" IsVisible="{Binding IsUnreadable}" />
+        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.Import}" IsVisible="{Binding IsImported}" />
+        <TextBlock Classes="sheets-sub" Text="{Binding CameInto}" IsVisible="{Binding IsImported}" />
+      </StackPanel>
+
+      <!-- Scrolls so a dialog taller than the window keeps its buttons in reach. -->
+      <ScrollViewer Grid.Row="1" Classes="sheets-scroll">
+        <StackPanel>
+
+          <TextBlock Classes="sheets-line" Text="{Binding CardDetail}" IsVisible="{Binding IsReading}" />
+
+          <!-- The file refused, and why, or imported, its card on a dashed hairline since it is to be deleted. -->
+          <Panel Classes="sheets-file-frame" IsVisible="{Binding !IsReviewing}">
+            <Rectangle Classes="sheets-dashed" IsVisible="{Binding IsImported}" />
+            <ctl:BoxedTable Classes="sheets-file" Classes.done="{Binding IsImported}" Classes.top="{Binding IsUnreadable}">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <ctl:KpIcon Icon="file" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock Classes="sheets-file-name" Text="{Binding FileName}" ToolTip.Tip="{Binding FilePath}" />
+                  <TextBlock Classes="sheets-file-sub" Text="{Binding CardDetail}" IsVisible="{Binding !IsUnreadable}" />
+                  <TextBlock Classes="sheets-file-sub danger"
+                             ctl:MachineRuns.InText="True"
+                             ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}"
+                             IsVisible="{Binding IsUnreadable}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Classes="sheets-file-state" IsVisible="{Binding IsImported}">
+                  <ctl:KpIcon Classes="ok" Icon="check" />
+                  <TextBlock Classes="ok" Text="{x:Static res:Strings.Imported}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Classes="sheets-file-state" IsVisible="{Binding IsUnreadable}">
+                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+                  <TextBlock Classes="danger" Text="{x:Static res:Strings.CantRead}" />
+                </StackPanel>
+              </Grid>
+            </ctl:BoxedTable>
+          </Panel>
+
+          <!-- The review: how many of each kind come in, what to do with those the vault has a name for, and the one folder it all goes into. -->
+          <StackPanel IsVisible="{Binding IsPreviewing}">
+            <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.WhatComesIn}" IsVisible="{Binding HasCounts}" />
+            <ctl:BoxedTable IsVisible="{Binding HasCounts}">
+              <ctl:GroupedRows>
+                <ItemsControl x:Name="ExportKinds" ItemsSource="{Binding Kinds}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="sheetsvm:ImportCountRow">
+                      <ctl:FieldRow Classes="boxed" Label="{Binding Label}">
+                        <TextBlock Classes="cell sheets-amount" Text="{Binding Count}" />
+                      </ctl:FieldRow>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.AlreadyInYourVault}" IsVisible="{Binding HasHeld}">
+                  <TextBlock Classes="cell sheets-amount" Text="{Binding HeldText}" />
+                  <ctl:FieldRow.Actions>
+                    <ComboBox x:Name="ExportHeld"
+                              Classes="quiet"
+                              ItemsSource="{Binding HeldChoices}"
+                              SelectedItem="{Binding HeldChoice}"
+                              AutomationProperties.Name="{x:Static res:Strings.AlreadyInYourVault}" />
+                  </ctl:FieldRow.Actions>
+                </ctl:FieldRow>
+              </ctl:GroupedRows>
+            </ctl:BoxedTable>
+            <ctl:Note Classes="sheets-spaced" IsVisible="{Binding HasLanding}">
+              <DockPanel>
+                <ctl:KpIcon DockPanel.Dock="Left" Icon="folder" />
+                <TextBlock x:Name="ExportGoesInto" Classes="note-text"><Run Text="{Binding GoesIntoBefore}" /><Run Classes="sheets-folder" Text="{x:Static sheetsvm:ExportImportViewModel.Folder}" /><Run Text="{Binding GoesIntoAfter}" /></TextBlock>
+              </DockPanel>
+            </ctl:Note>
+          </StackPanel>
+
+          <!-- After the import: what it did. -->
+          <StackPanel Classes="sheets-done" IsVisible="{Binding IsImported}">
+            <ctl:KpIcon Classes="ok" Icon="check" />
+            <TextBlock Text="{Binding ImportedText}" />
+          </StackPanel>
+
+          <!-- Everything not imported, each with why; open in a review where nothing would land. -->
+          <StackPanel IsVisible="{Binding HasNotImported}">
+            <ToggleButton x:Name="ShowNotImported"
+                          Classes="ghost sm sheets-disclosure sheets-left-out"
+                          IsChecked="{Binding NothingLands, Mode=OneWay}"
+                          AutomationProperties.Name="{Binding NotImportedLabel}">
+              <StackPanel Classes="icon-label">
+                <ctl:KpIcon Classes="small" Icon="chevron-right" IsVisible="{Binding !#ShowNotImported.IsChecked}" />
+                <ctl:KpIcon Classes="small" Icon="chevron-down" IsVisible="{Binding #ShowNotImported.IsChecked}" />
+                <TextBlock Text="{Binding NotImportedLabel}" />
+              </StackPanel>
+            </ToggleButton>
+            <ctl:BoxedTable IsVisible="{Binding #ShowNotImported.IsChecked}">
+              <ScrollViewer Classes="sheets-rows">
+                <ItemsControl x:Name="ExportNotImported" ItemsSource="{Binding NotImported}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="sheetsvm:ExportLossRow">
+                      <Border Classes="boxed-row flush">
+                        <StackPanel Classes="sheets-loss">
+                          <TextBlock Text="{Binding Item}" IsVisible="{Binding HasItem}" />
+                          <TextBlock Classes="note" Text="{Binding What}" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </ctl:BoxedTable>
+          </StackPanel>
+
+          <!-- The export is plaintext on disk, and keypaste leaves it there: delete it, and where copies may stay. -->
+          <ctl:Note Classes="warn sheets-warning" IsVisible="{Binding IsImported}">
+            <Grid ColumnDefinitions="Auto,*">
+              <ctl:KpIcon Icon="trash" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Classes="sheets-warning-head" ctl:MachineRuns.Words="{Binding FileName}" Text="{Binding FileName, StringFormat={x:Static res:Strings.ExportDeleteValueNow}}" />
+                <TextBlock Text="{x:Static res:Strings.ExportHoldsYourPasswords}" />
+                <TextBlock Classes="muted" Text="{x:Static res:Strings.ExportBackupsMayHoldACopy}" />
+                <TextBlock Classes="muted mono" Text="{Binding FilePath}" />
+              </StackPanel>
+            </Grid>
+          </ctl:Note>
+
+          <TextBlock Classes="fw-help error under-table"
+                     ctl:MachineRuns.InText="True"
+                     ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}"
+                     IsVisible="{Binding HasTrailingMessage}" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <Grid Grid.Row="2" Classes="sheet-foot sheets-foot" ColumnDefinitions="Auto,*,Auto">
+        <Button x:Name="ExportBack"
+                Classes="ghost"
+                IsVisible="{Binding CanGoBack}"
+                Content="{x:Static res:Strings.Back}"
+                Command="{Binding BackCommand}" />
+        <StackPanel Grid.Column="2">
+          <Button x:Name="ExportCancel"
+                  Content="{x:Static res:Strings.Cancel}"
+                  IsVisible="{Binding !IsImported}"
+                  Command="{Binding CancelCommand}" />
+          <Button x:Name="ExportChooseAnother"
+                  Classes="primary"
+                  IsVisible="{Binding CanChooseAnother}"
+                  Content="{x:Static res:Strings.ChooseAnotherFile}"
+                  Command="{Binding ChooseAnotherCommand}" />
+          <Button x:Name="ExportConfirm"
+                  Classes="primary"
+                  IsVisible="{Binding IsPreviewing}"
+                  Content="{Binding ConfirmText}"
+                  Command="{Binding ConfirmCommand}" />
+          <Button x:Name="ExportDone"
+                  Classes="primary"
+                  IsVisible="{Binding IsImported}"
+                  Content="{x:Static res:Strings.Done}"
+                  Command="{Binding CancelCommand}" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </ctl:SheetBox>
+
+</UserControl>

@@ -1,0 +1,301 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:itemsvm="using:Keypaste.Desktop.ViewModels.Items"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:items="using:Keypaste.Desktop.Views.Items"
+             xmlns:core="using:Keypaste.Core"
+             x:Class="Keypaste.Desktop.Views.Items.NewItemSheet"
+             x:DataType="itemsvm:EntriesViewModel"
+             Classes="awaits-keyboard"
+             IsVisible="{Binding IsAdding, FallbackValue=False}">
+
+  <!-- New item, in place in the item pane (final 1105, app additions A18), drawn as the item pane draws an item by Theme/Patterns/ItemPane.axaml
+       and Theme/Patterns/NewItem.axaml: the header with its kind's tile, the title holding the keyboard and Cancel and Save, then each field's row
+       empty with its placeholder, Add field, and Details. Return saves unless the field takes lines, and Esc discards. -->
+  <UserControl.Resources>
+    <!-- A custom field's row: a template's own labelled by its name, one the person adds with its name typed where the label reads, its type on
+         the chip Edit's rows have, and Remove in its ⋯ menu; a hidden value is typed in the drawn secret editor. -->
+    <DataTemplate x:Key="CustomFieldRow" x:DataType="itemsvm:NewItemCustomField">
+      <StackPanel>
+      <items:PastedLinesView DataContext="{Binding Paste}" IsVisible="{Binding IsOffered}" />
+      <ctl:FieldRow Classes="item-field draft adaptive" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasProblem}" Label="{Binding Name}" Classes.mono-label="{Binding IsMachineName}" Classes.top-label="{Binding HasLines}">
+        <ctl:FieldRow.LabelContent>
+          <TextBox Classes="bare field-name" Classes.mono="{Binding IsMachineName}" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" ctl:EditorSwap.Paste="{Binding NamePaste.PasteCommand}" PlaceholderText="{x:Static res:Strings.Name}" ctl:FocusOn.Request="{Binding Paste.NameRequest}" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
+        </ctl:FieldRow.LabelContent>
+        <ctl:FieldRow.Actions>
+          <Button Classes="icon ghost sm" IsVisible="{Binding !IsPreset}" ToolTip.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}">
+            <ctl:KpIcon Classes="small" Icon="ellipsis" />
+            <Button.Flyout>
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
+                <MenuItem Classes="danger" Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}">
+                  <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
+                </MenuItem>
+              </ctl:ButtonMenu>
+            </Button.Flyout>
+          </Button>
+        </ctl:FieldRow.Actions>
+        <StackPanel>
+          <ctl:FieldCell Classes="in-place no-slot" IsVisible="{Binding !IsBuilt}">
+            <ctl:ValueAndType>
+              <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}" ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
+                <ctl:MaskedInput Classes="bare lines" IsVisible="{Binding TakesSecret}" PlaceholderText="{Binding ValuePlaceholder}" Sink="{Binding Secret}" RevealSource="{Binding Revealed}" MaskedLength="{Binding Secret.MaskedLength}" AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+                <TextBox Classes="bare lines" IsVisible="{Binding TakesText}" Text="{Binding Value}" PlaceholderText="{Binding ValuePlaceholder}" AcceptsReturn="{Binding TakesLines}" AutomationProperties.Name="{Binding Spoken}" />
+                <CalendarDatePicker Classes="in-cell" HorizontalAlignment="Stretch" IsVisible="{Binding TakesDate}" SelectedDate="{Binding Date}" AutomationProperties.Name="{Binding Spoken}" />
+                <CheckBox IsVisible="{Binding TakesCheckbox}" IsChecked="{Binding IsChecked}" AutomationProperties.Name="{Binding Spoken}" />
+              </Panel>
+              <items:FieldTypeChip />
+            </ctl:ValueAndType>
+          </ctl:FieldCell>
+          <!-- A value built from the other fields says so in its place; it is never a secret. -->
+          <ctl:FieldCell Classes="no-slot" IsVisible="{Binding IsBuilt}">
+            <TextBlock Classes="value built" TextWrapping="Wrap" Text="{x:Static res:Strings.BuiltFromTheFields}" />
+          </ctl:FieldCell>
+          <TextBlock Classes="field-problem" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" Text="{Binding Problem}" />
+          <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding NamePaste.Note.Length}" ctl:Announcer.Says="{Binding NamePaste.Note}" Text="{Binding NamePaste.Note}" />
+          <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Secret.Note.Length}" Text="{Binding Secret.Note}" />
+        </StackPanel>
+      </ctl:FieldRow>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Border x:Name="NewItemDialog"
+          Classes="new-item item-sheet"
+          KeyboardNavigation.TabNavigation="Cycle"
+          AutomationProperties.Name="{x:Static res:Strings.NewItem}"
+          ctl:FormKeys.Confirm="{Binding ConfirmAddCommand}" ctl:FormKeys.Cancel="{Binding CancelAddCommand}" ctl:FormKeys.Draft="{Binding NewItemDraft}">
+    <DockPanel DataContext="{Binding NewItem}" x:DataType="itemsvm:NewItemViewModel" IsEnabled="{Binding !IsSaving}">
+
+      <!-- The header: the kind's tile, which switches the kind and carries what was filled in over (F-3), the title holding the keyboard on its
+           edit line, the kind under it, then Cancel and Save; one line under the title says what a kind switch carried over. -->
+      <Border x:Name="NewItemHeader" Classes="item-header" DockPanel.Dock="Top" ctl:ShowInView.OnShow="True">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Button x:Name="NewItemTile" Classes="change-kind" ToolTip.Tip="{x:Static res:Strings.ChangeKind}" AutomationProperties.Name="{Binding ChangeKindSpoken}">
+            <ctl:IconTile Icon="{Binding SelectedTemplate.Icon, FallbackValue=plus}" />
+            <Button.Flyout>
+              <ctl:ButtonMenu Placement="Bottom" ItemsSource="{Binding SwitchTemplates}" ItemContainerTheme="{StaticResource IconCommandItem}" />
+            </Button.Flyout>
+          </Button>
+          <StackPanel Grid.Column="1" Classes="item-heading">
+            <!-- The title's edit line takes the heading's width up to the drawing's 420, from its start. -->
+            <Grid Classes="new-title">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{DynamicResource KpNewItemTitleGrow}" MaxWidth="{DynamicResource KpNewItemTitleWidth}" />
+                <ColumnDefinition Width="{DynamicResource KpNewItemTitleRest}" />
+              </Grid.ColumnDefinitions>
+              <Panel Classes="title-cells">
+                <ctl:FieldCell Classes="in-place new-title" HasError="{Binding HasTitleProblem}">
+                  <TextBox x:Name="NewItemTitle" Classes="bare item-title" Text="{Binding Title}" ctl:EditorSwap.Paste="{Binding TitlePaste.PasteCommand}" PlaceholderText="{x:Static res:Strings.Name}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
+                </ctl:FieldCell>
+              </Panel>
+            </Grid>
+            <!-- Over the browser, the kind's line asks for a click until the window has had the keyboard. -->
+            <Panel>
+              <TextBlock Classes="item-sub" IsVisible="{Binding !AwaitsClick}" Text="{Binding SelectedTemplate.Label, FallbackValue={x:Null}}" />
+              <TextBlock x:Name="NewItemClickFirst" Classes="item-sub" IsVisible="{Binding AwaitsClick}" ctl:Announcer.Says="{x:Static res:Strings.ClickHereThenType}" Text="{x:Static res:Strings.ClickHereThenType}" />
+            </Panel>
+            <TextBlock x:Name="NewItemTitleProblem" ctl:ShowInView.Scrolls="True" Classes="caption danger" TextWrapping="Wrap"
+                       IsVisible="{Binding HasTitleProblem}" ctl:Announcer.Says="{Binding TitleProblem}" Text="{Binding TitleProblem}" />
+            <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding TitlePaste.Note.Length}" ctl:Announcer.Says="{Binding TitlePaste.Note}" Text="{Binding TitlePaste.Note}" />
+            <TextBlock x:Name="NewItemCarriedOver" Classes="caption" TextWrapping="Wrap"
+                       IsVisible="{Binding HasCarriedOver}" ctl:Announcer.Says="{Binding CarriedOver}" Text="{Binding CarriedOver}" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Classes="item-toolbar">
+            <Button x:Name="CancelNewItem" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[items:NewItemSheet].((itemsvm:EntriesViewModel)DataContext).CancelAddCommand, FallbackValue={x:Null}}" />
+            <Button x:Name="CreateItem" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding $parent[items:NewItemSheet].((itemsvm:EntriesViewModel)DataContext).ConfirmAddCommand, FallbackValue={x:Null}}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <ScrollViewer x:Name="NewItemRows" Classes="item-rows" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Classes="item-column">
+          <StackPanel Classes="item-body">
+            <StackPanel Classes="fields-block">
+              <!-- The template's fields, each its row with its placeholder; the row holding the keyboard draws the edit line. -->
+              <Border Classes="fields">
+                <ctl:GroupedRows>
+
+                  <ctl:FieldRow x:Name="KeyNameRow" Classes="item-field draft adaptive top-label" DataValidationErrors.HasErrors="{Binding HasKeyNameProblem}" Label="{x:Static res:Strings.Name}" IsVisible="{Binding ShowsKey}">
+                    <StackPanel>
+                      <ctl:FieldCell Classes="in-place no-slot">
+                        <TextBox x:Name="NewItemKeyName" Classes="bare lines mono" Text="{Binding KeyName}" ctl:EditorSwap.Paste="{Binding KeyNamePaste.PasteCommand}" PlaceholderText="OPENAI_API_KEY" AutomationProperties.Name="{x:Static res:Strings.Name}" ToolTip.Tip="{x:Static res:Strings.TheNameAProjectReadsItUnderX9a2ebe}" />
+                      </ctl:FieldCell>
+                      <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding KeyNamePaste.Note.Length}" ctl:Announcer.Says="{Binding KeyNamePaste.Note}" Text="{Binding KeyNamePaste.Note}" />
+                      <TextBlock x:Name="NewItemKeyNameProblem" ctl:ShowInView.Scrolls="True" Classes="field-problem"
+                                 IsVisible="{Binding HasKeyNameProblem}" ctl:Announcer.Says="{Binding KeyNameProblem}" Text="{Binding KeyNameProblem}" />
+                    </StackPanel>
+                  </ctl:FieldRow>
+
+                  <ctl:FieldRow Classes="item-field draft adaptive top-label" DataValidationErrors.HasErrors="{Binding HasKeyValueProblem}" Label="{x:Static res:Strings.Key}" IsVisible="{Binding ShowsKey}">
+                    <StackPanel>
+                      <ctl:FieldCell Classes="in-place no-slot">
+                        <ctl:MaskedInput x:Name="NewItemKeyValue" Classes="bare lines" Sink="{Binding KeyValue}" MaskedLength="{Binding KeyValue.MaskedLength}" AutomationProperties.Name="{x:Static res:Strings.Key}" />
+                      </ctl:FieldCell>
+                      <TextBlock x:Name="NewItemKeyValueProblem" ctl:ShowInView.Scrolls="True" Classes="field-problem"
+                                 IsVisible="{Binding HasKeyValueProblem}" ctl:Announcer.Says="{Binding KeyValueProblem}" Text="{Binding KeyValueProblem}" />
+                      <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding KeyValue.Note.Length}" Text="{Binding KeyValue.Note}" />
+                    </StackPanel>
+                  </ctl:FieldRow>
+
+                  <!-- Masked, since a connection string holds the password; pasting one fills the rows under it. -->
+                  <ctl:FieldRow Classes="item-field draft adaptive top-label" DataValidationErrors.HasErrors="{Binding HasConnectionStringNote}" Label="{x:Static res:Strings.ConnectionString}" IsVisible="{Binding ShowsConnectionString}">
+                    <ctl:FieldCell Classes="in-place no-slot">
+                      <ctl:MaskedInput x:Name="NewItemConnectionString" Classes="bare lines" Sink="{Binding ConnectionString}" MaskedLength="{Binding ConnectionString.MaskedLength}" PlaceholderText="{x:Static res:Strings.PasteAConnectionString}" AutomationProperties.Name="{x:Static res:Strings.ConnectionString}" />
+                    </ctl:FieldCell>
+                  </ctl:FieldRow>
+                  <Grid Classes="row-help" IsVisible="{Binding ShowsConnectionStringHelp}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
+                      <ColumnDefinition Width="{DynamicResource KpValueShare}" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="1" Text="{x:Static res:Strings.PasteAConnectionStringToFillTheFields}" />
+                  </Grid>
+                  <Grid Classes="row-help problem" IsVisible="{Binding HasConnectionStringNote}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
+                      <ColumnDefinition Width="{DynamicResource KpValueShare}" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="1" x:Name="NewItemConnectionStringNote" ctl:Announcer.Says="{Binding ConnectionStringNote}" Text="{Binding ConnectionStringNote}" />
+                  </Grid>
+
+                  <!-- The engine gives the DATABASE_URL its scheme; a pasted string chooses it. -->
+                  <ctl:FieldRow Classes="item-field draft adaptive" Label="{x:Static res:Strings.Engine}" IsVisible="{Binding ShowsEngine}">
+                    <ComboBox x:Name="NewItemEngine" Classes="quiet field-pick" ItemsSource="{x:Static core:DatabaseEngines.All}" SelectedItem="{Binding Engine}" AutomationProperties.Name="{x:Static res:Strings.Engine}" />
+                  </ctl:FieldRow>
+
+                  <ctl:FieldRow Classes="item-field draft adaptive top-label" Label="{x:Static res:Strings.Host}" IsVisible="{Binding ShowsHost}">
+                    <StackPanel>
+                      <ctl:FieldCell Classes="in-place no-slot">
+                        <TextBox x:Name="NewItemHost" Classes="bare lines" Text="{Binding Host}" ctl:EditorSwap.Paste="{Binding HostPaste.PasteCommand}" PlaceholderText="{Binding HostExample}" AutomationProperties.Name="{x:Static res:Strings.Host}" />
+                      </ctl:FieldCell>
+                      <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding HostPaste.Note.Length}" ctl:Announcer.Says="{Binding HostPaste.Note}" Text="{Binding HostPaste.Note}" />
+                    </StackPanel>
+                  </ctl:FieldRow>
+
+                  <!-- A template's own fields come next, so a database's port and name sit under its host and a Wi-Fi's network name above its password. -->
+                  <ItemsControl x:Name="NewItemPresetFields" ItemsSource="{Binding PresetCustomFields}" IsVisible="{Binding PresetCustomFields.Count}" ItemTemplate="{StaticResource CustomFieldRow}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <ctl:GroupedRows />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                  </ItemsControl>
+
+                  <ctl:FieldRow Classes="item-field draft adaptive top-label" Label="{Binding SelectedTemplate.UsernameLabel, FallbackValue={x:Static res:Strings.Username}}" IsVisible="{Binding ShowsUsername}">
+                    <!-- Lists the usernames this vault already uses that hold what is typed, under the row, since its text keeps to the row's end. -->
+                    <StackPanel>
+                      <ctl:FieldCell Classes="in-place no-slot">
+                        <ctl:UsernameBox x:Name="NewEntryUsername"
+                                         Classes="bare lines"
+                                         ctl:EditorSwap.Paste="{Binding UsernamePaste.PasteCommand}"
+                                         ListsAsTyped="True"
+                                         PlaceholderText="{Binding SelectedTemplate.UsernamePlaceholder, FallbackValue={x:Static res:Strings.UsernameOrEmail}}"
+                                         AutomationProperties.Name="{x:Static res:Strings.Username}"
+                                         Text="{Binding Username, Mode=TwoWay}"
+                                         ItemsSource="{Binding UsedUsernames}"
+                                         Suggest="{Binding SuggestUsernames}"
+                                         Suggestions="{Binding SuggestedUsernames}"
+                                         ctl:Announcer.Says="{Binding SuggestedUsernamesSpoken}" />
+                      </ctl:FieldCell>
+                      <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding UsernamePaste.Note.Length}" ctl:Announcer.Says="{Binding UsernamePaste.Note}" Text="{Binding UsernamePaste.Note}" />
+                    </StackPanel>
+                  </ctl:FieldRow>
+
+                  <!-- The password starts empty; Generate at the row's end fills it, and the generator it opens sets how. -->
+                  <ctl:FieldRow Classes="item-field draft adaptive top-label" Label="{x:Static res:Strings.Password}" IsVisible="{Binding ShowsPassword}">
+                    <ctl:FieldRow.Actions>
+                      <Button x:Name="NewEntryGenerate" Classes="ghost row-action" Command="{Binding OpenGeneratorCommand}" ToolTip.Tip="{x:Static res:Strings.GenerateAPassword}" AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
+                        <StackPanel Classes="icon-label">
+                          <ctl:KpIcon Classes="small" Icon="wand-2" />
+                          <TextBlock Text="{x:Static res:Strings.Generate}" />
+                        </StackPanel>
+                      </Button>
+                    </ctl:FieldRow.Actions>
+                    <StackPanel>
+                      <ctl:FieldCell Classes="in-place no-slot">
+                        <ctl:MaskedInput x:Name="NewEntryPassword" Classes="bare lines" Sink="{Binding Password}" MaskedLength="{Binding Password.MaskedLength}" PlaceholderText="{x:Static res:Strings.TypeOrGenerateOne}" AutomationProperties.Name="{x:Static res:Strings.Password}" />
+                      </ctl:FieldCell>
+                      <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Password.Note.Length}" Text="{Binding Password.Note}" />
+                    </StackPanel>
+                  </ctl:FieldRow>
+
+                  <!-- A template's fields that follow the password: a database's SSL mode and the DATABASE_URL built from the fields. -->
+                  <ItemsControl x:Name="NewItemTrailFields" ItemsSource="{Binding TrailCustomFields}" IsVisible="{Binding TrailCustomFields.Count}" ItemTemplate="{StaticResource CustomFieldRow}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <ctl:GroupedRows />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                  </ItemsControl>
+
+                  <ctl:FieldRow Classes="item-field draft adaptive top-label" Label="{x:Static res:Strings.URL}" IsVisible="{Binding ShowsUrl}">
+                    <StackPanel>
+                      <ctl:FieldCell Classes="in-place no-slot">
+                        <TextBox x:Name="NewEntryUrl" Classes="bare lines" Text="{Binding Url}" ctl:EditorSwap.Paste="{Binding UrlPaste.PasteCommand}" PlaceholderText="{x:Static res:Strings.WebsitePlaceholder}" AutomationProperties.Name="{x:Static res:Strings.URL}" />
+                      </ctl:FieldCell>
+                      <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding UrlPaste.Note.Length}" ctl:Announcer.Says="{Binding UrlPaste.Note}" Text="{Binding UrlPaste.Note}" />
+                    </StackPanel>
+                  </ctl:FieldRow>
+
+                  <!-- A one-time code's setup key is the seed every code is computed from: Add setup key… opens its masked input in the row. -->
+                  <ctl:FieldRow Classes="item-field draft adaptive top-label" DataValidationErrors.HasErrors="{Binding HasOneTimeCodeProblem}" Label="{x:Static res:Strings.OneTimeCode}" IsVisible="{Binding ShowsOneTimeCode}">
+                    <StackPanel>
+                      <ctl:FieldCell Classes="no-slot" IsVisible="{Binding !TakesSetupKey}">
+                        <Button x:Name="NewItemAddSetupKey" Classes="link" Content="{x:Static res:Strings.AddSetupKey}" Command="{Binding AddSetupKeyCommand}" />
+                      </ctl:FieldCell>
+                      <ctl:FieldCell Classes="in-place no-slot" IsVisible="{Binding TakesSetupKey}">
+                        <ctl:MaskedInput x:Name="NewItemOneTimeCode" Classes="bare lines" Sink="{Binding OneTimeCode}" MaskedLength="{Binding OneTimeCode.MaskedLength}" ToolTip.Tip="{x:Static res:Strings.OptionalTheSetupKeyOrOtpauthLink}" AutomationProperties.Name="{x:Static res:Strings.OneTimeCode}" />
+                      </ctl:FieldCell>
+                      <TextBlock x:Name="NewItemOneTimeCodeProblem" ctl:ShowInView.Scrolls="True" Classes="field-problem"
+                                 IsVisible="{Binding HasOneTimeCodeProblem}" ctl:Announcer.Says="{Binding OneTimeCodeProblem}" Text="{Binding OneTimeCodeProblem}" />
+                      <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding OneTimeCode.Note.Length}" Text="{Binding OneTimeCode.Note}" />
+                    </StackPanel>
+                  </ctl:FieldRow>
+
+                  <ctl:FieldRow Classes="item-field draft adaptive top-label" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding ShowsNotes}">
+                    <ctl:FieldCell Classes="in-place no-slot">
+                      <TextBox x:Name="NewItemNotes" Classes="bare lines" AcceptsReturn="True" Text="{Binding Notes}" PlaceholderText="{x:Static res:Strings.AddANote}" AutomationProperties.Name="{x:Static res:Strings.Notes}" />
+                    </ctl:FieldCell>
+                  </ctl:FieldRow>
+
+                  <!-- The fields the person adds, each with its name typed in its row. -->
+                  <ItemsControl x:Name="NewItemCustomFields" ItemsSource="{Binding AddedCustomFields}" IsVisible="{Binding AddedCustomFields.Count}" ItemTemplate="{StaticResource CustomFieldRow}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <ctl:GroupedRows />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                  </ItemsControl>
+
+                  <!-- Add field, the rows' last, as the item pane has it: an empty row, its name holding the keyboard. -->
+                  <ctl:FieldRow Classes="item-field add-row">
+                    <Button x:Name="AddNewItemField" Classes="field-add" Command="{Binding AddFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.AddField}">
+                      <StackPanel>
+                        <ctl:KpIcon Classes="small" Icon="plus" />
+                        <TextBlock Text="{x:Static res:Strings.AddField}" />
+                      </StackPanel>
+                    </Button>
+                  </ctl:FieldRow>
+                </ctl:GroupedRows>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Details, as the item pane has them: where the item will be. -->
+          <StackPanel x:Name="NewItemDetails" Classes="details">
+            <TextBlock Classes="table-label" Text="{x:Static res:Strings.Details}" />
+            <ctl:BoxedTable>
+              <ctl:GroupedRows>
+                <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.Location}">
+                  <TextBlock x:Name="NewItemLocation" Classes="value" Text="{Binding LocationLine}" TextTrimming="CharacterEllipsis" />
+                </ctl:FieldRow>
+              </ctl:GroupedRows>
+            </ctl:BoxedTable>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+
+</UserControl>

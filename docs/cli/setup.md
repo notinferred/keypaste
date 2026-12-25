@@ -87,7 +87,7 @@ Claude Desktop, and any tool that reads `mcpServers` JSON:
 }
 ```
 
-| Claude Desktop's file | |
+| System | Claude Desktop's file |
 | --- | --- |
 | macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Windows | `%APPDATA%\Claude\claude_desktop_config.json` |

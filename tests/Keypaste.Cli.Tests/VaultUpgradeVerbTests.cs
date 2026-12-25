@@ -79,7 +79,7 @@ public sealed class VaultUpgradeVerbTests : IDisposable
     }
 
     [Fact]
-    public void A_vault_that_needs_the_upgrade_and_cannot_be_written_is_refused_and_left_as_it_is()
+    public void A_vault_that_needs_the_upgrade_and_cannot_be_written_is_read_and_left_as_it_is()
     {
         if (OperatingSystem.IsWindows())
         {
@@ -95,10 +95,9 @@ public sealed class VaultUpgradeVerbTests : IDisposable
         {
             _harness.Prompt.Enqueue(UpgradeFixture.Password);
 
-            _harness.AssertExit(ExitCode.Refused, _harness.Run("project", "show", "shop", "--vault", _path));
+            _harness.AssertExit(ExitCode.Success, _harness.Run("project", "show", "shop", "--vault", _path));
 
-            Assert.Contains("this vault needs a one-time upgrade to keypaste's current format before this keypaste can read it, and keypaste can't write it", _harness.Err, StringComparison.Ordinal);
-            Assert.Empty(_harness.Out);
+            Assert.Contains("DATABASE_URL", _harness.Out, StringComparison.Ordinal);
         }
         finally
         {

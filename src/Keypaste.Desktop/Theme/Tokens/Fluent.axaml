@@ -1,0 +1,256 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    Fluent's own resource keys, re-pointed at the tokens so every stock control is on-brand before
+    any view asks for a class. Application resources are looked up before FluentTheme's, which is
+    what makes this an override rather than a fork. Each brush reads its colour from the palette in
+    Primitives.axaml, as the token it matches in Tokens.axaml does, because a theme dictionary cannot
+    alias another theme dictionary's brush reliably.
+  -->
+
+  <ResourceDictionary.ThemeDictionaries>
+
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="ButtonBorderBrush" Color="{StaticResource KpWhiteA9}" />
+      <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="{StaticResource KpWhiteA9}" />
+      <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="{StaticResource KpWhiteA9}" />
+      <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="{StaticResource KpWhiteA9}" />
+      <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="{StaticResource KpWhiteA9}" />
+      <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="{StaticResource KpWhiteA9}" />
+      <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="{StaticResource KpWhiteA9}" />
+      <SolidColorBrush x:Key="SliderThumbBackground" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="{StaticResource KpSlate80}" />
+      <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="{StaticResource KpSlate80}" />
+      <SolidColorBrush x:Key="SliderTrackFill" Color="{StaticResource KpWhiteA10}" />
+      <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="{StaticResource KpWhiteA10}" />
+      <SolidColorBrush x:Key="SliderTrackValueFill" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="SystemRegionBrush" Color="{StaticResource KpNight29}" />
+      <StaticResource x:Key="SystemRegionColor" ResourceKey="KpNight29" />
+
+      <SolidColorBrush x:Key="ButtonBackground" Color="{StaticResource KpWhiteA5}" />
+      <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{StaticResource KpWhiteA7}" />
+      <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{StaticResource KpWhiteA10}" />
+      <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+      <SolidColorBrush x:Key="ButtonForeground" Color="{StaticResource KpSlate80}" />
+      <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="{StaticResource KpSlate80}" />
+      <SolidColorBrush x:Key="ButtonForegroundPressed" Color="{StaticResource KpSlate80}" />
+      <StaticResource x:Key="ButtonForegroundDisabled" ResourceKey="KpDim" />
+      <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="Transparent" />
+      <StaticResource x:Key="AccentButtonForegroundDisabled" ResourceKey="KpDim" />
+
+      <SolidColorBrush x:Key="ToggleButtonBackground" Color="{StaticResource KpWhiteA5}" />
+      <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="{StaticResource KpWhiteA7}" />
+      <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="{StaticResource KpWhiteA10}" />
+      <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="Transparent" />
+      <SolidColorBrush x:Key="ToggleButtonForeground" Color="{StaticResource KpSlate80}" />
+      <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="{StaticResource KpSlate80}" />
+      <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="{StaticResource KpSlate80}" />
+      <StaticResource x:Key="ToggleButtonForegroundDisabled" ResourceKey="KpDim" />
+
+      <SolidColorBrush x:Key="TextControlBackground" Color="{StaticResource KpWhiteA5}" />
+      <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{StaticResource KpWhiteA5}" />
+      <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{StaticResource KpWhiteA5}" />
+      <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent" />
+      <SolidColorBrush x:Key="TextControlBorderBrush" Color="{StaticResource KpWhiteA25}" />
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{StaticResource KpWhiteA35}" />
+      <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="{StaticResource KpWhiteA7}" />
+      <SolidColorBrush x:Key="TextControlForeground" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="TextControlForegroundFocused" Color="{StaticResource KpSlate93}" />
+      <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="KpDim" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="{StaticResource KpSlate53}" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="{StaticResource KpSlate53}" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="{StaticResource KpSlate53}" />
+      <StaticResource x:Key="TextControlPlaceholderForegroundDisabled" ResourceKey="KpDim" />
+      <SolidColorBrush x:Key="TextControlButtonForeground" Color="{StaticResource KpSlate60}" />
+      <SolidColorBrush x:Key="TextControlButtonForegroundPointerOver" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="TextControlButtonBackgroundPointerOver" Color="{StaticResource KpWhiteA4}" />
+
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUnchecked" Color="Transparent" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUncheckedPointerOver" Color="{StaticResource KpWhiteA4}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillUncheckedPressed" Color="{StaticResource KpWhiteA10}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="{StaticResource KpWhiteA25}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPointerOver" Color="{StaticResource KpWhiteA35}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUncheckedPressed" Color="{StaticResource KpWhiteA35}" />
+      <SolidColorBrush x:Key="CheckBoxForegroundUnchecked" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="CheckBoxForegroundUncheckedPointerOver" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="CheckBoxForegroundUncheckedPressed" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="CheckBoxForegroundChecked" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="CheckBoxForegroundCheckedPointerOver" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="CheckBoxForegroundCheckedPressed" Color="{StaticResource KpSlate93}" />
+      <StaticResource x:Key="CheckBoxForegroundUncheckedDisabled" ResourceKey="KpDim" />
+      <StaticResource x:Key="CheckBoxForegroundCheckedDisabled" ResourceKey="KpDim" />
+
+      <SolidColorBrush x:Key="RadioButtonForeground" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="RadioButtonForegroundPointerOver" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="RadioButtonForegroundPressed" Color="{StaticResource KpSlate93}" />
+      <StaticResource x:Key="RadioButtonForegroundDisabled" ResourceKey="KpDim" />
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseStroke" Color="{StaticResource KpWhiteA25}" />
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseStrokePointerOver" Color="{StaticResource KpWhiteA35}" />
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseFill" Color="Transparent" />
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseFillPointerOver" Color="{StaticResource KpWhiteA4}" />
+
+      <SolidColorBrush x:Key="ToggleSwitchFillOff" Color="{StaticResource KpWhiteA12}" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOffPointerOver" Color="{StaticResource KpWhiteA16}" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOffPressed" Color="{StaticResource KpWhiteA12}" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="{StaticResource KpWhiteA25}" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" Color="{StaticResource KpWhiteA35}" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="{StaticResource KpSlate80}" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPointerOver" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="ToggleSwitchContentForeground" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillIndeterminate" Color="{StaticResource KpSlate93}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillIndeterminatePointerOver" Color="{StaticResource KpSlate80}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillIndeterminatePressed" Color="{StaticResource KpSlate80}" />
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminate" Color="{StaticResource KpNight29}" />
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminatePointerOver" Color="{StaticResource KpNight29}" />
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundIndeterminatePressed" Color="{StaticResource KpNight29}" />
+
+      <SolidColorBrush x:Key="ComboBoxBackground" Color="{StaticResource KpWhiteA5}" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="{StaticResource KpWhiteA5}" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="Transparent" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="Transparent" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="{StaticResource KpWhiteA25}" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="{StaticResource KpWhiteA35}" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="{StaticResource KpWhiteA7}" />
+      <SolidColorBrush x:Key="CalendarDatePickerBorderBrush" Color="{StaticResource KpWhiteA25}" />
+      <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPointerOver" Color="{StaticResource KpWhiteA35}" />
+      <SolidColorBrush x:Key="CalendarDatePickerBorderBrushPressed" Color="{StaticResource KpWhiteA35}" />
+      <SolidColorBrush x:Key="CalendarDatePickerBorderBrushDisabled" Color="{StaticResource KpWhiteA7}" />
+      <SolidColorBrush x:Key="ComboBoxForeground" Color="{StaticResource KpSlate93}" />
+      <StaticResource x:Key="ComboBoxForegroundDisabled" ResourceKey="KpDim" />
+      <StaticResource x:Key="ComboBoxDropDownGlyphForeground" ResourceKey="KpDim" />
+      <!-- A choice's list and a field's suggestions are DESIGN's menu-box (DX-030): surface, ring-surface. -->
+      <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{StaticResource KpNight76}" />
+      <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="{StaticResource KpWhiteA9}" />
+      <SolidColorBrush x:Key="AutoCompleteBoxSuggestionsListBackground" Color="{StaticResource KpNight76}" />
+      <SolidColorBrush x:Key="AutoCompleteBoxSuggestionsListBorderBrush" Color="{StaticResource KpWhiteA9}" />
+
+      <!-- 40% white, 3:1 or more against every pane and the backdrop's glow (WCAG 1.4.11). -->
+      <StaticResource x:Key="ScrollBarThumbBackgroundColor" ResourceKey="KpWhiteA40" />
+      <StaticResource x:Key="ScrollBarPanningThumbBackgroundColor" ResourceKey="KpWhiteA10" />
+      <StaticResource x:Key="ScrollBarThumbFillPointerOver" ResourceKey="KpDim" />
+      <StaticResource x:Key="ScrollBarThumbFillPressed" ResourceKey="KpDim" />
+      <SolidColorBrush x:Key="ScrollBarButtonArrowForeground" Color="{StaticResource KpSlate60}" />
+
+      <SolidColorBrush x:Key="SystemControlFocusVisualSecondaryBrush" Color="{StaticResource KpNight29}" />
+
+      <SolidColorBrush x:Key="ToolTipBackground" Color="{StaticResource KpNight76}" />
+      <SolidColorBrush x:Key="ToolTipBorderBrush" Color="{StaticResource KpWhiteA24}" />
+      <SolidColorBrush x:Key="ToolTipForeground" Color="{StaticResource KpSlate93}" />
+
+      <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="{StaticResource KpNight76}" />
+      <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="KpSurface" />
+      <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="KpRingSurface" />
+      <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="KpSel" />
+      <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="KpSel" />
+      <StaticResource x:Key="MenuFlyoutItemForeground" ResourceKey="KpText2" />
+      <StaticResource x:Key="MenuFlyoutItemForegroundPointerOver" ResourceKey="KpInk" />
+      <StaticResource x:Key="MenuFlyoutItemForegroundPressed" ResourceKey="KpInk" />
+      <StaticResource x:Key="MenuFlyoutItemForegroundDisabled" ResourceKey="KpDim" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" ResourceKey="KpDim" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" ResourceKey="KpDim" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPressed" ResourceKey="KpDim" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled" ResourceKey="KpDim" />
+
+      <!-- The accent: the design's, never the system's. -->
+      <StaticResource x:Key="SystemAccentColor" ResourceKey="KpBlue65" />
+      <StaticResource x:Key="SystemAccentColorDark1" ResourceKey="KpBlue56" />
+      <StaticResource x:Key="SystemAccentColorDark2" ResourceKey="KpBlue45" />
+      <StaticResource x:Key="SystemAccentColorDark3" ResourceKey="KpBlue35" />
+      <StaticResource x:Key="SystemAccentColorLight1" ResourceKey="KpBlue72" />
+      <StaticResource x:Key="SystemAccentColorLight2" ResourceKey="KpBlue79" />
+      <StaticResource x:Key="SystemAccentColorLight3" ResourceKey="KpBlue86" />
+      <!-- The main button: a darker blue than the accent, so its white words read at 5:1, a step darker under the pointer and another when pressed. -->
+      <SolidColorBrush x:Key="AccentButtonBackground" Color="{StaticResource KpBlue51}" />
+      <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="{StaticResource KpBlue47}" />
+      <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="{StaticResource KpBlue44}" />
+      <SolidColorBrush x:Key="AccentButtonForeground" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="{StaticResource KpBlue60}" />
+      <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="{StaticResource KpBlue55}" />
+      <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="{StaticResource KpBlue65A40}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="{StaticResource KpBlue60}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="{StaticResource KpBlue55}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="{StaticResource KpBlue60}" />
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="{StaticResource KpBlue55}" />
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="{StaticResource KpBlue60}" />
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="{StaticResource KpBlue55}" />
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="{StaticResource KpBlue60}" />
+      <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="{StaticResource KpBlue55}" />
+      <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="{StaticResource KpWhite}" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="{StaticResource KpBlue65}" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="{StaticResource KpBlue60}" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="{StaticResource KpBlue55}" />
+    </ResourceDictionary>
+
+  </ResourceDictionary.ThemeDictionaries>
+
+  <SolidColorBrush x:Key="AccentButtonBorderBrush" Color="Transparent" />
+  <SolidColorBrush x:Key="AccentButtonBorderBrushPointerOver" Color="Transparent" />
+  <SolidColorBrush x:Key="AccentButtonBorderBrushPressed" Color="Transparent" />
+  <SolidColorBrush x:Key="AccentButtonBorderBrushDisabled" Color="Transparent" />
+  <Thickness x:Key="ButtonPadding">12,4</Thickness>
+
+  <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="Transparent" />
+  <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="Transparent" />
+  <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="Transparent" />
+
+  <!-- Fluent draws a placeholder at half its colour, too faint to read. -->
+  <StaticResource x:Key="TextControlPlaceholderOpacity" ResourceKey="KpOpacityRest" />
+  <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
+  <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+  <Thickness x:Key="TextControlThemePadding">12,6</Thickness>
+
+  <!-- Fluent sets these directly on the menu's rows and columns, inside the presenter. -->
+  <StaticResource x:Key="MenuFlyoutScrollerMargin" ResourceKey="KpMenuBoxPad" />
+  <StaticResource x:Key="MenuIconPresenterMargin" ResourceKey="KpMenuIconMargin" />
+  <StaticResource x:Key="MenuInputGestureTextMargin" ResourceKey="KpMenuRowEndMargin" />
+
+  <!-- A choice's list is DESIGN's menu-box: its rows 6 in from its edge, with no margin of Fluent's round them. The template sets these on its
+       parts, where a style's setter can't reach. -->
+  <Thickness x:Key="ComboBoxDropdownBorderPadding">6</Thickness>
+  <Thickness x:Key="ComboBoxDropdownContentMargin">0</Thickness>
+
+  <SolidColorBrush x:Key="ScrollBarBackground" Color="Transparent" />
+  <SolidColorBrush x:Key="ScrollBarBackgroundPointerOver" Color="Transparent" />
+  <SolidColorBrush x:Key="ScrollBarTrackFill" Color="Transparent" />
+  <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver" Color="Transparent" />
+  <x:Double x:Key="ScrollBarSize">10</x:Double>
+
+  <!-- Focus: a 2px gap in the window's colour, then a 2px accent ring. -->
+  <Thickness x:Key="SystemControlFocusVisualPrimaryThickness">2</Thickness>
+  <Thickness x:Key="SystemControlFocusVisualSecondaryThickness">2</Thickness>
+  <Thickness x:Key="SystemControlFocusVisualMargin">-4</Thickness>
+
+  <StaticResource x:Key="ContentControlThemeFontFamily" ResourceKey="KpSans" />
+  <x:Double x:Key="ControlContentThemeFontSize">13</x:Double>
+  <CornerRadius x:Key="ControlCornerRadius">7</CornerRadius>
+  <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
+
+</ResourceDictionary>

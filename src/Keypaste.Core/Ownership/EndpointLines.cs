@@ -22,8 +22,9 @@ internal static class EndpointLines
     /// <param name="stop">Stops listening.</param>
     /// <param name="delivered">Told of a reply once it is written; null for none.</param>
     /// <param name="undelivered">Told of a reply that could not be written, as when the requester gave up waiting for it and hung up; null for none.</param>
+    /// <param name="acknowledged">Told once a peer confirms it read the reply; null for the usual exchange without confirmation.</param>
     /// <returns>Once the connection is done with; never an exception for a peer that went or was too slow.</returns>
-    internal static async Task AnswerAsync(NamedPipeServerStream pipe, Func<JsonObject, JsonObject> answer, TimeSpan lineBound, TimeProvider clock, CancellationToken stop, Action<JsonObject>? delivered = null, Action<JsonObject>? undelivered = null)
+    internal static async Task AnswerAsync(NamedPipeServerStream pipe, Func<JsonObject, JsonObject> answer, TimeSpan lineBound, TimeProvider clock, CancellationToken stop, Action<JsonObject>? delivered = null, Action<JsonObject>? undelivered = null, Action<JsonObject>? acknowledged = null)
     {
         try
         {
@@ -50,8 +51,14 @@ internal static class EndpointLines
             delivered?.Invoke(reply);
 
             // Hanging up before the peer has read the reply discards it on Windows, so the peer hangs up first.
-            while (await pipe.ReadAsync(new byte[1], either.Token).ConfigureAwait(false) > 0)
+            var next = new byte[1];
+            while (await pipe.ReadAsync(next, either.Token).ConfigureAwait(false) > 0)
             {
+                if (next[0] == (byte)'+')
+                {
+                    acknowledged?.Invoke(reply);
+                    acknowledged = null;
+                }
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)
@@ -66,25 +73,51 @@ internal static class EndpointLines
     /// <param name="lineBound">How long the exchange may take once connected.</param>
     /// <param name="request">The line.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <param name="finishOnceSent">Whether to finish a started line within its bound so a cancellation can name the acknowledged wait.</param>
+    /// <param name="acknowledge">Whether the app needs confirmation that the bridge read its reply before the app can quit.</param>
+    /// <param name="sent">Told when the request was written, even if the reply is lost.</param>
+    /// <param name="outOfReach">Told when an app is there and this process could not reach it, so no line was sent.</param>
+    /// <param name="orPersonsOwn">As <see cref="Ipc.ApproverClient.ConnectPipeAsync"/> takes it; only for the lock line.</param>
     /// <returns>The reply, or null when no app answered, the exchange failed, or it was cancelled.</returns>
-    internal static async Task<JsonObject?> ExchangeAsync(string name, TimeSpan connectBound, TimeSpan lineBound, JsonObject request, CancellationToken cancellationToken)
+    internal static async Task<JsonObject?> ExchangeAsync(string name, TimeSpan connectBound, TimeSpan lineBound, JsonObject request, CancellationToken cancellationToken, bool finishOnceSent = false, bool acknowledge = false, Action? sent = null, Action? outOfReach = null, bool orPersonsOwn = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
 
         try
         {
             // Connected off the pool, for the reason ApproverClient.TryConnectAsync gives: a pool-run connect can expire before it tries the pipe.
-            await using var pipe = await Ipc.ApproverClient.ConnectPipeAsync(name, connectBound, cancellationToken).ConfigureAwait(false);
+            var (connected, unreached) = await Ipc.ApproverClient.ConnectPipeAsync(name, connectBound, cancellationToken, orPersonsOwn).ConfigureAwait(false);
+            await using var pipe = connected;
 
             if (pipe is null)
             {
+                if (unreached)
+                {
+                    outOfReach?.Invoke();
+                }
+
                 return null;
             }
 
-            using var bound = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            using var bound = finishOnceSent ? new CancellationTokenSource() : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             bound.CancelAfter(lineBound);
             await WriteLineAsync(pipe, request, bound.Token).ConfigureAwait(false);
-            return await ReadLineAsync(pipe, bound.Token).ConfigureAwait(false);
+            sent?.Invoke();
+            var reply = await ReadLineAsync(pipe, bound.Token).ConfigureAwait(false);
+            if (acknowledge && reply is not null)
+            {
+                try
+                {
+                    await pipe.WriteAsync("+"u8.ToArray(), bound.Token).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException)
+                {
+                    // A lost acknowledgement cannot undo the reply we read.
+                }
+            }
+
+            return reply;
         }
         catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or SocketException or InvalidOperationException or OperationCanceledException)
         {

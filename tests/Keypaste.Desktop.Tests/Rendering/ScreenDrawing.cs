@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -6,7 +7,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.Styling;
-using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -33,13 +33,31 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Session;
-using Keypaste.Desktop.Tests.ViewModels;
-using Keypaste.Desktop.Theme;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Tests.ViewModels.Agents;
+using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.Theme.Controls;
+using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Search;
+using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Suggestions;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Search;
+using Keypaste.Desktop.Views.Security;
+using Keypaste.Desktop.Views.Settings;
+using Keypaste.Desktop.Views.Sheets;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -57,14 +75,23 @@ internal static partial class ScreenDrawing
     private const int _width = 1280;
     private const int _height = 800;
 
+    /// <summary>The drawings' window width, at which a state is drawn unless a check asks for another.</summary>
+    internal const int DrawingWidth = _width;
+
     private static readonly EntryName _apiHome = ProjectVariables.Home("acme-api");
     private static readonly EntryName _openAi = new("Services", "OpenAI");
 
     /// <summary>The agents screen, drawn apart from <see cref="ScreenNames"/> since it is asynchronous and sets up its own vault.</summary>
     internal const string Agents = "agents";
 
-    /// <summary>Set while a test walks frames for reach, for <see cref="Save"/> to add what each cuts off instead of writing it.</summary>
+    // A keyboard check needs the original render and every assertion, with no files for an export.
+    internal const string NoExport = "";
+
+    /// <summary>Set while a test walks frames for reach, for <see cref="Save"/> to add what is wrong in each, such as a control cut off, instead of writing it.</summary>
     internal static List<string>? CutOff { get; set; }
+
+    /// <summary>Set while a test walks frames, for <see cref="Save"/> to hand it each frame's window and name after drawing it.</summary>
+    internal static Action<TopLevel, string>? EachFrame { get; set; }
 
     /// <summary>A group of screens: its name, whether it draws from the demo vault, and how it draws into a folder.</summary>
     private sealed record Screen(string Name, Action<DemoVault, string> Draw, bool UsesDemo = true);
@@ -127,16 +154,25 @@ internal static partial class ScreenDrawing
 
     /// <summary>
     /// Settings › About's updates while a release downloads in the background, and once it is ready, with the notice at the
-    /// window's foot; then the notice after Disable automatic updates, a refused download, the first start on the new version,
+    /// window's foot; then the notice once automatic installs are turned off, a refused download, the first start on the new version,
     /// and Install updates automatically held off while Check for updates automatically is off; then each copy that can't
     /// update itself.
     /// </summary>
     private static void DrawUpdates(DemoVault demo, string output)
     {
+        static Panel WithUpdateResult(SettingsViewModel settings, AppUpdates updates) => new()
+        {
+            Children =
+            {
+                new SettingsView { DataContext = settings },
+                new UpdateResultView { DataContext = updates, Margin = WindowChrome.NoticeMargin, VerticalAlignment = VerticalAlignment.Bottom },
+            },
+        };
+
         using var updater = new RenderedUpdater();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: demo.Home);
         var preferences = new DesktopPreferences(demo.Home);
-        preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
+        preferences.Update(settings => settings with { InstallUpdatesAutomatically = true });
         using var updates = new AppUpdates(updater, preferences, new ManualClock(AppClock.Start), action => action());
         using var settings = new SettingsViewModel(session, demo.Home, preferences, new FakeVaultFilePicker()) { Updates = updates };
 
@@ -156,17 +192,17 @@ internal static partial class ScreenDrawing
         Save(window, output, "04p-update-ready-strip");
         window.Height = 1900 * InterfaceZoom.Factor;
 
-        updates.DisableAutomaticUpdatesCommand.Execute(null);
+        settings.InstallUpdates = false;
         WindowInput.Drain();
         Save(window, output, "04l-settings-update-ready-install-off");
         window.Close();
 
-        preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
+        preferences.Update(settings => settings with { InstallUpdatesAutomatically = true });
         using var refusing = new RenderedUpdater { Refusal = Core.Updates.UpdateRefusal.SignatureInvalid };
-        using var refused = new AppUpdates(refusing, preferences, new ManualClock(AppClock.Start), action => action());
+        using var refused = new AppUpdates(refusing, preferences, new ManualClock(AppClock.Start), action => action()) { Web = new DrawnWebLauncher() };
         using var refusedSettings = new SettingsViewModel(session, demo.Home, preferences, new FakeVaultFilePicker()) { Updates = refused };
         Wait(refused.CheckNowCommand.ExecuteAsync(null));
-        var failed = Show(new SettingsView { DataContext = refusedSettings });
+        var failed = Show(WithUpdateResult(refusedSettings, refused));
         failed.ShowUpdates(refused);
         failed.Height = 1900 * InterfaceZoom.Factor;
         Save(failed, output, "04n-settings-update-refused");
@@ -174,10 +210,10 @@ internal static partial class ScreenDrawing
 
         preferences.KeepUpdateRecords(null, "1.0.0");
         using var afterUpdate = new RenderedUpdater();
-        using var updated = new AppUpdates(afterUpdate, preferences, new ManualClock(AppClock.Start), action => action());
+        using var updated = new AppUpdates(afterUpdate, preferences, new ManualClock(AppClock.Start), action => action()) { Web = new DrawnWebLauncher() };
         using var updatedSettings = new SettingsViewModel(session, demo.Home, preferences, new FakeVaultFilePicker()) { Updates = updated };
         updated.Start();
-        var unlock = Show(new SettingsView { DataContext = updatedSettings });
+        var unlock = Show(WithUpdateResult(updatedSettings, updated));
         unlock.ShowUpdates(updated);
         unlock.Height = 1900 * InterfaceZoom.Factor;
         Save(unlock, output, "04m-updated-notice");
@@ -221,7 +257,8 @@ internal static partial class ScreenDrawing
 
     /// <summary>
     /// Help › Uninstall keypaste…: the menu entry, the dialog over the unlock screen with every vault locked, then over the
-    /// window, listing what it would remove, and what it says when the link stays.
+    /// window, at the normal and the smallest size: where the whole of keypaste goes, where the app is left for the person, what it says when
+    /// the link stays, and when the app could not be removed.
     /// </summary>
     private static void DrawRemoval(DemoVault demo, string output)
     {
@@ -241,47 +278,142 @@ internal static partial class ScreenDrawing
         var program = Path.Combine(demo.Home, "app", OperatingSystem.IsWindows() ? "keypaste.exe" : "keypaste");
         Directory.CreateDirectory(Path.GetDirectoryName(program)!);
         File.WriteAllText(program, string.Empty);
+        var home = Path.Combine(demo.Home, ".keypaste");
+        Directory.CreateDirectory(home);
+        File.WriteAllText(Path.Combine(home, KeypasteHome.SettingsFileName), string.Empty);
+        File.WriteAllText(Path.Combine(home, KeypasteHome.AuditFileName), string.Empty);
         var registryRoot = $@"Software\keypaste-tests\{Guid.NewGuid():n}";
+
+        var userProfile = Environment.GetEnvironmentVariable("HOME");
 
         try
         {
+            // The dialog writes the home folder as ~, read from HOME on macOS and Linux.
+            Environment.SetEnvironmentVariable("HOME", demo.Home);
             var places = HostPlaces.From(name => variables.GetValueOrDefault(name), McpClientMachine.CurrentPlatform, registryRoot);
             var hosts = new BrowserHosts(places, OperatingSystem.IsWindows() ? new RegistryHostKeys() : null, new HostProgram(program));
             hosts.TurnOn(HostBrowser.Chrome);
 
             var link = FakeCliLink.At(CliLinkState.ThisCopy, location: "/usr/local/bin/keypaste", answer: new CliLinkResult(CliLinkOutcome.Cancelled));
-            ComputerRemovalViewModel Removal() => new(
+            ComputerRemovalViewModel Removal(AppRemoval? app) => new(
                 () => new ComputerRemoval(machine, new NothingRuns()) { Browsers = hosts, TerminalLink = link, Login = new RecordingLoginItem() },
-                Path.Combine(demo.Home, ".keypaste"),
-                new InstallRoute(InstalledBy.Unknown, null, null),
+                home,
+                new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.MacBundle, Architecture.Arm64, "/Applications/keypaste.app"), null),
                 TimeProvider.System,
                 () => { },
                 () => { },
-                () => { });
+                () => { },
+                [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents", "Personal.kdbx")])
+            {
+                App = app,
+            };
+            var mac = new RecordedRemoval().App();
 
             using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
-            using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }) { ComputerRemoval = Removal })
+            using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }) { ComputerRemoval = () => Removal(mac) })
             {
                 var window = Show(new UnlockView { DataContext = unlock });
                 unlock.AskRemoval();
                 Until(() => unlock.Removal?.Stage == RemovalStage.Confirming);
                 Save(window, output, "04h-uninstall-over-the-unlock-screen");
+                (window.Width, window.Height) = (720 * InterfaceZoom.Factor, 520 * InterfaceZoom.Factor);
+                Save(window, output, "04h-uninstall-over-the-unlock-screen-720");
                 window.Close();
             }
 
-            using var shell = new RenderedShell(computerRemoval: Removal);
+            AppRemoval? app = mac;
+            using var shell = new RenderedShell(computerRemoval: () => Removal(app));
             shell.Window.UseMenuButton(AppMenu.Flyout(shell.Commands.AppMenu, shell.Commands.Menus));
             SaveHelpMenu(shell.Window, output, "04i-help-uninstall-keypaste");
 
-            shell.Shell.AskRemoval();
-            Until(() => shell.Shell.Removal?.Stage == RemovalStage.Confirming);
-            Save(shell.Window, output, "04f-uninstall-over-the-window");
+            Ask(mac);
+            SaveBoth("04f-uninstall-over-the-window");
+
+            var settings = shell.Shell.Removal!.Rows.First(row => row.HasChoice).Choice!;
+            settings.Goes = false;
+            SaveBoth("04q-uninstall-keeping-the-settings");
+            settings.Goes = true;
 
             Wait(shell.Shell.Removal!.RemoveCommand.ExecuteAsync(null));
-            Save(shell.Window, output, "04g-uninstall-unfinished");
+            SaveBoth("04g-uninstall-unfinished");
+
+            shell.Shell.Removal!.CloseCommand.Execute(null);
+            Ask(null);
+            SaveBoth("04j-uninstall-what-is-left");
+
+            shell.Shell.Removal!.CancelCommand.Execute(null);
+            Ask(mac);
+            shell.Shell.Removal!.ShowAppStayed();
+            SaveBoth("04k-uninstall-app-stayed");
+            shell.Shell.Removal!.CloseCommand.Execute(null);
+
+            foreach (var (tool, servers) in new[] { ("vscode", "servers"), ("claude-desktop", "mcpServers") })
+            {
+                var file = McpClientCatalog.Find(tool)?.Configuration?.PathOn(machine);
+
+                if (file is not null)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                    File.WriteAllText(file, $"{{\"{servers}\": {{\"keypaste\": {{\"command\": \"k\"}}}}}}");
+                }
+            }
+
+            foreach (var browser in new[] { HostBrowser.Brave, HostBrowser.Edge, HostBrowser.Firefox })
+            {
+                hosts.TurnOn(browser);
+            }
+
+            File.WriteAllText(McpConfigFile.BackupPath(cursor), "{}");
+            File.WriteAllText(Path.Combine(home, "Household budget and insurance papers, 2019 to 2026.xlsx"), string.Empty);
+            Ask(new RecordedRemoval().App(package: true, everyone: true));
+            SaveBoth("04r-uninstall-everything-that-can-apply");
+
+            shell.Shell.Removal!.CancelCommand.Execute(null);
+            link = FakeCliLink.At(CliLinkState.Absent);
+
+            foreach (var (tool, text) in new[] { ("claude-code", """{"mcpServers": {"keypaste": {"command": "k"}}}"""), ("gemini-cli", "{ not json") })
+            {
+                var file = McpClientCatalog.Find(tool)!.Configuration!.PathOn(machine)!;
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, text);
+            }
+
+            Ask(mac);
+            SaveBoth("04s-uninstall-tools-it-will-leave");
+            Wait(shell.Shell.Removal!.RemoveCommand.ExecuteAsync(null));
+            SaveBoth("04t-uninstall-tools-left");
+
+            using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
+            using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }))
+            {
+                unlock.TakeRemoval(shell.Shell.HandOverRemoval());
+                var window = Show(new UnlockView { DataContext = unlock });
+                Save(window, output, "04u-uninstall-tools-left-after-a-lock");
+                window.Close();
+            }
+
+            void Ask(AppRemoval? by)
+            {
+                app = by;
+                shell.Shell.AskRemoval();
+                Until(() => shell.Shell.Removal?.Stage == RemovalStage.Confirming);
+            }
+
+            void SaveBoth(string name)
+            {
+                var (width, height) = (shell.Window.Width, shell.Window.Height);
+                shell.Window.Height = _height * InterfaceZoom.Factor;
+                Save(shell.Window, output, name);
+                shell.Window.Width = 720 * InterfaceZoom.Factor;
+                shell.Window.Height = 520 * InterfaceZoom.Factor;
+                Save(shell.Window, output, name + "-720");
+                (shell.Window.Width, shell.Window.Height) = (width, height);
+            }
         }
         finally
         {
+            Environment.SetEnvironmentVariable("HOME", userProfile);
+
             if (OperatingSystem.IsWindows())
             {
                 Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(registryRoot, throwOnMissingSubKey: false);
@@ -322,7 +454,7 @@ internal static partial class ScreenDrawing
 
         using (var personal = ClaimedVault.Create(personalPath, _master))
         {
-            personal.AddEntry(new VaultEntry { Title = "gmail", Username = "maya.ortiz@gmail.com", Password = "demo-gm-3a11", Url = "https://mail.google.com" });
+            personal.AddEntry(new VaultEntry { Title = "gmail", Username = "maya@example.com", Password = "demo-gm-3a11", Url = "https://mail.google.com" });
             personal.AddEntry(new VaultEntry { Title = "netflix", Username = "maya.o", Password = "demo-nf-82Lq", Url = "https://netflix.com" });
             personal.AddEntry(new VaultEntry { Title = "home wifi", Password = "demo-wifi-f3a9", Notes = "Router in the hall cupboard." });
             personal.Save();
@@ -400,12 +532,11 @@ internal static partial class ScreenDrawing
     {
         var bar = shell.SearchBar;
         var field = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == ShellView.SearchName);
-        var box = window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Box");
         LetTheSearchRest(window);
         Assert.False(field.IsKeyboardFocusWithin || bar.IsDropdownOpen, "18a: the search is not at rest");
         Save(window, output, "18a-search-rest");
 
-        WindowInput.Hover(window, box);
+        WindowInput.Hover(window, field);
         Save(window, output, "18b-search-hover");
         WindowInput.Leave(window);
 
@@ -533,7 +664,7 @@ internal static partial class ScreenDrawing
 
     private static void DismissNotices(ShellViewModel shell)
     {
-        foreach (var notice in shell.Toasts.Shown.ToList())
+        foreach (var notice in shell.Toasts.Shown.Concat(shell.Toasts.Lost).ToList())
         {
             notice.CloseCommand.Execute(null);
         }
@@ -622,7 +753,7 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>What the title bar says of the vault, the banners under it and the two countdowns.</summary>
-    private static void DrawVaultStates(Window window, ShellViewModel shell, string output)
+    private static void DrawVaultStates(Window window, ShellViewModel shell, string vault, string output)
     {
         shell.Current = Destinations.Of(DestinationKind.Entries);
         var entries = (EntriesViewModel)shell.Content!;
@@ -637,47 +768,40 @@ internal static partial class ScreenDrawing
         Words("merging", StatusTone.Pending);
         Save(window, output, "61-title-merging");
 
+        SetDrawnState(shell, nameof(shell.TookInAnotherSave), true);
         Words("updated 14:02", StatusTone.Ok);
         Save(window, output, "61-title-updated");
+        SetDrawnState(shell, nameof(shell.TookInAnotherSave), false);
 
         Words("file unreadable", StatusTone.Danger);
         Save(window, output, "61-title-file-unreadable");
 
         Words("changed on disk", StatusTone.Danger);
-        SetDrawnState(shell, nameof(shell.VaultChanged), "Another program saved acme.kdbx. Agents are refused until you reload it.");
+        SetDrawnState(shell, nameof(shell.VaultChanged), UseText.ChangedElsewhere("acme.kdbx"));
         Save(window, output, "61-title-changed-on-disk");
-
-        // A field's save refused while it was edited: the danger line under the field and its one line (213).
-        Wait(entries.Detail!.EditPartCommand.ExecuteAsync("username"));
-        WindowInput.Drain();
-        SetDrawnState(entries.Detail, nameof(EntryDetailViewModel.EditProblem), "Something else changed this vault since you opened it. Reload to see it, then save this again.");
-        Save(window, output, "61-save-failed-conflict");
-        SetDrawnState(entries.Detail, nameof(EntryDetailViewModel.EditProblem), null);
-        entries.Detail.RestoreCommand.Execute(null);
-        WindowInput.Drain();
 
         var width = window.Width;
         window.Width = 720;
         Save(window, output, "61-title-changed-on-disk-720");
         window.Width = width;
 
-        SetDrawnState(shell, nameof(shell.VaultChanged), "Another program saved acme.kdbx, and keypaste could not merge it: the file uses an older KeePass format, which keypaste does not merge; choose the newer format in KeePassXC's database settings. Agents are refused until you reload it.");
+        SetDrawnState(shell, nameof(shell.VaultChanged), $"{UseText.ChangedElsewhere("acme.kdbx")} Reloading failed: another program has the file open.");
         Save(window, output, "61-reload-banner-merge-refused");
         SetDrawnState(shell, nameof(shell.VaultChanged), null);
 
         Words("saved", StatusTone.Ok);
-        SetDrawnState(shell, nameof(shell.Notice), "Another program saved acme.kdbx, and keypaste merged it with your changes and saved. github changed in both, and the newer one is kept; the other is in its history.");
+        SetDrawnState(shell, nameof(shell.Notice), "Merged another program's save. github's older copy is in its History.");
         Save(window, output, "61-merge-notice");
 
         var kept = new VaultBackup(Path.Combine("~", "vaults", "acme.kdbx.backups", "acme.20261214T193000Z.kept.kdbx"), DateTimeOffset.UnixEpoch) { KeptApart = true };
-        var upgraded = Core.Upgrades.UpgradeNotice.For(new Core.Upgrades.VaultUpgradeReport(14, 5, kept), rulesReset: 3)!;
-        SetDrawnState(shell, nameof(shell.Notice), string.Join('\n', [upgraded.Headline, .. upgraded.Details]));
-        shell.UpgradeBackup = upgraded.Backup;
+        var upgraded = new UnlockUpgrade(new Core.Upgrades.VaultUpgradeReport(14, 5, kept), RulesReset: 3);
+        SetDrawnState(shell, nameof(shell.Notice), Keypaste.Desktop.Resources.UseText.Upgraded(upgraded));
+        shell.UpgradeBackup = kept.Path;
         Save(window, output, "61-upgrade-notice");
         shell.UpgradeBackup = null;
         SetDrawnState(shell, nameof(shell.Notice), null);
 
-        SetDrawnState(shell, nameof(shell.Countdown), "Locking in 28 seconds.");
+        SetDrawnState(shell, nameof(shell.Countdown), "Locking in 28 seconds");
         Save(window, output, "61-title-idle-countdown");
         window.Width = 720;
         Save(window, output, "61-title-idle-countdown-720");
@@ -688,6 +812,28 @@ internal static partial class ScreenDrawing
         LetTheToastFadeIn();
         Save(window, output, "61-clipboard-countdown");
         shell.Clipboard.ClearNowCommand.Press();
+        WindowInput.Drain();
+
+        // An item's save refused while it is edited: what was typed stays, with the reason (213, 405).
+        entries.Detail!.EditCommand.Press();
+        entries.Detail.DraftUsername = "maya.ortiz@acme.dev";
+        var letSavesThrough = RefuseSaves(vault);
+
+        try
+        {
+            Wait(entries.Detail.SaveCommand.PressAsync());
+        }
+        finally
+        {
+            letSavesThrough();
+        }
+
+        WindowInput.Drain();
+        Assert.NotNull(entries.Error);
+        Assert.True(entries.Detail.IsEditing);
+        Save(window, output, "61-save-refused");
+        entries.Detail.CancelCommand.Press();
+        SetDrawnState(entries, nameof(EntriesViewModel.Error), null);
         WindowInput.Drain();
     }
 
@@ -1160,9 +1306,9 @@ internal static partial class ScreenDrawing
         settingsScreen.Section = SettingsSectionChoice.Browser;
         var browserFill = settingsScreen.BrowserFill!;
         // A pairing's extension as new as keypaste expects, one older, and one too old to say its version (S-0007g).
-        var pairing = new PairingItem("work laptop", Core.Browser.BrowserIdentity.ChromeWebStore, "last used 2 days ago", "extension 1.0.3", string.Empty, canUpdate: false);
-        var behind = new PairingItem("studio", Core.Browser.BrowserIdentity.EdgeAddOns, "last used today", "extension 1.0.2", "keypaste expects extension 1.0.3 or later.", canUpdate: true);
-        var older = new PairingItem("home", Core.Browser.BrowserIdentity.FirefoxAddOns, "last used 5 days ago", "old extension", "Its extension is older than 1.0.3, which first says its version. keypaste expects extension 1.0.3 or later.", canUpdate: true);
+        var pairing = new PairingItem("work laptop", Core.Browser.BrowserIdentity.ChromeWebStore, "used 2 days ago", "extension 1.0.3", string.Empty, canUpdate: false);
+        var behind = new PairingItem("studio", Core.Browser.BrowserIdentity.EdgeAddOns, "used 3 hours ago", "extension 1.0.2", "keypaste expects extension 1.0.3 or later.", canUpdate: true);
+        var older = new PairingItem("home", Core.Browser.BrowserIdentity.FirefoxAddOns, "used 5 days ago", "old extension", "Its extension is older than 1.0.3, which first says its version. keypaste expects extension 1.0.3 or later.", canUpdate: true);
         SetDrawnState(browserFill, nameof(browserFill.Rows), new[] { pairing, behind, older });
         WindowInput.Drain();
         foreach (var toast in shell.Toasts.Shown.ToList())
@@ -1170,9 +1316,10 @@ internal static partial class ScreenDrawing
             toast.CloseCommand.Press();
         }
 
-        var howToPair = window.GetVisualDescendants().OfType<TextBlock>().First(text => text.Name == "PairInTheExtension");
-        var scroller = howToPair.GetVisualAncestors().OfType<ScrollViewer>().First();
-        scroller.Offset = new Vector(0, scroller.Offset.Y + howToPair.TranslatePoint(default, scroller)!.Value.Y - 160);
+        var pairings = window.GetVisualDescendants().OfType<ItemsControl>().Single(list => list.Name == "PairingsList" && list.IsEffectivelyVisible);
+        Assert.Equal(browserFill.Rows.Count, pairings.ItemCount);
+        var scroller = pairings.GetVisualAncestors().OfType<ScrollViewer>().First();
+        scroller.Offset = new Vector(0, scroller.Offset.Y + pairings.TranslatePoint(default, scroller)!.Value.Y - 160);
         WindowInput.Drain();
         pairing.IsConfirmingRemove = true;
         Save(window, output, "04-settings-browser-fill-remove");
@@ -1225,13 +1372,9 @@ internal static partial class ScreenDrawing
         settingsScreen.Section = SettingsSectionChoice.Account;
         WindowInput.Drain();
         Save(window, output, "04-settings-account");
-        settingsScreen.Account!.AskDeleteCommand.Execute(null);
-        WindowInput.Drain();
-        Save(window, output, "04-settings-account-delete");
-        settingsScreen.Account.CancelCommand.Execute(null);
 
         // Signed out, the link sent: the sign-in sheet over Settings (121).
-        var account = settingsScreen.Account;
+        var account = settingsScreen.Account!;
         SetDrawnState(account, nameof(AccountViewModel.IsSignedIn), false);
         SetDrawnState(account.SignIn, nameof(AccountSignInViewModel.WaitingText), "We sent a link to sam@acme.dev. Open it on this computer, or type the code its page shows.");
         SetDrawnState(account.SignIn, nameof(AccountSignInViewModel.IsWaiting), true);
@@ -1319,18 +1462,18 @@ internal static partial class ScreenDrawing
     /// </summary>
     private static void DrawTitleBars(DemoVault demo, string output)
     {
-        var was = WindowChrome.System;
+        var was = DrawnSystem.Current;
 
         try
         {
-            foreach (var (system, name, style) in new (TitleBarSystem, string, Avalonia.Styling.IStyle)[]
+            foreach (var (system, name, style) in new (DesktopSystem, string, Avalonia.Styling.IStyle)[]
             {
-                (TitleBarSystem.Windows, "10w-secrets-windows", WindowsCaptionButtons.FullHeight()),
-                (TitleBarSystem.Linux, "10l-secrets-linux", LinuxCaptionButtons.Circles()),
-                (TitleBarSystem.MacOS, "10m-secrets-macos", new Avalonia.Styling.Styles()),
+                (DesktopSystem.Windows, "10w-secrets-windows", WindowsCaptionButtons.FullHeight()),
+                (DesktopSystem.Linux, "10l-secrets-linux", LinuxCaptionButtons.Circles()),
+                (DesktopSystem.MacOS, "10m-secrets-macos", new Avalonia.Styling.Styles()),
             })
             {
-                WindowChrome.System = system;
+                DrawnSystem.Current = system;
                 Application.Current!.Styles.Add(style);
 
                 try
@@ -1347,7 +1490,7 @@ internal static partial class ScreenDrawing
                     var window = new MainWindow { Width = _width * InterfaceZoom.Factor, Height = _height * InterfaceZoom.Factor };
                     window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
 
-                    if (system != TitleBarSystem.MacOS)
+                    if (system != DesktopSystem.MacOS)
                     {
                         window.UseMenuButton(new MenuFlyout());
                     }
@@ -1357,7 +1500,7 @@ internal static partial class ScreenDrawing
                     var entries = Assert.IsType<EntriesViewModel>(shell.Content);
                     entries.Selected = entries.Rows.First(row => row.Title == "github");
 
-                    if (system != TitleBarSystem.MacOS)
+                    if (system != DesktopSystem.MacOS)
                     {
                         DrawnDecorations.Show(window, InterfaceZoom.Factor);
                         Save(window, output, name);
@@ -1376,7 +1519,7 @@ internal static partial class ScreenDrawing
         }
         finally
         {
-            WindowChrome.System = was;
+            DrawnSystem.Current = was;
         }
     }
 
@@ -1385,11 +1528,26 @@ internal static partial class ScreenDrawing
     private static void FocusTheList(Window window)
     {
         var rows = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "Rows");
+
+        // A list draws only the rows in view, so the selected one is brought into view before its row is asked for.
+        if (rows.IsEffectivelyVisible && rows.SelectedItem is { } chosen)
+        {
+            rows.ScrollIntoView(chosen);
+            WindowInput.Drain();
+        }
+
         Control? target = rows.IsEffectivelyVisible
             ? rows.SelectedItem is { } item ? rows.ContainerFromItem(item) : null
             : window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button => button.Name == "BackToList" && button.IsEffectivelyVisible);
-        Assert.True(target is not null, "neither the item list's selected row nor its Back is drawn");
+        Assert.True(target is not null, $"neither the item list's selected row nor its Back is drawn (list on show: {rows.IsEffectivelyVisible}, chosen: {rows.SelectedItem}, rows realized: {rows.GetRealizedContainers().Count()})");
         target.Focus();
+        WindowInput.Drain();
+    }
+
+    /// <summary>Presses the Back an open item has where it takes the list's place, as a person does to reach the list's own header.</summary>
+    private static void BackToTheList(Window window)
+    {
+        window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button => button.Name == "BackToList" && button.IsEffectivelyVisible)?.Command!.Execute(null);
         WindowInput.Drain();
     }
 
@@ -1422,9 +1580,10 @@ internal static partial class ScreenDrawing
         Granted(demo.Home, clock, new EntryName("env/acme-api", ".env.staging"), "claude-code", vaultKey, TimeSpan.FromHours(3));
         Granted(demo.Home, clock, new EntryName("Work", "github"), "claude-code", vaultKey, TimeSpan.FromDays(2));
 
-        using var shell = new ShellViewModel(authority.Session, demo.Home, authority, clipboard: new FakeClipboard(), clock: clock);
+        var clipboard = new FakeClipboard();
+        using var shell = new ShellViewModel(authority.Session, demo.Home, authority, clipboard: clipboard, clock: clock);
         var window = new MainWindow { Width = _width, Height = _height };
-        var commands = new AppCommands(new AppCommandHost { Session = authority.Session, Shell = () => shell, Unlock = () => null });
+        var commands = new AppCommands(new AppCommandHost { Session = authority.Session, Shell = () => shell, Unlock = () => null, Window = () => window });
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell, Commands = commands };
         window.Show();
 
@@ -1452,6 +1611,13 @@ internal static partial class ScreenDrawing
         Save(TopLevel.GetTopLevel(opened.Items.OfType<MenuItem>().First())!, output, "11a-secrets-field-menu-popup");
         opened.Hide();
         WindowInput.Drain();
+        window.Width = 720 * InterfaceZoom.Factor;
+        WindowInput.Drain();
+        field.RaiseEvent(new ContextRequestedEventArgs());
+        Save(window, output, "11c-secrets-field-menu-720");
+        FlyoutBase.GetAttachedFlyout(field)!.Hide();
+        WindowInput.Drain();
+        window.Width = _width;
 
         WindowInput.Drain();
         SaveMenu(window, "EntryMenu", output, "12-secrets-menu");
@@ -1460,6 +1626,13 @@ internal static partial class ScreenDrawing
         WindowInput.Drain();
         Save(window, output, "12j-secrets-move-popover");
         entries.CloseMoveCommand.Execute(null);
+        window.Width = 720 * InterfaceZoom.Factor;
+        WindowInput.Drain();
+        entries.BeginMoveCommand.Execute(null);
+        WindowInput.Drain();
+        Save(window, output, "12l-secrets-move-popover-720");
+        entries.CloseMoveCommand.Execute(null);
+        window.Width = _width;
         WindowInput.Drain();
         // The title bar's New pointed at, and its menu open.
         WindowInput.Hover(window, window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "NewButton"));
@@ -1467,32 +1640,26 @@ internal static partial class ScreenDrawing
         WindowInput.Leave(window);
         SaveMenu(window, "NewButton", output, "13i-items-add-menu");
 
-        // The All kinds menu in the list header.
+        // The All kinds menu in the list header, which Back brings out where the open item takes the list's place.
+        var openItem = entries.Selected;
+        BackToTheList(window);
         SaveMenu(window, "KindMenu", output, "17f-items-all-kinds-menu");
 
         // The list header's order menu (413).
         SaveMenu(window, "SortMenu", output, "17h-items-sort-menu");
+        entries.Selected = openItem;
+        WindowInput.Drain();
 
         // The list's chosen row holding the keyboard, with its focus ring (151b).
         FocusTheList(window);
         Save(window, output, "06-focus-list");
 
-        entries.ChooseTemplateCommand.Press();
-        Save(window, output, "13k-items-new-templates");
-        window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
-        Save(window, output, "13k-items-new-templates-focus");
-        var templatesWidth = window.Width;
-        window.Width = 720 * InterfaceZoom.Factor;
-        Save(window, output, "13k-items-new-templates-720");
-        window.Width = templatesWidth;
-        entries.NewItem!.ChooseTemplateCommand.Press(ItemTemplate.Login);
+        entries.BeginAddOfKindCommand.Press(ItemTemplate.Login);
         Save(window, output, "13-secrets-new");
         var newItemWidth = window.Width;
         window.Width = 720 * InterfaceZoom.Factor;
         Save(window, output, "13d-secrets-new-720");
         window.Width = newItemWidth;
-
-        SaveMenu(window, "AddFieldMenu", output, "13e-secrets-new-field-options");
 
         // The username box completes the best username the vault already uses in grey, and Down lists the others.
         var usernameBox = window.GetVisualDescendants().OfType<UsernameBox>().Single(box => box.Name == "NewEntryUsername");
@@ -1521,10 +1688,18 @@ internal static partial class ScreenDrawing
         LetThePopoverSettle();
 
         // A login with one custom field added, as the target draws it.
-        entries.NewItem.AddFieldCommand.Execute(NewItemField.CustomField);
+        entries.NewItem.AddFieldCommand.Execute(null);
         entries.NewItem.CustomFields[^1].Name = "Region";
         entries.NewItem.CustomFields[^1].Value = "us-east-1";
         Save(window, output, "13l-items-new-login-custom-field");
+
+        // Several KEY=value lines pasted into a field with no name, as New item and Edit both review them (A10).
+        clipboard.Plant("GITHUB_TOKEN=ghp_8sK2xQ7vTn4LmP0wRb9Z\nNEXT_PUBLIC_ANALYTICS_COLLECTOR_ENDPOINT=https://collector.staging.example.com/v2/events\nDEBUG=true");
+        entries.NewItem.AddFieldCommand.Execute(null);
+        _ = entries.NewItem.CustomFields[^1].Secret.PasteAt(0);
+        WindowInput.Drain();
+        Assert.True(entries.NewItem.CustomFields[^1].Paste.IsOffered);
+        Save(window, output, "13p-items-new-login-pasted-lines");
         entries.CancelAddCommand.Press();
 
         entries.BeginAddOfKindCommand.Press(ItemTemplate.ApiKey);
@@ -1547,7 +1722,7 @@ internal static partial class ScreenDrawing
         Save(window, output, "14a-secrets-history-list");
         entries.Detail.History.Selected = entries.Detail.History.Rows[0];
         WindowInput.Drain();
-        window.GetVisualDescendants().OfType<Border>().Single(card => card.Name == "RevisionCard").BringIntoView();
+        window.GetVisualDescendants().OfType<BoxedTable>().Single(card => card.Name == "RevisionCard").BringIntoView();
         Save(window, output, "14-secrets-history");
         entries.Detail.History.ToggleCommand.Press();
 
@@ -1556,7 +1731,7 @@ internal static partial class ScreenDrawing
         entries.Selected = entries.Rows.First(row => row.Name == _apiHome);
         Save(window, output, "15-secrets-1000");
 
-        // The breakpoints: under 1280 the item pane shrinks, under 1100 the sidebar folds to the icon rail, under 860 an open item takes the list's place.
+        // The breakpoints: under 1280 the sidebar and list narrow, under 1100 the sidebar folds to the icon rail, under 860 an open item takes the list's place.
         window.Width = 1100 - 1;
         window.Height = 800;
         entries.Selected = entries.Rows.First(row => row.Title == "github");
@@ -1600,32 +1775,24 @@ internal static partial class ScreenDrawing
         Save(window, output, "17e-items-search-focused");
         DrawSearchBar(window, shell, output);
 
-        // The list's arrangements: by folder, a section folded, a same-site row unfolded, and the open item's Details.
+        // The list's arrangements: by folder, a section folded, and the open item's Details.
         entries.Selected = entries.Rows.First(row => row.Title == "github");
         entries.GroupByCommand.Execute(ListGrouping.Folder);
         Save(window, output, "17g-items-grouped-by-folder");
-        entries.GroupByCommand.Execute(ListGrouping.Date);
-        if (entries.ListedRows.OfType<SiteRow>().FirstOrDefault() is { } site)
-        {
-            entries.ToggleSiteCommand.Execute(site);
-            Save(window, output, "17i-items-same-site-unfolded");
-            entries.ToggleSiteCommand.Execute(entries.ListedRows.OfType<SiteRow>().Single(row => row.Key == site.Key));
-        }
-
         var older = entries.ListedRows.OfType<ListSection>().Last();
         entries.ToggleSectionCommand.Execute(older);
         Save(window, output, "17j-items-section-folded");
         entries.ToggleSectionCommand.Execute(entries.ListedRows.OfType<ListSection>().Single(row => row.Key == older.Key));
+        entries.GroupByCommand.Execute(ListGrouping.None);
         entries.Selected = entries.Rows.First(row => row.Title == "github");
-        entries.Detail!.IsDetailsOpen = true;
         Save(window, output, "17k-items-details-open");
         entries.Selected = entries.Rows.First(row => row.Title == "github");
         FocusTheList(window);
 
         entries.Selected = entries.Rows.First(row => row.Title == "github");
-        entries.Detail!.EditPartCommand.Press(ItemParts.Username);
+        entries.Detail!.EditCommand.Press();
         Save(window, output, "17f-items-edit");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
 
         // A row pointed at fills and shows its hover buttons (app 3); one the keyboard reached shows them with their keys (414, 406b).
         var pointed = window.GetVisualDescendants().OfType<FieldRow>().First(row => row.Name == "PasswordRow" && row.IsEffectivelyVisible);
@@ -1654,42 +1821,46 @@ internal static partial class ScreenDrawing
         SetDrawnState(entries, nameof(EntriesViewModel.Error), null);
 
         // One field edited in place (app 4): the edit line under its value, the rest of the item as it shows.
-        entries.Detail.EditPartCommand.Press(ItemParts.Username);
+        entries.Detail.EditCommand.Press();
         WindowInput.Drain();
         Save(window, output, "20-secrets-edit");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
 
         // A secret edited in place shows its value with its caret while the window is in front (app 5).
-        entries.Detail.EditPartCommand.Press(ItemParts.Password);
+        entries.Detail.EditCommand.Press();
         WindowInput.Drain();
         Save(window, output, "20s-secrets-edit-secret");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
 
         // The title edited in place in the header (app 6).
-        entries.Detail.EditPartCommand.Press(ItemParts.Title);
+        entries.Detail.EditCommand.Press();
         entries.Detail.DraftTitle = "github-work";
         WindowInput.Drain();
         Save(window, output, "19-secrets-edit-title");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
 
         // A custom field renamed in place, its type chip showing; then Add field's empty row (1101b).
-        entries.Detail.EditPartCommand.Press(ItemParts.Field("Region"));
-        entries.Detail.EditingRow!.Name = "Zone";
+        entries.Detail.EditCommand.Press();
+        entries.Detail.EditorOf("Region").Name = "Zone";
         WindowInput.Drain();
         Save(window, output, "20c-secrets-edit-fields");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
         entries.Detail.BeginAddFieldCommand.Press();
         WindowInput.Drain();
         Save(window, output, "20h-secrets-add-field-row");
-        entries.Detail.RestoreCommand.Press();
+        _ = entries.Detail.AddedFields[^1].Value.PasteAt(0);
+        WindowInput.Drain();
+        Assert.True(entries.Detail.AddedFields[^1].Paste.IsOffered);
+        Save(window, output, "20i-secrets-add-field-pasted-lines");
+        entries.Detail.CancelCommand.Press();
 
-        // The tags edited in place: a project tag removed, which the keep names before it writes.
-        entries.Detail.EditPartCommand.Press(ItemParts.Tags);
-        entries.Detail.DraftTags.First(chip => chip.IsProject).RemoveCommand.Execute(null);
-        entries.Detail.KeepCommand.Press();
+        // The tags edited in place: a project tag typed, whose reach Save names before it writes.
+        entries.Detail.EditCommand.Press();
+        entries.Detail.DraftTag = "env:billing:staging";
+        entries.Detail.SaveCommand.Press();
         WindowInput.Drain();
         Save(window, output, "20d-secrets-edit-reaches");
-        entries.Detail.RestoreCommand.Press();
+        entries.Detail.CancelCommand.Press();
 
         // The Delete key on a field asks first; once deleted, the notice offers Undo and the field stays in history (423).
         entries.Detail.DeleteFieldCommand.Press(entries.Detail.Fields.Single(row => row.Name == "Region"));
@@ -1702,7 +1873,7 @@ internal static partial class ScreenDrawing
         entries.UndoCommand.Press();
         WindowInput.Drain();
 
-        // Generate on the saved password opens Edit with the popover at its Generate: a password, a passphrase, Advanced open and settings nothing meets.
+        // Generate on the saved password opens Edit with the popover at its Generate: a ready password, its settings, a passphrase and More.
         entries.Detail.GeneratePasswordCommand.Press();
         entries.Detail.CloseGeneratorCommand.Press();
         WindowInput.Drain();
@@ -1711,27 +1882,26 @@ internal static partial class ScreenDrawing
         LetThePopoverSettle();
         Save(window, output, "20b-secrets-edit-generated");
         var popover = entries.Detail.GeneratorPopover!;
+        popover.OpenSettingsCommand.Press();
+        Save(window, output, "20g-generator-settings");
+        popover.OpenMoreCommand.Press();
         popover.Generator.UseWords = true;
         popover.Generator.Capitalize = true;
         Save(window, output, "20e-generator-passphrase");
         popover.Generator.UseWords = false;
-        popover.Generator.IsAdvancedOpen = true;
-        popover.Generator.LeaveOut = "0O1lI";
-        popover.Generator.MinimumDigits = 2;
-        Save(window, output, "20f-generator-advanced");
-        popover.Generator.Length = 8;
-        popover.Generator.MinimumDigits = 5;
-        popover.Generator.MinimumSymbols = 5;
-        Save(window, output, "20g-generator-too-strict");
-        popover.Generator.MinimumDigits = 2;
-        popover.Generator.MinimumSymbols = 0;
-        popover.Generator.Length = 20;
+        popover.Generator.AvoidsLookalikes = true;
+        Save(window, output, "20f-generator-more");
+
+        // Settings nothing meets: the reason, and no value to use.
+        var (uppercase, lowercase, digits, symbols) = (popover.Generator.Uppercase, popover.Generator.Lowercase, popover.Generator.Digits, popover.Generator.Symbols);
+        popover.Generator.Uppercase = popover.Generator.Lowercase = popover.Generator.Digits = popover.Generator.Symbols = false;
+        Assert.NotNull(popover.Generator.Error);
+        Save(window, output, "20g-generator-nothing-chosen");
+        (popover.Generator.Uppercase, popover.Generator.Lowercase, popover.Generator.Digits, popover.Generator.Symbols) = (uppercase, lowercase, digits, symbols);
         popover.UseCommand.Press();
         LetThePopoverSettle();
         entries.Detail.SaveCommand.Press();
-        entries.Detail.IsDetailsOpen = true;
         Save(window, output, "20h-details-generated-passwords");
-        entries.Detail.IsDetailsOpen = false;
 
         shell.OpenGeneratorCommand.Press();
         LetThePopoverSettle();
@@ -1831,7 +2001,7 @@ internal static partial class ScreenDrawing
         {
             foreign.AddEntry(new VaultEntry { Title = "Checking", Username = "maya.ortiz", Password = "demo-bank-1", GroupPath = "Banking" });
             foreign.AddEntry(new VaultEntry { Title = "Savings", Username = "maya.ortiz", Password = "demo-bank-2", GroupPath = "Banking" });
-            foreign.AddEntry(new VaultEntry { Title = "fastmail", Username = "maya@fastmail.com", Password = "demo-mail", GroupPath = "Email" });
+            foreign.AddEntry(new VaultEntry { Title = "fastmail", Username = "maya@example.org", Password = "demo-mail", GroupPath = "Email" });
             foreign.AddEntry(new VaultEntry { Title = "homelab", Username = "maya", Password = "demo-ssh-1", GroupPath = "SSH" });
             foreign.AddEntry(new VaultEntry { Title = "nas", Username = "admin", Password = "demo-ssh-2", GroupPath = "SSH" });
             foreign.AddEntry(new VaultEntry { Title = "POSTGRES_URL", Password = "demo-pg", GroupPath = "env/acme-jobs" });
@@ -1912,7 +2082,7 @@ internal static partial class ScreenDrawing
                     {
                       "id": "item-fastmail", "folderId": "folder-personal", "type": 1, "name": "fastmail",
                       "fields": [ { "name": "Password", "value": "demo-bw-old", "type": 1, "linkedId": null } ],
-                      "login": { "username": "maya@fastmail.com", "password": "demo-bw-mail" }
+                      "login": { "username": "maya@example.org", "password": "demo-bw-mail" }
                     },
                     {
                       "id": "item-visa", "folderId": "folder-personal", "type": 3, "name": "Visa",
@@ -1922,10 +2092,10 @@ internal static partial class ScreenDrawing
                   ]
                 }
                 """);
+            session.Unlocked!.AddEntry(new VaultEntry { GroupPath = ExportImportViewModel.Folder, Title = "github", Password = "demo-held" });
             shell.OpenImport(export);
             var exported = shell.ExportImport!;
             Wait(exported.ReadAsync());
-            exported.Into = "Work";
             Assert.True(exported.HasHeld);
             Save(window, output, "9a-export-preview");
 
@@ -2089,12 +2259,12 @@ internal static partial class ScreenDrawing
             vault.AddEntry(new VaultEntry { Title = "Mail", Username = "alice@example.test", Password = "alice-password", Notes = Notes, GroupPath = "services" });
             vault.AddEntry(new VaultEntry { Title = "Mail", Username = "bob@example.test", Password = "bob-password", Notes = Notes, GroupPath = "services" });
             vault.AddEntry(new VaultEntry { Title = "Forum", Username = "carol@example.test", Password = "carol-correct-horse-battery-staple", GroupPath = "services" });
-            vault.AddEntry(new VaultEntry { Title = "Forum", Username = "dan@example.test", Password = "dan-correct-horse-battery-staple", GroupPath = "services" });
+            vault.AddEntry(new VaultEntry { Title = "Forum", Username = "alex@example.test", Password = "alex-correct-horse-battery-staple", GroupPath = "services" });
         });
 
         Wait(shell.Shell.Recommendations.Checking);
         shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
-        var settingsWidth = shell.Window.Width;
+        var (settingsWidth, settingsHeight) = (shell.Window.Width, shell.Window.Height);
         shell.Window.Height = 1400;
         Save(shell.Window, output, "12h-recommendations-same-name");
 
@@ -2109,22 +2279,43 @@ internal static partial class ScreenDrawing
         Assert.Equal(2, trash.Rows.Count(row => row.Title == "Forum"));
         shell.Window.Width = settingsWidth;
         Save(shell.Window, output, "12i-trash-same-name");
+
+        shell.Window.Height = settingsHeight;
+        trash.SelectedRows.Clear();
+        trash.Rows.ToList().ForEach(trash.SelectedRows.Add);
+        trash.PurgeCommand.Press();
+        Save(shell.Window, output, "12j-trash-same-name-confirm");
+        trash.CancelConfirmCommand.Execute(null);
+
+        // Four, so that two still look alike if the minute turns while they go.
+        shell.Session.Write(vault =>
+        {
+            for (var twin = 0; twin < 4; twin++)
+            {
+                vault.AddEntry(new VaultEntry { Title = "Wiki", Username = "carol@example.test", Password = "carol-wiki-horse-battery-staple", GroupPath = "services" });
+                vault.RemoveEntry(new EntryName("services", "Wiki"));
+            }
+
+            return true;
+        }, _ => true);
+        trash.Load();
+        trash.Selected = trash.Rows.First(row => trash.Rows.Any(row.LooksLike));
+        trash.PurgeCommand.Press();
+        Assert.True(trash.LeavesLookAlike);
+        Save(shell.Window, output, "12k-trash-look-alike-confirm");
     }
 
     private static void DrawTerms(string output)
     {
-        var terms = new TermsWindow { DataContext = Core.Terms.TermsOfUse.Carried };
+        var terms = new LegalTextWindow { DataContext = LegalText.Terms };
         terms.Show();
         Save(terms, output, "00e-terms-window");
         terms.Close();
 
-        foreach (var (name, agreement) in new[] { ("00h-settings-terms-asked", Resources.Strings.AgreeingTurnsCrashReportsOn), ("00i-sign-in-terms-asked", Resources.Strings.AgreeingSendsYourSignInLink) })
-        {
-            var asked = new TermsAgreementWindow { DataContext = new TermsAgreementViewModel(Core.Terms.TermsOfUse.Carried, agreement, () => { }) };
-            asked.Show();
-            Save(asked, output, name);
-            asked.Close();
-        }
+        var asked = new TermsAgreementWindow { DataContext = new TermsAgreementViewModel(Core.Terms.TermsOfUse.Carried, Resources.Strings.AgreeingSendsYourSignInLink, () => { }) };
+        asked.Show();
+        Save(asked, output, "00i-sign-in-terms-asked");
+        asked.Close();
     }
 
     /// <summary>claude-code, as the prompts' frames name it.</summary>
@@ -2162,7 +2353,6 @@ internal static partial class ScreenDrawing
             Identity = new RequesterIdentity(ShellLoadPrompt.HookName, "Terminal"),
         };
         DrawWindow(new FileSealWindow(new FileSealViewModel(unsealed)), output, "91b5b-file-seal-unsealed");
-        DrawWindow(new MigrationSummaryWindow(MigrationSummaryViewModelTests.Picked(), () => { }), output, "91b6-migration-summary");
 
         var run = new RunPrompt
         {
@@ -2459,7 +2649,7 @@ internal static partial class ScreenDrawing
 #pragma warning restore CA2000
     }
 
-    /// <summary>The trash with two deleted entries in it; drawn last, because it changes the demo vault.</summary>
+    /// <summary>The trash with four deleted entries in it; drawn last, because it changes the demo vault.</summary>
     private static void DrawTrashWithRows(DemoVault demo, string output)
     {
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
@@ -2471,6 +2661,9 @@ internal static partial class ScreenDrawing
 
         session.Unlocked!.RemoveEntry(new EntryName("Personal", "home wifi"));
         session.Unlocked.RemoveEntry(_openAi);
+        session.Unlocked.RemoveEntry(new EntryName("Work", "github"));
+        session.Unlocked.AddEntry(new VaultEntry { Title = "deploy-key" });
+        session.Unlocked.RemoveEntry(new EntryName(string.Empty, "deploy-key"));
         session.Unlocked.Save();
 
         using var search = TakenSearch(demo.Home);
@@ -2505,6 +2698,18 @@ internal static partial class ScreenDrawing
 
         trash.PurgeCommand.Press();
         Save(window, output, "94-trash-confirm");
+        trash.CancelConfirmCommand.Execute(null);
+
+        // Every row chosen, and the question about them all, which names three and counts the rest.
+        trash.Rows.Where(row => !trash.SelectedRows.Contains(row)).ToList().ForEach(trash.SelectedRows.Add);
+        Save(window, output, "93b-trash-several");
+        trash.PurgeCommand.Press();
+        Save(window, output, "94b-trash-confirm-several");
+        trash.CancelConfirmCommand.Execute(null);
+        window.Width = 720 * InterfaceZoom.Factor;
+        Save(window, output, "93c-trash-several-720");
+        trash.PurgeCommand.Press();
+        Save(window, output, "94c-trash-confirm-several-720");
 
         window.Close();
     }
@@ -2589,7 +2794,7 @@ internal static partial class ScreenDrawing
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(demo.Path, master.Value));
         }
 
-        Assert.Equal(QuickUnlockOutcome.Done, session.KeepForQuickUnlock());
+        Assert.True(session.KeepsQuickUnlock);
         session.Lock(VaultLockReason.Manual);
         using var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
         var window = new MainWindow { Width = _width, Height = _height };
@@ -2668,7 +2873,7 @@ internal static partial class ScreenDrawing
             Assert.Equal(UnlockOutcome.Opened, helloSession.TryUnlock(withRecents.Path_, master.Value));
         }
 
-        Assert.Equal(QuickUnlockOutcome.Done, helloSession.KeepForQuickUnlock());
+        Assert.True(helloSession.KeepsQuickUnlock);
         helloSession.Lock(VaultLockReason.Manual);
         using var hello = new UnlockViewModel(helloSession, withRecents.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
 
@@ -2699,7 +2904,7 @@ internal static partial class ScreenDrawing
         // Diagnostics' crash reports switch beside a waiting report, and its Delete asking first.
         var preferences = new DesktopPreferences(empty.Path);
         using var crashes = new CrashReporting(empty.Path, preferences, endpoint: null);
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
         crashes.Crash(new InvalidOperationException("demo"));
         var settingsWindow = new MainWindow { Width = _width, Height = _height };
         var diagnostics = new DiagnosticsViewModel(session, empty.Path, crashes);
@@ -2727,6 +2932,7 @@ internal static partial class ScreenDrawing
         var window = new MainWindow { Width = _width, Height = _height };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
+        shell.Suggestions.List(EverySuggestion());
 
         foreach (var destination in Destinations.All)
         {
@@ -2772,7 +2978,7 @@ internal static partial class ScreenDrawing
         window.Width = _width;
         window.Height = _height;
 
-        DrawVaultStates(window, shell, output);
+        DrawVaultStates(window, shell, demo.Path, output);
         DrawActivityStates(shell, window, demo.Home, output);
 
         shell.Current = Destinations.Of(DestinationKind.Entries);
@@ -2834,7 +3040,7 @@ internal static partial class ScreenDrawing
                     new AuditRecord
                     {
                         Tool = "list_entry_names",
-                        Client = new AuditClient("claude-code", "1.0.43", null),
+                        Client = new AuditClient(AuditActor.Agent, "claude-code", "1.0.43", null),
                         Decision = AuditDecision.Granted,
                         Method = AuditMethod.Exposure,
                         Reason = "listed 3 item names",
@@ -2853,7 +3059,7 @@ internal static partial class ScreenDrawing
                 foreach (var method in new[] { AuditMethod.Prompt, AuditMethod.NameDenied })
                 {
                     Assert.True(refusals.TryAppend(
-                        RequestRecords.Value(AuditClient.Of("Claude Code", "2.1.0", "claude-code"), "myapp/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ValueRequester.Agent, ["**"], "session-one", "0123456789abcdef"),
+                        RequestRecords.Value(AuditClient.Of(AuditActor.Agent, "Claude Code", "2.1.0", "claude-code"), "myapp/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ValueRequester.Agent, ["**"], "session-one", "0123456789abcdef"),
                         out var failure), failure);
                 }
             }
@@ -2933,14 +3139,20 @@ internal static partial class ScreenDrawing
         window.Width = _width;
         project.Paste.CancelCommand.Press();
 
-        SaveMenu(window, "CopyMenu", output, "41d-env-copy-menu");
         SaveMenu(window, "ProjectMore", output, "41k-env-more-menu");
         SaveMenu(window, "NewButton", output, "41l-env-new-menu");
 
-        // Choosing another environment in the list switches the detail to it, and back.
-        screen.SelectedRow = screen.Rows.Single(row => row.Name == "acme-web");
+        // Where the sidebar is a rail, the project's name opens the menu of projects: beside the item pane, then over it.
+        window.Width = 1000 * InterfaceZoom.Factor;
+        SaveMenu(window, "ProjectMenu", output, "41m-env-projects-menu-1000");
+        window.Width = 720 * InterfaceZoom.Factor;
+        SaveMenu(window, "ProjectMenu", output, "41m-env-projects-menu-720");
+        window.Width = _width;
+
+        // Opening another project switches the screen to it, and back.
+        screen.OpenCommand.Execute("acme-web");
         Save(window, output, "40c-env-list-switched");
-        screen.SelectedRow = screen.Rows.Single(row => row.Name == "acme-api");
+        screen.OpenCommand.Execute("acme-api");
         project = screen.OpenProject!;
         project.SelectedProfile = "staging";
 
@@ -2951,7 +3163,7 @@ internal static partial class ScreenDrawing
         project.CancelRenameCommand.Execute(null);
         project.BeginDeleteCommand.Execute(null);
         Save(window, output, "49b-env-delete");
-        project.CancelDeleteCommand.Execute(null);
+        project.CancelRemovalCommand.Execute(null);
 
         // A .env from anywhere, with its two choices.
         var downloads = Directory.CreateDirectory(Path.Combine(demo.Home, "downloads")).FullName;
@@ -2965,10 +3177,13 @@ internal static partial class ScreenDrawing
         Save(window, output, "49e-env-import-new-stage");
         project.Folder.CancelMoveCommand.Execute(null);
 
-        // A stage renamed in place, from a double-click on its tab: prod to release stops it being protected, and says so.
+        // A stage renamed in its row: prod to release stops it being protected, which its sheet asks about first.
         project.Columns.Single(column => column.Name == "prod").Rename!.Execute(null);
         project.StageRenameTo = "release";
         Save(window, output, "49f-env-stage-rename");
+        project.ConfirmRenameStageCommand.Execute(null);
+        Save(window, output, "49h-env-stage-rename-unprotected");
+        project.CancelLooseningCommand.Execute(null);
         project.StageRenameTo = "staging";
         Save(window, output, "49g-env-stage-rename-taken");
         project.CancelRenameStageCommand.Execute(null);
@@ -2980,7 +3195,7 @@ internal static partial class ScreenDrawing
         project.Copy.CancelCopyCommand.Press();
         project.SelectedProfile = "staging";
 
-        // The folder this computer allowed, holding a plain .env with names the stage lacks: the banner, then the move's review.
+        // The folder this computer allowed, holding a plain .env with names the stage lacks: the notice, then the move's review.
         var folder = Directory.CreateDirectory(Path.Combine(demo.Home, "acme-api")).FullName;
         File.WriteAllText(Path.Combine(folder, ".env"), "SENTRY_DSN=https://demo@sentry.example/1\nFEATURE_FLAGS=beta\nDATABASE_URL=postgres://local\n");
         session.Write(vault => Core.Projects.ProjectSealKey.Ensure(vault, "acme-api").Changed, changed => changed);
@@ -2992,7 +3207,6 @@ internal static partial class ScreenDrawing
         project.Folder.CancelMoveCommand.Press();
 
         project.Environments[0].AddEntry.Press();
-        project.ChosenEntry = project.EntryCandidates[0];
         Save(window, output, "46-env-add-entry");
         project.CancelAddEntryCommand.Press();
 
@@ -3000,9 +3214,29 @@ internal static partial class ScreenDrawing
         Save(window, output, "46b-env-replace");
         project.CancelReplaceCommand.Press();
 
-        project.Environments.Single(environment => environment.Name == "staging").Members[^1].Remove.Press();
-        Save(window, output, "47-env-remove-entry");
-        project.CancelTagChangeCommand.Press();
+        // The item chosen joins the stage at once; then one taken out. Each says so with Undo.
+        project.Environments[0].AddEntry.Press();
+        Wait(project.AddItemCommand.ExecuteAsync(project.EntryCandidates[0]));
+        SaveOffer("46c-env-entry-added");
+        project.SelectedProfile = "staging";
+        Wait(project.Rows.First(row => row.CanTakeOut).TakeOut!.ExecuteAsync(null));
+        SaveOffer("47-env-remove-entry");
+
+        void SaveOffer(string name)
+        {
+            WindowInput.Drain();
+            var offer = Assert.Single(shell.Toasts.Shown, toast => toast.HasOffer);
+            Save(window, output, name);
+            offer.ActCommand.Press();
+            WindowInput.Drain();
+
+            foreach (var toast in shell.Toasts.Shown.ToList())
+            {
+                toast.CloseCommand.Press();
+            }
+
+            WindowInput.Drain();
+        }
 
         // A stage with no variable yet, and a new project with none at all: the paste row is the next step.
         project.SelectedProfile = "qa";
@@ -3076,6 +3310,7 @@ internal static partial class ScreenDrawing
     /// <summary>
     /// Four links as the vault would remember them, one per status, and a share server that knows
     /// the two still open: one untouched, one opened once, whose receipt names who opened it.
+    /// The expired one's words are short enough to stay on one line each.
     /// </summary>
     private static FakeShareServer DemoShares(Vault vault, ManualClock clock)
     {
@@ -3102,7 +3337,7 @@ internal static partial class ScreenDrawing
         Add("env/acme-api/.env", "STRIPE_SECRET_KEY", "maya@acme.dev", TimeSpan.FromHours(24), TimeSpan.FromHours(2), 1, true, viewsLeft: null);
         Add("Work/aws-console", "login", null, TimeSpan.FromDays(7), TimeSpan.FromDays(1), 3, true, viewsLeft: 2);
         Add("Personal/home wifi", "password", "sam", TimeSpan.FromHours(24), TimeSpan.FromMinutes(20), 1, false, viewsLeft: 1);
-        Add("Work/github", "password", "jordan@acme.dev", TimeSpan.FromHours(1), TimeSpan.FromHours(3), 1, false, viewsLeft: null);
+        Add("Work/github", "password", null, TimeSpan.FromHours(1), TimeSpan.FromHours(3), 1, true, viewsLeft: null);
         vault.Save();
 
         return server;
@@ -3135,12 +3370,14 @@ internal static partial class ScreenDrawing
         shell.Current = Destinations.Of(DestinationKind.Entries);
         shell.ShareCommand.Press(new EntryName("Work", "aws-console"));
         var dialog = shell.Share!;
-        dialog.Recipient = "sam@acme.dev";
-        dialog.RequirePassphrase = true;
         Save(window, output, "12-items-share");
 
+        // A passphrase of the person's own, which its field asks for.
+        dialog.PassphraseChoice = SharePassphraseChoice.Typed;
+        Save(window, output, "12-items-share-passphrase");
+        dialog.PassphraseChoice = SharePassphraseChoice.None;
+
         shares.Answer = _ => FakeShareServer.Json(System.Net.HttpStatusCode.NotFound, "{\"error\":\"not found\"}");
-        dialog.RequirePassphrase = false;
         var creating = new TaskCompletionSource();
         shares.Held = creating.Task;
         var created = dialog.CreateCommand.PressAsync();
@@ -3150,9 +3387,10 @@ internal static partial class ScreenDrawing
         shares.Held = null;
         Save(window, output, "12-items-share-unavailable");
         shares.Answer = null;
+        dialog.PassphraseChoice = SharePassphraseChoice.Generated;
         Wait(dialog.RetryCommand.PressAsync());
         Save(window, output, "12-items-share-made");
-        dialog.DoneCommand.Press();
+        dialog.CancelCommand.Press();
         Wait(shell.Clipboard.ClearNowAsync());
 
         // A link someone sent, of the demo's AWS login: its sender and what opening tells them before a view is spent, the sheet once open, and its close question.
@@ -3187,6 +3425,16 @@ internal static partial class ScreenDrawing
         TestAccount.SignIn(home);
     }
 
+    // Every line at its longest, so its place stands in the sidebar of every screen drawn here.
+    private static Suggestion[] EverySuggestion() =>
+    [
+        new(SetUpKind.QuickUnlock, "fingerprint", Strings.UnlockWithWindowsHello, Strings.OpenThisVaultWithWindowsHelloAfterItLocks, Strings.TurnOn, () => Task.CompletedTask),
+        new(SetUpKind.Browser, "globe", Strings.FillLoginsInYourBrowser, Strings.InstallOrConnectTheKeypasteExtension, Strings.Connect, () => Task.CompletedTask),
+        new(SetUpKind.AITool, "shield", UseText.LetAsk("Claude Desktop"), Strings.ItAsksYouEachTimeUnlessYouAllowMore, Strings.Connect, () => Task.CompletedTask),
+        new(SetUpKind.Import, "download", Strings.BringInYourPasswords, Strings.FromOtherAppsOrAFile, Strings.Import, () => Task.CompletedTask),
+        new(SetUpKind.NoteKeys, "file-text", UseText.KeysLeftIn(1234), Strings.MoveThemIntoHiddenFields, Strings.Review, () => Task.CompletedTask),
+    ];
+
     /// <summary>A place is named by its digit; a screen under one by its place's digit and both names.</summary>
     private static string ScreenName(Destination destination) =>
         destination.IsPlace
@@ -3216,7 +3464,7 @@ internal static partial class ScreenDrawing
                 new AuditRecord
                 {
                     Tool = "request_credential",
-                    Client = new AuditClient(client, null, null),
+                    Client = new AuditClient(AuditActor.Agent, client, null, null),
                     Args = AuditArgs.ForCredentialRequest(EntryActivity.KeyOf(entry), "password", "demo"),
                     Decision = AuditDecision.Granted,
                     Method = AuditMethod.Prompt,
@@ -3266,7 +3514,7 @@ internal static partial class ScreenDrawing
             new RadioButton { Content = "Denied", Classes = { "segment" } }));
         ((StackPanel)segments.Child!).Spacing = 0;
 
-        var focused = new TextBox { Text = "DATABASE_URL", Width = 260, Classes = { "mono" } };
+        var focused = new TextBox { Text = "DATABASE_URL", Width = 260, Classes = { "field", "mono" } };
 
         var icons = new WrapPanel { MaxWidth = 1180 };
         foreach (var key in Application.Current!.Resources.MergedDictionaries
@@ -3288,22 +3536,26 @@ internal static partial class ScreenDrawing
         var page = new StackPanel { Margin = new Thickness(32, 28), Spacing = 18 };
         page.Children.AddRange(
         [
-            Row(new BrandWordmark { Width = 104 }, new BrandMark { Width = 56 }, new BrandMark { Width = 22, Classes = { "mono" } }),
+            new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 24,
+                Children = { new BrandLockup(), new BrandMark(), new BrandWordmark() },
+            },
             Row(Text("Agents", "h1"), Text("New share link", "dialog-title"), Text("All items", "list-title"), Text("Always allowed", "dialog-title")),
-            Row(Text("AI tools and tokens that can ask for secrets.", "subtitle"), Text("Value", "label"), Text("TIME   ACTOR   RESULT", "th"), Text("kp://acme-api/dev/DATABASE_URL", "mono")),
+            Row(Text("AI tools and tokens that can ask for secrets.", "subtitle"), Text("Value", "label"), Text("kp://acme-api/dev/DATABASE_URL", "mono")),
             Row(Button("Connect", ""), Button("Allow once", "primary"), Button("Deny", "ghost"), Button("End", "danger"), Button("New token", "link"), Button("Disabled", "primary", enabled: false), Button("Small", "sm"), Button("Large", "lg primary"), new Button { Classes = { "icon" }, Content = new KpIcon { Icon = "ellipsis", Size = 14 } }),
-            Row(new TextBox { PlaceholderText = "Filter 7 secrets", Width = 260 }, focused, new TextBox { PlaceholderText = "Search secrets", Width = 300, Classes = { "search" } }),
-            Row(new ComboBox { ItemsSource = new[] { "As the vault's settings say", "Ask every time", "No values, only commands" }, SelectedIndex = 1, Width = 240 }, new CheckBox { Content = "Require a passphrase", IsChecked = true }, new CheckBox { Content = "Unchecked" }, new ToggleSwitch { IsChecked = true, Content = "Keep editing in place" }, new ToggleSwitch { IsChecked = false }),
-            Row(segments, Box("chip", Text("dev", "")), Box("chip outline", Text("inject-only", "")), Box("chip", Text("approval required", "")), new KeyHint { Content = Text("Ctrl K", "") }),
-            Row(Box("dot ok"), Text("Allowed", "ok medium"), Box("dot danger"), Text("Denied", "danger medium"), Box("dot info"), Text("Token", "info medium"), Box("dot idle"), Text("Idle", "muted"), Box("dot waiting"), Text("0:28", "mono size-12 accent"), new ProgressBar { Classes = { "thin" }, Value = 70, Width = 150 }),
+            Row(new TextBox { PlaceholderText = "Filter 7 secrets", Width = 260, Classes = { "field" } }, focused, new Keypaste.Desktop.Controls.SearchField { PlaceholderText = "Search secrets", Width = 300 }),
+            Row(new ComboBox { Classes = { "field" }, ItemsSource = new[] { "As the vault's settings say", "Ask every time", "No values, only commands" }, SelectedIndex = 1, Width = 240 }, new CheckBox { Content = "Require a passphrase", IsChecked = true }, new CheckBox { Content = "Unchecked" }, new ToggleSwitch { IsChecked = true, Content = "Keep editing in place" }, new ToggleSwitch { IsChecked = false }),
+            Row(segments, new TagChip { Content = "dev" }, new TagChip { Classes = { "outline" }, Content = "inject-only" }, new TagChip { Content = "approval required" }, new KeyHint { Content = Text("Ctrl K", "") }),
+            Row(Box("dot ok"), Text("Allowed", "ok medium"), Box("dot danger"), Text("Denied", "danger medium"), Box("dot info"), Text("Token", "info medium"), Box("dot attention"), Text("0:28", "mono size-12"), new ProgressBar { Classes = { "thin" }, Value = 70, Width = 150 }),
             Row(
                 new Border { Classes = { "card" }, Width = 260, Child = Text("card: hairline, no fill", "") },
                 new Border { Classes = { "card", "filled" }, Width = 260, Child = Text("card filled", "") },
-                new Border { Classes = { "terminal" }, Width = 300, Padding = new Thickness(12, 10), Child = Text("› keypaste run --stage dev -- npm start", "") },
-                new Border { Classes = { "field" }, Width = 300, Child = Text("kp://acme-api/dev/STRIPE_SECRET_KEY", "mono secondary") }),
+                new Border { Classes = { "terminal" }, Width = 300, Padding = new Thickness(12, 10), Child = Text("› keypaste run --stage dev -- npm start", "") }),
             Row(
                 new SheetBox { Width = 360, Content = new StackPanel { Spacing = 8, Children = { Text("claude-code wants 2 secrets", "dialog-title"), Text("via MCP · ~/acme/api · stage dev", "subtitle") } } },
-                new ToastBox { Content = Row(new KpIcon { Icon = "circle-check", Size = 15, Foreground = (IBrush)Application.Current.FindResource(Application.Current.ActualThemeVariant, "KpSuccess")! }, Text("Allowed claude-code for 1 hour", "")) }),
+                new ToastBox { Classes = { "success" }, Message = "Allowed claude-code for 1 hour" }),
             icons,
         ]);
 
@@ -3360,11 +3612,13 @@ internal static partial class ScreenDrawing
             ("(base)", state => Button(string.Empty, state == "busy" ? Busy("Checking…") : "Edit")),
             ("primary", state => Button("primary", state == "busy" ? Busy("Creating link…") : "Copy")),
             ("ghost", state => Button("ghost", "Cancel")),
+            ("quiet", state => Button("quiet", new StackPanel { Children = { new TextBlock { Text = "Ask every time" }, new KpIcon { Icon = "chevron-down", Classes = { "chevron" } } } })),
             ("danger", state => Button("danger", "Delete for good")),
             ("danger sm", state => Button("danger sm", "Revoke")),
             ("link", state => Button("link", "Learn more")),
             ("icon", state => Button("icon ghost", new KpIcon { Icon = "star", Size = 16 })),
             ("icon sm", state => Button("icon ghost sm", new KpIcon { Icon = "eye", Size = 14 })),
+            ("icon xs", state => Button("icon ghost xs", new KpIcon { Icon = "x" })),
             ("more", state => Button("more", new KpIcon { Icon = "ellipsis", Size = 16 })),
             ("sm / lg", state => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { InState(Button("sm", "Small"), state), InState(Button("lg primary", "Large"), state) } }),
             ("segment", state => new Border { Classes = { "segmented" }, Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { new RadioButton { Content = "All", IsChecked = true, Classes = { "segment" } }, InState(new RadioButton { Content = "You", Classes = { "segment" } }, state) } } }),
@@ -3387,7 +3641,7 @@ internal static partial class ScreenDrawing
 
         foreach (var (state, column) in states.Select((state, index) => (state, index + 1)))
         {
-            var head = new TextBlock { Text = state.Length == 0 ? "rest" : state.TrimStart(':'), Classes = { "th" } };
+            var head = new TextBlock { Text = state.Length == 0 ? "rest" : state.TrimStart(':'), Classes = { "label" } };
             Grid.SetColumn(head, column);
             grid.Children.Add(head);
         }
@@ -3431,20 +3685,21 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>A button's menu open, as the window draws it and as the menu's own window does.</summary>
-    private static void SaveMenu(Window window, string button, string output, string name)
+    private static void SaveMenu(Window window, string button, string output, string name, Action<Window, string>? check = null)
     {
         // A size set just before is laid out first, so the menu opens where the button now is, as it does under a person's click.
         WindowInput.Drain();
-        var (menu, drawn) = Menus.Open(window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == button));
+        var (menu, drawn) = Menus.Open(window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == button && control.IsEffectivelyVisible));
 
         // A menu that grows in runs on the render clock's real time, which forced ticks barely move, so its frame waits it out.
-        if (menu.FlyoutPresenterClasses.Contains("raised"))
+        if (menu.FlyoutPresenterClasses.Contains("new-item"))
         {
             Menus.WaitOutTheEntrance();
         }
 
         Save(window, output, name);
         Save(drawn, output, $"{name}-popup");
+        check?.Invoke(window, name);
         menu.Hide();
         WindowInput.Drain();
         Menus.WaitOutTheExit(menu);
@@ -3500,7 +3755,8 @@ internal static partial class ScreenDrawing
     /// <param name="output">The folder, which a walk for reach only names in its messages.</param>
     /// <param name="name">The file's name.</param>
     /// <param name="sheet">Whether the frame is a sheet of components side by side rather than one view, which neither the accent rule nor the reach check applies to.</param>
-    internal static void Save(TopLevel window, string output, string name, bool sheet = false)
+    /// <param name="over">Menus open over the window, each drawn in a window of its own, which the frame and its words take at their place, as the screen shows them.</param>
+    internal static void Save(TopLevel window, string output, string name, bool sheet = false, IReadOnlyList<TopLevel>? over = null)
     {
         var walkingForReach = CutOff is not null;
 
@@ -3518,17 +3774,66 @@ internal static partial class ScreenDrawing
         using var frame = window.CaptureRenderedFrame();
         Assert.NotNull(frame);
 
-        if (!walkingForReach)
+        if (!walkingForReach && output != NoExport)
         {
-            frame.Save(Path.Combine(output, name + ".png"), PngBitmapEncoderOptions.Default);
+            if (over is { Count: > 0 })
+            {
+                using var composed = Composed(window, frame, over);
+                composed.Save(Path.Combine(output, name + ".png"), PngBitmapEncoderOptions.Default);
+            }
+            else
+            {
+                frame.Save(Path.Combine(output, name + ".png"), PngBitmapEncoderOptions.Default);
+            }
+
+            // Its words beside it, which the visual diff compares with the drawing's where a stroke can't tell them apart.
+            if (!sheet)
+            {
+                File.WriteAllLines(Path.Combine(output, name + ".text"), ShownText.Lines(window, over));
+            }
         }
 
         if (!sheet)
         {
             AccentElements.AssertOnePerForm(window, frame, $"{Path.GetFileName(output)}/{name}");
-            CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Select(problem => $"{name}: {problem}"));
+            CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Concat(RepeatedViews.Problems(window)).Select(problem => $"{name}: {problem}"));
+            EachFrame?.Invoke(window, name);
         }
     }
+
+    // The window's frame with each menu's frame drawn over it where the menu stands on the screen.
+    private static RenderTargetBitmap Composed(TopLevel window, Bitmap frame, IReadOnlyList<TopLevel> over)
+    {
+        var composed = new RenderTargetBitmap(frame.PixelSize, frame.Dpi);
+        var scale = frame.Dpi.X / 96;
+
+        using (var context = composed.CreateDrawingContext())
+        {
+            context.DrawImage(frame, new Rect(frame.Size));
+
+            foreach (var menu in over)
+            {
+                using var drawn = menu.CaptureRenderedFrame();
+
+                if (drawn is not null)
+                {
+                    // A card's window draws its shadow band around the card, which a neighbouring card's would cover: only the card is taken.
+                    var band = menu is Keypaste.Desktop.Views.Cards.PromptWindow prompt ? prompt.ShadowBand * scale : default;
+                    var at = OffsetIn(window, menu) * scale;
+                    var card = new Rect(drawn.Size).Deflate(band);
+                    context.DrawImage(drawn, card, card.Translate(new Vector(at.X, at.Y)));
+                }
+            }
+        }
+
+        return composed;
+    }
+
+    /// <summary>Where a menu's own window stands in the window it opened over, in the window's units.</summary>
+    internal static Point OffsetIn(TopLevel window, TopLevel menu) =>
+        menu.PointToScreen(default) is var menuAt && window.PointToScreen(default) is var windowAt
+            ? new Point(menuAt.X - windowAt.X, menuAt.Y - windowAt.Y) / window.RenderScaling
+            : default;
 
     // A wait or an error a frame cannot hold still by running it: drawn from the state its view reads.
     private static void SetDrawnState(object model, string property, object? value) =>
@@ -3556,7 +3861,7 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>A vault that looks lived in: logins in groups, and projects whose keys are fields of tagged entries.</summary>
-    /// <summary>An updater offering 1.0.1 to 1.0.0, whose download stops at 45% so a frame can hold it until <see cref="Finish"/>.</summary>
+    /// <summary>An in-memory updater whose download can pause at a measured percentage until <see cref="Finish"/>.</summary>
     private sealed class RenderedUpdater : IAppUpdater
     {
         private readonly TaskCompletionSource<Core.Updates.UpdateInstall> _prepared = new();
@@ -3565,17 +3870,31 @@ internal static partial class ScreenDrawing
 
         internal void Finish() => _prepared.SetResult(Core.Updates.UpdateInstall.Ready((_, _) => { }));
 
-        public Infrastructure.SemanticVersion Running => Infrastructure.SemanticVersion.TryParse("1.0.0", out var running) ? running : default;
+        public Infrastructure.SemanticVersion Running { get; init; } = Infrastructure.SemanticVersion.TryParse("1.0.0", out var running) ? running : default;
+
+        internal Core.Updates.UpdateFeed? Offer { get; init; } = new(
+            Infrastructure.SemanticVersion.TryParse("1.0.1", out var offered) ? offered : default,
+            "Quick search opens from any app, and the idle lock keeps its time across a sleep.");
+
+        internal double? Downloading { get; init; } = 0.45;
 
         public Task<Core.Updates.UpdateCheck> CheckAsync(CancellationToken ct) =>
-            Task.FromResult(new Core.Updates.UpdateCheck(true, new Core.Updates.UpdateFeed(
-                Infrastructure.SemanticVersion.TryParse("1.0.1", out var offered) ? offered : default,
-                "Quick search opens from any app, and the idle lock keeps its time across a sleep.")));
+            Task.FromResult(new Core.Updates.UpdateCheck(true, Offer, Offer ?? new Core.Updates.UpdateFeed(Running, null)));
 
         public Task<Core.Updates.UpdateInstall> PrepareAsync(Core.Updates.UpdateFeed offer, IProgress<Core.Updates.UpdateProgress>? progress, CancellationToken ct)
         {
-            progress?.Report(new Core.Updates.UpdateProgress(Core.Updates.UpdateStage.Downloading, 0.45));
-            return Refusal is { } refusal ? Task.FromResult(Core.Updates.UpdateInstall.Refused(refusal)) : _prepared.Task;
+            if (Refusal is { } refusal)
+            {
+                return Task.FromResult(Core.Updates.UpdateInstall.Refused(refusal));
+            }
+
+            if (Downloading is not { } fraction)
+            {
+                return Task.FromResult(Core.Updates.UpdateInstall.Ready((_, _) => { }));
+            }
+
+            progress?.Report(new Core.Updates.UpdateProgress(Core.Updates.UpdateStage.Downloading, fraction));
+            return _prepared.Task.WaitAsync(ct);
         }
 
         public void ClearStaging()
@@ -3618,7 +3937,7 @@ internal static partial class ScreenDrawing
             vault.AddTag(new EntryName("Work", "github"), "work");
             vault.AddEntry(new VaultEntry { Title = "aws-console", Username = "maya.ortiz", Password = "demo-aws-51Nf", Url = "https://console.aws.amazon.com", GroupPath = "Work" });
             vault.AddEntry(new VaultEntry { Title = "linear", Username = "maya@acme.dev", Password = "demo-lin-a91K", Url = "https://linear.app", GroupPath = "Work", Notes = "Workspace admin.\nLINEAR_API_KEY=demo-lin-api-5c2e" });
-            vault.AddEntry(new VaultEntry { Title = "gmail", Username = "maya.ortiz@gmail.com", Password = "demo-gm-3a11", Url = "https://mail.google.com", GroupPath = "Personal" });
+            vault.AddEntry(new VaultEntry { Title = "gmail", Username = "maya@example.com", Password = "demo-gm-3a11", Url = "https://mail.google.com", GroupPath = "Personal" });
             vault.AddEntry(new VaultEntry { Title = "home wifi", Password = "demo-wifi-f3a9", Notes = "Router in the hall cupboard.", GroupPath = "Personal" });
 
             foreach (var key in new[] { "DATABASE_URL", "STRIPE_SECRET_KEY", "OPENAI_API_KEY", "REDIS_URL", "JWT_SIGNING_KEY", "SENTRY_DSN" })
@@ -3701,8 +4020,8 @@ internal static partial class ScreenDrawing
                     Assert.True(log.TryAppend(record, out var failure), failure);
                 }
 
-                var claude = new AuditClient("claude-code", "1.0.43", null);
-                var cursor = new AuditClient("cursor", "1.2.4", null);
+                var claude = new AuditClient(AuditActor.Agent, "claude-code", "1.0.43", null);
+                var cursor = new AuditClient(AuditActor.Agent, "cursor", "1.2.4", null);
 
                 static AuditRecord Credential(AuditClient client, string entry, string field, AuditDecision decision, AuditMethod method, string reason, int? seconds = null, string asked = "Run the database migration for the api service.") => new()
                 {
@@ -3740,7 +4059,7 @@ internal static partial class ScreenDrawing
                 Write(TimeSpan.FromMinutes(11), new AuditRecord
                 {
                     Tool = "share",
-                    Client = new AuditClient("keypaste share", "1.0.0", null),
+                    Client = new AuditClient(AuditActor.Person, "keypaste share", "1.0.0", null),
                     Args = new AuditArgs { Entry = "env/acme-api/.env", Field = "STRIPE_SECRET_KEY" },
                     Decision = AuditDecision.Granted,
                     Method = AuditMethod.ShareCreated,
@@ -3751,7 +4070,7 @@ internal static partial class ScreenDrawing
                 Write(TimeSpan.FromMinutes(3), new AuditRecord
                 {
                     Tool = "run",
-                    Client = new AuditClient("windsurf-cascade-background-agent", "0.9.2", null),
+                    Client = new AuditClient(AuditActor.Agent, "windsurf-cascade-background-agent", "0.9.2", null),
                     Args = AuditArgs.ForRun("env/acme-api-background-worker-queue/staging", "Run the nightly re-index."),
                     Decision = AuditDecision.Granted,
                     Method = AuditMethod.Prompt,

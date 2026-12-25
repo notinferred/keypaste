@@ -1,14 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Media;
 using Keypaste.Core;
 
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// A line of text with the places a search found in it marked: in yellow and padded, dark text on it in both themes, or bold where
-/// <see cref="Bolds"/> asks, as the search's dropdown marks the typed part.
+/// A line of text with the places a search found in it marked: in the match colours, accent-text on no ground as DESIGN draws matched
+/// characters, or bold where <see cref="Bolds"/> asks.
 /// </summary>
 internal sealed class MatchText : TextBlock
 {
@@ -27,9 +26,6 @@ internal sealed class MatchText : TextBlock
         SpansProperty.Changed.AddClassHandler<MatchText>((text, _) => text.Compose());
         BoldsProperty.Changed.AddClassHandler<MatchText>((text, _) => text.Compose());
     }
-
-    /// <summary>What pads the mark at each side: a thin space, drawn on the mark's yellow.</summary>
-    internal const string Pad = " ";
 
     protected override Type StyleKeyOverride => typeof(TextBlock);
 
@@ -89,11 +85,13 @@ internal sealed class MatchText : TextBlock
     {
         if (Bolds)
         {
-            return new Run(found) { FontWeight = FontWeight.SemiBold };
+            var bold = new Run(found);
+            bold.Bind(TextElement.FontWeightProperty, this.GetResourceObservable("KpWeightStrong"));
+            return bold;
         }
 
-        // A thin space each side pads the mark, so it reads as a mark round its letters rather than a sliver over them; a run can hold no padding of its own.
-        var marked = new Run(string.Concat(Pad, found, Pad));
+        // The mark's letters alone, so a marked line is as wide as the same line unmarked, as the drawings set it.
+        var marked = new Run(found);
         marked.Bind(TextElement.BackgroundProperty, this.GetResourceObservable("KpMatch"));
         marked.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("KpOnMatch"));
         return marked;

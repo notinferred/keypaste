@@ -138,6 +138,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         { FieldType.Note, "work/github", "notes" },
         { FieldType.Note, "work/every type", "NOTE" },
         { FieldType.Certificate, "work/every type", "CERT" },
+        { FieldType.Secret, "work/every type", "BUNDLE" },
         { FieldType.OneTimeCode, "work/every type", "GITHUB_2FA" },
     };
 
@@ -248,15 +249,31 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.Equal((AuditMethod.Allowed, value), (named.Method, named.Value));
     }
 
-    /// <summary>A text field typed File is no file, which only an attachment is,, and a Reference to no item leads nowhere, so neither leaves as stored, whatever the answer (law 7).</summary>
+    /// <summary>A text field an earlier build typed File is no file, which only an attachment is, so the rules for Secret decide it and those for files don't.</summary>
     [Theory]
-    [InlineData("BUNDLE")]
-    [InlineData("LINKED")]
-    public async Task A_file_or_a_reference_to_nothing_is_refused(string field)
+    [InlineData(AccessRule.Allow)]
+    [InlineData(AccessRule.Block)]
+    public async Task A_rule_for_files_does_not_decide_a_text_field_stored_as_one(AccessRule files)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.File), files, confirmed: true);
+
+        var asked = await RequestAsync("work/every type", "BUNDLE");
+        _rules.Rules = _rules.Rules.Setting(Every(FieldType.Secret), AccessRule.Block, confirmed: true);
+        var blocked = await RequestAsync("work/every type", "BUNDLE");
+
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (asked.Decision, asked.Method));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (blocked.Decision, blocked.Method, blocked.Value));
+        Assert.Equal(1, _channel.Asked);
+    }
+
+    /// <summary>A Reference to no item leads nowhere, so it doesn't leave as stored, whatever the answer (law 7).</summary>
+    [Fact]
+    public async Task A_reference_to_nothing_is_refused()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var reply = await RequestAsync("work/every type", field);
+        var reply = await RequestAsync("work/every type", "LINKED");
 
         Assert.Equal((AuditDecision.Denied, null), (reply.Decision, reply.Value));
         Assert.DoesNotContain("SENTINEL-TYPED", _log.Text(), StringComparison.Ordinal);
@@ -428,6 +445,69 @@ public sealed class FieldTypeRequestTests : IDisposable
         var line = Assert.Single(_log.Lines());
         Assert.Equal("attachment", line.GetProperty("args").GetProperty("field").GetString());
         Assert.EndsWith($"; attachment {_key} [file: the value]", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>The current code is decided and read as itself beside a text field called <c>totp</c>, whatever that field is recorded as or refers to.</summary>
+    [Theory]
+    [InlineData(FieldType.PrivateKey, "SENTINEL-NAMED-CODE-KEY")]
+    [InlineData(FieldType.Reference, "{REF:P@I:00000000000000000000000000000000}")]
+    public async Task A_code_is_given_beside_a_text_field_called_totp(FieldType type, string text)
+    {
+        var both = new EntryName("work", "both codes");
+        _vault.CreateEntry(
+            new VaultEntry { GroupPath = both.GroupPath, Title = both.Title },
+            [new FieldWrite("TimeOtp-Secret-Base32", _setupKey, Protect: true, FieldType.OneTimeCode), new FieldWrite(CredentialFields.Totp, text, Protect: true, type)],
+            []);
+        _vault.Save();
+        _rules.Rules = AgentRules.Defaults.Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [AgentRules.RecordKey(_vault.EntryUuid(both)!, CredentialFields.Totp)] = type });
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        using var spec = _vault.ReadTotp(both, out _);
+
+        var reply = await RequestAsync("work/both codes", CredentialFields.Totp);
+
+        Assert.True(reply.Decision == AuditDecision.Granted, reply.Reason);
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, spec!.Code(_clock).Value), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal(1, _channel.Asked);
+    }
+
+    /// <summary>A record of a custom field another program called <c>username</c> never decides the item's own username.</summary>
+    [Fact]
+    public async Task A_standard_field_is_never_decided_by_the_record_of_a_custom_one()
+    {
+        _rules.Rules = AgentRules.Defaults.Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [AgentRules.RecordKey(_vault.EntryUuid(_github)!, "username")] = FieldType.PrivateKey });
+
+        var reply = await RequestAsync("work/github", "username");
+
+        Assert.Equal((AuditMethod.Allowed, "octocat"), (reply.Method, reply.Value));
+    }
+
+    /// <summary>An agent's word <c>attachment</c> means a real attachment, never a text field an item holds under that name, whatever the field's type.</summary>
+    [Theory]
+    [InlineData(FieldType.Secret)]
+    [InlineData(FieldType.PrivateKey)]
+    public async Task An_attachment_request_never_reaches_a_text_field_called_attachment(FieldType type)
+    {
+        const string text = "SENTINEL-NAMED-ATTACHMENT-TEXT";
+        var both = new EntryName("work", "both");
+        var alone = new EntryName("work", "text alone");
+        foreach (var item in new[] { both, alone })
+        {
+            _vault.CreateEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title }, [new FieldWrite(CredentialFields.Attachment, text, Protect: true, type)], []);
+        }
+
+        Assert.True(_vault.AddAttachment(both, CredentialFields.Attachment, new MemoryStream(_keyBytes), out _));
+        _vault.Save();
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.File), AccessRule.Allow, confirmed: true);
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var given = await RequestAttachmentAsync("work/both", CredentialFields.Attachment);
+        var missing = await RequestAttachmentAsync("work/text alone", CredentialFields.Attachment);
+        var unnamed = await RequestAsync("work/both", CredentialFields.Attachment);
+
+        Assert.Equal((AuditMethod.Allowed, Convert.ToBase64String(_keyBytes)), (given.Method, given.Value));
+        Assert.Equal((AuditDecision.Denied, null), (missing.Decision, missing.Value));
+        Assert.Equal((AuditDecision.Denied, null), (unnamed.Decision, unnamed.Value));
+        Assert.DoesNotContain(text, string.Join('\n', _log.Lines().Select(line => line.ToString())), StringComparison.Ordinal);
     }
 
     [Fact]

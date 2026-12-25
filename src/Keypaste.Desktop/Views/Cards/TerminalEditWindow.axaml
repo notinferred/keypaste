@@ -1,0 +1,65 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+                    xmlns:views="using:Keypaste.Desktop.Views.Cards"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    x:Class="Keypaste.Desktop.Views.Cards.TerminalEditWindow"
+                    x:DataType="vm:TerminalEditViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="keypaste: a terminal asks to change this vault"
+                    Width="{StaticResource KpCardWindowWidth}"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
+  </Window.Styles>
+
+  <!-- A terminal's edit to the held vault, asked every time: no Always allow. The item as the headline, the command as a fact, and
+       what changes, never a value, in a box of fixed height that scrolls, so no edit moves the answers (THREATS.md T-2, T-43); a
+       line says any program could have sent it. Return presses the allow once armed, never Delete for good; Escape denies. -->
+
+  <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
+    <Panel>
+      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
+      <StackPanel Classes="claim-body">
+        <views:PromptHead />
+        <TextBlock Name="TitleText" Classes="claim-headline" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+        <Grid Classes="claim-fact" ColumnDefinitions="Auto,*">
+          <TextBlock Classes="fact" Text="Command" />
+          <TextBlock Grid.Column="1" Name="CommandText" Classes="mono one-line" Text="{Binding Command}" />
+        </Grid>
+        <ctl:BoxedTable Classes="claim-changes">
+          <ScrollViewer>
+            <ItemsControl Name="ChangesList" ItemsSource="{Binding Changes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="change" Text="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </ctl:BoxedTable>
+        <Grid Name="WarningLine" Classes="claim-warning" ColumnDefinitions="Auto,*">
+          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" />
+          <TextBlock Name="WarningText" Classes="claim-line" Text="{Binding Warning}" />
+        </Grid>
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" IsVisible="{Binding DetailsOpen}">
+          <TextBlock Classes="fact" Text="Process" />
+          <TextBlock Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
+        </Grid>
+        <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
+          <Button Name="Deny" Classes="answer danger secondary" Content="Deny" Command="{Binding DenyCommand}" />
+          <Button Name="Allow" Classes="answer" Classes.primary="{Binding !DeletesForGood}" Classes.danger="{Binding DeletesForGood}" Content="{Binding AllowLabel}" Command="{Binding AllowOnceCommand}" />
+        </UniformGrid>
+        <views:PromptFoot />
+      </StackPanel>
+    </Panel>
+  </Border>
+
+</views:PromptWindow>

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Prompting;
@@ -45,6 +44,13 @@ internal sealed class CliHarness : IDisposable
 
     internal string Directory { get; }
 
+    /// <summary>Holds the vault as the app with it open does, listening nowhere.</summary>
+    internal VaultClaim HoldAsTheApp()
+    {
+        Xunit.Assert.True(VaultClaim.TryAcquire(KeypasteHome.Resolve(Environment[KeypasteHome.EnvironmentVariable]), VaultPath, OwnerKind.DesktopApp, out var claim, out var refusal), refusal);
+        return claim;
+    }
+
     internal string VaultPath { get; }
 
     /// <summary>The key under <c>HKCU</c> that <c>browser</c> writes under on Windows, this harness's own and removed with it.</summary>
@@ -55,6 +61,9 @@ internal sealed class CliHarness : IDisposable
     internal StringWriter Stderr { get; } = new(CultureInfo.InvariantCulture);
 
     internal FakeSecretPrompt Prompt { get; } = new();
+
+    /// <summary>What reads input instead of <see cref="Prompt"/>, for a test that pipes bytes through the real one.</summary>
+    internal ISecretPrompt? Input { get; set; }
 
     internal FakeClipboard Clipboard { get; } = new();
 
@@ -69,6 +78,9 @@ internal sealed class CliHarness : IDisposable
     internal FakeProcessLauncher ProcessLauncher { get; } = new();
 
     internal FakeProcessRunner ProcessRunner { get; } = new();
+
+    /// <summary>What runs programs instead, for a test that watches one run.</summary>
+    internal IProcessRunner? Runner { get; set; }
 
     internal FakeConsoleStyle ConsoleStyle { get; } = new();
 
@@ -85,6 +97,9 @@ internal sealed class CliHarness : IDisposable
 
     /// <summary>The terminal link <c>uninstall</c> removes; none unless a test names one, so no test reaches the real one.</summary>
     internal ICliLink? TerminalLink { get; set; }
+
+    /// <summary>What <c>uninstall</c> removes keypaste itself with; none unless a test names one, so no test removes a program.</summary>
+    internal AppRemoval? AppRemoval { get; set; }
 
     /// <summary>The login entry <c>uninstall</c> removes; none unless a test names one, so no test reaches the real one.</summary>
     internal ILoginItem? LoginItem { get; set; }
@@ -132,17 +147,18 @@ internal sealed class CliHarness : IDisposable
         Stdout = Stdout,
         Stderr = stderr ?? Stderr,
         KeyDerivation = CheapKeyDerivation.Policy,
-        Prompt = Prompt,
+        Prompt = Input ?? Prompt,
         Clipboard = Clipboard,
         ClipboardClear = ClearStrategy,
         Environment = new FakeEnvironment(Environment),
         ProcessLauncher = ProcessLauncher,
-        ProcessRunner = ProcessRunner,
+        ProcessRunner = Runner ?? ProcessRunner,
         ConsoleStyle = ConsoleStyle,
         Clock = Clock,
         WorkingDirectory = WorkingDirectory,
         ProcessPath = ProcessPath ?? Path.Combine(Directory, CliProgram.ExecutableName),
         AppImage = () => AppImage,
+        AppRemoval = _ => AppRemoval,
         TerminalLink = () => TerminalLink,
         LoginItem = () => LoginItem,
         LinkHandler = () => LinkHandler,
@@ -157,7 +173,7 @@ internal sealed class CliHarness : IDisposable
         HostRegistryRoot = HostRegistryRoot,
         InstallRoute = () => Route,
         RunningVersion = RunningVersion,
-        AskLatestRelease = (_, _) => Task.FromResult(LatestRelease),
+        AskLatestRelease = (_, _, _) => Task.FromResult(LatestRelease),
         OnInterrupt = interrupted =>
         {
             Interrupt = interrupted;
@@ -236,6 +252,9 @@ internal sealed class FakeSecretPrompt : ISecretPrompt
 
     internal bool Interactive { get => IsInteractive; set => IsInteractive = value; }
 
+    /// <summary>The end of the prompt at which several lines are pasted, or null for none.</summary>
+    internal string? PastesLinesAt { get; set; }
+
     /// <summary>Every prompt string the CLI passed in, in order.</summary>
     internal List<string> PromptsSeen { get; } = [];
 
@@ -276,6 +295,20 @@ internal sealed class FakeSecretPrompt : ISecretPrompt
 
     public SecretBuffer? ReadSecretUntilWithdrawn(string prompt, CancellationToken cancellationToken) => ReadSecret(prompt);
 
+    public SecretBuffer? ReadNewSecret(string prompt, out SecretProblem problem)
+    {
+        var read = ReadSecret(prompt);
+        problem = PastesLinesAt is { } at && prompt.EndsWith(at, StringComparison.Ordinal) ? SecretProblem.SeveralLines : SecretProblem.None;
+
+        if (problem == SecretProblem.None)
+        {
+            return read;
+        }
+
+        read?.Dispose();
+        return null;
+    }
+
     public SecretBuffer? ReadSecret(string prompt)
     {
         PromptsSeen.Add(prompt);
@@ -293,6 +326,11 @@ internal sealed class FakeSecretPrompt : ISecretPrompt
         return buffer;
     }
 
+    /// <summary>Drops what a run refused before it read, since each run of the command has an input of its own.</summary>
+    internal void Forget() => _answers.Clear();
+
+    public bool HoldsMore() => _answers.Count > 0;
+
     public string? ReadLine(string prompt)
     {
         PromptsSeen.Add(prompt);
@@ -302,22 +340,33 @@ internal sealed class FakeSecretPrompt : ISecretPrompt
     }
 }
 
-/// <summary>An in-memory clipboard that counts what happened to it.</summary>
+/// <summary>An in-memory clipboard that knows whose copy it holds and counts what happened to it.</summary>
 internal sealed class FakeClipboard : IClipboard
 {
+    private bool _ours;
+
     internal string? Content { get; private set; }
 
     internal int SetCount { get; private set; }
 
     internal int ClearCount { get; private set; }
 
+    /// <summary>Whether the last copy was made to be cleared, or null before one.</summary>
+    internal bool? ClearedLater { get; private set; }
+
     /// <summary>Forced failure mode, for the headless and missing-tool paths.</summary>
     internal ClipboardStatus SetStatus { get; set; } = ClipboardStatus.Ok;
 
-    /// <summary>How many of the next read-backs fail, as a timed-out or busy platform read does.</summary>
-    internal int FailingReads { get; set; }
+    /// <summary>Whether the system refuses to say whose copy the clipboard holds.</summary>
+    internal bool CannotSay { get; set; }
 
-    public ClipboardStatus TrySet(string text, out string error)
+    /// <summary>How many of the next clears the system refuses, as while another program holds the clipboard.</summary>
+    internal int RefusedClears { get; set; }
+
+    /// <summary>Runs as the system refuses a clear, so a test can copy something between two tries.</summary>
+    internal Action? OnRefusedClear { get; set; }
+
+    public ClipboardStatus TrySet(string text, bool clearedLater, out string error)
     {
         error = SetStatus == ClipboardStatus.Ok ? string.Empty : "no clipboard tool found";
         if (SetStatus != ClipboardStatus.Ok)
@@ -325,36 +374,31 @@ internal sealed class FakeClipboard : IClipboard
             return SetStatus;
         }
 
-        Content = text;
+        (Content, _ours, ClearedLater) = (text, true, clearedLater);
         SetCount++;
         return ClipboardStatus.Ok;
     }
 
-    public ClipboardStatus TryReadHash(out byte[] sha256, out string error)
+    public bool? IsStillOurs() => CannotSay ? null : _ours;
+
+    public ClipboardStatus TryClear(out string error)
     {
-        if (FailingReads > 0)
+        if (RefusedClears > 0)
         {
-            FailingReads--;
-            error = "the clipboard tool timed out";
-            sha256 = [];
+            RefusedClears--;
+            OnRefusedClear?.Invoke();
+            error = "another program is holding the clipboard";
             return ClipboardStatus.Failed;
         }
 
         error = string.Empty;
-        sha256 = SHA256.HashData(Encoding.UTF8.GetBytes(Content ?? string.Empty));
-        return ClipboardStatus.Ok;
-    }
-
-    public ClipboardStatus TryClear(out string error)
-    {
-        error = string.Empty;
-        Content = null;
+        (Content, _ours) = (null, false);
         ClearCount++;
         return ClipboardStatus.Ok;
     }
 
     /// <summary>Simulates the user copying something else.</summary>
-    internal void ReplaceExternally(string text) => Content = text;
+    internal void ReplaceExternally(string text) => (Content, _ours) = (text, false);
 }
 
 /// <summary>Records the clear request and performs it immediately, so no test waits.</summary>
@@ -367,22 +411,26 @@ internal sealed class FakeClearStrategy : IClipboardClearStrategy
     /// <summary>Runs during the simulated wait, so a test can change the clipboard underneath.</summary>
     internal Action? DuringWait { get; set; }
 
-    public void ClearAfter(IClipboard clipboard, byte[]? expectedHash, TimeSpan delay, TextWriter status)
+    public string? ClearAfter(IClipboard clipboard, TimeSpan delay, TextWriter status)
     {
         RequestedDelay = delay;
         DuringWait?.Invoke();
 
         // Decides by ClipboardClear.Should, as BlockingClearStrategy does, so command-level tests see its behaviour without a clock.
-        var read = clipboard.TryReadHash(out var current, out _);
-        if (!Core.Clipboard.ClipboardClear.Should(read == ClipboardStatus.Ok && expectedHash is not null, current, expectedHash ?? []))
+        if (!Core.Clipboard.ClipboardClear.Should(clipboard.IsStillOurs()))
         {
             status.WriteLine("Clipboard changed since the copy; leaving it alone.");
-            return;
+            return null;
         }
 
-        clipboard.TryClear(out _);
+        if (clipboard.TryClear(out var error) != ClipboardStatus.Ok)
+        {
+            return error;
+        }
+
         Cleared = true;
         status.WriteLine("Clipboard cleared.");
+        return null;
     }
 }
 

@@ -15,6 +15,8 @@
 #   - a missing desktop entry, link handler or icon;
 #   - a copy keypaste update does not say apt or dnf installed, which is what turns the app's updater off;
 #   - a removal that leaves any file the package installed;
+#   - before a release, a keypaste uninstall a person answers in a terminal that leaves the package, a file it installed, the
+#     source and key added by hand or any of keypaste's own files in ~/.keypaste, or takes a file there keypaste did not write;
 #   - a removal in the documented order, keypaste uninstall and then apt purge or dnf remove, that leaves keypaste in an
 #     AI tool, browser fill for Chrome or Firefox or Open at login, set up first as a person does
 #     (scripts/lib/registrations.sh), or anything else of keypaste's but ~/.keypaste, the first original of the AI
@@ -97,8 +99,8 @@ if [ "$public" = false ]; then
     deb)
       export DEBIAN_FRONTEND=noninteractive
       apt-get update -qq
-      apt-get install -y -qq --no-install-recommends gpg gpg-agent openssl python3 curl ca-certificates >/dev/null ;;
-    rpm) dnf install -y -q gnupg2 openssl python3 curl ca-certificates >/dev/null ;;
+      apt-get install -y -qq --no-install-recommends gpg gpg-agent openssl python3 curl ca-certificates sudo >/dev/null ;;
+    rpm) dnf install -y -q gnupg2 openssl python3 curl ca-certificates sudo >/dev/null ;;
     *) die "no package kind $kind; use deb or rpm" ;;
   esac
 
@@ -213,6 +215,43 @@ update="$(keypaste update --json 2>/dev/null || true)"
 printf '%s\n' "$update"
 grep -q "\"installed_by\": *\"$installed_by\"" <<<"$update" || die "keypaste update does not say $installed_by installed this copy"
 
+files_gone() {
+  local file left=0
+  while IFS= read -r file; do
+    [ -n "$file" ] && [ "$file" != / ] || continue
+    # Shared folders such as /usr/share/applications stay for other packages; only keypaste's own files must go.
+    if [ -e "$file" ] && [ ! -d "$file" ]; then echo "::error::removal left $file" >&2; left=1; fi
+  done <<<"$files"
+  [ ! -e /usr/lib/keypaste ] || { echo "::error::removal left /usr/lib/keypaste" >&2; left=1; }
+  [ "$left" -eq 0 ] || die "removing the $kind left files it installed"
+}
+
+# A published version may be older than the removal of keypaste itself. Installed again after it, the package goes on to
+# the removal by hand.
+if [ "$public" = false ]; then
+  register keypaste "$(readlink -f "$(command -v keypaste-app)")"
+  uninstall_whole keypaste
+  hash -r
+  unregistered
+  home_removed
+  files_gone
+  case "$kind" in
+    deb) [ ! -e "$KEYRING" ] && [ ! -e /etc/apt/sources.list.d/keypaste.sources ] || die "keypaste uninstall left apt's source or key"
+      if dpkg -s keypaste >/dev/null 2>&1; then die "dpkg still knows keypaste after keypaste uninstall"; fi ;;
+    rpm) [ ! -e /etc/yum.repos.d/keypaste.repo ] || die "keypaste uninstall left dnf's repository"
+      if rpm -q keypaste >/dev/null 2>&1; then die "rpm still knows keypaste after keypaste uninstall"; fi ;;
+  esac
+  trashed="/root/.local/share/Trash/files/keypaste settings and activity log"
+  [ -d "$trashed" ] || die "keypaste uninstall put nothing of ~/.keypaste in the Trash"
+  rm -r "$trashed" "/root/.local/share/Trash/info/$(basename "$trashed").trashinfo"
+
+  add_source
+  case "$kind" in
+    deb) apt-get update -qq; apt-get install -y -qq --no-install-recommends keypaste ;;
+    rpm) dnf install -y -q keypaste ;;
+  esac
+fi
+
 register keypaste "$(readlink -f "$(command -v keypaste-app)")"
 keypaste uninstall --yes || die "keypaste uninstall failed before removing the $kind"
 case "$kind" in
@@ -220,14 +259,7 @@ case "$kind" in
   rpm) dnf remove -y -q keypaste ;;
 esac
 unregistered
-left=0
-while IFS= read -r file; do
-  [ -n "$file" ] && [ "$file" != / ] || continue
-  # Shared folders such as /usr/share/applications stay for other packages; only keypaste's own files must go.
-  if [ -e "$file" ] && [ ! -d "$file" ]; then echo "::error::removal left $file" >&2; left=1; fi
-done <<<"$files"
-[ ! -e /usr/lib/keypaste ] || { echo "::error::removal left /usr/lib/keypaste" >&2; left=1; }
-[ "$left" -eq 0 ] || die "removing the $kind left files it installed"
+files_gone
 
 # This container's certificate for its origin is the harness's, not keypaste's: withdrawn through the system's own tool,
 # every copy the trust store derived from it goes too, such as Fedora's directory-hash file named after its subject.
@@ -250,5 +282,5 @@ system="$(sed -n 's/^PRETTY_NAME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-releas
 if [ "$public" = true ]; then
   echo "$package on $system: installed by $installed_by through the live signed repository with its dependencies; reports $binary_version, passes --selftest with native Argon2, says $installed_by updates it, and removes every file it installed; keypaste uninstall first leaves only ~/.keypaste and the source and key."
 else
-  echo "$(basename "$package") on $system: refused once its signed metadata changed, then installed by $installed_by through the signed repository with its dependencies; reports $binary_version, passes --selftest with native Argon2, says $installed_by updates it, and removes every file it installed; keypaste uninstall first leaves only ~/.keypaste and the source and key."
+  echo "$(basename "$package") on $system: refused once its signed metadata changed, then installed by $installed_by through the signed repository with its dependencies; reports $binary_version, passes --selftest with native Argon2, says $installed_by updates it, and removes every file it installed; keypaste uninstall answered in a terminal removes the package, its source and key and keypaste's own files in ~/.keypaste, and with --yes before the package manager leaves only ~/.keypaste and the source and key."
 fi

@@ -1,6 +1,10 @@
 # The audit log
 
-The approver appends one JSON line to `~/.keypaste/audit.jsonl` for every call it answers. The bridge writes one only for a call it refused itself or that no approver answered. `KEYPASTE_HOME` moves the folder; a bridge's `--audit-log` moves only its own lines. In the app the log is Security › Activity log, one sentence a line, which lists your browser's requests as yours and its lookups under Your browser alone; the file keeps every line.
+The app writes one JSON line to `~/.keypaste/audit.jsonl` for each request it answers. If an agent cancels while waiting for an unlock, look for `wait_for_unlock` with the method `cancelled`. The bridge writes a line for a call it refuses itself or one the app does not answer. If the app reports that it could not record a refused or cancelled wait, the bridge records the refusal with the method `failed`. If the app confirms it is writing but the bridge gets no result within two seconds, the request is refused. The write stays with the app, which keeps trying until the line is written. A line written late carries the time it was written, not the time the request ended, and several late lines may not be in the order their requests ended.
+
+A search or listing records one answer for each vault asked. When another vault answers, the notice on a locked vault's screen adds no second entry. If the agent withdraws the lookup before it finishes, the bridge returns a cancellation without names. An earlier release of names to the bridge still counts as a read. If a request leaves out the vault, the bridge may first read item names from open vaults to locate the item. Those reads have their own `list_entry_names` entries because the names crossed to the bridge.
+
+`KEYPASTE_HOME` moves the folder. A bridge's `--audit-log` moves only its own lines. In the app the log is Security › Activity log, one sentence a line, which lists your browser's requests as yours and its lookups under Your browser alone. See [how long lines stay](#how-long-lines-stay).
 
 A call whose line cannot be written is refused. keypaste never writes a value to a line, but item names are logged, and so is text an agent wrote: the first 200 characters of its stated reason and a run's command, either of which could contain a secret the agent put there. Treat the log as sensitive. On Windows it inherits its folder's permissions, so keep `KEYPASTE_HOME` in a folder only you can read.
 
@@ -35,6 +39,8 @@ After a failed check, no save moves the vault's anchor until you say so. If you 
 
 Requests for values, runs, saves and changes, and your browser's fills, keep their own lines. An agent's lookups and your browser's are folded after 30 days into one `log_summary` line per agent or browser pairing per day. Settings › Locking and privacy › Keep activity for sets how long anything is kept: 90 days, 1 year (default), 2 years or forever. While `app.toml` can't be read, nothing is removed.
 
+Uninstalling keypaste moves the whole log to the Trash unless you keep it ([Removing keypaste](desktop.md#removing-keypaste)). If you install keypaste again without it, keypaste says at the next unlock that records are missing, as after [archiving it](#archiving-it).
+
 Cleanup runs while a vault is unlocked in the app, once a day and at unlock. It rewrites the log and seals what it kept with that vault's key, so `keypaste log verify` can tell a cleanup from an edit. The next cleanup accepts that seal only when it can check it, which needs the vault that sealed it unlocked in the same app or approver: accepting a seal it can't check would let anyone who can write the file pass off deleted lines as a cleanup. Until then old lines stay, and Activity names the vault to unlock. A vault that was never saved holds no key yet, so it cleans nothing up until its first save.
 
 <a id="archiving-it"></a>
@@ -60,9 +66,10 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | Field | Holds |
 |---|---|
 | `ts`, `seq`, `pid` | When, its place in the log, the process |
-| `client` | The agent's name, version, label and transport |
+| `actor` | What kind of party acted: `agent`, `person` for you in the app, `terminal` for a `keypaste` command, `hook` for the shell hook, `browser`, or `keypaste` itself, such as when the vault locks. keypaste sets it from the kind of request it took, never from a name, so an agent that calls itself keypaste is still an `agent`. Any program running as you can run a `keypaste` command or speak to the app as one ([T-10](../THREATS.md#t-10--the-approver-channel)). A run you start in the app can record `terminal` when it is refused, or stopped by a lock or a cancel, before its values are released |
+| `client` | The name, version, label and transport of who acted. An agent chooses its own |
 | `caller` | On a line written while answering a connection to the app, the program on it as the system named it: its `pid`, executable `path`, code `signature` (`valid`, `invalid`, `adhoc`, `unsigned` or `unknown`; absent on Linux) and `signer`. Advice that refuses nothing, since a process running as you can pose as another ([T-10](../THREATS.md#t-10--the-approver-channel)) |
-| `tool`, `args` | The tool and the item, field and the agent's reason; a run's `command` and `command_sha256`. A `pick_variable_item` line is your pick, in a run's prompt, `keypaste run`'s terminal or Projects, of the item that answers for a variable two items in a stage hold: the project and stage, the variable, and the item, never a value |
+| `tool`, `args` | The tool and the item, field and the agent's reason; a run's `command` and `command_sha256`. On an `access_change` line, `agent` is the agent whose rules changed, and `actor` and `client` are who changed them. A `pick_variable_item` line is your pick, in a run's prompt, `keypaste run`'s terminal or Projects, of the item that answers for a variable two items in a stage hold: the project and stage, the variable, and the item, never a value |
 | `vault`, `entries` | The vault that answered and the items used |
 | `released_from` | On a granted run, the vault the set was released from when it is not `vault`: a folder's `.env.keypaste` finds its project's vault by ID among those unlocked in the app. `vault` stays the vault the request named, whose key signs the line. Activity and `keypaste log` show it |
 | `origin` | On a `request_value` line that saved or used a value, where it came from: `typed by the person`, or `another stage's value, chosen by the person`; on a `request_save` line with a value the agent supplied, `supplied by <agent>; a model has seen it`. Never the value |
@@ -89,13 +96,15 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `out-of-scope` | Out of reach or absent, one answer for both |
 | `run-off` | A run from an agent with run off |
 | `rules-changed` / `narrowing` | A settings change nobody was asked about, on an `access_change` line; one from `keypaste agents` that you allowed in the app is `prompt`. Your Let it ask again in Activity is a `rules-changed` line naming the requester, the place and the name it may ask for again, written before the refusal ends |
-| `no-approver` / `no-session` / `vault-locked` | No app had the vault open, or not this unlock |
-| `vault-changed` / `merged` | Another program saved the vault |
+| `no-approver` / `no-session` / `vault-locked` | No app had the vault open or could be reached, or not this unlock; or it was locked before the change you allowed was saved, so nothing changed |
+| `vault-changed` / `merged` | Refused because another program saved the vault and it was not reloaded in time, or was reloaded or merged while you were being asked; and that save merged |
 | `timed-out` / `cancelled` / `busy` / `cooldown` | No answer, withdrawn, queue full, refused a moment ago |
 | `undeliverable` / `unfillable` / `unchanged` | Too large, a placeholder unfilled, nothing to write |
 | `token`, `share-created`, `share-revoked` | A scoped token's release, which only 1.0.0 writes; a share link made or revoked |
 | `not-armed`, `not-paired`, `removed` | Browser pairing refusals, and the removal of a pairing or of a sign-in frame's trust |
 | `invalid-request` / `failed` / `not-initialized` | Bad arguments, an error, a call before the handshake |
+
+Lines written by 1.0.2 and earlier have no `actor` and stay as they are. Activity and `keypaste log` work it out from what keypaste itself wrote in the line, the tool, the method, `requester` and keypaste's own reason, and go by the client's name only on a line no agent can cause. Three kinds of line can't tell, and show the name they hold with no mark: a share link made or revoked, written alike for the app and for `keypaste share`; a refused `keypaste run --session`, written alike for the app's Run and for a terminal, unless you were asked about it, which only a terminal's run is; and a `pick_variable_item` line from a run's prompt with no label and the name of one of keypaste's programs. Activity's Everyone menu keeps such lines where it listed them before: shares under You, the other two under Agents. `keypaste log --json` gives the answer as `actor`, null when the line can't tell, and `actor_recorded` says whether the line holds it. Their `access_change` lines name the changed agent as the client's label.
 
 v0.3.0 lines may carry `grant-cache`, `policy` or `policy-limit`, which 1.0.0 never writes.
 `keypaste log verify` checks the chain, not the words, so a line with a method this version doesn't know still verifies, and Activity shows it as allowed or denied by its `decision`.

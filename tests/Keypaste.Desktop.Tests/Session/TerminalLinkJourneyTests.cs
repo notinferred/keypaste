@@ -4,14 +4,18 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Install;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.JourneyDriver;
 
@@ -101,7 +105,6 @@ public sealed class TerminalLinkJourneyTests
             using var fixture = new TempVault();
             using var home = new TempHome();
             var link = FakeCliLink.At(CliLinkState.Absent);
-            VaultScreenJourneyTests.NoVaultOpenedHere();
 
             // Its own app.toml, which no test running beside it rewrites.
             var preferences = new DesktopPreferences(home.Path);
@@ -143,7 +146,7 @@ public sealed class TerminalLinkJourneyTests
             Chord(main, PhysicalKey.Digit4);
             var settings = Assert.IsType<SettingsViewModel>(shell.Content);
             WindowInput.Drain();
-            Assert.True(Named<Button>(main, "LinkCli").IsEffectivelyVisible, "Settings offered no Link");
+            Assert.True(Named<ToggleSwitch>(main, "LinkCli").IsEffectivelyVisible, "Settings offered no terminal switch");
             // Elsewhere the line's row is hidden before it is ever laid out, so it holds no line at all.
             Assert.Equal(OperatingSystem.IsMacOS(), main.GetVisualDescendants().OfType<TextBlock>().Any(line => line.Name == "CliPathLine" && line.IsEffectivelyVisible));
             Assert.StartsWith("export PATH=\"$PATH\":", settings.CliPathLine, StringComparison.Ordinal);
@@ -164,11 +167,14 @@ public sealed class TerminalLinkJourneyTests
     {
         using var home = new TempHome();
         using var claim = Claim(home);
-        using var listening = claim.Listen(() => Task.CompletedTask, _ => { });
+        string? unreachable = null;
+        using var listening = claim.Listen(() => Task.CompletedTask, why => unreachable = why);
         var link = FakeCliLink.At(CliLinkState.OtherCopy, linkedTo: _olderImage);
+        using var said = new StringWriter();
 
-        Assert.Equal(0, Program.Run(atLogin ? ["--background"] : [], home.Path, link, NoSecondApp, TextWriter.Null, Wait));
+        var exit = Program.Run(atLogin ? ["--background"] : [], home.Path, link, NoSecondApp, said, Wait);
 
+        Assert.True(exit == 0, $"the second start returned {exit} and said \"{said.ToString().Trim()}\"; {Listener(claim, unreachable)}; requests that had arrived: {claim.Requests}");
         Assert.Equal(atLogin ? 0 : 1, claim.Requests);
         Assert.Equal(1, link.KeepCurrents);
     }
@@ -206,16 +212,23 @@ public sealed class TerminalLinkJourneyTests
 
             Chord(main, PhysicalKey.Digit4);
             Assert.IsType<SettingsViewModel>(shell.Content);
-            Assert.StartsWith("Link this app's keypaste at", Named<TextBlock>(main, "CliLinkLine").Text, StringComparison.Ordinal);
-            Assert.Contains("Link the keypaste command", AutomationNames(main));
+            // A30: the row names the path the switch links, and the switch is off until it is linked.
+            Assert.Equal(link.LinkPath, Named<TextBlock>(main, "CliLinkPath").Text);
+            var terminal = Named<ToggleSwitch>(main, "LinkCli");
+            Assert.False(terminal.IsChecked);
+            Assert.Contains("Use keypaste from the terminal", AutomationNames(main));
 
-            Press(main, Named<Button>(main, "LinkCli"));
-            await Until(
-                () => Named<TextBlock>(main, "CliLinkLine").Text?.StartsWith("A terminal runs this app's keypaste", StringComparison.Ordinal) == true,
-                () => Named<TextBlock>(main, "CliLinkLine").Text ?? string.Empty);
+            // The switch turns at the press and is disabled while the link is written on another thread, so it is read once enabled again.
+            Press(main, terminal);
+            await Until(() => terminal.IsEnabled && terminal.IsChecked == true, () => link.Links.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             Assert.Equal(1, link.Links);
-            Assert.DoesNotContain("Link the keypaste command", AutomationNames(main));
+            Assert.Equal(link.LinkPath, Named<TextBlock>(main, "CliLinkPath").Text);
+
+            // Turned off, the switch takes the link away again.
+            Press(main, terminal);
+            await Until(() => terminal.IsEnabled && terminal.IsChecked == false, () => link.Unlinks.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(1, link.Unlinks);
 
             Chord(main, PhysicalKey.L);
             await Until(() => root.Content is UnlockView);
@@ -224,6 +237,12 @@ public sealed class TerminalLinkJourneyTests
 
     private static int NoSecondApp(AppClaim _) =>
         throw new InvalidOperationException("a start ran a second app beside the running one");
+
+    // Asked once a start has failed, since a listener can also close after it opened.
+    private static string Listener(AppClaim claim, string? unreachable) =>
+        unreachable is not null ? $"the running app's listener failed: {unreachable}"
+        : ApproverEndpoint.MayListen(claim.Endpoint) ? "the running app's listener was open"
+        : "the running app's listener was not open";
 
     private static AppClaim Claim(TempHome home)
     {

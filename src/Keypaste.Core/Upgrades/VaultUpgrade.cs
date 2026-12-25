@@ -42,7 +42,7 @@ public sealed record VaultUpgradeReport(int FieldsTyped, int VariablesSplit, Vau
 /// <para>
 /// A command that may not write the vault reads one whose format is current as it is, an earlier shape another program brought back
 /// read safely (an unknown token counts as Secret). One whose format is earlier and that holds a shape only an earlier keypaste wrote
-/// must be converted first (<see cref="MustConvert"/>), and is refused where it can't be written.
+/// must be converted first (<see cref="MustConvert"/>), in memory where the file is read-only, and is refused where another keypaste holds it.
 /// </para>
 /// </remarks>
 public static class VaultUpgrade
@@ -73,11 +73,18 @@ public static class VaultUpgrade
 
     /// <summary>Converts the vault to the current shape and saves it when anything changed.</summary>
     /// <param name="vault">A vault opened under its claim, before anything else reads or edits it.</param>
-    /// <returns>What a person is told about, or null when the format was current and no earlier shape was found.</returns>
+    /// <returns>What a person is told about, or null when the format was current and no earlier shape was found, or the file is read-only.</returns>
+    /// <remarks>A read-only file is left as it is and the vault is answered from the conversion in memory (<see cref="ConvertInMemory"/>).</remarks>
     /// <exception cref="VaultException">The save failed, such as for a file another program changed; the caller must not use the vault as converted.</exception>
     public static VaultUpgradeReport? Run(Vault vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
+
+        if (VaultWriteBlocks.Of(vault.Path) is not null)
+        {
+            ConvertInMemory(vault);
+            return null;
+        }
 
         var changes = vault.ConvertToCurrentFormat();
 
@@ -92,20 +99,26 @@ public static class VaultUpgrade
             ? new VaultUpgradeReport(changes.FieldsTyped + changes.TokensRenamed, changes.VariablesSplit, changes.FormatUpgraded ? vault.LastKept : null)
             : null;
     }
+
+    /// <summary>
+    /// Converts a vault whose file keypaste leaves as it is, without a save: every field gets the type a saved upgrade would give it, so
+    /// each answer read from the vault is the one an upgraded file would give.
+    /// </summary>
+    /// <param name="vault">A vault just opened, before anything else reads it.</param>
+    public static void ConvertInMemory(Vault vault)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        var asksFirst = AsksFirst(vault);
+
+        if (vault.ConvertToCurrentFormat().Changed)
+        {
+            vault.KeepConversionInMemory(asksFirst);
+        }
+    }
 }
 
-/// <summary>What the one notice after an upgrade says: a headline, a short line for each change, and the copy kept before it.</summary>
-/// <param name="Headline">What happened and what to do first.</param>
-/// <param name="Details">One short line for each change.</param>
-/// <param name="Backup">The copy of the vault from before the upgrade, or null when none was kept.</param>
-public sealed record UpgradeNoticeText(string Headline, IReadOnlyList<string> Details, string? Backup)
-{
-    /// <summary>The notice as a terminal prints it: the headline, each line indented under it, then where the copy is.</summary>
-    public string Printed =>
-        string.Join('\n', [Headline, .. Details.Select(detail => "  " + detail), .. Backup is { } path ? [$"  A copy from before the upgrade is at '{path}' for four weeks."] : Array.Empty<string>()]);
-}
-
-/// <summary>What keypaste says before and after the one-time upgrade, the same in the app and from a terminal.</summary>
+/// <summary>What keypaste asks before the one-time upgrade, in the app and from a terminal, and what a terminal says after it; the app says that in its own words.</summary>
 public static class UpgradeNotice
 {
     /// <summary>What to update first, so no device still on keypaste 1.0.2 decides by its old rules.</summary>
@@ -119,38 +132,31 @@ public static class UpgradeNotice
         "This vault needs a one-time upgrade to keypaste's new format: every field gets a type and each project variable becomes an item of its own. "
         + $"keypaste keeps a copy of the file first, in '{VaultBackups.DirectoryFor(vaultPath)}'. {OldDevices}";
 
-    /// <summary>The notice after an upgrade.</summary>
-    /// <param name="vault">What the vault upgrade did, or null when only this computer's agent rules were upgraded.</param>
-    /// <param name="rulesReset">This computer's agent rules for this vault the upgrade dropped.</param>
-    /// <returns>The notice, or null when there is nothing to say.</returns>
-    public static UpgradeNoticeText? For(VaultUpgradeReport? vault, int rulesReset)
+    /// <summary>What a terminal prints after an upgrade: a headline, a line indented under it for each change, then where the copy from before it is.</summary>
+    /// <param name="vault">What the upgrade did.</param>
+    /// <returns>The lines.</returns>
+    public static string Printed(VaultUpgradeReport vault)
     {
-        if (vault is null && rulesReset == 0)
+        ArgumentNullException.ThrowIfNull(vault);
+
+        List<string> lines = ["keypaste upgraded this vault; update keypaste on every device that uses it."];
+
+        if (vault.FieldsTyped > 0)
         {
-            return null;
+            lines.Add($"  {Count(vault.FieldsTyped, "field")} got a type; check the guesses.");
         }
 
-        List<string> details = [];
-
-        if (vault is { FieldsTyped: > 0 } typed)
+        if (vault.VariablesSplit > 0)
         {
-            details.Add($"{Count(typed.FieldsTyped, "field")} got a type; check the guesses.");
+            lines.Add($"  {Count(vault.VariablesSplit, "project variable")} moved to {(vault.VariablesSplit == 1 ? "an item" : "items")} of {(vault.VariablesSplit == 1 ? "its" : "their")} own.");
         }
 
-        if (vault is { VariablesSplit: > 0 } split)
+        if (vault.Backup is { } kept)
         {
-            details.Add($"{Count(split.VariablesSplit, "project variable")} moved to {(split.VariablesSplit == 1 ? "an item" : "items")} of {(split.VariablesSplit == 1 ? "its" : "their")} own.");
+            lines.Add($"  A copy from before the upgrade is at '{kept.Path}' for four weeks.");
         }
 
-        if (rulesReset > 0)
-        {
-            details.Add($"{Count(rulesReset, "agent rule")} on this computer {(rulesReset == 1 ? "was" : "were")} reset to the new defaults.");
-        }
-
-        return new UpgradeNoticeText(
-            vault is null ? "keypaste reset this computer's agent rules to rules by field type." : "keypaste upgraded this vault; update keypaste on every device that uses it.",
-            details,
-            vault?.Backup?.Path);
+        return string.Join('\n', lines);
     }
 
     private static string Count(int count, string noun) => string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{(count == 1 ? string.Empty : "s")}");

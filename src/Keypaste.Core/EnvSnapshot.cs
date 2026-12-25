@@ -71,7 +71,7 @@ internal sealed record EnvEntry(VaultEntry Entry, IReadOnlyList<string> Tags, IR
     /// <summary>Each of its fields whose whole value is a reference, by name, followed to its source; read only when a project tag names the entry.</summary>
     internal IReadOnlyDictionary<string, FollowedReference> References { get; init; } = new Dictionary<string, FollowedReference>(StringComparer.Ordinal);
 
-    /// <summary>The type that decides each of its custom fields (<see cref="Keypaste.Core.FieldTypes.OfRequest"/>), read without reading a value.</summary>
+    /// <summary>The type that decides each of its custom fields (<see cref="Keypaste.Core.FieldTypes.OfCustom"/>), read without reading a value.</summary>
     public IReadOnlyDictionary<string, FieldType> FieldTypes { get; init; } = new Dictionary<string, FieldType>(StringComparer.Ordinal);
 
     /// <summary>The type that decides one of its custom fields: <see cref="FieldType.Secret"/> for one with none known.</summary>

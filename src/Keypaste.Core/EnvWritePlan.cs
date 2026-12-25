@@ -42,6 +42,10 @@ public sealed record EnvKeyWrite(string Key, EnvWriteChange Change, EntryName En
     /// <summary>Whether <see cref="Type"/> is keypaste's guess, kept marked until the person confirms it.</summary>
     public bool TypeGuessed { get; init; }
 
+    /// <summary>The type the field has now, or null for a new variable.</summary>
+    /// <remarks>Left out of equality: a write that keeps the type is the same write whatever that type is.</remarks>
+    public FieldType? HeldType { get; init; }
+
     /// <inheritdoc/>
     public bool Equals(EnvKeyWrite? other) =>
         other is not null

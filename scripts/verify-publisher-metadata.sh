@@ -23,16 +23,27 @@
 # no such sidecar, which is exactly how release.yml already tells the two apart. Nor has the
 # single-file app published for macOS, whose executable carries its assemblies and is checked itself.
 #
+# The app's own file also carries the three legal texts About opens, and the third-party notices name every holder they
+# credit. So keypaste-app, and no other binary, must hold each text byte for byte as this checkout has it, and one copy
+# of each is set aside before its copyright lines are read. Everything else in it is held as strictly as the rest.
+#
 # Usage: verify-publisher-metadata.sh <staged-dir> [<staged-dir>...]
 #
 # NEGATIVE CONTROL: put a person's name in Directory.Build.props' Authors or Copyright, publish,
-# and this must fail. The published v0.1.0 archives fail it too; that is the point.
+# and this must fail. The published v0.1.0 archives fail it too; that is the point. It must also fail when the app holds
+# an unknown holder's copyright line outside the three texts, as plain text or as UTF-16; when one letter of a text in
+# the app differs from this checkout's, or the app holds the notices twice; and when Keypaste.Core.dll holds a line of
+# the notices that names a holder unknown to this check.
 set -euo pipefail
 
 readonly PROJECT='keypaste'
 readonly PROJECT_COPYRIGHT='Copyright (c) 2026 keypaste'
 readonly UPSTREAM='Dominik Reichl'
 readonly UPSTREAM_COPYRIGHT='Copyright (c) 2003-2021 Dominik Reichl'
+readonly APP='keypaste-app'
+readonly APP_TEXTS=(THIRD_PARTY_NOTICES.md LICENSE PRIVACY.md)
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly ROOT
 
 die() { echo "::error::$*" >&2; exit 1; }
 
@@ -46,18 +57,37 @@ readable() { { LC_ALL=C cat "$1"; LC_ALL=C tr -d '\000' < "$1"; } | LC_ALL=C tr 
 # pipeline is a failure under `pipefail`, so the answer would depend on how fast `cat` was.
 holds() { readable "$1" | LC_ALL=C grep -cF -- "$2" > /dev/null; }
 
+# Prints the app's file with one copy of each of its legal texts set aside, or fails naming the first it does not hold.
+# A line end stands in for each, so nothing on either side of a text can join up.
+without_app_texts() {
+  local file="$1" name texts=()
+  for name in "${APP_TEXTS[@]}"; do texts+=("$ROOT/$name"); done
+  # shellcheck disable=SC2016 # perl reads these variables, not the shell
+  perl -e '
+    use strict;
+    binmode STDOUT;
+    my ($app, @texts) = map { local $/; open my $in, "<:raw", $_ or die "cannot read $_\n"; <$in> } @ARGV;
+    for my $i (0 .. $#texts) {
+      my $at = length $texts[$i] ? index $app, $texts[$i] : -1;
+      die "$ARGV[0] does not carry $ARGV[$i + 1] byte for byte\n" if $at < 0;
+      substr($app, $at, length $texts[$i]) = "\n";
+    }
+    print $app;
+  ' "$file" "${texts[@]}"
+}
+
 # Every copyright-shaped string must be one this repository can account for. Comparing the set
 # rather than searching for a name is what lets the check reject an identity nobody predicted -
 # and what keeps the name it is removing out of the repository.
 only_expected_copyrights() {
-  local file="$1" line
+  local file="$1" read_from="${2:-$1}" line
   while IFS= read -r line; do
     case "$line" in
       "$PROJECT_COPYRIGHT"*|"$UPSTREAM_COPYRIGHT"*|'Copyright (c) .NET Foundation'*|'Copyright (c) Microsoft'*) ;;
       'Copyright (c) 2015-'[0-9][0-9][0-9][0-9]', App vNext'*) ;; # Polly.Core, Keypaste.Core's retries
       *) die "$file carries an unexpected copyright: $line" ;;
     esac
-  done < <(readable "$file" | LC_ALL=C grep -oE 'Copyright \(c\) [0-9]{4}[ -][^ ].{0,48}' | sort -u)
+  done < <(readable "$read_from" | LC_ALL=C grep -oE 'Copyright \(c\) [0-9]{4}[ -][^ ].{0,48}' | sort -u)
 }
 
 windows() { case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) return 0 ;; *) return 1 ;; esac; }
@@ -88,15 +118,15 @@ check_windows_resource() {
 checked=0
 
 check_metadata() {
-  local file="$1"
-  holds "$file" "$PROJECT_COPYRIGHT" || die "$file does not carry '$PROJECT_COPYRIGHT'"
-  only_expected_copyrights "$file"
+  local file="$1" read_from="${2:-$1}"
+  holds "$read_from" "$PROJECT_COPYRIGHT" || die "$file does not carry '$PROJECT_COPYRIGHT'"
+  only_expected_copyrights "$file" "$read_from"
   checked=$((checked + 1))
 }
 
 # One shipped program: either a NativeAOT binary, or an apphost plus the managed assembly it loads.
 check_program() {
-  local dir="$1" name="$2" host=""
+  local dir="$1" name="$2" host="" identity
 
   if   [ -f "$dir/$name.exe" ]; then host="$dir/$name.exe"
   elif [ -f "$dir/$name" ];     then host="$dir/$name"
@@ -106,9 +136,16 @@ check_program() {
   # The managed assembly beside an apphost is where the identity lives; a NativeAOT binary has no
   # such sidecar and carries it itself.
   if [ -f "$dir/$name.dll" ]; then
-    check_metadata "$dir/$name.dll"
+    identity="$dir/$name.dll"
   else
-    check_metadata "$host"
+    identity="$host"
+  fi
+
+  if [ "$name" = "$APP" ]; then
+    without_app_texts "$identity" > "$work/app" || die "$identity does not carry its legal texts as this checkout has them"
+    check_metadata "$identity" "$work/app"
+  else
+    check_metadata "$identity"
   fi
 
   case "$host" in *.exe) check_windows_resource "$host" "$PROJECT" "$PROJECT_COPYRIGHT" "$PROJECT" ;; esac
@@ -139,11 +176,14 @@ check_notices() {
   grep -qF "$UPSTREAM" "$dir/THIRD_PARTY_NOTICES.md" || die "$dir's notices do not name upstream's holder"
 }
 
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
 for dir in "$@"; do
   [ -d "$dir" ] || die "not a directory: $dir"
 
   checked=0
-  for name in keypaste keypaste-app; do
+  for name in keypaste "$APP"; do
     check_program "$dir" "$name"
   done
   check_library "$dir/Keypaste.Core.dll"

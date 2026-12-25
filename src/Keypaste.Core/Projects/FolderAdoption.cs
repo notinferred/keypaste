@@ -8,7 +8,7 @@ public enum FolderAdoptionStep
     /// <summary>The values are written to the stage and the vault saved.</summary>
     Vault = 0,
 
-    /// <summary><c>.env.keypaste</c> is written with a reference for each name.</summary>
+    /// <summary>The project's sealed <c>.env.keypaste</c> is written or the existing one is kept.</summary>
     ReferenceFile = 1,
 
     /// <summary><c>.env</c> is added to the folder's <c>.gitignore</c>, inside a git work tree.</summary>
@@ -25,7 +25,7 @@ public enum FolderAdoptionWarnings
     /// <summary>Nothing.</summary>
     None = 0,
 
-    /// <summary>git tracks <c>.env</c>, so its values are in the repository's history whatever happens to the file now.</summary>
+    /// <summary>git tracks the chosen file. Its values may be in the repository's history.</summary>
     DotEnvTracked = 1,
 
     /// <summary>The folder is in a git work tree, but git could not be asked, so whether it tracks <c>.env</c> was not checked.</summary>
@@ -50,36 +50,34 @@ public sealed record FolderAdoptionResult(IReadOnlyList<FolderAdoptionStep> Done
 }
 
 /// <summary>
-/// Moves a project folder's plain <c>.env</c> into keypaste: its values into the stage, a <c>.env.keypaste</c> of references
-/// beside it, <c>.env</c> into <c>.gitignore</c>, and then, if asked, <c>.env</c> deleted.
+/// Imports the chosen file's values into a stage. Conversion also writes or keeps a sealed <c>.env.keypaste</c>,
+/// adds the source to <c>.gitignore</c> in a git work tree and, if asked, deletes the source.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <see cref="Prepare"/> reads and checks everything and writes nothing, so a refusal leaves the folder and the vault as they
 /// were. <see cref="Apply"/> runs the steps of <see cref="FolderAdoptionStep"/> in order and stops at the first that fails,
 /// each step either done whole or not at all. The values reach the vault before anything in the folder changes, and
-/// <c>.env</c> is deleted last, only when every other step succeeded and it still holds the bytes that were read
-/// (<see cref="SourceSnapshot"/>), so a failure at any point loses no value.
+/// the source is deleted last, after checking that both it and the sealed file hold the expected bytes (<see cref="SourceSnapshot"/>).
 /// </para>
 /// <para>
-/// Between the two calls this holds the file's text, as every <c>.env</c> read does (<see cref="DotEnv"/>'s remarks), and its
-/// bytes, which a conversion keeps in its import record (<see cref="ImportRecords"/>); they are zeroed once kept, or by
-/// <see cref="Forget"/>, after which nothing more is written.
+/// Between the two calls this holds the file's text, as every <c>.env</c> read does (<see cref="DotEnv"/>'s remarks). The vault edit
+/// runs once, and never after <see cref="Forget"/>.
 /// </para>
 /// </remarks>
 public sealed class FolderAdoption
 {
     private readonly string _text;
-    private readonly byte[] _original;
-    private bool _forgotten;
+    private int _settled;
     private readonly SourceSnapshot? _read;
     private readonly IProcessRunner _git;
-    private string _references;
+    private string _references = string.Empty;
     private readonly string _fileName;
+    private EnvImportChoices _choices = EnvImportChoices.None;
+    private string? _conflict;
 
-    private FolderAdoption(string dotEnvPath, string project, string stage, IProcessRunner git, string text, byte[] original, SourceSnapshot? read, string references)
+    private FolderAdoption(string dotEnvPath, string project, string stage, IProcessRunner git, string text, SourceSnapshot? read)
     {
-        _original = original;
         Folder = Path.GetDirectoryName(dotEnvPath) ?? dotEnvPath;
         _fileName = Path.GetFileName(dotEnvPath);
         Project = project;
@@ -87,8 +85,9 @@ public sealed class FolderAdoption
         _git = git;
         _text = text;
         _read = read;
-        _references = references;
     }
+
+    private SourceSnapshot? ExistingReference { get; init; }
 
     /// <summary>The project's folder.</summary>
     public string Folder { get; }
@@ -106,13 +105,20 @@ public sealed class FolderAdoption
     public string ReferencePath => Path.Combine(Folder, EnvReferenceFile.FileName);
 
     /// <summary>Why the file cannot be moved, naming files and lines and never a value; null when it can.</summary>
-    public string? Refusal { get; private init; }
+    /// <remarks>A line the person left out is only in the file, so moving it, which deletes the file, would lose its value.</remarks>
+    public string? Refusal => ImportRefusal ?? _conflict ?? (Rows.Any(row => row.IsLeftOut && Changes(row)) ? $"{DotEnvPath} holds lines you left out" : null);
 
-    /// <summary>Why its values cannot even be imported, leaving the file as it is; null when they can, though a different <c>.env.keypaste</c> may stop the move.</summary>
-    public string? ImportRefusal { get; private init; }
+    /// <summary>Why its values cannot even be imported, leaving the file as it is; null when they can, though a different <c>.env.keypaste</c> or a line left out may stop the move.</summary>
+    public string? ImportRefusal { get; private set; }
+
+    /// <summary>Whether the person left out every line that would change the stage, so importing would do nothing.</summary>
+    public bool LeavesEverythingOut => Rows.Any(Changes) && Rows.Where(Changes).All(row => row.IsLeftOut);
 
     /// <summary>Each name and what moving does to it in the stage: new, replaces or unchanged, and which other stages change too.</summary>
-    public IReadOnlyList<EnvPasteRow> Rows { get; private init; } = [];
+    public IReadOnlyList<EnvPasteRow> Rows { get; private set; } = [];
+
+    /// <summary>How many of the file's lines hold only a comment, which deleting the file loses.</summary>
+    public int CommentLines { get; private init; }
 
     /// <summary>Whether <c>.env.keypaste</c> is written; false when the same file is already there.</summary>
     public bool WritesReferenceFile { get; private init; }
@@ -178,9 +184,11 @@ public sealed class FolderAdoption
         }
 
         var read = SourceSnapshot.Take(dotenv, bytes);
-        if (!DotEnv.TryDecode(bytes, out var text, out var decodeError))
+        var decoded = DotEnv.TryDecode(bytes, out var text, out var decodeError);
+        CryptographicOperations.ZeroMemory(bytes);
+
+        if (!decoded)
         {
-            CryptographicOperations.ZeroMemory(bytes);
             return Refused(dotenv, project, stage, git, $"{dotenv}: {decodeError}");
         }
 
@@ -188,19 +196,16 @@ public sealed class FolderAdoption
 
         if (plan.Refusal is { } refusal)
         {
-            CryptographicOperations.ZeroMemory(bytes);
             return Refused(dotenv, project, stage, git, $"{dotenv}: {refusal}");
         }
 
-        if (plan.RefusesAny)
+        if (RefusedRows(dotenv, plan) is { } refused)
         {
-            CryptographicOperations.ZeroMemory(bytes);
-            var refused = plan.Rows.Where(row => row.Change == EnvPasteChange.Refused).Select(row => row.Reason).Distinct(StringComparer.Ordinal);
-            return Refused(dotenv, project, stage, git, $"{dotenv}: {string.Join("; ", refused)}");
+            return Refused(dotenv, project, stage, git, refused);
         }
 
         var referencePath = Path.Combine(folder, EnvReferenceFile.FileName);
-        var writes = true;
+        SourceSnapshot? reviewed = null;
         string? conflict = null;
 
         if (File.Exists(referencePath) || Directory.Exists(referencePath))
@@ -213,8 +218,10 @@ public sealed class FolderAdoption
             {
                 conflict = $"{referencePath} is already there and is not this project's sealed file, and keypaste never writes over it";
             }
-
-            writes = false;
+            else
+            {
+                reviewed = SourceSnapshot.Take(referencePath, existing);
+            }
         }
 
         var dotenvState = GitIgnore.Inspect(dotenv, git);
@@ -226,15 +233,45 @@ public sealed class FolderAdoption
             warnings |= dotenvState.Tracked is null ? FolderAdoptionWarnings.GitUnchecked : FolderAdoptionWarnings.None;
         }
 
-        return new FolderAdoption(dotenv, project, stage, git, text, bytes, read, string.Empty)
+        return new FolderAdoption(dotenv, project, stage, git, text, read)
         {
-            Refusal = conflict,
+            _conflict = conflict,
             Rows = plan.Rows,
-            WritesReferenceFile = writes,
+            CommentLines = plan.CommentLines,
+            ExistingReference = reviewed,
+            WritesReferenceFile = conflict is null && reviewed is null,
             Repository = dotenvState.Repository,
             Warnings = warnings,
         };
     }
+
+    /// <summary>Plans the text already read again with what the person chose for its lines, writing nothing and reading no file.</summary>
+    /// <param name="vault">The open vault, only read.</param>
+    /// <param name="choices">What they chose.</param>
+    /// <remarks>A line the chosen type refuses stays in <see cref="Rows"/> with why, and nothing can be imported until it is chosen again.</remarks>
+    /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
+    public void Choose(Vault vault, EnvImportChoices choices)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(choices);
+
+        if (_read is null)
+        {
+            return;
+        }
+
+        var plan = EnvImport.PlanText(new EnvStore(vault), Project, Stage, _text, choices);
+        _choices = choices;
+        Rows = plan.Rows;
+        ImportRefusal = plan.Refusal is { } refusal ? $"{DotEnvPath}: {refusal}" : RefusedRows(DotEnvPath, plan);
+    }
+
+    private static bool Changes(EnvPasteRow row) => row.Change is EnvPasteChange.New or EnvPasteChange.Replaces;
+
+    /// <summary>Why the plan refuses some of the file's lines, each reason once; null when it refuses none.</summary>
+    private static string? RefusedRows(string dotenv, EnvPastePlan plan) => plan.RefusesAny
+        ? $"{dotenv}: {string.Join("; ", plan.Rows.Where(row => row.Change == EnvPasteChange.Refused).Select(row => row.Reason).Distinct(StringComparer.Ordinal))}"
+        : null;
 
     /// <summary>Imports the values into the stage and leaves the file exactly as it is: the vault step alone.</summary>
     /// <param name="writeVault">Runs the vault step's edit on the open vault and saves it.</param>
@@ -248,7 +285,7 @@ public sealed class FolderAdoption
             return new FolderAdoptionResult([], FolderAdoptionStep.Vault, ImportRefusal ?? string.Empty, null);
         }
 
-        return WriteVault(writeVault, record: null, references: false) is { } problem
+        return WriteVault(writeVault, converting: false) is { } problem
             ? new FolderAdoptionResult([], FolderAdoptionStep.Vault, problem, null)
             : new FolderAdoptionResult([FolderAdoptionStep.Vault], null, string.Empty, null);
     }
@@ -256,21 +293,12 @@ public sealed class FolderAdoption
     /// <summary>Runs every step, in order, stopping at the first that fails.</summary>
     /// <param name="writeVault">Runs the vault step's edit on the open vault and saves it.</param>
     /// <param name="deleteDotEnv">Whether <c>.env</c> is deleted at the end, while it still holds what was read.</param>
-    /// <param name="home">This keypaste home's identity, which the import record is bound to; null keeps no record, so the conversion cannot be undone.</param>
-    /// <param name="clock">When the conversion is said to run, for its import record; null for the system's clock.</param>
     /// <returns>How far it got, and why it stopped.</returns>
     /// <remarks>
-    /// <para>
     /// The vault step fails, writing nothing, when <c>.env</c> changed since <see cref="Prepare"/> read it or the stage no
     /// longer plans what <see cref="Rows"/> shows; the person then prepares again.
-    /// </para>
-    /// <para>
-    /// The vault step also keeps an import record (<see cref="ImportRecords"/>) in the same save as the values, so
-    /// <see cref="ImportUndo"/> can undo the conversion: the original bytes inside the vault's encryption, and by name only what
-    /// the later steps will change, with <c>.gitignore</c> as it is before them.
-    /// </para>
     /// </remarks>
-    public FolderAdoptionResult Apply(VaultWriter writeVault, bool deleteDotEnv, string? home = null, TimeProvider? clock = null)
+    public FolderAdoptionResult Apply(VaultWriter writeVault, bool deleteDotEnv)
     {
         ArgumentNullException.ThrowIfNull(writeVault);
 
@@ -281,13 +309,7 @@ public sealed class FolderAdoption
             return new FolderAdoptionResult(done, FolderAdoptionStep.Vault, Refusal ?? string.Empty, null);
         }
 
-        var record = home is null ? null : new ImportRecord(string.Empty, (clock ?? TimeProvider.System).GetUtcNow(), DotEnvPath, Project, Stage, home)
-        {
-            GitIgnore = Repository is null ? null : GitIgnoreNow(),
-            Mode = ModeOf(DotEnvPath),
-        };
-
-        if (WriteVault(writeVault, record, WritesReferenceFile) is { } vaultProblem)
+        if (WriteVault(writeVault, converting: true) is { } vaultProblem)
         {
             return new FolderAdoptionResult(done, FolderAdoptionStep.Vault, vaultProblem, null);
         }
@@ -297,6 +319,11 @@ public sealed class FolderAdoption
         if (WritesReferenceFile && !EnvReferenceFile.TryWrite(ReferencePath, _references, replace: false, out var writeError))
         {
             return new FolderAdoptionResult(done, FolderAdoptionStep.ReferenceFile, writeError, null);
+        }
+
+        if (ExistingReference is { } kept && !kept.Matches(ReferencePath))
+        {
+            return ReferenceChanged(done);
         }
 
         done.Add(FolderAdoptionStep.ReferenceFile);
@@ -316,6 +343,13 @@ public sealed class FolderAdoption
             return new FolderAdoptionResult(done, null, string.Empty, null);
         }
 
+        // Writing the vault or asking git can leave time for the file beside the source to change.
+        var reference = ExistingReference ?? SourceSnapshot.Take(ReferencePath, Encoding.UTF8.GetBytes(_references));
+        if (!reference.Matches(ReferencePath))
+        {
+            return ReferenceChanged(done);
+        }
+
         var cleanup = _read.DeleteIfUnchanged(DotEnvPath, out var detail);
 
         return cleanup switch
@@ -327,14 +361,13 @@ public sealed class FolderAdoption
         };
     }
 
-    /// <summary>The vault step: the stage planned again as it is now, written only when that plan is the one shown, with the import record when converting; why not, or null.</summary>
-    private string? WriteVault(VaultWriter writeVault, ImportRecord? record, bool references)
-    {
-        if (_forgotten)
-        {
-            return $"what keypaste read from {DotEnvPath} was cleared, so nothing was moved; look at it again";
-        }
+    private FolderAdoptionResult ReferenceChanged(List<FolderAdoptionStep> done) =>
+        new(done, done.Contains(FolderAdoptionStep.ReferenceFile) ? FolderAdoptionStep.DeleteDotEnv : FolderAdoptionStep.ReferenceFile,
+            $"{ReferencePath} changed or is missing. The original file was kept", null);
 
+    /// <summary>The vault step: the stage planned again as it is now, written only when that plan is the one shown; why not, or null.</summary>
+    private string? WriteVault(VaultWriter writeVault, bool converting)
+    {
         if (_read is null || !_read.Matches(DotEnvPath))
         {
             return $"{DotEnvPath} changed after keypaste read it, so nothing was moved; look at it again";
@@ -343,49 +376,63 @@ public sealed class FolderAdoption
         string? stopped = null;
         var failure = writeVault(vault =>
         {
-            var store = new EnvStore(vault);
-            var plan = EnvImport.PlanText(store, Project, Stage, _text);
-
-            if (plan.Refusal is not null || plan.RefusesAny || !plan.Rows.SequenceEqual(Rows))
+            // The review can be closed while this edit waits its turn, and then nothing it showed is written.
+            if (Interlocked.Exchange(ref _settled, 1) != 0)
             {
-                stopped = $"'{Project}/{Stage}' changed since this was shown, so nothing was moved; look at it again";
+                stopped = $"The review of {DotEnvPath} was closed. Review it again";
                 return false;
             }
 
-            if (plan.WritesAnything && !store.TryApply(plan.Write, out var rejection))
-            {
-                stopped = rejection;
-                return false;
-            }
-
-            var sealedNow = false;
-
-            if (references)
-            {
-                // The sealed file names the project by the ID, and is sealed by the key, this same save keeps; its record keeps it as written for undoing.
-                var made = FolderSeal.New(vault, Project);
-
-                if (!made.Sealed)
-                {
-                    stopped = made.Problem;
-                    return false;
-                }
-
-                _references = made.Text;
-                sealedNow = made.VaultChanged;
-            }
-
-            if (record is not null)
-            {
-                var added = plan.Rows.Where(row => row.Change == EnvPasteChange.New && row.Entry is not null).Select(row => new ImportedVariable(row.Key, row.Entry!));
-                ImportRecords.Keep(vault, record with { Added = [.. added], References = references ? _references : null }, _original);
-                Forget();
-            }
-
-            return plan.WritesAnything || record is not null || sealedNow;
+            return Edit(vault, converting, out stopped);
         });
 
         return failure ?? stopped;
+    }
+
+    private bool Edit(Vault vault, bool converting, out string? stopped)
+    {
+        stopped = null;
+        if (converting && ExistingReference is { } kept && (!kept.Matches(ReferencePath)
+            || !DotEnvFile.TryRead(ReferencePath, out var current, out _, out _) || !IsSealedFor(vault, current, Project)))
+        {
+            stopped = $"{ReferencePath} changed, is missing or no longer verifies for this project. The original file was kept";
+            return false;
+        }
+
+        var references = converting && WritesReferenceFile;
+        var store = new EnvStore(vault);
+        var plan = EnvImport.PlanText(store, Project, Stage, _text, _choices);
+
+        if (plan.Refusal is not null || plan.RefusesAny || !plan.Rows.SequenceEqual(Rows))
+        {
+            stopped = $"'{Project}/{Stage}' changed since this was shown, so nothing was moved; look at it again";
+            return false;
+        }
+
+        if (plan.WritesAnything && !store.TryApply(plan.Write, out var rejection))
+        {
+            stopped = rejection;
+            return false;
+        }
+
+        var sealedNow = false;
+
+        if (references)
+        {
+            // The sealed file names the project by the ID, and is sealed by the key, this same save keeps.
+            var made = FolderSeal.New(vault, Project);
+
+            if (!made.Sealed)
+            {
+                stopped = made.Problem;
+                return false;
+            }
+
+            _references = made.Text;
+            sealedNow = made.VaultChanged;
+        }
+
+        return plan.WritesAnything || sealedNow;
     }
 
     /// <summary>Whether a file already in the folder is this project's own sealed file, which loads the stage the values go into.</summary>
@@ -395,56 +442,9 @@ public sealed class FolderAdoption
         && verified!.ProjectIn(vault) is { } record
         && string.Equals(record.Name, project, StringComparison.Ordinal);
 
-    /// <summary>Zeroes the file's bytes this holds, as cancelling a review does; nothing more is written after.</summary>
-    public void Forget()
-    {
-        _forgotten = true;
-        CryptographicOperations.ZeroMemory(_original);
-    }
-
-    /// <summary>The folder's <c>.gitignore</c> as it is now, before the conversion may add to it; null when it cannot be read, so undoing never touches it.</summary>
-    private GitIgnoreBefore? GitIgnoreNow()
-    {
-        var path = Path.Combine(Folder, GitIgnore.FileName);
-
-        try
-        {
-            if (!File.Exists(path))
-            {
-                return new GitIgnoreBefore(false, 0, Convert.ToHexStringLower(SHA256.HashData([])));
-            }
-
-            if (new FileInfo(path).Length > GitIgnore.MaximumBytes)
-            {
-                return null;
-            }
-
-            var bytes = File.ReadAllBytes(path);
-            return new GitIgnoreBefore(true, bytes.LongLength, Convert.ToHexStringLower(SHA256.HashData(bytes)));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    private static UnixFileMode? ModeOf(string path)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return null;
-        }
-
-        try
-        {
-            return File.GetUnixFileMode(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
+    /// <summary>Retires a review, so an edit that has yet to start writes nothing. One already underway finishes.</summary>
+    public void Forget() => Interlocked.Exchange(ref _settled, 1);
 
     private static FolderAdoption Refused(string dotenv, string project, string stage, IProcessRunner git, string refusal) =>
-        new(dotenv, project, stage, git, string.Empty, [], null, string.Empty) { Refusal = refusal, ImportRefusal = refusal };
+        new(dotenv, project, stage, git, string.Empty, null) { ImportRefusal = refusal };
 }

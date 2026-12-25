@@ -254,6 +254,9 @@ public sealed class ShareOpener(ShareClient client, AccountStore? accounts = nul
             return opened switch
             {
                 ShareFailure.Gone => new ShareOpened(ShareOpenEnd.Gone, null, null, ShareClient.GoneMessage),
+                ShareFailure.Offline => new ShareOpened(
+                    ShareOpenEnd.Failed, null, null, "Offline mode was turned on while the link was opening, so one of its views may have been used")
+                { Spent = ShareViewSpent.Maybe },
                 ShareFailure.Network or ShareFailure.Protocol => new ShareOpened(
                     ShareOpenEnd.Failed, null, null, at.Describe(opened) + " while the link was opening, so one of its views may have been used")
                 { Spent = ShareViewSpent.Maybe },
@@ -309,19 +312,19 @@ public sealed class ShareOpener(ShareClient client, AccountStore? accounts = nul
 /// <param name="Skipped">The shared fields' names that no item here can hold, such as a field KeePassXC keeps for itself.</param>
 public sealed record ShareReceived(EntryName Name, IReadOnlyList<string> Skipped);
 
-/// <summary>Writes a share that was opened into a vault, as a new item or into one field of an item there. None of these save.</summary>
+/// <summary>Writes a share that was opened into a vault as a new item. None of these save.</summary>
 public static class ShareReceipt
 {
     /// <summary>The tag a new item made from a share carries, which lists it under Shared with me and which KeePassXC shows.</summary>
     public const string SharedTag = "shared";
 
     /// <summary>
-    /// The share's fields as a new item at the vault's top level, as New makes one, under <paramref name="title"/>, tagged
+    /// The share's fields as a new item in No folder, as New makes one, under <paramref name="title"/>, tagged
     /// <see cref="SharedTag"/> and with a last line in its notes saying who shared it and when.
     /// </summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="payload">What the share held.</param>
-    /// <param name="title">The new item's title, which no item at the top level may have.</param>
+    /// <param name="title">The new item's title, which must be free in No folder.</param>
     /// <param name="sharedBy">The sender's address as keypaste's server attested it, or null where it is not known.</param>
     /// <exception cref="VaultException">The title is taken or refused. Nothing is changed.</exception>
     public static ShareReceived AddItem(Vault vault, SharePayload payload, string title, string? sharedBy)
@@ -372,7 +375,7 @@ public static class ShareReceipt
         return notes.Length == 0 ? line : notes.TrimEnd() + "\n\n" + line;
     }
 
-    /// <summary>The share's title, or the first free variant of it at the vault's top level: <c>Title (2)</c>, <c>Title (3)</c>.</summary>
+    /// <summary>The share's title, or the first free variant of it in No folder: <c>Title (2)</c>, <c>Title (3)</c>.</summary>
     public static string FreeTitle(Vault vault, string title)
     {
         ArgumentNullException.ThrowIfNull(vault);
@@ -397,60 +400,5 @@ public static class ShareReceipt
                 return next;
             }
         }
-    }
-
-    /// <summary>
-    /// Writes one shared field into the field of the same name on an item, replacing what it held; the old value stays in the
-    /// item's history, which is how the change is undone.
-    /// </summary>
-    /// <param name="vault">The open vault.</param>
-    /// <param name="item">The item.</param>
-    /// <param name="field">The shared field.</param>
-    /// <returns>Whether the item was found and written.</returns>
-    /// <exception cref="VaultException">The field is one no item here can hold, or more than one item answers to the name. Nothing is changed.</exception>
-    public static bool AddToField(Vault vault, EntryName item, ShareField field)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(item);
-        ArgumentNullException.ThrowIfNull(field);
-
-        if (!field.IsStandard)
-        {
-            return vault.SetFields(item, [new FieldWrite(field.Name, field.Value, Type: field.Type, TypeGuessed: true)]);
-        }
-
-        if (vault.Find(item) is not { } current)
-        {
-            return false;
-        }
-
-        return vault.UpdateEntry(item, field.Name switch
-        {
-            "username" => current with { Username = field.Value },
-            "password" => current with { Password = field.Value },
-            "url" => current with { Url = field.Value },
-            _ => current with { Notes = field.Value },
-        });
-    }
-
-    /// <summary>Whether the item already holds a value in the field of that name, which adding the shared one replaces.</summary>
-    public static bool Replaces(Vault vault, EntryName item, ShareField field)
-    {
-        ArgumentNullException.ThrowIfNull(vault);
-        ArgumentNullException.ThrowIfNull(item);
-        ArgumentNullException.ThrowIfNull(field);
-
-        if (!field.IsStandard)
-        {
-            return vault.Fields(item)?.Any(held => held.Name == field.Name) == true;
-        }
-
-        return vault.Find(item) is { } current && (field.Name switch
-        {
-            "username" => current.Username,
-            "password" => current.Password,
-            "url" => current.Url,
-            _ => current.Notes,
-        }).Length > 0;
     }
 }

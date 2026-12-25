@@ -172,14 +172,14 @@ public sealed class LastPassCsvReaderTests : IDisposable
         Assert.Null(plan.Refusal);
         Assert.Equal(
             [
-                new ExportRow(0, "Work/Dev/GitHub", new EntryName("LastPass/Work/Dev", "GitHub"), ExportCollision.None, CollisionDecision.KeepBoth, null),
-                new ExportRow(1, "Shared-Family/Money/Bank", new EntryName("LastPass/Shared-Family/Money", "Bank"), ExportCollision.None, CollisionDecision.KeepBoth, null),
-                new ExportRow(2, "Router", new EntryName("LastPass", "Router"), ExportCollision.None, CollisionDecision.KeepBoth, null),
-                new ExportRow(3, "Finance/Visa", new EntryName("LastPass/Finance", "Visa"), ExportCollision.None, CollisionDecision.KeepBoth, null),
-                new ExportRow(4, "Work/Database server", new EntryName("LastPass/Work", "Database server"), ExportCollision.None, CollisionDecision.KeepBoth, null),
-                new ExportRow(5, "Work/Dev/Deploy key", new EntryName("LastPass/Work/Dev", "Deploy key"), ExportCollision.None, CollisionDecision.KeepBoth, null),
-                new ExportRow(6, "Home", new EntryName("LastPass", "Home"), ExportCollision.None, CollisionDecision.KeepBoth, null),
-                new ExportRow(7, string.Empty, new EntryName("LastPass", "untitled"), ExportCollision.None, CollisionDecision.KeepBoth, "the item title cannot be empty"),
+                new ExportRow(0, "Work/Dev/GitHub", new EntryName("LastPass/Work/Dev", "GitHub"), ExportCollision.None, CollisionDecision.KeepBoth, null) { Kind = ItemKind.Login },
+                new ExportRow(1, "Shared-Family/Money/Bank", new EntryName("LastPass/Shared-Family/Money", "Bank"), ExportCollision.None, CollisionDecision.KeepBoth, null) { Kind = ItemKind.Login },
+                new ExportRow(2, "Router", new EntryName("LastPass", "Router"), ExportCollision.None, CollisionDecision.KeepBoth, null) { Kind = ItemKind.SecureNote },
+                new ExportRow(3, "Finance/Visa", new EntryName("LastPass/Finance", "Visa"), ExportCollision.None, CollisionDecision.KeepBoth, null) { Kind = ItemKind.Card },
+                new ExportRow(4, "Work/Database server", new EntryName("LastPass/Work", "Database server"), ExportCollision.None, CollisionDecision.KeepBoth, null) { Kind = ItemKind.Server },
+                new ExportRow(5, "Work/Dev/Deploy key", new EntryName("LastPass/Work/Dev", "Deploy key"), ExportCollision.None, CollisionDecision.KeepBoth, null) { Kind = ItemKind.SshKey },
+                new ExportRow(6, "Home", new EntryName("LastPass", "Home"), ExportCollision.None, CollisionDecision.KeepBoth, null) { Kind = ItemKind.Identity },
+                new ExportRow(7, string.Empty, new EntryName("LastPass", "untitled"), ExportCollision.None, CollisionDecision.KeepBoth, "the item title cannot be empty") { Kind = ItemKind.Login },
             ],
             plan.Rows);
         Assert.Equal(

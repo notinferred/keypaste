@@ -9,8 +9,10 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -23,7 +25,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 public sealed class HelperLineContrastTests
 {
     // The classes a helper line wears; a sheet's footer line is found by where it sits.
-    private static readonly string[] _helperClasses = ["fw-note", "fw-help", "hint", "claim-always", "claim-foot-line"];
+    private static readonly string[] _helperClasses = ["fw-note", "fw-help", "caption", "claim-always", "claim-foot-line"];
 
     private const double _minimum = 4.5;
 
@@ -73,9 +75,9 @@ public sealed class HelperLineContrastTests
         var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         foot.Classes.Add("sheet-foot");
         foot.Children.Add(new TextBlock { Text = "Send the two separately." });
-        var hint = new TextBlock { Text = "Click a name or value to edit it" };
-        hint.Classes.Add("hint");
-        var sheet = new SheetBox { Content = new StackPanel { Children = { hint, foot } } };
+        var caption = new TextBlock { Text = "Click a name or value to edit it" };
+        caption.Classes.Add("caption");
+        var sheet = new SheetBox { Content = new StackPanel { Children = { caption, foot } } };
         Measure(new Window { Width = 600, Height = 300, Content = sheet }, "a sheet");
 
         Assert.Contains(Resources.Strings.KeypasteCantRecoverThisPassword, measured);

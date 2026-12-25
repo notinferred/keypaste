@@ -1,0 +1,100 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Shell"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Shell.PlaceFrame">
+
+  <!-- Under 860 pixels wide, an open section replaces the list. The back arrow returns to the list. -->
+  <ctl:ListDetail x:Name="Split" Classes="place-frame"
+                  ListWidth="{x:Static shell:WindowChrome.ListWidth}"
+                  DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
+                  ShowsDetail="{Binding $parent[shell:PlaceFrame].SectionIsOpen}">
+
+    <Border x:Name="PlaceList" Classes="list-pane" ZIndex="1">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Classes="list-head">
+          <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto">
+            <TextBlock x:Name="PlaceTitle"
+                       Classes="list-title"
+                       Text="{Binding $parent[shell:PlaceFrame].Title}" />
+            <TextBlock x:Name="PlaceCount"
+                       Grid.Column="1"
+                       Classes="list-count"
+                       Text="{Binding $parent[shell:PlaceFrame].Count}"
+                       IsVisible="{Binding $parent[shell:PlaceFrame].Count, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ContentPresenter Grid.Column="3" VerticalAlignment="Center" Content="{Binding $parent[shell:PlaceFrame].ListActions}" />
+          </Grid>
+        </StackPanel>
+        <ContentPresenter DockPanel.Dock="Top" Content="{Binding $parent[shell:PlaceFrame].ListHead}" />
+        <ContentPresenter DockPanel.Dock="Bottom" Content="{Binding $parent[shell:PlaceFrame].ListFoot}" />
+        <ListBox x:Name="PlaceSections"
+                 Classes="line-rows"
+                 ItemContainerTheme="{StaticResource PlaceRow}"
+                 AutomationProperties.Name="{Binding $parent[shell:PlaceFrame].Title}"
+                 ItemsSource="{Binding $parent[shell:PlaceFrame].Sections}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PlaceSection">
+              <StackPanel>
+                <TextBlock Classes="section-heading" Text="{Binding Title}" IsVisible="{Binding IsHeading}" />
+                <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsHeading}">
+                  <ctl:IconTile Classes="row-kind" Icon="{Binding Icon}" />
+                  <TextBlock Grid.Column="1" Classes.mono="{Binding IsMachineName}" Classes.muted="{Binding IsMuted}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding Sub}" IsVisible="{Binding Sub, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </Grid>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <DockPanel>
+      <Border DockPanel.Dock="Top" IsVisible="{Binding #Split.ShowsBack}">
+        <Button x:Name="BackToSections"
+                Classes="ghost sm back-link"
+                AutomationProperties.Name="{Binding $parent[shell:PlaceFrame].Title, StringFormat={x:Static res:Strings.BackToValue}}">
+          <StackPanel>
+            <ctl:KpIcon Classes="small" Icon="chevron-left" />
+            <TextBlock Text="{Binding $parent[shell:PlaceFrame].Title}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Border>
+
+      <!-- The open section's header: its tile, its name and one muted line, its buttons at the right, all centred on one line as the design draws them; then its tables. -->
+      <Border x:Name="PlaceHeader" DockPanel.Dock="Top" Classes="place-header">
+        <Grid Classes="place-head" ColumnDefinitions="Auto,*,Auto">
+          <ctl:IconTile x:Name="PlaceTile" Icon="{Binding $parent[shell:PlaceFrame].SectionIcon}"
+                        Classes.plain="{Binding $parent[shell:PlaceFrame].PlainTile}"
+                        Classes.warn="{Binding $parent[shell:PlaceFrame].WarnTile}" />
+          <StackPanel Grid.Column="1" Classes="place-heading">
+            <TextBlock x:Name="PlaceHeading"
+                       Classes="place-title"
+                       Classes.mono="{Binding $parent[shell:PlaceFrame].HeadingIsMachineName}"
+                       TextTrimming="CharacterEllipsis"
+                       Text="{Binding $parent[shell:PlaceFrame].SectionHeading}" />
+            <TextBlock x:Name="PlaceSubheading"
+                       Classes="caption size-12-5 place-sub"
+                       ctl:MachineRuns.InText="True"
+                       TextWrapping="Wrap"
+                       Text="{Binding $parent[shell:PlaceFrame].Subheading}"
+                       IsVisible="{Binding $parent[shell:PlaceFrame].Subheading, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+          <ContentPresenter Grid.Column="2" VerticalAlignment="Center" Content="{Binding $parent[shell:PlaceFrame].HeaderActions}" />
+        </Grid>
+      </Border>
+
+      <!-- A page that scrolls itself, such as the activity log's table, takes the pane's height; any other scrolls here. -->
+      <Panel>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding $parent[shell:PlaceFrame].PageScrolls}">
+          <ContentPresenter Classes="place-page" Content="{Binding $parent[shell:PlaceFrame].ScrolledPage}" />
+        </ScrollViewer>
+        <ContentPresenter Classes="place-fixed-page" Content="{Binding $parent[shell:PlaceFrame].FixedPage}" IsVisible="{Binding !$parent[shell:PlaceFrame].PageScrolls}" />
+      </Panel>
+    </DockPanel>
+
+  </ctl:ListDetail>
+
+</UserControl>

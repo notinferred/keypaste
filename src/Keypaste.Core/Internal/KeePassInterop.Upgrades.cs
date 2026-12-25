@@ -38,7 +38,6 @@ internal sealed partial class KeePassInterop
         var typed = GuessUntypedFields();
         var moved = SplitHomeItems(out var retired);
         Projects.ProjectRecords.FollowSplit(ReadProjectRecords(), moved, WriteProjectRecord);
-        Projects.ImportRecords.FollowSplit(ReadImports(), moved, RewriteImport);
         var references = FollowSplitReferences(moved);
         WriteFormatVersion();
 
@@ -98,7 +97,9 @@ internal sealed partial class KeePassInterop
         return renamed;
     }
 
-    /// <summary>Rewrites every retired field-type token, in every entry and revision, as the type that replaced it, in custom data alone.</summary>
+    /// <summary>
+    /// Rewrites every retired field-type token, in every entry and revision, as the type that replaced it, in custom data alone.
+    /// </summary>
     /// <returns>How many fields were rewritten.</returns>
     internal int RenameRetiredTokens()
     {
@@ -199,8 +200,9 @@ internal sealed partial class KeePassInterop
     /// folder, titled with its name or the first free <c> (n)</c> after it, its value in a field of the same name, typed (the type it kept, or a
     /// guess marked guessed) and tagged as the home item is. A variable whose value holds a placeholder stays, with every variable it names,
     /// since a placeholder fills in from its own item, and a variable its stage already has on an item of its own goes into that item, its older
-    /// value kept as a revision. A protected value keeps its protection. A home item left holding nothing else goes to the Trash whole, or, with
-    /// the Trash off, stays where it is, out of its stages and retitled; one holding more keeps that, its moved variables removed in a revision.
+    /// value kept as a revision. A protected value keeps its protection and a hidden note stays hidden. A home item left holding nothing else
+    /// goes to the Trash whole, or, with the Trash off, stays where it is, out of its stages and retitled; one holding more keeps that, its moved
+    /// variables removed in a revision.
     /// </summary>
     /// <param name="retired">How many home items went to the Trash or out of their stages.</param>
     /// <returns>Each variable moved, from its home item to its own.</returns>
@@ -223,6 +225,7 @@ internal sealed partial class KeePassInterop
             foreach (EntryField variable in variables)
             {
                 ProtectedString held = home.Strings.Get(variable.Name)!;
+                HiddenNotes hidden = new(variable.IsMarkedHidden ? [variable.Name] : [], HiddenNotesOf(home).Unread);
                 (FieldType type, bool guessed) = variable.Type is { } kept
                     ? (kept, variable.IsTypeGuessed)
                     : (FieldTypeGuesser.Guess(variable.Name, held.ReadString(), held.IsProtected), true);
@@ -233,7 +236,7 @@ internal sealed partial class KeePassInterop
                     (type, guessed) = (FieldType.Secret, true);
                 }
 
-                var protect = held.IsProtected || FieldTypes.Of(type).StartsHidden;
+                var protect = held.IsProtected || type == FieldType.Note || FieldTypes.Of(type).StartsHidden;
 
                 // A 1.0.2 peer that wrote a variable the stage already has on its own item: the item takes the newer value, the older kept as a revision.
                 if (OwnItemOf(group, home, variable.Name, stages) is { } existing)
@@ -242,6 +245,7 @@ internal sealed partial class KeePassInterop
                     {
                         KeepRevision(existing);
                         existing.Strings.Set(variable.Name, held.WithProtection(protect || existing.Strings.Get(variable.Name)!.IsProtected));
+                        WriteHiddenNotes(existing, HiddenNotesOf(existing).With(hidden));
                         MarkEdited(existing);
                     }
 
@@ -257,6 +261,7 @@ internal sealed partial class KeePassInterop
                 SetField(own, PwDefs.NotesField, string.Empty);
                 own.Strings.Set(variable.Name, held.WithProtection(protect));
                 StoreLayout(own, [new LayoutField(variable.Name, type, guessed)]);
+                WriteHiddenNotes(own, hidden);
 
                 foreach (string tag in tags)
                 {
@@ -355,21 +360,6 @@ internal sealed partial class KeePassInterop
         }
 
         return rewritten;
-    }
-
-    /// <summary>Replaces what one import record says, as <see cref="Projects.ImportRecords"/> writes it.</summary>
-    /// <returns>Whether the vault held the record.</returns>
-    internal bool RewriteImport(string id, string json)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        if (ImportWith(id) is not { } found)
-        {
-            return false;
-        }
-
-        found.Entry.CustomData.Set(_importRecord, json);
-        return true;
     }
 
     /// <summary>

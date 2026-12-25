@@ -36,6 +36,9 @@ public sealed class PendingSignIns(string home, TimeProvider clock)
     /// <summary>The file.</summary>
     public string Path { get; } = KeypasteHome.PendingSignInsPath(home ?? throw new ArgumentNullException(nameof(home)));
 
+    /// <summary>Whether the file holds a sign-in as keypaste writes one, still waiting or over.</summary>
+    internal bool HoldsAny => ReadFile().Count > 0;
+
     /// <summary>The sign-in this computer asked for under <paramref name="id"/>, or null when it asked for none or that one is over.</summary>
     public LoginStarted? Find(string id)
     {

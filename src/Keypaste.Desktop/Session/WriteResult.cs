@@ -1,3 +1,5 @@
+using Keypaste.Core;
+
 namespace Keypaste.Desktop.Session;
 
 /// <summary>What happened when an edit was written through <see cref="AppVaultSession.Write{T}"/>.</summary>
@@ -23,15 +25,20 @@ internal enum WriteOutcome
 /// <typeparam name="T">What the edit returns.</typeparam>
 /// <param name="Outcome">What happened.</param>
 /// <param name="Value">What the edit returned, or the default when it never returned.</param>
-/// <param name="Unwritten">Whether the edit is in the open vault although no save wrote it, so reloading discards it.</param>
 /// <param name="Reason">The core's message, when <paramref name="Outcome"/> is <see cref="WriteOutcome.Failed"/>.</param>
-internal sealed record WriteResult<T>(WriteOutcome Outcome, T? Value = default, bool Unwritten = false, string? Reason = null)
+internal sealed record WriteResult<T>(WriteOutcome Outcome, T? Value = default, string? Reason = null)
 {
     /// <summary>
     /// Whether another program's save, which refused this edit's save, has since been merged with the open vault without the
     /// edit, so the vault matches its file again and the edit can simply be made again.
     /// </summary>
     internal bool Merged { get; init; }
+
+    /// <summary>What the edit or its save threw, whose type tells a screen what kind of refusal it was; null otherwise.</summary>
+    internal VaultException? Refusal { get; init; }
+
+    /// <summary>Why the write failed, as the end of a sentence that says what was not done; null when nothing said.</summary>
+    internal string? Why => (Refusal as VaultNotSavedException)?.Why ?? Reason?.TrimEnd('.');
 
     /// <summary>What a screen says when the write did not go through, or null when it did.</summary>
     /// <param name="redo">What to do again once the vault is reloaded, as the screen words it, such as "delete this again".</param>

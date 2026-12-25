@@ -114,9 +114,6 @@ public sealed partial class ApproverHandler
     /// <param name="lifetime">The unlock now served.</param>
     public void ServeUntilLocked(SessionLifetime lifetime) => _untilLocked.Serve(lifetime);
 
-    /// <summary>Whether this computer's prompts have said the lasting answer now lasts until the vault locks.</summary>
-    public ILastsNotice LastsNotice { get; init; } = new MemoryLastsNotice();
-
     /// <summary>Whether a release of this entry is asked about live every time, as a protected environment's is.</summary>
     /// <param name="name">The entry.</param>
     /// <returns><see langword="true"/> when every release of it is asked about.</returns>
@@ -198,11 +195,11 @@ public sealed partial class ApproverHandler
             return false;
         }
 
-        var subject = cooldownKey[(bar + 1)..];
+        var subject = RequestSubject.Parse(cooldownKey[(bar + 1)..]);
         var resolved = _source.TryResolve(cooldownKey[..bar], out var name, out _);
         var item = resolved ? _source.ItemId(name!) : null;
         FieldType? type = !resolved ? null
-            : subject.StartsWith(_attachmentKey, StringComparison.Ordinal) ? FieldType.File
+            : !subject.IsAttachment && string.Equals(subject.Name, CredentialFields.Attachment, StringComparison.Ordinal) ? HeldType(name!, subject.Name)
             : TypeOf(name!, subject);
 
         return before is null || !string.Equals(before.Governing(item, subject, type), after.Governing(item, subject, type), StringComparison.Ordinal);
@@ -210,30 +207,55 @@ public sealed partial class ApproverHandler
 
     /// <summary>The type that decides one field of an entry, read without reading the field's value.</summary>
     /// <param name="name">The entry.</param>
-    /// <param name="field">The field as a request or a run's set names it.</param>
+    /// <param name="field">The field as a request names it.</param>
     /// <returns>Its type, by <see cref="FieldTypes.OfRequest"/>: never looser than its name, its protection or its item's kind says.</returns>
     public FieldType TypeOf(EntryName name, string field)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(field);
 
-        var custom = !CredentialFields.IsStandard(field) && !string.Equals(field, CredentialFields.Totp, StringComparison.Ordinal) && !string.Equals(field, CredentialFields.Attachment, StringComparison.Ordinal);
-        return FieldTypes.OfRequest(field, _source.Kind(name), custom ? _source.StoredType(name, field) : null, custom && _source.IsProtected(name, field));
+        return CredentialFields.IsRequestWord(field)
+            ? FieldTypes.OfRequest(field, _source.Kind(name), stored: null, isProtected: false)
+            : HeldType(name, field);
     }
 
-    /// <summary>How the rules decide one agent's request for one field of an entry, and what a release of it carries.</summary>
+    /// <summary>The type that decides what a request names within an entry: an attachment's, whatever it is called, or its field's.</summary>
+    private FieldType TypeOf(EntryName name, RequestSubject subject) => subject.IsAttachment ? FieldType.File : TypeOf(name, subject.Name);
+
+    /// <summary>The type that decides a custom field an entry holds, whatever its name, by <see cref="FieldTypes.OfCustom"/>.</summary>
+    private FieldType HeldType(EntryName name, string field) =>
+        FieldTypes.OfCustom(field, _source.Kind(name), _source.StoredType(name, field), _source.IsProtected(name, field));
+
+    /// <summary>How the rules decide one agent's request for one field or attachment of an entry, and what a release of it carries.</summary>
     /// <param name="rules">The rules now.</param>
     /// <param name="agent">The agent's name, or null for an unnamed one.</param>
     /// <param name="name">The entry.</param>
-    /// <param name="field">The field as a request names it.</param>
-    /// <param name="subject">What a remembered answer names within the item: the field, or an attachment by its name.</param>
+    /// <param name="subject">The field as a request names it, or the attachment.</param>
     /// <returns>The decision.</returns>
-    public DecidedRule Decide(AgentRules rules, string? agent, EntryName name, string field, string? subject = null)
+    public DecidedRule Decide(AgentRules rules, string? agent, EntryName name, RequestSubject subject)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(subject);
 
-        return rules.Decide(agent, _source.ItemId(name), subject ?? field, TypeOf(name, field), ProjectTag.ProjectsOf(_source.Tags(name)));
+        return rules.Decide(agent, _source.ItemId(name), subject, TypeOf(name, subject), ProjectTag.ProjectsOf(_source.Tags(name)));
+    }
+
+    /// <summary>How the rules decide one text variable of a run's set for one agent: its own field, even one called <c>totp</c> or <c>attachment</c>.</summary>
+    /// <param name="rules">The rules now.</param>
+    /// <param name="agent">The agent's name, or null for an unnamed one.</param>
+    /// <param name="name">The entry holding it.</param>
+    /// <param name="field">A standard field, or a custom field by its name.</param>
+    /// <returns>The decision.</returns>
+    public DecidedRule DecideVariable(AgentRules rules, string? agent, EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        return CredentialFields.IsStandard(field)
+            ? Decide(rules, agent, name, field)
+            : rules.DecideHeld(agent, _source.ItemId(name), field, HeldType(name, field), ProjectTag.ProjectsOf(_source.Tags(name)));
     }
 
     /// <summary>Where a field whose whole value is a reference leads, as a run's set decides it: the source, or why it leads nowhere.</summary>
@@ -430,7 +452,7 @@ public sealed partial class ApproverHandler
         }
 
         // A person's own run or hook is decided as Every agent is for the release form: a rule naming a type gives no more to a terminal than to an agent.
-        var decided = Decide(rules, null, name, request.Field, Subject(request));
+        var decided = Decide(rules, null, name, Subject(request));
 
         if (!forAgent && decided.Rule == AccessRule.Block && decided.Target.NamedOnly)
         {
@@ -444,7 +466,7 @@ public sealed partial class ApproverHandler
                 return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge") with { Item = item };
             }
 
-            decided = Decide(rules, Named(request), name, request.Field, Subject(request));
+            decided = Decide(rules, Named(request), name, Subject(request));
 
             if (decided.Rule == AccessRule.Block)
             {
@@ -452,7 +474,7 @@ public sealed partial class ApproverHandler
             }
         }
 
-        var client = ApprovalPrompt.For(request.ClientName, name, Shown(request), request.Reason, request.ClientLabel).Client;
+        var client = ApprovalPrompt.For(request.ClientName, name, Subject(request).Shown, request.Reason, request.ClientLabel).Client;
         return Answered(
             request,
             name,
@@ -514,7 +536,8 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.OutOfScope, "this agent reaches the item through an environment tag, which lets it see only the item's environment variables");
         }
 
-        if (referred is null && request.Attachment is null)
+        // The current code is no field, so a text field called totp that holds a reference never answers for it.
+        if (referred is null && request.Attachment is null && request.Field != CredentialFields.Totp)
         {
             if (!_source.TryFollow(name, request.Field, out var source, out var broken, out var unread))
             {
@@ -555,7 +578,7 @@ public sealed partial class ApproverHandler
         var itemId = _source.ItemId(name);
         var subject = Subject(request);
         var agent = Named(request);
-        var decided = Decide(rules, agent, name, request.Field, subject);
+        var decided = Decide(rules, agent, name, subject);
 
         if (referred is not null)
         {
@@ -616,29 +639,27 @@ public sealed partial class ApproverHandler
 
         var lasts = rules.AlwaysAllowLasts;
         var offersAlways = !everyTime && agent is not null && itemId is not null && HasRoom(rules);
-        var prompt = ApprovalPrompt.For(request.ClientName, referred?.Name ?? name, referred?.Asked ?? Shown(request), request.Reason, request.ClientLabel) with
+        var prompt = ApprovalPrompt.For(request.ClientName, referred?.Name ?? name, referred?.Asked ?? Subject(request).Shown, request.Reason, request.ClientLabel) with
         {
             Item = itemId,
             Protected = live,
             TypedFor = typed,
             OffersAlways = offersAlways,
             AlwaysLasts = lasts,
-            SaysLastsChanged = SaysLastsChanged(offersAlways, rules),
             Typed = decided.Named,
         };
         _askedAs[cooldownKey] = decided.Type;
         var answer = await _gate.AskAsync(cooldownKey, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
-        Told(prompt, answer);
         var unremembered = answer switch
         {
             ApprovalAnswer.AlwaysAllowed when lasts == AlwaysAllowLasts.UntilLocked => Hold(new UntilLockedAnswer(agent!, itemId!, subject), display, decided.Target.Type),
-            ApprovalAnswer.AlwaysAllowed => Kept(Remember(held => held.Remembering(new RememberedAnswer(agent!, itemId!, subject, AccessRule.Allow), confirmed: true))),
+            ApprovalAnswer.AlwaysAllowed => Remember(held => held.Remembering(new RememberedAnswer(agent!, itemId!, subject, AccessRule.Allow), confirmed: true)),
             _ => null,
         };
         var approved = (answer, lasts, unremembered) switch
         {
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person approved this one request",
-            (_, AlwaysAllowLasts.UntilLocked, null) => "a person approved this request and allows this item's field to this agent until the vault locks",
+            (_, AlwaysAllowLasts.UntilLocked, null) => UntilLockedAnswers.ApprovedUntilLocked,
             (_, _, null) => "a person approved this request and always allows this item's field to this agent",
             _ => $"a person approved this one request; keypaste could not keep Always allow: {unremembered}",
         };
@@ -669,34 +690,6 @@ public sealed partial class ApproverHandler
         return _untilLocked.Keep(answer, now.GoverningAgent(answer.Agent), shown, type)
             ? null
             : $"the vault locked, or keypaste already holds {AgentRules.MaximumRemembered} answers until the vault locks";
-    }
-
-    /// <summary>
-    /// Whether a prompt says the lasting answer now lasts until the vault locks: it offers one that does, the rules keep an Always allow
-    /// as an install upgraded from 1.0.0 does, and no prompt the person answered on this computer has said so.
-    /// </summary>
-    private bool SaysLastsChanged(bool offersAlways, AgentRules rules) =>
-        offersAlways && rules.AlwaysAllowLasts == AlwaysAllowLasts.UntilLocked && rules.KeepsAnAlwaysAllow && !LastsNotice.Shown;
-
-    /// <summary>Records that the person answered a prompt saying the lasting answer now lasts until the vault locks; a prompt nobody answered tells nobody.</summary>
-    private void Told(ApprovalPrompt prompt, ApprovalAnswer answer)
-    {
-        if (prompt.SaysLastsChanged && answer is ApprovalAnswer.Denied or ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed)
-        {
-            LastsNotice.MarkShown();
-        }
-    }
-
-    /// <summary>Records, once an answer this keypaste keeps until removed holds, that nothing is left to tell about the lasting answer.</summary>
-    /// <returns>What <paramref name="unremembered"/> said.</returns>
-    private string? Kept(string? unremembered)
-    {
-        if (unremembered is null)
-        {
-            LastsNotice.MarkShown();
-        }
-
-        return unremembered;
     }
 
     /// <summary>How the operator's terminal says a prompted release lasts.</summary>
@@ -746,7 +739,7 @@ public sealed partial class ApproverHandler
         var agent = Named(request);
         var subject = Subject(request);
         List<AnsweringItem> seen = [.. items.Where(item => Reaches(exposure, item.Name, request.Field))];
-        List<AnsweringItem> offered = [.. seen.Where(item => Decide(rules, agent, item.Name, request.Field, subject).Rule != AccessRule.Block)];
+        List<AnsweringItem> offered = [.. seen.Where(item => Decide(rules, agent, item.Name, subject).Rule != AccessRule.Block)];
 
         switch (offered.Count)
         {
@@ -775,8 +768,8 @@ public sealed partial class ApproverHandler
         if (agent is not null
             && rules.PickFor(agent, request.Entry, subject) is { } kept
             && offered.FirstOrDefault(item => string.Equals(item.Name.Uuid, kept, StringComparison.OrdinalIgnoreCase)) is { } always
-            && Decide(rules, agent, always.Name, request.Field, subject) is { Target.NamedOnly: false } pickedRule
-            && rules.DecidePicked(agent, kept, subject, TypeOf(always.Name, request.Field), ProjectTag.ProjectsOf(_source.Tags(always.Name))) == AccessRule.Allow
+            && Decide(rules, agent, always.Name, subject) is { Target.NamedOnly: false } pickedRule
+            && rules.DecidePicked(agent, kept, subject, TypeOf(always.Name, subject), ProjectTag.ProjectsOf(_source.Tags(always.Name))) == AccessRule.Allow
             && !AskedEveryTime(always.Name, request.Field, agent))
         {
             return Unasked(
@@ -794,8 +787,8 @@ public sealed partial class ApproverHandler
         if (agent is not null
             && _untilLocked.PickFor(agent, request.Entry, subject) is { } heldPick
             && offered.FirstOrDefault(item => string.Equals(item.Name.Uuid, heldPick.Item, StringComparison.OrdinalIgnoreCase)) is { } chosen
-            && Decide(rules, agent, chosen.Name, request.Field, subject) is { Target.NamedOnly: false } chosenRule
-            && rules.DecidePicked(agent, heldPick.Item, subject, TypeOf(chosen.Name, request.Field), ProjectTag.ProjectsOf(_source.Tags(chosen.Name))) == AccessRule.Allow
+            && Decide(rules, agent, chosen.Name, subject) is { Target.NamedOnly: false } chosenRule
+            && rules.DecidePicked(agent, heldPick.Item, subject, TypeOf(chosen.Name, subject), ProjectTag.ProjectsOf(_source.Tags(chosen.Name))) == AccessRule.Allow
             && !AskedEveryTime(chosen.Name, request.Field, agent)
             && _untilLocked.Holds(heldPick, rules, chosenRule.Target.Type))
         {
@@ -815,27 +808,25 @@ public sealed partial class ApproverHandler
         var lasts = rules.AlwaysAllowLasts;
         List<ItemCandidate> candidates = [.. offered.Select(item => Candidate(item) with { Protected = RequiresLiveApproval(item.Name) })];
         var offersAlways = agent is not null && HasRoom(rules) && !offered.Any(item => AskedEveryTime(item.Name, request.Field, agent));
-        var prompt = ApprovalPrompt.For(request.ClientName, shared, Shown(request), request.Reason, request.ClientLabel) with
+        var prompt = ApprovalPrompt.For(request.ClientName, shared, Subject(request).Shown, request.Reason, request.ClientLabel) with
         {
             Candidates = candidates,
             OffersAlways = offersAlways,
             AlwaysLasts = lasts,
-            SaysLastsChanged = SaysLastsChanged(offersAlways, rules),
-            Typed = string.Join(", ", offered.Select(item => Decide(rules, agent, item.Name, request.Field, subject).Named).Distinct(StringComparer.Ordinal)),
+            Typed = string.Join(", ", offered.Select(item => Decide(rules, agent, item.Name, subject).Named).Distinct(StringComparer.Ordinal)),
         };
         var pick = await _gate.AskPickingAsync(cooldownKey, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
-        Told(prompt, pick.Answer);
         var picked = pick.Picked is { } index ? candidates[index] : null;
         var unremembered = (pick.Answer, picked, lasts) switch
         {
-            (ApprovalAnswer.AlwaysAllowed, not null, AlwaysAllowLasts.UntilLocked) => Hold(new UntilLockedAnswer(agent!, picked.Item, subject, request.Entry), EntryName.Shown(picked.Name), TypeOf(picked.Name, request.Field)),
-            (ApprovalAnswer.AlwaysAllowed, not null, _) => Kept(Remember(held => held.Remembering(new RememberedPick(agent!, request.Entry, subject, picked.Item), confirmed: true))),
+            (ApprovalAnswer.AlwaysAllowed, not null, AlwaysAllowLasts.UntilLocked) => Hold(new UntilLockedAnswer(agent!, picked.Item, subject, request.Entry), EntryName.Shown(picked.Name), TypeOf(picked.Name, subject)),
+            (ApprovalAnswer.AlwaysAllowed, not null, _) => Remember(held => held.Remembering(new RememberedPick(agent!, request.Entry, subject, picked.Item), confirmed: true)),
             _ => null,
         };
         var approved = (pick.Answer, lasts, unremembered) switch
         {
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person picked this item and approved this one request",
-            (_, AlwaysAllowLasts.UntilLocked, null) => "a person picked this item and gives it to this agent for that name until the vault locks",
+            (_, AlwaysAllowLasts.UntilLocked, null) => UntilLockedAnswers.PickedUntilLocked,
             (_, _, null) => "a person picked this item and always gives it to this agent for that name",
             _ => $"a person picked this item and approved this one request; keypaste could not keep Always allow: {unremembered}",
         };
@@ -850,7 +841,7 @@ public sealed partial class ApproverHandler
             pick.Answer,
             Lasting(pick.Answer, lasts, unremembered),
             approved,
-            Decide(rules, agent, picked?.Name ?? shared, request.Field, subject),
+            Decide(rules, agent, picked?.Name ?? shared, subject),
             cancellationToken);
     }
 
@@ -1002,15 +993,9 @@ public sealed partial class ApproverHandler
             ? null
             : Refused(AuditMethod.VaultChanged, "the field's type changed while keypaste decided; ask again", display) with { Typed = decided.Named };
 
-    /// <summary>What a request's cooldown key names within its item: the field, or the attachment by its name.</summary>
-    private static string Subject(CredentialRequest request) =>
-        request.Attachment is { } attachment ? _attachmentKey + attachment : request.Field;
-
-    /// <summary>What a prompt says is asked for: the field, or the attachment by its name, scrubbed for display.</summary>
-    private static string Shown(CredentialRequest request) =>
-        request.Attachment is { } attachment ? $"attachment {EntryNameSanitizer.Sanitize(attachment).Text}" : EntryNameSanitizer.Sanitize(request.Field).Text;
-
-    private const string _attachmentKey = CredentialFields.Attachment + ":";
+    /// <summary>What a request names within its item: the attachment, or the field.</summary>
+    private static RequestSubject Subject(CredentialRequest request) =>
+        request.Attachment is { } attachment ? RequestSubject.OfAttachment(attachment) : RequestSubject.OfField(request.Field);
 
     /// <summary>Reads what a request asks for, a field or an attachment, once it is authorized; null with the reason when it cannot.</summary>
     private ReleasedField? Release(EntryName name, CredentialRequest request, ReleaseForm release, out CredentialFailure failure, out string unfilled)
@@ -1048,6 +1033,7 @@ public sealed partial class ApproverHandler
             WaitingSets = _gate.WaitingSet is { } set ? [set] : [],
             WaitingSaves = _gate.WaitingSave is { } save ? [save] : [],
             WaitingChanges = _gate.WaitingChange is { } change ? [change] : [],
+            InLine = _gate.InLine,
         };
 
     /// <summary>Hands back a release the peer can actually be sent, or a refusal saying why not.</summary>

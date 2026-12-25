@@ -7,7 +7,8 @@ using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -55,6 +56,53 @@ public sealed class AppAuthorityTests
         {
             authority.Dispose();
         }
+    }
+
+    /// <summary>A request waiting for a reload counts in the line the app's locked vaults hold requests in, so one asker's limit spans both.</summary>
+    [Fact]
+    public void Each_unlock_serves_with_the_apps_one_line()
+    {
+        using var fixture = new TempVault();
+        var line = new WaitingToUnlock(TimeProvider.System);
+        SessionAuthority? serving = null;
+#pragma warning disable CA2000 // The authority owns the session, as it does at launch.
+        using var authority = new AppAuthority(
+            new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home),
+            null,
+            () => new NobodyToAsk(),
+            started: started => serving = started,
+            line: line);
+#pragma warning restore CA2000
+
+        Unlock(authority.Session, fixture.Path_);
+
+        Assert.IsType<AuthorityStatus.Serving>(authority.Status);
+        Assert.Same(line, serving!.Line);
+    }
+
+    /// <summary>
+    /// An item an agent holds until the vault locks is named on Agents whatever case its ID is spelled in: the held answer keeps it in
+    /// lower case, the vault only in upper case.
+    /// </summary>
+    [Fact]
+    public void An_item_is_named_by_its_id_in_either_case()
+    {
+        using var fixture = new TempVault();
+        using var authority = Launch(fixture);
+        Unlock(authority.Session, fixture.Path_);
+        Assert.IsType<AuthorityStatus.Serving>(authority.Status);
+        string id;
+        string title;
+
+        using (var read = authority.Session.Read())
+        {
+            var entry = read.Vault!.ReadEntries()[0];
+            id = entry.Uuid!;
+            title = entry.Title;
+        }
+
+        Assert.EndsWith(title, authority.ItemShown(id.ToLowerInvariant()), StringComparison.Ordinal);
+        Assert.Equal(authority.ItemShown(id), authority.ItemShown(id.ToLowerInvariant()));
     }
 
     [Fact]
@@ -253,8 +301,7 @@ public sealed class AppAuthorityTests
         Assert.Equal(authority.Session.SessionId, serving.Session);
         Assert.Equal(OwnerKind.DesktopApp, serving.Owner.Kind);
         Assert.Equal(Environment.ProcessId, serving.Owner.ProcessId);
-        Assert.Contains(serving.Session, AgentActivityViewModel.Describe(serving), StringComparison.Ordinal);
-        Assert.Contains("except what Settings allows for every agent: passwords, notes.", AgentActivityViewModel.Describe(serving, ["passwords", "notes"]), StringComparison.Ordinal);
+        Assert.Empty(AgentActivityViewModel.Describe(serving));
 
         await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
         Assert.NotNull(client);

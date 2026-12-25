@@ -12,8 +12,15 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
 
 namespace Keypaste.AppDriver;
 
@@ -74,7 +81,7 @@ internal static class Program
         "       welcome [--keepassxc-config <ini>]\n" +
         "       create <vault> [--new-keyfile <keyfile>]\n" +
         "       edit <vault> <entry-path> <notes> <url>\n" +
-        "       item-new <vault> <login|apikey|environment|card|note|identity|sshkey|server|database|wifi|blank> <title> [--username u] [--url u] [--host h] [--key NAME] [--notes n] [--tag t]...\n" +
+        "       item-new <vault> <login|apikey|environment|card|note|identity|sshkey|server|database|wifi|blank> <title> [--username u] [--url u] [--host h] [--key NAME] [--notes n]\n" +
         "       field-rm <vault> <entry-path> <name>\n" +
         "       tag-add <vault> <entry-path> <tag> [--decline]\n" +
         "       tag-rm <vault> <entry-path> <tag> [--decline]\n" +
@@ -83,8 +90,8 @@ internal static class Program
         "       env-rm <vault> <project> <environment> <KEY>\n" +
         "       env-import <vault> <project> <environment> <file>\n" +
         "       env-export <vault> <project> <environment> <file>\n" +
-        "       env-entry-add <vault> <project> <environment> <entry-path> [--decline]\n" +
-        "       env-entry-rm <vault> <project> <environment> <entry-path> [--decline]\n" +
+        "       env-entry-add <vault> <project> <environment> <entry-path>\n" +
+        "       env-entry-rm <vault> <project> <environment> <entry-path>\n" +
         "       projects <vault>\n" +
         "       delete <vault> <entry-path>\n" +
         "       export <vault> <destination>\n" +
@@ -105,12 +112,12 @@ internal static class Program
         "             pairings, unpair <name>, which list Settings › Browser's pairings and press Remove;\n" +
         "             browser-status, browser-on <browser>, browser-off <browser>, which list Settings › Browser's browsers\n" +
         "             and press Turn on or Turn off, set up under the KEYPASTE_DRIVER_BROWSER_ folders)\n" +
-        "       launch [--background | --updates]\n" +
+        "       launch [--background | --online]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +
         "             per line of standard input: press unlock, which presses the asleep unlock screen's Unlock;\n" +
-        "             continue; unlock <vault>; copy <title>; lock; crash <text>;\n" +
+        "             continue; unlock <vault>; unlock-card; copy <title>; lock; crash <text>;\n" +
         "             online, which prints whether the crash sender and the update schedule run; check now, which presses Check now.\n" +
-        "             --updates gives the app Core's own updater, as an installed copy has)\n" +
+        "             --online gives the app Core's own updater and the icon library, behind a proxy on this computer)\n" +
         "       crash-endpoint <folder> [--silent]\n" +
         "            (answers crash reports on loopback 204 and keeps each in <folder>, or never answers, until standard input closes)\n" +
         "KEYPASTE_HOME must be set. KEYPASTE_DRIVER_PASSWORD is the password typed (empty for none),\n" +
@@ -159,10 +166,8 @@ internal static class Program
                 ["env-rm", var vault, var project, var environment, var key] => await driver.RemoveEnvKeyAsync(vault, project, environment, key).ConfigureAwait(true),
                 ["env-import", var vault, var project, var environment, var file] => await driver.ImportEnvAsync(vault, project, environment, file).ConfigureAwait(true),
                 ["env-export", var vault, var project, var environment, var file] => await driver.ExportEnvAsync(vault, project, environment, file).ConfigureAwait(true),
-                ["env-entry-add", var vault, var project, var environment, var entry] => await driver.AddEnvEntryAsync(vault, project, environment, entry, decline: false).ConfigureAwait(true),
-                ["env-entry-add", var vault, var project, var environment, var entry, "--decline"] => await driver.AddEnvEntryAsync(vault, project, environment, entry, decline: true).ConfigureAwait(true),
-                ["env-entry-rm", var vault, var project, var environment, var entry] => await driver.RemoveEnvEntryAsync(vault, project, environment, entry, decline: false).ConfigureAwait(true),
-                ["env-entry-rm", var vault, var project, var environment, var entry, "--decline"] => await driver.RemoveEnvEntryAsync(vault, project, environment, entry, decline: true).ConfigureAwait(true),
+                ["env-entry-add", var vault, var project, var environment, var entry] => await driver.AddEnvEntryAsync(vault, project, environment, entry).ConfigureAwait(true),
+                ["env-entry-rm", var vault, var project, var environment, var entry] => await driver.RemoveEnvEntryAsync(vault, project, environment, entry).ConfigureAwait(true),
                 ["projects", var vault] => await driver.ListProjectsAsync(vault).ConfigureAwait(true),
                 ["delete", var vault, var entry] => await driver.DeleteAsync(vault, entry).ConfigureAwait(true),
                 ["export", var vault, var destination] => await driver.ExportAsync(vault, destination).ConfigureAwait(true),
@@ -176,7 +181,7 @@ internal static class Program
                 ["hold", var vault, .. var options] => await HoldAsync(driver, vault, options).ConfigureAwait(true),
                 ["launch"] => AppLaunch.Run(KeypasteHome.Resolve(home), []),
                 ["launch", "--background"] => AppLaunch.Run(KeypasteHome.Resolve(home), ["--background"]),
-                ["launch", "--updates"] => AppLaunch.Run(KeypasteHome.Resolve(home), [], updates: true),
+                ["launch", "--online"] => AppLaunch.Run(KeypasteHome.Resolve(home), [], online: true),
                 ["crash-endpoint", var folder] => CrashEndpoint.Run(folder, silent: false),
                 ["crash-endpoint", var folder, "--silent"] => CrashEndpoint.Run(folder, silent: true),
                 _ => Usage(),
@@ -267,6 +272,7 @@ internal sealed class Driver(string home)
     private readonly string? _keyfile = NullIfEmpty(Environment.GetEnvironmentVariable("KEYPASTE_DRIVER_KEYFILE"));
     private readonly string _newPassword = Environment.GetEnvironmentVariable("KEYPASTE_DRIVER_NEW_PASSWORD") ?? string.Empty;
     private readonly Picker _picker = new();
+    private readonly SaidNotice _said = new();
 
     /// <summary>Says whether this process can load ICU and how its text really compares, as <c>scripts/verify-no-icu.sh</c> reads.</summary>
     internal static int ReportGlobalization()
@@ -360,11 +366,18 @@ internal sealed class Driver(string home)
         {
             var detail = Select(entries, entry, username);
 
-            // One field at a time, as the pane edits them in place: each is kept, and saved, before the next starts. The password is
-            // typed over only when KEYPASTE_DRIVER_NEW_PASSWORD gives one, since an empty one would remove the item's password.
-            if (!EditInPlace(entries, detail, ItemParts.Notes, () => detail.DraftNotes = notes)
-                || !EditInPlace(entries, detail, ItemParts.Url, () => detail.DraftUrl = url)
-                || (_newPassword.Length > 0 && !EditInPlace(entries, detail, ItemParts.Password, () => TypeOver(detail.NewPassword, _newPassword))))
+            // Every field in one Edit and one Save, as the pane does. The password is typed over only when KEYPASTE_DRIVER_NEW_PASSWORD
+            // gives one, since an empty one would remove the item's password.
+            if (!Edit(entries, detail, () =>
+                {
+                    detail.NewNotes.Replace(notes);
+                    detail.DraftUrl = url;
+
+                    if (_newPassword.Length > 0)
+                    {
+                        TypeOver(detail.NewPassword, _newPassword);
+                    }
+                }))
             {
                 return Refused(entries.Error);
             }
@@ -373,18 +386,22 @@ internal sealed class Driver(string home)
         });
 
     /// <summary>
-    /// Makes an item from a template through New item, at the vault's top level: the template, the title,
+    /// Makes an item from a template through New item, in No folder: the template, the title,
     /// the template's plain fields, tags and notes from <paramref name="options"/>,
     /// and the one secret, a password or a key's value, typed from <c>KEYPASTE_DRIVER_NEW_PASSWORD</c>.
     /// </summary>
     internal Task<int> NewItemAsync(string vault, string template, string title, string[] options) =>
         WithEntriesAsync(vault, entries =>
         {
-            Press(entries.ChooseTemplateCommand, "New");
-            var form = entries.NewItem!;
-            var tile = form.Templates.SingleOrDefault(choice => string.Equals(choice.Template.ToString(), template, StringComparison.OrdinalIgnoreCase))
+            var kind = TemplateChoice.All.SingleOrDefault(choice => string.Equals(choice.Template.ToString(), template, StringComparison.OrdinalIgnoreCase))
                 ?? throw new DriverException($"there is no template '{template}'");
-            form.ChooseTemplateCommand.Execute(tile.Template);
+            if (!entries.BeginAddOfKindCommand.CanExecute(kind.Template))
+            {
+                throw new DriverException("the New button is disabled");
+            }
+
+            entries.BeginAddOfKindCommand.Execute(kind.Template);
+            var form = entries.NewItem!;
             form.Title = title;
 
             for (var i = 0; i + 1 < options.Length; i += 2)
@@ -398,10 +415,6 @@ internal sealed class Driver(string home)
                     case "--host": form.Host = value; break;
                     case "--key": form.KeyName = value; break;
                     case "--notes": form.Notes = value; break;
-                    case "--tag":
-                        form.DraftTag = value;
-                        Press(form.AddTagCommand, "Add tag");
-                        break;
                     default: throw new DriverException($"item-new takes no '{options[i]}'");
                 }
             }
@@ -422,7 +435,7 @@ internal sealed class Driver(string home)
             }
 
             Press(entries.ConfirmAddCommand, "Create");
-            return entries.IsAdding ? Refused(form.Error) : Did($"created {title}");
+            return entries.IsAdding ? Refused(form.TitleProblem ?? _said.Last) : Did($"created {title}");
         });
 
     internal Task<int> RemoveFieldAsync(string vault, string entry, string name) =>
@@ -440,8 +453,10 @@ internal sealed class Driver(string home)
         {
             var detail = Select(entries, entry);
 
+            Press(detail.EditCommand, "Edit");
             detail.DraftTag = tag;
             Press(detail.AddTagCommand, "Add tag");
+            Press(detail.SaveCommand, "Save");
             return Answer(entries, detail, decline) ?? (entries.Error is not null ? Refused(entries.Error) : Did($"tagged {entry} {tag}"));
         });
 
@@ -449,33 +464,35 @@ internal sealed class Driver(string home)
         WithEntriesAsync(vault, entries =>
         {
             var detail = Select(entries, entry);
-            var chip = detail.Tags.SingleOrDefault(chip => chip.Tag == tag)
+            Press(detail.EditCommand, "Edit");
+            var chip = detail.DraftTags.SingleOrDefault(chip => chip.Tag == tag)
                 ?? throw new DriverException($"'{entry}' has no chip for the tag '{tag}'");
 
-            Press(chip.RemoveCommand, "Remove tag");
+            Press(chip.RemoveCommand!, "Remove tag");
+            Press(detail.SaveCommand, "Save");
             return Answer(entries, detail, decline) ?? (entries.Error is not null ? Refused(entries.Error) : Did($"untagged {entry} {tag}"));
         });
 
     /// <summary>Prints what a project tag change says it reaches, then confirms or cancels it; null when nothing was asked.</summary>
     private static int? Answer(EntriesViewModel entries, EntryDetailViewModel detail, bool decline)
     {
-        if (!detail.IsConfirmingTagChange)
+        if (!detail.IsConfirmingSave)
         {
             return decline ? Refused("nothing was asked, so there was nothing to decline") : null;
         }
 
-        foreach (var line in detail.TagChangeLines)
+        foreach (var line in detail.SaveLines)
         {
             Console.Out.WriteLine($"asked: {line}");
         }
 
         if (decline)
         {
-            Press(detail.CancelTagChangeCommand, "Cancel");
+            Press(detail.CancelCommand, "Cancel");
             return Did("declined");
         }
 
-        Press(detail.ConfirmTagChangeCommand, detail.TagChangeAction);
+        Press(detail.SaveCommand, "Save");
         return entries.Error is not null ? Refused(entries.Error) : null;
     }
 
@@ -494,7 +511,7 @@ internal sealed class Driver(string home)
 
             if (open.Paste.NewProblem is { } problem)
             {
-                open.Paste.CancelNewCommand.Execute(null);
+                open.Paste.CloseAddRowCommand.Execute(null);
                 return Refused(problem);
             }
 
@@ -503,7 +520,7 @@ internal sealed class Driver(string home)
             {
                 foreach (var row in open.Paste.Rows)
                 {
-                    Console.Out.WriteLine($"paste: {row.Key} {row.Change}{(row.HasAlso ? $", {row.Also}" : string.Empty)}");
+                    Console.Out.WriteLine($"paste: {row.Key} {row.Status}");
                 }
 
                 if (!open.Paste.CanSave)
@@ -542,23 +559,24 @@ internal sealed class Driver(string home)
             return said.StartsWith("Wrote", StringComparison.Ordinal) ? Did(said) : Refused(said);
         });
 
-    internal Task<int> AddEnvEntryAsync(string vault, string project, string environment, string entry, bool decline) =>
+    internal Task<int> AddEnvEntryAsync(string vault, string project, string environment, string entry) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
             Press(Listed(open, environment).AddEntry, "Add item");
             open.EntryFilter = entry;
-            open.ChosenEntry = open.EntryCandidates.SingleOrDefault(candidate => candidate.Display == entry)
+            var chosen = open.EntryCandidates.SingleOrDefault(candidate => candidate.Display == entry)
                 ?? throw new DriverException($"'{entry}' is not offered to add to {project}/{environment}");
-            return AnswerTagChange(screen, open, decline) ?? Did($"added {entry} to {project}/{environment}");
+            open.AddItemCommand.ExecuteAsync(chosen).GetAwaiter().GetResult();
+            return screen.Error is not null ? Refused(screen.Error) : Did($"added {entry} to {project}/{environment}");
         });
 
-    internal Task<int> RemoveEnvEntryAsync(string vault, string project, string environment, string entry, bool decline) =>
+    internal Task<int> RemoveEnvEntryAsync(string vault, string project, string environment, string entry) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
             var member = Listed(open, environment).Members.SingleOrDefault(row => row.Display == entry)
                 ?? throw new DriverException($"'{entry}' is not listed in {project}/{environment}");
             Press(member.Remove, "Remove");
-            return AnswerTagChange(screen, open, decline) ?? Did($"removed {entry} from {project}/{environment}");
+            return screen.Error is not null ? Refused(screen.Error) : Did($"removed {entry} from {project}/{environment}");
         });
 
     /// <summary>Prints what the Projects screen lists for every project: environments, entries, where each value lives, and the tags it ignores.</summary>
@@ -599,29 +617,6 @@ internal sealed class Driver(string home)
     private static EnvEnvironmentEntries Listed(EnvProjectViewModel open, string environment) =>
         open.Environments.SingleOrDefault(listed => listed.Name == environment)
             ?? throw new DriverException($"{open.Name} lists no environment '{environment}'");
-
-    /// <summary>Prints what a tag change on the Projects screen says it reaches, then confirms or cancels it.</summary>
-    private static int? AnswerTagChange(EnvSetsViewModel screen, EnvProjectViewModel open, bool decline)
-    {
-        if (!open.IsConfirmingTagChange)
-        {
-            return Refused(screen.Error ?? "nothing was asked");
-        }
-
-        foreach (var line in open.TagChangeLines)
-        {
-            Console.Out.WriteLine($"asked: {line}");
-        }
-
-        if (decline)
-        {
-            Press(open.CancelTagChangeCommand, "Cancel");
-            return Did("declined");
-        }
-
-        Press(open.ConfirmTagChangeCommand, open.TagChangeAction);
-        return open.IsConfirmingTagChange || screen.Error is not null ? Refused(screen.Error) : null;
-    }
 
     internal Task<int> RemoveEnvKeyAsync(string vault, string project, string environment, string key) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
@@ -706,30 +701,30 @@ internal sealed class Driver(string home)
     {
         var detail = Select(entries, entry);
 
-        return EditInPlace(entries, detail, ItemParts.Password, () => TypeOver(detail.NewPassword, password ?? _newPassword))
+        return Edit(entries, detail, () => TypeOver(detail.NewPassword, password ?? _newPassword))
             ? Did($"saved {entry}")
             : Refused(entries.Error);
     }
 
-    /// <summary>Edits one part of the item in place, as a click on its row does, changes it, and keeps it as Return does.</summary>
-    /// <returns>Whether the edit was kept with nothing refused.</returns>
-    private static bool EditInPlace(EntriesViewModel entries, EntryDetailViewModel detail, string part, Action change)
+    /// <summary>Opens the item's Edit, as its header's button does, changes it, and saves it as Save does.</summary>
+    /// <returns>Whether the edit was saved with nothing refused.</returns>
+    private static bool Edit(EntriesViewModel entries, EntryDetailViewModel detail, Action change)
     {
-        if (!detail.EditPartCommand.CanExecute(part))
+        if (!detail.EditCommand.CanExecute(null))
         {
-            throw new DriverException($"the {part} row cannot be edited");
+            throw new DriverException("the item cannot be edited");
         }
 
-        detail.EditPartCommand.ExecuteAsync(part).GetAwaiter().GetResult();
+        detail.EditCommand.Execute(null);
 
-        if (!detail.IsEditingPart)
+        if (!detail.IsEditing)
         {
-            throw new DriverException($"a click on the {part} row did not edit it");
+            throw new DriverException("Edit did not open the item");
         }
 
         change();
-        Press(detail.KeepCommand, "Return");
-        return !detail.IsEditingPart && entries.Error is null;
+        Press(detail.SaveCommand, "Save");
+        return !detail.IsEditing && entries.Error is null;
     }
 
     /// <summary>Types <paramref name="value"/> over what a secret's editor starts holding, which is the stored value.</summary>
@@ -746,7 +741,8 @@ internal sealed class Driver(string home)
     /// <summary>Presses Restore on Trash for the item titled <paramref name="title"/>, in the held session.</summary>
     private static int RestoreFromTrash(AppVaultSession session, string title)
     {
-        using var trash = new TrashViewModel(session);
+        using var countdown = new ClipboardCountdown(NoClipboard.Instance, TimeProvider.System);
+        using var trash = new TrashViewModel(session, countdown);
 
         trash.Selected = trash.Rows.SingleOrDefault(row => row.Title == title)
             ?? throw new DriverException($"no single '{title}' in the trash");
@@ -761,7 +757,7 @@ internal sealed class Driver(string home)
 
         return merged.Outcome switch
         {
-            VaultMergeSaveOutcome.Saved => $"merged saved: {MergeNotice.Saved(vault, merged)}",
+            VaultMergeSaveOutcome.Saved => $"merged saved: {MergeNotice.Saved(merged, vault)}",
             VaultMergeSaveOutcome.Updated => "merged updated",
             VaultMergeSaveOutcome.Unchanged => "merged unchanged",
             VaultMergeSaveOutcome.Locked => "merged locked",
@@ -779,7 +775,8 @@ internal sealed class Driver(string home)
             return refused;
         }
 
-        using var trash = new TrashViewModel(session);
+        using var countdown = new ClipboardCountdown(NoClipboard.Instance, TimeProvider.System);
+        using var trash = new TrashViewModel(session, countdown);
 
         trash.Selected = trash.Rows.SingleOrDefault(row => row.Title == title)
             ?? throw new DriverException($"no single '{title}' in the trash");
@@ -796,13 +793,13 @@ internal sealed class Driver(string home)
             return refused;
         }
 
-        using var settings = new SettingsViewModel(session, home, new DesktopPreferences(home), _picker);
+        using var settings = new SettingsViewModel(session, home, new DesktopPreferences(home), _picker) { Toast = _said.Tell };
 
         _picker.ExportPath = Path.GetFullPath(destination);
         await PressAsync(settings.ExportCommand, "Export").ConfigureAwait(true);
-        return settings.Message.StartsWith("An encrypted copy is at", StringComparison.Ordinal)
-            ? Did(settings.Message)
-            : Refused(settings.Message);
+        return _said.Last.StartsWith("An encrypted copy is at", StringComparison.Ordinal)
+            ? Did(_said.Last)
+            : Refused(_said.Last);
     }
 
     /// <summary>Lists the project tags Security › Findings found dropped, and how many need review: entry, tag and state, never a value.</summary>
@@ -834,7 +831,7 @@ internal sealed class Driver(string home)
             }
 
             Press(row.ConfirmRestoreCommand, "Add tag");
-            return list.Message.StartsWith("Put ", StringComparison.Ordinal) ? Did(list.Message) : Refused(list.Message);
+            return _said.Last.StartsWith("Put ", StringComparison.Ordinal) ? Did(_said.Last) : Refused(_said.Last);
         });
 
     /// <summary>Presses Dismiss on one finding.</summary>
@@ -844,8 +841,9 @@ internal sealed class Driver(string home)
             var row = list.LostTags.SingleOrDefault(row => row.EntryPath == entry && row.Tag == tag && row.NeedsReview)
                 ?? throw new DriverException($"no dropped {tag} needing review on '{entry}'");
 
+            _said.Clear();
             Press(row.DismissCommand, "Dismiss");
-            return list.Message.Length == 0 ? Did("dismissed") : Refused(list.Message);
+            return _said.Last.Length == 0 ? Did("dismissed") : Refused(_said.Last);
         });
 
     /// <summary>Presses Review again on one dismissed finding.</summary>
@@ -855,8 +853,9 @@ internal sealed class Driver(string home)
             var row = list.LostTags.SingleOrDefault(row => row.EntryPath == entry && row.Tag == tag && row.IsDismissed)
                 ?? throw new DriverException($"no dismissed {tag} on '{entry}'");
 
+            _said.Clear();
             Press(row.ReviewAgainCommand, "Review again");
-            return list.Message.Length == 0 ? Did("restored") : Refused(list.Message);
+            return _said.Last.Length == 0 ? Did("restored") : Refused(_said.Last);
         });
 
     private async Task<int> WithRecommendationsAsync(string vault, Func<RecommendationsViewModel, int> act)
@@ -869,7 +868,7 @@ internal sealed class Driver(string home)
             return refused;
         }
 
-        using var list = new RecommendationsViewModel(session, home);
+        using var list = new RecommendationsViewModel(session, home) { Toast = _said.Tell };
         await list.Checking.ConfigureAwait(true);
         return act(list);
     }
@@ -884,7 +883,7 @@ internal sealed class Driver(string home)
             return refused;
         }
 
-        using var access = new VaultAccessViewModel(session, home, _picker);
+        using var access = new VaultAccessViewModel(session, home, _picker) { Toast = _said.Tell };
 
         foreach (var c in _password)
         {
@@ -944,7 +943,7 @@ internal sealed class Driver(string home)
 
         access.ReviewCommand.Execute(null);
         await PressAsync(access.ConfirmCommand, "Change").ConfigureAwait(true);
-        return access.Message.StartsWith("Changed.", StringComparison.Ordinal) ? Did(access.Message) : Refused(access.Message);
+        return _said.Last.StartsWith("Changed.", StringComparison.Ordinal) ? Did(_said.Last) : Refused(_said.Last);
     }
 
     private async Task<int> WithEntriesAsync(string vault, Func<EntriesViewModel, int> act)
@@ -960,10 +959,10 @@ internal sealed class Driver(string home)
         return OnEntries(session, act);
     }
 
-    private static int OnEntries(AppVaultSession session, Func<EntriesViewModel, int> act)
+    private int OnEntries(AppVaultSession session, Func<EntriesViewModel, int> act)
     {
         using var countdown = new ClipboardCountdown(NoClipboard.Instance, TimeProvider.System);
-        using var entries = new EntriesViewModel(session, countdown);
+        using var entries = new EntriesViewModel(session, countdown) { Toast = _said.Tell };
         return act(entries);
     }
 
@@ -1195,30 +1194,32 @@ internal sealed class Driver(string home)
         }
     }
 
-    /// <summary>Presses Remove on the trusted frame of that page and frame in Settings › Browser.</summary>
+    /// <summary>Presses Stop allowing on the allowed frame of that page and frame in Settings › Browser.</summary>
     private static void Distrust(AppAuthority authority, string top, string frame)
     {
-        using var browserFill = new BrowserFillViewModel(authority);
+        var said = new SaidNotice();
+        using var browserFill = new BrowserFillViewModel(authority) { Toast = said.Tell };
         var row = browserFill.Frames.FirstOrDefault(row => string.Equals(row.Trust.Top, top, StringComparison.Ordinal) && string.Equals(row.Trust.Frame, frame, StringComparison.Ordinal))
             ?? throw new DriverException($"Settings lists no trusted frame {frame} on {top}");
 
         browserFill.AskRemoveFrameCommand.Execute(row);
         browserFill.RemoveFrameCommand.Execute(row);
         Console.Out.WriteLine(browserFill.Frames.Contains(row) || browserFill.Frames.Any(left => left.Trust == row.Trust)
-            ? $"not distrusted: {browserFill.Message}"
+            ? $"not distrusted: {said.Last}"
             : $"distrusted {top} {frame}");
     }
 
     /// <summary>Presses Remove on the pairing of that name in Settings › Browser.</summary>
     private static void Unpair(AppAuthority authority, string name)
     {
-        using var browserFill = new BrowserFillViewModel(authority);
+        var said = new SaidNotice();
+        using var browserFill = new BrowserFillViewModel(authority) { Toast = said.Tell };
         var row = browserFill.Rows.FirstOrDefault(row => string.Equals(row.Name, name, StringComparison.Ordinal))
             ?? throw new DriverException($"Settings lists no pairing named {name}");
 
         browserFill.RemoveCommand.Execute(row);
         Console.Out.WriteLine(browserFill.Rows.Any(listed => string.Equals(listed.Name, name, StringComparison.Ordinal))
-            ? $"not unpaired: {browserFill.Message}"
+            ? $"not unpaired: {said.Last}"
             : $"unpaired {name}");
     }
 
@@ -1248,7 +1249,8 @@ internal sealed class Driver(string home)
     /// </summary>
     private static void TurnBrowser(string browser, bool on)
     {
-        var hosts = BrowserFillHosts();
+        var said = new SaidNotice();
+        var hosts = BrowserFillHosts(said);
         var row = hosts.Rows.FirstOrDefault(row => string.Equals(row.Name, browser, StringComparison.OrdinalIgnoreCase))
             ?? throw new DriverException($"Settings lists no browser named {browser}");
         var verb = on ? "browser-on" : "browser-off";
@@ -1262,11 +1264,11 @@ internal sealed class Driver(string home)
         hosts.ChangeCommand.Execute(row);
         Console.Out.WriteLine(row.IsConfirmingReplace
             ? $"{verb} {browser} confirm: {row.ReplacePrompt}"
-            : $"{verb} {browser}: {hosts.Message}");
+            : $"{verb} {browser}: {said.Last}");
     }
 
     // The driver is no app bundle, so it sets the browsers up for the keypaste the test names, under the folders it names.
-    private static BrowserHostsViewModel BrowserFillHosts()
+    private static BrowserHostsViewModel BrowserFillHosts(SaidNotice? said = null)
     {
         static string? Given(string name) => NullIfEmpty(Environment.GetEnvironmentVariable($"KEYPASTE_DRIVER_BROWSER_{name}"));
 
@@ -1275,7 +1277,7 @@ internal sealed class Driver(string home)
         var places = HostPlaces.From(Given, McpClientMachine.CurrentPlatform, registryRoot);
         IHostRegistry? registry = OperatingSystem.IsWindows() ? new RegistryHostKeys() : null;
 
-        return new BrowserHostsViewModel(new BrowserHosts(places, registry, new HostProgram(program)), string.Empty);
+        return new BrowserHostsViewModel(new BrowserHosts(places, registry, new HostProgram(program)), string.Empty) { Toast = said is null ? null : said.Tell };
     }
 
     private static string Word(bool value) => value ? "true" : "false";
@@ -1325,7 +1327,7 @@ internal sealed class Driver(string home)
     // The screen a person keeps open: its ticks and what a look finds are posted to a queue this driver
     // applies before each command, as the window's loop would, and it looks for the tools on this machine.
     private AgentActivityViewModel OpenAgents(AppAuthority authority, Action<Action> post) =>
-        new(authority, home, TimeProvider.System, post, ClientConnector.ForThisProcess());
+        new(authority, home, TimeProvider.System, post, ClientConnector.ForThisProcess(), toast: _said.Tell);
 
     /// <summary>
     /// The Agents screen, kept open across lines as the screen stays open and closed by a lock as the shell
@@ -1441,9 +1443,10 @@ internal sealed class Driver(string home)
                 throw new DriverException($"setting does not understand '{string.Join(' ', change)}'");
             }
 
+            driver._said.Clear();
             settings.ChooseCommand.Execute(settings.RunChoices.FirstOrDefault(choice => string.Equals(choice.Word, word, StringComparison.Ordinal))
                 ?? throw new DriverException($"the settings offer no run {word}"));
-            Console.Out.WriteLine($"setting-done {settings.Message}");
+            Console.Out.WriteLine($"setting-done {driver._said.Last}");
         }
 
         /// <summary>The settings open on a row, opened from its disclosure if they are not.</summary>
@@ -1782,4 +1785,15 @@ internal sealed class Driver(string home)
 
         public Task<string?> PickFolderAsync() => Task.FromResult<string?>(null);
     }
+}
+
+/// <summary>What the app last said in its floating notice, as a person reads it at the window's foot.</summary>
+internal sealed class SaidNotice
+{
+    internal string Last { get; private set; } = string.Empty;
+
+    internal void Tell(string said, ToastTone tone) => Last = said;
+
+    /// <summary>Forgets what was said, so an act that says nothing reads as having said nothing.</summary>
+    internal void Clear() => Last = string.Empty;
 }

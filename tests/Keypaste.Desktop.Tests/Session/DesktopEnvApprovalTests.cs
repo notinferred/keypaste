@@ -6,11 +6,12 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Views.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
@@ -40,6 +41,7 @@ public sealed class DesktopEnvApprovalTests
             Assert.Equal("dev", Text(window, "ProfileText"));
             Assert.Equal(["DEPLOY_KEY"], KeyNameBlocks(window).Select(block => block.Text));
             Assert.Equal("deploy --to \"staging area\"", Text(window, "CommandText"));
+            Assert.Equal("keypaste can't check the command.", Text(window, "WarningText"));
             Assert.EndsWith("work", Text(window, "DirectoryText"), StringComparison.Ordinal);
 
             await app.ArmAsync();
@@ -67,7 +69,7 @@ public sealed class DesktopEnvApprovalTests
                 window.CaptureRenderedFrame();
                 var drawn = Assert.Single(KeyNameBlocks(window), block => block.Text == longKey);
 
-                var chip = drawn.FindAncestorOfType<Border>()!;
+                var chip = Assert.IsType<TagChip>(drawn.FindAncestorOfType<TagChip>());
 
                 Assert.True(longKey.Length >= 80);
                 Assert.Equal(TextTrimming.PrefixCharacterEllipsis, drawn.TextTrimming);

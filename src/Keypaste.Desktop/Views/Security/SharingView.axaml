@@ -1,0 +1,68 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Security.SharingView"
+             x:DataType="securityvm:SharingViewModel">
+
+      <!-- The links this vault made: what, to whom and on what terms, and whether each still opens. -->
+      <StackPanel Classes="sections">
+
+        <ctl:EmptyState Text="{x:Static res:Strings.NoLinksYet}" ToolTip.Tip="{x:Static res:Strings.ChooseShareInAnItemsMenuToMakeOne}"
+                        IsVisible="{Binding IsEmpty}" />
+
+        <ctl:SkeletonRows Name="LinksLoading" Rows="4" IsVisible="{Binding IsLoading}" />
+
+        <StackPanel Classes="section" IsVisible="{Binding HasRows}">
+          <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.LinksHeading}" />
+            <TextBlock Grid.Column="1" Name="CheckedText" Classes="caption" VerticalAlignment="Center" Text="{Binding CheckedText}" />
+          </Grid>
+
+          <ctl:BoxedTable x:Name="Shares" ClipToBounds="True">
+            <ItemsControl ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="securityvm:SharingRow">
+                  <Border Classes="boxed-row share-row action-row">
+                    <Panel VerticalAlignment="Center">
+                      <Grid Classes="share-cells confirming" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).CancelRevokeCommand}">
+                        <TextBlock Name="RevokeQuestion" Text="{Binding ConfirmText}" Classes="form-text" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="ghost sm" Content="{x:Static res:Strings.Cancel}" VerticalAlignment="Center"
+                                Command="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).CancelRevokeCommand}" />
+                        <Button Grid.Column="2" Name="ConfirmRevoke" Classes="danger sm" Content="{x:Static res:Strings.RevokeLink}" AutomationProperties.Name="{Binding What, StringFormat={x:Static res:Strings.RevokeValue}}" VerticalAlignment="Center"
+                                Command="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).ConfirmRevokeCommand}"
+                                CommandParameter="{Binding}" />
+                      </Grid>
+                      <!-- The drawn widths, 181, 262 and 150, as shares of the row, so they give way together where the pane is narrow. -->
+                      <Grid Classes="share-cells" ColumnDefinitions="181*,262*,150*" IsVisible="{Binding !IsConfirming}">
+                        <StackPanel Classes="share-lines">
+                          <TextBlock Name="ShareTitle" Classes="mono" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding What}" />
+                          <TextBlock Name="ShareDetail" Classes="cell-small" Text="{Binding Detail}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Classes="share-lines">
+                          <TextBlock Name="ShareState" Classes="share-state" Text="{Binding State}" TextWrapping="Wrap" />
+                          <TextBlock Name="ShareWhen" Classes="cell-small" Text="{Binding When}" TextWrapping="Wrap"
+                                     IsVisible="{Binding When, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <TextBlock Name="ShareReceipt" Classes="cell-small" Text="{Binding Receipt}" TextWrapping="Wrap"
+                                     IsVisible="{Binding Receipt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                        <ctl:HoverActions Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Classes.persistent="{Binding Opens}">
+                          <Button Name="RevokeRow"
+                                  Classes="sm row-action"
+                                  Classes.ghost="{Binding !Opens}"
+                                  Classes.danger="{Binding Opens}"
+                                  Content="{Binding RevokeLabel}"
+                                  Command="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).RevokeRowCommand}"
+                                  CommandParameter="{Binding}" />
+                        </ctl:HoverActions>
+                      </Grid>
+                    </Panel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ctl:BoxedTable>
+        </StackPanel>
+      </StackPanel>
+</UserControl>

@@ -35,6 +35,9 @@ public sealed record McpConfigLocation(
     /// </summary>
     public IReadOnlyList<string> MovedBy { get; init; } = [];
 
+    /// <summary>Gets keypaste's entry as a person looks for it in the file.</summary>
+    public string KeypasteEntry => Format == McpConfigFormat.Toml ? $"[{ServersKey}.{McpClientCatalog.ServerName}]" : $"\"{McpClientCatalog.ServerName}\" under \"{ServersKey}\"";
+
     /// <summary>Claude Code's user scope: the top-level <c>mcpServers</c> of <c>~/.claude.json</c>, which also holds its sign-in.</summary>
     public static McpConfigLocation ClaudeCode { get; } =
         new(McpConfigFormat.Json, _mcpServers, machine => Under(machine, machine.Home, ".claude.json")) { MovedBy = ["CLAUDE_CONFIG_DIR"] };

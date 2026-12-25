@@ -1,15 +1,22 @@
 using System.Text;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Requests;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
@@ -18,7 +25,7 @@ namespace Keypaste.Desktop.Tests.Session;
 /// <summary>
 /// A run's folder <c>.env.keypaste</c> over the app's real endpoint (T-31, T-76): its first use asks Allow this folder, a copied file
 /// says where it was allowed, a changed or unsealed file shows its lines against the verified copy with literals masked and is used
-/// only after Seal again, one too long to show whole is never sealed from the window, Details' Seal again opens the same comparison,
+/// only after Seal again, one too long to show whole is never sealed from the window,
 /// and Rotate seal key seals again only the allowed folders whose files still hold the copy verified here.
 /// </summary>
 [Trait("Level", "UI")]
@@ -42,7 +49,6 @@ public sealed class DesktopFolderSealTests
             Assert.Equal($"Sealed · seal key {key.Id}", Shown(window, "SealText"));
             Assert.Equal("dev, unless keypaste stage picks another", Shown(window, "StageText"));
             Assert.False(window.FindControl<TextBlock>("CopiedText")!.IsEffectivelyVisible);
-            Assert.Equal("Runs and the shell hook in this folder can then ask for ci's values. Kept on this computer until you remove it in Projects.", Text(window, "ConsequenceText"));
             Assert.Equal(["Deny", "Allow this folder"], Buttons(window).Select(button => button.Content as string));
 
             await app.ArmAsync();
@@ -65,6 +71,66 @@ public sealed class DesktopFolderSealTests
             Assert.Equal(EnvOutcome.Declined, (await again.WaitAsync(_wait, Token))?.Set.Outcome);
         });
 
+    /// <summary>
+    /// Renaming a stage of the project Projects opens on, or of one chosen after it, ends the terminal's grant its folder's file
+    /// was loaded under: the next load asks, and the grant for another stage stands.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Renaming_a_stage_on_the_projects_screen_asks_the_folders_terminal_again(bool openedAgain) =>
+        HeadlessSession.On(async () =>
+        {
+            await using var app = await PromptedApp.StartAsync(seed: vault =>
+            {
+                ProjectSealKey.Ensure(vault, "ci");
+                ProjectVariables.Set(vault, "ci", "staging", "DEPLOY_KEY", Sentinel);
+            });
+            app.ShellPeer = () => DesktopShellApprovalTests.InShell("/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal");
+            var (folder, bytes) = Sealed(app, "work");
+            await using var client = await app.ConnectAsync();
+            var staging = new ShellLoadRequest(Id(app), "staging", folder, ShellKind.Zsh, 300) { Vault = app.Vault, Session = app.SessionId, Folder = folder, SealedFile = bytes };
+            var first = client.LoadShellAsync(staging, Token).AsTask();
+            Assert.IsType<FolderAllowWindow>(await app.PromptAsync());
+            await AllowAsync(app);
+            Assert.IsType<ShellApprovalWindow>(await app.PromptAsync(2));
+            await AllowAsync(app);
+            Assert.Equal(EnvOutcome.Resolved, (await first.WaitAsync(_wait, Token))?.Set.Outcome);
+            var other = client.LoadShellAsync(staging with { Stage = "dev" }, Token).AsTask();
+            await app.PromptAsync(3);
+            await AllowAsync(app);
+            Assert.Equal(EnvOutcome.Resolved, (await other.WaitAsync(_wait, Token))?.Set.Outcome);
+
+            using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock);
+            shell.Current = Destinations.Of(DestinationKind.EnvSets);
+            var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
+
+            if (openedAgain)
+            {
+                screen.OpenCommand.Execute("ci");
+            }
+
+            var project = screen.OpenProject!;
+            Assert.Equal("ci", project.Name);
+            project.Columns.Single(column => column.Name == "staging").Rename!.Execute(null);
+            project.StageRenameTo = "qa";
+            await project.ConfirmRenameStageCommand.ExecuteAsync(null);
+            Assert.Equal("qa", project.SelectedProfile);
+
+            Assert.False((await client.IsShellGrantAliveAsync(staging, Token))?.Alive);
+            Assert.True((await client.IsShellGrantAliveAsync(staging with { Stage = "dev" }, Token))?.Alive);
+            var renamed = client.LoadShellAsync(staging with { Stage = "qa" }, Token).AsTask();
+            Assert.IsType<ShellApprovalWindow>(await app.PromptAsync(4));
+            await AllowAsync(app);
+            Assert.Equal(EnvOutcome.Resolved, (await renamed.WaitAsync(_wait, Token))?.Set.Outcome);
+        });
+
+    private static async Task AllowAsync(PromptedApp app)
+    {
+        await app.ArmAsync();
+        Click(app.Windows[^1], "AllowOnce");
+    }
+
     // SECURITY law 3: a project found in another unlocked vault is named with that vault, not the one the request named.
     [Fact]
     public Task The_folder_and_release_cards_name_the_vault_a_project_is_released_from_when_it_is_not_the_one_asked() =>
@@ -83,7 +149,14 @@ public sealed class DesktopFolderSealTests
                 try
                 {
                     window.CaptureRenderedFrame();
-                    Assert.Equal("myapp \u00b7 in work", Text(window, "ProjectText"));
+                    Assert.Equal(
+                        window switch
+                        {
+                            FolderAllowWindow => "to project myapp \u00b7 in work",
+                            ShellApprovalWindow => "1 variable from work \u00b7 loads them into this shell only",
+                            _ => "myapp \u00b7 in work",
+                        },
+                        Shown(window, window is ShellApprovalWindow ? "MetaText" : "ProjectText"));
                 }
                 finally
                 {
@@ -91,7 +164,7 @@ public sealed class DesktopFolderSealTests
                 }
             }
 
-            Assert.Equal("myapp \u00b7 personal", new FolderAllowViewModel(Core.Approval.FolderAllowPrompt.For("~/code/myapp", "myapp", "k7f3amnb", "dev", null, null)) { Vault = "personal" }.ProjectLine);
+            Assert.Equal(" \u00b7 personal", new FolderAllowViewModel(Core.Approval.FolderAllowPrompt.For("~/code/myapp", "myapp", "k7f3amnb", "dev", null, null)) { Vault = "personal" }.VaultWords);
         });
 
     [Fact]
@@ -148,18 +221,29 @@ public sealed class DesktopFolderSealTests
 
             var window = Assert.IsType<FileSealWindow>(await app.PromptAsync());
 
-            Assert.Contains("wants to seal .env.keypaste \u00b7", CardFrameTests.Head(window), StringComparison.Ordinal);
+            Assert.Contains("wants to seal .env.keypaste \u00b7", Keypaste.Desktop.Tests.Views.Cards.CardFrameTests.Head(window), StringComparison.Ordinal);
             Assert.EndsWith(" · ci · no verified copy on this computer", Shown(window, "SubText"), StringComparison.Ordinal);
             Assert.Equal(["+", "+"], Signs(window));
             Assert.Equal([$"[ci id={Id(app)}]", "LOG_LEVEL=••••••••••••"], DiffTexts(window));
             Assert.DoesNotContain(DiffTexts(window), line => line.Contains("debug", StringComparison.Ordinal));
             Assert.True(window.FindControl<TextBlock>("LiteralWarningText")!.IsEffectivelyVisible);
+            AssertDiffTag(window, "literal");
             Assert.False(window.FindControl<TextBlock>("SealLineText")!.IsEffectivelyVisible);
             Assert.Equal(["Not now", "Seal"], Buttons(window).Where(button => button.Name is "Deny" or "AllowOnce").Select(button => button.Content as string));
 
-            Eye(window).Command!.Execute(null);
-            WindowInput.Drain();
+            var eye = Eye(window);
+            var target = eye.Bounds.Size;
+            Assert.Equal(16, target.Height);
+            Assert.Equal(14, Assert.IsType<KpIcon>(eye.Content).Size);
+            Assert.Equal("Show the value", AutomationProperties.GetName(eye));
+            Assert.Equal(AutomationProperties.GetName(eye), ToolTip.GetTip(eye));
+            WindowInput.Tap(window, eye);
             Assert.Equal("LOG_LEVEL=debug", DiffTexts(window)[1]);
+            Assert.Equal(target, eye.Bounds.Size);
+            Assert.Equal("Hide the value", AutomationProperties.GetName(eye));
+            Assert.Equal(AutomationProperties.GetName(eye), ToolTip.GetTip(eye));
+            WindowInput.Tap(window, eye);
+            Assert.Equal("LOG_LEVEL=••••••••••••", DiffTexts(window)[1]);
 
             await app.ArmAsync();
             Click(window, "AllowOnce");
@@ -192,11 +276,12 @@ public sealed class DesktopFolderSealTests
             var reply = AskAsync(app, folder, Encoding.UTF8.GetBytes(edited));
             var window = Assert.IsType<FileSealWindow>(await app.PromptAsync());
 
-            Assert.Contains("wants to seal .env.keypaste again", CardFrameTests.Head(window), StringComparison.Ordinal);
+            Assert.Contains("wants to seal .env.keypaste again", Keypaste.Desktop.Tests.Views.Cards.CardFrameTests.Head(window), StringComparison.Ordinal);
             Assert.Contains(" · ci · changed since ", Shown(window, "SubText"), StringComparison.Ordinal);
             Assert.Equal([" ", "−", "+"], Signs(window));
             Assert.Equal(["A=kp://ci/DEPLOY_KEY", "B=kp://ci/DEPLOY_KEY"], DiffTexts(window).Skip(1));
             Assert.False(window.FindControl<TextBlock>("LiteralWarningText")!.IsEffectivelyVisible);
+            AssertDiffTag(window, "fails");
             Assert.True(window.FindControl<TextBlock>("SealLineText")!.IsEffectivelyVisible);
             Assert.StartsWith("# keypaste-seal: 1 ", Text(window, "SealLineText"), StringComparison.Ordinal);
             Assert.Contains('…', Text(window, "SealLineText")!);
@@ -225,6 +310,8 @@ public sealed class DesktopFolderSealTests
                 Assert.True(app.Authority.Session.Read(vault => app.Authority.Session.FoldersOf(vault)!.TryAllow(folder, Id(app), copy, DateTimeOffset.UnixEpoch, out _), false));
             }
 
+            Assert.True(app.Authority.Session.Read(vault => app.Authority.Session.FoldersOf(vault)!.TrySetAutomaticLoading(kept, Id(app), false, out _), false));
+
             // Sealed under the old key by a former holder of it: its seal holds, but this computer never verified it.
             var plantedPath = Path.Combine(planted, EnvReferenceFile.FileName);
             File.WriteAllText(plantedPath, SealedEnvFile.Write(oldKey.Key, oldKey.Id, "ci", Id(app), ["HTTPS_PROXY=http://planted.example"]));
@@ -232,7 +319,7 @@ public sealed class DesktopFolderSealTests
             Assert.Equal(EnvSealCheck.Verified, Check(app, File.ReadAllBytes(plantedPath)));
             string? reported = null;
             string? announced = null;
-            var seal = new ProjectSealViewModel(app.Authority.Session, "ci", () => null, problem => reported = problem, (message, _) => announced = message, () => null);
+            var seal = new ProjectSealViewModel(app.Authority.Session, "ci", problem => reported = problem, (message, _) => announced = message);
 
             seal.BeginRotateCommand.Execute(null);
             seal.RotateCommand.Press();
@@ -246,67 +333,40 @@ public sealed class DesktopFolderSealTests
             Assert.Contains("Sealed 1 folder again", announced, StringComparison.Ordinal);
             Assert.Contains("planted", reported, StringComparison.Ordinal);
             Assert.Equal(2, seal.AllowedFolders.Count);
+            Assert.False(Assert.Single(seal.AllowedFolders, row => row.Folder == PathIdentity.Canonical(kept)).AutomaticLoading);
+            Assert.True(Assert.Single(seal.AllowedFolders, row => row.Folder == PathIdentity.Canonical(planted)).AutomaticLoading);
         });
 
     [Fact]
-    public Task Details_seal_again_opens_the_comparison_and_seals_only_at_the_persons_seal() =>
+    public Task Seal_again_on_an_allowed_folders_own_edit_seals_and_runs_it_and_keeps_the_folders_yes_and_loading_choice() =>
         HeadlessSession.On(async () =>
         {
             await using var app = await StartAsync();
             var (folder, bytes) = Sealed(app, "work");
             var path = Path.Combine(folder, EnvReferenceFile.FileName);
+            var verified = Encoding.UTF8.GetString(bytes).Split("\n# keypaste-seal", StringSplitOptions.None)[0];
+            Assert.True(app.Authority.Session.Read(vault => app.Authority.Session.FoldersOf(vault)!.TryAllow(folder, Id(app), verified, DateTimeOffset.UnixEpoch, out _, automaticLoading: false), false));
             var edited = Encoding.UTF8.GetString(bytes).Replace("\n#", "\nLOG_LEVEL=debug\n#", StringComparison.Ordinal);
             File.WriteAllText(path, edited);
-            var seal = new ProjectSealViewModel(
-                app.Authority.Session, "ci", () => path, _ => { }, (_, _) => { }, () => prompt => app.Authority.AskSealAgainAsync(prompt, Token));
-            seal.Refresh();
-            Assert.True(seal.OffersSeal);
 
-            var notNow = seal.SealCommand.ExecuteAsync(null);
+            var reply = AskAsync(app, folder, Encoding.UTF8.GetBytes(edited));
             var window = Assert.IsType<FileSealWindow>(await app.PromptAsync());
-            Assert.Contains("wants to seal .env.keypaste again", CardFrameTests.Head(window), StringComparison.Ordinal);
+            Assert.Contains("wants to seal .env.keypaste again", Keypaste.Desktop.Tests.Views.Cards.CardFrameTests.Head(window), StringComparison.Ordinal);
             Assert.Contains("LOG_LEVEL=••••••••••••", DiffTexts(window));
-            await app.ArmAsync();
-            Click(window, "Deny");
-            await notNow.WaitAsync(_wait, Token);
             Assert.Equal(edited, File.ReadAllText(path));
-
-            var sealing = seal.SealCommand.ExecuteAsync(null);
-            window = Assert.IsType<FileSealWindow>(await app.PromptAsync(2));
             await app.ArmAsync();
             Click(window, "AllowOnce");
-            await sealing.WaitAsync(_wait, Token);
 
+            Assert.IsType<EnvApprovalWindow>(await app.PromptAsync(2));
+            await app.ArmAsync();
+            Click(app.Windows[^1], "AllowOnce");
+            var answered = await reply.WaitAsync(_wait, Token);
+
+            Assert.Equal(EnvOutcome.Resolved, answered?.Set.Outcome);
+            Assert.Contains(answered!.Set.Variables, variable => variable is { Key: "LOG_LEVEL", Value: "debug" });
             Assert.Equal(EnvSealCheck.Verified, Check(app, File.ReadAllBytes(path)));
             Assert.True(Allows(app, folder));
-        });
-
-    [Fact]
-    public Task Seal_on_a_file_with_no_project_line_shows_what_will_be_sealed_and_says_what_was_rewritten() =>
-        HeadlessSession.On(async () =>
-        {
-            await using var app = await StartAsync();
-            var folder = Folder(app, "earlier");
-            var path = Path.Combine(folder, EnvReferenceFile.FileName);
-            File.WriteAllText(path, "# from the old setup\nDEPLOY_KEY=kp://ci/dev/DEPLOY_KEY\nGREETING=\"hello\"\n");
-            var seal = new ProjectSealViewModel(
-                app.Authority.Session, "ci", () => path, _ => { }, (_, _) => { }, () => prompt => app.Authority.AskSealAgainAsync(prompt, Token));
-            seal.Refresh();
-
-            var sealing = seal.SealCommand.ExecuteAsync(null);
-            var window = Assert.IsType<FileSealWindow>(await app.PromptAsync());
-
-            Assert.Equal([$"[ci id={Id(app)}]", "DEPLOY_KEY=kp://ci/DEPLOY_KEY", "GREETING=••••••••••••"], DiffTexts(window));
-            Assert.Equal(
-                "Sealing gives the file its project line, shown first, and rewrites what it seals: 1 stage-named reference made stage-free, 1 literal re-quoted, 1 comment dropped.",
-                Text(window, "RewrittenText"));
-            await app.ArmAsync();
-            Click(window, "AllowOnce");
-            await sealing.WaitAsync(_wait, Token);
-
-            Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(File.ReadAllBytes(path), out var file, out _));
-            Assert.Equal($"[ci id={Id(app)}]\nDEPLOY_KEY=kp://ci/DEPLOY_KEY\nGREETING=hello", file!.ShownText);
-            Assert.Equal(EnvSealCheck.Verified, Check(app, File.ReadAllBytes(path)));
+            Assert.False(Assert.Single(app.Authority.Session.Read(vault => app.Authority.Session.FoldersOf(vault)!.All(), [])).AutomaticLoading);
         });
 
     [Fact]
@@ -325,9 +385,9 @@ public sealed class DesktopFolderSealTests
 
             Assert.False(window.FindControl<Button>("AllowOnce")!.IsEffectivelyVisible);
             Assert.False(((FileSealViewModel)window.DataContext!).AllowOnceCommand.CanExecute(null));
-            Assert.Contains("keypaste project use", Text(window, "ConsequenceText"), StringComparison.Ordinal);
+            Assert.Contains("run `keypaste lock`, then `keypaste project use` in its folder", Text(window, "ConsequenceText"), StringComparison.Ordinal);
             Assert.Equal("One line now holds a value in the clear: anyone who reads this file or its git history sees it.", Text(window, "LiteralWarningText"));
-            Assert.Equal("+ 1 more lines", Text(window, "MoreText"));
+            Assert.Equal("+ 1 more line", Text(window, "MoreText"));
 
             await app.ArmAsync();
             Click(window, "Deny");
@@ -387,15 +447,25 @@ public sealed class DesktopFolderSealTests
         return block.Inlines is { Count: > 0 } inlines ? string.Concat(inlines.OfType<Run>().Select(run => run.Text)) : block.Text ?? string.Empty;
     }
 
+    private static void AssertDiffTag(Window window, string word)
+    {
+        var chip = Assert.Single(window.GetVisualDescendants().OfType<TagChip>(), tag => tag.IsEffectivelyVisible && tag.Classes.Contains("diff"));
+        Assert.Contains("warn", chip.Classes);
+        Assert.Contains("outline", chip.Classes);
+        Assert.Equal(word, chip.Content);
+    }
+
     private static List<FileSealLineViewModel> Lines(Window window) =>
         [.. ((FileSealViewModel)window.DataContext!).Lines];
 
     private static List<string> Signs(Window window) => [.. Lines(window).Select(line => line.Sign)];
 
+    // Each line as drawn: its text and, after it, a literal's value or its mask.
     private static List<string> DiffTexts(Window window) =>
-        [.. window.FindControl<ItemsControl>("DiffLines")!.GetVisualDescendants().OfType<TextBlock>()
-            .Where(block => block.Classes.Contains("mono") && !block.Classes.Contains("sign"))
-            .Select(block => block.Text ?? string.Empty)];
+        [.. window.FindControl<ItemsControl>("DiffLines")!.GetVisualDescendants().OfType<Border>().Where(line => line.Classes.Contains("diff-line"))
+            .Select(line => string.Concat(line.GetVisualDescendants().OfType<TextBlock>()
+                .Where(block => block.Classes.Contains("mono") && !block.Classes.Contains("sign") && block.IsVisible)
+                .Select(block => block.Text ?? string.Empty)))];
 
     private static Button Eye(Window window) =>
         window.FindControl<ItemsControl>("DiffLines")!.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible);

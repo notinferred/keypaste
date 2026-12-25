@@ -89,12 +89,12 @@ internal static class ShareOpenCommand
             return Refuse(context, "opening spends one of the link's views; pass --yes when stdin is not a terminal", ExitCode.UsageError);
         }
 
-        if (context.ShareTransport is { } given)
+        if (OnlineTerms.Offline(context) is { } offline)
         {
-            return Open(line, context, given, address, reveal, add, title);
+            return Refuse(context, offline, OnlineTerms.ExitOf(offline));
         }
 
-        using var handler = ShareClient.CreateTransport();
+        using var handler = context.NewServiceTransport();
         return Open(line, context, handler, address, reveal, add, title);
     }
 
@@ -165,7 +165,7 @@ internal static class ShareOpenCommand
 
         using (var attaching = new CancellationTokenSource(_attachBound))
         {
-            attachment = await SessionPipe.AttachAsync(pipe, path, attaching.Token);
+            attachment = await SessionPipe.AttachAsync(pipe, path, context, attaching.Token);
         }
 
         await using (attachment)

@@ -43,9 +43,49 @@ internal sealed partial class KeePassInterop
             return [];
         }
 
-        List<RecycledEntry> rows = [];
+        List<(PwEntry Entry, RecycledEntry Row)> rows = [];
         CollectRecycled(bin, bin, rows);
-        return rows;
+        return ToldApart(rows);
+    }
+
+    /// <summary>What one recycled entry is and which fields it holds, without a value, or null when the bin holds no such entry.</summary>
+    internal RecycledItem? FindRecycled(RecycledEntryId id)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Bin() is not { } bin || LocateRecycled(bin, id) is not { Entry: var entry })
+        {
+            return null;
+        }
+
+        string[] standard = [PwDefs.UserNameField, PwDefs.PasswordField, PwDefs.UrlField, PwDefs.NotesField];
+        return new RecycledItem(
+            id,
+            KindOf(entry),
+            new DateTimeOffset(DateTime.SpecifyKind(entry.CreationTime, DateTimeKind.Utc)),
+            [.. standard.Where(field => Holds(entry, field))],
+            FieldsOf(entry))
+        {
+            Notes = NotesFieldOf(entry),
+        };
+    }
+
+    /// <summary>One field's value of one recycled entry, or null when the bin holds no such entry or it no such field.</summary>
+    internal string? ReadRecycledField(RecycledEntryId id, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Bin() is { } bin && LocateRecycled(bin, id) is { Entry: var entry } && entry.Strings.Get(field) is { } value ? Uncached(value) : null;
+    }
+
+    /// <summary>Where one recycled entry's custom field that is a reference leads, or null when it holds none.</summary>
+    internal FollowedReference? FollowRecycledReference(RecycledEntryId id, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Bin() is { } bin && LocateRecycled(bin, id) is { Entry: var entry } && ValueOf(entry, field) is { } value && FieldReferences.IsReference(value)
+            ? Follow(entry, field, value)
+            : null;
     }
 
     /// <summary>Puts a recycled entry back where it was deleted from.</summary>
@@ -187,22 +227,51 @@ internal sealed partial class KeePassInterop
         return bin;
     }
 
-    private void CollectRecycled(PwGroup group, PwGroup bin, List<RecycledEntry> rows)
+    private void CollectRecycled(PwGroup group, PwGroup bin, List<(PwEntry Entry, RecycledEntry Row)> rows)
     {
         // A project record deleted in another app is keypaste's own bookkeeping, never an item to restore.
         foreach (PwEntry entry in group.Entries.Where(entry => entry.Strings.Get(Projects.ProjectRecords.IdField) is null))
         {
-            rows.Add(new RecycledEntry(
-                RecycledEntryId.FromUuidHex(entry.Uuid.ToHexString()),
+            rows.Add((entry, new RecycledEntry(
+                IdentityOf(entry),
                 ReadField(entry, PwDefs.TitleField),
                 OriginalPlaceOf(entry, bin)?.Path,
-                DeletedAt(entry, bin)));
+                DeletedAt(entry, bin))
+            {
+                Kind = KindOf(entry),
+                Tags = TagsOf(entry),
+                ModifiedUtc = entry.LastModificationTime,
+            }));
         }
 
         foreach (PwGroup child in group.Groups)
         {
             CollectRecycled(child, bin, rows);
         }
+    }
+
+    /// <summary>The rows in order, each of a name another shares carrying what tells it apart; names are alike when they look alike.</summary>
+    private static List<RecycledEntry> ToldApart(List<(PwEntry Entry, RecycledEntry Row)> found)
+    {
+        List<RecycledEntry> rows = [.. found.Select(each => each.Row)];
+
+        foreach (var alike in Enumerable.Range(0, rows.Count).GroupBy(at => SameNames.AsSeen(EntryNameSanitizer.Sanitize(rows[at].Title).Text), StringComparer.Ordinal).Select(alike => alike.ToList()).Where(alike => alike.Count > 1))
+        {
+            var tells = SameNames.Tells([.. alike.Select(at => (ReadField(found[at].Entry, PwDefs.UserNameField), HostOf(found[at].Entry)))]);
+
+            foreach (var (at, tell) in alike.Zip(tells))
+            {
+                rows[at] = rows[at] with { Tell = tell };
+            }
+        }
+
+        return rows;
+
+        // The host alone, since any other part of an address can hold a password, and never one word, which can be a password typed as the address.
+        static string HostOf(PwEntry entry) =>
+            ReadField(entry, PwDefs.UrlField) is var url && SearchMatcher.HostIn(url) is { } span && url.Substring(span.Start, span.Length) is var host && host.AsSpan().ContainsAny('.', ':')
+                ? host.ToLowerInvariant()
+                : string.Empty;
     }
 
     /// <summary>

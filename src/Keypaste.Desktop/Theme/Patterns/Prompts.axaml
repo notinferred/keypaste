@@ -1,0 +1,670 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!-- The design's MCP approval dialog, shared by the prompt windows. The window is chromeless
+       and transparent, so the card and its shadow are all there is of it; where the platform cannot
+       draw transparency, PromptWindow marks the window opaque and the card fills it edge to edge. -->
+
+  <!-- The card every prompt is, one frame for every kind (DESIGN, approval card family): the head, "<who> wants to <verb>";
+       a headline in the mono and a meta line; what keypaste checked, apart from the requester's words, boxed and marked not
+       verified; the answers in one row, Deny, then the one-time answer, then Always allow where it is offered; the line saying
+       what Always allow keeps; the timer; the footer. An agent's card has the agent ring and a lilac timer. -->
+
+  <Style Selector="Border.claim">
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="Margin" Value="{StaticResource KpCardShadowRoom}" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpShadowClaim}" />
+  </Style>
+  <Style Selector="Border.claim.agent">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
+  </Style>
+  <Style Selector=".at-top Border.claim">
+    <Setter Property="Margin" Value="{StaticResource KpCardShadowRoomAtTop}" />
+  </Style>
+  <Style Selector=".opaque Border.claim">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
+  </Style>
+  <Style Selector=".inactive Border.claim">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpShadowClaimInactive}" />
+  </Style>
+  <Style Selector=".inactive TextBlock.claim-head">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+
+  <!-- Sizes that set the card's height are static resources: a prompt's scale is fixed as it opens, before a dynamic resource
+       resolves, so a size that changed after would push its foot out. -->
+  <Style Selector="StackPanel.claim-body">
+    <Setter Property="Margin" Value="{StaticResource KpCardPad}" />
+    <Setter Property="Spacing" Value="{StaticResource KpCardBodyGap}" />
+  </Style>
+  <!-- A card drawn in the design's grammar spaces each part from the one above it as the design does: the headline 10 under the head
+       and the meta line close under it; what keypaste states, the reason and the details 12 apart; the answers 14 under them. -->
+  <Style Selector="Border.claim > Panel > StackPanel.claim-body">
+    <Setter Property="Spacing" Value="0" />
+  </Style>
+  <Style Selector="Border.claim > Panel > TextBlock.live">
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="StackPanel.claim-body > TextBlock.claim-headline">
+    <Setter Property="Margin" Value="{StaticResource KpCardHeadlineMargin}" />
+  </Style>
+  <Style Selector="StackPanel.claim-body > :is(Control).claim-fact,
+                   StackPanel.claim-body > :is(Control).claim-note,
+                   StackPanel.claim-body > :is(Control).claim-note-slot,
+                   StackPanel.claim-body > TextBlock.claim-line,
+                   StackPanel.claim-body > Border.claim-says,
+                   StackPanel.claim-body > ListBox.claim-options,
+                   StackPanel.claim-body > Grid.claim-facts,
+                   StackPanel.claim-body > Border.claim-facts-box,
+                   StackPanel.claim-body > ctl|BoxedTable.claim-changes,
+                   StackPanel.claim-body > ctl|BoxedTable.claim-table,
+                   StackPanel.claim-body > Grid.claim-warning">
+    <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
+  </Style>
+  <Style Selector="StackPanel.claim-body > UniformGrid.claim-answers, StackPanel.claim-body > StackPanel.claim-answers-natural">
+    <Setter Property="Margin" Value="{StaticResource KpCardAnswersMargin}" />
+  </Style>
+  <Style Selector="Border.claim-rule">
+    <Setter Property="Height" Value="{StaticResource KpHairlineHeight}" />
+    <Setter Property="Background" Value="{DynamicResource KpLine}" />
+  </Style>
+
+  <!-- The head: who asks, in the ink, the app it was read in quieter; the place in the line and its arrows at the right. -->
+  <Style Selector="Grid.claim-head-row">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpCardHeadGap}" />
+    <Setter Property="Height" Value="{StaticResource KpCardHeadHeight}" />
+  </Style>
+  <Style Selector="Grid.claim-head-row > DockPanel > Panel">
+    <Setter Property="DockPanel.Dock" Value="Left" />
+    <Setter Property="Margin" Value="{StaticResource KpCardHeadMarkMargin}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.claim-head-row > DockPanel > Panel > Border.agent-mark">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.claim-head-row > DockPanel > Panel > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeCard}" />
+  </Style>
+  <Style Selector="Grid.claim-head-row > StackPanel">
+    <Setter Property="Grid.Column" Value="1" />
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpCardStepGap}" />
+  </Style>
+  <Style Selector="TextBlock.claim-head">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeCardHead}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Run.claim-head-app">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+  </Style>
+  <Style Selector="TextBlock.claim-place">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="{StaticResource KpCardPlaceMargin}" />
+  </Style>
+  <Style Selector="Button.claim-step > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeCardStep}" />
+  </Style>
+  <Style Selector="Button.claim-step">
+    <Setter Property="Width" Value="{StaticResource KpCardStepSize}" />
+    <Setter Property="Height" Value="{StaticResource KpCardStepSize}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpCardStepSize}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusSmall}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
+  <!-- The headline: what the card is about, in the mono, one line; the meta line under it. -->
+  <Style Selector="TextBlock.claim-headline">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeCardHeadline}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingCardHeadline}" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <!-- The headline with the line under it, as cards that ask about one item or run draw them; that line's icon before its words. -->
+  <Style Selector="StackPanel.claim-title">
+    <Setter Property="Spacing" Value="{StaticResource KpCardTitleGap}" />
+  </Style>
+  <Style Selector="StackPanel.claim-title-line">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpCardIconGap}" />
+    <Setter Property="Height" Value="{StaticResource KpCardTitleLineHeight}" />
+  </Style>
+  <Style Selector="StackPanel.claim-title-line > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeCard}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.claim-title-line > TextBlock">
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardWidth}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.claim-title-line > TextBlock.facts">
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardTitleFactsMaxWidth}" />
+  </Style>
+  <!-- A seal that holds, said in the success colour. -->
+  <Style Selector="Run.claim-sealed">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <!-- A name the meta line gives, such as a project or a stage, in the mono as the design sets names. -->
+  <Style Selector="Run.claim-meta-name">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+  </Style>
+  <Style Selector="TextBlock.claim-meta">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <!-- The answers: one row of equal buttons, Deny first in the danger colour, the one-time answer the primary. -->
+  <Style Selector="UniformGrid.claim-answers">
+    <Setter Property="Rows" Value="1" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpCardAnswerGap}" />
+  </Style>
+  <!-- Where an answer's words are long, as a value prompt's steps are, the row keeps each button's own width, Deny first. -->
+  <Style Selector="StackPanel.claim-answers-natural">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpCardNaturalAnswerGap}" />
+  </Style>
+  <Style Selector="UniformGrid.claim-answers > Button">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+
+  <!-- The always-allow line and an expired card's line: quiet helper lines, not controls, muted so they read. -->
+  <Style Selector="TextBlock.claim-always">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- Words that tell the person something stay in the readable muted grey, 4.5:1 on the card, where the drawings set them
+       dim. The foot: the always-allow line 10 under the answers, the timer and the footer 12 apart, Details or Dismiss at its right. -->
+  <Style Selector="StackPanel.claim-foot > Border.claim-expired, StackPanel.claim-foot > ProgressBar.claim-time,
+                   StackPanel.claim-foot > Border.claim-rule, StackPanel.claim-foot > DockPanel.claim-footer">
+    <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
+  </Style>
+  <Style Selector="StackPanel.claim-foot > TextBlock.claim-always">
+    <Setter Property="Margin" Value="{StaticResource KpCardAlwaysMargin}" />
+  </Style>
+  <Style Selector="DockPanel.claim-footer > ToggleButton, DockPanel.claim-footer > Button">
+    <Setter Property="DockPanel.Dock" Value="Right" />
+  </Style>
+  <Style Selector="ToggleButton.claim-foot-details">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="ToggleButton.claim-foot-details /template/ ContentPresenter#PART_ContentPresenter,
+                   ToggleButton.claim-foot-details:checked /template/ ContentPresenter#PART_ContentPresenter,
+                   ToggleButton.claim-foot-details:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="ToggleButton.claim-foot-details:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="DockPanel.claim-footer > TextBlock.claim-foot-line">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="DockPanel.claim-footer > Button.claim-dismiss">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+  </Style>
+
+  <Style Selector="TextBlock.claim-foot-line">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Border.claim-expired">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Padding" Value="{StaticResource KpNotePad}" />
+  </Style>
+
+  <!-- The time left to answer: a 2 px bar that drains; lilac on an agent's card, muted on others. Nothing on the card changes
+       while it arms (A53), so the bar and the buttons keep their look. -->
+  <Style Selector="ProgressBar.claim-time">
+    <Setter Property="MinHeight" Value="{StaticResource KpTimerHeight}" />
+    <Setter Property="Height" Value="{StaticResource KpTimerHeight}" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Minimum" Value="0" />
+    <Setter Property="Maximum" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource KpLine}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpTimerPlain}" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Value" Duration="0:0:1" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="ProgressBar.claim-time.agent">
+    <Setter Property="Foreground" Value="{DynamicResource KpTimerAgent}" />
+  </Style>
+
+  <!-- Small words that label what follows: keypaste, and whose words the quote is. -->
+  <Style Selector="TextBlock.claim-label">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="TextBlock.claim-line">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.claim-muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="ctl|KpIcon.claim-muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="TextBlock.claim-agent">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightStrong}" />
+  </Style>
+  <!-- A warning the card gives in its own words, on a line of its own after the ⚠. -->
+  <Style Selector="ctl|KpIcon.claim-warn">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpCardMarkMargin}" />
+  </Style>
+
+  <!-- A field, item or folder name in a card's line, in the mono. -->
+  <Style Selector="Run.claim-name">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightStrong}" />
+  </Style>
+
+  <!-- The agent's words alone: a box exactly two lines tall whatever it says, scrolling past them, so no reason moves the buttons
+       (THREATS T-2); the quote's rule at its start is exactly as tall as the words. What keypaste altered is said on the label. -->
+  <Style Selector="Border.claim-quote">
+    <Setter Property="Height" Value="{StaticResource KpCardQuoteHeight}" />
+  </Style>
+  <!-- The box takes a row's radius, its words in the secondary ink at the meta size under a dim label. -->
+  <Style Selector="Border.claim-says">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="Padding" Value="{StaticResource KpCardReasonPad}" />
+  </Style>
+  <!-- The label keeps one line, so nothing an agent sends moves the answers (THREATS T-2). Where the agent's name and the rest don't
+       fit, the label drops the name, which the head gives, so "(not verified)" and what keypaste altered or cut always show whole. -->
+  <Style Selector="Border.claim-says > StackPanel > ctl|FirstFit.claim-label">
+    <Setter Property="Margin" Value="{StaticResource KpCardReasonLabelMargin}" />
+  </Style>
+  <Style Selector="Border.claim-says > StackPanel > ctl|FirstFit.claim-label > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <!-- The agent's words wrap inside their fixed box and scroll past it; the scroll bar stays in view while they run past the box,
+       so words beyond its two lines never pass unseen (THREATS T-2). -->
+  <Style Selector="ScrollViewer.claim-command">
+    <Setter Property="Height" Value="{StaticResource KpCardCommandHeight}" />
+  </Style>
+  <Style Selector="ScrollViewer.claim-command > StackPanel > TextBlock">
+    <Setter Property="LineHeight" Value="{StaticResource KpCardFactLineHeight}" />
+  </Style>
+  <Style Selector="Border.claim-quote > ScrollViewer, ScrollViewer.claim-command">
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="AllowAutoHide" Value="False" />
+  </Style>
+  <!-- The app's scroll bars hide or stay as the system says, set on each bar (Lists.axaml), which outranks what its scroll viewer says;
+       a card's boxes that run past their height keep their own bars in view, so these set the bars themselves. -->
+  <Style Selector="ScrollViewer.claim-command /template/ ScrollBar, Border.claim-quote > ScrollViewer /template/ ScrollBar, Border.claim-facts-box > ScrollViewer /template/ ScrollBar,
+                   ctl|BoxedTable.claim-changes > ScrollViewer /template/ ScrollBar, ctl|BoxedTable.claim-table > ScrollViewer /template/ ScrollBar">
+    <Setter Property="AllowAutoHide" Value="False" />
+  </Style>
+  <Style Selector="TextBlock.claim-reason">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="LineHeight" Value="{StaticResource KpCardReasonLineHeight}" />
+  </Style>
+
+  <!-- A run's command and what it can read, on the grouped ground. -->
+  <Style Selector="Border.claim-block">
+    <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpCardBlockRadius}" />
+    <Setter Property="Padding" Value="{StaticResource KpCardBlockPad}" />
+  </Style>
+  <Style Selector="ctl|TagChip.request-key, ctl|TagChip.supplied-value">
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+  </Style>
+  <!-- Keep the full key in the accessible name and tooltip when it does not fit. -->
+  <Style Selector="ctl|TagChip.request-key > TextBlock">
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="PrefixCharacterEllipsis" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardWidth}" />
+  </Style>
+  <!-- A supplied value keeps the full line and its reveal control, including while masked. -->
+  <Style Selector="ctl|TagChip.supplied-value">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Padding" Value="{StaticResource KpCardTablePad}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
+  </Style>
+  <!-- A file's line against the copy last verified: its sign in a narrow column, removed or added by its ground and its sign's colour. -->
+  <Style Selector="Border.diff-line">
+    <Setter Property="Padding" Value="{StaticResource KpDiffLinePad}" />
+  </Style>
+  <Style Selector="Border.diff-line.removed">
+    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+  </Style>
+  <Style Selector="Border.diff-line.added">
+    <Setter Property="Background" Value="{DynamicResource KpSuccessTint}" />
+  </Style>
+  <Style Selector="Border.diff-line.added > Grid > TextBlock.sign">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector="Border.diff-line.removed > Grid > TextBlock.sign">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="ctl|TagChip.diff">
+    <Setter Property="Margin" Value="{StaticResource KpDiffTagMargin}" />
+  </Style>
+
+  <!-- Details' facts, open: label and value, values in the mono where they are paths or names. -->
+  <!-- A fact keypaste states, as the design sets them: its label dim in a fixed column, its value in the secondary ink. -->
+  <Style Selector="Grid.claim-fact, Grid.claim-facts">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpCardFactGap}" />
+    <Setter Property="RowSpacing" Value="{StaticResource KpCardFactRowGap}" />
+    <Setter Property="TextElement.FontSize" Value="{StaticResource KpFontSizeMeta}" />
+  </Style>
+  <Style Selector="Grid.claim-fact > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- A fact that names the agent keeps one line: where the name and the rest don't fit, it leaves out the name, never what it says of
+       the agent, so no name moves the answers (THREATS T-2). -->
+  <Style Selector="Grid.claim-fact > ctl|FirstFit > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style Selector="Grid.claim-fact > TextBlock.fact, Grid.claim-facts > TextBlock.fact">
+    <Setter Property="Width" Value="{StaticResource KpCardFactLabelWidth}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <!-- Facts a requester's words fill, such as a run's command and folder, in a box of fixed height for the card's kind: they wrap and
+       scroll past it with the scroll bar in view, so no length of them moves the answers (THREATS T-2, T-35). -->
+  <Style Selector="Border.claim-facts-box > ScrollViewer">
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="AllowAutoHide" Value="False" />
+  </Style>
+  <Style Selector="Border.claim-facts-box.run">
+    <Setter Property="Height" Value="{StaticResource KpCardRunFactsHeight}" />
+  </Style>
+  <Style Selector="Border.claim-facts-box.shell">
+    <Setter Property="Height" Value="{StaticResource KpCardShellFactsHeight}" />
+  </Style>
+  <!-- A box's facts stand a row gap apart, each in the design's row height, so the box is as tall as its rows are drawn. -->
+  <Style Selector="Border.claim-facts-box > ScrollViewer > StackPanel.claim-fact-rows">
+    <Setter Property="Spacing" Value="{StaticResource KpCardFactRowGap}" />
+  </Style>
+  <Style Selector="StackPanel.claim-fact-rows > Grid.claim-fact > TextBlock, StackPanel.claim-fact-rows > TextBlock">
+    <Setter Property="LineHeight" Value="{StaticResource KpCardFactLineHeight}" />
+  </Style>
+  <!-- A fact that names a set or a stage stays on one line, cut at its end; its tip holds the rest. A name in the mono is in the ink. -->
+  <Style Selector="Grid.claim-fact > TextBlock.mono">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Grid.claim-fact > TextBlock.one-line, Grid.claim-facts > TextBlock.one-line">
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <!-- What an edit changes, as the design draws a diff: on the table's ground inside its line, a line each, in a box of fixed height
+       that scrolls with its scroll bar in view, so no edit moves the answers (THREATS T-2). -->
+  <Style Selector="ctl|BoxedTable.claim-changes">
+    <Setter Property="Height" Value="{StaticResource KpCardChangesHeight}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="Padding" Value="{StaticResource KpCardChangesPad}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.claim-changes > ScrollViewer">
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="AllowAutoHide" Value="False" />
+  </Style>
+  <Style Selector="TextBlock.change">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpCardChangeLineHeight}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- Names a card lists as a table, such as a linked set's fields: on the table's ground inside its line, each row a name in the
+       mono and, at its end, where it comes from, dim and cut; a set has at most four, and the table keeps their height whatever they
+       say, scrolling past it (THREATS T-2, T-56). -->
+  <Style Selector="ctl|BoxedTable.claim-table">
+    <Setter Property="Height" Value="{StaticResource KpCardTableHeight}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="Padding" Value="{StaticResource KpCardTablePad}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.claim-table > ScrollViewer">
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="AllowAutoHide" Value="False" />
+  </Style>
+  <Style Selector="DockPanel.claim-table-row">
+    <Setter Property="Height" Value="{StaticResource KpCardTableRowHeight}" />
+  </Style>
+  <Style Selector="DockPanel.claim-table-row > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="DockPanel.claim-table-row > TextBlock.field">
+    <Setter Property="DockPanel.Dock" Value="Left" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardTableNameMaxWidth}" />
+  </Style>
+  <Style Selector="DockPanel.claim-table-row > TextBlock.entry">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextAlignment" Value="Right" />
+    <Setter Property="Margin" Value="{StaticResource KpCardOptionSmallMargin}" />
+  </Style>
+  <!-- A warning a card gives about what it is asked, after the ⚠, wrapping on its own line. -->
+  <Style Selector="Grid.claim-warning">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpCardIconGap}" />
+  </Style>
+  <Style Selector="Grid.claim-warning > TextBlock">
+    <Setter Property="Grid.Column" Value="1" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+  </Style>
+  <Style Selector="Grid.claim-warning > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeCard}" />
+  </Style>
+  <!-- A line that marks the item, its icon before its words. -->
+  <Style Selector="StackPanel.claim-note">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpCardIconGap}" />
+  </Style>
+  <Style Selector="StackPanel.claim-note > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeCard}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.claim-note > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Panel.claim-note-slot">
+    <Setter Property="Height" Value="{StaticResource KpCardHeadHeight}" />
+  </Style>
+  <Style Selector="StackPanel.claim-body > TextBlock.claim-line">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+  </Style>
+
+  <!-- The choices a card offers, each a row: its icon, its words, and quieter words at its end; the chosen one on the selection. -->
+  <Style Selector="Border.claim-targets">
+    <Setter Property="Padding" Value="{StaticResource KpCardTargetsPad}" />
+  </Style>
+  <Style Selector="ListBox.claim-choices">
+    <Setter Property="MaxHeight" Value="{StaticResource KpCardTargetsMaxHeight}" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <Style Selector="Grid.claim-target > StackPanel">
+    <Setter Property="Margin" Value="{StaticResource KpRadioCaptionGap}" />
+  </Style>
+  <Style Selector="ListBox.claim-options">
+    <Setter Property="SelectionMode" Value="Single" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="MaxHeight" Value="{StaticResource KpCardOptionsMaxHeight}" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <Style Selector="Grid.claim-option">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpCardFactGap}" />
+  </Style>
+  <Style Selector="DockPanel.claim-option, Grid.claim-option">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="DockPanel.claim-option > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeCard}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="DockPanel.claim-option > ctl|KpIcon.claim-option-icon">
+    <Setter Property="DockPanel.Dock" Value="Left" />
+    <Setter Property="Margin" Value="{StaticResource KpCardOptionIconMargin}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected > DockPanel.claim-option > ctl|KpIcon.claim-option-icon">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <Style Selector=":is(Panel).claim-option > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector=":is(Panel).claim-option > TextBlock.claim-option-text">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected > :is(Panel).claim-option > TextBlock.claim-option-text">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector=":is(Panel).claim-option > TextBlock.claim-option-small">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <!-- A long site leaves room for the folder and title that tell same-named items apart. -->
+  <Style Selector="DockPanel.claim-option > TextBlock.claim-option-small">
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardOptionSmallMaxWidth}" />
+    <Setter Property="Margin" Value="{StaticResource KpCardOptionSmallMargin}" />
+  </Style>
+  <!-- A pick's username and site each keep a share of the row's end: the username cut at its end, the site at its start, so the end of
+       a site, where two logins of one site differ, stays drawn beside the username. -->
+  <Style Selector="DockPanel.claim-option > TextBlock.claim-option-small.site">
+    <Setter Property="TextTrimming" Value="PrefixCharacterEllipsis" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardOptionSiteMaxWidth}" />
+  </Style>
+  <Style Selector="DockPanel.claim-option > TextBlock.claim-option-small.user">
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardOptionUserMaxWidth}" />
+  </Style>
+  <!-- A clash's rows are two lines: the item's title and folder, then when it changed or who supplied its value, in the warning colour;
+       at the row's end its value masked, then its eye, the only way the value shows (THREATS T-13, T-25, T-79). -->
+  <Style Selector="ListBox.claim-options.two-line > ListBoxItem">
+    <Setter Property="MinHeight" Value="{StaticResource KpCardOptionTwoLineHeight}" />
+    <Setter Property="Height" Value="{StaticResource KpCardOptionTwoLineHeight}" />
+  </Style>
+  <Style Selector="DockPanel.claim-option > :is(Control).claim-option-eye">
+    <Setter Property="DockPanel.Dock" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="DockPanel.claim-option > ctl|RevealedValue.claim-option-value">
+    <Setter Property="DockPanel.Dock" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpCardOptionSmallMaxWidth}" />
+    <Setter Property="Margin" Value="{StaticResource KpCardOptionSmallMargin}" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="DockPanel.claim-option > StackPanel.claim-option-lines">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.claim-option-lines > TextBlock">
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="StackPanel.claim-option-lines > TextBlock.claim-option-text">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected > DockPanel.claim-option > StackPanel.claim-option-lines > TextBlock.claim-option-text">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Run.claim-option-place">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="StackPanel.claim-option-lines > TextBlock.claim-option-small">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="StackPanel.claim-option-lines > TextBlock.claim-option-small.origin">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+
+  <Style Selector="Grid.claim-facts TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Grid.claim-facts TextBlock.fact">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+  <Style Selector="Grid.claim-facts TextBlock.mono">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+
+  <!-- While arming, an allow waiting only for the window to come in front keeps the look it will have. An allow that waits for
+       more, as a picker's does for a pick or the unlock card's Unlock for the password, is greyed as any disabled button is. -->
+  <Style Selector="Border.claim.arming Button.answer:not(.awaits-more):disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
+    <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource ButtonForeground}" />
+  </Style>
+  <Style Selector="Border.claim.arming Button.answer.primary:not(.awaits-more):disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
+  </Style>
+  <Style Selector="Border.claim.arming Button.answer.danger:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="Border.claim.arming Button.answer.danger:not(.secondary):disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+  </Style>
+
+  <!-- After this sheet's own rules, so a size named on an element holds over them here as it does elsewhere. -->
+  <StyleInclude Source="avares://keypaste-app/Theme/Patterns/TextSizes.axaml" />
+
+</Styles>

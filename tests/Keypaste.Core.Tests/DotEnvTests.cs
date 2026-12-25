@@ -148,6 +148,22 @@ public sealed class DotEnvTests
         Assert.Equal("2", map["B"]);
     }
 
+    [Theory]
+    [InlineData("A=1\n", 0)]
+    [InlineData("\n   \nA=1\n", 0)]
+    [InlineData("# leading\n\nA=1\n   # indented\n#\n#OLD=2", 4)]
+    [InlineData("# one\r\nA=1\r\n\t# two\r\n", 2)]
+    [InlineData("A=1 # beside a value\n", 0)]
+    [InlineData("A=\"first\n# inside the value\nlast\"\n", 0)]
+    [InlineData("A='first\n# inside the value\nlast'\n# after it\n", 1)]
+    public void Counts_the_lines_that_hold_only_a_comment(string text, int lines)
+    {
+        var document = Parse(text);
+
+        Assert.Empty(document.Problems);
+        Assert.Equal(lines, document.CommentLines);
+    }
+
     [Fact]
     public void AnEmptyFile_HasNoVariablesAndNoProblems()
     {
@@ -269,8 +285,13 @@ public sealed class DotEnvTests
     }
 
     [Fact]
-    public void AQuotedValueMayHaveATrailingComment() =>
-        Assert.Equal("v", Only("A=\"v\"   # why"));
+    public void AQuotedValueMayHaveATrailingComment_WhichIsNoted()
+    {
+        var document = Parse("A=\"v\"   # why\nB='w'\n");
+
+        Assert.Equal(["v", "w"], document.Variables.Select(variable => variable.Value));
+        Assert.Equal(new DotEnvNote(1, "A", DotEnvNoteKind.CommentAfterQuotes), Assert.Single(document.Notes));
+    }
 
     [Fact]
     public void AQuotedValue_KeepsAHashItContains()

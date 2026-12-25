@@ -27,6 +27,9 @@ internal static class VaultSession
         "keypaste: a vault that also needs a YubiKey opens only in the desktop app; the CLI cannot ask a hardware key. "
         + "While the app has the vault open, `keypaste run` and edits such as `keypaste set` reach it there.";
 
+    /// <summary>What a verb that sets a master password says when standard input held more.</summary>
+    internal const string OneLineMasterPassword = "A master password is one line, given twice.";
+
     /// <summary>Opens the vault at <paramref name="path"/> to read, and runs <paramref name="body"/>, which cannot save it.</summary>
     /// <param name="path">The vault, already resolved by <see cref="VaultLocator.TryResolve"/>.</param>
     /// <param name="line">
@@ -135,7 +138,7 @@ internal static class VaultSession
 
     /// <summary>
     /// Opens the vault to read without its claim, as it is, unless it holds an earlier keypaste's shapes (<see cref="VaultUpgrade.MustConvert"/>):
-    /// then takes the claim, upgrades and saves it, prints the notice and opens it again.
+    /// then takes the claim, upgrades and saves it, prints the notice and opens it again. A read-only file's shapes are converted in memory.
     /// </summary>
     /// <returns>The vault, or null with the exit code when it needs the upgrade and can't be written, which refuses the command.</returns>
     private static Vault? OpenToRead(string path, ReadOnlySpan<char> master, string? keyfile, string home, CliContext context, out int refused)
@@ -150,6 +153,12 @@ internal static class VaultSession
 
         if (!VaultUpgrade.MustConvert(read))
         {
+            return read;
+        }
+
+        if (read.WriteBlock is not null)
+        {
+            VaultUpgrade.ConvertInMemory(read);
             return read;
         }
 
@@ -173,7 +182,7 @@ internal static class VaultSession
     /// <exception cref="VaultException">The upgrade could not be saved.</exception>
     private static bool Upgraded(Vault vault, CliContext context)
     {
-        if (VaultUpgrade.AsksFirst(vault) && context.Prompt.IsInteractive)
+        if (vault.WriteBlock is null && VaultUpgrade.AsksFirst(vault) && context.Prompt.IsInteractive)
         {
             context.Stderr.WriteLine($"keypaste: {UpgradeNotice.Ask(vault.Path)}");
 
@@ -184,9 +193,9 @@ internal static class VaultSession
             }
         }
 
-        if (UpgradeNotice.For(VaultUpgrade.Run(vault), rulesReset: 0) is { } upgraded)
+        if (VaultUpgrade.Run(vault) is { } upgraded)
         {
-            context.Stderr.WriteLine($"keypaste: {upgraded.Printed}");
+            context.Stderr.WriteLine($"keypaste: {UpgradeNotice.Printed(upgraded)}");
         }
 
         return true;
@@ -238,7 +247,7 @@ internal static class VaultSession
     }
 
     /// <summary>
-    /// Opens the vault under its claim, so <paramref name="body"/> may save, or, while something else holds it, to read alone, as
+    /// Opens the vault under its claim, so <paramref name="body"/> may save, or, while something else holds it or its file is read-only, to read alone, as
     /// <see cref="Open"/> does, for a verb that reads and saves only bookkeeping it can do without.
     /// </summary>
     /// <param name="path">The vault, already resolved by <see cref="VaultLocator.TryResolve"/>.</param>
@@ -256,7 +265,7 @@ internal static class VaultSession
 
         using (claim)
         {
-            return OpenUnder(path, line, context, claim, vault => body(vault, true));
+            return OpenUnder(path, line, context, claim, vault => body(vault, vault.WriteBlock is null));
         }
     }
 
@@ -275,7 +284,22 @@ internal static class VaultSession
     /// <param name="inApp">Where in the app the same change is made, said when the app has the vault open; null for the generic words.</param>
     internal static int OpenHeld(
         string path, ParseResult line, CliContext context, Func<Vault, int> body, bool namesHardwareKeys = false, string? inApp = null) =>
-        Held(path, context, claim => OpenUnder(path, line, context, claim, body, namesHardwareKeys), inApp: inApp);
+        Held(path, context, claim => ReadOnly(path, context) ?? OpenUnder(path, line, context, claim, body, namesHardwareKeys), inApp: inApp);
+
+    /// <summary>
+    /// Refuses a verb that saves for a vault whose file keypaste leaves as it is, before it asks for a password or spends anything; null
+    /// while it may be written.
+    /// </summary>
+    private static int? ReadOnly(string path, CliContext context)
+    {
+        if (!File.Exists(path) || VaultWriteBlocks.Of(path) is not { } block)
+        {
+            return null;
+        }
+
+        context.Refuse($"keypaste: {VaultWriteBlocks.Why(block)}, so nothing was changed");
+        return ExitCode.InternalError;
+    }
 
     /// <summary>
     /// Takes the vault's claim, then opens the vault and runs <paramref name="body"/>, for a verb that edits
@@ -290,8 +314,9 @@ internal static class VaultSession
     /// <param name="context">Where prompts and errors go.</param>
     /// <param name="route">How the verb reads its values and says what was done, for the holder's path.</param>
     /// <param name="body">What to do with the open vault.</param>
-    internal static int OpenHeld(string path, ParseResult line, CliContext context, OwnerRoute route, Func<Vault, int> body) =>
-        Held(path, context, claim => OpenUnder(path, line, context, claim, body), (holder, refusal) => OwnerEdit.Ask(path, line, context, holder, route, refusal));
+    /// <param name="evenReadOnly">Whether it runs on a file keypaste leaves as it is too, for a verb whose saving is not what it is for.</param>
+    internal static int OpenHeld(string path, ParseResult line, CliContext context, OwnerRoute route, Func<Vault, int> body, bool evenReadOnly = false) =>
+        Held(path, context, claim => (evenReadOnly ? null : ReadOnly(path, context)) ?? OpenUnder(path, line, context, claim, body), (holder, refusal) => OwnerEdit.Ask(path, line, context, holder, route, refusal));
 
     /// <summary>Takes the vault's claim, then opens the vault and runs <paramref name="body"/>; while the app has the vault open, runs <paramref name="routed"/> instead.</summary>
     /// <param name="path">The vault, already resolved by <see cref="VaultLocator.TryResolve"/>.</param>
@@ -300,7 +325,7 @@ internal static class VaultSession
     /// <param name="body">What to do with the open vault.</param>
     /// <param name="routed">What to do with the app holding the vault, given the refusal to say when it does not answer.</param>
     internal static int OpenHeld(string path, ParseResult line, CliContext context, Func<Vault, int> body, Func<VaultOwner, string, int> routed) =>
-        Held(path, context, claim => OpenUnder(path, line, context, claim, body), routed);
+        ReadOnly(path, context) ?? Held(path, context, claim => OpenUnder(path, line, context, claim, body), routed);
 
     /// <summary>
     /// Takes the vault's claim, runs <paramref name="first"/> for what the verb needs before the vault's
@@ -318,7 +343,7 @@ internal static class VaultSession
     /// <param name="inApp">Where in the app the same change is made, said when the app has the vault open; null for the generic words.</param>
     internal static int OpenHeld<T>(
         string path, ParseResult line, CliContext context, Func<Func<T, int>, int> first, Func<T, Vault, int> body, string? inApp = null) =>
-        Held(path, context, claim => first(value => OpenUnder(path, line, context, claim, vault => body(value, vault))), inApp: inApp);
+        Held(path, context, claim => ReadOnly(path, context) ?? first(value => OpenUnder(path, line, context, claim, vault => body(value, vault))), inApp: inApp);
 
     /// <summary>
     /// Why a verb that saves is refused a vault something holds, naming the holder and what to do next.
@@ -578,12 +603,22 @@ internal static class VaultSession
     /// a fact about the prompt rather than about the vault.
     /// </para>
     /// </remarks>
-    internal static NewMasterPassword? ReadNewMasterPassword(CliContext context)
+    /// <param name="context">Where it is read from and prompts go.</param>
+    /// <param name="verb">The verb, as a person types it after <c>keypaste</c>.</param>
+    /// <param name="exit">The exit code when none was read.</param>
+    internal static NewMasterPassword? ReadNewMasterPassword(CliContext context, string verb, out int exit)
     {
-        var first = context.Prompt.ReadSecret("New master password: ");
+        exit = ExitCode.UsageError;
+
+        if (!WholeInput.TryRead(context, verb, "New master password: ", OneLineMasterPassword, out var first))
+        {
+            return null;
+        }
+
         if (first is null)
         {
             context.Stderr.WriteLine("keypaste: no master password given");
+            exit = ExitCode.AuthFailed;
             return null;
         }
 
@@ -601,9 +636,13 @@ internal static class VaultSession
 
         // A confirmation that never arrived is one that does not match, which is the conclusion
         // VaultCreation draws from an empty buffer.
-        var second = context.Prompt.ReadSecret("Confirm master password: ") ?? new SecretBuffer();
+        if (!WholeInput.TryRead(context, verb, "Confirm master password: ", OneLineMasterPassword, out var second))
+        {
+            first.Dispose();
+            return null;
+        }
 
-        return new NewMasterPassword(first, second);
+        return new NewMasterPassword(first, second ?? new SecretBuffer());
 #pragma warning restore CA2000
     }
 }

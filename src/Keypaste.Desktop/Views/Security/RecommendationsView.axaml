@@ -1,0 +1,374 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+  xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:security="using:Keypaste.Desktop.Views.Security"
+             xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Security.RecommendationsView"
+             x:DataType="securityvm:RecommendationsViewModel">
+
+  <Panel>
+  <!-- The finding open in Security's list (210): what it is about and what fixes it, each act on its own row; nothing names a value. -->
+  <ScrollViewer>
+    <StackPanel Classes="sections findings-page">
+      <ctl:EmptyState Name="RecommendationsEmpty" IsVisible="{Binding !HasChosen}" Text="{x:Static res:Strings.NoKeysFoundInNotesNoWeakX50d3ee}" />
+
+      <ContentControl Name="FindingPage" Content="{Binding ChosenPage}">
+        <ContentControl.DataTemplates>
+
+          <!-- One password several logins share: the logins, each with Generate, then how to fix it. -->
+          <DataTemplate DataType="securityvm:ReusedPassword">
+            <StackPanel Classes="finding-page">
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.LoginsThatShareIt}" />
+                <ctl:BoxedTable>
+                  <ItemsControl Name="ReusedLogins" ItemsSource="{Binding Logins}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="securityvm:PasswordRow">
+                      <ctl:FieldRow Classes="boxed wide">
+                                      <Grid Classes="opens-item login-row" ColumnDefinitions="Auto,*" Background="Transparent" AutomationProperties.Name="{Binding Description}">
+                                        <ctl:IconTile Classes="row-kind" Icon="{Binding Icon}" />
+                                        <StackPanel Grid.Column="1" Classes="finding-line" ToolTip.Tip="{Binding EntryPath}">
+                                          <TextBlock Name="FindingLogin" Classes="form-text" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                      </Grid>
+                                      <ctl:FieldRow.Actions>
+                                        <ctl:HoverActions>
+                                          <Button Classes="sm" Content="{x:Static res:Strings.Generate}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding OffersGenerate}" Command="{Binding ChangePasswordCommand}" />
+                                        </ctl:HoverActions>
+                                      </ctl:FieldRow.Actions>
+                                    </ctl:FieldRow>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ctl:BoxedTable>
+              </StackPanel>
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.HowToFixIt}" />
+                <StackPanel Classes="fix-steps">
+                  <Grid Classes="fix-step" ColumnDefinitions="Auto,*">
+                    <Border Classes="step-number"><TextBlock Text="1" /></Border>
+                    <TextBlock Grid.Column="1" Text="{x:Static res:Strings.OpenTheSiteSignInAndChangeThePasswordThere}" />
+                  </Grid>
+                  <Grid Classes="fix-step" ColumnDefinitions="Auto,*">
+                    <Border Classes="step-number"><TextBlock Text="2" /></Border>
+                    <TextBlock Grid.Column="1" Text="{x:Static res:Strings.GenerateANewOneHereAndSaveItToThatLoginRepeatForEach}" />
+                  </Grid>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </DataTemplate>
+
+          <!-- A weak or expired password, on the login that holds it, as the reused one is drawn. -->
+          <DataTemplate DataType="securityvm:PasswordRow">
+            <StackPanel Classes="finding-page">
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.TheLogin}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                      <ctl:FieldRow Classes="boxed wide">
+                                      <Grid Classes="opens-item login-row" ColumnDefinitions="Auto,*" Background="Transparent" AutomationProperties.Name="{Binding Description}">
+                                        <ctl:IconTile Classes="row-kind" Icon="{Binding Icon}" />
+                                        <StackPanel Grid.Column="1" Classes="finding-line" ToolTip.Tip="{Binding EntryPath}">
+                                          <TextBlock Name="FindingLogin" Classes="form-text" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
+                                          <TextBlock Classes="cell-small" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+                                        </StackPanel>
+                                      </Grid>
+                                      <ctl:FieldRow.Actions>
+                                        <ctl:HoverActions>
+                                          <Button Classes="sm" Content="{x:Static res:Strings.Generate}" AutomationProperties.Name="{Binding ChangePasswordName}" IsVisible="{Binding OffersGenerate}" Command="{Binding ChangePasswordCommand}" />
+                                        </ctl:HoverActions>
+                                      </ctl:FieldRow.Actions>
+                                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+              <StackPanel Classes="section" IsVisible="{Binding SaysHowToFix}">
+                <TextBlock Classes="section-heading" AutomationProperties.HeadingLevel="3" Text="{x:Static res:Strings.HowToFixIt}" />
+                <StackPanel Classes="fix-steps">
+                  <Grid Classes="fix-step" ColumnDefinitions="Auto,*">
+                    <Border Classes="step-number"><TextBlock Text="1" /></Border>
+                    <TextBlock Grid.Column="1" Text="{x:Static res:Strings.OpenTheSiteSignInAndChangeThePasswordThere}" />
+                  </Grid>
+                  <Grid Classes="fix-step" ColumnDefinitions="Auto,*">
+                    <Border Classes="step-number"><TextBlock Text="2" /></Border>
+                    <TextBlock Grid.Column="1" Text="{x:Static res:Strings.GenerateANewOneHereAndSaveItToThatLogin}" />
+                  </Grid>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </DataTemplate>
+
+          <DataTemplate DataType="securityvm:RecommendationRow">
+            <ctl:BoxedTable>
+              <ctl:FieldRow Classes="boxed wide tall" AutomationProperties.Name="{Binding Description}">
+                <StackPanel Classes="finding-stack">
+                  <Grid Classes="opens-item finding-row tight" ColumnDefinitions="*,Auto" Background="Transparent">
+                    <DockPanel>
+                      <ToggleButton DockPanel.Dock="Left" Classes="disclosure" IsVisible="{Binding HasSeveralKeys}" IsChecked="{Binding IsExpanded}" VerticalAlignment="Center"
+                                    ToolTip.Tip="{x:Static res:Strings.ShowEachKey}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ShowEachKeyInValue}}">
+                        <Panel>
+                          <ctl:KpIcon Classes="small" Icon="chevron-right" IsVisible="{Binding !IsExpanded}" />
+                          <ctl:KpIcon Classes="small" Icon="chevron-down" IsVisible="{Binding IsExpanded}" />
+                        </Panel>
+                      </ToggleButton>
+                      <StackPanel Classes="finding-lines" ToolTip.Tip="{Binding EntryPath}">
+                        <StackPanel Classes="finding-line">
+                          <TextBlock Name="RecommendationTokenKind" Classes="size-13" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center"
+                                     Text="{Binding TokenKind}" IsVisible="{Binding TokenKind, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <TextBlock Name="RecommendationKey" Classes.mono="{Binding HasOneKey}" Text="{Binding Heading}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <ctl:TagChip Classes="outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
+                            <TextBlock Text="{x:Static res:Strings.Dismissed}" />
+                          </ctl:TagChip>
+                        </StackPanel>
+                        <TextBlock Classes="caption" Classes.mono="{Binding HasSeveralKeys}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </DockPanel>
+                    <ctl:HoverActions Grid.Column="1">
+                      <StackPanel Classes="finding-line">
+                        <Button Classes="sm" Content="{x:Static res:Strings.MoveToFields}" AutomationProperties.AutomationId="{Binding Entry, StringFormat='MoveToFields:{0}'}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.MoveTheKeysOfValueToFields}}" IsVisible="{Binding NeedsReview}" Command="{Binding MoveCommand}" />
+                        <Button Classes="sm" Content="{x:Static res:Strings.MoveToStage}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.MoveTheKeysOfValueToAStage}}" IsVisible="{Binding NeedsReview}" Command="{Binding AskMoveToStageCommand}" />
+                        <Button Classes="sm ghost" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
+                        <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
+                      </StackPanel>
+                    </ctl:HoverActions>
+                  </Grid>
+                  <!-- Each key, ticked to move with the rest. -->
+                  <ItemsControl Name="RecommendationKeys" ItemsSource="{Binding Keys}" IsVisible="{Binding IsExpanded}" Classes="finding-keys">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="securityvm:NoteKeyRow">
+                        <CheckBox IsChecked="{Binding IsIncluded}" IsEnabled="{Binding $parent[ItemsControl].((securityvm:RecommendationRow)DataContext).NeedsReview}" AutomationProperties.Name="{Binding Key}">
+                          <StackPanel Classes="finding-line">
+                            <TextBlock Classes="mono" Text="{Binding Key}" VerticalAlignment="Center" />
+                            <TextBlock Classes="caption" Text="{Binding TokenKind}" IsVisible="{Binding IsToken}" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </CheckBox>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <!-- The stage a project tag puts the item in, and every variable it brings, shown before anything is written. -->
+                  <ctl:Card IsVisible="{Binding IsChoosingStage}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmMoveToStageCommand}" ctl:FormKeys.Cancel="{Binding CancelMoveToStageCommand}">
+                    <StackPanel Classes="finding-stack">
+                      <TextBlock Classes="label" Text="{x:Static res:Strings.StageLabel}" IsVisible="{Binding ChoosesStage}" />
+                      <ComboBox Name="RecommendationStage" Classes="field finding-stage" IsVisible="{Binding ChoosesStage}" ItemsSource="{Binding Stages}" SelectedItem="{Binding ChosenStage}" AutomationProperties.Name="{x:Static res:Strings.StageLabel}" />
+                      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding StagePreview}" />
+                      <StackPanel Classes="finding-line">
+                        <Button Classes="sm ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelMoveToStageCommand}" />
+                        <Button Classes="sm primary" Content="{x:Static res:Strings.Move}" Command="{Binding ConfirmMoveToStageCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </ctl:Card>
+                </StackPanel>
+              </ctl:FieldRow>
+            </ctl:BoxedTable>
+          </DataTemplate>
+          <DataTemplate DataType="securityvm:LostTagRow">
+            <ctl:BoxedTable>
+              <ctl:FieldRow Classes="boxed wide tall">
+                <StackPanel Classes="finding-stack">
+                  <Grid Classes="opens-item finding-row" ColumnDefinitions="*,Auto" Background="Transparent"
+                        AutomationProperties.Name="{Binding Description}">
+                    <StackPanel Grid.Column="0" Classes="finding-lines" ToolTip.Tip="{Binding EntryPath}">
+                      <StackPanel Classes="finding-line">
+                        <TextBlock Name="LostTag"
+                                   Classes="mono"
+                                   Text="{Binding Tag}"
+                                   Foreground="{DynamicResource KpInk}"
+                                   VerticalAlignment="Center" />
+                        <ctl:TagChip Classes="outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
+                          <TextBlock Text="{x:Static res:Strings.Dismissed}" />
+                        </ctl:TagChip>
+                      </StackPanel>
+                      <TextBlock Classes="caption" Text="{Binding Where}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ctl:HoverActions Grid.Column="1">
+                      <StackPanel Classes="finding-line">
+                        <Button Classes="sm" Content="{x:Static res:Strings.RestoreTag}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.RestoreValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding RestoreCommand}" />
+                        <Button Classes="sm ghost" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
+                        <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Tag, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
+                      </StackPanel>
+                    </ctl:HoverActions>
+                  </Grid>
+                  <ctl:Card IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRestoreCommand}" ctl:FormKeys.Cancel="{Binding CancelRestoreCommand}">
+                    <StackPanel Classes="finding-stack">
+                      <ItemsControl ItemsSource="{Binding Confirmation}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <StackPanel Classes="finding-line">
+                        <Button Classes="sm ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRestoreCommand}" />
+                        <Button Classes="sm primary" Content="{x:Static res:Strings.AddTag}" Command="{Binding ConfirmRestoreCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </ctl:Card>
+                </StackPanel>
+              </ctl:FieldRow>
+            </ctl:BoxedTable>
+          </DataTemplate>
+          <DataTemplate DataType="securityvm:ReminderRow">
+            <ctl:BoxedTable>
+              <ctl:FieldRow Classes="boxed wide tall">
+                <Grid Classes="opens-item finding-row" ColumnDefinitions="Auto,*,Auto,Auto" Background="Transparent"
+                      AutomationProperties.Name="{Binding Description}">
+                  <ctl:IconTile Classes="finding" Icon="{Binding Icon}" />
+                  <StackPanel Grid.Column="1" Classes="finding-lines" ToolTip.Tip="{Binding EntryPath}">
+                    <StackPanel Classes="finding-line">
+                      <TextBlock Name="ReminderItem" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
+                      <ctl:TagChip Classes="outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
+                        <TextBlock Text="{x:Static res:Strings.Dismissed}" />
+                      </ctl:TagChip>
+                    </StackPanel>
+                    <TextBlock Classes="caption" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+                  </StackPanel>
+                  <ctl:HoverActions Grid.Column="2">
+                    <StackPanel Classes="finding-line">
+                      <Button Name="OpenReminderPage" Classes="sm ghost" Content="{Binding PageLabel}" Command="{Binding OpenPageCommand}" IsVisible="{Binding HasPage}"
+                              ToolTip.Tip="{Binding PageAddress}" AutomationProperties.Name="{Binding PageDescription}" />
+                      <Button Classes="sm ghost" Content="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.DismissValue}}" IsVisible="{Binding NeedsReview}" Command="{Binding DismissCommand}" />
+                      <Button Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ReviewValueAgain}}" IsVisible="{Binding IsDismissed}" Command="{Binding ReviewAgainCommand}" />
+                    </StackPanel>
+                  </ctl:HoverActions>
+                  <ctl:KpIcon Classes="small muted" Grid.Column="3" Icon="chevron-right" />
+                </Grid>
+              </ctl:FieldRow>
+            </ctl:BoxedTable>
+          </DataTemplate>
+          <DataTemplate DataType="securityvm:GuessedFieldRow">
+            <StackPanel Classes="section">
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.GuessedTypesAgentsGetWithoutAskingHelp}" />
+            <ctl:BoxedTable>
+              <ctl:FieldRow Classes="boxed wide tall">
+                <Grid Classes="opens-item finding-row" ColumnDefinitions="Auto,*,Auto,Auto" Background="Transparent"
+                      AutomationProperties.Name="{Binding Description}">
+                  <ctl:IconTile Classes="finding" Icon="{Binding Icon}" />
+                  <StackPanel Grid.Column="1" Classes="finding-lines" ToolTip.Tip="{Binding EntryPath}">
+                    <StackPanel Classes="finding-line">
+                      <TextBlock Name="GuessedItem" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
+                      <TextBlock Name="GuessedField" Classes="mono" TextTrimming="CharacterEllipsis" Text="{Binding Field}" Foreground="{DynamicResource KpText2}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center">
+                    <Button Name="ConfirmGuessedType" Classes="sm ghost" Content="{Binding ConfirmLabel}"
+                            AutomationProperties.Name="{Binding Description, StringFormat='Confirm the type of {0}'}" Command="{Binding ConfirmTypeCommand}" />
+                  </ctl:HoverActions>
+                  <ctl:KpIcon Classes="small muted" Grid.Column="3" Icon="chevron-right" />
+                </Grid>
+              </ctl:FieldRow>
+            </ctl:BoxedTable>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.OpenAnItemToChangeAFieldsType}" />
+            </StackPanel>
+          </DataTemplate>
+          <DataTemplate DataType="securityvm:ConflictedCopyRow">
+            <ctl:BoxedTable>
+              <ctl:FieldRow Classes="boxed wide tall">
+                <StackPanel Classes="finding-stack">
+                  <TextBlock ctl:MachineRuns.InText="True" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpText2}" Text="{Binding Name}" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ASyncToolKeptThisCopyBecauseTwoDevicesSavedAtOnce}" />
+                  <TextBlock Name="ConflictedCopyReview" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}" Text="{Binding Review}" IsVisible="{Binding IsReviewed}" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource KpDanger}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+                  <StackPanel Classes="finding-line">
+                    <Button Name="ReviewConflictedCopy" Classes="sm" Content="{x:Static res:Strings.ReviewAndMerge}" IsVisible="{Binding OffersReview}" Command="{Binding ReviewChangesCommand}" />
+                    <Button Name="CancelConflictedCopy" Classes="sm ghost" Content="{x:Static res:Strings.Cancel}" IsVisible="{Binding IsReviewed}" IsEnabled="{Binding IsIdle}" Command="{Binding CancelReviewCommand}" />
+                    <Button Name="MergeConflictedCopy" Classes="sm" Content="{x:Static res:Strings.Merge}" IsVisible="{Binding IsReviewed}" IsEnabled="{Binding IsIdle}" Command="{Binding MergeCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </ctl:FieldRow>
+            </ctl:BoxedTable>
+          </DataTemplate>
+          <!-- The items left out of the checks by their mark in the vault, each with Put back. -->
+          <DataTemplate DataType="securityvm:LeftOutFinding">
+            <StackPanel Classes="section">
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.LeftOutOfChecksReason}" />
+            <ctl:BoxedTable>
+              <ItemsControl Name="LeftOutRows" ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="securityvm:LeftOutRow">
+                    <ctl:FieldRow Classes="boxed wide">
+                      <Grid Classes="finding-row" ColumnDefinitions="Auto,*,Auto">
+                        <ctl:IconTile Classes="finding" Icon="{Binding Icon}" />
+                        <TextBlock Grid.Column="1" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" ToolTip.Tip="{Binding EntryPath}" VerticalAlignment="Center" />
+                        <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center">
+                          <Button Classes="sm ghost" Content="{x:Static res:Strings.PutBack}" AutomationProperties.Name="{Binding PutBackName}" Command="{Binding PutBackCommand}"  />
+                        </ctl:HoverActions>
+                      </Grid>
+                    </ctl:FieldRow>
+                  </DataTemplate>
+
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ctl:BoxedTable>
+            </StackPanel>
+          </DataTemplate>
+
+          <!-- The vault's own: a key file keyed by its exact bytes, or a password protected with older settings, with Strengthen. -->
+          <DataTemplate DataType="securityvm:VaultFinding">
+            <Panel DataContext="{Binding Owner}" x:DataType="securityvm:RecommendationsViewModel">
+              <Panel Name="FragileKeyFileCard" IsVisible="{Binding $parent[ContentControl].((securityvm:VaultFinding)DataContext).IsKeyFile}">
+                <ctl:BoxedTable>
+                  <ctl:FieldRow Classes="boxed wide tall">
+                    <Grid Classes="finding-row" ColumnDefinitions="*,Auto">
+                      <TextBlock ctl:MachineRuns.InText="True" Classes="size-13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource KpText2}" Text="{Binding FragileKeyFileWarning}" />
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <ctl:HoverActions>
+                          <Button Name="DismissFragileKeyFile" Classes="sm ghost" Content="{x:Static res:Strings.Dismiss}" IsVisible="{Binding FragileKeyFileNeedsReview}" Command="{Binding DismissFragileKeyFileCommand}" />
+                        </ctl:HoverActions>
+                        <Button Name="ReviewFragileKeyFileAgain" Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" IsVisible="{Binding FragileKeyFileDismissed}" Command="{Binding ReviewFragileKeyFileAgainCommand}" />
+                      </StackPanel>
+                    </Grid>
+                  </ctl:FieldRow>
+                </ctl:BoxedTable>
+
+              </Panel>
+              <Panel Name="KeyDerivationCard" IsVisible="{Binding !$parent[ContentControl].((securityvm:VaultFinding)DataContext).IsKeyFile}">
+                <ctl:BoxedTable>
+                  <ctl:FieldRow Classes="boxed wide tall">
+                    <Grid Classes="finding-row" ColumnDefinitions="*,Auto">
+                      <StackPanel Classes="finding-stack">
+                        <TextBlock Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpText2}" Text="{x:Static res:Strings.ThisVaultProtectsItsPasswordWithOlderSettings}" />
+                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding KeyDerivationDetails}" />
+                        <TextBlock Name="StrengthenConfirmation" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}" Text="{Binding StrengthenConfirmation}" IsVisible="{Binding ConfirmsStrengthen}" />
+                        <StackPanel Classes="finding-line">
+                          <Button Name="AskStrengthen" Classes="sm" Content="{x:Static res:Strings.Strengthen}" IsVisible="{Binding OffersStrengthen}" Command="{Binding AskStrengthenCommand}" />
+                          <Button Name="CancelStrengthen" Classes="sm ghost" Content="{x:Static res:Strings.Cancel}" IsVisible="{Binding ConfirmsStrengthen}" Command="{Binding CancelStrengthenCommand}" />
+                          <Button Name="Strengthen" Classes="sm" Content="{x:Static res:Strings.Strengthen}" IsVisible="{Binding ConfirmsStrengthen}" Command="{Binding StrengthenCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <ctl:HoverActions>
+                          <Button Name="DismissKeyDerivation" Classes="sm ghost" Content="{x:Static res:Strings.Dismiss}" IsVisible="{Binding KeyDerivationNeedsReview}" Command="{Binding DismissKeyDerivationCommand}" />
+                        </ctl:HoverActions>
+                        <Button Name="ReviewKeyDerivationAgain" Classes="sm ghost" Content="{x:Static res:Strings.ReviewAgain}" IsVisible="{Binding KeyDerivationDismissed}" Command="{Binding ReviewKeyDerivationAgainCommand}" />
+                      </StackPanel>
+                    </Grid>
+                  </ctl:FieldRow>
+                </ctl:BoxedTable>
+
+              </Panel>
+            </Panel>
+          </DataTemplate>
+
+        </ContentControl.DataTemplates>
+      </ContentControl>
+    </StackPanel>
+  </ScrollViewer>
+
+  <!-- A guessed type that gives agents more is confirmed in the rules' sheet, for the vault whose finding is open. -->
+  <ctl:WindowSheet Name="GuessedTypeLoosening" TakesKeyboard="True" IsOpen="{Binding Chosen.Owner.ShowsLoosening, FallbackValue=False}">
+    <ctl:SheetBox Classes="sheet">
+      <agents:LooseningFormView DataContext="{Binding Chosen.Owner.Loosening}" />
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+  </Panel>
+
+</UserControl>

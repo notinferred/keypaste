@@ -21,7 +21,7 @@ public static class WebAddress
         address = null;
         var text = url?.Trim() ?? string.Empty;
 
-        if (text.Length == 0 || DisplayTextSanitizer.Sanitize(text).WasAltered || text.Any(char.IsWhiteSpace))
+        if (text.Length == 0 || DisplayTextSanitizer.SanitizeWhole(text) != text || text.Any(char.IsWhiteSpace))
         {
             return false;
         }

@@ -2,19 +2,17 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Keypaste.Core.CrashReports;
 using Keypaste.Core.Home;
-using Keypaste.Core.Settings;
-using Keypaste.Core.Terms;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
 
 namespace Keypaste.Desktop;
 
 /// <summary>
-/// The desktop app's crash reports for one run: the hooks that catch what nothing else did, the reports kept once the
-/// person has turned Settings' switch on and agreed to the terms of use, until the switch is off, the run marker and the sender.
+/// The desktop app's crash reports for one run: the hooks that catch what nothing else did, the reports kept until the person
+/// turns Settings' switch off, the run marker and the sender.
 /// </summary>
 /// <remarks>
-/// Nothing is kept or sent unless <c>app.toml</c>, read whole, says 1 under the terms this build carries. Every report is
+/// Nothing is kept or sent once <c>app.toml</c> says so, or while it can't be read. Every report is
 /// <see cref="CrashScrubber"/>'s; this adds only when it failed, how long the app had run and the screen's name. Nothing
 /// here throws: a report that cannot be made or kept is lost, and the app carries on or ends as it would have.
 /// </remarks>
@@ -27,8 +25,8 @@ internal sealed class CrashReporting : IDisposable
     private readonly CrashOutbox _outbox;
     private readonly TimeProvider _clock;
     private readonly long _started;
-    private readonly Func<HttpMessageHandler> _transport;
-    private readonly string _terms;
+    private readonly Func<HttpMessageHandler>? _transport;
+    private bool _running;
     private readonly Lock _gate = new();
     private readonly ConditionalWeakTable<Exception, object> _reported = new();
     private HttpMessageHandler? _handler;
@@ -39,18 +37,16 @@ internal sealed class CrashReporting : IDisposable
 
     /// <summary>Reports for one home.</summary>
     /// <param name="home">The value of <c>KEYPASTE_HOME</c>, or null for the default home.</param>
-    /// <param name="preferences">The <c>app.toml</c> the app runs from, which holds the agreement and the switch.</param>
+    /// <param name="preferences">The <c>app.toml</c> the app runs from, which holds the switch.</param>
     /// <param name="endpoint">Where reports go, from <see cref="EndpointFor"/>; null sends none.</param>
     /// <param name="clock">The clock reports are dated and the sender's passes timed on.</param>
-    /// <param name="transport">Makes the sender's transport; <see cref="CrashSender.CreateTransport"/> unless a test gives another.</param>
-    /// <param name="terms">The terms' version agreed to; the carried terms' unless a test gives another.</param>
+    /// <param name="transport">Makes what the sender's transport sends over in place of the internet; none outside a test.</param>
     internal CrashReporting(
         string? home,
         DesktopPreferences preferences,
         Uri? endpoint,
         TimeProvider? clock = null,
-        Func<HttpMessageHandler>? transport = null,
-        string? terms = null)
+        Func<HttpMessageHandler>? transport = null)
     {
         ArgumentNullException.ThrowIfNull(preferences);
 
@@ -58,9 +54,9 @@ internal sealed class CrashReporting : IDisposable
         _clock = clock ?? TimeProvider.System;
         _outbox = new CrashOutbox(KeypasteHome.CrashReportsPath(home), _clock);
         _started = _clock.GetTimestamp();
-        _transport = transport ?? CrashSender.CreateTransport;
-        _terms = terms ?? TermsOfUse.Carried.Version;
+        _transport = transport;
         Endpoint = endpoint;
+        _preferences.Changed += OnPreferencesChanged;
     }
 
     /// <summary>The reports of the process the app's start runs, sent where this build and <c>KEYPASTE_CRASH_URL</c> say.</summary>
@@ -75,14 +71,11 @@ internal sealed class CrashReporting : IDisposable
 
     internal string Folder => _outbox.Folder;
 
-    /// <summary>Whether reports are kept and sent: the person agreed to the terms this build carries and said yes to reports.</summary>
-    internal bool IsOn => IsSending(_preferences.Current, _terms);
+    /// <summary>Whether reports are kept and sent, which they are until the person turns them off.</summary>
+    internal bool IsOn => _preferences.Current.SendCrashReports != false;
 
     /// <summary>Whether the sender that posts waiting reports to <see cref="Endpoint"/> is running.</summary>
     internal bool HasSender => _sending is not null;
-
-    /// <summary>Whether the person agreed to the terms this build carries, without which no switch starts reports.</summary>
-    internal bool HasAgreed => _preferences.Current.TermsAgreed == _terms;
 
     /// <summary>The app's name for the screen open, which a report carries.</summary>
     internal string? Screen
@@ -111,14 +104,6 @@ internal sealed class CrashReporting : IDisposable
             : null;
     }
 
-    /// <summary>Whether <paramref name="settings"/> sends reports under the terms whose version is <paramref name="terms"/>.</summary>
-    internal static bool IsSending(AppSettings settings, string terms)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
-
-        return settings.SendCrashReports == true && settings.TermsAgreed == terms;
-    }
-
     /// <summary>A screen's name as a report carries it, the place the person sees.</summary>
     internal static string ScreenOf(DestinationKind kind) => kind switch
     {
@@ -131,34 +116,29 @@ internal sealed class CrashReporting : IDisposable
         DestinationKind.Trash => "trash",
         DestinationKind.Sharing => "share-links",
         DestinationKind.Diagnostics => "diagnostics",
+        DestinationKind.Suggestions => "suggestions",
         _ => "other",
     };
 
-    /// <summary>Takes Agree on the terms Settings' switch asked for: the person agreed to the terms this build carries and gave their own answer on reports.</summary>
-    /// <param name="send">Whether the person said yes to sending reports.</param>
-    /// <returns>Whether <c>app.toml</c> took it; the agreement holds for this run either way.</returns>
-    internal bool Agree(bool send)
-    {
-        var saved = _preferences.Record(settings => settings with { SendCrashReports = send, TermsAgreed = _terms });
-        Apply(takeEnded: true);
-        return saved;
-    }
-
-    /// <summary>Takes Settings' switch, which never agrees to the terms: reports start only under terms <see cref="Agree"/> took.</summary>
+    /// <summary>Takes Settings' switch.</summary>
     /// <param name="send">Whether to send reports.</param>
-    /// <returns>Whether <c>app.toml</c> took it; the switch holds for this run either way.</returns>
-    internal bool SetSending(bool send)
+    /// <returns>Why it was not saved, or null once it is (<see cref="DesktopPreferences.Update"/>).</returns>
+    internal string? SetSending(bool send)
     {
-        var saved = _preferences.Update(_preferences.Current with { SendCrashReports = send });
+        var why = _preferences.Update(settings => settings with { SendCrashReports = send });
         Apply(takeEnded: false);
-        return saved;
+        return why;
     }
 
     /// <summary>
     /// Starts the run: while on, an earlier run that ended with nothing able to report it is reported, the marker is set and
     /// the sender started; once they are switched off, whatever waits is deleted.
     /// </summary>
-    internal void Start() => Apply(takeEnded: true);
+    internal void Start()
+    {
+        _running = true;
+        Apply(takeEnded: true);
+    }
 
     /// <summary>Catches what nothing else does in this process: an exception on a thread but the UI's, whose own handler the app sets, and a failed task nobody awaited.</summary>
     /// <remarks>Only the app's start calls this, since the hooks are the process's and a test's process is shared.</remarks>
@@ -210,6 +190,7 @@ internal sealed class CrashReporting : IDisposable
             }
 
             _disposed = true;
+            _preferences.Changed -= OnPreferencesChanged;
 
             if (_hooked)
             {
@@ -219,11 +200,16 @@ internal sealed class CrashReporting : IDisposable
 
             StopSending();
 
-            // Off under terms still to be agreed to, the marker is an earlier run's, which agreeing to them reports.
-            if (IsOn)
-            {
-                _outbox.ClearRunning();
-            }
+            _outbox.ClearRunning();
+        }
+    }
+
+    private void OnPreferencesChanged(object? sender, EventArgs e)
+    {
+        // Only a run already started has a sender to stop or start again.
+        if (_running)
+        {
+            Apply(takeEnded: false);
         }
     }
 
@@ -244,17 +230,22 @@ internal sealed class CrashReporting : IDisposable
                 }
 
                 _outbox.MarkRunning();
-                StartSending();
+
+                // Offline mode keeps what waits, for when it is off.
+                if (_preferences.Internet.IsOffline)
+                {
+                    StopSending();
+                }
+                else
+                {
+                    StartSending();
+                }
+
                 return;
             }
 
             StopSending();
-
-            // Terms still to be agreed to leave what waits for them.
-            if (_preferences.Current.SendCrashReports == false)
-            {
-                _outbox.Clear();
-            }
+            _outbox.Clear();
         }
     }
 
@@ -266,7 +257,7 @@ internal sealed class CrashReporting : IDisposable
         }
 
 #pragma warning disable RS0030 // The crash client's transport.
-        _handler = _transport();
+        _handler = _transport is null ? CrashSender.CreateTransport(_preferences.Internet) : _preferences.Internet.Over(_transport());
 #pragma warning restore RS0030
         _sending = new CancellationTokenSource();
 

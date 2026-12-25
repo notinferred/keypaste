@@ -17,9 +17,9 @@ namespace Keypaste.Desktop.Tests.Clipboard;
 /// <para>
 /// The pair that matters most is
 /// <see cref="A_clipboard_the_user_changed_is_left_alone"/> against
-/// <see cref="A_read_back_that_fails_clears_anyway"/>. One says do not touch what is not ours, the
-/// other says clear when we cannot tell — and an implementation that got either backwards would
-/// still pass a suite containing only the happy path.
+/// <see cref="A_system_that_cannot_tell_whose_copy_it_holds_gets_the_clear"/>. One says do not
+/// touch what is not ours, the other says clear when we cannot tell — and an implementation that
+/// got either backwards would still pass a suite containing only the happy path.
 /// </para>
 /// </remarks>
 [Trait("Level", "Unit")]
@@ -40,8 +40,64 @@ public sealed class ClipboardCountdownTests
         Assert.True(countdown.IsCounting);
         Assert.True(countdown.IsVisible);
         Assert.Equal("Password", countdown.Label);
+        Assert.Equal("Password copied", countdown.Message);
         Assert.Equal(15, countdown.SecondsLeft);
+        Assert.Equal("Clears in 15 s", countdown.Countdown);
         Assert.Equal(1d, countdown.Fraction);
+    }
+
+    /// <summary>Clear copied values after: each copy keeps the time it landed with, and the next takes the one in force.</summary>
+    [Fact]
+    public async Task A_copy_clears_after_the_time_in_force_when_it_landed()
+    {
+        var clipboard = new FakeClipboard();
+        var clock = new ManualClock(AppClock.Start);
+        var after = TimeSpan.FromSeconds(30);
+        using var countdown = new ClipboardCountdown(clipboard, clock, clearsAfter: () => after);
+
+        await countdown.CopyAsync(Secret, "Password");
+        Assert.Equal(30, countdown.SecondsLeft);
+
+        after = TimeSpan.FromSeconds(10);
+        clock.Advance(TimeSpan.FromSeconds(29));
+        Assert.Equal(Secret, clipboard.Content);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Null(clipboard.Content);
+
+        await countdown.CopyAsync(Secret, "Password");
+        Assert.Equal(10, countdown.SecondsLeft);
+        Assert.Equal(1d, countdown.Fraction);
+        clock.Advance(TimeSpan.FromSeconds(10));
+        Assert.Null(clipboard.Content);
+    }
+
+    [Fact]
+    public async Task Dismiss_hides_only_this_report_and_auto_clear_still_runs()
+    {
+        var (countdown, clipboard, clock) = New();
+        using var _disposable = countdown;
+        await countdown.CopyAsync(Secret, "Password");
+        countdown.DismissCommand.Execute(null);
+        clock.Advance(TimeSpan.FromSeconds(14));
+
+        Assert.False(countdown.IsVisible);
+        Assert.True(countdown.IsCounting);
+        Assert.Equal(1, countdown.SecondsLeft);
+        Assert.Equal(Secret, clipboard.Content);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Null(clipboard.Content);
+        Assert.Equal(1, clipboard.ClearCount);
+
+        await countdown.CopyAsync(Secret, "Password");
+        Assert.True(countdown.IsVisible);
+        Assert.Null(countdown.Failure);
+        countdown.DismissCommand.Execute(null);
+        clipboard.SetFails = true;
+        await countdown.CopyAsync(Secret, "Password");
+        Assert.True(countdown.IsVisible);
+        Assert.NotNull(countdown.Failure);
+        Assert.Equal(countdown.Failure, countdown.Message);
+        Assert.Null(countdown.Countdown);
     }
 
     [Fact]
@@ -81,13 +137,13 @@ public sealed class ClipboardCountdownTests
     }
 
     [Fact]
-    public async Task A_read_back_that_fails_clears_anyway()
+    public async Task A_system_that_cannot_tell_whose_copy_it_holds_gets_the_clear()
     {
         var (countdown, clipboard, clock) = New();
         using var _disposable = countdown;
 
         await countdown.CopyAsync(Secret, "Password");
-        clipboard.ReadFails = true;
+        clipboard.CannotTell = true;
 
         clock.Advance(TimeSpan.FromSeconds(20));
 
@@ -181,8 +237,8 @@ public sealed class ClipboardCountdownTests
     /// </summary>
     /// <remarks>
     /// The failure this rules out is two timers running: the first one's deadline would arrive
-    /// while the second secret is on the clipboard, find a hash it does not recognise, and — if the
-    /// rule were "clear anyway" rather than "leave alone" — wipe a secret the user just asked for.
+    /// while the second secret is on the clipboard, find it is keypaste's, and wipe a secret the user
+    /// just asked for.
     /// </remarks>
     [Fact]
     public async Task A_second_copy_supersedes_the_first()
@@ -283,15 +339,14 @@ public sealed class ClipboardCountdownTests
     }
 
     /// <summary>
-    /// The countdown holds a hash and never the value.
+    /// The countdown never holds the value.
     /// </summary>
     /// <remarks>
-    /// KeePassXC keeps the copied secret in a plain string for the whole timeout window purely to
-    /// power the same equality guard. A hash answers the only question being asked, and
-    /// this reflects over every field to prove the obvious implementation was not the one taken.
+    /// KeePassXC keeps the copied secret in a plain string for the whole timeout window, to tell
+    /// whether the clipboard changed. The system answers that, and this reflects over every field to prove the obvious implementation was not the one taken.
     /// </remarks>
     [Fact]
-    public async Task The_countdown_holds_a_hash_and_never_the_value()
+    public async Task The_countdown_never_holds_the_value()
     {
         var (countdown, _, clock) = New();
         using var _disposable = countdown;

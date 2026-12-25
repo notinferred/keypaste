@@ -19,7 +19,7 @@ namespace Keypaste.Desktop.Controls;
 /// from <see cref="Subject"/>. It asks the cell to reveal and never sees the value, so nothing it says can
 /// hold one (T-22).
 /// </remarks>
-internal sealed class RevealButton : Button
+internal sealed class RevealButton : FieldActionButton
 {
     /// <summary>The cell it shows.</summary>
     internal static readonly StyledProperty<RevealedValue?> TargetProperty =
@@ -41,11 +41,11 @@ internal sealed class RevealButton : Button
     internal static readonly StyledProperty<string?> KeyHintProperty =
         AvaloniaProperty.Register<RevealButton, string?>(nameof(KeyHint));
 
-    private readonly KpIcon _icon = new() { Size = 14 };
+    private readonly KpIcon _icon = new() { Classes = { "small" } };
 
     private readonly TextBlock _hint = new() { VerticalAlignment = VerticalAlignment.Center, Classes = { "key-hint" } };
 
-    private readonly ToggleWord _word = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _word = new() { Classes = { "gives-way" } };
 
     public RevealButton()
     {
@@ -83,20 +83,15 @@ internal sealed class RevealButton : Button
         set => SetValue(ShowsWordProperty, value);
     }
 
-    protected override Type StyleKeyOverride => typeof(Button);
-
     private bool IsShowing =>
         RevealedValue.Shown is { } shown && (Target is { } target ? ReferenceEquals(shown, target) : ReferenceEquals(shown.Source, TargetSource));
-
-    /// <summary>How much room its key hint takes after its word, with the gap before it; 0 while it shows none.</summary>
-    internal double HintWidth => _hint.Parent is null ? 0 : _hint.DesiredSize.Width + 6;
 
     /// <summary>Shows or hides its value as a click does, for its row's ⌘R.</summary>
     internal void Toggle() => OnClick();
 
-    protected override void OnClick()
+    protected override void Activate()
     {
-        base.OnClick();
+        base.Activate();
         (Target ?? CellAsking(TargetSource))?.ToggleReveal();
     }
 
@@ -121,15 +116,13 @@ internal sealed class RevealButton : Button
 
         if (change.Property == ShowsWordProperty || change.Property == KeyHintProperty)
         {
-            _icon.Size = ShowsWord ? 14 : 13;
             _hint.Text = KeyHint;
             Content = null;
-            // The icon and word leave their old stack at once, since the button can take its word back within one layout pass.
-            (_icon.Parent as StackPanel)?.Children.Clear();
+            (_icon.Parent as Panel)?.Children.Clear();
             Content = ShowsWord
-                ? KeyHint is { Length: > 0 }
-                    ? new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _icon, _word, _hint } }
-                    : new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _icon, _word } }
+                ? new OneWidth(_word, KeyHint is { Length: > 0 }
+                    ? new StackPanel { Classes = { "action-words" }, Children = { _icon, _word, _hint } }
+                    : new StackPanel { Classes = { "action-words" }, Children = { _icon, _word } })
                 : _icon;
         }
         else if (change.Property == TargetProperty || change.Property == TargetSourceProperty || change.Property == SubjectProperty)
@@ -169,22 +162,38 @@ internal sealed class RevealButton : Button
         return null;
     }
 
-    /// <summary>The toggle's word, as wide as the wider of Reveal and Hide in the face it is drawn in, so its neighbours stay where they are when it changes.</summary>
-    private sealed class ToggleWord : TextBlock
+    /// <summary>
+    /// Room for the wider of Reveal and Hide in the face the word is drawn in, with the icon and the word centred together in it, so
+    /// its neighbours stay where they are when the word changes. An icon whose word gives way takes only its own.
+    /// </summary>
+    private sealed class OneWidth : Decorator
     {
-        protected override Type StyleKeyOverride => typeof(TextBlock);
+        private readonly TextBlock _word;
+
+        internal OneWidth(TextBlock word, Control content)
+        {
+            _word = word;
+            content.HorizontalAlignment = HorizontalAlignment.Center;
+            Child = content;
+        }
 
         protected override Size MeasureOverride(Size availableSize)
         {
-            var said = base.MeasureOverride(availableSize);
-            var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
+            var size = base.MeasureOverride(availableSize);
+
+            if (!_word.IsVisible)
+            {
+                return size;
+            }
+
+            var typeface = new Typeface(_word.FontFamily, _word.FontStyle, _word.FontWeight, _word.FontStretch);
             var widest = new[] { Strings.Reveal, Strings.Hide }.Max(word =>
             {
-                using var layout = new TextLayout(word, typeface, FontSize, Foreground);
-                return layout.WidthIncludingTrailingWhitespace + Padding.Left + Padding.Right;
+                using var layout = new TextLayout(word, typeface, _word.FontSize, _word.Foreground);
+                return layout.WidthIncludingTrailingWhitespace;
             });
 
-            return said.WithWidth(Math.Max(said.Width, widest));
+            return size.WithWidth(size.Width + Math.Max(0, widest - _word.DesiredSize.Width));
         }
     }
 }

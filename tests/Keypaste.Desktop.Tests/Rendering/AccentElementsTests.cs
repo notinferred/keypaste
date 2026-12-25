@@ -24,21 +24,20 @@ public sealed class AccentElementsTests
     [Fact]
     public Task Accent_text_a_switch_a_checkbox_and_a_badge_are_none() => HeadlessSession.On(() =>
     {
-        var text = new TextBlock { Text = "42m left", FontSize = 11 };
-        text.Classes.Add("mono");
-        text.Classes.Add("accent");
+        var link = new Button { Content = "42m left" };
+        link.Classes.Add("link");
         var badge = new Border { Child = new TextBlock { Text = "3" } };
         badge.Classes.Add("badge");
 
-        Assert.Empty(Count(Row(text, new ToggleSwitch { IsChecked = true }, new CheckBox { IsChecked = true }, badge)));
+        Assert.Empty(Count(Row(link, new ToggleSwitch { IsChecked = true }, new CheckBox { IsChecked = true }, badge)));
     });
 
     [Fact]
     public Task A_primary_button_stays_one_element_when_it_is_drawn_at_200_percent() => HeadlessSession.On(() =>
     {
-        Keypaste.Desktop.Views.InterfaceZoom.Set(200);
+        Keypaste.Desktop.Platform.InterfaceZoom.Set(200);
 
-        Assert.Single(Count(new Keypaste.Desktop.Views.ZoomFrame(Row(Primary("Copy password")))));
+        Assert.Single(Count(new Keypaste.Desktop.Views.Shell.ZoomFrame(Row(Primary("Copy password")))));
     });
 
     [Fact]
@@ -68,11 +67,11 @@ public sealed class AccentElementsTests
     });
 
     [Fact]
-    public Task A_waiting_dot_is_none() => HeadlessSession.On(() =>
+    public Task An_attention_dot_is_none() => HeadlessSession.On(() =>
     {
         var dot = new Border();
         dot.Classes.Add("dot");
-        dot.Classes.Add("waiting");
+        dot.Classes.Add("attention");
 
         Assert.Empty(Count(Row(dot)));
     });
@@ -80,7 +79,7 @@ public sealed class AccentElementsTests
     [Fact]
     public Task The_mark_is_not_counted_beside_a_primary() => HeadlessSession.On(() =>
     {
-        Assert.Single(Count(Row(new BrandMark { Width = 32, Height = 32 }, Primary("Unlock"))));
+        Assert.Single(Count(Row(new BrandLockup(), Primary("Unlock"))));
     });
 
     [Fact]
@@ -103,12 +102,7 @@ public sealed class AccentElementsTests
         Assert.Single(Crowded(Row(Primary("Save"), Primary("Send"))));
     });
 
-    private static Border Form(params Control[] controls)
-    {
-        var form = new Border { Child = Row(controls) };
-        form.Classes.Add("form");
-        return form;
-    }
+    private static Card Form(params Control[] controls) => new() { Content = Row(controls) };
 
     private static IReadOnlyList<string> Crowded(Control content)
     {

@@ -5,8 +5,8 @@ namespace Keypaste.Core.Ownership;
 
 /// <summary>
 /// Makes an agent's or a terminal's change in the open vault with its line written before the vault is saved, so a change never
-/// exists without its record (THREATS.md T-6): the change is taken back out of the open vault when it no longer applies, when its
-/// line cannot be written, and when the save fails after the line.
+/// exists without its record (THREATS.md T-6): the write is not saved, so the owner takes it back out of the open vault, when the
+/// change no longer applies, when its line cannot be written, and when the save fails after the line.
 /// </summary>
 internal static class LoggedWrite
 {
@@ -14,7 +14,7 @@ internal static class LoggedWrite
     internal const string Unrecorded = "the audit log could not be written, so nothing was changed";
 
     /// <summary>Makes the change, writes its line, then saves, in that order.</summary>
-    /// <param name="write">Runs the change on the lifetime's vault, and saves it when the change answers true.</param>
+    /// <param name="write">Runs the change on the lifetime's vault, saves it when the change answers true, and takes back whatever it did not save, as <see cref="SessionServerOptions.WriteEdit"/> does.</param>
     /// <param name="lifetime">The unlock the change was asked under.</param>
     /// <param name="apply">Makes the change in the open vault, answering whether it still applied.</param>
     /// <param name="record">Writes the change's line, answering whether it was written.</param>
@@ -25,37 +25,27 @@ internal static class LoggedWrite
         Func<Vault, bool> apply,
         Func<bool> record)
     {
-        Vault? written = null;
-        VaultCheckpoint? checkpoint = null;
+        var reached = false;
         var applied = false;
         var recorded = false;
-        AgentSave saved;
 
-        try
+        VaultWriteBlock? block = null;
+
+        var saved = write(lifetime, open =>
         {
-            saved = write(lifetime, open =>
+            // Before the line, so none is written for a change a read-only file never takes.
+            if ((block = open.WriteBlock) is not null)
             {
-                written = open;
-                checkpoint = open.Checkpoint();
-                applied = apply(open);
-                recorded = applied && record();
-                return recorded;
-            });
-        }
-        catch
-        {
-            SessionEditor.TakeBack(written, checkpoint);
-            throw;
-        }
+                return false;
+            }
 
-        var outcome = new Outcome(written is not null, applied, recorded, saved);
+            reached = true;
+            applied = apply(open);
+            recorded = applied && record();
+            return recorded;
+        });
 
-        if (!outcome.Made)
-        {
-            SessionEditor.TakeBack(written, checkpoint);
-        }
-
-        return outcome;
+        return new Outcome(reached, applied, recorded, block is { } readOnly ? new AgentSave(AgentSaveOutcome.Failed, VaultWriteBlocks.Why(readOnly)) : saved);
     }
 
     /// <summary>How far a change got.</summary>

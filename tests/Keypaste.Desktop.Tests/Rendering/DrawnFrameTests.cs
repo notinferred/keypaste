@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Presentation;
@@ -21,6 +22,22 @@ public sealed class DrawnFrameTests
 {
     private const string _first = "SENTINEL-4d1e";
     private const string _second = "PQWXYZ_gkmr07";
+
+    [Theory]
+    [InlineData(255, false)]
+    [InlineData(243, false)]
+    [InlineData(242, true)]
+    [InlineData(0, true)]
+    public Task The_last_pixel_is_compared_with_transparent_white_at_the_same_threshold(byte grey, bool drawn) => HeadlessSession.On(() =>
+    {
+        using var frame = new RenderTargetBitmap(new PixelSize(17, 5), new Vector(96, 96));
+        using (var context = frame.CreateDrawingContext())
+        {
+            context.FillRectangle(new SolidColorBrush(Color.FromRgb(grey, grey, grey)), new Rect(16, 4, 1, 1));
+        }
+
+        Assert.Equal(drawn, DrawnFrame.HasContrast(frame));
+    });
 
     [Fact]
     public Task A_shown_value_is_in_the_frame_and_absent_before_and_after() => HeadlessSession.On(() =>

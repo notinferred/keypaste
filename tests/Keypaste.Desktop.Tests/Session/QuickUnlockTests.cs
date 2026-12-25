@@ -58,8 +58,9 @@ public sealed class QuickUnlockTests : IDisposable
     [Theory]
     [InlineData(nameof(VaultLockReason.Idle))]
     [InlineData(nameof(VaultLockReason.Manual))]
-    [InlineData(nameof(VaultLockReason.Minimized))]
     [InlineData(nameof(VaultLockReason.Closed))]
+    [InlineData(nameof(VaultLockReason.Slept))]
+    [InlineData(nameof(VaultLockReason.ScreenLocked))]
     public void A_lock_the_person_made_or_idleness_keeps_the_copy(string locked)
     {
         var reason = Enum.Parse<VaultLockReason>(locked);
@@ -115,7 +116,7 @@ public sealed class QuickUnlockTests : IDisposable
         _hello.Available = false;
         Unlock();
 
-        Assert.Equal(QuickUnlockOutcome.Unavailable, _session.KeepForQuickUnlock());
+        Assert.Equal(QuickUnlockOutcome.Unavailable, _session.TurnOnQuickUnlock());
         _session.Lock(VaultLockReason.Manual);
 
         Assert.Equal(0, _hello.Asked);
@@ -132,20 +133,19 @@ public sealed class QuickUnlockTests : IDisposable
         }
 
         Assert.Null(plain.QuickUnlock);
-        Assert.Equal(QuickUnlockOutcome.Unavailable, plain.KeepForQuickUnlock());
+        Assert.Equal(QuickUnlockOutcome.Unavailable, plain.TurnOnQuickUnlock());
         plain.Lock(VaultLockReason.Manual);
         Assert.False(plain.CanResume(_fixture.Path_));
         Assert.Equal(UnlockOutcome.QuickUnlockRefused, plain.TryResume(_fixture.Path_));
     }
 
     [Fact]
-    public void Cancelling_the_keep_keeps_nothing_and_the_vault_stays_open()
+    public void Cancelling_the_keep_keeps_nothing_and_the_vault_opens()
     {
         _hello.Response = KeyOutcome.Cancelled;
         Unlock();
 
-        Assert.Equal(QuickUnlockOutcome.Cancelled, _session.KeepForQuickUnlock());
-
+        Assert.Equal(1, _hello.Asked);
         Assert.True(_session.IsUnlocked);
         _session.Lock(VaultLockReason.Manual);
         Assert.False(_session.CanResume(_fixture.Path_));
@@ -258,10 +258,9 @@ public sealed class QuickUnlockTests : IDisposable
     [Fact]
     public void A_lock_that_forces_the_full_unlock_while_Windows_Hello_asks_leaves_nothing_kept()
     {
-        Unlock();
         _hello.WhileAsking = () => _session.Lock(VaultLockReason.Requested);
 
-        Assert.Equal(QuickUnlockOutcome.None, _session.KeepForQuickUnlock());
+        Assert.Equal(UnlockOutcome.LockedMeanwhile, TryUnlock());
 
         Assert.False(_session.CanResume(_fixture.Path_));
         Assert.Equal(0, _hello.Kept);
@@ -290,8 +289,7 @@ public sealed class QuickUnlockTests : IDisposable
         _session.Lock(VaultLockReason.Manual);
         Unlock();
 
-        Assert.Equal(QuickUnlockOutcome.Done, _session.KeepForQuickUnlock());
-
+        Assert.True(_session.KeepsQuickUnlock);
         Assert.Equal(1, _hello.Kept);
         Assert.Equal(1, _hello.Forgotten);
         _session.Lock(VaultLockReason.Manual);
@@ -299,12 +297,35 @@ public sealed class QuickUnlockTests : IDisposable
     }
 
     [Fact]
-    public void An_idle_lock_while_Windows_Hello_asks_keeps_the_copy()
+    public void An_idle_lock_while_Windows_Hello_asks_opens_and_keeps_nothing()
+    {
+        _hello.WhileAsking = () => _session.Lock(VaultLockReason.Idle);
+
+        Assert.Equal(UnlockOutcome.LockedMeanwhile, TryUnlock());
+
+        Assert.False(_session.IsUnlocked);
+        Assert.False(_session.CanResume(_fixture.Path_));
+        Assert.Equal((0, 1), (_hello.Kept, _hello.Forgotten));
+    }
+
+    /// <summary>The same vault opened again over itself drops the copy it had, and keeps the one that unlock made.</summary>
+    [Fact]
+    public void The_same_vault_opened_again_keeps_its_new_copy()
+    {
+        UnlockAndKeep();
+        Unlock();
+
+        Assert.True(_session.KeepsQuickUnlock);
+        Assert.Equal((1, 1), (_hello.Kept, _hello.Forgotten));
+    }
+
+    [Fact]
+    public void An_idle_lock_while_Settings_turns_it_on_keeps_the_copy_of_the_vault_that_was_open()
     {
         Unlock();
         _hello.WhileAsking = () => _session.Lock(VaultLockReason.Idle);
 
-        Assert.Equal(QuickUnlockOutcome.Done, _session.KeepForQuickUnlock());
+        Assert.Equal(QuickUnlockOutcome.Done, _session.TurnOnQuickUnlock());
 
         _hello.WhileAsking = null;
         Assert.Equal(UnlockOutcome.Opened, _session.TryResume(_fixture.Path_));
@@ -393,7 +414,7 @@ public sealed class QuickUnlockTests : IDisposable
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value, null, 2));
         }
 
-        Assert.Equal(QuickUnlockOutcome.Done, session.KeepForQuickUnlock());
+        Assert.True(session.KeepsQuickUnlock);
         session.Lock(VaultLockReason.Manual);
 
         var touched = device.Challenges.Count;
@@ -412,16 +433,18 @@ public sealed class QuickUnlockTests : IDisposable
         Assert.Equal(touched + 2, device.Challenges.Count);
     }
 
-    private void Unlock()
+    private void Unlock() => Assert.Equal(UnlockOutcome.Opened, TryUnlock());
+
+    private UnlockOutcome TryUnlock()
     {
         using var master = TempVault.Secret(TempVault.Password);
-        Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
+        return _session.TryUnlock(_fixture.Path_, master.Value);
     }
 
     private void UnlockAndKeep()
     {
         Unlock();
-        Assert.Equal(QuickUnlockOutcome.Done, _session.KeepForQuickUnlock());
+        Assert.True(_session.KeepsQuickUnlock);
         Assert.Equal(1, _hello.Asked);
     }
 }

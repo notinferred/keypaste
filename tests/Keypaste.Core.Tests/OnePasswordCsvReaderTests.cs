@@ -112,10 +112,10 @@ public sealed class OnePasswordCsvReaderTests : IDisposable
         Assert.Null(plan.Refusal);
         Assert.Equal(
             [
-                new ExportRow(0, "GitHub", new EntryName("1Password", "GitHub"), ExportCollision.None, CollisionDecision.KeepBoth, null),
-                new ExportRow(1, "Bank", new EntryName("1Password", "Bank"), ExportCollision.None, CollisionDecision.KeepBoth, null),
+                new ExportRow(0, "GitHub", new EntryName("1Password", "GitHub"), ExportCollision.None, CollisionDecision.KeepBoth, null) { Kind = ItemKind.Login },
+                new ExportRow(1, "Bank", new EntryName("1Password", "Bank"), ExportCollision.None, CollisionDecision.KeepBoth, null) { Kind = ItemKind.Login },
                 new ExportRow(2, "Router", new EntryName("1Password", "Router"), ExportCollision.None, CollisionDecision.KeepBoth, null),
-                new ExportRow(3, string.Empty, new EntryName("1Password", "untitled"), ExportCollision.None, CollisionDecision.KeepBoth, "the item title cannot be empty"),
+                new ExportRow(3, string.Empty, new EntryName("1Password", "untitled"), ExportCollision.None, CollisionDecision.KeepBoth, "the item title cannot be empty") { Kind = ItemKind.Login },
             ],
             plan.Rows);
         Assert.Equal(

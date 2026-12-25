@@ -21,7 +21,7 @@ public enum FieldType
     /// <summary>A calendar date, stored as <c>yyyy-MM-dd</c>.</summary>
     Date = 4,
 
-    /// <summary>Text of several lines, masked until shown.</summary>
+    /// <summary>Text of several lines, shown unless the person hid it.</summary>
     Note = 5,
 
     /// <summary>An <c>otpauth://totp/</c> URI or a base32 setup key, from which a current code is computed.</summary>
@@ -86,7 +86,8 @@ public sealed record FieldTypeDescriptor(FieldType Type, string Token, FieldMenu
 {
     /// <summary>
     /// Whether the type holds only while the field keeps the value keypaste typed: true for a type shown in the clear, since
-    /// another program may since have put a secret there; a restrictive type holds whatever the value becomes.
+    /// another program may since have put a secret there; a restrictive type holds whatever the value becomes. A Note shows in the
+    /// clear and is still not one of them: its lines are edited in other apps, and one edited there stays a note, as the item's own notes do.
     /// </summary>
     public bool IsFingerprinted => Group == FieldMenuGroup.CanBeShown;
 }
@@ -102,7 +103,7 @@ public static class FieldTypes
         new(FieldType.Date, "date", FieldMenuGroup.CanBeShown, StartsHidden: false, AccessRule.Allow, ReleaseForm.Value),
         new(FieldType.Checkbox, "checkbox", FieldMenuGroup.CanBeShown, StartsHidden: false, AccessRule.Allow, ReleaseForm.Value),
         new(FieldType.Secret, "secret", FieldMenuGroup.Asked, StartsHidden: true, AccessRule.Ask, ReleaseForm.Value),
-        new(FieldType.Note, "note", FieldMenuGroup.Asked, StartsHidden: true, AccessRule.Ask, ReleaseForm.Value),
+        new(FieldType.Note, "note", FieldMenuGroup.Asked, StartsHidden: false, AccessRule.Ask, ReleaseForm.Value),
         new(FieldType.File, "file", FieldMenuGroup.Asked, StartsHidden: false, AccessRule.Ask, ReleaseForm.Value),
         new(FieldType.Certificate, "certificate", FieldMenuGroup.Asked, StartsHidden: true, AccessRule.Ask, ReleaseForm.Value),
 
@@ -117,6 +118,15 @@ public static class FieldTypes
 
     /// <summary>How a <see cref="FieldType.Date"/> field's value is written.</summary>
     public const string DateFormat = "yyyy-MM-dd";
+
+    /// <summary>How the app draws a <see cref="FieldType.Date"/> field's value, in the person's own month names.</summary>
+    public const string ShownDateFormat = "d MMM yyyy";
+
+    /// <summary>What the app draws beside a checked <see cref="FieldType.Checkbox"/>, which its search reads for it.</summary>
+    public const string CheckedWord = "Yes";
+
+    /// <summary>What the app draws beside an unchecked <see cref="FieldType.Checkbox"/>.</summary>
+    public const string UncheckedWord = "No";
 
     /// <summary>Every type, in menu order: those that can be shown, then those asked, then the special ones.</summary>
     public static IReadOnlyList<FieldTypeDescriptor> All => _all;
@@ -158,7 +168,17 @@ public static class FieldTypes
     /// confirms a type.
     /// </returns>
     internal static (FieldType Type, bool Guessed) Read(string token) =>
-        TryParse(token, out FieldType type) ? (type, false) : (FieldType.Secret, true);
+        TryParse(token, out FieldType type) ? (OfText(type), false) : (FieldType.Secret, true);
+
+    /// <summary>Whether a person may give a field of text this type: any but a File, which is an attachment, and a Passkey, which has no value to type.</summary>
+    /// <param name="type">The type.</param>
+    /// <returns>Whether a type menu offers it and <c>--type</c> may name it.</returns>
+    public static bool IsForText(FieldType type) => type is not (FieldType.File or FieldType.Passkey);
+
+    /// <summary>The type a field of text counts as when its stored or recorded type is this one: a Secret for a File, which only an attachment is.</summary>
+    /// <param name="type">The type kept for the field.</param>
+    /// <returns>The type that decides the field.</returns>
+    internal static FieldType OfText(FieldType type) => type == FieldType.File ? FieldType.Secret : type;
 
     /// <summary>How a field shows.</summary>
     /// <param name="field">The field, with the type stored for it.</param>
@@ -180,6 +200,43 @@ public static class FieldTypes
 
         return field.Type ?? (KnownPlainFields.IsPlain(field.Name, false, kind) ? FieldType.Text : FieldType.Secret);
     }
+
+    /// <summary>Whether a field's value is masked until the person shows it: the one rule for a field, which reads it as the item's page draws it.</summary>
+    /// <param name="field">The field, with the type stored for it; an item's own notes as a <see cref="FieldType.Note"/> named <c>Notes</c>.</param>
+    /// <param name="kind">The item's kind.</param>
+    /// <returns>
+    /// For an item's own notes and a field the person made a Note, whether the person hid it and nothing else. A field keypaste only guessed is a
+    /// Note is hidden until the person chooses that type, unless it is an unprotected <see cref="KnownPlainFields"/> name. For any other field,
+    /// <see langword="true"/> when the file protects it, and otherwise what the type says.
+    /// </returns>
+    public static bool StartsHidden(EntryField field, ItemKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
+        var drawn = DrawnAs(field, kind);
+
+        return drawn == FieldType.Note
+            ? field.IsMarkedHidden || (field is { Type: FieldType.Note, IsTypeGuessed: true } && !KnownPlainFields.IsPlain(field.Name, field.IsProtected, kind))
+            : field.IsProtected || Of(drawn).StartsHidden;
+    }
+
+    /// <summary>Whether the item's page shows a field's stored value with nothing pressed, which is what search may read of it.</summary>
+    /// <param name="field">The field, as <see cref="StartsHidden"/> takes it.</param>
+    /// <param name="kind">The item's kind.</param>
+    /// <returns>
+    /// <see langword="true"/> for a Text, URL, Email, Date, Checkbox or Note that does not start hidden; never for a type whose page shows
+    /// something else in the value's place, such as a one-time code's current code or a reference's source.
+    /// </returns>
+    public static bool ShowsValue(EntryField field, ItemKind kind)
+    {
+        var drawn = DrawnAs(field, kind);
+
+        return (drawn == FieldType.Note || Of(drawn).Group == FieldMenuGroup.CanBeShown) && !StartsHidden(field, kind);
+    }
+
+    /// <summary>The type a field's row draws: <see cref="ShownAs"/>, with a kind's own text of several lines drawn as a note.</summary>
+    private static FieldType DrawnAs(EntryField field, ItemKind kind) =>
+        ShownAs(field, kind) is var shown && shown == FieldType.Text && KindFieldNames.HoldsLines(kind, field.Name) ? FieldType.Note : shown;
 
     /// <summary>The fixed type of one of KeePass's standard fields.</summary>
     /// <param name="field">The standard field's name as KeePass stores it, such as <c>Password</c>.</param>
@@ -316,11 +373,9 @@ public static class FieldTypes
     public static FieldType Stricter(FieldType type, FieldType other) => Strictness(other) > Strictness(type) ? other : type;
 
     /// <summary>
-    /// The type that decides a request for one field of an item, never looser than what the field's name or protection says: a standard
-    /// field's or a card's or an identity's own field's fixed type, <see cref="FieldType.OneTimeCode"/> for <c>totp</c> and for a field
-    /// one-time codes are read from by name, <see cref="FieldType.File"/> for an attachment, <see cref="FieldType.Passkey"/> for a
-    /// passkey's field, otherwise the stored type, <see cref="FieldType.Secret"/> for a protected field stored as a type shown in the
-    /// clear and for a field with no type.
+    /// The type that decides what a request names: a standard field's fixed type, <see cref="FieldType.OneTimeCode"/> for <c>totp</c>,
+    /// <see cref="FieldType.File"/> for <c>attachment</c>, otherwise the custom field's by <see cref="OfCustom"/>. A custom field an item
+    /// holds is typed by <see cref="OfCustom"/> alone, since it may itself be called <c>totp</c> or <c>attachment</c>.
     /// </summary>
     /// <param name="field">The field as a request names it: <c>password</c>, <c>username</c>, <c>url</c>, <c>notes</c>, <c>totp</c>, <c>attachment</c> or a custom field.</param>
     /// <param name="kind">The item's kind.</param>
@@ -345,7 +400,25 @@ public static class FieldTypes
                 return FieldType.OneTimeCode;
             case CredentialFields.Attachment:
                 return FieldType.File;
+            default:
+                return OfCustom(field, kind, stored, isProtected);
         }
+    }
+
+    /// <summary>
+    /// The type that decides a custom field an item holds, whatever its name, never looser than what its name or protection says: a
+    /// card's or an identity's own field's fixed type, <see cref="FieldType.Passkey"/> for a passkey's field, otherwise the stored type,
+    /// <see cref="FieldType.Secret"/> for a protected field stored as a type shown in the clear and for a field with no type, and
+    /// <see cref="FieldType.OneTimeCode"/> for a field one-time codes are read from by name. Never a File, which only an attachment is.
+    /// </summary>
+    /// <param name="field">The custom field's name.</param>
+    /// <param name="kind">The item's kind.</param>
+    /// <param name="stored">The type the field keeps, or null.</param>
+    /// <param name="isProtected">Whether the field is protected.</param>
+    /// <returns>The type.</returns>
+    public static FieldType OfCustom(string field, ItemKind kind, FieldType? stored, bool isProtected)
+    {
+        ArgumentNullException.ThrowIfNull(field);
 
         if (CredentialFields.IsPasskey(field))
         {
@@ -391,6 +464,18 @@ public static class FieldTypes
                 return null;
         }
     }
+
+    /// <summary>Whether a field of this type takes a value of several lines: a Note, and one whose value starts hidden, such as a Secret or a Private key.</summary>
+    /// <param name="type">The type.</param>
+    /// <returns>Whether it does; any other type keeps one line.</returns>
+    public static bool TakesLines(FieldType type) => type == FieldType.Note || Of(type).StartsHidden;
+
+    /// <summary>The type a value is guessed: <paramref name="type"/>, or a Note for a value of several lines that a type shown on one line would cut.</summary>
+    /// <param name="type">The type guessed from the field's name and value.</param>
+    /// <param name="value">The value.</param>
+    /// <returns>The type to give it; a One-time code or a Passkey stays one, since a Note would release what it never does.</returns>
+    public static FieldType KeepingLines(FieldType type, string value) =>
+        TakesLines(type) || type is FieldType.OneTimeCode or FieldType.Passkey || !SecretInput.HasLines(value) ? type : FieldType.Note;
 
     /// <summary>Whether a <see cref="FieldType.Checkbox"/> field's value is checked.</summary>
     /// <param name="value">The value.</param>

@@ -35,6 +35,9 @@ public enum ShareFailure
 
     /// <summary>The share no longer opens: its views were spent, it expired or it was revoked, which the server tells apart for nobody.</summary>
     Gone = 8,
+
+    /// <summary>Offline mode is on, so nothing was asked, or the request was ended as it was turned on.</summary>
+    Offline = 9,
 }
 
 /// <summary>A share the server accepted.</summary>
@@ -116,15 +119,13 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
     /// <summary>The clock <see cref="Timeout"/> runs on; the transport's own connect timeout runs on the system's.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
-    /// <summary>The transport every front end speaks to a share server over, owned and disposed by the caller.</summary>
-    /// <returns>A handler that follows no redirect, keeps no cookie, decompresses nothing and gives a connection 10 seconds.</returns>
-    public static HttpMessageHandler CreateTransport() => new SocketsHttpHandler
+    /// <summary>The transport every front end speaks to a share server over, owned and disposed by the caller; a connection gets 10 seconds.</summary>
+    /// <param name="internet">The program's way to the internet.</param>
+    public static HttpMessageHandler CreateTransport(InternetAccess internet)
     {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-        AutomaticDecompression = DecompressionMethods.None,
-        ConnectTimeout = TimeSpan.FromSeconds(10),
-    };
+        ArgumentNullException.ThrowIfNull(internet);
+        return internet.Transport(TimeSpan.FromSeconds(10));
+    }
 
     /// <summary>A client for another endpoint over the same transport.</summary>
     public ShareClient WithEndpoint(Uri other) => new(_handler, other) { Timeout = Timeout, Clock = Clock };
@@ -410,6 +411,7 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         ShareFailure.Network => $"{Server} could not be reached",
         ShareFailure.AccountRequired => AccountRequiredMessage,
         ShareFailure.Gone => GoneMessage,
+        ShareFailure.Offline => InternetAccess.OfflineMessage,
         _ => $"{Server} answered something keypaste does not understand",
     };
 
@@ -504,7 +506,12 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
                     : new Answer(response.StatusCode, body[..read], ShareFailure.None, gone, retryAfter, serverTime);
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException
+        catch (OfflineException)
+        {
+            return new Answer(default, [], ShareFailure.Offline, false, null, null);
+        }
+        // A transport closed meanwhile reaches nothing, so its request fails as one that found no network does.
+        catch (Exception ex) when (ex is HttpRequestException or IOException or ObjectDisposedException
                                        || (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
             return new Answer(default, [], ShareFailure.Network, false, null, null);

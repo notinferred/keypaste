@@ -74,7 +74,8 @@ internal sealed class ShowInView : AvaloniaObject
         }
     }
 
-    // A problem line sits right after the field it concerns, and reading it with that field off screen says nothing.
+    // A problem line sits right after the field it concerns, and reading it with that field off screen says nothing. Where what it follows is
+    // taller than the page, such as a table whose last row it is about, only the end of that comes with it, or the page would scroll to its top.
     private static void BringInWithWhatItFollows(Control control)
     {
         if (control.GetVisualParent() is not Control parent)
@@ -84,7 +85,10 @@ internal sealed class ShowInView : AvaloniaObject
 
         var siblings = parent.GetVisualChildren().OfType<Control>().Where(sibling => sibling.IsEffectivelyVisible).ToList();
         var before = siblings.IndexOf(control) - 1;
-        parent.BringIntoView(before < 0 ? control.Bounds : control.Bounds.Union(siblings[before].Bounds));
+        var line = control.Bounds.WithHeight(control.Bounds.Height + control.Margin.Bottom);
+        var wanted = before < 0 ? line : line.Union(siblings[before].Bounds);
+        var room = control.FindAncestorOfType<ScrollViewer>() is { } page ? Math.Max(line.Height, page.Viewport.Height - ToastClearance.GetFoot(page)) : wanted.Height;
+        parent.BringIntoView(wanted.Height > room ? new Rect(wanted.X, wanted.Bottom - room, wanted.Width, room) : wanted);
     }
 
     private static void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)

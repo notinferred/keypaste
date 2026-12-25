@@ -2,8 +2,9 @@ using Avalonia;
 using Keypaste.Core.Approval;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Cards;
 
 namespace Keypaste.Desktop.Prompts;
 
@@ -49,6 +50,11 @@ internal sealed class SharedPromptScreen : IPromptScreen
     /// <summary>The one line every open vault's requests wait their turn in, or null for cards shown as they come.</summary>
     internal PromptTurns? Turns { get; }
 
+    internal CaptureWarning? CaptureWarning { get; init; }
+
+    /// <summary>How this system says who has the keyboard, for a card's box to look ready only while it lands there.</summary>
+    internal IWindowKeyboard Keyboard { get; init; } = new SystemWindowKeyboard();
+
     /// <summary>The card in front of the person, or null. Read and written on the UI thread only.</summary>
     internal WindowApprovalChannel.Showing? Showing { get; private set; }
 
@@ -59,6 +65,12 @@ internal sealed class SharedPromptScreen : IPromptScreen
     internal void Add(WindowApprovalChannel.Showing card)
     {
         UiThread.VerifyAccess();
+        if (CaptureWarning is { } warning)
+        {
+            card.Window.WatchCapture(warning);
+        }
+
+        _ = new KeyboardHold(card.Window, () => Keyboard, _clock);
         card.Request.StepLine = by => Turns?.Step(by);
         card.Window.WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.Manual;
 

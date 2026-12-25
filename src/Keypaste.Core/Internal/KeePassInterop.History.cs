@@ -27,7 +27,10 @@ internal sealed partial class KeePassInterop
         {
             PwEntry revision = found.Entry.History.GetAt(order[index]);
             revisions[index] = new EntryRevision(
-                index, revision.LastModificationTime, Read(revision, PathOf(found.Group)!), TagsOf(revision), FieldsOf(revision));
+                index, revision.LastModificationTime, Read(revision, PathOf(found.Group)!), TagsOf(revision), FieldsOf(revision))
+            {
+                Notes = NotesFieldOf(revision),
+            };
         }
 
         return revisions;
@@ -87,8 +90,12 @@ internal sealed partial class KeePassInterop
         DateTime accessed = pwEntry.LastAccessTime;
         ulong used = pwEntry.UsageCount;
 
+        HiddenNotes hidden = HiddenNotesOf(pwEntry);
         pwEntry.RestoreFromBackup(order[index], null);
         TrimHistory(pwEntry);
+
+        // A version KeePassXC kept holds no custom data, so a note hidden now stays hidden whatever the version says.
+        WriteHiddenNotes(pwEntry, hidden.With(HiddenNotesOf(pwEntry)));
 
         SetField(pwEntry, PwDefs.TitleField, title);
 

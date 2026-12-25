@@ -325,6 +325,16 @@ public sealed class ApproverBrowserProtocolTests
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(written), out BrowserSaveReply? decodedWritten));
         Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(filled), out BrowserCodeReply? decodedFilled));
         Assert.Equal((generate, save, code), (decodedGenerate, decodedSave, decodedCode));
+
+        var chosen = generate with { Settings = "password length=20 lower" };
+        var used = generate with { Used = "g" };
+        var held = generated with { Bits = 120, Limits = "max=16 lower" };
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(chosen), out BrowserGenerateRequest? decodedChosen));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(used), out BrowserGenerateRequest? decodedUsed));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(held), out BrowserGenerateReply? decodedHeld));
+        Assert.Equal((chosen, used, held), (decodedChosen, decodedUsed, decodedHeld));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(chosen with { Used = "g" }), out BrowserGenerateRequest? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(generate with { Settings = new string('a', BrowserGeneratorSettings.LongestText + 1) }), out BrowserGenerateRequest? _));
         Assert.Equal((generated, written, filled), (decodedGenerated, decodedWritten, decodedFilled));
         Assert.Equal(ApproverMessageKind.BrowserGenerate, ApproverProtocol.KindOf(ApproverProtocol.Encode(generate)));
         Assert.Equal(ApproverMessageKind.BrowserSave, ApproverProtocol.KindOf(ApproverProtocol.Encode(save)));

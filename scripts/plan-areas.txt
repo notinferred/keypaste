@@ -10,7 +10,7 @@
 #              WorkflowRulesTests, which also reads the workflows, the solutions, the project files and the scripts the
 #              workflows run, runs alone in ci's rules job for any change beyond documents that plans no backend.
 #   desktop    keypaste.app.slnx, the consistency project and what the desktop gates build (Processes.Tests' programs
-#              and the browser host's fake browser): ci's desktop, desktop-macos and format jobs
+#              and the browser host's fake browser): ci's desktop, desktop-screens, desktop-macos and format jobs
 #   extension  the extension's pin, everything the projects its scripts build (the CLI and AppDriver) compile, and the
 #              scripts that load and fill it: ci's extension job
 #   packaging  what ci's package jobs read beyond the desktop solution, and what install-acts runs on the package
@@ -97,7 +97,6 @@ scripts/export-screenshots.py                     docs
 scripts/generate-strings.py                       docs
 scripts/icons-to-axaml.py                         docs
 scripts/render-app-icon.py                        docs
-scripts/simple-icons-to-axaml.py                  docs
 
 # Every package carries these, and the package job checks the notices against what it ships.
 LICENSE                                           packaging
@@ -136,6 +135,7 @@ tests/Keypaste.Core.Tests/Kdbx31.cs               backend,desktop
 tests/Keypaste.Core.Tests/UnflushableFolder.cs    backend,desktop
 tests/Keypaste.Core.Tests/Eventually.cs          backend,desktop
 tests/Keypaste.Core.Tests/ReleasedAuditLog.cs    backend,desktop
+tests/Keypaste.Core.Tests/ReadOnlyMark.cs        backend,desktop
 tests/Keypaste.Core.Tests/*                       backend
 tests/Keypaste.Cli.Tests/CliHarness.cs            backend,desktop
 tests/Keypaste.Cli.Tests/*                        backend
@@ -222,7 +222,9 @@ scripts/rehearse-linux-back-to.sh                 scripts
 scripts/lib/linux-repo.sh                         packaging,scripts
 scripts/lib/linux-repo-metadata.py                packaging,scripts
 scripts/build-macos-app.sh                        packaging
+scripts/check-macos-card.sh                       packaging
 scripts/build-macos-dmg.sh                        packaging
+scripts/macos-app-sdk.sh                          packaging,scripts
 scripts/macos-dmg-window.py                       packaging
 scripts/sign-macos.sh                             packaging
 scripts/macos-signing.sh                          packaging

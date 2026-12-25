@@ -22,20 +22,22 @@ internal sealed partial class KeePassInterop
     {
         List<LayoutField> stored = StoredLayout(entry);
         HashSet<string> named = new(stored.Select(field => field.Name), StringComparer.Ordinal);
+        HiddenNotes hidden = HiddenNotesOf(entry);
 
         return
         [
-            .. stored.Select(field => FieldOf(entry, field)),
+            .. stored.Select(field => FieldOf(entry, field, hidden)),
             .. entry.Strings
                 .Select(field => field.Key)
                 .Where(key => !PwDefs.IsStandardField(key) && !named.Contains(key))
                 .Order(StringComparer.Ordinal)
-                .Select(key => FieldOf(entry, new LayoutField(key, null, false))),
+                .Select(key => FieldOf(entry, new LayoutField(key, null, false), hidden)),
         ];
     }
 
-    private static EntryField FieldOf(PwEntry entry, LayoutField field) =>
-        new(field.Name, entry.Strings.Get(field.Name)!.IsProtected, !FieldNameRules.IsWritable(field.Name, out _)) { Type = field.Type, IsTypeGuessed = field.Guessed };
+    /// <summary>One custom field with everything <see cref="FieldTypes.StartsHidden"/> reads of it, so the item's page and search are given the same; <see cref="NotesFieldOf"/> is the item's own notes.</summary>
+    private static EntryField FieldOf(PwEntry entry, LayoutField field, HiddenNotes hidden) =>
+        new(field.Name, entry.Strings.Get(field.Name)!.IsProtected, !FieldNameRules.IsWritable(field.Name, out _)) { Type = field.Type, IsTypeGuessed = field.Guessed, IsMarkedHidden = hidden.Hides(field.Name), IsHideKeptByNewer = hidden.Unread is not null };
 
     /// <summary>
     /// The stored layout's fields the entry holds, each once, in stored order. A type shown in the clear holds only while the
@@ -57,7 +59,7 @@ internal sealed partial class KeePassInterop
     private static LayoutField Referring(PwEntry entry, string name, bool guessed)
     {
         var held = entry.Strings.Get(name)!;
-        var value = held.ReadString();
+        var value = Uncached(held);
 
         return FieldReferences.IsReference(value)
             ? new LayoutField(name, FieldType.Reference, guessed)
@@ -148,6 +150,23 @@ internal sealed partial class KeePassInterop
         }
 
         WriteStored(entry, kept);
+    }
+
+    /// <summary>Which of these fields still hold the value their stored fingerprint was taken of.</summary>
+    private static List<string> MatchingFingerprints(PwEntry entry, IReadOnlyList<string> names) =>
+    [
+        .. (ReadStored(entry) ?? [])
+            .Where(field => names.Contains(field.Name, StringComparer.Ordinal) && IsHeld(entry, field.Name) && string.Equals(field.Fingerprint, FingerprintOf(entry, field.Name), StringComparison.Ordinal))
+            .Select(field => field.Name),
+    ];
+
+    /// <summary>Takes these fields' fingerprints again of the values they hold now, keeping the rest of the stored layout as written.</summary>
+    private static void RenewFingerprints(PwEntry entry, List<string> names)
+    {
+        if (names.Count > 0)
+        {
+            WriteStored(entry, ReadStored(entry)!.Select(field => names.Contains(field.Name) ? field with { Fingerprint = FingerprintOf(entry, field.Name) } : field));
+        }
     }
 
     private static void WriteStored(PwEntry entry, IEnumerable<StoredField> fields)

@@ -137,7 +137,7 @@ internal static class ShowCommand
                     return spec?.Code(context.Clock).Value;
                 }
 
-            case ReleaseForm.Value when type is not (FieldType.File or FieldType.Reference):
+            case ReleaseForm.Value when type != FieldType.Reference:
                 return vault.ReadField(name, field);
             default:
                 return null;

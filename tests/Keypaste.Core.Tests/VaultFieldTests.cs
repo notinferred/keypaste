@@ -19,6 +19,30 @@ public sealed class VaultFieldTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Fact]
+    public void Only_an_empty_field_on_the_requested_item_is_empty()
+    {
+        using var vault = Seeded(NewVaultPath());
+        vault.SetFields(_stripe, [
+            new FieldWrite("Note", "", Type: FieldType.Note),
+            new FieldWrite("Alias", "", Protect: false),
+            new FieldWrite("Token", " ", Protect: true),
+        ]);
+
+        Assert.True(vault.IsFieldEmpty(_stripe, "Note"));
+        Assert.True(vault.IsFieldEmpty(_stripe, "Alias"));
+        Assert.True(vault.IsFieldEmpty(_stripe, "Notes"));
+        Assert.False(vault.IsFieldEmpty(_stripe, "Password"));
+        Assert.False(vault.IsFieldEmpty(_stripe, "Token"));
+        Assert.False(vault.IsFieldEmpty(_stripe, "note"));
+        Assert.False(vault.IsFieldEmpty(_checking, "Notes"));
+
+        vault.SetFields(_stripe, [new FieldWrite("Note", "\n")]);
+        Assert.False(vault.IsFieldEmpty(_stripe, "Note"));
+        Assert.True(vault.RemoveField(_stripe, "Alias"));
+        Assert.False(vault.IsFieldEmpty(_stripe, "Alias"));
+    }
+
+    [Fact]
     public void A_new_field_is_protected_unless_its_write_says_plain_and_both_survive_a_save()
     {
         var path = NewVaultPath();

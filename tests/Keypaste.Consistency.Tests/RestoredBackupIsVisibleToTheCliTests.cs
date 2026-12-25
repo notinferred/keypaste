@@ -2,7 +2,8 @@ using Keypaste.Cli;
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -85,7 +86,7 @@ public sealed class RestoredBackupIsVisibleToTheCliTests
         var detail = entries.Detail!;
 
         // The password's editor starts holding the stored value; the replacement is typed over it.
-        detail.EditPartCommand.ExecuteAsync(ItemParts.Password).GetAwaiter().GetResult();
+        detail.EditCommand.Execute(null);
         detail.NewPassword.Clear();
 
         foreach (var c in password)
@@ -94,7 +95,7 @@ public sealed class RestoredBackupIsVisibleToTheCliTests
         }
 
         // The command saves off the caller's thread; nothing here owns a window's thread, so waiting for it is what a person does.
-        detail.KeepCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        detail.SaveCommand.ExecuteAsync(null).GetAwaiter().GetResult();
 
         fixture.Session.Lock(VaultLockReason.Manual);
     }

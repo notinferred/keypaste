@@ -8,7 +8,9 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Controls;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Settings;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -155,8 +157,8 @@ public sealed class DrawnRevealTests
     });
 
     /// <summary>
-    /// A click on a value's dots reveals and copies nothing: on the open item it edits the field in place, its value drawn only in the editor that
-    /// holds the keyboard and never published; where nothing is edited, as on a revision or Env, the dots stay.
+    /// A click on a value's dots reveals, copies and edits nothing, since a masked value is never selectable text: the dots stay, on the open item
+    /// as on a revision or Env.
     /// </summary>
     [Theory]
     [MemberData(nameof(Surfaces))]
@@ -171,16 +173,9 @@ public sealed class DrawnRevealTests
         WindowInput.Leave(shell.Window);
         RenderedShell.Drain();
 
-        if (surface is "current" or "field" or "plain-field")
-        {
-            var editor = Assert.Single(shell.Window.GetVisualDescendants().OfType<SecretEditor>(), each => each.IsEffectivelyVisible);
-            Assert.True(editor.IsFocused, "the click edited nothing in place");
-            Assert.False(cell.IsRevealed);
-            Assert.Null(RevealedValue.Shown);
-            Assert.Null(shell.Clipboard.Content);
-            AssertNoSecretExposed(shell);
-            return;
-        }
+        // A click selects and never edits, so no editor opens and the dots stay.
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<SecretEditor>(), each => each.IsEffectivelyVisible);
+        AssertNoSecretExposed(shell);
 
         var frame = shell.Frame();
         Assert.False(cell.IsRevealed);
@@ -190,16 +185,16 @@ public sealed class DrawnRevealTests
         AssertNoSecretIn(frame, style);
     });
 
-    /// <summary>Another stage's segment chooses that stage, and reveals nothing.</summary>
+    /// <summary>Another stage's row in the list chooses that stage, and reveals nothing.</summary>
     [Fact]
-    public Task A_click_on_another_stages_segment_selects_it_and_reveals_nothing() => HeadlessSession.On(() =>
+    public Task A_click_on_another_stages_row_selects_it_and_reveals_nothing() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell(seed: vault => ProjectVariables.Set(vault, "billing", "staging", "STRIPE_KEY", "SENTINEL-STAGING-VALUE-c41d"));
         var project = shell.OpenProject();
         project.SelectedProfile = "dev";
         RenderedShell.Drain();
-        var other = shell.Window.GetVisualDescendants().OfType<ChoiceSegment>()
-            .Single(segment => segment.DataContext is EnvProfileColumn { Name: "staging" });
+        var other = shell.Window.GetVisualDescendants().OfType<ListBoxItem>()
+            .Single(row => row.DataContext is EnvProfileColumn { Name: "staging" });
 
         shell.Tap(other);
 
@@ -288,16 +283,16 @@ public sealed class DrawnRevealTests
         Assert.False(hidden.Shows(value, style, hidden.Everywhere), "the value is still drawn after the second click");
     });
 
-    /// <summary>A value longer than its cell is cut on its one line, so the cell keeps its width and height, and its tooltip draws it whole without publishing it.</summary>
+    /// <summary>
+    /// A project's variable longer than its cell is cut on its one line, so the row keeps its height, and its tooltip draws it whole without
+    /// publishing it. An item's own values take lines instead (LongValueTests).
+    /// </summary>
     [Fact]
-    public Task A_long_revealed_value_is_cut_within_its_cell_and_drawn_whole_in_its_tooltip() => HeadlessSession.On(() =>
+    public Task A_long_revealed_variable_is_cut_within_its_cell_and_drawn_whole_in_its_tooltip() => HeadlessSession.On(() =>
     {
-        var longValue = new string('x', 150);
-        using var shell = new RenderedShell(seed: vault => vault.AddEntry(new Core.VaultEntry { Title = "long", Username = "me", Password = longValue }));
-        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        entries.Selected = entries.Rows.Single(row => row.Title == "long");
-        RenderedShell.Drain();
-        var cell = shell.Named<RevealedValue>("CurrentPassword");
+        var longValue = new string('x', 300);
+        using var shell = new RenderedShell(seed: vault => ProjectVariables.Set(vault, "billing", "STRIPE_KEY", longValue));
+        var (cell, _) = shell.Open("env");
         shell.Frame();
         var atRest = cell.Bounds;
 
@@ -406,12 +401,12 @@ public sealed class DrawnRevealTests
         var detail = Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!;
         cell.BeginReveal();
 
-        detail.EditPartCommand.Press(ItemParts.Password);
+        detail.EditCommand.Press();
         RenderedShell.Drain();
         shell.Frame();
         Assert.False(cell.IsRevealed);
 
-        detail.RestoreCommand.Execute(null);
+        detail.CancelCommand.Execute(null);
         RenderedShell.Drain();
         Assert.False(cell.IsRevealed);
     });

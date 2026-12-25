@@ -1,0 +1,225 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    Search (DESIGN DX-008, DX-009, DX-037; app 7 and app additions A13 to A15; Views/Search): the title bar's field, the menu under it,
+    its filter and the saved search editor. Values are the final kit's .sch and .menu and the additions' .sch .end, .sch .scope, .mi.two
+    and .frow.
+    Classes:
+      Panel.search-bar         the field's control: the search field (ctl:SearchField, Theme/Parts) at search-width, with the room its
+                               focus ring takes round it
+      Button.search-scope      the scope pill: 20 high on the control fill, its words and chevron in text2 at the small size
+      Border.search-menu       the menu box and the filter, 362 wide, hung 3 under the field by SearchBarView
+      Button.search-row        a menu row with optional matched text, a second line and a trailing place, count or action
+      Grid.filter-row          a filter row: the label in a 110 column, 36 high, at the meta size in text2
+      TextBox.field            an inline field in a filter or saved search row
+      ComboBox.filter-pick     a filter choice: its value in ink and a 12 px chevron in dim, no box
+      Grid.saved-search-row    a saved search's condition: rule, value and ×, 14 apart
+  -->
+
+  <!-- The bar: the field, 30 high, and the 4 round it its focus ring takes. -->
+  <Style Selector="Panel.search-bar">
+    <Setter Property="Height" Value="{DynamicResource KpSearchBarHeight}" />
+  </Style>
+  <Style Selector="Panel.search-bar > ctl|SearchField">
+    <Setter Property="Margin" Value="{DynamicResource KpSearchRingRoom}" />
+  </Style>
+
+  <!-- The filter is in the accent while the search holds a term. -->
+  <Style Selector="Panel.search-bar Button.on > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+
+  <!-- The scope pill, at the field's start only where there is a choice: This folder, This vault or All vaults. -->
+  <Style Selector="Button.search-scope">
+    <Setter Property="Height" Value="{DynamicResource KpSearchScopeHeight}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpSearchScopeHeight}" />
+    <Setter Property="Margin" Value="{DynamicResource KpSearchPartGap}" />
+    <Setter Property="Padding" Value="{DynamicResource KpSearchScopePadding}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTag}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.search-scope /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+  </Style>
+  <Style Selector="Button.search-scope:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.search-scope:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Button.search-scope > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{DynamicResource KpSearchScopeSpacing}" />
+  </Style>
+  <Style Selector="Button.search-scope > StackPanel > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Button.search-scope > StackPanel > ctl|KpIcon">
+    <Setter Property="Size" Value="{DynamicResource KpSearchScopeChevronSize}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- The menu and the filter: the menu box; SearchBarView hangs it 3 under the field and 2 past its start. -->
+  <Style Selector="Border.search-menu > ScrollViewer">
+    <Setter Property="MaxHeight" Value="{DynamicResource KpSearchMenuMaxHeight}" />
+  </Style>
+
+  <!-- The second line starts under the first. The icon stays beside the first line. -->
+  <Style Selector="Button.search-row.two > Grid > ctl|KpIcon">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpMenuRowSecondMargin}" />
+  </Style>
+  <Style Selector="Button.search-row > Grid > StackPanel > TextBlock">
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Button.search-row > Grid > StackPanel > TextBlock.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightCaption}" />
+  </Style>
+  <Style Selector="Button.search-row.two > Grid > StackPanel > TextBlock">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
+  </Style>
+  <Style Selector="Button.search-row > Grid > StackPanel > TextBlock.second">
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Margin" Value="{DynamicResource KpMenuRowSecondMargin}" />
+  </Style>
+  <Style Selector="Button.search-row > Grid > TextBlock.trail">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Margin" Value="{DynamicResource KpMenuRowEndMargin}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- A recent search leaves room for Forget and shows it while pointed at or chosen. -->
+  <Style Selector="Button.search-row > Grid.with-action">
+    <Setter Property="Margin" Value="{StaticResource KpSearchActionRoom}" />
+  </Style>
+  <Style Selector="Grid.menu-actions > Button.icon">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Margin" Value="{StaticResource KpSearchActionMargin}" />
+  </Style>
+  <Style Selector="Grid.menu-actions:pointerover > Button.icon, Grid.menu-actions > Button.icon.active">
+    <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
+  </Style>
+
+  <!-- The filter: 16 in, its rows a label and a control, its foot under a line. -->
+  <Style Selector="Border.search-menu.filter">
+    <Setter Property="Padding" Value="{DynamicResource KpSearchFilterPadding}" />
+  </Style>
+  <Style Selector="Grid.filter-row">
+    <Setter Property="Height" Value="{DynamicResource KpSearchFilterRowHeight}" />
+  </Style>
+  <Style Selector="Grid.filter-row > TextBlock">
+    <Setter Property="Width" Value="{DynamicResource KpSearchFilterLabelWidth}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- A row's value at the meta size, as its label. -->
+  <Style Selector="Grid.filter-row > TextBox, Grid.filter-row > ComboBox">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+  </Style>
+  <Style Selector="Grid.filter-row > ToggleSwitch">
+    <Setter Property="OnContent" Value="{x:Null}" />
+    <Setter Property="OffContent" Value="{x:Null}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.filter-row > TextBox.field, Grid.saved-search-row > TextBox.field, Grid.saved-search-row > ComboBox.field">
+    <Setter Property="Height" Value="{DynamicResource KpSearchFilterFieldHeight}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpSearchFilterFieldHeight}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ComboBox.quiet.filter-pick">
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpSearchFilterFieldHeight}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.filter-more">
+    <Setter Property="Height" Value="{DynamicResource KpSearchFilterMoreHeight}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Button.filter-more > StackPanel > ctl|KpIcon, Button.filter-save > StackPanel > ctl|KpIcon, Button.saved-search-add > StackPanel > ctl|KpIcon">
+    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+  </Style>
+  <Style Selector="Border.filter-foot">
+    <Setter Property="Margin" Value="{DynamicResource KpSearchFilterFootMargin}" />
+    <Setter Property="Padding" Value="{DynamicResource KpSearchFilterFootPadding}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
+  </Style>
+  <Style Selector="Border.filter-foot > Grid">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSearchFilterFootSpacing}" />
+  </Style>
+
+  <!-- The saved search editor, in the sheet: its help, the conditions' heads and rows, Add condition and the count. -->
+  <Style Selector="TextBlock.saved-search-help">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{DynamicResource KpSavedSearchHelpMargin}" />
+  </Style>
+  <Style Selector="Grid.saved-search-heads">
+    <Setter Property="Margin" Value="{DynamicResource KpSavedSearchHeadsMargin}" />
+  </Style>
+  <Style Selector="Grid.saved-search-heads, Grid.saved-search-row">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource KpSavedSearchColumnSpacing}" />
+  </Style>
+  <Style Selector="Grid.saved-search-heads > TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="Grid.saved-search-row">
+    <Setter Property="Height" Value="{DynamicResource KpSavedSearchRowHeight}" />
+  </Style>
+  <Style Selector="Grid.saved-search-heads > TextBlock.rule, Grid.saved-search-row > ComboBox.rule">
+    <Setter Property="Width" Value="{DynamicResource KpSavedSearchRuleWidth}" />
+  </Style>
+  <Style Selector="Grid.saved-search-heads > Border.remove">
+    <Setter Property="Width" Value="{DynamicResource KpSavedSearchRemoveWidth}" />
+  </Style>
+  <Style Selector="Grid.saved-search-row > ComboBox.field">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Grid.saved-search-row > Button">
+    <Setter Property="Width" Value="{DynamicResource KpSavedSearchRemoveWidth}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.saved-search-row > Button > ctl|KpIcon">
+    <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+  </Style>
+  <Style Selector="TextBlock.fw-label.saved-search-label">
+    <Setter Property="Margin" Value="{DynamicResource KpSavedSearchLabelMargin}" />
+  </Style>
+  <Style Selector="Button.saved-search-add">
+    <Setter Property="Margin" Value="{DynamicResource KpSavedSearchAddMargin}" />
+    <Setter Property="Height" Value="{DynamicResource KpSavedSearchAddHeight}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="TextBlock.saved-search-count">
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="Margin" Value="{DynamicResource KpSavedSearchCountMargin}" />
+  </Style>
+  <Style Selector="Grid.saved-search-foot">
+    <Setter Property="Margin" Value="{DynamicResource KpSavedSearchFootMargin}" />
+  </Style>
+</Styles>

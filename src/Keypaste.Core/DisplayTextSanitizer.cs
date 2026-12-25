@@ -31,11 +31,8 @@ namespace Keypaste.Core;
 /// </remarks>
 public static class DisplayTextSanitizer
 {
-    /// <summary>The longest single-line field drawn, in UTF-16 code units.</summary>
+    /// <summary>The longest text drawn where only a part has room, such as a list row or a notice, in UTF-16 code units.</summary>
     public const int MaximumLength = 512;
-
-    /// <summary>The longest notes body drawn. Notes is the largest free-text field in a vault.</summary>
-    public const int MaximumNotesLength = 8192;
 
     /// <summary>Sanitizes one field for display.</summary>
     /// <param name="raw">The untrusted text.</param>
@@ -57,6 +54,12 @@ public static class DisplayTextSanitizer
 
         return new SanitizedName(text, !string.Equals(text, raw, StringComparison.Ordinal));
     }
+
+    /// <summary>Sanitizes a field where its whole value is read, with nothing left out for its length, since a value cut short would read as the whole of it.</summary>
+    /// <param name="raw">The untrusted text.</param>
+    /// <returns>The safe text.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="raw"/> is null.</exception>
+    public static string SanitizeWhole(string raw) => Sanitize(raw, int.MaxValue).Text;
 
     /// <summary>Sanitizes one field for a place drawn one line per value, such as a terminal prompt.</summary>
     /// <param name="raw">The untrusted text.</param>

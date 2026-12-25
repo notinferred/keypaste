@@ -168,9 +168,9 @@ public sealed class ShareServiceTests : IDisposable
     [Fact]
     public void The_transport_follows_no_redirect_and_keeps_no_cookie()
     {
-        using var transport = ShareClient.CreateTransport();
+        using var transport = ShareClient.CreateTransport(new InternetAccess(() => false));
 
-        var sockets = Assert.IsType<SocketsHttpHandler>(transport);
+        var sockets = Assert.IsType<SocketsHttpHandler>(Assert.IsAssignableFrom<DelegatingHandler>(transport).InnerHandler);
         Assert.False(sockets.AllowAutoRedirect);
         Assert.False(sockets.UseCookies);
         Assert.Equal(DecompressionMethods.None, sockets.AutomaticDecompression);
@@ -340,7 +340,7 @@ public sealed class ShareServiceTests : IDisposable
         AuditRecord Older(AuditMethod method) => new()
         {
             Tool = "share",
-            Client = new AuditClient("keypaste share", "0.9.0", null),
+            Client = new AuditClient(AuditActor.Person, "keypaste share", "0.9.0", null),
             Args = new AuditArgs { Entry = "env/acme-api/STRIPE_SECRET_KEY", Field = "password" },
             Decision = AuditDecision.Granted,
             Method = method,
@@ -490,6 +490,45 @@ public sealed class ShareServiceTests : IDisposable
         Assert.Equal([HttpMethod.Post, HttpMethod.Delete], _fixture.Server.Requests.Select(r => r.Method));
         Assert.Empty(_fixture.Server.Shares);
         Assert.Equal(0, ShareRecordsOnDisk());
+    }
+
+    /// <summary>A link that can't be withdrawn is never said to be, and keeps its record, which is what can still end it.</summary>
+    [Fact]
+    public async Task Create_AuditFailure_SaysALinkItCouldNotWithdrawStillOpens()
+    {
+        _fixture.AuditBroken = true;
+        _fixture.OnAudit = () => _fixture.Server.Unreachable = true;
+
+        using var vault = _fixture.Open();
+        var outcome = await _fixture.Service().CreateAsync(vault, ShareFixture.Request(), CancellationToken.None);
+
+        Assert.False(outcome.Ok);
+        Assert.Null(outcome.Link);
+        Assert.Equal("the audit log could not be written and the link could not be withdrawn (api.keypaste.com could not be reached), so it still opens; revoke it from your shared links", outcome.Message);
+        Assert.Single(_fixture.Server.Shares);
+        Assert.Equal(1, ShareRecordsOnDisk());
+    }
+
+    /// <summary>A link neither recorded nor withdrawn is said to stay open.</summary>
+    [Fact]
+    public async Task Create_SaveFailure_SaysALinkItCouldNotWithdrawStaysOpen()
+    {
+        using var vault = _fixture.Open();
+        var service = new ShareService(new ShareClient(_fixture.Server, ShareEndpoint.Default) { Clock = _fixture.Clock }, _fixture.Clock, _fixture.Home, AuditActor.Person, () => null)
+        {
+            Save = _ =>
+            {
+                _fixture.Server.Unreachable = true;
+                return "the vault is locked";
+            },
+        };
+
+        var outcome = await service.CreateAsync(vault, ShareFixture.Request(), CancellationToken.None);
+
+        Assert.False(outcome.Ok);
+        Assert.Null(outcome.Link);
+        Assert.Equal("the vault could not be saved (the vault is locked) and the link could not be withdrawn (api.keypaste.com could not be reached), so it stays open until it expires; nobody was given it", outcome.Message);
+        Assert.Single(_fixture.Server.Shares);
     }
 
     [Fact]

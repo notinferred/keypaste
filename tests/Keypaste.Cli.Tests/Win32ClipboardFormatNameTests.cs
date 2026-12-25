@@ -20,14 +20,14 @@ namespace Keypaste.Cli.Tests;
 /// <para>
 /// So the name is round-tripped through <c>GetClipboardFormatName</c> instead of trusted. That
 /// needs the real Win32 API, which is why this is the only clipboard test here that cannot run on
-/// Linux. <see cref="WindowsClipboardWriterTests"/> holds everything that can.
+/// Linux. <see cref="WindowsClipboardTests"/> holds everything that can.
 /// </para>
 /// </remarks>
 [Trait("Level", "Unit")]
 public sealed class Win32ClipboardFormatNameTests
 {
     [Fact]
-    public void Every_opt_out_format_registers_under_the_name_we_passed()
+    public void Every_format_keypaste_adds_registers_under_the_name_we_passed()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -40,7 +40,7 @@ public sealed class Win32ClipboardFormatNameTests
 
         var win32 = new Win32Clipboard();
 
-        foreach (var name in WindowsClipboardWriter.OptOutFormatNames)
+        foreach (var name in (string[])[.. WindowsClipboard.OptOutFormatNames, WindowsClipboard.CopyMarkName])
         {
             var id = win32.RegisterFormat(name);
             Assert.NotEqual(0u, id);

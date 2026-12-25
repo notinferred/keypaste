@@ -1,0 +1,423 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels.Items;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views.Items;
+
+/// <summary>Items' list and pane as drawn: a heading folds and is never chosen, the dot marks an item needing attention, and Details waits closed at the pane's foot.</summary>
+[Trait("Level", "UI")]
+public sealed class ItemListDrawnTests
+{
+    private const string _weak = "hunter2";
+
+    private static void Seed(Vault vault)
+    {
+        vault.AddEntry(new VaultEntry { Title = "forum", Username = "me", Password = _weak, Url = "https://forum.example.com" });
+        vault.AddEntry(new VaultEntry { Title = "forum (old)", Username = "old me", Password = "Zr8$wq1Np0aE-long-enough", Url = "https://www.example.com" });
+    }
+
+    [Fact]
+    public Task Trash_keeps_the_list_header_and_a_single_line_for_each_deleted_item() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-trash-list-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        entries.DeleteCommand.Execute(null);
+        var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);
+        trash.Selected = Assert.Single(trash.Rows);
+        shell.Frame();
+
+        Assert.Equal(14, shell.Named<TextBlock>("ListTitle").FontSize);
+        Assert.Equal(13, shell.Named<TextBlock>("TrashCount").FontSize);
+        var list = shell.Named<ListBox>("TrashRows");
+        var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(0));
+        Assert.True(row.IsSelected);
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Assert.Equal(30, row.Bounds.Height);
+        Assert.Equal(new Thickness(6, 0), row.Margin);
+        Assert.Equal(new Thickness(12, 0), row.Padding);
+        var grid = row.GetVisualDescendants().OfType<Grid>().Single(grid => grid.Classes.Contains("item-row"));
+        Assert.Equal(10, grid.ColumnSpacing);
+        Assert.Equal(12, grid.Children.OfType<TextBlock>().Single(text => text.Text == trash.Selected.Age).FontSize);
+        var icon = grid.GetVisualDescendants().OfType<KpIcon>().Single();
+        Assert.Equal(16, icon.Size);
+        Assert.True(shell.Window.TryFindResource("KpAccent", shell.Window.ActualThemeVariant, out var token));
+        Assert.Equal(((ISolidColorBrush)token!).Color, ((ISolidColorBrush)icon.Foreground!).Color);
+    });
+
+    [Fact]
+    public Task The_list_marks_each_order_group_and_the_kind_on_reopening() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-choices-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Frame();
+        var sort = shell.Named<Button>("SortMenu");
+        Assert.Equal(12.5, sort.GetVisualDescendants().OfType<TextBlock>().Single().FontSize);
+        Assert.Equal(new Thickness(8, 0), sort.Padding);
+        var (menu, _) = Menus.Open(sort);
+        var rows = Menus.Rows(menu).ToList();
+        Assert.Equal(["Recent", "Descending", "None"], rows.Where(row => row.IsChecked).Select(row => row.Header));
+        Assert.False(rows.Single(row => Equals(row.Header, "Sort by")).Focusable);
+        Menus.Choose(menu, rows.Single(row => Equals(row.Header, "Name")));
+        Assert.Equal("Name", entries.OrderTitle);
+        Assert.Contains(entries.OrderTitle, AutomationProperties.GetName(sort), StringComparison.Ordinal);
+        (menu, _) = Menus.Open(sort);
+        var marked = Menus.Rows(menu).Where(row => row.IsChecked).ToList();
+        Assert.Equal(["Name", "Ascending", "None"], marked.Select(row => row.Header));
+        Assert.All(marked, row => Assert.True(row.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Icon == "check").IsEffectivelyVisible));
+        menu.Hide();
+        Menus.WaitOutTheExit(menu);
+
+        var kinds = shell.Named<Button>("KindMenu");
+        (menu, _) = Menus.Open(kinds);
+        var first = Menus.Rows(menu).First(row => row.DataContext is KindChoice { IsChosen: false, IsLine: false });
+        var kind = Assert.IsType<KindChoice>(first.DataContext);
+        Menus.Choose(menu, first);
+        Assert.Equal(kind.Kind, entries.Kind);
+        Assert.Equal(kind.Title, AutomationProperties.GetName(kinds));
+        (menu, _) = Menus.Open(kinds);
+        var chosen = Menus.Rows(menu).Single(row => row.IsChecked);
+        Assert.Equal(kind.Title, chosen.Header);
+        Assert.Equal("Chosen", AutomationProperties.GetItemStatus(chosen));
+        Assert.Equal(kind.Icon, Assert.IsType<KpIcon>(chosen.Icon).Icon);
+        Assert.True(chosen.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Icon == "check").IsEffectivelyVisible);
+        menu.Hide();
+        Menus.WaitOutTheExit(menu);
+    });
+
+    [Fact]
+    public Task Trash_marks_the_active_sort_and_keeps_its_direction_and_selection() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-trash-sort-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        entries.DeleteCommand.Execute(null);
+        var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);
+        var selected = trash.Selected = Assert.Single(trash.Rows);
+        shell.Frame();
+        var button = shell.Named<Button>("SortMenu");
+        var original = AutomationProperties.GetName(button);
+        var (menu, _) = Menus.Open(button);
+        var current = Menus.Rows(menu).Single(row => row.IsChecked);
+        var sort = Assert.IsType<SortChoice>(current.DataContext);
+        Assert.Contains(sort.Spoken, original, StringComparison.Ordinal);
+        Assert.Equal(sort.Arrow, Assert.IsType<KpIcon>(current.Icon).Icon);
+        Assert.True(current.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Icon == "check").IsEffectivelyVisible);
+        Menus.Choose(menu, current);
+        Assert.Same(selected, trash.Selected);
+        var reversed = trash.SortChoices.Single(choice => choice.IsChosen);
+        Assert.Equal(sort.Column, reversed.Column);
+        Assert.NotEqual(sort.Arrow, reversed.Arrow);
+        Assert.Contains(reversed.Spoken, AutomationProperties.GetName(button), StringComparison.Ordinal);
+        Assert.NotEqual(original, AutomationProperties.GetName(button));
+
+        (menu, _) = Menus.Open(button);
+        var chosen = Menus.Rows(menu).Single(row => row.IsChecked);
+        Assert.Equal(reversed, Assert.IsType<SortChoice>(chosen.DataContext));
+        Assert.Equal(reversed.Arrow, Assert.IsType<KpIcon>(chosen.Icon).Icon);
+        menu.Hide();
+        Menus.WaitOutTheExit(menu);
+    });
+
+    [Fact]
+    public Task Machine_names_use_the_monospace_size_and_words_keep_the_body_size() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-type-", vault =>
+        {
+            foreach (var title in new[] { ".env.newsletter", "release-checklist", ".env.release", "API_TOKEN", "github.com", "Work email" })
+            {
+                vault.AddEntry(new VaultEntry { Title = title, Password = _weak });
+            }
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "API_TOKEN");
+        shell.Frame();
+
+        var list = shell.Named<ListBox>("Rows");
+        Assert.True(shell.Window.TryFindResource("KpAccent", shell.Window.ActualThemeVariant, out var token));
+        var selected = Assert.IsType<ListBoxItem>(list.ContainerFromItem(entries.Selected));
+        var kind = selected.GetVisualDescendants().OfType<IconTile>().Single();
+        Assert.Equal(((ISolidColorBrush)token!).Color, ((ISolidColorBrush)kind.Foreground!).Color);
+        var names = list.GetVisualDescendants().OfType<MatchText>()
+            .Where(text => text.IsEffectivelyVisible && text.Classes.Contains("row-title")).ToDictionary(text => text.Whole!, StringComparer.Ordinal);
+        foreach (var title in new[] { ".env.newsletter", "release-checklist", ".env.release", "API_TOKEN" })
+        {
+            Assert.Contains("mono", names[title].Classes);
+            Assert.Equal(12.5, names[title].FontSize);
+        }
+
+        foreach (var title in new[] { "github.com", "Work email" })
+        {
+            Assert.DoesNotContain("mono", names[title].Classes);
+            Assert.Equal(13, names[title].FontSize);
+        }
+    });
+
+    [Fact]
+    public Task Pressing_a_sections_heading_folds_it_and_chooses_nothing() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-fold-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+        shell.Frame();
+        var heading = shell.Window.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("section-fold"));
+
+        shell.Tap(heading);
+        RenderedShell.Drain();
+
+        Assert.Null(entries.Selected);
+        var folded = entries.ListedRows.OfType<ListSection>().First();
+        Assert.True(folded.IsCollapsed);
+        Assert.IsType<ListSection>(entries.ListedRows.SkipWhile(row => !ReferenceEquals(row, folded)).Skip(1).FirstOrDefault() ?? folded);
+    });
+
+    /// <summary>Two accounts on one site are two rows the arrows choose in turn (A11); the heading over them is passed, never chosen.</summary>
+    [Fact]
+    public Task The_arrows_walk_past_a_heading_and_through_each_account_on_a_site() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-keys-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+        shell.Frame();
+        var rows = shell.Named<ListBox>("Rows");
+        var listed = entries.ListedRows;
+        var at = listed.ToList().FindIndex(row => row is EntryRow { Title: "forum" or "forum (old)" });
+        var heading = Assert.IsType<ListSection>(listed[at - 1]);
+        Assert.Equal(["forum", "forum (old)"], listed.Skip(at).Take(2).Cast<EntryRow>().Select(row => row.Title).Order(StringComparer.Ordinal));
+
+        var fold = Assert.IsType<ListBoxItem>(rows.ContainerFromItem(heading));
+        Assert.Equal(heading.Spoken, AutomationProperties.GetName(fold));
+        Assert.True(fold.Focus(NavigationMethod.Tab));
+        RenderedShell.Drain();
+        Press(shell, PhysicalKey.ArrowDown);
+        var first = Assert.IsType<EntryRow>(entries.Selected);
+        Press(shell, PhysicalKey.ArrowDown);
+        Assert.NotSame(first, entries.Selected);
+
+        // Up from there passes back over the heading without choosing it.
+        Press(shell, PhysicalKey.ArrowUp);
+        Press(shell, PhysicalKey.Home);
+        Assert.IsType<EntryRow>(entries.Selected);
+        Assert.IsType<ListSection>(((Avalonia.Visual?)shell.Window.FocusManager?.GetFocusedElement())?.DataContext);
+    });
+
+    [Fact]
+    public Task A_row_whose_password_needs_review_carries_the_dot_and_says_so() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-list-attention-", Seed);
+        await shell.Shell.Recommendations.Checking.ConfigureAwait(true);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.GroupByCommand.Execute(ListGrouping.None);
+        shell.Frame();
+
+        var forum = entries.Rows.Single(row => row.Title == "forum");
+        Assert.True(forum.NeedsAttention);
+        Assert.Contains(Resources.Strings.NeedsReview, forum.ToString(), StringComparison.Ordinal);
+        var dotted = shell.Window.GetVisualDescendants().OfType<Border>().Where(dot => dot.Name == "AttentionDot" && dot.IsEffectivelyVisible).Select(dot => dot.DataContext).ToList();
+        Assert.Contains(forum, dotted);
+        Assert.DoesNotContain(entries.Rows.Single(row => row.Title == "forum (old)"), dotted);
+    });
+
+    /// <summary>Details is always shown under its label, with no disclosure, as drawn; History from the item's menu shows the history in the fields' place.</summary>
+    [Fact]
+    public Task Details_shows_under_its_label_and_History_from_the_menu_replaces_the_fields() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-pane-details-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+
+        Assert.True(shell.Named<BoxedTable>("DetailsRows").IsEffectivelyVisible, "Details is not shown");
+        Assert.True(shell.Named<Control>("ChangedRow").IsEffectivelyVisible, "Details doesn't say when the item changed");
+
+        // What the item menu's Show history runs.
+        entries.Detail!.History.ToggleCommand.Execute(null);
+        RenderedShell.Drain();
+
+        Assert.True(entries.Detail.History.IsOpen);
+        Assert.True(shell.Named<Control>("HistoryForm").IsEffectivelyVisible, "History did not show");
+        Assert.False(shell.Named<Border>("ItemFields").IsEffectivelyVisible, "the fields stayed beside the history");
+
+        var revisions = shell.Named<ListBox>("Revisions");
+        revisions.SelectedIndex = 1;
+        shell.Frame();
+        var first = Assert.IsType<ListBoxItem>(revisions.ContainerFromIndex(0));
+        Assert.DoesNotContain(first.GetVisualDescendants().OfType<Separator>(), line => line.IsEffectivelyVisible);
+        var row = Assert.IsType<ListBoxItem>(revisions.ContainerFromIndex(1));
+        Assert.True(row.IsSelected);
+        var fill = row.GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
+        var rule = row.GetVisualDescendants().OfType<Separator>().Single(line => line.IsEffectivelyVisible);
+        Assert.Equal(1, rule.Bounds.Height);
+        Assert.Equal(0, fill.BorderThickness.Bottom);
+        Assert.True(rule.TranslatePoint(new Point(0, rule.Bounds.Height), row)!.Value.Y <= fill.TranslatePoint(default, row)!.Value.Y, "the chosen row's fill covers the line over it");
+        var restore = row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreRow");
+        Assert.True(restore.IsEffectivelyVisible);
+        Assert.Equal(1, restore.FindAncestorOfType<HoverActions>()!.Opacity);
+    });
+
+    /// <summary>Shift with an arrow and typing a heading's first letter choose rows as plain keys do, never a heading.</summary>
+    [Fact]
+    public Task Shift_arrows_and_type_ahead_never_choose_a_heading() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-shift-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Frame();
+        var rows = shell.Named<ListBox>("Rows");
+        var first = entries.ListedRows.OfType<EntryRow>().First();
+        entries.Selected = first;
+        RenderedShell.Drain();
+        Assert.IsType<ListBoxItem>(rows.ContainerFromItem(first)).Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+
+        shell.Window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.Shift);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.ArrowUp, RawInputModifiers.Shift);
+        RenderedShell.Drain();
+        Assert.IsType<EntryRow>(rows.SelectedItem);
+
+        WindowInput.Type(shell.Window, "T");
+        RenderedShell.Drain();
+        Assert.True(rows.SelectedItem is null or EntryRow, $"the list chose {rows.SelectedItem}");
+        Assert.IsType<EntryRow>(entries.Selected);
+    });
+
+    /// <summary>The list drawn again under another grouping keeps its chosen row chosen, as the pane keeps the item.</summary>
+    [Fact]
+    public Task Grouping_again_keeps_the_row_chosen_in_the_list() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-regroup-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Frame();
+        var rows = shell.Named<ListBox>("Rows");
+        entries.Selected = entries.Rows.First(row => row.Title == "forum");
+        RenderedShell.Drain();
+
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+        RenderedShell.Drain();
+        Assert.Same(entries.Selected, rows.SelectedItem);
+
+        entries.GroupByCommand.Execute(ListGrouping.None);
+        RenderedShell.Drain();
+        Assert.Same(entries.Selected, rows.SelectedItem);
+
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+        entries.GroupByCommand.Execute(ListGrouping.None);
+        RenderedShell.Drain();
+        Assert.Contains(entries.ListedRows, row => ReferenceEquals(row, entries.Selected));
+        Assert.Same(entries.Selected, rows.SelectedItem);
+    });
+
+    /// <summary>A heading's row is announced with its fold, as its words say it.</summary>
+    [Fact]
+    public Task A_headings_row_is_announced_with_its_fold() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-spoken-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+        shell.Frame();
+        var rows = shell.Named<ListBox>("Rows");
+        var heading = entries.ListedRows.OfType<ListSection>().First();
+
+        Assert.Equal(heading.ToString(), Avalonia.Automation.AutomationProperties.GetName(Assert.IsType<ListBoxItem>(rows.ContainerFromItem(heading))));
+        Assert.EndsWith("open", heading.ToString(), StringComparison.Ordinal);
+    });
+
+    /// <summary>A row's dot follows Security's check, which may finish after the list is drawn.</summary>
+    [Fact]
+    public Task A_rows_dot_follows_a_check_that_finishes_after_the_list_draws() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-list-late-check-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "forum", Username = "me", Password = "Zr8$wq1Np0aE-long-enough-1", Url = "https://forum.example.com" });
+            vault.AddEntry(new VaultEntry { Title = "forum (old)", Username = "old me", Password = "Kp3@vB8nQ2xL-long-enough-2", Url = "https://www.example.com" });
+        });
+        await shell.Shell.Recommendations.Checking.ConfigureAwait(true);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Frame();
+        Assert.DoesNotContain(Dotted(shell), row => row is EntryRow);
+
+        var forum = new EntryName(string.Empty, "forum");
+        Assert.True(shell.Session.Unlocked!.UpdateEntry(shell.Session.Unlocked.Find(forum)! with { Password = _weak }));
+        shell.Shell.Recommendations.Check();
+        await shell.Shell.Recommendations.Checking.ConfigureAwait(true);
+        RenderedShell.Drain();
+
+        shell.Frame();
+        Assert.Equal(["forum"], Dotted(shell).OfType<EntryRow>().Select(row => row.Title));
+    });
+
+    /// <summary>A new vault's list offers the two ways to a first item in the window's own size, and nothing to sort or narrow, until it has one.</summary>
+    [Fact]
+    public Task An_empty_vault_offers_new_item_and_import() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-empty-", Empty, fileName: "Personal.kdbx", picker: new FakeVaultFilePicker());
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Frame();
+
+        var add = shell.Named<Button>("NewItemFromEmpty");
+        var import = shell.Named<Button>("ImportFromEmpty");
+        Assert.Equal(("New item", "Import"), (add.Content, import.Content));
+        Assert.All(new[] { add, import }, link => Assert.True(link is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && link.Classes.Contains("link")));
+        Assert.Equal("0", shell.Named<TextBlock>("ListCount").Text);
+        Assert.False(shell.Named<Button>("SortMenu").IsVisible);
+        Assert.False(shell.Named<Button>("KindMenu").IsVisible);
+        Assert.Equal("Search Personal", shell.Shell.SearchPlaceholder);
+
+        // The links take a click: the list lies under them.
+        shell.Shell.SearchBar.Run("nothing");
+        shell.Frame();
+        Assert.False(add.IsVisible || import.IsVisible);
+        shell.Tap(shell.Named<Button>("ClearSearch"));
+        Assert.Equal(string.Empty, entries.Search);
+        shell.Frame();
+
+        shell.Tap(import);
+        Assert.True(shell.Shell.HasImport);
+        shell.Shell.ImportSheet!.CancelCommand.Execute(null);
+        shell.Frame();
+
+        shell.Tap(add);
+        RenderedShell.Drain();
+
+        Assert.Equal(ItemTemplate.Login, entries.NewItem!.Template);
+        Assert.False(shell.Named<EmptyState>("ListEmpty").IsVisible);
+        entries.NewItem.Title = "first";
+        entries.ConfirmAddCommand.Execute(null);
+        RenderedShell.Drain();
+
+        Assert.Equal(["first"], entries.Rows.Select(row => row.Title));
+        Assert.True(shell.Named<Button>("SortMenu").IsVisible && shell.Named<Button>("KindMenu").IsVisible);
+        Assert.Equal("Search 1 item", shell.Shell.SearchPlaceholder);
+
+        static void Empty(Vault vault)
+        {
+            foreach (var entry in vault.ReadEntries())
+            {
+                Assert.NotEqual(DeletionOutcome.NothingMatched, vault.RemoveEntry(new EntryName(entry.GroupPath, entry.Title) { Uuid = entry.Uuid }));
+            }
+
+            vault.EmptyRecycleBin();
+        }
+    });
+
+    // The rows whose attention dot is drawn.
+    private static List<object?> Dotted(RenderedShell shell) =>
+        [.. shell.Window.GetVisualDescendants().OfType<Border>().Where(dot => dot.Name == "AttentionDot" && dot.IsEffectivelyVisible).Select(dot => dot.DataContext)];
+
+    private static void Press(RenderedShell shell, PhysicalKey key)
+    {
+        shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        RenderedShell.Drain();
+    }
+}

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -7,7 +6,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
-using Avalonia.Platform;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Xunit;
@@ -19,10 +17,16 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <param name="Size">The size.</param>
 /// <param name="LetterSpacing">The tracking.</param>
 /// <param name="Shades">How strongly a shown value's letters, digits and symbols stand off their ground, where they take colours of their own; null for one ink.</param>
-internal readonly record struct TextStyle(Typeface Typeface, double Size, double LetterSpacing = 0, RunShades? Shades = null)
+/// <param name="MaskSpacing">The tracking of a mask's dots, which a value's letters don't take.</param>
+/// <param name="MaskTypeface">The face of a mask's dots, where a shown value takes another; null for the same.</param>
+/// <param name="MaskSize">The size of a mask's dots, where a shown value takes another; null for the same.</param>
+internal readonly record struct TextStyle(Typeface Typeface, double Size, double LetterSpacing = 0, RunShades? Shades = null, double MaskSpacing = 0, Typeface? MaskTypeface = null, double? MaskSize = null)
 {
     /// <summary>The style <see cref="RevealedValue"/> draws its value and its dots in, with how far each of its value's runs stands off the ground under it.</summary>
-    internal static TextStyle Of(RevealedValue cell) => new(new Typeface(cell.FontFamily), cell.FontSize, Shades: RunShades.Of(cell));
+    internal static TextStyle Of(RevealedValue cell) => new(new Typeface(cell.ShownFontFamily ?? cell.FontFamily), cell.ShownFontSize ?? cell.FontSize, Shades: RunShades.Of(cell), MaskSpacing: cell.MaskSpacing, MaskTypeface: new Typeface(cell.FontFamily), MaskSize: cell.FontSize);
+
+    /// <summary>The style <see cref="SecretEditor"/> draws what is typed in: its value with how far each of its runs stands off the ground under it, or its dots the mask's spacing apart.</summary>
+    internal static TextStyle Of(SecretEditor editor) => new(new Typeface(editor.FontFamily), editor.FontSize, Shades: RunShades.Of(editor), MaskSpacing: editor.MaskSpacing);
 
     internal static TextStyle Of(TextBlock block) =>
         new(new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch), block.FontSize, block.LetterSpacing);
@@ -35,14 +39,19 @@ internal readonly record struct TextStyle(Typeface Typeface, double Size, double
 internal sealed record RunShades(IBrush Letters, IBrush Digits, IBrush Symbols)
 {
     /// <summary>The shades <paramref name="cell"/> draws a shown value in, or null where its digits and symbols take the letters' colour.</summary>
-    internal static RunShades? Of(RevealedValue cell)
+    internal static RunShades? Of(RevealedValue cell) => Of(cell.Foreground, cell.DigitBrush, cell.SymbolBrush, Ground(cell, cell.RevealBackground));
+
+    /// <summary>The shades <paramref name="editor"/> draws the value being edited in, or null where its digits and symbols take the letters' colour.</summary>
+    internal static RunShades? Of(SecretEditor editor) => Of(editor.Foreground, editor.DigitBrush, editor.SymbolBrush, Ground(editor, face: null));
+
+    private static RunShades? Of(IBrush? foreground, IBrush? digits, IBrush? symbols, Color? under)
     {
-        if (cell.Foreground is not ISolidColorBrush letters || (cell.DigitBrush is null && cell.SymbolBrush is null) || Ground(cell) is not { } ground)
+        if (foreground is not ISolidColorBrush letters || (digits is null && symbols is null) || under is not { } ground)
         {
             return null;
         }
 
-        var contrasts = new[] { letters, cell.DigitBrush as ISolidColorBrush ?? letters, cell.SymbolBrush as ISolidColorBrush ?? letters }
+        var contrasts = new[] { letters, digits as ISolidColorBrush ?? letters, symbols as ISolidColorBrush ?? letters }
             .Select(brush => Math.Abs(Level(brush.Color) - Level(ground)))
             .ToArray();
         var strongest = contrasts.Max();
@@ -64,15 +73,15 @@ internal sealed record RunShades(IBrush Letters, IBrush Digits, IBrush Symbols)
     /// <summary>What the frame measures a colour as: the mean of its channels, as <see cref="DrawnFrame"/> reads a pixel.</summary>
     private static double Level(Color color) => (color.R + color.G + color.B) / (3 * 255d);
 
-    /// <summary>The colour the cell is drawn on: its own face while it has one, else the nearest opaque ground under it.</summary>
-    private static Color? Ground(RevealedValue cell)
+    /// <summary>The colour a value is drawn on: the control's own face while it has an opaque one, else the nearest opaque ground under it.</summary>
+    private static Color? Ground(Visual drawing, IBrush? face)
     {
-        if (cell.RevealBackground is ISolidColorBrush { Color.A: 255 } face)
+        if (face is ISolidColorBrush { Color.A: 255 } own)
         {
-            return face.Color;
+            return own.Color;
         }
 
-        foreach (var visual in cell.GetVisualAncestors())
+        foreach (var visual in drawing.GetVisualAncestors())
         {
             var background = visual switch
             {
@@ -106,8 +115,8 @@ internal sealed record RunShades(IBrush Letters, IBrush Digits, IBrush Symbols)
 /// <para>
 /// The reference is cropped to its ink, so what is matched is the glyphs and their spacing. A
 /// score of 1 is the same picture; <see cref="Threshold"/> was set from measured scores: a drawn
-/// value scores near 1, and dots, or another value of the same length drawn in
-/// the same cell, score far below it.
+/// value scores near 1, and dots, or another value of the same length sharing no
+/// character with it, drawn in the same cell, score far below it.
 /// </para>
 /// </remarks>
 internal sealed class DrawnFrame
@@ -143,14 +152,52 @@ internal sealed class DrawnFrame
     /// </remarks>
     internal static DrawnFrame Capture(TopLevel window)
     {
-        using var bitmap = window.CaptureRenderedFrame();
-        Assert.True(bitmap is not null, "the session drew no frame; it must render with Skia");
-
+        using var bitmap = Render(window);
         var (luminance, width, height) = ReadLuminance(bitmap);
-        var frame = new DrawnFrame(luminance, width, height, window.RenderScaling);
-        Assert.True(frame.IsDrawn, "the captured frame is one flat colour");
-        return frame;
+        var first = luminance[0];
+        Assert.True(luminance.Any(value => Different(value, first)), "the captured frame is one flat colour");
+        return new DrawnFrame(luminance, width, height, window.RenderScaling);
     }
+
+    /// <summary>Checks the same frame when the caller needs no pixels for later comparisons.</summary>
+    internal static void AssertDrawn(TopLevel window)
+    {
+        using var bitmap = Render(window);
+        Assert.True(HasContrast(bitmap), "the captured frame is one flat colour");
+    }
+
+    private static WriteableBitmap Render(TopLevel window)
+    {
+        var bitmap = window.CaptureRenderedFrame();
+        Assert.True(bitmap is not null, "the session drew no frame; it must render with Skia");
+        return bitmap;
+    }
+
+    internal static bool HasContrast(Bitmap bitmap) => FramePixels.Read(bitmap, pixels =>
+    {
+        var first = 0f;
+        var height = bitmap.PixelSize.Height;
+        for (var y = 0; y < height; y++)
+        {
+            var row = pixels.Row(y);
+            if (y == 0)
+            {
+                first = Luminance(row, 0);
+            }
+
+            for (var at = 0; at < row.Length; at += 4)
+            {
+                if (Different(Luminance(row, at), first))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    });
+
+    private static bool Different(float value, float first) => Math.Abs(value - first) > 0.05f;
 
     /// <summary>The pixels <paramref name="control"/> occupies in this frame, with a small margin.</summary>
     /// <remarks>Asserts the control is on screen, since a check of an off-screen control proves nothing.</remarks>
@@ -169,6 +216,9 @@ internal sealed class DrawnFrame
 
         return new PixelRect(pixels.X - 4, pixels.Y - 4, pixels.Width + 8, pixels.Height + 8).Intersect(Everywhere);
     }
+
+    /// <summary>How light the pixel under a point of the window is, from 0 to 1.</summary>
+    internal float LightAt(Point point) => _luminance[((int)(point.Y * Scaling) * Width) + (int)(point.X * Scaling)];
 
     /// <summary>Which pixels of <paramref name="within"/> are more than halfway from its top-left corner's ground to its strongest ink: what is drawn there as a silhouette, whatever its colour or contrast.</summary>
     internal bool[] Shape(PixelRect within)
@@ -224,15 +274,6 @@ internal sealed class DrawnFrame
         return bestCoarse < _coarseThreshold ? bestCoarse : best;
     }
 
-    private bool IsDrawn
-    {
-        get
-        {
-            var first = _luminance[0];
-            return _luminance.Any(value => Math.Abs(value - first) > 0.05f);
-        }
-    }
-
     /// <summary>Absolute normalized cross-correlation of the reference against the frame at one offset.</summary>
     private double Correlate(Reference reference, int left, int top, int[] indices)
     {
@@ -266,30 +307,29 @@ internal sealed class DrawnFrame
     private static (float[] Luminance, int Width, int Height) ReadLuminance(Bitmap bitmap)
     {
         var size = bitmap.PixelSize;
-        using var copy = new WriteableBitmap(size, bitmap.Dpi, PixelFormat.Bgra8888, AlphaFormat.Premul);
-        using var buffer = copy.Lock();
-
-        bitmap.CopyPixels(buffer);
-
-        var bytes = new byte[buffer.RowBytes * size.Height];
-        Marshal.Copy(buffer.Address, bytes, 0, bytes.Length);
-
-        var luminance = new float[size.Width * size.Height];
-
-        for (var y = 0; y < size.Height; y++)
+        return FramePixels.Read(bitmap, pixels =>
         {
-            for (var x = 0; x < size.Width; x++)
+            var luminance = new float[size.Width * size.Height];
+
+            for (var y = 0; y < size.Height; y++)
             {
-                var at = (y * buffer.RowBytes) + (x * 4);
-
-                // Composited over white, so a transparent pixel reads as background rather than ink.
-                var alpha = bytes[at + 3] / 255f;
-                var average = (bytes[at] + bytes[at + 1] + bytes[at + 2]) / (3 * 255f);
-                luminance[(y * size.Width) + x] = average + (1 - alpha);
+                var row = pixels.Row(y);
+                for (var x = 0; x < size.Width; x++)
+                {
+                    luminance[(y * size.Width) + x] = Luminance(row, x * 4);
+                }
             }
-        }
 
-        return (luminance, size.Width, size.Height);
+            return (luminance, size.Width, size.Height);
+        });
+    }
+
+    // Composited over white, so a transparent pixel reads as background rather than ink.
+    private static float Luminance(ReadOnlySpan<byte> row, int at)
+    {
+        var alpha = row[at + 3] / 255f;
+        var average = (row[at] + row[at + 1] + row[at + 2]) / (3 * 255f);
+        return average + (1 - alpha);
     }
 
     /// <summary>A text drawn alone, black on white, cropped to its ink.</summary>
@@ -320,14 +360,17 @@ internal sealed class DrawnFrame
 
         internal static Reference Of(string text, TextStyle style, double scaling)
         {
-            // FormattedText has no letter spacing, so a tracked heading is laid out as a TextBlock lays it out.
-            using var tracked = style.LetterSpacing == 0 ? null : new TextLayout(text, style.Typeface, style.Size, Brushes.Black, letterSpacing: style.LetterSpacing);
+            // FormattedText has no letter spacing, so a tracked heading, and a mask's tracked dots, are laid out as a TextBlock lays them out.
+            var (spacing, typeface, fontSize) = text.Length > 0 && text.All(character => character == '•')
+                ? (style.MaskSpacing, style.MaskTypeface ?? style.Typeface, style.MaskSize ?? style.Size)
+                : (style.LetterSpacing, style.Typeface, style.Size);
+            using var tracked = spacing == 0 ? null : new TextLayout(text, typeface, fontSize, Brushes.Black, letterSpacing: spacing);
             var layout = new FormattedText(
                 text,
                 CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight,
-                style.Typeface,
-                style.Size,
+                typeface,
+                fontSize,
                 style.Shades?.Letters ?? Brushes.Black);
 
             // A shown value's runs are coloured as the cell colours them; its dots never are.

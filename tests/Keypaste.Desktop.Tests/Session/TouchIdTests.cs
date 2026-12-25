@@ -1,7 +1,7 @@
 using System.Runtime.Versioning;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -108,7 +108,7 @@ public sealed class TouchIdTests : IDisposable
         }
 
         Assert.Equal(1, landed);
-        Assert.Equal(QuickUnlockOutcome.Unavailable, session.KeepForQuickUnlock());
+        Assert.Equal(QuickUnlockOutcome.Unavailable, session.TurnOnQuickUnlock());
         session.Lock(VaultLockReason.Manual);
 
         Assert.False(session.CanResume(_fixture.Path_));

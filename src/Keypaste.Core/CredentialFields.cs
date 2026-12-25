@@ -19,20 +19,10 @@ public static class CredentialFields
     /// <remarks>Lower-case, so no custom field that leaves by name can be called this.</remarks>
     public const string Attachment = "attachment";
 
-    /// <summary>How a remembered answer, a cooldown or a run's source names one attachment within its item: <c>attachment:</c> and its name.</summary>
-    /// <param name="name">The attachment's name.</param>
-    /// <returns>Such as <c>attachment:SSH_KEY</c>.</returns>
-    public static string AttachmentSubject(string name) => Attachment + ":" + name;
-
-    /// <summary>The attachment a subject <see cref="AttachmentSubject"/> wrote names, or null for a field.</summary>
-    /// <param name="subject">A field's name or an attachment's subject.</param>
-    /// <returns>The attachment's name, or null.</returns>
-    public static string? AttachmentOf(string subject)
-    {
-        ArgumentNullException.ThrowIfNull(subject);
-
-        return subject.StartsWith(Attachment + ":", StringComparison.Ordinal) ? subject[(Attachment.Length + 1)..] : null;
-    }
+    /// <summary>Whether a request's word means something other than a custom field called the same: a standard field, the current code or an attachment.</summary>
+    /// <param name="field">What a request names.</param>
+    /// <returns><see langword="true"/> for one of <see cref="All"/>, <see cref="Totp"/> and <see cref="Attachment"/>.</returns>
+    internal static bool IsRequestWord(string field) => IsStandard(field) || field is Totp or Attachment;
 
     /// <summary>The standard releasable field names, lower-case, in the order the schema lists them.</summary>
     public static IReadOnlyList<string> All { get; } = ["password", "username", "url", "notes"];
@@ -88,12 +78,22 @@ public static class CredentialFields
     {
         ArgumentNullException.ThrowIfNull(field);
 
+        return IsHeldCustom(field)
+            && !string.Equals(field, Totp, StringComparison.Ordinal)
+            && !string.Equals(field, Attachment, StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether a person may pick this custom field out of an item: any name <see cref="IsAgentCustom"/> accepts, and one that is a request word, which here names the field itself.</summary>
+    /// <param name="field">The custom field's name.</param>
+    /// <returns><see langword="false"/> for a standard field's name in any case, a one-time-password seed field, and a name empty, over <see cref="MaximumFieldLength"/> or holding a control character.</returns>
+    internal static bool IsHeldCustom(string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
         return field.Length is > 0 and <= MaximumFieldLength
             && !field.Any(char.IsControl)
             && !FieldNameRules.IsStandard(field)
-            && !TotpSpec.IsSeedField(field)
-            && !string.Equals(field, Totp, StringComparison.Ordinal)
-            && !string.Equals(field, Attachment, StringComparison.Ordinal);
+            && !TotpSpec.IsSeedField(field);
     }
 
     /// <summary>Whether a field name is one of <see cref="All"/>, spelled exactly.</summary>

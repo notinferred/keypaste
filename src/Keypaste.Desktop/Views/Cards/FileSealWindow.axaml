@@ -1,0 +1,111 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+                    xmlns:views="using:Keypaste.Desktop.Views.Cards"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    x:Class="Keypaste.Desktop.Views.Cards.FileSealWindow"
+                    x:DataType="vm:FileSealViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="keypaste: a folder's .env.keypaste changed"
+                    Width="{StaticResource KpCardWindowWidth}"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
+  </Window.Styles>
+
+  <!-- A claim card for a folder's file whose seal fails or is missing. The comparison with the copy last verified here sits in a
+       box of fixed height that scrolls, so no file can move the question or the buttons (THREATS.md T-2); a literal's value starts
+       masked. Nothing in the file is used until Seal again. Escape is Not now. -->
+
+  <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
+    <StackPanel>
+      <StackPanel Classes="claim-body">
+        <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
+        <views:PromptHead />
+
+        <StackPanel Classes="claim-title">
+          <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpCardIconGap}">
+            <ctl:KpIcon Classes="claim-muted" Icon="folder" Size="{StaticResource KpIconSizeCard}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Name="SubText" Classes="claim-muted size-13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+              <Run Classes="claim-name" Text="{Binding Folder}" /><Run Text="{Binding SubLine}" />
+            </TextBlock>
+          </Grid>
+        </StackPanel>
+
+        <Border Classes="claim-block" Height="{StaticResource KpCardDiffHeight}" Padding="{StaticResource KpCardDiffPad}">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+              <ItemsControl Name="DiffLines" ItemsSource="{Binding Lines}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FileSealLineViewModel">
+                    <Border Classes="diff-line" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}">
+                      <!-- The eye and the tag follow the line's text, and move under it only when the text fills the row. -->
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="{StaticResource KpDiffSignColumn}" />
+                          <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Classes="sign mono size-12" Text="{Binding Sign}" />
+                        <WrapPanel Grid.Column="1">
+                          <TextBlock Classes="mono size-12" Text="{Binding Text}" TextWrapping="Wrap" />
+                          <TextBlock Classes="mono" Classes.size-12="{Binding !IsMasked}" Classes.mask="{Binding IsMasked}" Text="{Binding ShownLiteral}" IsVisible="{Binding IsLiteral}" TextWrapping="Wrap" />
+                          <Button Classes="ghost inline-icon" Command="{Binding ToggleCommand}" IsVisible="{Binding IsLiteral}"
+                                  AutomationProperties.Name="{Binding EyeName}" ToolTip.Tip="{Binding EyeName}">
+                            <ctl:KpIcon Classes="small" Icon="{Binding EyeIcon}" />
+                          </Button>
+                          <ctl:TagChip Classes="outline warn diff" IsVisible="{Binding IsLiteral}" Content="literal" />
+                        </WrapPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Name="MoreText" Classes="claim-muted mono size-12" Margin="{StaticResource KpDiffMoreMargin}" Text="{Binding MoreLines}"
+                         IsVisible="{Binding MoreLines, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Border Classes="diff-line" IsVisible="{Binding ShowsSealLine}">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource KpDiffSignColumn}" />
+                    <ColumnDefinition />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Classes="mono size-12" Text=" " />
+                  <WrapPanel Grid.Column="1">
+                    <TextBlock Name="SealLineText" Classes="claim-muted mono size-12" Text="{Binding SealLine}" TextWrapping="Wrap" />
+                    <ctl:TagChip Classes="outline warn diff" Content="fails" />
+                  </WrapPanel>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpCardIconGap}" IsVisible="{Binding HasAddedLiteral}">
+          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="{StaticResource KpIconSizeCard}" />
+          <TextBlock Grid.Column="1" Name="LiteralWarningText" Classes="claim-line size-13" Text="{Binding LiteralWarning}" />
+        </Grid>
+        <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" />
+
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" IsVisible="{Binding DetailsOpen}">
+          <TextBlock Grid.Row="0" Classes="fact" Text="Asked by" />
+          <TextBlock Grid.Row="0" Grid.Column="1" Name="RequesterText" Text="{Binding RequesterAgent}" />
+          <TextBlock Grid.Row="1" Classes="fact" Text="Process" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
+        </Grid>
+        <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
+          <Button Name="Deny" Classes="answer danger secondary" Content="Not now" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="answer primary" Content="{Binding SealLabel}" Command="{Binding AllowOnceCommand}" IsVisible="{Binding CanSeal}" />
+        </UniformGrid>
+        <views:PromptFoot />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+
+</views:PromptWindow>

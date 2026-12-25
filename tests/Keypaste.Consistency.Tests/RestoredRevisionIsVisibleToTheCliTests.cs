@@ -2,7 +2,7 @@ using Keypaste.Cli;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -96,6 +96,8 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
 
     private static EntryDetailViewModel Select(Screen screen, string title)
     {
+        // A variable is left out of All items, so it is found as a person finds it, by a search.
+        screen.Model.Search = title;
         screen.Model.Selected = screen.Model.Rows.Single(row => row.Title == title);
 
         var detail = screen.Model.Detail!;
@@ -107,7 +109,7 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
     private static void Replace(EntryDetailViewModel detail, string password)
     {
         // The password's editor starts holding the stored value; the replacement is typed over it.
-        detail.EditPartCommand.ExecuteAsync(ItemParts.Password).GetAwaiter().GetResult();
+        detail.EditCommand.Execute(null);
         detail.NewPassword.Clear();
 
         foreach (var c in password)
@@ -116,7 +118,7 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
         }
 
         // The command saves off the caller's thread; nothing here owns a window's thread, so waiting for it is what a person does.
-        detail.KeepCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        detail.SaveCommand.ExecuteAsync(null).GetAwaiter().GetResult();
     }
 
     private static void Restore(EntryDetailViewModel detail, bool oldest)

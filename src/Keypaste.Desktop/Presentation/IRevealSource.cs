@@ -33,6 +33,9 @@ internal interface IRevealSource
     /// </remarks>
     void Conceal();
 
+    /// <summary>Whether the value moves on only by the person's own hand, typed or generated, so each <see cref="Changed"/> starts its time on screen again.</summary>
+    bool ChangesByHand => false;
+
     /// <summary>The value has moved on, so a control showing it reads it again.</summary>
     /// <remarks>
     /// Raised by a source whose value changes under it, such as a TOTP code at the end of its period or a

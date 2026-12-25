@@ -1,0 +1,195 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    The main window's frame (DESIGN, Window and panes): the title bar over the panes' columns, the sidebar or the icon rail it folds
+    to, the place in view, the strips at the window's foot, and the notices and toasts over the content. The panes are tinted layers
+    over the backdrop, split by hairlines, never floating cards. The sidebar's and the rail's rows are item container themes in
+    Lists.axaml.
+    Classes:
+      Border.title-bar        the title bar, each pane's tint under it as under the pane
+      Button.vault-heading    the sidebar's heading: the vault's name in the label size, dim, with ⌄
+      Border.side-pane        the sidebar and the rail, on the sidebar's tint with a hairline at their right
+      Grid.content-column     the place in view, on the item pane's tint unless it draws its own panes (own-panes)
+      StackPanel.notices      every notice at the window's foot; StackPanel.toasts the toasts just above them
+  -->
+
+  <!-- The title bar takes presses over the tints that follow the panes beneath it. -->
+  <Style Selector="Border.title-bar">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpTitleBarBorderThickness}" />
+  </Style>
+  <Style Selector="StackPanel.title-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpTitleActionsSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.title-end">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpTitleEndSpacing}" />
+    <Setter Property="Margin" Value="{StaticResource KpTitleEndMargin}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- The vault's save state and the idle lock's countdown: an icon, spinner or dot before its words at the meta size in muted; the
+       danger colour while the file can't be read or changed on disk. -->
+  <Style Selector="StackPanel.save-state">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpSaveStateSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.save-state > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.save-state > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="StackPanel.save-state > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="StackPanel.save-state.danger > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+
+  <!-- The sidebar and the rail: the sidebar's tint, a hairline at the right, the rows inset from the pane's edges. -->
+  <Style Selector="Border.side-pane">
+    <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpSidePaneBorderThickness}" />
+  </Style>
+  <Style Selector="Border.side-pane > DockPanel">
+    <Setter Property="Margin" Value="{DynamicResource KpSidePaneMargin}" />
+  </Style>
+  <Style Selector="Border.side-pane.rail > DockPanel">
+    <Setter Property="Margin" Value="{StaticResource KpRailMargin}" />
+  </Style>
+  <!-- The line over the foot's places, which stays as the places above it scroll. -->
+  <Style Selector="Border.side-pane > DockPanel > Separator">
+    <Setter Property="Margin" Value="{DynamicResource KpSideRuleMargin}" />
+  </Style>
+  <Style Selector="Border.side-pane.rail > DockPanel > Separator">
+    <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="{StaticResource KpRailRuleMargin}" />
+  </Style>
+
+  <Style Selector="Button.vault-heading">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="{DynamicResource KpVaultHeadingPadding}" />
+    <Setter Property="Margin" Value="{StaticResource KpVaultHeadingMargin}" />
+    <Setter Property="Height" Value="{StaticResource KpVaultHeadingHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpVaultHeadingMinHeight}" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+  </Style>
+  <Style Selector="Button.vault-heading > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpVaultHeadingSpacing}" />
+  </Style>
+  <Style Selector="Button.vault-heading TextBlock">
+    <Setter Property="MaxWidth" Value="{StaticResource KpVaultHeadingMaxWidth}" />
+  </Style>
+  <Style Selector="Button.vault-heading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+
+  <!-- A row of the vault menu or the projects menu: its name, then 18 after whether the vault is locked, at the small size in muted, or the open
+       project's check; the one in view on the selection fill in the ink, its check in the accent, as the kit's current choice. -->
+  <Style Selector="Grid.menu-choice-row">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpMenuDetailGap}" />
+  </Style>
+  <Style Selector="Grid.menu-choice-row.vault">
+    <Setter Property="MinWidth" Value="{StaticResource KpVaultChoiceMinWidth}" />
+  </Style>
+  <Style Selector="Grid.menu-choice-row > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.menu-choice-row > TextBlock.state">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
+  <!-- The place in view sits on the item pane's tint; Items draws its list and item panes itself. -->
+  <Style Selector="Grid.content-column">
+    <Setter Property="Background" Value="{DynamicResource KpPaneItem}" />
+  </Style>
+  <Style Selector="Grid.content-column.own-panes">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.content.padded">
+    <Setter Property="Padding" Value="{StaticResource KpPaddedPadding}" />
+  </Style>
+  <!-- A screen under a place goes back up to it from its top left; the shell's title for a screen that draws none. -->
+  <Style Selector="Button.back-link">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Margin" Value="{StaticResource KpBackLinkMargin}" />
+  </Style>
+  <Style Selector="Button.back-link > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpBackLinkSpacing}" />
+  </Style>
+  <Style Selector="TextBlock.shell-title">
+    <Setter Property="Margin" Value="{StaticResource KpShellTitleMargin}" />
+  </Style>
+
+  <!-- A strip's row (Surfaces.axaml, Border.strip): its mark or icon, one sentence, and its links 12 apart. -->
+  <Style Selector="Border.strip > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpStripColumnSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.strip-links">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpStripLinksSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- The notices and the toasts at the window's foot, centred, 8 apart. -->
+  <Style Selector="StackPanel.notices, StackPanel.toasts">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="Spacing" Value="{StaticResource KpToastsSpacing}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpToastsMaxWidth}" />
+  </Style>
+  <!-- Each notice centres itself; one with lines under it takes the whole width. -->
+  <Style Selector="StackPanel.notices">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+  </Style>
+  <!-- A short stack casts its shadow outside the viewport. Clip while scrolling so the foot strips remain clear. -->
+  <Style Selector="ScrollViewer.reports:not(.overflow), ScrollViewer.reports:not(.overflow) /template/ ScrollContentPresenter">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <Style Selector="StackPanel.toast-list">
+    <Setter Property="Spacing" Value="{StaticResource KpToastListSpacing}" />
+  </Style>
+
+  <!-- A dialog the shell asks itself, on DESIGN's sheet: its parts 12 apart, the title row's mark 8 before it, a field's label 4 above it. -->
+  <Style Selector="StackPanel.sheet-body">
+    <Setter Property="Spacing" Value="{StaticResource KpSheetBodySpacing}" />
+  </Style>
+  <Style Selector="StackPanel.labelled">
+    <Setter Property="Spacing" Value="{StaticResource KpLabelledSpacing}" />
+  </Style>
+  <!-- The sheet a save waits on while the vault's YubiKey is touched: 440 wide; the key and its slot in a note 16 under the sub line,
+       its icon 9 before the words and the spinner at the end. -->
+  <Style Selector="ctl|SheetBox.touch">
+    <Setter Property="Width" Value="{StaticResource KpTouchSheetWidth}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpTouchSheetWidth}" />
+  </Style>
+  <Style Selector="ctl|Note.touch-key">
+    <Setter Property="Margin" Value="{StaticResource KpTouchKeyMargin}" />
+  </Style>
+  <Style Selector="ctl|Note.touch-key > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpTouchKeySpacing}" />
+  </Style>
+  <Style Selector="ctl|Note.touch-key > Grid > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ctl|Note.touch-key > Grid > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+  </Style>
+</Styles>

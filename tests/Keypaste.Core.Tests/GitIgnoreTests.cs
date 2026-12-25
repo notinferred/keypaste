@@ -97,6 +97,21 @@ public sealed class GitIgnoreTests : IDisposable
         Assert.False(state.Ignored);
     }
 
+    [Theory]
+    [InlineData(".env.*")]
+    [InlineData(".env.[ab]")]
+    public void Tracking_another_file_that_matches_a_pattern_is_not_tracking_the_chosen_file(string name)
+    {
+        _folder.Init();
+        File.WriteAllText(_folder.File_(".env.a"), "PORT=8000\n");
+        Assert.True(_folder.Git("add", "-f", "--", ".env.a").Succeeded);
+        var chosen = _folder.File_(name);
+
+        Assert.False(GitIgnore.Inspect(chosen, GitFolder.Runner).Tracked);
+        File.WriteAllText(_folder.File_(".gitignore"), ".env.*\n");
+        Assert.True(GitIgnore.Inspect(chosen, GitFolder.Runner).Ignored);
+    }
+
     [Fact]
     public void A_gitignore_that_cannot_be_written_fails_and_stays_as_it_was()
     {

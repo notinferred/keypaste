@@ -19,6 +19,8 @@ public sealed class ComputerRemovalTests : IDisposable
 {
     private const string _holdingKeypaste = """{"mcpServers": {"keypaste": {"command": "k"}, "other": {}}}""";
 
+    private const string _entry = "\"keypaste\" under \"mcpServers\"";
+
     private readonly string _root = Directory.CreateTempSubdirectory("keypaste-removal-").FullName;
     private readonly string _registryRoot = $@"Software\keypaste-tests\{Guid.NewGuid():n}";
     private readonly Dictionary<string, string> _variables;
@@ -47,6 +49,8 @@ public sealed class ComputerRemovalTests : IDisposable
     }
 
     private static McpClient Cursor => McpClientCatalog.Find("cursor")!;
+
+    private static McpClient ClaudeCode => McpClientCatalog.Find("claude-code")!;
 
     private static McpClient VsCode => McpClientCatalog.Find("vscode")!;
 
@@ -102,6 +106,20 @@ public sealed class ComputerRemovalTests : IDisposable
     }
 
     [Fact]
+    public void The_settings_file_kept_from_before_keypaste_is_named_with_its_tool_and_stays()
+    {
+        var cursor = Seed(Cursor, _holdingKeypaste);
+        File.WriteAllText(cursor + ".keypaste-backup", "before keypaste");
+        var removal = Removal(new RecordingLink(CliLinkState.Absent), new RecordingLogin(LoginEntry.None));
+
+        var plan = removal.Plan();
+        removal.Remove(plan);
+
+        Assert.Equal([new ToolOriginal("Cursor", McpConfigFile.BackupPath(cursor))], plan.Originals);
+        Assert.Equal("before keypaste", File.ReadAllText(cursor + ".keypaste-backup"));
+    }
+
+    [Fact]
     public void A_browser_another_program_answers_and_a_link_keypaste_did_not_write_are_never_listed()
     {
         PlantOther(HostBrowser.Edge);
@@ -121,11 +139,247 @@ public sealed class ComputerRemovalTests : IDisposable
 
         var plan = Removal(link: null, login: null).Plan();
 
-        Assert.True(plan.IsEmpty);
-        var tool = Assert.Single(plan.Unchecked);
-        Assert.Equal("VS Code", tool.Name);
+        Assert.Empty(plan.Steps);
+        Assert.Empty(plan.Unchecked);
+        var tool = Assert.Single(plan.ToolsLeft);
+        Assert.Equal(("VS Code", false, "\"keypaste\" under \"servers\"", unreadable), (tool.Tool, tool.Holds, tool.Entry, tool.Path));
         Assert.NotEmpty(tool.Reason);
         Assert.Equal("{ not json", File.ReadAllText(unreadable));
+    }
+
+    /// <summary>Looking starts no AI tool; removing starts only the command of a tool that holds keypaste, which takes it out.</summary>
+    [Fact]
+    public void An_AI_tools_command_starts_only_once_the_person_removes_and_only_where_keypaste_is()
+    {
+        var claude = Seed(ClaudeCode, _holdingKeypaste);
+        var codex = Seed(McpClientCatalog.Find("codex")!, "model = \"o\"\n");
+        Plant("claude");
+        Plant("codex");
+        var tools = new ToolCommands(starts: true) { Takes = () => File.WriteAllText(claude, """{"mcpServers": {"other": {}}}""") };
+        var removal = new ComputerRemoval(Machine, tools);
+
+        var plan = removal.Plan();
+
+        Assert.Equal([(RemovalKind.AiTool, "Claude Code")], plan.Steps.Select(step => (step.Kind, step.Name)));
+        Assert.Empty(plan.Unchecked);
+        Assert.Empty(tools.Calls);
+
+        var result = Assert.Single(removal.Remove(plan));
+
+        Assert.True(result.Removed, result.Reason);
+        Assert.Equal(["claude mcp remove --scope user keypaste"], tools.Calls);
+        Assert.True(removal.Plan().IsEmpty);
+        Assert.Equal("model = \"o\"\n", File.ReadAllText(codex));
+    }
+
+    /// <summary>A tool whose command is there but doesn't start still holds keypaste, so it is left for the person with its file, and the rest goes.</summary>
+    [Fact]
+    public void An_AI_tool_whose_command_does_not_start_is_listed_and_said_to_be_left()
+    {
+        var claude = Seed(ClaudeCode, _holdingKeypaste);
+        var cursor = Seed(Cursor, _holdingKeypaste);
+        Plant("claude");
+        var tools = new ToolCommands(starts: false);
+        var removal = new ComputerRemoval(Machine, tools);
+
+        var plan = removal.Plan();
+
+        Assert.Equal(["Claude Code", "Cursor"], plan.Connected.Order(StringComparer.Ordinal));
+        Assert.Empty(tools.Calls);
+
+        var results = removal.Remove(plan).ToDictionary(result => result.Step.Name);
+
+        Assert.Equal(new ToolLeft("Claude Code", "Claude Code could not be started", Holds: true, _entry, claude), results["Claude Code"].ToolLeft);
+        Assert.False(results["Claude Code"].Removed);
+        Assert.True(results["Cursor"].Removed, results["Cursor"].Reason);
+        Assert.Equal(_holdingKeypaste, File.ReadAllText(claude));
+        Assert.DoesNotContain("keypaste", File.ReadAllText(cursor), StringComparison.Ordinal);
+    }
+
+    /// <summary>The tool's settings decide whether keypaste is gone, not its command's word.</summary>
+    [Fact]
+    public void A_tool_whose_command_succeeds_but_leaves_the_entry_is_not_said_to_be_removed()
+    {
+        var claude = Seed(ClaudeCode, _holdingKeypaste);
+        Plant("claude");
+        var removal = new ComputerRemoval(Machine, new ToolCommands(starts: true));
+
+        var result = Assert.Single(removal.Remove(removal.Plan()));
+
+        Assert.False(result.Removed);
+        Assert.Equal(new ToolLeft("Claude Code", "Claude Code said it was removed, but it is still there", Holds: true, _entry, claude), result.ToolLeft);
+    }
+
+    [Fact]
+    public void A_tool_whose_settings_stop_reading_during_the_removal_is_not_said_to_be_removed()
+    {
+        var claude = Seed(ClaudeCode, _holdingKeypaste);
+        Plant("claude");
+        var removal = new ComputerRemoval(Machine, new ToolCommands(starts: true) { Takes = () => File.WriteAllText(claude, "{ not json") });
+
+        var left = Assert.Single(removal.Remove(removal.Plan())).ToolLeft;
+
+        Assert.Equal((false, claude), (left?.Holds, left?.Path));
+        Assert.Contains(claude, left!.Reason, StringComparison.Ordinal);
+    }
+
+    /// <summary>A tool that holds no keypaste is never mentioned, whatever is wrong with its command.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_AI_tool_without_keypaste_is_not_mentioned_when_its_command_does_not_start(bool unusable)
+    {
+        Seed(ClaudeCode, """{"mcpServers": {"other": {}}}""");
+        var machine = unusable ? Unusable("claude") : Machine;
+        Plant("codex");
+        var tools = new ToolCommands(starts: false);
+
+        var plan = new ComputerRemoval(machine, tools).Plan();
+
+        Assert.True(plan.IsEmpty);
+        Assert.Empty(plan.ToolsLeft);
+        Assert.Empty(tools.Calls);
+    }
+
+    /// <summary>keypaste in a tool whose command is gone, or not where keypaste looks, is left for the person with the tool's file, and nothing is started.</summary>
+    [Theory]
+    [InlineData("claude-code", "claude", _entry, _holdingKeypaste, false)]
+    [InlineData("claude-code", "claude", _entry, _holdingKeypaste, true)]
+    [InlineData("codex", "codex", "[mcp_servers.keypaste]", "[mcp_servers.keypaste]\ncommand = \"k\"\n", false)]
+    public void An_AI_tool_whose_command_is_not_found_is_listed_as_left_with_its_file(string id, string command, string entry, string settings, bool deadLink)
+    {
+        var tool = McpClientCatalog.Find(id)!;
+        var file = Seed(tool, settings);
+
+        if (deadLink)
+        {
+            Assert.SkipWhen(OperatingSystem.IsWindows(), "creating a link needs a right most Windows accounts lack");
+            Directory.CreateDirectory(_variables["PATH"]);
+            File.CreateSymbolicLink(Path.Combine(_variables["PATH"], command), Path.Combine(_root, "gone"));
+        }
+
+        var tools = new ToolCommands(starts: false);
+        var removal = new ComputerRemoval(Machine, tools);
+        var plan = removal.Plan();
+
+        Assert.False(plan.IsEmpty);
+        Assert.Empty(plan.Connected);
+        Assert.Equal([new ToolLeft(tool.DisplayName, $"its command, {command}, was not found", Holds: true, entry, file)], plan.ToolsLeft);
+        Assert.Empty(removal.Remove(plan));
+        Assert.Empty(tools.Calls);
+        Assert.Equal(settings, File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void An_AI_tool_whose_command_keypaste_cannot_start_is_listed_as_left_with_why()
+    {
+        var claude = Seed(ClaudeCode, _holdingKeypaste);
+        var machine = Unusable("claude");
+        var tools = new ToolCommands(starts: true);
+
+        var plan = new ComputerRemoval(machine, tools).Plan();
+
+        var left = Assert.Single(plan.ToolsLeft);
+        Assert.Equal(("Claude Code", true, claude), (left.Tool, left.Holds, left.Path));
+        Assert.Contains(OperatingSystem.IsWindows() ? "cannot start without cmd.exe" : "needs Node", left.Reason, StringComparison.Ordinal);
+        Assert.Empty(plan.Steps);
+        Assert.Empty(tools.Calls);
+    }
+
+    /// <summary>A healthy tool under nvm, off the short PATH an app opened from Finder has, is found and started with the node beside it.</summary>
+    [Fact]
+    public void An_AI_tool_nvm_holds_is_found_off_PATH_and_keypaste_taken_out_of_it()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a Windows app has the person's whole PATH");
+        var claude = Seed(ClaudeCode, _holdingKeypaste);
+        var bin = Path.Combine(_variables["HOME"], ".nvm", "versions", "node", "v24.0.0", "bin");
+        Plant("claude", bin, "#!/usr/bin/env node\n");
+        Plant("node", bin);
+        Assert.Equal([bin], Machine.ForARemoval().NodeFolders);
+        Assert.True(Machine.ForARemoval().LooksInInstallFolders);
+        var tools = new ToolCommands(starts: true) { Takes = () => File.WriteAllText(claude, "{}") };
+
+        // The install folders hold the real tools of the computer the test runs on, so only nvm's are searched here.
+        var removal = new ComputerRemoval(Machine with { NodeFolders = [bin] }, tools);
+        var result = Assert.Single(removal.Remove(removal.Plan()));
+
+        Assert.True(result.Removed, result.Reason);
+        Assert.Equal([$"node {Path.Combine(bin, "claude")} mcp remove --scope user keypaste"], tools.Calls);
+    }
+
+    /// <summary>Each version of Node nvm holds may have its own Claude Code, and an abandoned one could rewrite settings a later one keeps, so the newest is used.</summary>
+    [Fact]
+    public void The_newest_Node_nvm_holds_is_searched_first_compared_as_versions()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a Windows app has the person's whole PATH");
+        var claude = Seed(ClaudeCode, _holdingKeypaste);
+        var nvm = Path.Combine(_variables["HOME"], ".nvm", "versions", "node");
+        string[] bins = [.. new[] { "v22.1.0", "v18.20.4", "v9.11.2" }.Select(version => Path.Combine(nvm, version, "bin"))];
+
+        foreach (var bin in bins.Reverse())
+        {
+            Plant("claude", bin, "#!/usr/bin/env node\n");
+            Plant("node", bin);
+        }
+
+        Assert.Equal(bins, Machine.ForARemoval().NodeFolders);
+        var tools = new ToolCommands(starts: true) { Takes = () => File.WriteAllText(claude, "{}") };
+        var removal = new ComputerRemoval(Machine with { NodeFolders = Machine.ForARemoval().NodeFolders }, tools);
+
+        Assert.True(Assert.Single(removal.Remove(removal.Plan())).Removed);
+        Assert.Equal([$"node {Path.Combine(bins[0], "claude")} mcp remove --scope user keypaste"], tools.Calls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_AI_tool_whose_settings_do_not_read_is_named_found_or_not_without_being_started(bool found)
+    {
+        var claude = Seed(ClaudeCode, "{ not json");
+
+        if (found)
+        {
+            Plant("claude");
+        }
+
+        var tools = new ToolCommands(starts: true);
+        var removal = new ComputerRemoval(Machine, tools);
+
+        var plan = removal.Plan();
+
+        var left = Assert.Single(plan.ToolsLeft);
+        Assert.Equal(("Claude Code", false, _entry, claude), (left.Tool, left.Holds, left.Entry, left.Path));
+        Assert.Contains(claude, left.Reason, StringComparison.Ordinal);
+        Assert.Empty(removal.Remove(plan));
+        Assert.Empty(tools.Calls);
+        Assert.Equal("{ not json", File.ReadAllText(claude));
+    }
+
+    /// <summary>Settings moved where keypaste doesn't look are only a question where the tool is installed, as <c>keypaste doctor</c> has it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_AI_tool_whose_settings_were_moved_is_named_only_where_it_is_installed(bool found)
+    {
+        _variables["CLAUDE_CONFIG_DIR"] = Path.Combine(_root, "elsewhere");
+
+        if (found)
+        {
+            Plant("claude");
+        }
+
+        var plan = new ComputerRemoval(Machine, new NothingRuns()).Plan();
+
+        Assert.Equal(found ? [("Claude Code", false, null)] : [], plan.ToolsLeft.Select(left => (left.Tool, left.Holds, left.Path)));
+    }
+
+    [Fact]
+    public void Browser_fill_that_could_not_be_read_is_unchecked_and_no_AI_tool()
+    {
+        var plan = new ComputerRemoval(Machine, new NothingRuns()) { BrowsersUnreadable = "no home" }.Plan();
+
+        Assert.Equal([new RemovalNote("browser fill", "no home")], plan.Unchecked);
+        Assert.Empty(plan.ToolsLeft);
     }
 
     [Fact]
@@ -378,6 +632,54 @@ public sealed class ComputerRemovalTests : IDisposable
         {
             using var key = Registry.CurrentUser.CreateSubKey(_places.RegistryKey(browser));
             key.SetValue(null, file);
+        }
+    }
+
+    // A tool's command on this computer's PATH, which nothing runs: a runner of the test's answers for it.
+    private void Plant(string command, string? folder = null, string text = "#!/bin/sh\n", string extension = ".exe")
+    {
+        var path = Path.Combine(folder ?? _variables["PATH"], OperatingSystem.IsWindows() ? command + extension : command);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    // A machine where the tool's command is there but keypaste can't start it: a batch launcher of no known shape, or a script whose node is nowhere.
+    private McpClientMachine Unusable(string command)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            _variables["PATHEXT"] = ".EXE;.CMD";
+            Plant(command, text: "@echo off\r\n", extension: ".cmd");
+            return Machine;
+        }
+
+        var folder = Path.Combine(_root, "versions");
+        Plant(command, folder, "#!/usr/bin/env node\n");
+        return Machine with { NodeFolders = [folder] };
+    }
+
+    /// <summary>Records each command an AI tool would be started with, and answers as one that starts or doesn't.</summary>
+    private sealed class ToolCommands(bool starts) : IProcessRunner
+    {
+        internal List<string> Calls { get; } = [];
+
+        internal Action? Takes { get; init; }
+
+        public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout)
+        {
+            Calls.Add($"{Path.GetFileNameWithoutExtension(fileName)} {string.Join(' ', arguments)}");
+
+            if (starts)
+            {
+                Takes?.Invoke();
+            }
+
+            return new ProcessResult(ToolFound: starts, ExitCode: starts ? 0 : -1, string.Empty, string.Empty);
         }
     }
 

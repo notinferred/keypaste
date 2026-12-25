@@ -71,7 +71,7 @@ public sealed record SmartGroup(string Id, string Name, IReadOnlyList<SmartCondi
     public DateTimeOffset? Changed { get; init; }
 }
 
-/// <summary>One item as a smart group's conditions read it: names, dates and whether it has a one-time code or an attachment, never a value.</summary>
+/// <summary>One item as a smart group's conditions read it: names, dates, whether it has a one-time code or an attachment, and what its page shows unmasked, never a hidden value.</summary>
 /// <param name="Name">The item, with its UUID.</param>
 /// <param name="Kind">Its kind, one of <see cref="SmartGroups.Kinds"/>.</param>
 /// <param name="Tags">Its own tags.</param>
@@ -88,6 +88,9 @@ public sealed record SmartItem(EntryName Name, string Kind, IReadOnlyList<string
 
     /// <summary>Whether it holds an attachment.</summary>
     public bool HasAttachment { get; init; }
+
+    /// <summary>What else its page shows unmasked, which a saved search finds it by as the search bar does; empty unless <see cref="SmartGroups.ItemsOf"/> was asked for it.</summary>
+    internal IReadOnlyList<SearchName> Shown { get; init; } = [];
 
     /// <summary>Whether it may have a one-time code, judged by which of its fields hold anything, as a listing names them.</summary>
     public bool HasOneTimeCode => Fields.Contains(CredentialFields.Totp, StringComparer.Ordinal);
@@ -144,16 +147,6 @@ public static class SmartGroups
         ArgumentNullException.ThrowIfNull(conditions);
 
         return new SmartGroup(Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture), name.Trim(), conditions);
-    }
-
-    /// <summary>The group a tag makes in one click: named by the tag, listing every item carrying it.</summary>
-    /// <param name="tag">The tag.</param>
-    /// <returns>The group.</returns>
-    public static SmartGroup ForTag(string tag)
-    {
-        ArgumentNullException.ThrowIfNull(tag);
-
-        return New(tag, [new SmartCondition(SmartRule.TagIs, tag)]);
     }
 
     /// <summary>Whether keypaste will save this group.</summary>
@@ -246,14 +239,25 @@ public static class SmartGroups
         return new DateTimeOffset(day, zone.GetUtcOffset(day));
     }
 
-    /// <summary>Every item of an open vault as the conditions read it, keypaste's own and the recycle bin's left out; no value is read.</summary>
+    /// <summary>Every item of an open vault as the conditions read it, keypaste's own and the recycle bin's left out; no hidden value is read.</summary>
     /// <param name="vault">The vault.</param>
+    /// <param name="searched">Whether a <see cref="SmartRule.SearchFinds"/> condition will read them, which also needs what each item's page shows unmasked.</param>
     /// <returns>The items, in the order the vault lists them.</returns>
-    public static IReadOnlyList<SmartItem> ItemsOf(Vault vault)
+    public static IReadOnlyList<SmartItem> ItemsOf(Vault vault, bool searched = false)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        return vault.ReadSmartItems();
+        return vault.ReadSmartItems(searched);
+    }
+
+    /// <summary>Whether a group asks what a search finds, so its items are read with what their pages show.</summary>
+    /// <param name="group">The group.</param>
+    /// <returns><see langword="true"/> when one of its conditions is <see cref="SmartRule.SearchFinds"/>.</returns>
+    public static bool Searches(SmartGroup group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+
+        return group.Conditions.Any(condition => condition.Rule == SmartRule.SearchFinds);
     }
 
     /// <summary>The groups as the vault keeps them, JSON with stable property names.</summary>

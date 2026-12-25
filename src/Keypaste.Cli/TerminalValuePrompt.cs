@@ -1,4 +1,5 @@
 using Keypaste.Cli.Commands;
+using Keypaste.Cli.Prompting;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -109,7 +110,12 @@ internal static class TerminalValuePrompt
                 }
             }
 
-            using var secret = context.Prompt.ReadSecret(EditLines.Ask(context, $"{variable} (hidden): "));
+            using var secret = context.Prompt.ReadNewSecret(EditLines.Ask(context, $"{variable} (hidden): "), out var problem);
+
+            if (problem == SecretProblem.SeveralLines)
+            {
+                return new Answered([], wrote, $"more lines were pasted for {variable} than this prompt reads (keypaste project set --value-file saves a value of several lines)");
+            }
 
             if (secret is not { Length: > 0 })
             {
@@ -190,7 +196,7 @@ internal static class TerminalValuePrompt
 
         if (!canSave)
         {
-            return $"{named} {EnvResolution.OnSeveralItems} with different values, and the vault can't be saved from here to keep a pick";
+            return $"{named} {EnvResolution.OnSeveralItems} with different values, and no pick can be kept: {(vault.WriteBlock is { } block ? VaultWriteBlocks.Why(block) : "the vault can't be saved from here")}";
         }
 
         if (clashes.Count > SessionValues.MaximumAskedPerRequest)
@@ -258,7 +264,7 @@ internal static class TerminalValuePrompt
 
         using (log)
         {
-            var record = RequestRecords.Pick(AuditClient.Of(SessionAuthority.RunnerClient, CoreInfo.Version, null), clash, holder, "keypaste run's terminal", session: null, vault: null);
+            var record = RequestRecords.Pick(AuditClient.Of(AuditActor.Terminal, SessionAuthority.RunnerClient, CoreInfo.Version, null), clash, holder, RequestRecords.RunsTerminal, session: null, vault: null);
             return log.TryAppend(record, out _);
         }
     }
@@ -331,7 +337,7 @@ internal static class TerminalValuePrompt
         using (log)
         {
             var record = RequestRecords.Value(
-                AuditClient.Of(SessionAuthority.RunnerClient, CoreInfo.Version, null),
+                AuditClient.Of(AuditActor.Terminal, SessionAuthority.RunnerClient, CoreInfo.Version, null),
                 $"{survey.Project}/{survey.Stage}",
                 survey.Variable,
                 string.Empty,

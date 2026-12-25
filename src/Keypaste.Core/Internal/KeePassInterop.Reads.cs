@@ -64,32 +64,33 @@ internal sealed partial class KeePassInterop
     /// <remarks>
     /// The same traversal as <see cref="Collect"/>, so a result can never name a path a listing
     /// would not report, and the recycle bin is skipped for the reason <see cref="Bin"/> gives.
-    /// Only the four fields and the tags are read: <see cref="PwDefs.PasswordField"/> and
-    /// <see cref="PwDefs.NotesField"/> are never touched here, which is what makes
+    /// Only the four fields and the tags are read unless <c>shownAt</c> asks for more, and then only what <see cref="ShownNamesOf"/>
+    /// gives: <see cref="PwDefs.PasswordField"/> and a field that starts hidden are never touched here, which is what makes
     /// <see cref="MatchedFields"/>'s claim about them structural rather than a filter.
     /// </remarks>
     internal IReadOnlyList<EntryMatch> Search(SearchText query) => Search(query, [], default, TimeZoneInfo.Utc);
 
     /// <summary>
     /// Every entry <see cref="Search(SearchText)"/> finds that also meets each of a search's other terms, as a smart group's conditions
-    /// read it by <see cref="SmartItemOf"/>, which reads no value either.
+    /// read it by <see cref="SmartItemOf"/>, which reads no value either. With <paramref name="shownAt"/>, the changes the vault has seen, a word no name holds is also looked for in what else the entry's page
+    /// shows unmasked, as the app's search does; without, names alone are compared, as the terminal's does.
     /// </summary>
-    internal IReadOnlyList<EntryMatch> Search(SearchText query, IReadOnlyList<SmartCondition> filters, DateTimeOffset now, TimeZoneInfo zone)
+    internal IReadOnlyList<EntryMatch> Search(SearchText query, IReadOnlyList<SmartCondition> filters, DateTimeOffset now, TimeZoneInfo zone, long? shownAt = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<EntryMatch> matches = [];
-        CollectMatches(_database.RootGroup, string.Empty, query, filters, now, zone, matches, Bin());
+        CollectMatches(_database.RootGroup, string.Empty, query, filters, now, zone, shownAt, matches, Bin());
         return matches;
     }
 
-    /// <summary>Every live entry outside keypaste's own groups as a smart group's conditions read it, by the traversal <see cref="Collect"/> uses; no value is read.</summary>
-    internal IReadOnlyList<SmartItem> ReadSmartItems()
+    /// <summary>Every live entry outside keypaste's own groups as a smart group's conditions read it, by the traversal <see cref="Collect"/> uses; no value is read but, with <paramref name="shownAt"/>, what its page shows unmasked.</summary>
+    internal IReadOnlyList<SmartItem> ReadSmartItems(long? shownAt = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<SmartItem> items = [];
-        CollectSmartItems(_database.RootGroup, string.Empty, items, Bin());
+        CollectSmartItems(_database.RootGroup, string.Empty, shownAt, items, Bin());
         return items;
     }
 
@@ -375,6 +376,126 @@ internal sealed partial class KeePassInterop
         }
     }
 
+    /// <summary>The items each live item's fields reference, by the item's own UUID, those a KeePass app could find by a reference's text included; items referencing none are left out.</summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<string>> ReadReferences()
+    {
+        Dictionary<string, IReadOnlyList<string>> held = new(StringComparer.OrdinalIgnoreCase);
+        List<PwEntry> live = [];
+        Collect(_database.RootGroup, Bin());
+
+        foreach (var entry in live)
+        {
+            if (ReferencesOf(entry).Union(ItemReferencesOf(entry), StringComparer.OrdinalIgnoreCase).Union(TextReferencesOf(entry, live), StringComparer.OrdinalIgnoreCase).ToList() is { Count: > 0 } references)
+            {
+                held[entry.Uuid.ToHexString()] = references;
+            }
+        }
+
+        return held;
+
+        void Collect(PwGroup group, PwGroup? bin)
+        {
+            live.AddRange(group.Entries);
+
+            foreach (PwGroup child in group.Groups)
+            {
+                if (!ReferenceEquals(child, bin))
+                {
+                    Collect(child, bin);
+                }
+            }
+        }
+    }
+
+    /// <summary>The items an entry's <c>kp:///</c> fields name, by UUID or by name; only a value that is such a reference is kept as text.</summary>
+    private List<string> ItemReferencesOf(PwEntry entry)
+    {
+        List<string> uuids = [];
+
+        foreach (var field in entry.Strings)
+        {
+            char[] chars = field.Value.ReadChars();
+
+            try
+            {
+                if (chars.AsSpan().StartsWith($"{KpReferences.Scheme}/", StringComparison.Ordinal)
+                    && FieldReferences.TryTarget(new string(chars), out var target)
+                    && (target.Item ?? (target.Name is { } name && Matches(name) is [var only] ? only.Entry.Uuid.ToHexString() : null)) is { } item)
+                {
+                    uuids.Add(item);
+                }
+            }
+            finally
+            {
+                Array.Clear(chars);
+            }
+        }
+
+        return uuids;
+    }
+
+    /// <summary>The other items a KeePass app could find by the text of an entry's references, each value read and cleared in place, never kept.</summary>
+    private static List<string> TextReferencesOf(PwEntry entry, List<PwEntry> live)
+    {
+        List<string> uuids = [];
+
+        foreach (var field in entry.Strings)
+        {
+            char[] chars = field.Value.ReadChars();
+
+            try
+            {
+                foreach (var (searched, text) in FieldReferences.TextSearches(chars))
+                {
+                    uuids.AddRange(live.Where(other => !ReferenceEquals(other, entry) && MayFind(other, searched, chars.AsSpan(text))).Select(other => other.Uuid.ToHexString()));
+                }
+            }
+            finally
+            {
+                Array.Clear(chars);
+            }
+        }
+
+        return uuids;
+    }
+
+    private static bool MayFind(PwEntry entry, char searched, ReadOnlySpan<char> text)
+    {
+        foreach (var field in entry.Strings)
+        {
+            var isSearched = searched switch
+            {
+                'T' or 't' => field.Key == PwDefs.TitleField,
+                'U' or 'u' => field.Key == PwDefs.UserNameField,
+                'P' or 'p' => field.Key == PwDefs.PasswordField,
+                'A' or 'a' => field.Key == PwDefs.UrlField,
+                'N' or 'n' => field.Key == PwDefs.NotesField,
+                _ => !PwDefs.IsStandardField(field.Key),
+            };
+
+            if (!isSearched)
+            {
+                continue;
+            }
+
+            char[] held = field.Value.ReadChars();
+
+            try
+            {
+                if (FieldReferences.MayFind(held, text))
+                {
+                    return true;
+                }
+            }
+            finally
+            {
+                Array.Clear(held);
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The other items an entry's fields reference by UUID, each value read and cleared in place, never kept.</summary>
     private static List<string> ReferencesOf(PwEntry entry)
     {
@@ -410,8 +531,8 @@ internal sealed partial class KeePassInterop
         return FieldsOf(entry).ToDictionary(
             field => field.Name,
             field => Effective is { } effective && !ReservedGroups.IsReserved(groupPath)
-                ? effective(item, field.Name, FieldTypes.OfRequest(field.Name, kind, field.Type, field.IsProtected))
-                : FieldTypes.OfRequest(field.Name, kind, field.Type, field.IsProtected),
+                ? effective(item, field.Name, FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected))
+                : FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected),
             StringComparer.Ordinal);
     }
 
@@ -472,8 +593,7 @@ internal sealed partial class KeePassInterop
             {
                 // A lower-case variable counts on the item titled with it; which project's it is is EnvResolution's to say.
                 string title = entry.Strings.ReadSafe(PwDefs.TitleField);
-                fields.AddRange(entry.Strings
-                    .Where(field => !PwDefs.IsStandardField(field.Key) && EnvConvention.IsVariableField(field.Key, title))
+                fields.AddRange(VariableFieldsOf(entry, title)
                     .OrderBy(field => field.Key, StringComparer.Ordinal)
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
                 names.AddRange(entry.Strings
@@ -484,8 +604,7 @@ internal sealed partial class KeePassInterop
                     .Where(field => !PwDefs.IsStandardField(field.Key) && KnownPlainFields.IsPlain(field.Key, field.Value.IsProtected, KindOf(entry)))
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
                 laidOut.AddRange((ReadStored(entry) ?? []).Select(field => field.Name));
-                files.AddRange(entry.Binaries
-                    .Where(file => EnvConvention.IsVariableField(file.Key, title))
+                files.AddRange(VariableFilesOf(entry, title)
                     .OrderBy(file => file.Key, StringComparer.Ordinal)
                     .Select(file => Attached(file.Key, file.Value, fileContents)));
             }
@@ -538,9 +657,16 @@ internal sealed partial class KeePassInterop
         IReadOnlyList<SmartCondition> filters,
         DateTimeOffset now,
         TimeZoneInfo zone,
+        long? shownAt,
         List<EntryMatch> matches,
         PwGroup? bin)
     {
+        // keypaste's own records are never compared by what they hold.
+        if (shownAt is not null && ReservedGroups.IsReserved(groupPath))
+        {
+            return;
+        }
+
         foreach (PwEntry entry in group.Entries)
         {
             var name = new EntryName(groupPath, ReadField(entry, PwDefs.TitleField));
@@ -560,7 +686,9 @@ internal sealed partial class KeePassInterop
             var url = ReadField(entry, PwDefs.UrlField);
             var names = SearchMatcher.PeopleNames(name, ReadField(entry, PwDefs.UserNameField), url, TagsOf(entry));
 
-            if (EntryMatch.Of(name, uuid, SearchMatcher.Match(query, names), url) is { } match)
+            var hit = shownAt is { } changes ? SearchMatcher.Match(query, names, () => ShownNamesOf(entry, changes)) : SearchMatcher.Match(query, names);
+
+            if (EntryMatch.Of(name, uuid, hit, url) is { } match)
             {
                 matches.Add(match);
             }
@@ -573,11 +701,11 @@ internal sealed partial class KeePassInterop
                 continue;
             }
 
-            CollectMatches(child, ChildPath(groupPath, child.Name), query, filters, now, zone, matches, bin);
+            CollectMatches(child, ChildPath(groupPath, child.Name), query, filters, now, zone, shownAt, matches, bin);
         }
     }
 
-    private void CollectSmartItems(PwGroup group, string groupPath, List<SmartItem> items, PwGroup? bin)
+    private void CollectSmartItems(PwGroup group, string groupPath, long? shownAt, List<SmartItem> items, PwGroup? bin)
     {
         if (ReservedGroups.IsReserved(groupPath))
         {
@@ -586,14 +714,15 @@ internal sealed partial class KeePassInterop
 
         foreach (PwEntry entry in group.Entries)
         {
-            items.Add(SmartItemOf(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }));
+            var item = SmartItemOf(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() });
+            items.Add(shownAt is { } changes ? item with { Shown = ShownNamesOf(entry, changes) } : item);
         }
 
         foreach (PwGroup child in group.Groups)
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectSmartItems(child, ChildPath(groupPath, child.Name), items, bin);
+                CollectSmartItems(child, ChildPath(groupPath, child.Name), shownAt, items, bin);
             }
         }
     }

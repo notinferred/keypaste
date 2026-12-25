@@ -421,6 +421,10 @@ def act(action, args):
             raise Refused(f"'{args[0]}' did not turn {args[1]}")
         return f"'{args[0]}' is {args[1]}"
 
+    if action == "checked":
+        box = located(args[0], lambda e: state(e, Atspi.StateType.CHECKABLE), what=f"no check box or switch '{args[0]}'")
+        return "on" if state(box, Atspi.StateType.CHECKED) else "off"
+
     if action in ("click", "right-click"):
         element = located(args[0])
         x, y = centre(element)

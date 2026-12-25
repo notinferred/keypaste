@@ -1,3 +1,6 @@
+using Avalonia.Threading;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
@@ -34,6 +37,52 @@ namespace Keypaste.Desktop.Tests;
 public sealed class HeadlessSessionTests
 {
     [Fact]
+    public async Task A_window_that_refuses_to_close_lasts_until_the_async_body_finishes()
+    {
+        var requests = 0;
+        var closed = 0;
+        await HeadlessSession.On(async () =>
+        {
+            var window = new MainWindow();
+            window.Closing += (_, e) =>
+            {
+                requests++;
+                e.Cancel = true;
+            };
+            window.Closed += (_, _) => closed++;
+            window.Show();
+            window.Close();
+            await Task.Yield();
+            Assert.True(window.IsVisible);
+            Assert.Equal(0, closed);
+        });
+
+        Assert.Equal(1, requests);
+        Assert.Equal(1, closed);
+    }
+
+    [Fact]
+    public async Task Teardown_releases_a_never_shown_window_and_leaves_a_closed_one_alone()
+    {
+        var neverShown = 0;
+        var closed = 0;
+        await HeadlessSession.On(() =>
+        {
+            var hidden = new MainWindow();
+            hidden.Closed += (_, _) => neverShown++;
+            var shown = new MainWindow();
+            shown.Closed += (_, _) => closed++;
+            shown.Show();
+            shown.Close();
+            Assert.Equal(0, neverShown);
+            Assert.Equal(1, closed);
+        });
+
+        Assert.Equal(1, neverShown);
+        Assert.Equal(1, closed);
+    }
+
+    [Fact]
     public async Task The_returned_task_does_not_complete_while_the_body_is_still_running()
     {
         // RunContinuationsAsynchronously so completing the gate below cannot run the rest of the
@@ -61,6 +110,23 @@ public sealed class HeadlessSessionTests
 
         Assert.True(finished, "On returned before the asynchronous body had finished");
     }
+
+    [Fact]
+    public Task A_drain_from_another_thread_is_refused_and_leaves_the_queued_work() => HeadlessSession.On(() =>
+    {
+        var ran = false;
+        Exception? refused = null;
+        Dispatcher.UIThread.Post(() => ran = true);
+
+        var other = new Thread(() => refused = Record.Exception(WindowInput.Drain));
+        other.Start();
+        other.Join();
+
+        Assert.NotNull(refused);
+        Assert.False(ran);
+        WindowInput.Drain();
+        Assert.True(ran, "the other thread took the queued work and lost it");
+    });
 
     [Fact]
     public async Task A_synchronous_body_still_runs()

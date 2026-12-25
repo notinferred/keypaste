@@ -168,10 +168,13 @@ public sealed class DisplayTextSanitizerTests
     }
 
     [Fact]
-    public void A_notes_body_gets_the_larger_cap()
+    public void A_note_is_never_cut_for_its_length_and_is_still_made_safe()
     {
         Assert.Equal(512, DisplayTextSanitizer.MaximumLength);
-        Assert.Equal(8192, DisplayTextSanitizer.MaximumNotesLength);
+        var body = string.Join('\n', Enumerable.Range(0, 4000).Select(line => $"line {line}"));
+
+        Assert.Equal(body, DisplayTextSanitizer.SanitizeWhole(body));
+        Assert.Equal("a b" + body, DisplayTextSanitizer.SanitizeWhole("a\u202Eb" + body));
     }
 
     /// <summary>

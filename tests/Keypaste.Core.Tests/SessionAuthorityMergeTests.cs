@@ -15,12 +15,12 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The owner merging another program's save, over a real pipe to a real vault: agents refused from the
+/// The owner merging another program's save, over a real pipe to a real vault: requests waiting from the
 /// other program's save until the merged copy is saved, every grant ended and every request waiting on a person withdrawn as
 /// merged, the next request answered from the merged copy and asked again, and one line naming items and never a value.
 /// </summary>
 [Trait("Level", "Integration")]
-public sealed class SessionAuthorityMergeTests : IDisposable
+public sealed partial class SessionAuthorityMergeTests : IDisposable
 {
     private const string _master = "correct horse battery staple";
     private const string _surface = "keypaste app";
@@ -73,37 +73,41 @@ public sealed class SessionAuthorityMergeTests : IDisposable
     }
 
     [Fact]
-    public async Task Agents_AreRefusedFromAnotherProgramsSave_UntilTheMergedCopyIsSaved()
+    public async Task Agents_WaitFromAnotherProgramsSave_UntilTheMergedCopyIsSaved()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = Owner.Start(this);
         await using var client = await owner.AttachAsync();
+        await using var late = await owner.AttachAsync();
 
         Assert.Equal("github-0", (await client.RequestAsync(Request(_github), Token))!.Value);
 
         InFile(database => Edit(database, _github, _theirs));
-        var beforeTheMerge = await client.RequestAsync(Request(_github), Token);
+        var beforeTheMerge = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
 
         // A change the owner's save refused because the file changed, which the merge carries.
         Update(_stripe, _mine);
         Assert.Throws<VaultChangedOnDiskException>(_vault.Save);
 
-        CredentialReply? whileSaving = null;
+        Task<CredentialReply?>? whileSaving = null;
         var merged = await Task.Run(
             () => owner.Authority.Merge(_vault, Swap, _surface, open => open.MergeAnotherSave(
                 waitBetweenAttempts: null,
-                duringAttempt: _ => whileSaving ??= RequestNow(client, Request(_github)))),
+                duringAttempt: _ => whileSaving ??= HeldNow(owner, late))),
             Token);
 
-        var afterTheMerge = await client.RequestAsync(Request(_github), Token);
-
         Assert.Equal(VaultMergeSaveOutcome.Saved, merged.Outcome);
-        AssertRefusedAsChanged(beforeTheMerge);
-        AssertRefusedAsChanged(whileSaving);
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (afterTheMerge!.Decision, afterTheMerge.Method));
-        Assert.Equal(_theirs, afterTheMerge.Value);
-        Assert.Equal("session-one", afterTheMerge.Session);
-        Assert.Equal(2, _channel.Asked);
+
+        foreach (var waited in new[] { beforeTheMerge, whileSaving! })
+        {
+            var reply = await waited.WaitAsync(_wait, Token);
+            Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (reply!.Decision, reply.Method));
+            Assert.Equal(_theirs, reply.Value);
+            Assert.Equal("session-one", reply.Session);
+        }
+
+        Assert.Equal(3, _channel.Asked);
         Assert.Equal(_mine, _vault.Find(_stripe)!.Password);
     }
 
@@ -160,6 +164,7 @@ public sealed class SessionAuthorityMergeTests : IDisposable
 
         var line = Assert.Single(_log.Lines());
         Assert.Equal(AuditTools.Merge, line.GetProperty("tool").GetString());
+        Assert.Equal("keypaste", line.GetProperty("actor").GetString());
         Assert.Equal(("granted", "merged"), (line.GetProperty("decision").GetString(), line.GetProperty("method").GetString()));
         Assert.Equal(_surface, line.GetProperty("client").GetProperty("name").GetString());
         Assert.Equal("session-one", line.GetProperty("session").GetString());
@@ -199,16 +204,13 @@ public sealed class SessionAuthorityMergeTests : IDisposable
             Assert.Single(_log.Lines()).GetProperty("reason").GetString());
     }
 
-    private static void AssertRefusedAsChanged(CredentialReply? reply)
+    /// <summary>A second request made from inside the merge, which runs on a thread of its own, waiting before the merge goes on.</summary>
+    private Task<CredentialReply?> HeldNow(Owner owner, ApproverClient client)
     {
-        Assert.NotNull(reply);
-        Assert.Equal((AuditDecision.Denied, AuditMethod.VaultChanged), (reply.Decision, reply.Method));
-        Assert.Null(reply.Value);
+        var asked = client.RequestAsync(Request(_github), Token).AsTask();
+        owner.HoldsAsync(2).GetAwaiter().GetResult();
+        return asked;
     }
-
-    /// <summary>A request made from inside the merge, which runs on a thread of its own, answered before the merge goes on.</summary>
-    private static CredentialReply? RequestNow(ApproverClient client, CredentialRequest request) =>
-        client.RequestAsync(request, Token).AsTask().GetAwaiter().GetResult();
 
     private CredentialRequest Request(EntryName entry) => new()
     {
@@ -227,6 +229,18 @@ public sealed class SessionAuthorityMergeTests : IDisposable
         var replaced = Interlocked.Exchange(ref _vault, merged);
         replaced.Dispose();
         return true;
+    }
+
+    /// <summary>Makes an edit an owner was asked for, and saves it.</summary>
+    private AgentSave Write(Func<Vault, bool> edit)
+    {
+        if (!edit(_vault))
+        {
+            return AgentSave.Unchanged;
+        }
+
+        _vault.Save();
+        return AgentSave.Saved;
     }
 
     private void Update(EntryName name, string password) =>
@@ -286,7 +300,11 @@ public sealed class SessionAuthorityMergeTests : IDisposable
 
         internal SessionAuthority Authority => _served.Authority;
 
-        internal static Owner Start(SessionAuthorityMergeTests test)
+        /// <summary>Waits until that many requests wait in the line for a reload.</summary>
+        internal Task HoldsAsync(int count) =>
+            Eventually.HoldsAsync(() => Authority.Line.WaitingForReload.Count == count, _wait, () => $"{Authority.Line.WaitingForReload.Count} waiting for a reload, not {count}");
+
+        internal static Owner Start(SessionAuthorityMergeTests test, TimeProvider? clock = null)
         {
             return new Owner(
                 ServedOwner.Listen(new SessionServerOptions
@@ -298,6 +316,8 @@ public sealed class SessionAuthorityMergeTests : IDisposable
                     Channel = test._channel,
                     Rules = test._settings,
                     Audit = () => test._log.Log,
+                    Clock = clock ?? TimeProvider.System,
+                    WriteEdit = (_, edit) => test.Write(edit),
                 }),
                 test.VaultPath);
         }

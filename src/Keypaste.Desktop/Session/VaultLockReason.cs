@@ -19,9 +19,6 @@ internal enum VaultLockReason
     /// <summary>A different vault was opened, so this one was closed first.</summary>
     Replaced = 3,
 
-    /// <summary>The window was minimized and the user asked for that to lock.</summary>
-    Minimized = 4,
-
     /// <summary>The vault's access changed and it did not open again under the new factors.</summary>
     AccessChanged = 5,
 
@@ -33,4 +30,10 @@ internal enum VaultLockReason
 
     /// <summary>A reload found that another program changed what unlocks the vault.</summary>
     ReloadRefused = 8,
+
+    /// <summary>The computer went to sleep, with Lock on sleep on.</summary>
+    Slept = 9,
+
+    /// <summary>The computer's screen locked, with Lock when the screen locks on.</summary>
+    ScreenLocked = 10,
 }

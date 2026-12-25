@@ -1,8 +1,12 @@
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Theme.Tokens;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -10,7 +14,6 @@ namespace Keypaste.Desktop.Controls;
 /// One row of a <see cref="GroupedRows"/>: a label on the left, the value after it, and quiet actions on the right.
 /// </summary>
 /// <remarks>
-/// <c>Classes="stacked"</c> puts the label above the value, as a field a person types in keeps it.
 /// A custom field's name takes <c>Classes="mono-label"</c>. The value is the row's content; a row without one gives its label the value's room.
 /// <c>Classes="adaptive"</c> keeps the label at the left and puts it above while the row is under <see cref="NarrowBelow"/> wide.
 /// <see cref="LabelContent"/> takes the label's place with a control, such as a custom field's name being typed, so its value keeps the value's place.
@@ -20,11 +23,19 @@ namespace Keypaste.Desktop.Controls;
 internal sealed class FieldRow : ContentControl
 {
     /// <summary>The width under which an adaptive row's label goes above its field: the label's column, a field's least width and its actions.</summary>
-    internal const double NarrowBelow = 380;
+    internal static double NarrowBelow => Token.Of<double>("KpFieldRowNarrowBelow");
 
     /// <summary>What the row holds, in words: a label, never a value.</summary>
     internal static readonly StyledProperty<string?> LabelProperty =
         AvaloniaProperty.Register<FieldRow, string?>(nameof(Label));
+
+    /// <summary>Whether an agent was lately released the row's value, which the agent mark after its label draws and <see cref="AgentMarkWords"/> says.</summary>
+    internal static readonly StyledProperty<bool> HasAgentMarkProperty =
+        AvaloniaProperty.Register<FieldRow, bool>(nameof(HasAgentMark));
+
+    /// <summary>What the agent mark says to assistive technology, after the row's name, since a mark alone is never the only telling.</summary>
+    internal static readonly StyledProperty<string?> AgentMarkWordsProperty =
+        AvaloniaProperty.Register<FieldRow, string?>(nameof(AgentMarkWords));
 
     /// <summary>The row's quiet actions, such as Reveal.</summary>
     internal static readonly StyledProperty<object?> ActionsProperty =
@@ -46,16 +57,88 @@ internal sealed class FieldRow : ContentControl
     public static readonly AttachedProperty<double> FixedLabelWidthProperty =
         AvaloniaProperty.RegisterAttached<FieldRow, Control, double>("FixedLabelWidth", double.NaN, inherits: true);
 
-    internal const double LeastLabelWidth = 80;
-    internal const double MostLabelWidth = 260;
-    private const double _fixedLabelWidth = 130;
+    /// <summary>A row the keyboard reaches is named by its label, as a screen reader says it, unless a name is given.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new LabelledRowPeer(this);
 
+    /// <summary>The row's name for assistive technology: its own, or else its label's words, never its value.</summary>
+    private sealed class LabelledRowPeer(FieldRow row) : ControlAutomationPeer(row)
+    {
+        protected override string? GetNameCore() =>
+            AutomationProperties.GetName(row) is { Length: > 0 } named ? named
+            : row.HasAgentMark && row.AgentMarkWords is { Length: > 0 } words ? $"{row.Label}, {words}"
+            : row.Label;
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+    }
+
+    internal bool HasAgentMark
+    {
+        get => GetValue(HasAgentMarkProperty);
+        set => SetValue(HasAgentMarkProperty, value);
+    }
+
+    internal string? AgentMarkWords
+    {
+        get => GetValue(AgentMarkWordsProperty);
+        set => SetValue(AgentMarkWordsProperty, value);
+    }
+
+    internal static double LeastLabelWidth => Token.Of<double>("KpNameColumnLeast");
+
+    internal static double MostLabelWidth => Token.Of<double>("KpNameColumnMost");
+
+    /// <summary>Count the gap and the cell's own inset inside the name column so the value's text starts at its edge.</summary>
+    internal static readonly StyledProperty<bool> AlignCellProperty =
+        AvaloniaProperty.Register<FieldRow, bool>(nameof(AlignCell));
+
+    internal bool AlignCell
+    {
+        get => GetValue(AlignCellProperty);
+        set => SetValue(AlignCellProperty, value);
+    }
+
+    /// <summary>The width kept for the value itself before the name can take its usual space.</summary>
+    internal static readonly StyledProperty<double> MinimumValueWidthProperty =
+        AvaloniaProperty.Register<FieldRow, double>(nameof(MinimumValueWidth));
+
+    internal double MinimumValueWidth
+    {
+        get => GetValue(MinimumValueWidthProperty);
+        set => SetValue(MinimumValueWidthProperty, value);
+    }
+
+    /// <summary>The label drawn by the current template, for editors that name their own action.</summary>
+    internal static readonly DirectProperty<FieldRow, TextBlock?> LabelElementProperty =
+        AvaloniaProperty.RegisterDirect<FieldRow, TextBlock?>(nameof(LabelElement), row => row.LabelElement);
+
+    internal TextBlock? LabelElement => _label;
+
+    private double _nameColumn;
+    private double _columnGap;
+    private double _cellInset;
     private TextBlock? _label;
     private Grid? _columns;
     private Control? _grip;
     private (double X, double Width)? _dragFrom;
 
-    public FieldRow() => PseudoClasses.Set(":no-value", true);
+    public FieldRow()
+    {
+        PseudoClasses.Set(":no-value", true);
+        // Clicking the editor that already has focus raises no new GotFocus.
+        AddHandler(PointerPressedEvent, (_, _) => PseudoClasses.Set(":keyboard-edit", false), RoutingStrategies.Tunnel);
+    }
+
+    protected override void OnGotFocus(FocusChangedEventArgs e)
+    {
+        base.OnGotFocus(e);
+        PseudoClasses.Set(":keyboard-edit", e.NavigationMethod != NavigationMethod.Pointer);
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        PseudoClasses.Set(":keyboard-edit", false);
+    }
 
     public static double GetLabelWidth(Control control) => control.GetValue(LabelWidthProperty);
 
@@ -70,8 +153,15 @@ internal sealed class FieldRow : ContentControl
         ArgumentNullException.ThrowIfNull(e);
 
         base.OnApplyTemplate(e);
-        _label = e.NameScope.Find<TextBlock>("Label");
+        SetAndRaise(LabelElementProperty, ref _label, e.NameScope.Find<TextBlock>("Label"));
         _columns = e.NameScope.Find<Grid>("Columns");
+
+        // Read the template's measures now, before detaching an editor clears its inherited styles and resources.
+        _nameColumn = (double)this.FindResource("KpNameColumnWidth")!;
+        _columnGap = Left("KpFieldRowColumnGap");
+        _cellInset = _columnGap + Left("KpHairline") + Left("KpValueCellPadding");
+
+        double Left(string key) => ((Thickness)this.FindResource(key)!).Left;
 
         if (_grip is not null)
         {
@@ -90,6 +180,7 @@ internal sealed class FieldRow : ContentControl
         }
 
         ShowLabelWidth();
+        ShareActions();
         ShowNamed();
     }
 
@@ -109,12 +200,24 @@ internal sealed class FieldRow : ContentControl
         var width = GetValue(LabelWidthProperty);
         var fixedWidth = GetValue(FixedLabelWidthProperty);
 
-        if (_columns is { ColumnDefinitions.Count: > 0 } columns)
+        if (_columns is { ColumnDefinitions.Count: >= 2 } columns)
         {
-            columns.ColumnDefinitions[0].Width = new GridLength(double.IsNaN(width) ? (double.IsNaN(fixedWidth) ? _fixedLabelWidth : fixedWidth) : width);
+            var name = double.IsNaN(fixedWidth) ? _nameColumn : fixedWidth;
+            var inset = AlignCell ? _cellInset : 0;
+            columns.ColumnDefinitions[1].MinWidth = MinimumValueWidth > 0 ? MinimumValueWidth + _columnGap : 0;
+            columns.ColumnDefinitions[0].MaxWidth = double.IsNaN(width) ? Math.Max(0, name - inset) : width;
         }
 
         PseudoClasses.Set(":resizable", !double.IsNaN(width));
+    }
+
+    // A hidden row keeps its last measure, so it must leave the table's group until it shows again.
+    private void ShareActions()
+    {
+        if (_columns is { ColumnDefinitions.Count: 3 } columns)
+        {
+            columns.ColumnDefinitions[2].SharedSizeGroup = IsVisible ? "TableActions" : null;
+        }
     }
 
     private void OnGripPressed(object? sender, PointerPressedEventArgs e)
@@ -169,9 +272,14 @@ internal sealed class FieldRow : ContentControl
 
         base.OnPropertyChanged(change);
 
-        if (change.Property == LabelWidthProperty || change.Property == FixedLabelWidthProperty)
+        if (change.Property == LabelWidthProperty || change.Property == FixedLabelWidthProperty ||
+            change.Property == MinimumValueWidthProperty || change.Property == AlignCellProperty)
         {
             ShowLabelWidth();
+        }
+        else if (change.Property == HasAgentMarkProperty)
+        {
+            PseudoClasses.Set(":agent", change.GetNewValue<bool>());
         }
         else if (change.Property == LabelContentProperty)
         {
@@ -190,6 +298,14 @@ internal sealed class FieldRow : ContentControl
         else if (change.Property == GroupedRows.FollowsARowProperty)
         {
             PseudoClasses.Set(":follows", change.GetNewValue<bool>());
+        }
+        else if (change.Property == IsVisibleProperty)
+        {
+            ShareActions();
+        }
+        else if (change.Property == ActionsProperty)
+        {
+            PseudoClasses.Set(":actions", change.NewValue is not null);
         }
         else if (change.Property == ContentProperty)
         {

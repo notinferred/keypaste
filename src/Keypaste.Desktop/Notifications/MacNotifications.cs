@@ -31,7 +31,6 @@ internal sealed class MacNotifications : ISystemNotifications
     private const nuint _interruptionActive = 1;
     private const nuint _interruptionTimeSensitive = 2;
     private const string _actionId = "press";
-    private const int _blockIsGlobal = 1 << 28;
     private const nint _authorizationNotDetermined = 0;
     private const nint _authorizationDenied = 1;
     private const nint _settingEnabled = 2;
@@ -292,27 +291,11 @@ internal sealed class MacNotifications : ISystemNotifications
         return Send(Send(made, Sel("alloc")), Sel("init"));
     }
 
-    private static nint AuthorizedBlock() => GlobalBlock(Marshal.GetFunctionPointerForDelegate(_onAuthorized));
+    private static nint AuthorizedBlock() => MacBlock.Of(Marshal.GetFunctionPointerForDelegate(_onAuthorized));
 
-    private static nint SettingsBlock() => GlobalBlock(Marshal.GetFunctionPointerForDelegate(_onSettings));
+    private static nint SettingsBlock() => MacBlock.Of(Marshal.GetFunctionPointerForDelegate(_onSettings));
 
-    private static nint AddedBlock() => GlobalBlock(Marshal.GetFunctionPointerForDelegate(_onAdded));
-
-    // A block with no captures, which Block_copy and Block_release leave alone; each lives as long as the process.
-    private static nint GlobalBlock(nint invoke)
-    {
-        var descriptor = Marshal.AllocHGlobal(2 * IntPtr.Size);
-        Marshal.WriteIntPtr(descriptor, 0, 0);
-        Marshal.WriteIntPtr(descriptor, IntPtr.Size, 4 * IntPtr.Size);
-
-        var block = Marshal.AllocHGlobal(4 * IntPtr.Size);
-        Marshal.WriteIntPtr(block, 0, NativeLibrary.GetExport(NativeLibrary.Load("/usr/lib/libSystem.B.dylib"), "_NSConcreteGlobalBlock"));
-        Marshal.WriteInt32(block, IntPtr.Size, _blockIsGlobal);
-        Marshal.WriteInt32(block, IntPtr.Size + sizeof(int), 0);
-        Marshal.WriteIntPtr(block, 2 * IntPtr.Size, invoke);
-        Marshal.WriteIntPtr(block, 3 * IntPtr.Size, descriptor);
-        return block;
-    }
+    private static nint AddedBlock() => MacBlock.Of(Marshal.GetFunctionPointerForDelegate(_onAdded));
 
     // The next post reads the settings, which hold the answer.
     private static void OnAuthorized(nint block, byte granted, nint error)

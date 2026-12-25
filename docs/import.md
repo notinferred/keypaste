@@ -14,7 +14,7 @@ Every part of an export that cannot be copied is named, with why.
 
 ## In the desktop app
 
-File › Import… opens a sheet that asks whether the file is a KeePass file or another app's export, and which file, warning that an export holds every secret in plain text; Continue previews where each item will land before anything is written.
+File › Import… opens a sheet that asks whether the file is a KeePass file or another app's export, and which file, warning that an export holds every secret in plain text; Continue counts what comes in by kind and names the folder it goes into, `imports`, before anything is written.
 
 ## In a terminal
 

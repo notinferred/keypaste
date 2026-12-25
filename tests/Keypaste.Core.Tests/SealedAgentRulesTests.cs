@@ -70,6 +70,23 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(0, _channel.Asked);
     }
 
+    /// <summary>A change somebody asked for that could not be saved is told once, and the types keypaste records by itself are not.</summary>
+    [Fact]
+    public void Only_a_change_somebody_asked_for_is_told_as_not_kept()
+    {
+        var told = 0;
+        var rules = new SealedAgentRules(_file, () => _vault, _ => new AgentSave(AgentSaveOutcome.Refused, "the vault was locked"), notKept: () => told++);
+        Assert.True(rules.TryRead(out _, out _));
+        _ = _vault.Types.Effective("0b1c", "token", FieldType.Secret);
+        Assert.True(SealedAgentRules.HoldsSeenTypes(_vault));
+
+        Assert.False(rules.TryRecordSeen(out _));
+        Assert.Equal(0, told);
+
+        Assert.False(rules.TryChange(held => held.WithRun(_agent, run: false), out _));
+        Assert.Equal(1, told);
+    }
+
     /// <summary>An Allow written into the file by hand, with or without the old seal, is ignored and asked, and the file is left as it is.</summary>
     [Theory]
     [InlineData(true)]
@@ -502,6 +519,43 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(FieldType.PrivateKey, _vault.TypeOfCustom(name, "DEPLOY_KEY"));
     }
 
+    /// <summary>An Always allow for the current code is saved under the word <c>totp</c>, which stays the code's own, so one saved earlier goes on working; a text field of that name is decided by its record.</summary>
+    [Fact]
+    public void An_answer_saved_for_the_code_under_its_word_goes_on_deciding_it_alone()
+    {
+        const string item = "00112233445566778899aabbccddeeff";
+        Assert.True(
+            _rules.TryChange(
+                rules => rules
+                    .Remembering(new RememberedAnswer(_agent, item, "totp", AccessRule.Allow), confirmed: true)
+                    .Confirming(new ConfirmedType(item, "totp", FieldType.PrivateKey)),
+                out var problem),
+            problem);
+        Assert.Contains($"item = \"{item}\"\nfield = \"totp\"\nrule = \"allow\"", File.ReadAllText(_file.Path), StringComparison.Ordinal);
+
+        Assert.True(_rules.TryRead(out var read, out problem), problem);
+
+        var code = read.Decide(_agent, item, "totp", FieldType.OneTimeCode, []);
+        Assert.Equal((AccessRule.Allow, RuleLevel.Item, ReleaseForm.CurrentCode), (code.Rule, code.Level, code.Release));
+        Assert.Equal(AccessRule.Block, read.DecideHeld(_agent, item, "totp", FieldType.Text, []).Rule);
+    }
+
+    /// <summary>A text field an earlier build recorded as a File here is read back as a Secret, so a looser type written later is still asked.</summary>
+    [Fact]
+    public void A_field_recorded_as_a_file_is_read_as_a_Secret()
+    {
+        const string item = "00112233445566778899aabbccddeeff";
+        var key = AgentRules.RecordKey(item, "BUNDLE");
+        Assert.True(_rules.TryChange(rules => rules.Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [key] = FieldType.File }), out var problem), problem);
+        Assert.Contains($"{key}=file", File.ReadAllText(_file.Path), StringComparison.Ordinal);
+
+        Assert.True(_rules.TryRead(out var read, out var unread), unread);
+
+        Assert.Equal(FieldType.Secret, read.ConfirmedFor(item, "BUNDLE"));
+        var decided = read.Decide(_agent, item, "BUNDLE", FieldType.Text, []);
+        Assert.Equal((AccessRule.Ask, FieldType.Secret), (decided.Rule, decided.Target.Type));
+    }
+
     /// <summary>Two vaults open in one home each seal and read their own rules, so neither's change resets the other's.</summary>
     [Fact]
     public void Two_vaults_in_one_home_each_keep_their_own_rules()
@@ -667,6 +721,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Null(_rules.Ignored);
         var line = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
         Assert.Equal(("access_change", "granted", SessionServer.RewroteEarlierFormReason), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("reason").GetString()));
+        Assert.Equal("keypaste", line.GetProperty("actor").GetString());
         var reply = await RequestAsync();
         Assert.Equal((AuditMethod.Allowed, _password), (reply.Method, reply.Value));
     }

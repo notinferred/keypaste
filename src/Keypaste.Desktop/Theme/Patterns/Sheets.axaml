@@ -1,0 +1,475 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    Sheets (Views/Sheets): import, export and share over the window, each a ctl:SheetBox.sheet with
+    its title, the file it reads as a card, the fields and notes under it, and a footer of buttons 20 under them. Fields are the vault
+    screens' (fw-label, field, fw-help, fw-use-key); what only these sheets draw is here, its sizes and spacing in the KpSheets… tokens.
+    Classes:
+      Grid.sheets-title                 a title of two parts, Share and the item's name, 5 apart; sheets-title-name the name, at the body's weight
+      TextBlock.sheets-sub              the line under the title, meta size in muted, 6 under it
+      :is(Control).sheets-spaced        a group of a sheet's form, 14 under the one before it
+      Panel.sheets-file-frame           the file card's place, 16 under what precedes it; Rectangle.sheets-dashed its dashed hairline once
+                                        the file is done with, and ctl:BoxedTable.sheets-file.done the card on no fill inside it
+      ctl:BoxedTable.sheets-file          the file card: a boxed table 16 under what precedes it, 14 by 12 in, its parts 12 apart
+      TextBlock.sheets-file-name        the file's name in the monospace and the ink; sheets-file-sub what it holds, meta size in muted, 2 under
+      StackPanel.sheets-file-state      Locked, Unlocked, Imported or Can't read at the card's end: its icon and words 6 apart, meta size
+      TextBlock.sheets-lead             a field's or a table's label 18 under what precedes it
+      TextBlock.sheets-note             a line the sheet adds under a card or a table, meta size in muted, 10 under it
+      TextBlock.sheets-line             a sentence of the sheet's own, meta size in the second ink, 16 under what precedes it
+      StackPanel.sheets-done            what an import did: a mark and its words 8 apart, meta size, 14 under the card
+      ctl:Note.sheets-warning             a statement that must be read, 16 under what precedes it: .warn on the warning tint, .danger on the
+                                        danger tint, its icon 14 in the tone and its words in the second ink
+      StackPanel.sheets-waiting         a wait: the spinner and its words in muted, 16 under what precedes it
+      Grid.sheets-code                  a code typed on the field's line, its Confirm at the end of the line
+      Grid.sheets-group                 a group of the file and where it lands: tick, name and count, arrow and destination, 8 apart
+      ScrollViewer.sheets-scroll        what scrolls between the title and the footer at a large zoom, with room for its bar at the card's edge
+                                        in a ctl:WholeLines, ending between two lines
+      TextBlock.sheets-shared-title     a received item's title: 15 in the monospace at the body's weight, 20 under the sub line
+      TextBlock.sheets-ask              a question the footer asks before its buttons, meta size in the ink at the body's weight
+      ScrollViewer.sheets-rows          a list of rows in a boxed table, 200 high at most
+      TextBlock.sheets-amount           a boxed row's count of what an import brings, at the value's end
+      Grid.sheets-lands                 an item and where it lands, as a group's row, its name TextBlock.words when it is words, TextBlock.path when it is a folder's path; StackPanel.sheets-loss an item left out and why
+      TextBlock.sheets-warning-head     a warning's first words, in the ink at the body's weight
+      StackPanel.sheets-options         Import's kinds of file, 2 apart, 16 under the sub line: each 40 high, a RadioButton.radio-row
+                                        on the selection fill once chosen, its Grid.sheets-option the kind in words and its extensions in the
+                                        monospace in dim at the end; Border.sheets-format Export's one format, on the selection fill
+      Border.sheets-field               a chosen file and its Choose…, on a form field's line
+      Grid.sheets-foot                  the footer, 20 under the sheet's body
+  -->
+
+  <Style Selector="TextBlock.sheets-sub">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsSubMargin}" />
+  </Style>
+
+  <Style Selector="Grid.sheets-title">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsTitleGap}" />
+  </Style>
+  <Style Selector="Grid.sheets-title > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.sheets-title-name">
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <Style Selector="Grid.sheets-option > TextBlock.count">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector=":is(Control).sheets-spaced">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />
+  </Style>
+  <Style Selector=":is(Button).sheets-disclosure">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector=":is(Button).sheets-disclosure > StackPanel.icon-label">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpSheetsStateGap}" />
+  </Style>
+  <Style Selector=":is(Button).sheets-disclosure > StackPanel.icon-label > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Panel.sheets-file-frame">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsFileMargin}" />
+  </Style>
+  <Style Selector="Panel.sheets-file-frame > Rectangle.sheets-dashed">
+    <Setter Property="RadiusX" Value="{StaticResource KpSheetsDashedRadius}" />
+    <Setter Property="RadiusY" Value="{StaticResource KpSheetsDashedRadius}" />
+    <Setter Property="Stroke" Value="{DynamicResource KpLine}" />
+    <Setter Property="StrokeThickness" Value="{StaticResource KpSheetsDashedStroke}" />
+    <Setter Property="StrokeDashArray" Value="{StaticResource KpSheetsDashes}" />
+  </Style>
+  <Style Selector="Panel.sheets-file-frame > ctl|BoxedTable.sheets-file.done">
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <Style Selector="ctl|BoxedTable.sheets-file">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsFileMargin}" />
+    <Setter Property="Padding" Value="{StaticResource KpSheetsFilePad}" />
+  </Style>
+  <!-- In its dashed frame, the frame holds the card's margin. -->
+  <Style Selector="Panel.sheets-file-frame > ctl|BoxedTable.sheets-file">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.sheets-file.done">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.sheets-file > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsFileGap}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.sheets-file > Grid > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.sheets-file.top > Grid > ctl|KpIcon">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsFileIconMargin}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.sheets-file > Grid > StackPanel">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.sheets-file-name">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.sheets-file-name.muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="TextBlock.sheets-file-sub">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsFileSubMargin}" />
+  </Style>
+  <Style Selector="StackPanel.sheets-file-state">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpSheetsStateGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.sheets-file.top > Grid > StackPanel.sheets-file-state">
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="StackPanel.sheets-file-state > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.sheets-file-state > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="TextBlock.fw-label.sheets-lead">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsLeadMargin}" />
+  </Style>
+  <Style Selector="TextBlock.sheets-note">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsNoteMargin}" />
+  </Style>
+  <Style Selector="TextBlock.sheets-line">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsLineMargin}" />
+  </Style>
+
+  <Style Selector="StackPanel.sheets-done">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpSheetsDoneGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsDoneMargin}" />
+  </Style>
+  <Style Selector="StackPanel.sheets-done > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.sheets-done > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="ctl|Note.sheets-warning">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsLineMargin}" />
+  </Style>
+
+  <Style Selector="ctl|Note.sheets-warning > Grid > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsFileIconMargin}" />
+  </Style>
+  <Style Selector="ctl|Note.sheets-warning > Grid > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="ctl|Note.sheets-warning > Grid > StackPanel > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="ctl|Note.sheets-warning > Grid > StackPanel > TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
+  <Style Selector="StackPanel.sheets-done.sheets-waiting">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsLineMargin}" />
+  </Style>
+  <Style Selector="StackPanel.sheets-done.sheets-waiting > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
+  <Style Selector="Grid.sheets-code">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsGroupGap}" />
+  </Style>
+  <Style Selector="Grid.sheets-code > Button">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Grid.sheets-group">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsGroupGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsGroupPad}" />
+  </Style>
+  <Style Selector="Grid.sheets-group > CheckBox">
+    <Setter Property="Width" Value="{StaticResource KpSheetsGroupCheckWidth}" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.sheets-group > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpSheetsStateGap}" />
+    <Setter Property="Width" Value="{StaticResource KpSheetsGroupNameWidth}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.sheets-group > StackPanel > TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Grid.sheets-group > StackPanel > TextBlock.count">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="Grid.sheets-group > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
+    <Setter Property="Width" Value="{StaticResource KpSheetsGroupArrowWidth}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.sheets-group > TextBox.field">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpSheetsDestinationHeight}" />
+  </Style>
+  <Style Selector="Grid.sheets-group > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsGroupProblemPad}" />
+  </Style>
+  <Style Selector="Grid.sheets-group > TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="ScrollViewer.sheets-scroll">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsScrollOutset}" />
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <!-- It starts right under the title, so its ring stands below that, clear of the words. -->
+  <Style Selector="ctl|WholeLines > ScrollViewer.sheets-scroll">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" Margin="{StaticResource KpSheetsScrollRingMargin}" CornerRadius="{DynamicResource KpRadiusSmall}" BoxShadow="{DynamicResource KpFocusInset}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ScrollViewer.sheets-scroll > StackPanel">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsScrollInset}" />
+  </Style>
+
+  <Style Selector="TextBlock.sheets-shared-title">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpSheetsSharedTitleSize}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsSharedTitleMargin}" />
+  </Style>
+  <Style Selector="Grid.sheet-foot > TextBlock.sheets-ask">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+
+  <Style Selector="ScrollViewer.sheets-rows">
+    <Setter Property="MaxHeight" Value="{StaticResource KpSheetsRowsMaxHeight}" />
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <Style Selector="TextBlock.cell.sheets-amount">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="FontFeatures" Value="+tnum" />
+  </Style>
+  <Style Selector="Run.sheets-folder">
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Grid.sheets-lands">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsGroupGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpBoxedRowInset}" />
+  </Style>
+  <Style Selector="Grid.sheets-lands > TextBlock, StackPanel.sheets-loss > TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.sheets-lands > TextBlock.lands">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Grid.sheets-lands > TextBlock.words">
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+  </Style>
+  <Style Selector="Grid.sheets-lands > TextBlock.path">
+    <Setter Property="TextTrimming" Value="PrefixCharacterEllipsis" />
+  </Style>
+  <Style Selector="Grid.sheets-lands > TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Grid.sheets-lands > TextBlock.note, StackPanel.sheets-loss > TextBlock.note">
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsLossNotePad}" />
+  </Style>
+  <Style Selector="Grid.sheets-lands > TextBlock.amount">
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Grid.sheets-lands > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.sheets-loss">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Spacing" Value="{StaticResource KpSheetsLossGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsLossPad}" />
+  </Style>
+  <Style Selector="TextBlock.sheets-warning-head">
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+  </Style>
+  <Style Selector="ctl|Note.sheets-warning > Grid > StackPanel > TextBlock.sheets-warning-head">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="ToggleButton.sheets-disclosure.sheets-left-out">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsLeftOutMargin}" />
+    <Setter Property="Padding" Value="{StaticResource KpSheetsLeftOutPad}" />
+  </Style>
+  <Style Selector="ToggleButton.sheets-disclosure.sheets-left-out > StackPanel.icon-label">
+    <Setter Property="Spacing" Value="{StaticResource KpSheetsDoneGap}" />
+  </Style>
+
+  <Style Selector="StackPanel.sheets-options">
+    <Setter Property="Spacing" Value="{StaticResource KpSheetsOptionsGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsOptionsMargin}" />
+  </Style>
+  <Style Selector="StackPanel.sheets-options > RadioButton.radio-row">
+    <Setter Property="MinHeight" Value="{StaticResource KpSheetsOptionHeight}" />
+  </Style>
+  <Style Selector="Border.sheets-field">
+    <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
+  </Style>
+  <Style Selector="Grid.sheets-option">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsFileGap}" />
+  </Style>
+  <Style Selector="Grid.sheets-option > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.sheets-option > TextBlock.extensions">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="Border.sheets-format">
+    <Setter Property="Padding" Value="{StaticResource KpSheetsFormatPad}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />
+  </Style>
+  <Style Selector="Border.sheets-format > StackPanel > TextBlock.sheets-line">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="Grid.sheets-code > TextBlock.sheets-file-name">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Grid.sheet-foot.sheets-foot">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsFootMargin}" />
+  </Style>
+
+  <!-- The window supplies the room for the sheet's shadow and tells it when another window has focus. -->
+  <Style Selector="Window.inactive ctl|SheetBox.windowed">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpShadowPromptInactive}" />
+  </Style>
+  <!-- With no room outside the sheet, its ring is a border inside. -->
+  <Style Selector="Window.opaque ctl|SheetBox.windowed">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
+  </Style>
+  <Style Selector="Window.opaque.inactive ctl|SheetBox.windowed">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+  </Style>
+  <Style Selector="ctl|SheetBox.windowed TextBlock.dialog-title">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Window.inactive ctl|SheetBox.windowed TextBlock.dialog-title">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+
+  <Style Selector="StackPanel.terms-links">
+    <Setter Property="Margin" Value="{StaticResource KpTermsLinksMargin}" />
+    <Setter Property="Spacing" Value="{StaticResource KpTermsLinksGap}" />
+    <Setter Property="Orientation" Value="Horizontal" />
+  </Style>
+  <Style Selector="StackPanel.terms-head">
+    <Setter Property="Margin" Value="{StaticResource KpTermsHeadMargin}" />
+  </Style>
+  <Style Selector="ScrollViewer.terms">
+    <Setter Property="MaxHeight" Value="{StaticResource KpTermsMaxHeight}" />
+  </Style>
+  <Style Selector="ItemsControl.terms-blocks">
+    <Setter Property="Margin" Value="{StaticResource KpTermsSectionsMargin}" />
+  </Style>
+  <Style Selector="ItemsControl.terms-blocks.long">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <VirtualizingStackPanel />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TextBlock.terms-heading">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="ContentPresenter:nth-child(n+2) > Panel > TextBlock.terms-heading">
+    <Setter Property="Margin" Value="{StaticResource KpTermsSectionMargin}" />
+  </Style>
+  <Style Selector="SelectableTextBlock.terms-text">
+    <Setter Property="Margin" Value="{StaticResource KpTermsParagraphMargin}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpTermsLineHeight}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="SelectableTextBlock.terms-text.first">
+    <Setter Property="Margin" Value="{StaticResource KpTermsFirstParagraphMargin}" />
+  </Style>
+  <!-- Keep the scrolling text and its keyboard ring above the footer rule. -->
+  <Style Selector="Border.terms-foot">
+    <Setter Property="Margin" Value="{StaticResource KpTermsFootMargin}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="Padding" Value="{StaticResource KpTermsFootPadding}" />
+  </Style>
+  <Style Selector="Border.terms-foot > Grid.sheet-foot">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+</Styles>

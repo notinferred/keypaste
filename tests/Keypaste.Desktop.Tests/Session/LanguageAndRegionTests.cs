@@ -16,7 +16,7 @@ using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -54,6 +54,14 @@ public sealed partial class LanguageAndRegionTests
         }
     }
 
+    /// <summary>The terms are one English text for everyone, and their date is part of it, as it is where they are published.</summary>
+    [Theory]
+    [InlineData("ar-SA")]
+    [InlineData("th-TH")]
+    [InlineData("de-DE")]
+    public void The_terms_date_reads_the_same_in_every_culture(string culture) =>
+        Assert.Equal("Last updated 29 Nov 2026", Under(culture, () => UseText.LastUpdated(new DateOnly(2026, 11, 29))), StringComparer.Ordinal);
+
     [Fact]
     public void A_moment_reads_in_the_cultures_own_way()
     {
@@ -61,6 +69,15 @@ public sealed partial class LanguageAndRegionTests
         Assert.Equal("05.11.2026 15:04", Under("de-DE", () => PersonTime.Moment(_at)), StringComparer.Ordinal);
         Assert.StartsWith("11/5/2026", Under("en-US", () => PersonTime.Moment(_at)), StringComparison.Ordinal);
         Assert.DoesNotContain("2026", Under("ar-SA", () => PersonTime.Moment(_at)), StringComparison.Ordinal);
+    }
+
+    /// <summary>Details' Created writes a day in the person's own order, its month abbreviated; with no culture, as the design writes it.</summary>
+    [Fact]
+    public void A_day_follows_the_culture_and_the_design_with_none()
+    {
+        Assert.Equal("5 Nov 2026", PersonTime.DayMonthYear(_at), StringComparer.Ordinal);
+        Assert.Equal("5 Nov 2026", Under("en-GB", () => PersonTime.DayMonthYear(_at)), StringComparer.Ordinal);
+        Assert.Equal("Nov 5, 2026", Under("en-US", () => PersonTime.DayMonthYear(_at)), StringComparer.Ordinal);
     }
 
     [Theory]
@@ -79,7 +96,7 @@ public sealed partial class LanguageAndRegionTests
         Assert.Equal(iso, Under(culture, () => PersonTime.Date(at)), StringComparer.Ordinal);
         Assert.Equal("15:04", Under(culture, () => PersonTime.Clock(at)), StringComparer.Ordinal);
         Assert.Equal("15:04:09", Under(culture, () => PersonTime.ClockWithSeconds(at)), StringComparer.Ordinal);
-        Assert.Equal(iso, Under(culture, () => PersonTime.Day(at.DateTime, at.DateTime)), StringComparer.Ordinal);
+        Assert.Equal(at.ToString("d MMM", CultureInfo.InvariantCulture), Under(culture, () => PersonTime.DayMonth(at.DateTime)), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -93,7 +110,7 @@ public sealed partial class LanguageAndRegionTests
             {
                 var moment = new DateTimeOffset(at, TimeSpan.Zero);
 
-                Under(culture.Name, () => PersonTime.MomentWithSeconds(moment) + PersonTime.Moment(moment) + PersonTime.Date(moment) + PersonTime.Clock(moment) + PersonTime.ClockWithSeconds(moment) + PersonTime.Day(at, at));
+                Under(culture.Name, () => PersonTime.MomentWithSeconds(moment) + PersonTime.Moment(moment) + PersonTime.Date(moment) + PersonTime.Clock(moment) + PersonTime.ClockWithSeconds(moment) + PersonTime.DayMonth(at));
             }
         }
     }
@@ -109,12 +126,13 @@ public sealed partial class LanguageAndRegionTests
     }
 
     [Fact]
-    public void A_log_day_reads_in_the_culture_and_its_year_is_kept()
+    public void A_log_day_reads_as_the_design_writes_a_day_in_the_culture()
     {
         var day = new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Unspecified);
 
-        Assert.Equal("Monday, March 2", PersonTime.Day(day, new DateTime(2026, 11, 5, 0, 0, 0, DateTimeKind.Unspecified)), StringComparer.Ordinal);
-        Assert.Contains("März", Under("de-DE", () => PersonTime.Day(day, day)), StringComparison.Ordinal);
+        Assert.Equal("2 Mar", PersonTime.DayMonth(day), StringComparer.Ordinal);
+        Assert.Equal("Mar 2", Under("en-US", () => PersonTime.DayMonth(day)), StringComparer.Ordinal);
+        Assert.Contains("Mär", Under("de-DE", () => PersonTime.DayMonth(day)), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -172,7 +190,7 @@ public sealed partial class LanguageAndRegionTests
         {
             "keypaste", "API_KEY", "Work/github", "~/code/acme-api", "db.example.com:5432", "env:billing:prod", "https://", "OPENAI_API_KEY", "STRIPE_SECRET_KEY", "billing-api", "npm start", "staging", "STRIPE_KEY", "FIELD_NAME",
         };
-        var prompts = new[] { "PromptHead", "PromptFoot", "ApprovalWindow", "ItemPickWindow", "EnvApprovalWindow", "ShellApprovalWindow", "RunApprovalWindow", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow", "TermsWindow", "SaveValueWindow", "SetApprovalWindow", "ItemChangeWindow", "FolderAllowWindow", "FileSealWindow", "ValuePromptWindow", "StageReuseWindow", "SuppliedValueWindow", "ClashPickerWindow" };
+        var prompts = new[] { "PromptHead", "PromptFoot", "ApprovalWindow", "ItemPickWindow", "EnvApprovalWindow", "ShellApprovalWindow", "RunApprovalWindow", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow", "SaveValueWindow", "SetApprovalWindow", "ItemChangeWindow", "FolderAllowWindow", "FileSealWindow", "ValuePromptWindow", "StageReuseWindow", "SuppliedValueWindow", "ClashPickerWindow" };
         var app = Path.Combine(RepoRoot(), "src", "Keypaste.Desktop");
 
         var literals = Directory.EnumerateFiles(app, "*.axaml", SearchOption.AllDirectories)
@@ -211,9 +229,9 @@ public sealed partial class LanguageAndRegionTests
     {
         var views = Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Views");
 
-        foreach (var prompt in new[] { "ApprovalWindow", "EnvApprovalWindow", "ShellApprovalWindow", "RunApprovalWindow", "SetApprovalWindow", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow", "TermsWindow", "ItemChangeWindow", "FolderAllowWindow", "FileSealWindow" })
+        foreach (var prompt in new[] { "ApprovalWindow", "EnvApprovalWindow", "ShellApprovalWindow", "RunApprovalWindow", "SetApprovalWindow", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow", "ItemChangeWindow", "FolderAllowWindow", "FileSealWindow" })
         {
-            Assert.DoesNotContain("res:Strings", File.ReadAllText(Path.Combine(views, prompt + ".axaml")), StringComparison.Ordinal);
+            Assert.DoesNotContain("res:Strings", File.ReadAllText(Directory.EnumerateFiles(views, prompt + ".axaml", SearchOption.AllDirectories).Single()), StringComparison.Ordinal);
         }
     }
 

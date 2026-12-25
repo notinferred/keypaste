@@ -47,6 +47,26 @@ internal static class ProjectVariables
         }
     }
 
+    /// <summary>
+    /// Adds an item of the stage's <see cref="Home"/>'s name beside it, tagged into the stage and holding one variable, as another KeePass
+    /// app's duplicate leaves two items of one name in a group. The caller saves.
+    /// </summary>
+    /// <returns>The added item, by its UUID.</returns>
+    internal static EntryName AddTwin(Vault vault, string project, string environment, string key, string value)
+    {
+        var home = Home(project, environment);
+        var held = vault.ReadEntries().Select(entry => entry.Uuid).ToHashSet(StringComparer.Ordinal);
+        vault.AddEntry(new VaultEntry { GroupPath = home.GroupPath, Title = home.Title });
+        var twin = home with { Uuid = vault.ReadEntries().Single(entry => !held.Contains(entry.Uuid)).Uuid };
+
+        if (!ProjectTag.TryFor(project, environment, out var tag, out var invalid) || !vault.SetFields(twin, [new FieldWrite(key, value, Protect: true)]) || !vault.AddTag(twin, tag))
+        {
+            throw new InvalidOperationException($"{twin} could not be written {invalid}");
+        }
+
+        return twin;
+    }
+
     /// <summary>The item a fixture keeps a stage's variables on: <c>env/&lt;project&gt;/variables</c>, or <c>variables &lt;stage&gt;</c> for another stage.</summary>
     internal static EntryName Home(string project, string environment = EnvProfileNames.Default) =>
         new(EnvConvention.GroupPath(project), string.Equals(environment, EnvProfileNames.Default, StringComparison.Ordinal) ? "variables" : "variables " + environment);

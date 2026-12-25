@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Approval;
@@ -110,7 +111,13 @@ public sealed class ApprovalGate : IDisposable
     /// <param name="handle">The entry's <see cref="EntryHandle"/>.</param>
     /// <param name="field">The field.</param>
     /// <returns>The key.</returns>
-    internal static string FieldKey(string handle, string field) => $"{handle}|{field}";
+    internal static string FieldKey(string handle, RequestSubject field) => $"{handle}|{field.Key}";
+
+    /// <summary>How many requests wait for the person in the line this gate asks through, every vault's that shares it.</summary>
+    public int InLine => _turns.Requests;
+
+    /// <summary>Whether any card is up, one kept after its request ended included, which refuses a request that never waits.</summary>
+    internal bool HasCard => _turns.Current is not null;
 
     /// <summary>The request a person is being asked about now, or null when nobody is being asked.</summary>
     public WaitingRequest? Waiting =>

@@ -7,9 +7,9 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
 using Keypaste.Desktop.Prompts;
-using Keypaste.Desktop.Theme;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Theme.Tokens;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Views.Cards;
 
 namespace Keypaste.AppDriver;
 

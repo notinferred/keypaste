@@ -319,6 +319,44 @@ public sealed class FieldsTests
         Assert.Equal(("api/Stripe", "Secret key", "sk-custom-1"), (EntryName.Shown(followed.Source!), followed.Field, followed.Value));
     }
 
+    /// <summary>Notes with Windows line breaks are saved as KeePassXC reads them, and keep every line through its own save.</summary>
+    [Fact]
+    public void Notes_with_Windows_line_breaks_keep_every_line_in_KeePassXC()
+    {
+        using var file = Seeded();
+        Change(file, vault => vault.EditItem(_stripe, new ItemEdit { Notes = "one\r\ntwo\rthree" }).Outcome == ItemEditOutcome.Edited);
+        Assert.Equal("one\ntwo\nthree", KeePassXcVault.StringValue(KeePassXcVault.Entry(file.Current(), "Stripe"), "Notes"));
+
+        KeePassXcCli.Run("edit", file.Path_, "-u", "edited-in-keepassxc", "api/Stripe");
+
+        Change(file, vault => vault.SetFields(_stripe, [new FieldWrite("plain", "plain-changed")]));
+        using var reopened = file.Open();
+        Assert.Equal(("one\ntwo\nthree", "edited-in-keepassxc"), (reopened.Find(_stripe)!.Notes, reopened.Find(_stripe)!.Username));
+    }
+
+    /// <summary>Text of only blanks, and a carriage return in another program's data, are what KeePassXC reads; it keeps the blanks through its own save.</summary>
+    [Fact]
+    public void Blank_values_and_a_carriage_return_are_read_by_KeePassXC_as_they_are()
+    {
+        using var file = Seeded();
+        ForeignEdit.InFile(file.Path_, KeePassXcCli.Password, database =>
+            database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe("Title") == "Stripe").CustomData.Set("other program", "one\rtwo"));
+        Change(file, vault => vault.EditItem(_stripe, new ItemEdit { Notes = " \t" }).Outcome == ItemEditOutcome.Edited);
+        Change(file, vault => vault.SetFields(_stripe, [new FieldWrite("plain", "  ")]));
+
+        // Read as text, since an XML parser leaves out what is only blank unless it is told not to.
+        var export = KeePassXcCli.Run("export", file.Path_, "-f", "xml");
+        Assert.Contains("<Value> \t</Value>", export, StringComparison.Ordinal);
+        Assert.Contains("<Value>  </Value>", export, StringComparison.Ordinal);
+        Assert.Equal("one\rtwo", ForeignEdit.Read(file.Path_, KeePassXcCli.Password, database =>
+            database.RootGroup.GetEntries(true).Single(held => held.Strings.ReadSafe("Title") == "Stripe").CustomData.Get("other program")));
+
+        KeePassXcCli.Run("edit", file.Path_, "-u", "edited-in-keepassxc", "api/Stripe");
+
+        using var reopened = file.Open();
+        Assert.Equal((" \t", "  ", "edited-in-keepassxc"), (reopened.Find(_stripe)!.Notes, reopened.ReadField(_stripe, "plain"), reopened.Find(_stripe)!.Username));
+    }
+
     private static KeePassXcVault Seeded()
     {
         var file = new KeePassXcVault();

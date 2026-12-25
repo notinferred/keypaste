@@ -22,6 +22,14 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Unit")]
 public sealed class EntryNameSanitizerTests
 {
+    [Fact]
+    public void Value_prompts_show_No_folder_for_an_empty_location_and_sanitize_each_folder_in_a_path()
+    {
+        Assert.Equal("No folder", new EntryName(string.Empty, "Item").ShownFolder());
+        Assert.Equal("Work › Dev", new EntryName("Work/Dev", "Item").ShownFolder());
+        Assert.DoesNotContain('\n', new EntryName("Work/Dev\n", "Item").ShownFolder());
+    }
+
     /// <summary>The ten characters that carry structural power in what a model reads.</summary>
     internal const string Structural = "`<>{}[]|\\/";
 

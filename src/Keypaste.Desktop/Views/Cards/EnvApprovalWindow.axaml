@@ -1,0 +1,106 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+                    xmlns:views="using:Keypaste.Desktop.Views.Cards"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    x:Class="Keypaste.Desktop.Views.Cards.EnvApprovalWindow"
+                    x:DataType="vm:EnvApprovalViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="keypaste: a run is asking for a project's values"
+                    Width="{StaticResource KpCardWindowWidth}"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
+  </Window.Styles>
+
+  <!-- A claim card for keypaste run, asked every time with Allow once only. The command, directory and names are what the
+       runner sent, so they sit in a block of fixed height that wraps and scrolls, and the question names the command cut to
+       fit one line: none can move the question or the buttons, and no part of a command is hidden past an edge (THREATS.md
+       T-2, T-30). The stage is drawn whole beside the folder.
+       Return presses the primary only once it is armed; Escape denies. -->
+
+  <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
+    <StackPanel>
+      <StackPanel Classes="claim-body">
+        <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
+        <views:PromptHead />
+
+        <StackPanel Classes="claim-title">
+          <TextBlock Name="TitleText" Classes="claim-headline size-15" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+          <StackPanel Classes="claim-title-line">
+            <ctl:KpIcon Classes="claim-muted" Icon="layers" />
+            <TextBlock Name="ProjectText" Classes="claim-muted size-13" Text="{Binding ProjectLine}" />
+          </StackPanel>
+        </StackPanel>
+
+        <Border Classes="claim-block" Height="{StaticResource KpCardRunBlockHeight}">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="{StaticResource KpCardBlockGap}">
+              <TextBlock Name="ScrubbedText" Classes="claim-muted size-13" Text="{Binding Scrubbed}" TextWrapping="Wrap"
+                         IsVisible="{Binding Scrubbed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpCardIconGap}">
+                <TextBlock Classes="mono" Text="$" Foreground="{DynamicResource KpMuted}" />
+                <TextBlock Grid.Column="1" Name="CommandText" Classes="mono" Text="{Binding Command}" TextWrapping="Wrap" />
+              </Grid>
+              <StackPanel Spacing="{StaticResource KpCardFieldGap}">
+                <TextBlock Classes="claim-line size-13" Text="It can read:" />
+                <ItemsControl Name="KeysList" ItemsSource="{Binding Keys}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel ItemSpacing="{StaticResource KpCardChipGap}" LineSpacing="{StaticResource KpCardChipGap}" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:EnvApprovalKey">
+                      <ctl:TagChip Classes="mono outline request-key" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Key}">
+                        <TextBlock Classes="key mono size-12" Text="{Binding Key}" />
+                      </ctl:TagChip>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Name="NoKeysText" Classes="claim-muted size-13" Text="nothing" IsVisible="{Binding HasNoKeys}" />
+                <TextBlock Name="FileLinesText" Classes="mono" Text="{Binding FileLines}" TextWrapping="Wrap"
+                           IsVisible="{Binding FileLines, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <Grid ColumnDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource KpCardIconGap}">
+                <ctl:KpIcon Classes="claim-muted" Icon="folder" Size="{StaticResource KpIconSizeCard}" VerticalAlignment="Top" />
+                <TextBlock Grid.Column="1" Name="DirectoryText" Classes="mono" Text="{Binding Directory}" MaxWidth="{StaticResource KpCardFolderMaxWidth}" TextWrapping="Wrap" Foreground="{DynamicResource KpMuted}" />
+                <TextBlock Grid.Column="2" Classes="claim-muted size-13" Text="&#x00B7;" VerticalAlignment="Top" />
+                <TextBlock Grid.Column="3" Name="ProfileText" Classes="claim-agent size-13" Text="{Binding Profile}" VerticalAlignment="Top" />
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+
+        <!-- Two lines whatever the command's length, so a long one never moves the buttons (T-2). -->
+        <TextBlock Name="ConsequenceText" Classes="claim-line size-13" Text="{Binding Consequence}" Height="{StaticResource KpCardTwoLinesHeight}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpCardIconGap}">
+          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" Size="{StaticResource KpIconSizeCard}" />
+          <TextBlock Grid.Column="1" Name="WarningText" Classes="claim-line size-13" Text="{Binding Warning}" />
+        </Grid>
+
+          <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" IsVisible="{Binding DetailsOpen}">
+            <TextBlock Grid.Row="0" Classes="fact" Text="Items" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Name="EntriesText" Classes="mono" Text="{Binding Entries}" />
+            <TextBlock Grid.Row="1" Classes="fact" Text="Asked by" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Name="RequesterText" Text="{Binding AskedBy}" />
+            <TextBlock Grid.Row="2" Classes="fact" Text="Process" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
+          </Grid>
+        <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
+          <Button Name="Deny" Classes="answer danger secondary" Content="Deny" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="answer primary" Content="Allow once" Command="{Binding AllowOnceCommand}" />
+        </UniformGrid>
+        <views:PromptFoot />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+
+</views:PromptWindow>

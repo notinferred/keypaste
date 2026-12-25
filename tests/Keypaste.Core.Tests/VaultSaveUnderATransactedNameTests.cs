@@ -214,7 +214,7 @@ public sealed class VaultSaveUnderATransactedNameTests : IDisposable
         vault.AddEntry(new VaultEntry { Title = "never-written", Password = "no" });
 
         var started = Environment.TickCount64;
-        var failure = Assert.Throws<VaultException>(vault.Save);
+        var failure = Assert.Throws<VaultNotSavedException>(vault.Save);
         var elapsed = Environment.TickCount64 - started;
 
         // Not merely that it failed: that it failed on the fallback move's refusal. Anything upstream

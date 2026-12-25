@@ -24,4 +24,7 @@ public sealed record ApproverActivity(IReadOnlyList<WaitingRequest> Waiting)
 
     /// <summary>The agent's request to change an item in front of a person; at most one.</summary>
     public IReadOnlyList<WaitingChange> WaitingChanges { get; init; } = [];
+
+    /// <summary>How many requests wait for the person in the waiting line, the one asked now and those behind it: a card's "n of N" total, its held cards aside.</summary>
+    public int InLine { get; init; }
 }

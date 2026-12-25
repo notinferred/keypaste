@@ -1,0 +1,28 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
+             x:Class="Keypaste.Desktop.Views.Security.FindingsScope"
+             x:DataType="securityvm:RecommendationsViewModel">
+
+  <!-- Which vaults' findings the list shows while several are open (A41): All vaults, or one, as Agents' vault menu. -->
+  <StackPanel Classes="list-head" IsVisible="{Binding OffersVaultChoice}">
+    <Button Name="SecurityVault" Classes="ghost kinds-menu">
+      <AutomationProperties.Name>
+        <MultiBinding StringFormat="{}{0}, {1}">
+          <Binding Source="{x:Static res:Strings.VaultLabel}" />
+          <Binding Path="ShownVault.Title" FallbackValue="" />
+        </MultiBinding>
+      </AutomationProperties.Name>
+      <StackPanel>
+        <TextBlock Text="{Binding ShownVault.Title, FallbackValue={x:Null}}" />
+        <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+      </StackPanel>
+      <Button.Flyout>
+        <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding VaultMenu}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" />
+      </Button.Flyout>
+    </Button>
+  </StackPanel>
+
+</UserControl>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Converts the notinferred icons library's interface drawings into src/Keypaste.Desktop/Theme/Icons.axaml.
+"""Converts the notinferred icons library's interface drawings into src/Keypaste.Desktop/Theme/Icons/Icons.axaml.
 
-Each icon in ICONS or Theme/icon-meanings.json becomes a StreamGeometry keyed Icon.<id> on the library's 24-unit grid, and its small drawing, where the
+Each icon in ICONS or Theme/Icons/icon-meanings.json becomes a StreamGeometry keyed Icon.<id> on the library's 24-unit grid, and its small drawing, where the
 library has one for 18 px and below, Icon.<id>.small. The geometry is an outline to be stroked, never filled: draw it
 with Controls/KpIcon, which picks the small drawing by displayed size.
 
@@ -21,19 +21,19 @@ LIBRARY = ROOT / "third_party" / "notinferred-icons"
 SOURCE = LIBRARY / "interface"
 SMALL = LIBRARY / "small" / "interface"
 SUMS = LIBRARY / "SHA256SUMS"
-TARGET = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "Icons.axaml"
+TARGET = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "Icons" / "Icons.axaml"
 # The icon each item kind and field type draws, shared with the design kit's generator.
-MEANINGS = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "icon-meanings.json"
+MEANINGS = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "Icons" / "icon-meanings.json"
 
 ICONS = """
 activity alert-triangle app-window arrow-down arrow-right arrow-up book-open bot box braces bug calendar check
-chevron-down chevron-left chevron-right chevrons-up-down circle-check circle-dot clipboard-check clock copy credit-card
+chevron-down chevron-left chevron-right chevrons-up-down circle-check circle-dot clipboard-check clock copy cpu credit-card
 database download ellipsis ethernet-port external-link eye eye-off file file-code file-down file-input file-key
 file-lock-2 file-text file-up filter fingerprint folder folder-git-2 folder-input folder-open folder-pen folder-plus
 folder-search globe hash history hourglass house id-card import inbox info key key-square laptop layers link
-list-filter lock lock-open log-out mail menu moon network panel-left pencil play plug plus refresh-cw restore rotate-cw scan
-search server settings share-2 shield shield-check square-pen star sticky-note sun tag terminal ticket trash upload
-usb user users vault wand-2 wifi x
+list-filter lock lock-open log-out mail menu minus moon network panel-left pencil play plug plus refresh-cw restore rotate-cw scan
+search server settings sliders share-2 shield shield-check square-pen star sticky-note sun tag terminal ticket trash upload
+return usb user users vault wand-2 wifi x
 """.split()
 
 def verified():
