@@ -45,6 +45,17 @@ public sealed class AskWordsTests
         Assert.Equal(lines, string.Join('|', Lines(words)));
     }
 
+    [Theory]
+    [InlineData("shopfront", "shopfront")]
+    [InlineData("customer-notifications-gateway", "customer-notifi…")]
+    [InlineData("“an agent, it says so”", "“an agent, it …”")]
+    public void ALongName_GivesWayToWhatFollowsIt(string name, string shown)
+    {
+        Word[] words = [new(name, IsName: true), new(" dev")];
+
+        Assert.Equal([new Word(shown, IsName: true), words[1]], ShownName.Fitted(words, 20));
+    }
+
     /// <summary>A save over a value says that it takes its place, and so does one nobody looked up.</summary>
     [Theory]
     [InlineData(true, "Replace KEY?", "in keypaste-services dev")]

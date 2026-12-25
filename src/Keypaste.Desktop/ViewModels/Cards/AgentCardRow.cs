@@ -6,6 +6,8 @@ namespace Keypaste.Desktop.ViewModels.Cards;
 /// <summary>One row of the card's second step: a value with a menu, or a switch. It stays the same row as its words change, so the keyboard stays on it.</summary>
 internal sealed partial class AgentCardRow : ObservableObject
 {
+    private const int _room = 35;
+
     private readonly Action<bool>? _turn;
 
     /// <param name="row">What it says.</param>
@@ -18,7 +20,7 @@ internal sealed partial class AgentCardRow : ObservableObject
 
     /// <summary>What it says.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Value), nameof(Except), nameof(HasExcept), nameof(Was), nameof(HasWas), nameof(IsOn), nameof(Spoken), nameof(Label))]
+    [NotifyPropertyChangedFor(nameof(Value), nameof(Shown), nameof(Except), nameof(HasExcept), nameof(Was), nameof(HasWas), nameof(IsOn), nameof(Spoken), nameof(Label))]
     internal partial YesRow Row { get; private set; }
 
     /// <summary>What its menu offers.</summary>
@@ -31,6 +33,9 @@ internal sealed partial class AgentCardRow : ObservableObject
 
     /// <summary>Its value.</summary>
     internal IReadOnlyList<Word> Value => Row.Value;
+
+    /// <summary>Its value as a row of the card has room for it, with the environment in sight.</summary>
+    internal IReadOnlyList<Word> Shown => ShownName.Fitted(Value, _room);
 
     /// <summary>What it leaves out, after the value.</summary>
     internal string Except => Row.Except;
