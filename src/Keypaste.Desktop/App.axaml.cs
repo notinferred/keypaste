@@ -160,7 +160,7 @@ internal sealed partial class App : Application, IDisposable
         // made to lock, clear and quit; a test that launches the app in the shared test process sets no hook.
         if (Crashes is not null)
         {
-            this.Dispatcher.UnhandledException += OnUnhandledException;
+            Dispatcher.UnhandledException += OnUnhandledException;
         }
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -2304,7 +2304,7 @@ internal sealed partial class App : Application, IDisposable
         // An app ending after a crash keeps its hook until the process ends, so nothing further reaches the runtime.
         if (Crashes is not null && !_crashed)
         {
-            this.Dispatcher.UnhandledException -= OnUnhandledException;
+            Dispatcher.UnhandledException -= OnUnhandledException;
         }
 
         if (_preferences is not null)
