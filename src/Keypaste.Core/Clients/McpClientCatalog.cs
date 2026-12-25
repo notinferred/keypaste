@@ -109,6 +109,12 @@ public sealed record McpClient(
     /// <summary>What makes a client that is already open notice that keypaste was added or removed; null where its documentation names nothing.</summary>
     public string? LoadStep { get; init; }
 
+    /// <summary>What a person types in the client so it loads keypaste while it is open, or null where it has to be started again.</summary>
+    public string? LoadCommand { get; init; }
+
+    /// <summary>Whether its agent can run a command or edit a file on this computer once the person allows it, so it can set keypaste up when asked.</summary>
+    public bool CanSetItselfUp { get; init; } = true;
+
     /// <summary>The link the client opens to add keypaste itself, which <see cref="McpInstallLink"/> composes.</summary>
     public McpInstallLinkFormat InstallLink { get; init; }
 
@@ -406,6 +412,7 @@ public static class McpClientCatalog
             InstallFolders = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"],
             Configuration = McpConfigLocation.GeminiCli,
             LoadStep = "enter /mcp reload in Gemini CLI",
+            LoadCommand = "/mcp reload",
             OwnQuestion = McpOwnQuestionFormat.PolicyFile,
             OwnQuestionFile = McpConfigLocation.GeminiPolicy,
             Scope = ["--scope", "user"],
@@ -448,6 +455,7 @@ public static class McpClientCatalog
             Platforms = McpClientPlatforms.Windows | McpClientPlatforms.MacOS,
             Configuration = McpConfigLocation.ClaudeDesktop,
             LoadStep = "restart Claude Desktop",
+            CanSetItselfUp = false,
             MacApp = "Claude.app",
         },
     ];

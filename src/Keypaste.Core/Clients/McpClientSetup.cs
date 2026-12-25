@@ -114,6 +114,9 @@ public sealed record McpSetupPlan(McpClient Client, McpSetupAction Action, IRead
         return Steps.Any(step => step is McpOwnQuestionEdit) ? this : this with { Steps = [.. Steps, question.Edit(stops: true)] };
     }
 
+    /// <summary>This plan without the removal of an earlier entry, for a client whose configuration was read and holds none.</summary>
+    public McpSetupPlan WithoutClearing() => this with { Steps = [.. Steps.Where(step => step is not McpClientCommand { MayFail: true })] };
+
     /// <summary>Gets the plan as the person reads it before confirming: one line per step.</summary>
     public string Display => IsNotConnected ? NothingToRemove : string.Join('\n', Steps.Select(step => step.Display));
 }

@@ -52,7 +52,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     internal bool HoldsSettings => !IsBesideAll;
 
     /// <summary>What it is called.</summary>
-    internal string Title => Agent is null ? Strings.AllAgents : ShownName.Of(Agent.Name, LongestName);
+    internal string Title => Agent is null ? Strings.AllAgents : ShownName.Of(Agent.Title, LongestName);
 
     /// <summary>The tool's mark, or null for the plain icon.</summary>
     internal string? Mark => Marks.OfTool(Agent?.Tool);

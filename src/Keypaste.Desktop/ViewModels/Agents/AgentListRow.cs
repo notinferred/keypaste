@@ -22,7 +22,7 @@ internal sealed partial class AgentListRow : ObservableObject
     internal partial int Overrides { get; set; }
 
     /// <summary>Its name, as it is shown.</summary>
-    internal string Name => ShownName.Of(Agent.Name, AgentPageViewModel.LongestName);
+    internal string Name => ShownName.Of(Agent.Title, AgentPageViewModel.LongestName);
 
     /// <summary>Its tool's mark, or null for the plain icon.</summary>
     internal string? Mark => Marks.OfTool(Agent.Tool);

@@ -32,7 +32,7 @@ public sealed class AgentScreensExport
     private static readonly double[] _columns = [40, 450, 860];
 
     private static readonly string[] _others = ["shopfront", "mobile-api"];
-    private static readonly Who _cursor = Who.Agent("Cursor");
+    private static readonly Who _cursor = Who.Agent("cursor");
 
     private readonly List<string> _failures = [];
     private string _output = string.Empty;
@@ -78,6 +78,21 @@ public sealed class AgentScreensExport
             Pick(picker);
             picker.Find = "github";
             picker.Items.Single(row => row.Name == "GitHub recovery codes").Toggle();
+        });
+        Screen("AA1-connect-ask-once", new AgentsSample(), on =>
+        {
+            See(on);
+            on.Screen.Connect!.StopsOwnQuestion = true;
+        });
+        Screen("AA1-connect-into-a-file", new AgentsSample(), on =>
+        {
+            on.Connect().Tiles.Single(tile => tile.Name == "Cursor").IsTaken = true;
+            on.Screen.Connect!.ContinueCommand.Execute(null);
+        });
+        Screen("AA1-connect-no-prompt", new AgentsSample(), on =>
+        {
+            on.Connect().Tiles.Single(tile => tile.Name == "Claude Desktop").IsTaken = true;
+            on.Screen.Connect!.ContinueCommand.Execute(null);
         });
         Screen("AA1-connect-connected", new AgentsSample(), on =>
         {
@@ -160,7 +175,7 @@ public sealed class AgentScreensExport
         return on;
 
         void Keep(Func<AgentAccessPage, Func<LinkedAccess, AccessSentences>> change) =>
-            on.Access.Keep(change(new AgentAccessPage(on.Access, Who.Agent("Claude Code"), true, AgentsSample.Now, _ => null))(on.Access.Current));
+            on.Access.Keep(change(new AgentAccessPage(on.Access, Who.Agent(AgentsSample.Claude), true, AgentsSample.Now, _ => null))(on.Access.Current));
     }
 
     // Reading, with keys the person marked not secret.

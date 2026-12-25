@@ -580,6 +580,7 @@
                                Text="{Binding RemovalStatement}" ctl:Announcer.Says="{Binding RemovalStatement}" />
                   </Grid>
                 </ctl:Note>
+                <TextBlock Name="CommandsStillFinish" Classes="sheet-sub" Text="{x:Static res:Strings.ACommandAlreadyStartedCanStillFinish}" />
                 <StackPanel Classes="field-stack">
                   <Grid Classes="section-head" ColumnDefinitions="*,Auto">
                     <TextBlock Classes="label" Text="{Binding RemovalHeading}" VerticalAlignment="Center" />

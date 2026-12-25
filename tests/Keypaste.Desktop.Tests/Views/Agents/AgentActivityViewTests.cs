@@ -355,6 +355,9 @@ public sealed class AgentActivityViewTests
         var focused = agents.Window.FocusManager!.GetFocusedElement() as Control;
         Assert.True(focused is not null && Sheet(agents).IsVisualAncestorOf(focused), $"the keyboard is on {focused?.GetType().Name} {focused?.Name}, outside the sheet");
         Assert.NotEqual("ConfirmDisconnect", focused?.Name);
+        Assert.Equal(
+            button == "DisconnectTool",
+            agents.Window.GetVisualDescendants().OfType<TextBlock>().Any(text => text is { Text: "A command it already started can still finish.", IsEffectivelyVisible: true }));
 
         agents.Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, Avalonia.Input.RawInputModifiers.None);
         agents.Settle();

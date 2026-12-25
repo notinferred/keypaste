@@ -1900,4 +1900,25 @@
   <data name="CopyIt" xml:space="preserve"><value>Copy what to type</value></data>
   <data name="NeverLabel" xml:space="preserve"><value>Never</value></data>
   <data name="AddLabel" xml:space="preserve"><value>Add</value></data>
+  <data name="ThisCommandAddsKeypasteToValue" xml:space="preserve"><value>This command adds keypaste to {0}. Run it yourself, or let keypaste run it.</value></data>
+  <data name="TheseLinesAddKeypasteToValue" xml:space="preserve"><value>These lines in {1} add keypaste to {0}. Add them yourself, or let keypaste do it.</value></data>
+  <data name="RunItForMe" xml:space="preserve"><value>Run it for me</value></data>
+  <data name="AddItForMe" xml:space="preserve"><value>Add it for me</value></data>
+  <data name="CopyPrompt" xml:space="preserve"><value>Copy prompt</value></data>
+  <data name="LookingForValue" xml:space="preserve"><value>Looking for {0}…</value></data>
+  <data name="ThenValue" xml:space="preserve"><value>Then {0}.</value></data>
+  <data name="ValueCantSetItselfUp" xml:space="preserve"><value>{0} can&apos;t set itself up, so there is no prompt to copy.</value></data>
+  <data name="OnlyKeypasteCanMakeValue" xml:space="preserve"><value>keypaste first makes {0}, which only keypaste can do, so this can&apos;t be copied.</value></data>
+  <data name="TerminalsReadThisCommandDifferently" xml:space="preserve"><value>Windows terminals read this command in different ways, so it can&apos;t be copied.</value></data>
+  <data name="StopItForFindingAndAsking" xml:space="preserve"><value>Stop it for finding and asking</value></data>
+  <data name="OnlyWhenKeypasteAddsIt" xml:space="preserve"><value>Only when keypaste adds it for you. What you copy leaves it out.</value></data>
+  <data name="RunThisInATerminal" xml:space="preserve"><value>Run this in a terminal.</value></data>
+  <data name="PasteThisIntoValue" xml:space="preserve"><value>Paste this into {0}. It shows you what it will do first.</value></data>
+  <data name="AddTheseLinesInValue" xml:space="preserve"><value>Add these lines to {0}.</value></data>
+  <data name="ValueStillAsksToo" xml:space="preserve"><value>{0} still asks its own question too: {1}</value></data>
+  <data name="SetUpPromptCommand" xml:space="preserve"><value>Set up keypaste, my password vault, as an MCP server for you. Show me this command, then run it:</value></data>
+  <data name="SetUpPromptLines" xml:space="preserve"><value>Set up keypaste, my password vault, as an MCP server for you. Show me these lines, then add them to {0} and keep everything else in that file:</value></data>
+  <data name="ThenTellMeToValue" xml:space="preserve"><value>Then tell me to {0}.</value></data>
+  <data name="ThenTellMeItIsDone" xml:space="preserve"><value>Then tell me it&apos;s done.</value></data>
+  <data name="ACommandAlreadyStartedCanStillFinish" xml:space="preserve"><value>A command it already started can still finish.</value></data>
 </root>
