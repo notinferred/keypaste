@@ -757,5 +757,18 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Null(shell.Share);
     }
 
+    /// <summary>A save that ends after the lock goes on to show its screen, which would keep the shell.</summary>
+    [Fact]
+    public void A_disposed_shell_builds_no_screen()
+    {
+        var shell = Shell();
+        shell.Dispose();
+        Assert.Null(shell.Content);
+
+        shell.GoTo(2);
+
+        Assert.Null(shell.Content);
+    }
+
     private ShellViewModel Shell() => new(_session, _fixture.Home, authority: null, clock: _clock);
 }

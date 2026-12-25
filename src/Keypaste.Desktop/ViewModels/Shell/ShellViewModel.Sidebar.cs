@@ -473,7 +473,9 @@ internal sealed partial class ShellViewModel
             () =>
             {
                 var move = opening?.ToolsToMove;
-                Post(() =>
+
+                // An unlock that ends as the shell goes still opens its vault in the window.
+                PostEvenDisposed(() =>
                 {
                     Unlocked(vault);
 
@@ -511,7 +513,7 @@ internal sealed partial class ShellViewModel
 
     private void DropCreated(VaultSection vault)
     {
-        if (_disposed || _creating?.Vault != vault || OpenOf(vault.Session) is not { } open)
+        if (_creating?.Vault != vault || OpenOf(vault.Session) is not { } open)
         {
             return;
         }
