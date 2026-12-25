@@ -1105,7 +1105,6 @@ public static class Strings
     public static string OrTypeTheVaultPassword => Manager.GetString("OrTypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
     public static string OtherBetweenWords => Manager.GetString("OtherBetweenWords", CultureInfo.CurrentUICulture)!;
     public static string OtherCopy => Manager.GetString("OtherCopy", CultureInfo.CurrentUICulture)!;
-    public static string OtherCopyRemovedIt => Manager.GetString("OtherCopyRemovedIt", CultureInfo.CurrentUICulture)!;
     public static string OtherEnvironmentChosenValue => Manager.GetString("OtherEnvironmentChosenValue", CultureInfo.CurrentUICulture)!;
     public static string OtherFolderHereValue => Manager.GetString("OtherFolderHereValue", CultureInfo.CurrentUICulture)!;
     public static string OtherItemCount => Manager.GetString("OtherItemCount", CultureInfo.CurrentUICulture)!;

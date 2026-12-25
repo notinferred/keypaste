@@ -14,8 +14,8 @@
       <DockPanel>
         <Border DockPanel.Dock="Top" Classes="other-head">
           <projects:KeyBesideValues IsNarrow="{Binding IsNarrow}">
-            <Panel Classes="other-key">
-              <TextBlock Text="{x:Static res:Strings.Key}" IsVisible="{Binding !IsNarrow}" />
+            <Panel Classes="other-key" IsVisible="{Binding !IsNarrow}">
+              <TextBlock Text="{x:Static res:Strings.Key}" />
             </Panel>
             <Grid Classes="other-heading" ColumnDefinitions="*,Auto">
               <TextBlock Text="{x:Static res:Strings.InUse}" />

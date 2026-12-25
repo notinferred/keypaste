@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Metadata;
 
 namespace Keypaste.Desktop.Views.Projects;
 
 /// <summary>A key and the two sides of its value: three columns, or in a narrow window the key over the two.</summary>
+[PseudoClasses(":narrow")]
 internal sealed class KeyBesideValues : Panel
 {
     internal static readonly StyledProperty<bool> IsNarrowProperty = AvaloniaProperty.Register<KeyBesideValues, bool>(nameof(IsNarrow));
@@ -17,6 +19,16 @@ internal sealed class KeyBesideValues : Panel
     {
         get => GetValue(IsNarrowProperty);
         set => SetValue(IsNarrowProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == IsNarrowProperty)
+        {
+            PseudoClasses.Set(":narrow", IsNarrow);
+        }
     }
 
     protected override Size MeasureOverride(Size availableSize)

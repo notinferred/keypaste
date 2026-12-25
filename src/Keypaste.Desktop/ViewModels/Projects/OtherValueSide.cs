@@ -19,9 +19,9 @@ internal sealed partial class OtherValueSide : ObservableObject
 
     internal string Title => Other is null ? Strings.InUse : Strings.OtherCopy;
 
-    /// <summary>When it was set or removed; both times where a merge doesn't say which.</summary>
+    /// <summary>When it was set, both times where a merge doesn't say which. A removal says it in place of a value.</summary>
     internal string When => Other is { } other
-        ? other.IsRemoval ? UseText.RemovedOn(other.Set) : UseText.SetOn(other.Set, other.SetAgain)
+        ? other.IsRemoval ? string.Empty : UseText.SetOn(other.Set, other.SetAgain)
         : Row.Key.InUseSince is { } since ? UseText.SetOn(since, null) : string.Empty;
 
     internal bool HasWhen => When.Length > 0;
@@ -33,7 +33,7 @@ internal sealed partial class OtherValueSide : ObservableObject
 
     /// <summary>What the row shows: dots until its eye is pressed, so a value is read only then.</summary>
     internal TableValue Value =>
-        !HasValue ? new TableValue(Other is null ? Strings.NotHere : Strings.OtherCopyRemovedIt, 0, false, true)
+        !HasValue ? new TableValue(Other is { } removed ? UseText.RemovedOn(removed.Set) : Strings.NotHere, 0, false, true)
         : IsHidden && !Reveals ? new TableValue(Presentation.Mask.Stored, 0, true, false)
         : TableValue.Of(Row.Read(Other), IsHidden, reveals: true);
 

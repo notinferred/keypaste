@@ -1884,7 +1884,6 @@
   <data name="KeepAll" xml:space="preserve"><value>Keep all</value></data>
   <data name="UseAll" xml:space="preserve"><value>Use all</value></data>
   <data name="NotHere" xml:space="preserve"><value>Not here</value></data>
-  <data name="OtherCopyRemovedIt" xml:space="preserve"><value>Removed</value></data>
   <data name="OtherValue" xml:space="preserve"><value>Other value</value></data>
   <data name="OtherValuesWaitValueOne" xml:space="preserve"><value>Other value, {0} key</value></data>
   <data name="OtherValuesWaitValue" xml:space="preserve"><value>Other value, {0} keys</value></data>

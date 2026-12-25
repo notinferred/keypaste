@@ -104,8 +104,8 @@ public sealed class OtherValuesTests
     {
         using var on = Open(("SESSION_SECRET", null, Day(12)));
         var other = Assert.Single(Assert.Single(on.Table.OtherRows).Others);
-        Assert.Equal((Strings.Remove, "Removed", false), (other.Act, other.Value.Text, other.HasEye));
-        Assert.StartsWith("Removed ", other.When, StringComparison.Ordinal);
+        Assert.Equal((Strings.Remove, string.Empty, false), (other.Act, other.When, other.HasEye));
+        Assert.StartsWith("Removed ", other.Value.Text, StringComparison.Ordinal);
         Assert.Equal(Strings.AnotherCopyRemovedTheKey, on.Table.OtherRows[0].Explanation);
 
         other.ChooseCommand.Execute(null);
