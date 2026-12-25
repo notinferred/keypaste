@@ -406,6 +406,7 @@
   <Thickness x:Key="KpAgentLineMark">0,0,8,0</Thickness>
   <!-- The buttons at a field row's end, 4 apart. -->
   <x:Double x:Key="KpHoverButtonGap">4</x:Double>
+  <Thickness x:Key="KpHoverMoreMargin">4,0,0,0</Thickness>
   <Thickness x:Key="KpEditHintMargin">6,0,0,0</Thickness>
   <Thickness x:Key="KpHairline">1</Thickness>
   <Thickness x:Key="KpHairlineTop">0,1,0,0</Thickness>

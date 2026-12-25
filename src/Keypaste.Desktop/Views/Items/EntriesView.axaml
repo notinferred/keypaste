@@ -221,6 +221,10 @@
     <DataTemplate x:Key="OneTimeCodeValue" x:DataType="itemsvm:EntryTotpRow">
       <Grid Classes="code-value" ColumnDefinitions="*,Auto">
         <ctl:CopyableValue x:Name="CopyCode" Words="True" Command="{Binding CopyCommand}" Subject="{Binding Label}" CopyTip="{Binding CopyTip}">
+          <ctl:CopyableValue.More>
+            <ctl:RowMenuButton x:Name="FieldMore" DataContext="{Binding $parent[ctl:FieldRow].((itemsvm:ItemField)DataContext)}" x:DataType="itemsvm:ItemField"
+                               Subject="{Binding DisplayName}" IsVisible="{Binding !Owner.IsEditing}" />
+          </ctl:CopyableValue.More>
           <TextBlock x:Name="CodeText" Classes="value mono" Text="{Binding Code}" VerticalAlignment="Center" />
         </ctl:CopyableValue>
         <ctl:CodeRing x:Name="CodeTimeLeft" Grid.Column="1" Left="{Binding Left}" ToolTip.Tip="{Binding Countdown}" AutomationProperties.Name="{Binding Countdown}" />
@@ -245,6 +249,12 @@
           </ctl:FieldRow>
         </DataTemplate>
       </items:ItemFieldTemplate.Row>
+      <!-- What the row can do besides its buttons: the menu a right-click on it opens. -->
+      <items:ItemFieldTemplate.More>
+        <DataTemplate x:DataType="itemsvm:ItemField">
+          <ctl:RowMenuButton x:Name="FieldMore" Subject="{Binding DisplayName}" IsVisible="{Binding !Owner.IsEditing}" />
+        </DataTemplate>
+      </items:ItemFieldTemplate.More>
       <items:ItemFieldTemplate.Copy>
         <DataTemplate x:DataType="itemsvm:ItemField">
           <ctl:CopyableValue Words="True" IsVisible="{Binding ShowsValue}" Masked="{Binding RevealSource, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -994,9 +1004,10 @@
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="itemsvm:EntryAttachmentRow">
-                              <!-- Save… is its one action; Replace and Remove are its context menu's and the Item menu's. -->
+                              <!-- Save… always shows, so it keeps the row's end and ⋯ comes before it; Replace and Remove are in the row's menu. -->
                               <ctl:FieldRow Classes="item-field mono-label" Label="{Binding DisplayName}">
-                                <ctl:FieldCell>
+                                <ctl:FieldCell Classes="words">
+                                  <ctl:FieldCell.More><ctl:RowMenuButton x:Name="AttachmentMore" Subject="{Binding DisplayName}" /></ctl:FieldCell.More>
                                   <TextBlock Classes="value" Text="{Binding SizeText}" VerticalAlignment="Center" />
                                 </ctl:FieldCell>
                                 <ctl:FieldRow.Actions>

@@ -490,7 +490,7 @@ public sealed class LongValueTests
     [InlineData("deploy-robot-for-the-billing-service-europe@accounts.example.com", 2)]
     [InlineData("deploy-robot-for-the-billing-service+production-europe-west@accounts.northwind.example.com", 2)]
     [InlineData("https://accounts.example.com/oauth/v2/clients/europe/authorize?client_id=8841&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&scope=projects", 4)]
-    [InlineData("a first line that reaches the buttons and ends oauth-authorize?client_id=8841&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback", 3)]
+    [InlineData("a first line that reaches the buttons and ends oauth-authorize?client_id=8841&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback", 4)]
     public Task Every_character_of_a_value_is_drawn(string value, int lines) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-every-character-", vault => Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_item, new ItemEdit { Username = value }).Outcome));
@@ -587,10 +587,14 @@ public sealed class LongValueTests
     });
 
     /// <summary>Nothing about a row's buttons, the pointer, the keyboard or a copy, moves a line of its value.</summary>
-    [Fact]
-    public Task A_shown_values_lines_stay_put_while_its_buttons_come_and_go() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(1000)]
+    [InlineData(720)]
+    public Task A_shown_values_lines_stay_put_while_its_buttons_come_and_go(int width) => HeadlessSession.On(() =>
     {
         using var shell = Long();
+        shell.Window.Width = width;
         shell.OpenPane();
         var key = Fold(shell, "Signing key");
         Reveal(shell, key);
@@ -625,7 +629,7 @@ public sealed class LongValueTests
     [InlineData(720)]
     public Task A_shown_secret_keeps_its_lines_and_size_as_the_keyboard_comes_to_its_row(int width) => HeadlessSession.On(() =>
     {
-        foreach (var length in new[] { 20, 25, 26, 28, 31, 32, 36, 60 })
+        foreach (var length in new[] { 20, 21, 22, 25, 27, 28, 31, 32, 36, 60 })
         {
             using var shell = new RenderedShell("keypaste-secret-keys-", vault => Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_item, new ItemEdit { Password = new string('m', length) }).Outcome));
             shell.Window.Width = width;

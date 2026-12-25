@@ -148,12 +148,19 @@ internal sealed class RowKeys : AvaloniaObject
     }
 
     /// <summary>Gives the row the keyboard, for the keys its menu shows to work there once it closes, and keeps its ring and keys drawn while the menu has it.</summary>
-    internal static void HoldUnder(Control row, FlyoutBase menu)
+    /// <param name="row">The row the menu is about.</param>
+    /// <param name="menu">The menu about to open.</param>
+    /// <param name="keepsKeyboard">Whether the keyboard goes back to the row's own ⋯ it opened the menu from.</param>
+    internal static void HoldUnder(Control row, FlyoutBase menu, bool keepsKeyboard = false)
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(menu);
 
-        row.Focus(NavigationMethod.Directional);
+        if (!keepsKeyboard)
+        {
+            row.Focus(NavigationMethod.Directional);
+        }
+
         ((IPseudoClasses)row.Classes).Set(_underMenu, true);
         ShowKeys(row, true);
         menu.Closed += OnMenuClosed;

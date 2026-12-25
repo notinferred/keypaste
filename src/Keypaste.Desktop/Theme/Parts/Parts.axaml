@@ -1044,12 +1044,13 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Grid ColumnDefinitions="*,Auto">
+        <Grid ColumnDefinitions="*,Auto,Auto">
           <ContentPresenter Name="PART_ContentPresenter"
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                             VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          <ContentPresenter Name="More" Grid.Column="2" Content="{TemplateBinding More}" VerticalAlignment="Center" IsVisible="False" />
           <TextBlock Name="EditHint" Grid.Column="1" Classes="key-hint" Text="{x:Static platform:ShortcutText.EditHint}"
                      VerticalAlignment="Center" Margin="{DynamicResource KpEditHintMargin}" />
         </Grid>
@@ -1060,6 +1061,10 @@
     </Style>
     <Style Selector="^:revealed, ^.persistent">
       <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
+    </Style>
+    <Style Selector="^:more /template/ ContentPresenter#More">
+      <Setter Property="IsVisible" Value="True" />
+      <Setter Property="Margin" Value="{StaticResource KpHoverMoreMargin}" />
     </Style>
     <Style Selector="^:not(:keys) /template/ TextBlock#EditHint, ^:buttons-only /template/ TextBlock#EditHint">
       <Setter Property="IsVisible" Value="False" />
@@ -1091,7 +1096,8 @@
                             Grid.Column="1"
                             VerticalAlignment="Center"
                             HorizontalContentAlignment="Right"
-                            Content="{TemplateBinding Actions}" />
+                            Content="{TemplateBinding Actions}"
+                            More="{TemplateBinding More}" />
         </Grid>
       </ControlTemplate>
     </Setter>

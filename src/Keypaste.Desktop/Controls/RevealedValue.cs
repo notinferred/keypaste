@@ -334,10 +334,10 @@ internal class RevealedValue : Control
     /// How many characters of a long secret the cell keeps room for beside its buttons, so a revealed one is seldom cut: as many as fit beside
     /// the hover buttons' words in the item pane of a window at the design's 1280, past its 220 name column.
     /// </summary>
-    internal const int SecretRoom = 31;
+    internal const int SecretRoom = 27;
 
     /// <summary><see cref="SecretRoom"/> while the buttons show their keys too, on Windows and Linux Ctrl R, the widest.</summary>
-    internal const int SecretRoomBesideKeys = 25;
+    internal const int SecretRoomBesideKeys = 21;
 
     /// <summary>The width a long secret is given in a shown value's face and size, the same whatever the value holds.</summary>
     internal double RoomForASecret(bool besideKeys) =>

@@ -49,6 +49,8 @@ internal class FieldCell : ContentControl
 
     private bool HoldsLines => Content is FoldedLines;
 
+    private bool HasButtons => Actions is not null || More is not null;
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
@@ -63,7 +65,7 @@ internal class FieldCell : ContentControl
     {
         // Only ordinary text and public summaries can give the buttons their actual width to fit beside. The first pass comes before a part's template.
         _plainWidth = 0;
-        if (Actions is not null && Classes.Contains("words") && Content is Control value)
+        if (HasButtons && Classes.Contains("words") && Content is Control value)
         {
             var plain = value.Classes.Contains("value-line") || (value is TextBlock { IsVisible: true } && value.Classes.Contains("value"))
                 ? value
@@ -91,13 +93,17 @@ internal class FieldCell : ContentControl
             return;
         }
 
-        var lines = HoldsLines && slot.IsVisible && Actions is not null;
+        var lines = HoldsLines && slot.IsVisible && HasButtons;
 
         // Shortcut hints widen the buttons, so a value that reaches them would wrap again whenever the keyboard came to its row.
         slot.KeyHints = KeyHints && !(lines && ShownSecret is { PassesItsRoom: true });
         slot.Measure(availableSize);
-        var clear = grid.ColumnSpacing + _cell.Padding.Left;
-        var room = lines ? slot.DesiredSize.Width + clear : 0;
+        StopTheFirstLineBefore(slot, grid.ColumnSpacing + _cell.Padding.Left);
+    }
+
+    private void StopTheFirstLineBefore(HoverActions slot, double clear)
+    {
+        var room = HoldsLines && slot.IsVisible && HasButtons ? slot.DesiredSize.Width + clear : 0;
 
         // Copied, wider than Copy, stands a moment in what is clear before the buttons rather than wrap the value again.
         if (!SaysCopied || room < GetBesideFirstLine(this) || room >= GetBesideFirstLine(this) + clear)
@@ -113,7 +119,7 @@ internal class FieldCell : ContentControl
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (_slot is { Faint: false, IsVisible: true } slot && _cell is { } cell && cell.GetVisualParent() is Grid grid && Actions is not null)
+        if (_slot is { Faint: false, IsVisible: true } slot && _cell is { } cell && cell.GetVisualParent() is Grid grid && HasButtons)
         {
             // A secret takes fixed room, even in the clear, so the actions never publish its length.
             var value = ShownSecret?.RoomForASecret(slot.KeyHints) ?? _plainWidth;
@@ -122,6 +128,12 @@ internal class FieldCell : ContentControl
             if (slot.Fit(finalSize.Width - value - _besideWidth - inset - grid.ColumnSpacing, slot.DesiredSize.Width) && HoldsLines)
             {
                 InvalidateMeasure();
+            }
+
+            // Words that gave way are measured after this cell, so the room they left is known only now.
+            if (HoldsLines)
+            {
+                StopTheFirstLineBefore(slot, grid.ColumnSpacing + cell.Padding.Left);
             }
         }
 
@@ -132,6 +144,10 @@ internal class FieldCell : ContentControl
     internal static readonly StyledProperty<object?> ActionsProperty =
         AvaloniaProperty.Register<FieldCell, object?>(nameof(Actions));
 
+    /// <summary>What stands last in the slot, after the actions, such as the row's ⋯.</summary>
+    internal static readonly StyledProperty<Control?> MoreProperty =
+        AvaloniaProperty.Register<FieldCell, Control?>(nameof(More));
+
     /// <summary>Whether the value in the cell was refused, such as a keep the vault would not take; the cell shows it as <c>:error</c>.</summary>
     internal static readonly StyledProperty<bool> HasErrorProperty =
         AvaloniaProperty.Register<FieldCell, bool>(nameof(HasError));
@@ -140,6 +156,12 @@ internal class FieldCell : ContentControl
     {
         get => GetValue(ActionsProperty);
         set => SetValue(ActionsProperty, value);
+    }
+
+    internal Control? More
+    {
+        get => GetValue(MoreProperty);
+        set => SetValue(MoreProperty, value);
     }
 
     internal bool HasError
@@ -152,7 +174,7 @@ internal class FieldCell : ContentControl
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == ContentProperty || change.Property == ActionsProperty)
+        if (change.Property == ContentProperty || change.Property == ActionsProperty || change.Property == MoreProperty)
         {
             RemeasureWords();
             PseudoClasses.Set(":lines", HoldsLines);

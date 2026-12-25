@@ -30,6 +30,8 @@ internal static class UseText
     /// <summary>The tooltip of a button that Tab passes over, with the key that opens the menu it is in.</summary>
     internal static string WithMenuKey(string tip, string keys) => string.Format(CultureInfo.CurrentCulture, Strings.WithMenuKey, tip, keys);
 
+    internal static string MoreFor(string? label) => string.Format(CultureInfo.CurrentCulture, Strings.MoreForValue, label);
+
     internal static string EditFieldQuestion(string label) => string.Format(CultureInfo.CurrentCulture, Strings.EditFieldQuestion, label);
 
     /// <summary>The field label is safe to show when its value is copied.</summary>

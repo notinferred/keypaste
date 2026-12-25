@@ -461,9 +461,12 @@ internal sealed partial class ShellView : UserControl
 
         var menu = AppMenu.Context(entries);
 
-        if (row is ItemField && source.FindAncestorOfType<FieldRow>(includeSelf: true) is { } field)
+        var button = source as RowMenuButton;
+        button?.OpenUnder(menu);
+
+        if (row is ItemField or EntryAttachmentRow && source.FindAncestorOfType<FieldRow>(includeSelf: true) is { } field)
         {
-            RowKeys.HoldUnder(field, menu);
+            RowKeys.HoldUnder(field, menu, keepsKeyboard: button is { HoldsKeyboard: true });
         }
 
         // Attached, not set as the row's ContextFlyout, which would open itself at the next request.
