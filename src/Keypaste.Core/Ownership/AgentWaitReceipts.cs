@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Home;
@@ -166,7 +167,9 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
     }
 
     /// <summary>Give outstanding writes and their acknowledgements one shared, bounded shutdown grace.</summary>
-    internal void Drain(Task written)
+    /// <param name="written">Done once no line is owed.</param>
+    /// <param name="write">Tries the lines still unwritten on the caller's thread.</param>
+    internal void Drain(Task written, Action write)
     {
         string? name;
         Task? drained;
@@ -178,7 +181,22 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
         }
 
         Task[] pending = drained is null ? [written] : [written, drained];
-        if (!Task.WaitAll(pending, CloseGrace) && name is not null)
+        var started = Stopwatch.GetTimestamp();
+        TimeSpan left;
+
+        do
+        {
+            write();
+            left = CloseGrace - Stopwatch.GetElapsedTime(started);
+            // Rounded up, since a part of a millisecond would not wait at all and the last one would be spent trying without a pause.
+            if (Task.WaitAll(pending, (int)Math.Ceiling(Math.Clamp(left.TotalMilliseconds, 0, WaitingToUnlock.WriteAgain.TotalMilliseconds))))
+            {
+                return;
+            }
+        }
+        while (left > TimeSpan.Zero);
+
+        if (name is not null)
         {
             Stop(name);
         }
