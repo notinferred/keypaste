@@ -299,13 +299,9 @@
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="ContentTemplate">
       <DataTemplate x:DataType="x:String">
-        <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
-            <ColumnDefinition Width="{DynamicResource KpValueShare}" />
-          </Grid.ColumnDefinitions>
+        <ctl:NameColumns>
           <TextBlock Grid.Column="1" Classes="field-problem" Text="{Binding}" />
-        </Grid>
+        </ctl:NameColumns>
       </DataTemplate>
     </Setter>
   </Style>

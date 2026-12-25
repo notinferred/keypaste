@@ -816,7 +816,7 @@
 
             <ScrollViewer Classes="item-rows" HorizontalScrollBarVisibility="Disabled">
               <Panel>
-              <StackPanel x:Name="ItemColumn" Classes="item-column">
+              <ctl:ItemColumn x:Name="ItemColumn" Classes="item-column">
 
                   <!-- The fields, in place of which the history shows (DESIGN 208). -->
                   <StackPanel Classes="item-body" IsVisible="{Binding !History.IsOpen}">
@@ -1114,17 +1114,13 @@
 
                       <StackPanel>
                         <Border x:Name="CurrentVersion" Classes="current-version" IsVisible="{Binding History.ShowsCurrent}">
-                          <Grid Classes="version-row">
-                            <Grid.ColumnDefinitions>
-                              <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
-                              <ColumnDefinition Width="{DynamicResource KpValueShare}" />
-                            </Grid.ColumnDefinitions>
+                          <ctl:NameColumns Classes="version-row">
                             <TextBlock Classes="size-13 version-when" Text="{Binding History.CurrentVersion.When, FallbackValue={x:Null}}" ToolTip.Tip="{Binding History.CurrentVersion.When, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
                             <DockPanel Grid.Column="1" HorizontalSpacing="{StaticResource KpHistoryColumnSpacing}">
                               <ctl:TagChip DockPanel.Dock="Right" VerticalAlignment="Center" Content="{x:Static res:Strings.CurrentVersion}" />
                               <TextBlock x:Name="CurrentChanges" Classes="size-13" Text="{Binding History.CurrentVersion.What, FallbackValue={x:Null}}" ctl:MachineRuns.Words="{Binding History.CurrentVersion.MachineNames, FallbackValue={x:Null}}" ToolTip.Tip="{Binding History.CurrentVersion.What, FallbackValue={x:Null}}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
-                          </Grid>
+                          </ctl:NameColumns>
                         </Border>
                         <ListBox x:Name="Revisions"
                                  Classes="history revisions"
@@ -1134,11 +1130,7 @@
                                  SelectedItem="{Binding History.Selected}">
                           <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="itemsvm:EntryRevisionRow">
-                              <Grid Classes="version-row">
-                                <Grid.ColumnDefinitions>
-                                  <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
-                                  <ColumnDefinition Width="{DynamicResource KpValueShare}" />
-                                </Grid.ColumnDefinitions>
+                              <ctl:NameColumns Classes="version-row">
                                 <TextBlock Classes="size-13 version-when" Text="{Binding Words.When}" ToolTip.Tip="{Binding When}" TextTrimming="CharacterEllipsis" />
                                 <DockPanel Grid.Column="1" HorizontalSpacing="{StaticResource KpHistoryColumnSpacing}">
                                   <ctl:HoverActions DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -1155,7 +1147,7 @@
                                   </ctl:HoverActions>
                                   <TextBlock x:Name="RevisionChanges" Classes="size-13" Text="{Binding Words.What}" ctl:MachineRuns.Words="{Binding Words.MachineNames}" ToolTip.Tip="{Binding Words.What}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
-                              </Grid>
+                              </ctl:NameColumns>
                             </DataTemplate>
                           </ListBox.ItemTemplate>
                         </ListBox>
@@ -1483,7 +1475,7 @@
                       </StackPanel>
                     </StackPanel>
                   </ctl:Card>
-              </StackPanel>
+              </ctl:ItemColumn>
               <!-- Outside the column, whose spacing would count each of them as a row and scroll a pane that fits. -->
               <!-- A type that gives agents more waits on the rules' Confirmation form, as a sheet over the pane (#25, #26); Cancel keeps the type. -->
               <Popup x:Name="LooseningPopup"

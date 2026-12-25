@@ -233,6 +233,10 @@
   <x:Double x:Key="KpSubmenuArrowStroke">0.8</x:Double>
   <!-- A field's name column: its width, the least and the most a person can drag it to, and the row width under which an adaptive row puts the name above. -->
   <x:Double x:Key="KpNameColumnWidth">220</x:Double>
+  <!-- On an item's page: what a value and its row's three buttons need for an email of 25 characters to stand on one line, which the names give way to,
+       and the least the names keep, for "Security's checks". -->
+  <x:Double x:Key="KpValueLineRoom">290</x:Double>
+  <x:Double x:Key="KpNameColumnFloor">120</x:Double>
   <x:Double x:Key="KpNameColumnLeast">80</x:Double>
   <x:Double x:Key="KpNameColumnMost">260</x:Double>
   <x:Double x:Key="KpFieldRowNarrowBelow">380</x:Double>
