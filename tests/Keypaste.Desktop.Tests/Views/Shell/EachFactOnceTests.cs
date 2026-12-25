@@ -69,7 +69,8 @@ public sealed class EachFactOnceTests
 
         var value = FieldMenu(shell, "API_TOKEN");
         var row = value.GetVisualAncestors().OfType<FieldRow>().First();
-        Assert.Equal(new Button[] { value.RevealToggle!, value.CopyButton! }, row.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible));
+        var more = Assert.Single(row.GetVisualDescendants().OfType<RowMenuButton>());
+        Assert.Equal(new Button[] { value.RevealToggle!, value.CopyButton!, more }, row.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible));
         Assert.Equal("Copy API_TOKEN", AutomationProperties.GetName(value.CopyButton!));
         Assert.Equal("protected", ToolTip.GetTip(row));
 
