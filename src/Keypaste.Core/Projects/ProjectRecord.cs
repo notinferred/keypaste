@@ -442,7 +442,7 @@ public static class ProjectRecords
         ],
     };
 
-
+    /// <summary>
     /// Gives each project and stage named an ID where none of its records has one. A name two live projects share is left alone, since
     /// which of them is meant is the person's to say.
     /// </summary>
