@@ -82,7 +82,10 @@
   <Style Selector="ListBox.agent-card-options DockPanel.claim-option > TextBlock.claim-option-small">
     <Setter Property="MaxWidth" Value="{StaticResource KpAgentCardOptionSmallMostWidth}" />
   </Style>
-  <Style Selector="StackPanel.claim-note.below">
+  <Style Selector="StackPanel.agent-card StackPanel.claim-note">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardNoteMargin}" />
+  </Style>
+  <Style Selector="StackPanel.agent-card StackPanel.claim-note.below">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardTableMargin}" />
   </Style>
   <Style Selector="ctl|BoxedTable.agent-card-table">
@@ -113,6 +116,9 @@
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
     <Setter Property="MaxHeight" Value="{StaticResource KpAgentCardDetailsMostHeight}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <Style Selector="ScrollViewer.agent-card-details TextBlock.may-name">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardDetailsNameMargin}" />
   </Style>
   <Style Selector="UniformGrid.agent-card-answers">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardAnswersMargin}" />
