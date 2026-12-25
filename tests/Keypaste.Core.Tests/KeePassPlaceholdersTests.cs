@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -19,6 +20,20 @@ public sealed class KeePassPlaceholdersTests
         ("API_KEY", _apiKey),
         ("Recovery codes", _recovery),
         ("EMPTY_KEY", string.Empty));
+
+    /// <summary>The browser extension's tests read the same list, so its check and this one can't drift apart.</summary>
+    [Theory]
+    [InlineData("refused", true)]
+    [InlineData("allowed", false)]
+    [InlineData("refusedByTheExtensionAlone", false)]
+    public void A_reference_or_a_text_holding_a_placeholder_stands_for_another_value(string list, bool stands)
+    {
+        using var vectors = JsonDocument.Parse(File.ReadAllText(Path.Combine(VendoredWordList.RepoRoot(), "tests", "vectors", "refused-values.json")));
+        var values = vectors.RootElement.GetProperty(list).EnumerateArray().Select(value => value.GetString()!).ToList();
+
+        Assert.NotEmpty(values);
+        Assert.All(values, value => Assert.Equal((value, stands), (value, KeePassPlaceholders.StandsForAnotherValue(value))));
+    }
 
     [Theory]
     [InlineData("{PASSWORD}", _password)]
@@ -352,6 +367,44 @@ public sealed class KeePassPlaceholdersTests
 
         Assert.Equal((false, true), (project.IsPlain("Company"), project.IsPlain("Host")));
         Assert.Equal((true, true), (identity.IsPlain("Company"), identity.IsPlain("Host")));
+    }
+
+    /// <summary>What KeePass 2 carries out, as its source finds it: in any case, with no closing brace, inside other braces or an escape, and split by a comment it takes out first.</summary>
+    [Theory]
+    [InlineData("{CMD:/tool/}")]
+    [InlineData("pre{cmd:!tool --flag!W=0!}post")]
+    [InlineData("{CMD:/tool/")]
+    [InlineData("{x{CMD:/tool/}}")]
+    [InlineData("{C{C:note}MD:/tool/}")]
+    [InlineData("a{Clipboard}b")]
+    [InlineData("{CLIPBOARD-SET:/text/}")]
+    [InlineData("{NEWPASSWORD}")]
+    [InlineData("{NewPassword:/Profile/}")]
+    [InlineData("{HMACOTP}")]
+    [InlineData("{PICKCHARS}")]
+    [InlineData("{PICKCHARS:Password:C=3}")]
+    [InlineData("{PICKPASSWORDCHARS3}")]
+    [InlineData("{PICKFIELD}")]
+    public void A_text_another_KeePass_app_would_act_on_is_no_value_of_its_own(string value)
+    {
+        Assert.True(KeePassPlaceholders.Acts(value));
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(value));
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(@"\" + value + @"\}"));
+        Assert.Equal(value, KeePassPlaceholders.Fill(value, () => _stripe).Value);
+    }
+
+    [Theory]
+    [InlineData("{\"cmd\":\"npm start\",\"c\":1}")]
+    [InlineData("{CMD}")]
+    [InlineData("{CLIPBOARD")]
+    [InlineData("cmd://tool")]
+    [InlineData("CMD:/tool/")]
+    [InlineData("{ CMD:/tool/}")]
+    [InlineData("${CMD}{c}{newpasswords}")]
+    public void A_secret_that_only_looks_like_a_command_is_its_own_value(string value)
+    {
+        Assert.False(KeePassPlaceholders.Acts(value));
+        Assert.False(KeePassPlaceholders.StandsForAnotherValue(value));
     }
 
     private static PlaceholderFields Fields(VaultEntry entry, params (string Name, string Value)[] custom) =>

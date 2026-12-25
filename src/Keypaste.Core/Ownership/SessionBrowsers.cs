@@ -1418,6 +1418,16 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         var page = new BrowserPage(lookup, origin, NewLoginPage.Of(request.Url), pairing, browser);
 
+        if (KeePassPlaceholders.StandsForAnotherValue(request.Username) || KeePassPlaceholders.StandsForAnotherValue(request.Password))
+        {
+            return RefuseNotPlain(page, request.Write switch
+            {
+                BrowserWrite.Update => BrowserAct.Update,
+                BrowserWrite.Draft => BrowserAct.Draft,
+                _ => BrowserAct.Save,
+            });
+        }
+
         return request.Write switch
         {
             BrowserWrite.Save => SaveNew(page, request, AuditMethod.Answered),
@@ -1721,6 +1731,11 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         var password = new string(value.Value);
 
+        if (KeePassPlaceholders.StandsForAnotherValue(password))
+        {
+            return RefuseNotPlain(page, BrowserAct.Draft);
+        }
+
         if (DraftOf(page) is { } draft)
         {
             return Rewrite(page, draft, request.Username.Length > 0 ? request.Username : null, password, BrowserAct.Draft, AuditMethod.Answered, clearDraft: false, "kept the site's draft login with the password keypaste generated and the page filled");
@@ -1883,6 +1898,10 @@ public sealed class SessionBrowsers : IBrowserRequests
         _narrate?.Invoke($"{outcome.ToString().ToLowerInvariant()} a login on {page.Origin} for {page.Pairing.Id}");
         return new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = outcome, Uuid = uuid };
     }
+
+    /// <summary>Refuses a username or password that <see cref="KeePassPlaceholders.StandsForAnotherValue"/> refuses, in the log's words and in the one sentence the browser is given.</summary>
+    private BrowserSaveReply RefuseNotPlain(BrowserPage page, BrowserAct act) =>
+        RefuseWrite(page, act, AuditMethod.InvalidRequest, "the username or password could be read as a link to another value or as a command", null) with { Reason = BrowserSaveReply.NotPlainText };
 
     private BrowserSaveReply RefuseWrite(BrowserPage page, BrowserAct act, AuditMethod method, string reason, EntryName? item)
     {

@@ -640,7 +640,7 @@ internal sealed partial class KeePassInterop
     }
 
     // A field keypaste never releases is named, never read; a reference fills in its source's value only when asked to follow, so a chain never recurses.
-    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false, string? draftField = null)
+    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false, string? draftField = null, bool onlyById = false)
     {
         List<string> names = [.. entry.Strings.Select(field => field.Key).Where(key => !PwDefs.IsStandardField(key))];
         var kind = KindOf(entry);
@@ -651,6 +651,6 @@ internal sealed partial class KeePassInterop
             names,
             TypesOf(entry, groupPath),
             names.Where(name => KnownPlainFields.IsPlain(name, entry.Strings.Get(name)?.IsProtected ?? true, kind)).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
-            follow ? FollowedOf(entry, draftField) : null);
+            follow ? FollowedOf(entry, draftField, onlyById) : null);
     }
 }

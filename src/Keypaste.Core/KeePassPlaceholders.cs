@@ -71,6 +71,13 @@ public static class KeePassPlaceholders
 
     private static readonly string[] _unfilledPrefixes = ["REF:", "URL:", "T-CONV:", "T-REPLACE-RX:"];
 
+    // KeePass 2 finds each by this text alone, with no closing brace needed, and takes {C:…} out first, so one can hide another.
+    private static readonly string[] _acting =
+    [
+        "{CMD:", "{CLIPBOARD}", "{CLIPBOARD-SET:", "{C:", "{NEWPASSWORD}", "{NEWPASSWORD:", "{HMACOTP}",
+        "{PICKCHARS}", "{PICKCHARS:", "{PICKPASSWORDCHARS", "{PICKFIELD}",
+    ];
+
     private static readonly Placeholder _escape = new(@"\{…\}", null);
 
     /// <summary>Whether a value holds any placeholder, filled in or not, or an escape: whether it leaves keypaste other than as it is held.</summary>
@@ -91,6 +98,32 @@ public static class KeePassPlaceholders
         ArgumentNullException.ThrowIfNull(value);
 
         return Scan(value).Any(token => token.Placeholder is not null);
+    }
+
+    /// <summary>
+    /// Whether text from outside would be read as something other than itself once it is a field's value: a reference, or text holding a
+    /// placeholder, filled in or not, one <see cref="Acts"/> names included. A text wholly wrapped in KeePassXC's escape is judged by the text it gives.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns><see langword="true"/> when only the person's own edit may write it.</returns>
+    internal static bool StandsForAnotherValue(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        var given = Escaped(value) ? "{" + value[_escapeOpen.Length..^_escapeClose.Length] + "}" : value;
+
+        return Acts(value) || FieldReferences.IsReference(given) || HoldsPlaceholder(given);
+    }
+
+    /// <summary>Whether a text holds a placeholder KeePass 2 carries out where the text is copied or typed, such as <c>{CMD:…}</c>, which runs a command line, <c>{NEWPASSWORD}</c>, which replaces the item's password, or <c>{CLIPBOARD}</c>, which puts in the clipboard's text.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns><see langword="true"/> wherever in the text it sits, KeePassXC's escape included, which KeePass 2 doesn't read.</returns>
+    /// <remarks>keypaste carries none out, and a value a person saved with one leaves as its text.</remarks>
+    internal static bool Acts(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return _acting.Any(placeholder => text.Contains(placeholder, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Fills in every placeholder a value holds from its own item's fields, or refuses it whole.</summary>

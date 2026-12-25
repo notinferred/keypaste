@@ -273,7 +273,7 @@ internal sealed partial class KeePassInterop
         }
 
         // Only browser fill reads an item this way, at the person's own pick, so a placeholder may fill in a reference's source.
-        return (Read(entry, groupPath), PlaceholderFieldsOf(entry, groupPath, follow: true));
+        return (Read(entry, groupPath), PlaceholderFieldsOf(entry, groupPath, follow: true, onlyById: true));
     }
 
     /// <summary>Every live entry with its own tags, and the variable fields of each one a project tag names, by the traversal <see cref="Collect"/> uses.</summary>

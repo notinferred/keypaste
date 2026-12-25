@@ -3107,8 +3107,9 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>A login's username or password as it leaves for a browser: its source's, under the source's type, when its whole value is a reference.</summary>
+    /// <remarks>A reference without its item's ID is refused (THREATS.md T-68).</remarks>
     private PlaceholderFill LoginPart(EntryName name, string field, string value, PlaceholderFields fields) =>
-        FieldReferences.IsReference(value) && _interop.FollowReference(name, field) is { } followed
+        FieldReferences.IsReference(value) && _interop.FollowReference(name, field, onlyById: true) is { } followed
             ? Through(followed, DateTimeOffset.UtcNow)
             : Filled(value, () => fields)!;
 

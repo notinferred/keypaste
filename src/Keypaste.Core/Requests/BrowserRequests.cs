@@ -420,6 +420,9 @@ public enum BrowserWritten
 /// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
 public sealed record BrowserSaveReply(BrowserOutcome Outcome, string Reason)
 {
+    /// <summary>The refusal of a username or password that is a reference, or holds a placeholder or a command.</summary>
+    public const string NotPlainText = "keypaste doesn't save this username or password from a page, because it could be read as a link to another value or as a command. If you typed it yourself, add it in keypaste.";
+
     /// <summary>What was written.</summary>
     public BrowserWritten Written { get; init; }
 
