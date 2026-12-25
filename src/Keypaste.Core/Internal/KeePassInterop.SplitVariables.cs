@@ -435,10 +435,22 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// The version of a history, by index, that the one at <paramref name="at"/> was edited from, or null for the first: the latest of those before it that differ
-    /// from it in the fewest fields, one that differs in a single field before one that is the same, since an edit changes something.
+    /// from it in the fewest fields, one that differs in a single field before one that is the same, since an edit changes something. A variable the
+    /// upgrade took out of a version counts twice against it, since an edit of a version from before that is likelier than one that put it back.
     /// </summary>
     private static int? EditedFrom(List<PwEntry> versions, int at) =>
-        at == 0 ? null : Enumerable.Range(0, at).Reverse().MinBy(before => Differences(versions[before], versions[at]) switch { 0 => 1, 1 => 0, var many => many });
+        at == 0 ? null : Enumerable.Range(0, at).Reverse().MinBy(before => (Differences(versions[before], versions[at]) + TakenOut(versions, before).Count(versions[at].Strings.Exists)) switch
+        {
+            0 => 1,
+            1 => 0,
+            var many => many,
+        });
+
+    /// <summary>The variables the upgrade took out of a version: those it names, or, dated the second after the one before it by date, those only that one has.</summary>
+    private static IEnumerable<string> TakenOut(List<PwEntry> versions, int at) => (at > 0 && Second(versions[at].LastModificationTime) == Second(versions[at - 1].LastModificationTime) + 1
+            ? versions[at - 1].Strings.Select(field => field.Key).Where(HomeItems.IsVariable)
+            : SplitOff(versions[at]))
+        .Where(name => !versions[at].Strings.Exists(name));
 
     /// <summary>How many fields two versions of an item differ in, their tags counted as one.</summary>
     private static int Differences(PwEntry one, PwEntry other) =>
@@ -576,9 +588,12 @@ internal sealed partial class KeePassInterop
     /// </summary>
     private static bool IsSplitOff(List<PwEntry> versions, List<int?> parents, int at, string variable) =>
         !versions[at].Strings.Exists(variable)
-        && ((versions[at].CustomData.Get(_splitVariables)?.Split(' ').Contains(variable, StringComparer.Ordinal) ?? false)
-            || (parents[at] is { } from && Second(versions[at].LastModificationTime) == Second(versions[from].LastModificationTime) + 1)
+        && (SplitOff(versions[at]).Contains(variable, StringComparer.Ordinal)
+            || (parents[at] is { } from && versions[from].Strings.Exists(variable) && Second(versions[at].LastModificationTime) == Second(versions[from].LastModificationTime) + 1)
             || Enumerable.Range(at + 1, versions.Count - at - 1).Any(next => parents[next] == at && IsSplitOff(versions, parents, next, variable)));
+
+    /// <summary>The variables a version says the upgrade took out of its home item.</summary>
+    private static string[] SplitOff(PwEntry version) => version.CustomData.Get(_splitVariables)?.Split(' ') ?? [];
 
     private static bool SameValue(ProtectedString? one, ProtectedString? other) =>
         one is null ? other is null : other is not null && one.Equals(other, false);
@@ -683,8 +698,7 @@ internal sealed partial class KeePassInterop
         home.History.GetAt(home.History.UCount - 1).CustomData.Set(PwEntry.KeptVersionKey, "1");
         TrimHistory(home);
         variables.ForEach(variable => home.Strings.Remove(variable.Name));
-        home.CustomData.Set(_splitVariables, string.Join(' ', (home.CustomData.Get(_splitVariables)?.Split(' ') ?? [])
-            .Concat(variables.Select(variable => variable.Name)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)));
+        home.CustomData.Set(_splitVariables, string.Join(' ', SplitOff(home).Concat(variables.Select(variable => variable.Name)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)));
         MarkConverted(home);
     }
 
