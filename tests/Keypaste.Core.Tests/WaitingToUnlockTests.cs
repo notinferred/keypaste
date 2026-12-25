@@ -410,21 +410,30 @@ public sealed class WaitingToUnlockTests : IDisposable
 
     /// <summary>A quit gives a line it owes the rest of its one second, whoever asked.</summary>
     [Fact]
-    public async Task Closing_writes_a_terminals_owed_line_once_the_log_is_free()
+    public void Closing_writes_a_terminals_owed_line_once_the_log_is_free()
     {
         using var log = new OwnerLog(_home);
-        var waiting = new WaitingToUnlock(_clock, () => log.Log);
-        var held = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _)!;
-        Task closing;
+        using var busy = AuditLog.AcquireWriteLock(log.Path);
+        Assert.NotNull(busy);
+        WaitingToUnlock? waiting = null;
 
-        using (AuditLog.AcquireWriteLock(log.Path))
+        // The first try after the quit began frees the log: a thread of the test's own could come too late for the quit's one second.
+        waiting = new WaitingToUnlock(_clock, () =>
         {
-            waiting.Refuse(held.Token);
-            closing = Task.Run(waiting.Close, TestContext.Current.CancellationToken);
-            await Eventually.HoldsAsync(() => waiting.IsClosing, TimeSpan.FromSeconds(30), "the quit never began");
-        }
+            if (waiting!.IsClosing)
+            {
+                busy.Dispose();
+            }
 
-        await closing.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            return log.Log;
+        });
+        var held = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _)!;
+
+        waiting.Refuse(held.Token);
+        Assert.Empty(log.Lines());
+
+        waiting.Close();
+
         Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
     }
 
