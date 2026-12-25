@@ -234,12 +234,14 @@ internal static partial class ScreenDrawing
 
         using (var session = VaultScreenSession(files, quickUnlock: new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName)))
         {
+            session.TurnedOnEarlier(files.Personal);
+
             using (var master = TempVault.Secret(_master))
             {
                 Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(files.Personal, master.Value));
             }
 
-            Assert.True(session.KeepsQuickUnlock);
+            Assert.True(session.CanResume(session.VaultPath));
             session.Lock(VaultLockReason.Manual);
             using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { });
             var window = ShowInFront(new UnlockView { DataContext = unlock });

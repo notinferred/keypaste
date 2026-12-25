@@ -1764,6 +1764,7 @@
   <data name="OpenThisVaultWithWindowsHelloAfterItLocks" xml:space="preserve"><value>Open this vault with Windows Hello after it locks</value></data>
   <data name="OpenThisVaultWithYourFingerprintAfterItLocks" xml:space="preserve"><value>Open this vault with your fingerprint after it locks</value></data>
   <data name="TurnOn" xml:space="preserve"><value>Turn on</value></data>
+  <data name="ValueIsStillOnForYourNextPasswordUnlock" xml:space="preserve"><value>keypaste couldn't save that {0} is off, so it asks again after your next password. Check that keypaste's folder can be written, then turn it off again.</value></data>
   <data name="ValueWasntTurnedOn" xml:space="preserve"><value>{0} wasn't turned on</value></data>
   <data name="WorthALookWheneverYouLike" xml:space="preserve"><value>Worth a look, whenever you like</value></data>
   <data name="TheCopiedValueIsStillThere" xml:space="preserve"><value>Another app is using the clipboard, so the copied value is still on it. keypaste keeps trying to clear it.</value></data>

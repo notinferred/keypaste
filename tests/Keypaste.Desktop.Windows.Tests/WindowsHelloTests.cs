@@ -1,5 +1,6 @@
 using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
+using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Vaults;
@@ -51,6 +52,7 @@ public sealed class WindowsHelloTests : IDisposable
         }
 
         RecentVaults.Save(KeypasteHome.RecentPath(_directory), [new RecentVault(path, new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero))]);
+        Assert.True(AppSettings.Save(KeypasteHome.SettingsPath(_directory), AppSettings.Default.WithQuickUnlock(VaultIdentity.Of(_directory, path), on: true)));
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(), home: _directory, quickUnlock: signer);
         var landed = 0;
 

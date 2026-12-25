@@ -33,6 +33,7 @@ public static class LocalAccount
         ArgumentException.ThrowIfNullOrEmpty(vaultPath);
 
         var path = KeypasteHome.SettingsPath(home);
+        using var turn = AppSettings.Writing.EnterScope();
 
         if (!AppSettings.TryLoad(path, out var settings))
         {
@@ -65,6 +66,7 @@ public static class LocalAccount
         ArgumentException.ThrowIfNullOrEmpty(vaultPath);
 
         var path = KeypasteHome.SettingsPath(home);
+        using var turn = AppSettings.Writing.EnterScope();
 
         if (!AppSettings.TryLoad(path, out var settings))
         {
