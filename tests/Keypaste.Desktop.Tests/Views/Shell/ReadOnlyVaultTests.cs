@@ -1,6 +1,8 @@
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -154,6 +156,123 @@ public sealed class ReadOnlyVaultTests
             return (button.IsEffectivelyEnabled, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(icon.Foreground).Color);
         }
     });
+
+    /// <summary>
+    /// An earlier version's own Restore shows where the pointer or Tab is on its row and is off there, so neither a click nor Return
+    /// brings the version back; it works again once the mark is off.
+    /// </summary>
+    [Fact]
+    public Task A_versions_own_Restore_shows_by_pointer_and_Tab_and_is_off() => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        var restore = OpenHistory(shell);
+        var row = restore.FindAncestorOfType<ListBoxItem>()!;
+        var actions = restore.FindAncestorOfType<Keypaste.Desktop.Controls.HoverActions>()!;
+        Assert.True(restore.IsEffectivelyEnabled);
+        Assert.False(Shows());
+
+        using (Marked(shell))
+        {
+            var written = File.ReadAllBytes(shell.Session.VaultPath!);
+
+            shell.Hover(row);
+            shell.Frame();
+            Assert.True(Shows(), "the pointer on its row doesn't show Restore");
+            Assert.False(restore.IsEffectivelyEnabled);
+            shell.Tap(restore);
+            NothingRestored();
+
+            shell.Hover(shell.Named<TextBlock>("HistoryHeading"));
+            shell.Named<ListBox>("Revisions").SelectedItem = null;
+            shell.Settle();
+            shell.Frame();
+            Assert.False(Shows());
+
+            for (var stops = 0; stops < 60 && !row.IsKeyboardFocusWithin; stops++)
+            {
+                shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+                shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+                shell.Settle();
+            }
+
+            Assert.True(row.IsKeyboardFocusWithin, "Tab doesn't reach the version");
+            shell.Frame();
+            Assert.True(Shows(), "Tab on its row doesn't show Restore");
+            Assert.False(restore.Focus(NavigationMethod.Tab), "the keyboard went into a Restore that is off");
+            WindowInput.Enter(shell.Window);
+            NothingRestored();
+
+            void NothingRestored()
+            {
+                shell.Settle();
+                Assert.Equal("newer", Token(shell));
+                Assert.Equal(written, File.ReadAllBytes(shell.Session.VaultPath!));
+                Assert.False(shell.Shell.EntriesInView!.HasError);
+            }
+        }
+
+        Look(shell);
+        Assert.True(restore.IsEffectivelyEnabled);
+        Assert.True(restore.Focus(NavigationMethod.Tab));
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        Assert.Equal("kept", Token(shell));
+
+        bool Shows() => actions is { Opacity: 1, Bounds.Width: > 0 };
+    });
+
+    /// <summary>
+    /// A click on an earlier version's Restore changes neither the file nor the open item, whether the mark was seen yet or not, and no later
+    /// save brings the version back. Only a mark not seen yet lets the click through, to be refused with the reason.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_versions_own_Restore_changes_nothing_in_the_file_or_the_open_item(bool seen) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        var restore = OpenHistory(shell);
+        shell.Hover(restore.FindAncestorOfType<ListBoxItem>()!);
+        shell.Frame();
+        var written = File.ReadAllBytes(shell.Session.VaultPath!);
+        var versions = Versions();
+
+        using (ReadOnlyMark.Put(ReadOnlyMark.File, shell.Session.VaultPath!))
+        {
+            if (seen)
+            {
+                Look(shell);
+            }
+
+            shell.Tap(restore);
+            shell.Settle();
+            Assert.Equal(written, File.ReadAllBytes(shell.Session.VaultPath!));
+            Assert.Equal("newer", Token(shell));
+            Assert.Equal(versions, Versions());
+            Assert.Equal(!seen, shell.Shell.EntriesInView!.HasError);
+        }
+
+        Look(shell);
+        Assert.Equal(WriteOutcome.Saved, shell.Session.Write(vault => vault.SetFields(_item, [new FieldWrite("Active", "false", Type: FieldType.Checkbox)]), saved => saved).Outcome);
+        Assert.Equal("newer", Token(shell));
+
+        int Versions() => shell.Session.Read(vault => vault.ReadHistory(_item)!.Count, -1);
+    });
+
+    // The item's History, over a version whose Token was "kept" where the item's is "newer" now; answers that version's own Restore.
+    private static Button OpenHistory(RenderedShell shell)
+    {
+        Select(shell);
+        Assert.Equal(WriteOutcome.Saved, shell.Session.Write(vault => vault.SetFields(_item, [new FieldWrite("Token", "newer", Type: FieldType.Secret)]), saved => saved).Outcome);
+        shell.Settle();
+        shell.Shell.EntriesInView!.Detail!.History.ToggleCommand.Execute(null);
+        shell.Settle();
+        shell.Frame();
+        var row = Assert.IsType<ListBoxItem>(shell.Named<ListBox>("Revisions").ContainerFromIndex(0));
+        return row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreRow");
+    }
+
+    private static string? Token(RenderedShell shell) => shell.Session.Read(vault => vault.ReadField(_item, "Token"), null);
 
     /// <summary>What adds a field or a note goes off where it stands, so nothing moves under the person as the file is marked.</summary>
     [Fact]
