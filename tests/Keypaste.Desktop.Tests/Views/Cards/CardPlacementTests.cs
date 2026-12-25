@@ -14,14 +14,13 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views.Cards;
 
 /// <summary>
-/// Where a card opens: 14 px in and 8 under the menu bar on macOS, 12 in from the side and the taskbar on Windows, 8 in and 8 under the
+/// Where a card opens: 14 px in and 8 under the menu bar on macOS, 12 in from the side and the top on Windows, 8 in and 8 under the
 /// top bar on Linux (114, 502, 504), and never past the work area, at any size, scale or taskbar place.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class CardPlacementTests
 {
-    private static readonly Thickness _band = new(24);
-    private static readonly Thickness _bandAtTop = new(24, 8, 24, 24);
+    private static readonly Thickness _band = new(24, 8, 24, 24);
 
     // The card itself, in the screen's units: its window without the shadow band.
     private static Rect Card(PixelPoint at, Size window, Thickness band, double scaling) =>
@@ -31,13 +30,13 @@ public sealed class CardPlacementTests
     public Task Each_system_s_card_opens_where_its_drawing_has_it() => HeadlessSession.On(() =>
     {
         // The desks drawn are 1280 by 800, under a 26 px menu bar, over a 44 px taskbar and under a 28 px top bar.
-        var mac = CardPlacement.At(new ScreenArea(new PixelRect(0, 26, 1280, 774), 1), new Size(428, 217), _bandAtTop, Token.Of<Thickness>("KpCardGapMac"));
-        var windows = CardPlacement.At(new ScreenArea(new PixelRect(0, 0, 1280, 756), 1), new Size(428, 382), _band, Token.Of<Thickness>("KpCardGapWindows"));
-        var linux = CardPlacement.At(new ScreenArea(new PixelRect(0, 28, 1280, 772), 1), new Size(428, 366), _bandAtTop, Token.Of<Thickness>("KpCardGapLinux"));
+        var mac = CardPlacement.At(new ScreenArea(new PixelRect(0, 26, 1280, 774), 1), new Size(428, 217), _band, Token.Of<Thickness>("KpCardGapMac"));
+        var windows = CardPlacement.At(new ScreenArea(new PixelRect(0, 0, 1280, 756), 1), new Size(428, 366), _band, Token.Of<Thickness>("KpCardGapWindows"));
+        var linux = CardPlacement.At(new ScreenArea(new PixelRect(0, 28, 1280, 772), 1), new Size(428, 366), _band, Token.Of<Thickness>("KpCardGapLinux"));
 
-        Assert.Equal(new Rect(886, 34, 380, 185), Card(mac, new Size(428, 217), _bandAtTop, 1));
-        Assert.Equal(new Rect(888, 410, 380, 334), Card(windows, new Size(428, 382), _band, 1));
-        Assert.Equal(new Rect(892, 36, 380, 334), Card(linux, new Size(428, 366), _bandAtTop, 1));
+        Assert.Equal(new Rect(886, 34, 380, 185), Card(mac, new Size(428, 217), _band, 1));
+        Assert.Equal(new Rect(888, 12, 380, 334), Card(windows, new Size(428, 366), _band, 1));
+        Assert.Equal(new Rect(892, 36, 380, 334), Card(linux, new Size(428, 366), _band, 1));
     });
 
     /// <summary>Under a known icon the card is centred on it, and stops at the side's gap where the icon is nearer the edge than half a card.</summary>
@@ -46,7 +45,7 @@ public sealed class CardPlacementTests
     {
         var area = new ScreenArea(new PixelRect(0, 25, 1600, 975), 1);
         var gap = Token.Of<Thickness>("KpCardGapMac");
-        Rect Under(int icon) => Card(CardPlacement.At(area, new Size(428, 217), _bandAtTop, gap, new PixelRect(icon, 0, 20, 24)), new Size(428, 217), _bandAtTop, 1);
+        Rect Under(int icon) => Card(CardPlacement.At(area, new Size(428, 217), _band, gap, new PixelRect(icon, 0, 20, 24)), new Size(428, 217), _band, 1);
 
         Assert.Equal(1210, Under(1200).Center.X);
         Assert.Equal(1600 - 14, Under(1580).Right);
@@ -94,7 +93,6 @@ public sealed class CardPlacementTests
                 var area = new ScreenArea(work, scaling);
                 var model = new ApprovalViewModel(ApprovalPrompt.For("claude-code", new EntryName("keypaste-services", ".env.newsletter"), "DATABASE_URL", "Needed to run the newsletter migration.", "claude-code"));
                 var window = new ApprovalWindow(model) { OpensOn = () => area };
-                window.Classes.Set("at-top", gap.Bottom == 0);
                 window.Show();
                 WindowInput.Drain();
                 DrawnFrame.Capture(window);
@@ -102,12 +100,14 @@ public sealed class CardPlacementTests
                 WindowInput.Drain();
                 DrawnFrame.Capture(window);
 
-                var at = CardPlacement.At(area, window.ClientSize, window.ShadowBand, gap);
-                var card = Card(at, window.ClientSize, window.ShadowBand, scaling);
+                var band = window.ShadowBand;
+                var at = CardPlacement.At(area, window.ClientSize, band, gap);
+                var card = Card(at, window.ClientSize, band, scaling);
                 window.Close();
 
                 Assert.True(new Rect(work.X, work.Y, work.Width, work.Height).Inflate(1).Contains(card), $"{card} leaves {work}");
                 Assert.InRange(work.Right - card.Right, 0, (gap.Right * scaling) + 1);
+                Assert.InRange(card.Y - work.Y, 0, (Math.Max(gap.Top, band.Top) * scaling) + 1);
             }
         }
         finally

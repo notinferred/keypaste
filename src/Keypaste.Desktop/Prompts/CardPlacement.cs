@@ -8,23 +8,20 @@ using Keypaste.Desktop.Views.Shell;
 namespace Keypaste.Desktop.Prompts;
 
 /// <summary>
-/// Where a card opens on each system, as DESIGN's platform notes draw it: under the menu bar icon on macOS, above the tray
-/// at the bottom right on Windows, and under the top bar's status area at the top right on Linux.
+/// Where a card opens on each system: under the menu bar icon on macOS, at the top right on Windows, clear of the system's
+/// own notices at the bottom right, and under the top bar's status area at the top right on Linux.
 /// </summary>
 /// <remarks>
 /// Only macOS can tell where keypaste's icon is (<see cref="MacStatusItem"/>). Windows gives no tray icon position through
 /// Avalonia, and on Linux the icon is an AppIndicator (StatusNotifierItem) whose host, the desktop's panel, draws it and its
-/// menu and tells the app nothing about where; so there the card takes the corner of the work area the tray sits in, which
-/// is the system's own work area and so stays clear of the taskbar or the top bar wherever they are.
+/// menu and tells the app nothing about where; so there the card takes the top right corner of the system's own work area,
+/// which stays clear of the taskbar or the top bar wherever they are.
 /// </remarks>
 internal static class CardPlacement
 {
-    /// <summary>How far a card's edge stays from the edges of the work area it opens at on this system; one with a gap at the bottom opens there.</summary>
+    /// <summary>How far a card's edge stays from the edges of the work area it opens at on this system.</summary>
     internal static Thickness Gap => Token.Of<Thickness>(
         OperatingSystem.IsMacOS() ? "KpCardGapMac" : OperatingSystem.IsWindows() ? "KpCardGapWindows" : "KpCardGapLinux");
-
-    /// <summary>Whether a card opens at the bottom of the work area on this system.</summary>
-    internal static bool AtBottom => Gap.Bottom > 0;
 
     /// <summary>
     /// Where a card's window goes, in the screen's units, so its card sits <paramref name="gap"/> in from the edges it opens at and none of
@@ -44,9 +41,7 @@ internal static class CardPlacement
         var leftmost = area.X + Units(gap.Right - band.Left);
         var rightmost = Math.Max(leftmost, area.Right - size.Width + Units(band.Right - gap.Right));
         var x = icon is { } under ? Math.Clamp(under.X + (under.Width / 2) - (size.Width / 2), leftmost, rightmost) : rightmost;
-        var y = gap.Bottom > 0
-            ? Math.Max(area.Y - Units(band.Top), area.Bottom - size.Height + Units(band.Bottom - gap.Bottom))
-            : area.Y + Math.Max(0, Units(gap.Top - band.Top));
+        var y = area.Y + Math.Max(0, Units(gap.Top - band.Top));
         return new PixelPoint(x, y);
     }
 
