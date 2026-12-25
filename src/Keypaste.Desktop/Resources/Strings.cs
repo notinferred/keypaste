@@ -12,6 +12,7 @@ public static class Strings
     public static string ACopyBesideTheFileAtEachSave => Manager.GetString("ACopyBesideTheFileAtEachSave", CultureInfo.CurrentUICulture)!;
     public static string ACopyIsKeptIn => Manager.GetString("ACopyIsKeptIn", CultureInfo.CurrentUICulture)!;
     public static string ADiagnosticReportWithNoSecretsInIt => Manager.GetString("ADiagnosticReportWithNoSecretsInIt", CultureInfo.CurrentUICulture)!;
+    public static string AgentsMayGetItWithoutAsking => Manager.GetString("AgentsMayGetItWithoutAsking", CultureInfo.CurrentUICulture)!;
     public static string AKeePassFileOnThisComputer => Manager.GetString("AKeePassFileOnThisComputer", CultureInfo.CurrentUICulture)!;
     public static string ANameIsUpTo64CharactersWithNoQuoteOrSlash => Manager.GetString("ANameIsUpTo64CharactersWithNoQuoteOrSlash", CultureInfo.CurrentUICulture)!;
     public static string ANewerKeypasteValueIsReadyInstead => Manager.GetString("ANewerKeypasteValueIsReadyInstead", CultureInfo.CurrentUICulture)!;
@@ -738,7 +739,9 @@ public static class Strings
     public static string KeyInEnvironmentValue => Manager.GetString("KeyInEnvironmentValue", CultureInfo.CurrentUICulture)!;
     public static string KeyIsGoingValue => Manager.GetString("KeyIsGoingValue", CultureInfo.CurrentUICulture)!;
     public static string KeyIsNew => Manager.GetString("KeyIsNew", CultureInfo.CurrentUICulture)!;
+    public static string KeyIsNotSecretValue => Manager.GetString("KeyIsNotSecretValue", CultureInfo.CurrentUICulture)!;
     public static string KeyIsRemoved => Manager.GetString("KeyIsRemoved", CultureInfo.CurrentUICulture)!;
+    public static string KeyIsSecretAgainValue => Manager.GetString("KeyIsSecretAgainValue", CultureInfo.CurrentUICulture)!;
     public static string KeyNameRule => Manager.GetString("KeyNameRule", CultureInfo.CurrentUICulture)!;
     public static string KeypasteAccount => Manager.GetString("KeypasteAccount", CultureInfo.CurrentUICulture)!;
     public static string KeypasteAddedNothingHereThatNeedsRemoving => Manager.GetString("KeypasteAddedNothingHereThatNeedsRemoving", CultureInfo.CurrentUICulture)!;
@@ -864,8 +867,10 @@ public static class Strings
     public static string MacOSAsksForAnAdministratorsPassword => Manager.GetString("MacOSAsksForAnAdministratorsPassword", CultureInfo.CurrentUICulture)!;
     public static string MakeItX => Manager.GetString("MakeItX", CultureInfo.CurrentUICulture)!;
     public static string MakeNewOnesAfterImport => Manager.GetString("MakeNewOnesAfterImport", CultureInfo.CurrentUICulture)!;
+    public static string MakeSecretAgain => Manager.GetString("MakeSecretAgain", CultureInfo.CurrentUICulture)!;
     public static string MakeXY => Manager.GetString("MakeXY", CultureInfo.CurrentUICulture)!;
     public static string MapGroupsIntoThisVault => Manager.GetString("MapGroupsIntoThisVault", CultureInfo.CurrentUICulture)!;
+    public static string MarkAsNotSecret => Manager.GetString("MarkAsNotSecret", CultureInfo.CurrentUICulture)!;
     public static string MarkedValue => Manager.GetString("MarkedValue", CultureInfo.CurrentUICulture)!;
     public static string MasterPassword => Manager.GetString("MasterPassword", CultureInfo.CurrentUICulture)!;
     public static string MatchedAttachmentValue => Manager.GetString("MatchedAttachmentValue", CultureInfo.CurrentUICulture)!;
@@ -1132,6 +1137,7 @@ public static class Strings
     public static string RecordCountOne => Manager.GetString("RecordCountOne", CultureInfo.CurrentUICulture)!;
     public static string Redo => Manager.GetString("Redo", CultureInfo.CurrentUICulture)!;
     public static string RedoImport => Manager.GetString("RedoImport", CultureInfo.CurrentUICulture)!;
+    public static string RedoMark => Manager.GetString("RedoMark", CultureInfo.CurrentUICulture)!;
     public static string RedoSave => Manager.GetString("RedoSave", CultureInfo.CurrentUICulture)!;
     public static string RedoUndo => Manager.GetString("RedoUndo", CultureInfo.CurrentUICulture)!;
     public static string ReduceTransparency => Manager.GetString("ReduceTransparency", CultureInfo.CurrentUICulture)!;

@@ -1708,6 +1708,12 @@
   <data name="MissingKeysValueOne" xml:space="preserve"><value>Missing, {0} key</value></data>
   <data name="MissingKeysValue" xml:space="preserve"><value>Missing, {0} keys</value></data>
   <data name="OnItemsValue" xml:space="preserve"><value>On {0} items</value></data>
+  <data name="MarkAsNotSecret" xml:space="preserve"><value>Mark as not secret</value></data>
+  <data name="MakeSecretAgain" xml:space="preserve"><value>Make secret again</value></data>
+  <data name="KeyIsNotSecretValue" xml:space="preserve"><value>{0} is not secret now</value></data>
+  <data name="KeyIsSecretAgainValue" xml:space="preserve"><value>{0} is secret again</value></data>
+  <data name="AgentsMayGetItWithoutAsking" xml:space="preserve"><value>Its values show, and agents may get them without asking.</value></data>
+  <data name="RedoMark" xml:space="preserve"><value>mark it again</value></data>
   <data name="RemoveFromEnvironmentValue" xml:space="preserve"><value>Remove from {0}</value></data>
   <data name="AddTheValue" xml:space="preserve"><value>Add value</value></data>
   <data name="LinkYourCodeFolder" xml:space="preserve"><value>Link your code folder</value></data>

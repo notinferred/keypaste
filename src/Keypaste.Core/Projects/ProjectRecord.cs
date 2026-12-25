@@ -136,6 +136,9 @@ public sealed record ProjectRecord(string Id, string Name, IReadOnlyList<Project
     /// <summary>Each stage's picks between two items holding one variable with different values.</summary>
     public IReadOnlyList<ProjectPick> Picks { get; init; } = [];
 
+    /// <summary>What the person said of the project's keys: which are not secret, and which no longer are.</summary>
+    internal IReadOnlyList<ProjectKeyMark> Marks { get; init; } = [];
+
     /// <summary>Other IDs of the same project or of one of its stages, as another copy of the vault gave them; everything follows them.</summary>
     internal IReadOnlyList<ProjectAlias> Same { get; init; } = [];
 
@@ -266,6 +269,9 @@ public static class ProjectRecords
     /// <summary>The person's picks as JSON, <c>[{"stage":"&lt;stage ID&gt;","variable":"&lt;variable ID&gt;","at":"…"}]</c>.</summary>
     internal const string PicksField = "keypaste.picks";
 
+    /// <summary>The keys the person marked "not secret" as JSON, <c>[{"key":"PORT","seen":["…"],"off":["…"]}]</c>, <c>seen</c> only on a marked one.</summary>
+    internal const string NotSecretField = "keypaste.not-secret";
+
     /// <summary>The key keypaste 1.0 sealed a project's <c>.env.keypaste</c> with, protected: kept as it is, never read.</summary>
     internal const string SealKeyField = "keypaste.seal-key";
 
@@ -274,7 +280,7 @@ public static class ProjectRecords
 
     /// <summary>Whether a record's field is one a later keypaste wrote, which this one keeps without reading.</summary>
     internal static bool IsUnread(string field) => field.StartsWith(FieldPrefix, StringComparison.Ordinal)
-        && field is not (IdField or NameField or StagesField or VariablesField or RemovedField or FormerlyField or SameField or EarlierField or PicksField
+        && field is not (IdField or NameField or StagesField or VariablesField or RemovedField or FormerlyField or SameField or EarlierField or PicksField or NotSecretField
             or SealKeyField or SealKeyIdField);
 
     private const string _time = "yyyy-MM-dd'T'HH:mm:ss'Z'";
@@ -656,6 +662,37 @@ public static class ProjectRecords
         return null;
     }
 
+    /// <summary>The keys of a project the person marked "not secret": those every record of the project marks, so one made apart in another copy hides them until they are marked again.</summary>
+    /// <param name="records">The vault's records, parsed.</param>
+    /// <param name="project">The project.</param>
+    internal static IReadOnlySet<string> NotSecret(IReadOnlyList<ProjectRecord> records, string project)
+    {
+        var group = Group(records, project);
+        return group.Count == 0 ? new HashSet<string>(StringComparer.Ordinal) : group[0].Marks.Select(mark => mark.Key).Where(key => group.All(record => IsNotSecret(record, key))).ToHashSet(StringComparer.Ordinal);
+
+        static bool IsNotSecret(ProjectRecord record, string key) => record.Marks.Any(mark => mark.IsNotSecret && string.Equals(mark.Key, key, StringComparison.Ordinal));
+    }
+
+    /// <summary>Marks a key "not secret" in every record of a project, or takes the mark off. The caller saves.</summary>
+    internal static void Mark(Vault vault, string project, string key, bool notSecret)
+    {
+        var records = Read(vault);
+        var taken = Taken(records);
+
+        foreach (var record in Group(records, project))
+        {
+            var updated = Marked(record, key, notSecret, taken);
+            vault.WriteProjectRecord(updated.Entry, updated.Name, Encode(updated));
+        }
+    }
+
+    private static ProjectRecord Marked(ProjectRecord record, string key, bool notSecret, HashSet<string> taken)
+    {
+        var held = record.Marks.FirstOrDefault(mark => string.Equals(mark.Key, key, StringComparison.Ordinal)) ?? new ProjectKeyMark(key, [], null);
+        var now = notSecret ? held.Marked() : held.Seen is null ? held : held.TakenOff(ProjectIds.New(taken));
+        return ReferenceEquals(now, held) ? record : record with { Marks = [.. record.Marks.Where(mark => mark != held).Append(now).OrderBy(mark => mark.Key, StringComparer.Ordinal)] };
+    }
+
     /// <summary>Writes each record whole.</summary>
     /// <param name="records">The records.</param>
     /// <param name="write">Writes one record, as <see cref="Vault.WriteProjectRecord"/> does.</param>
@@ -857,6 +894,7 @@ public static class ProjectRecords
                 Same = [.. record.Same.Concat(versions.SelectMany(old => old.Same)).Distinct()],
                 Earlier = [.. record.Earlier.Concat(versions.SelectMany(old => old.Earlier)).Distinct()],
                 Picks = LatestPicks([record, .. versions], variables),
+                Marks = ProjectKeyMark.Join(versions.Append(record).SelectMany(old => old.Marks)),
             };
 
             // The rename a newer edit of the other copy replaced: its name is the project's, unless this version came after it.
@@ -1328,7 +1366,7 @@ public static class ProjectRecords
 
     /// <summary>Every ID the records hold in any part, which a new one may not repeat.</summary>
     internal static HashSet<string> Taken(IReadOnlyList<ProjectRecord> records) =>
-        [.. records.SelectMany(record => IdsOf(record).Concat(record.Removed).Concat(record.Same.Concat(record.Earlier).SelectMany(alias => new[] { alias.Id, alias.Is })))];
+        [.. records.SelectMany(record => IdsOf(record).Concat(record.Removed).Concat(record.Same.Concat(record.Earlier).SelectMany(alias => new[] { alias.Id, alias.Is })).Concat(record.Marks.SelectMany(mark => mark.Off)))];
 
     private static ProjectRecord? Decode(StoredProjectRecord stored)
     {
@@ -1371,10 +1409,21 @@ public static class ProjectRecords
                 .Where(item => Text(item, "stage") is { } stage && ProjectIds.IsValid(stage) && Text(item, "variable") is { } variable && ProjectIds.IsValid(variable))
                 .Select(item => new ProjectPick(item["stage"], item["variable"]) { At = Time(Text(item, "at")) })
                 .Distinct()],
+            Marks = ProjectKeyMark.Join(Elements(stored.Fields.GetValueOrDefault(NotSecretField), JsonValueKind.Object, Mark).OfType<ProjectKeyMark>()),
             Modified = stored.Modified,
             Same = Aliases(SameField, deleted: false),
             Earlier = Aliases(EarlierField, deleted: true),
         };
+
+        static ProjectKeyMark? Mark(JsonElement item) =>
+            item.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String && key.GetString() is { Length: > 0 } name
+                ? new ProjectKeyMark(name, Ids(item, "off") ?? [], Ids(item, "seen"))
+                : null;
+
+        static IReadOnlyList<string>? Ids(JsonElement item, string member) =>
+            item.TryGetProperty(member, out var ids) && ids.ValueKind == JsonValueKind.Array
+                ? [.. ids.EnumerateArray().Where(id => id.ValueKind == JsonValueKind.String).Select(id => id.GetString()!).Where(ProjectIds.IsValid).Distinct(StringComparer.Ordinal)]
+                : null;
 
         static DateTimeOffset? Time(string? text) =>
             DateTimeOffset.TryParseExact(text, _time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : null;
@@ -1456,9 +1505,34 @@ public static class ProjectRecords
             });
         }
 
+        if (record.Marks.Count > 0)
+        {
+            fields[NotSecretField] = Json(writer =>
+            {
+                foreach (var mark in record.Marks)
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("key", mark.Key);
+                    WriteIds(writer, "seen", mark.Seen);
+                    WriteIds(writer, "off", mark.Off);
+                    writer.WriteEndObject();
+                }
+            });
+        }
+
         WriteAliases(SameField, record.Same);
         WriteAliases(EarlierField, record.Earlier);
         return fields;
+
+        static void WriteIds(Utf8JsonWriter writer, string member, IReadOnlyList<string>? ids)
+        {
+            if (ids is not null)
+            {
+                writer.WriteStartArray(member);
+                Each(writer, ids);
+                writer.WriteEndArray();
+            }
+        }
 
         static void WriteTime(Utf8JsonWriter writer, DateTimeOffset? at)
         {

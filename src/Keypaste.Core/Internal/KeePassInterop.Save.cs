@@ -73,6 +73,7 @@ internal sealed partial class KeePassInterop
                     KeepInferredKinds();
                     GiveLineEndsTheFileKeeps();
                     MarkRecords();
+                    ProtectProjectValues();
                     seen = version();
 
                     // Each attempt asks a hardware key for a touch, so with one attached the second attempt is already the last.

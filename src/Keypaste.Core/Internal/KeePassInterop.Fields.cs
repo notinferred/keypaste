@@ -24,7 +24,7 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Locate(name) is { } found ? FieldsOf(found.Entry) : null;
+        return Locate(name) is { } found ? ShownFieldsOf(found.Entry, found.Entry) : null;
     }
 
     /// <summary>KeePass keeps the empty flag even on protected strings. Omitted standard fields read as empty.</summary>

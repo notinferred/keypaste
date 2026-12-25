@@ -3237,6 +3237,17 @@ public sealed class Vault : IDisposable
     internal bool WriteProjectRecord(Guid? entry, string title, IReadOnlyDictionary<string, string> fields) =>
         Change(() => _interop.WriteProjectRecord(entry, title, fields), changed => changed ? VaultEdit.Of() : null);
 
+    /// <summary>Whether a mark shows a field of an item, once the file protects it no longer (<see cref="Projects.NotSecretKeys"/>).</summary>
+    internal bool IsNotSecret(EntryName name, string field)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.IsNotSecret(name, field);
+        }
+    }
+
     /// <summary>What each item is to each project, as this vault holds it now, saved or not (<see cref="Projects.ProjectMemberships.Read"/>).</summary>
     internal Projects.ProjectMemberships ReadMemberships()
     {

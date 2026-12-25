@@ -30,7 +30,8 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
 
     internal bool HasValue => Draft is { } draft ? draft.Value is not null : Saved.HasValue;
 
-    internal bool IsHidden => Row.IsHidden;
+    /// <summary>Whether its value is hidden: always, but for one of a key marked "not secret" that is the environment's own.</summary>
+    internal bool IsHidden { get; private set; } = true;
 
     internal bool IsChanged => !Row.IsRemoved && (Row.IsNew || Draft is not null);
 
@@ -41,7 +42,7 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
 
     internal int MoreLines => Draft is { } draft ? draft.Value is { } value ? LinesAfterFirst(value) : 0 : Saved.MoreLines;
 
-    /// <summary>A setting's first line; null for a secret, a missing value and one nothing can read.</summary>
+    /// <summary>A shown value's first line; null for a hidden one, a missing value and one nothing can read.</summary>
     internal string? Plain
     {
         get
@@ -112,6 +113,10 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
             return UseText.CellIs(Row.ShownName, ShownEnvironment, said);
         }
     }
+
+    internal void Judge() => IsHidden = !Row.IsNotSecret || Login is not null
+        || (Saved is { HasValue: true, IsHidden: true, Login: null })
+        || (Draft?.Value is { } value && ProjectTable.Hides(true, Row.Name, value.Compose()));
 
     internal void Put(TableDraft? draft)
     {

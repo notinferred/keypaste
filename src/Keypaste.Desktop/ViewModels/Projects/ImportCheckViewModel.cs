@@ -50,7 +50,7 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
         {
             var text = new SecretField(clipboard) { TakesLines = true };
             text.Load(value);
-            return new ImportValue(text, table.MarkOf(text), table.Find(key)?.IsHidden == true || ProjectTable.IsSecret(key, value));
+            return new ImportValue(text, table.MarkOf(text), ProjectTable.Hides(table.Find(key)?.IsNotSecret == true, key, value));
         }
     }
 

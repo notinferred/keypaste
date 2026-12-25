@@ -527,7 +527,7 @@ internal sealed partial class KeePassInterop
     {
         var kind = KindOf(entry);
         var item = entry.Uuid.ToHexString();
-        return FieldsOf(entry).ToDictionary(
+        return ShownFieldsOf(entry, entry).ToDictionary(
             field => field.Name,
             field => Effective is { } effective && !ReservedGroups.IsReserved(groupPath)
                 ? effective(item, field.Name, FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected))
@@ -624,6 +624,7 @@ internal sealed partial class KeePassInterop
                 FieldTypes = TypesOf(entry, groupPath),
                 References = members.Count > 0 ? FollowedOf(entry) : new Dictionary<string, FollowedReference>(StringComparer.Ordinal),
                 Files = files,
+                NotSecret = members.Count == 0 ? new HashSet<string>(StringComparer.Ordinal) : ShownFieldsOf(entry, entry).Where(field => !field.IsProtected).Select(field => field.Name).ToHashSet(StringComparer.Ordinal),
             });
         }
 
