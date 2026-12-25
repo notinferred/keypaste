@@ -253,8 +253,6 @@ public sealed class ReadOnlyVaultTests
     {
         using var shell = Shell();
         var restore = OpenHistory(shell);
-        shell.Hover(restore.FindAncestorOfType<ListBoxItem>()!);
-        shell.Frame();
         var written = File.ReadAllBytes(shell.Session.VaultPath!);
         var versions = Versions();
 
@@ -265,6 +263,10 @@ public sealed class ReadOnlyVaultTests
                 Look(shell);
             }
 
+            // Only now, since the note a noticed mark shows can move the row from under the pointer.
+            shell.Hover(restore.FindAncestorOfType<ListBoxItem>()!);
+            shell.Frame();
+            Assert.Equal(1, restore.FindAncestorOfType<Keypaste.Desktop.Controls.HoverActions>()!.Opacity);
             shell.Tap(restore);
             shell.Settle();
             Assert.Equal(written, File.ReadAllBytes(shell.Session.VaultPath!));
@@ -434,14 +436,16 @@ public sealed class ReadOnlyVaultTests
                 "Password" => () => detail.NewPassword.Replace("typed"),
                 "Notes" => () => detail.NewNotes.Replace("typed"),
                 "Expires" => () => detail.DraftExpires = new DateTime(2031, 5, 4),
-                "Tags" => () =>
-                {
-                    detail.DraftTag = "typed";
-                    detail.AddTagCommand.Execute(null);
-                },
+                "Tags" => AddTag,
                 _ => () => token.Value.Replace("typed"),
             };
             change();
+        }
+
+        void AddTag()
+        {
+            detail.DraftTag = "typed";
+            detail.AddTagCommand.Execute(null);
         }
     });
 
