@@ -1,0 +1,38 @@
+{
+ "candidate": "afd6431d34ef128fd88959a8e388729ece1406d4",
+ "old": "afd6431d34ef128fd88959a8e388729ece1406d4",
+ "old_tests": [],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "Level=Unit",
+   "name": "core-unit"
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "Level=Integration",
+   "name": "core-integration"
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "",
+   "name": "format",
+   "format": true
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectTableViewModelTests"
+   ],
+   "trait": "",
+   "name": "desktop"
+  }
+ ]
+}
