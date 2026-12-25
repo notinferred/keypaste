@@ -10,6 +10,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
@@ -283,6 +284,60 @@ public sealed class FieldMenuTests
             Copied(shell, sets);
             Assert.Equal(RenderedShell.FieldValue, shell.Clipboard.Content);
         }
+    });
+
+    /// <summary>
+    /// Type and rules lies over the rows, so the keyboard goes to it and Tab stays in it, never on a control it covers. The Return that chose it
+    /// presses nothing in it, and Escape gives the field the keyboard back. Its ring shows whether the menu is gone by then or still fades.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Type_and_rules_holds_the_keyboard_until_Escape_gives_it_back_to_the_field(bool menuGoneFirst) => HeadlessSession.On(() =>
+    {
+        using var motion = menuGoneFirst ? DrivenMenuMotion.OverAtOnce() : null;
+        using var shell = new RenderedShell("keypaste-field-menu-rules-", Seed);
+        var detail = Open(shell).Detail!;
+        var row = Row(shell, "RESEND_API_KEY");
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Press(shell, PhysicalKey.F10, RawInputModifiers.Shift);
+        var menu = Opened(row);
+        var item = menu.Items.OfType<MenuItem>().Single(item => item.Header as string == Strings.TypeAndRulesMenu);
+        for (var step = 0; !item.IsSelected; step++)
+        {
+            Assert.True(step < menu.Items.Count, "the arrows never reach Type and rules");
+            Press(shell, PhysicalKey.ArrowDown);
+        }
+
+        for (var press = 0; press < 5; press++)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            RenderedShell.Drain();
+        }
+
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Settle();
+
+        var card = shell.Named<Border>("TypeAndRules");
+        var type = shell.Named<Button>("TypeAndRulesType");
+        Assert.True(type.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+        Assert.Contains(":focus-visible", type.Classes);
+        Assert.False(type.Flyout!.IsOpen, "the Return that chose Type and rules opened its types too");
+
+        var stops = 0;
+        do
+        {
+            Press(shell, PhysicalKey.Tab);
+            Assert.True(card.IsKeyboardFocusWithin, $"Tab left for {shell.Window.FocusManager!.GetFocusedElement()}, which Type and rules covers");
+            Assert.True(++stops < 10, "Tab never came back round");
+        }
+        while (!type.IsFocused);
+
+        Press(shell, PhysicalKey.Escape);
+        shell.Settle();
+        Assert.Null(detail.TypeAndRules);
+        Assert.True(row.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+        Assert.Contains(":focus-visible", row.Classes);
     });
 
     /// <summary>Nor do the repeats of a Return that answered a question over the page, which gives the row its keyboard back.</summary>
