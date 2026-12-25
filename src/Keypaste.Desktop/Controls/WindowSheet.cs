@@ -69,7 +69,11 @@ internal sealed class WindowSheet : Control
     // What the sheet gave the keyboard to when the control before it went or turned off, so not where the person left it.
     private Control? _standsIn;
 
+    private readonly KeyboardTurn _turn;
+
     static WindowSheet() => HeldKeys.Track();
+
+    public WindowSheet() => _turn = new KeyboardTurn(this);
 
     /// <summary>Whether the sheet shows over the window.</summary>
     internal bool IsOpen
@@ -193,7 +197,7 @@ internal sealed class WindowSheet : Control
             _heldBeforeWait = (_standsIn is { IsFocused: true } ? null : HeldKeyboard.In(scrim)) ?? _heldBeforeWait ?? (_last is { } last ? new HeldKeyboard(last, _held == NavigationMethod.Tab) : null);
             _selectedBeforeWait = scrim.IsFocused ? _selectedBeforeWait : SelectionOf(_heldBeforeWait?.Control);
             scrim.Focusable = true;
-            scrim.Focus();
+            _turn.Take(() => HoldKeyboard(scrim));
         }
         else
         {
@@ -204,15 +208,37 @@ internal sealed class WindowSheet : Control
         Sheet?.SetCurrentValue(IsEnabledProperty, !IsWaiting);
     }
 
+    private void HoldKeyboard(Border scrim)
+    {
+        if (IsWaiting && !IsFocusOver(scrim))
+        {
+            scrim.Focus();
+        }
+    }
+
     // After what ends with the wait, since a command may turn its button on again a moment later.
     private void EndWait(Border scrim) => Dispatcher.UIThread.Post(
         () =>
         {
-            // What still covers the sheet has the keyboard, and hands it on as it goes.
-            if (!IsWaiting && !(IsOpen && IsFocusOver(scrim)))
+            if (IsWaiting)
+            {
+                return;
+            }
+
+            if (!IsOpen)
             {
                 ReturnKeyboard(scrim);
+                return;
             }
+
+            _turn.Take(() =>
+            {
+                // What still covers the sheet has the keyboard, and hands it on as it goes.
+                if (!IsWaiting && !IsFocusOver(scrim))
+                {
+                    ReturnKeyboard(scrim);
+                }
+            });
         },
         DispatcherPriority.Input);
 
@@ -250,9 +276,9 @@ internal sealed class WindowSheet : Control
             {
                 EndWait(scrim);
             }
-            else if (!scrim.IsKeyboardFocusWithin && !IsFocusOver(scrim))
+            else
             {
-                scrim.Focus();
+                _turn.Take(() => HoldKeyboard(scrim));
             }
         },
         DispatcherPriority.Loaded);
@@ -293,6 +319,13 @@ internal sealed class WindowSheet : Control
         _last = null;
         _standsIn = null;
 
+        // A return that waited for the window's turn is not made any more.
+        if (!IsWaiting)
+        {
+            _heldBeforeWait = null;
+            scrim.Focusable = false;
+        }
+
         foreach (var button in Foot?.Children ?? [])
         {
             button.PropertyChanged -= OnFootChanged;
@@ -306,25 +339,25 @@ internal sealed class WindowSheet : Control
         if (IsOpen)
         {
             // A menu's row is gone once the menu closes, so the keyboard goes back to what opened the menu.
-            var focused = TopLevel.GetTopLevel(scrim)?.FocusManager?.GetFocusedElement() as Control;
+            var focused = TopLevel.GetTopLevel(scrim)?.FocusManager?.GetFocusedElement() is Control control && HeldKeys.WindowOf(control) == HeldKeys.WindowOf(scrim) ? control : null;
             _before = focused?.GetLogicalAncestors().OfType<Popup>().FirstOrDefault()?.PlacementTarget ?? focused;
             _how = focused?.Classes.Contains(":focus-visible") == true ? NavigationMethod.Tab : NavigationMethod.Unspecified;
             _selected = SelectionOf(_before);
         }
 
-        Dispatcher.UIThread.Post(
-            () =>
-            {
-                if (IsOpen && !scrim.IsKeyboardFocusWithin)
-                {
-                    Start(scrim)?.Focus(_how);
-                }
-                else if (!IsOpen && _before is { IsEffectivelyVisible: true, IsFocused: false } before && TopLevel.GetTopLevel(before) is not null)
-                {
-                    Return(before, _how, _selected);
-                }
-            },
-            DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() => _turn.Take(() => PlaceKeyboard(scrim)), DispatcherPriority.Loaded);
+    }
+
+    private void PlaceKeyboard(Border scrim)
+    {
+        if (IsOpen && !scrim.IsKeyboardFocusWithin)
+        {
+            Start(scrim)?.Focus(_how);
+        }
+        else if (!IsOpen && _before is { IsEffectivelyVisible: true, IsFocused: false } before && TopLevel.GetTopLevel(before) is not null)
+        {
+            Return(before, _how, _selected);
+        }
     }
 
     private static (int Start, int End, int Caret) SelectionOf(Control? control) =>
@@ -369,14 +402,25 @@ internal sealed class WindowSheet : Control
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (IsOpen && _held is { } how && _scrim is { Focusable: false } scrim && TopLevel.GetTopLevel(scrim)?.FocusManager is { } focus && focus.GetFocusedElement() is null)
+                if (IsOpen && LeftOnNothing())
                 {
-                    // A foot gone as a whole left its place to a part of the sheet with buttons of its own.
-                    _standsIn = Foot is { IsEffectivelyVisible: true } foot ? foot.Children.FirstOrDefault(TakesFocus) : Start(scrim);
-                    _standsIn?.Focus(how);
+                    _turn.Take(StandIn);
                 }
             },
             DispatcherPriority.Loaded);
+    }
+
+    private bool LeftOnNothing() =>
+        _scrim is { Focusable: false } scrim && TopLevel.GetTopLevel(scrim)?.FocusManager is { } focus && focus.GetFocusedElement() is null;
+
+    private void StandIn()
+    {
+        if (IsOpen && LeftOnNothing() && _held is { } how && _scrim is { } scrim)
+        {
+            // A foot gone as a whole left its place to a part of the sheet with buttons of its own.
+            _standsIn = Foot is { IsEffectivelyVisible: true } foot ? foot.Children.FirstOrDefault(TakesFocus) : Start(scrim);
+            _standsIn?.Focus(how);
+        }
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -416,6 +460,8 @@ internal sealed class WindowSheet : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+
+        _turn.Forget();
 
         // The host may be detaching too, walking its children as it does, so the scrim leaves it once that walk is over, unless a sheet
         // attached again meanwhile has taken it.

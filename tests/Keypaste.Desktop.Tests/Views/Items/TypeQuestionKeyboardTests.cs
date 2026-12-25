@@ -54,8 +54,49 @@ public sealed class TypeQuestionKeyboardTests
         AssertOnTheField(shell);
     });
 
+    /// <summary>A card in front as the question opens or closes keeps the keyboard, and the question or its field has it once the window is in front again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_card_in_front_keeps_the_keyboard(bool closes) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-type-question-");
+        var typedInCard = new TextBox();
+        var card = new Window { Width = 200, Height = 100, Content = typedInCard };
+        var detail = Ask(shell, closes ? null : OpenCard);
+
+        if (closes)
+        {
+            OpenCard();
+            detail.Loosening!.Cancel.Execute(null);
+        }
+
+        shell.Settle();
+        WindowInput.Type(card, "for the card");
+        Assert.Equal("for the card", typedInCard.Text);
+        Assert.Equal(!closes, detail.ShowsLoosening);
+        card.Close();
+        WindowInput.ActivateFromAnotherApp(shell.Window);
+
+        if (closes)
+        {
+            AssertOnTheField(shell);
+        }
+        else
+        {
+            Assert.True(shell.Named<Button>("CancelLoosening").IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+        }
+
+        void OpenCard()
+        {
+            card.Show();
+            WindowInput.PutInFront(card, shell.Window);
+            typedInCard.Focus();
+        }
+    });
+
     // From the field's own ⋯ with the keyboard, as a person opens Type and rules.
-    private static EntryDetailViewModel Ask(RenderedShell shell)
+    private static EntryDetailViewModel Ask(RenderedShell shell, Action? justBefore = null)
     {
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         items.Selected = items.Rows.Single(row => row.Title == "github");
@@ -67,6 +108,7 @@ public sealed class TypeQuestionKeyboardTests
         detail.Fields.Single(field => field.Name == "API_TOKEN").TypeAndRulesCommand!.Execute(null);
         shell.Settle();
         var asText = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Text);
+        justBefore?.Invoke();
         asText.Command.Execute(asText);
         shell.Settle();
         Assert.True(detail.ShowsLoosening);
