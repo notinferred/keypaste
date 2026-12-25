@@ -549,7 +549,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         else if (shown != vault)
         {
             // A reused page's vault picker would write its old choice back.
-            (Content as IDisposable)?.Dispose();
+            EndPage();
             Content = null;
             _openingSettingsSection = SettingsSectionChoice.ThisVault;
             Show(_current);
@@ -1023,10 +1023,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(EntriesInView), nameof(ProjectsInView), nameof(ShowsSaveSearch), nameof(DrawsOwnPanes), nameof(ShowsVaultActions))]
     internal partial ObservableObject? Content { get; private set; }
 
-    /// <summary>Raised before <see cref="Content"/> changes, since a page that goes takes the keyboard with it.</summary>
+    /// <summary>Raised before the page in view is emptied and another takes its place, since a page that goes takes the keyboard with it.</summary>
     internal event Action? PageChanging;
 
-    partial void OnContentChanging(ObservableObject? value) => PageChanging?.Invoke();
+    private void EndPage()
+    {
+        PageChanging?.Invoke();
+
+        // Each vault's check lives as long as its unlock, and is disposed with the shell or the vault's lock.
+        if (Content is not RecommendationsViewModel)
+        {
+            (Content as IDisposable)?.Dispose();
+        }
+    }
 
     partial void OnContentChanged(ObservableObject? value)
     {
@@ -1154,11 +1163,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             previousProjects.PropertyChanged -= OnProjectsChanged;
         }
 
-        // Each vault's check lives as long as its unlock, and is disposed with the shell or the vault's lock.
-        if (Content is not RecommendationsViewModel)
-        {
-            (Content as IDisposable)?.Dispose();
-        }
+        EndPage();
 
         if (_crashes is not null)
         {
@@ -1295,7 +1300,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             _openingSettingsSection = (Content as SettingsViewModel)?.Section;
 
             // The view is made anew too: a control that kept a refused value isn't told of a setting that never changed.
-            (Content as IDisposable)?.Dispose();
+            EndPage();
             Content = null;
             Show(_current);
         }
@@ -1445,7 +1450,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         var home = VaultForItems;
         var others = OthersListed(home);
         var inView = ReferenceEquals(home.Session, _session);
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title, namesVault: _itemsVault.IsLocked) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title, namesVault: _itemsVault.IsLocked) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, OpenAgents = OpenAgents, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1471,6 +1476,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         MoveTo(Destinations.Of(DestinationKind.AgentActivity));
         (Content as AgentActivityViewModel)?.OpenSettings(agent);
+    });
+
+    /// <summary>Opens Agents on the rules of <paramref name="session"/>'s vault.</summary>
+    private void OpenAgents(AppVaultSession session) => Leave(() =>
+    {
+        _agentsVault = SectionOf(session);
+        MoveTo(Destinations.Of(DestinationKind.AgentActivity));
     });
 
     /// <summary>Agents, on the vault in view or the one its picker chose, since each vault keeps its own agents' rules.</summary>

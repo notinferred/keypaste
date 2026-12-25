@@ -399,7 +399,7 @@ internal sealed partial class EntryDetailViewModel
             custom is { IsWritable: true } && !IsEditing && CanChange,
             type => _ = RetypeFieldAsync(custom!, type),
             () => TypeAndRules = null,
-            () => LimitsRequested?.Invoke())
+            () => OpenAgents?.Invoke())
         {
             Anchor = row,
             StartsHidden = row.StartsHidden,
@@ -426,8 +426,8 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    /// <summary>Raised when Type and rules' link asks for the agents' rules.</summary>
-    internal event Action? LimitsRequested;
+    /// <summary>Opens Agents, whose rules Type and rules links to; the shell's.</summary>
+    internal Action? OpenAgents { get; set; }
 
     /// <summary>The confirmation a type change that gives agents more waits on, or null while none does.</summary>
     [ObservableProperty]
