@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
@@ -225,10 +226,12 @@ public sealed class OtherValuesTests
     [Fact]
     public async Task A_deleted_project_lists_what_waits_and_Keep_leaves_it_deleted()
     {
-        using var on = new TableFixture(seed: vault =>
+        using var on = new TableFixture(written: path =>
         {
-            OlderCopy.Reaches(vault, TempVault.Password, ProjectTableSample.Shopfront, "dev", ("SESSION_SECRET", _older, Day(12)));
+            OlderCopy.Reaches(path, TempVault.Password, ProjectTableSample.Shopfront, "dev", ("SESSION_SECRET", _older, Day(12)));
+            using var vault = ClaimedVault.Open(path, TempVault.Password);
             Assert.True(ProjectDeletion.Preview(vault, ProjectTableSample.Shopfront).TryApply(vault, out var problem), problem);
+            vault.Save();
         });
         Assert.True(on.Table is { ShowsTable: true, ShowsOtherRows: true, HasKeys: false });
 
@@ -242,5 +245,5 @@ public sealed class OtherValuesTests
     private static DateTime Day(int day) => new(2026, 3, day, 9, 30, 0, DateTimeKind.Utc);
 
     private static TableFixture Open(params (string Key, string? Value, DateTime At)[] changes) =>
-        new(seed: vault => OlderCopy.Reaches(vault, TempVault.Password, ProjectTableSample.Shopfront, "dev", changes));
+        new(written: path => OlderCopy.Reaches(path, TempVault.Password, ProjectTableSample.Shopfront, "dev", changes));
 }

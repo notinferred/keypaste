@@ -18,7 +18,7 @@ internal sealed class TableFixture : IDisposable
     private readonly TempVault _vault = new();
     private readonly ClipboardCountdown _countdown;
 
-    internal TableFixture(string project = ProjectTableSample.Shopfront, Action<Vault>? seed = null)
+    internal TableFixture(string project = ProjectTableSample.Shopfront, Action<Vault>? seed = null, Action<string>? written = null)
     {
         using (var vault = ClaimedVault.Open(_vault.Path_, TempVault.Password))
         {
@@ -27,6 +27,7 @@ internal sealed class TableFixture : IDisposable
             vault.Save();
         }
 
+        written?.Invoke(_vault.Path_);
         _countdown = new ClipboardCountdown(Clipboard, new ManualClock(AppClock.Start));
         Session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _vault.Home);
 

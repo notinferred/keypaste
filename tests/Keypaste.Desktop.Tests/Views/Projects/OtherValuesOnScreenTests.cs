@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -148,10 +147,12 @@ public sealed class OtherValuesOnScreenTests
     [Fact]
     public Task A_deleted_project_stays_in_the_sidebar_while_something_waits() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-other-deleted-", vault =>
+        using var shell = new RenderedShell("keypaste-other-deleted-", ProjectTableSample.Fill, written: path =>
         {
-            Fill(vault, ("SESSION_SECRET", _older));
+            Arrive(path, ("SESSION_SECRET", _older));
+            using var vault = ClaimedVault.Open(path, RenderedShell.Master);
             Assert.True(ProjectDeletion.Preview(vault, ProjectTableSample.Shopfront).TryApply(vault, out var problem), problem);
+            vault.Save();
         });
         var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
         Assert.Contains(ProjectTableSample.Shopfront, projects.Projects);
@@ -199,7 +200,7 @@ public sealed class OtherValuesOnScreenTests
 
     private static RenderedShell Open(out EnvProjectViewModel project, params (string Key, string? Value)[] changes)
     {
-        var shell = new RenderedShell("keypaste-other-values-", vault => Fill(vault, changes));
+        var shell = new RenderedShell("keypaste-other-values-", ProjectTableSample.Fill, written: path => Arrive(path, changes));
         shell.Window.Width = 1280;
         var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
         projects.OpenCommand.Press(ProjectTableSample.Shopfront);
@@ -208,9 +209,6 @@ public sealed class OtherValuesOnScreenTests
         return shell;
     }
 
-    private static void Fill(Vault vault, params (string Key, string? Value)[] changes)
-    {
-        ProjectTableSample.Fill(vault);
-        OlderCopy.Reaches(vault, RenderedShell.Master, ProjectTableSample.Shopfront, "dev", [.. changes.Select(change => (change.Key, change.Value, new DateTime(2026, 3, 12, 9, 30, 0, DateTimeKind.Utc)))]);
-    }
+    private static void Arrive(string path, params (string Key, string? Value)[] changes) =>
+        OlderCopy.Reaches(path, RenderedShell.Master, ProjectTableSample.Shopfront, "dev", [.. changes.Select(change => (change.Key, change.Value, new DateTime(2026, 3, 12, 9, 30, 0, DateTimeKind.Utc)))]);
 }

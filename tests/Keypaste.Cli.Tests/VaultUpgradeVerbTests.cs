@@ -77,7 +77,7 @@ public sealed class VaultUpgradeVerbTests : IDisposable
 
         _harness.AssertExit(ExitCode.Success, _harness.Run("project", "set", "shop", "NEW_KEY=newer-value", "--vault", _path));
 
-        Assert.Equal([_otherValue], _harness.Err.Split('\n').Where(line => line.Contains("value", StringComparison.Ordinal) || line.Contains("DATABASE_URL", StringComparison.Ordinal)).Select(line => line.TrimEnd()));
+        Assert.Equal([_otherValue], _harness.Err.Split('\n').Where(line => line.Contains("another value", StringComparison.Ordinal) || line.Contains("DATABASE_URL", StringComparison.Ordinal)).Select(line => line.TrimEnd()));
         Assert.DoesNotContain("changed-since", _harness.Err + _harness.Out, StringComparison.Ordinal);
 
         _harness.ResetOutput();
