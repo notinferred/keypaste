@@ -53,6 +53,10 @@ internal static class PersonTime
         return UseText.DayAndClock(day, Clock(at));
     }
 
+    /// <summary>The day in full and the time to the minute: "13 December, 14:31", or with its year when that is another.</summary>
+    internal static string MonthDayAndClock(DateTimeOffset at, DateTimeOffset now) =>
+        UseText.DayAndClock(at.Year == now.Year ? Read(at.DateTime, Culture.DateTimeFormat.MonthDayPattern, "d MMMM") : DayMonthYear(at), Clock(at));
+
     /// <summary>When something was replaced, as short as tells it apart: "Today, 14:02", "12 December", or with its year when that is another.</summary>
     internal static string DayOrClock(DateTimeOffset at, DateTimeOffset now) =>
         at.Date == now.Date ? DayAndClock(at, now) : at.Year == now.Year ? Read(at.DateTime, Culture.DateTimeFormat.MonthDayPattern, "d MMMM") : DayMonthYear(at);

@@ -1281,6 +1281,21 @@ internal static class UseText
 
     internal static string MissingKeys(int count) => Plural(count, Strings.MissingKeysValueOne, Strings.MissingKeysValue);
 
+    internal static string OtherValuesWait(int count) => Plural(count, Strings.OtherValuesWaitValueOne, Strings.OtherValuesWaitValue);
+
+    internal static string KeptIn(string environments) => string.Format(CultureInfo.CurrentCulture, Strings.KeptInValue, environments);
+
+    internal static string ChooseTheValueOf(string subject) => string.Format(CultureInfo.CurrentCulture, Strings.ChooseTheValueOfValue, subject);
+
+    internal static string ProjectWithOtherValues(string project) => string.Format(CultureInfo.CurrentCulture, Strings.ProjectWithOtherValuesValue, project);
+
+    /// <summary>When a value was set: "Set 13 December, 14:31", with the second time it may have been.</summary>
+    internal static string SetOn(DateTimeOffset at, DateTimeOffset? again) => again is { } second
+        ? string.Format(CultureInfo.CurrentCulture, Strings.SetOnOrValue, PersonTime.MonthDayAndClock(at.ToLocalTime(), DateTimeOffset.Now), PersonTime.MonthDayAndClock(second.ToLocalTime(), DateTimeOffset.Now))
+        : string.Format(CultureInfo.CurrentCulture, Strings.SetOnValue, PersonTime.MonthDayAndClock(at.ToLocalTime(), DateTimeOffset.Now));
+
+    internal static string RemovedOn(DateTimeOffset at) => string.Format(CultureInfo.CurrentCulture, Strings.RemovedOnValue, PersonTime.MonthDayAndClock(at.ToLocalTime(), DateTimeOffset.Now));
+
     internal static string SaveChangesTo(int count, string project) => Plural(count, Strings.SaveChangesToValueOne, Strings.SaveChangesToValue, project);
 
     /// <summary>The other environments with the same secret, by name while there is one: "= staging", "= 3 others".</summary>

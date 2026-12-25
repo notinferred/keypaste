@@ -210,6 +210,26 @@ public sealed class EnvDifferenceAnswerTests : IDisposable
         Assert.Equal("foo-6", vault.ReadEnvDifferenceValue(Assert.Single(vault.EnvDifferences())));
     }
 
+    [Fact]
+    public void The_persons_choices_are_written_together_or_not_at_all()
+    {
+        Waits("env:shop", ("FOO", "foo-5"), ("BAR", null));
+        using var vault = Open(6);
+        var keys = OtherValues.Read(vault);
+        Assert.Equal([("BAR", true), ("FOO", false)], keys.Select(key => (key.Key, Assert.Single(key.Others).IsRemoval)));
+        Assert.Equal(("foo-1", "foo-5"), (OtherValues.ReadInUse(vault, keys[1]), OtherValues.ReadOther(vault, keys[1], keys[1].Others[0])));
+        Assert.Null(OtherValues.ReadOther(vault, keys[0], keys[0].Others[0]));
+
+        Assert.True(OtherValues.Choose(vault, [(keys[0], null)]));
+        Assert.False(OtherValues.Choose(vault, [(keys[1], keys[1].Others[0]), (keys[0], null)]));
+        Assert.Equal(["FOO"], OtherValues.Read(vault).Select(key => key.Key));
+        Assert.Equal("BAR=bar-1 FOO=foo-1", Values(vault, "shop", "dev"));
+
+        Assert.True(OtherValues.Choose(vault, [(keys[1], keys[1].Others[0])]));
+        Assert.Empty(OtherValues.Read(vault));
+        Assert.Equal("BAR=bar-1 FOO=foo-5", Values(vault, "shop", "dev"));
+    }
+
     private static DateTimeOffset Day(int day) => new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero).AddDays(day - 1);
 
     private Vault Open(int day) => ClaimedVault.Open(A, _password, new ManualClock(Day(day)));

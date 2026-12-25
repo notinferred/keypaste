@@ -103,6 +103,12 @@
                   </StackPanel>
                 </ToggleButton>
                 <ToggleButton x:Name="ShowSame" Classes="table-tab" Content="{x:Static res:Strings.SameSecret}" IsVisible="{Binding HasSeveral}" IsChecked="{Binding ShowsSame, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.SameSecret}" />
+                <ToggleButton x:Name="ShowOther" Classes="table-tab" IsVisible="{Binding HasOthers}" IsChecked="{Binding ShowsOther, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.OtherValue}" AutomationProperties.Name="{Binding OtherLabel}">
+                  <StackPanel Classes="tab-count">
+                    <TextBlock Text="{x:Static res:Strings.OtherValue}" />
+                    <TextBlock Classes="missing-count" Text="{Binding OtherCount}" IsVisible="{Binding HasOpenOthers}" />
+                  </StackPanel>
+                </ToggleButton>
               </StackPanel>
             </Border>
             <Button x:Name="ChooseEnvironments" Classes="ghost" IsVisible="{Binding !IsNarrow}">
@@ -134,7 +140,8 @@
         </ctl:TwoEnds>
 
         <Grid Classes="table-area" RowDefinitions="Auto,*" IsVisible="{Binding ShowsTable}">
-          <projects:TableGrid x:Name="Table" Grid.RowSpan="2" VerticalAlignment="Top" />
+          <projects:TableGrid x:Name="Table" Grid.RowSpan="2" VerticalAlignment="Top" IsVisible="{Binding !ShowsOtherRows}" />
+          <projects:OtherValuesView x:Name="OtherValues" Grid.RowSpan="2" IsVisible="{Binding ShowsOtherRows}" />
           <StackPanel x:Name="NothingShows" Grid.Row="1" Classes="table-nothing" IsVisible="{Binding HasNothing}">
             <ctl:KpIcon Classes="success" Icon="check" IsVisible="{Binding NothingIsGood}" />
             <TextBlock Text="{Binding Nothing}" ctl:Announcer.Says="{Binding Nothing}" />

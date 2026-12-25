@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.OtherValuesView"
+             x:DataType="vm:ProjectTableViewModel"
+             AutomationProperties.Name="{x:Static res:Strings.OtherValue}">
+
+  <DockPanel>
+    <TextBlock DockPanel.Dock="Top" Classes="other-line" TextWrapping="Wrap" Text="{x:Static res:Strings.AnotherCopyHasOtherValues}" />
+    <Border Classes="project-table" VerticalAlignment="Top">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="other-head">
+          <projects:KeyBesideValues IsNarrow="{Binding IsNarrow}">
+            <Panel Classes="other-key">
+              <TextBlock Text="{x:Static res:Strings.Key}" IsVisible="{Binding !IsNarrow}" />
+            </Panel>
+            <Grid Classes="other-heading" ColumnDefinitions="*,Auto">
+              <TextBlock Text="{x:Static res:Strings.InUse}" />
+              <Button x:Name="KeepAll" Grid.Column="1" Classes="sm" Content="{x:Static res:Strings.KeepAll}" Command="{Binding KeepAllCommand}" IsEnabled="{Binding CanChange}" />
+            </Grid>
+            <Grid Classes="other-heading" ColumnDefinitions="*,Auto">
+              <TextBlock Text="{x:Static res:Strings.OtherCopy}" />
+              <Button x:Name="UseAll" Grid.Column="1" Classes="sm" Content="{x:Static res:Strings.UseAll}" Command="{Binding UseAllCommand}" IsEnabled="{Binding CanChange}" />
+            </Grid>
+          </projects:KeyBesideValues>
+        </Border>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="OtherRows" ItemsSource="{Binding OtherRows}" IsEnabled="{Binding CanChange}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:OtherValueRow">
+                <Border Classes="other-row">
+                  <projects:KeyBesideValues IsNarrow="{Binding $parent[ItemsControl].((vm:ProjectTableViewModel)DataContext).IsNarrow, FallbackValue=False}">
+                    <Grid Classes="other-key" ColumnDefinitions="Auto,*">
+                      <ctl:KpIcon Icon="{Binding Icon}" />
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Classes="mono" Text="{Binding ShownName}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="caption" Text="{Binding ShownEnvironments}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </Grid>
+                    <projects:OtherValueSideView DataContext="{Binding InUse}" />
+                    <ItemsControl ItemsSource="{Binding Others}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:OtherValueSide">
+                          <projects:OtherValueSideView />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </projects:KeyBesideValues>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </DockPanel>
+</UserControl>

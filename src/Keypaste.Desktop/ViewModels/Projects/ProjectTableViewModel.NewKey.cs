@@ -17,6 +17,7 @@ internal sealed partial class ProjectTableViewModel
         EndEdit();
         ShowsChanges = false;
         Query = string.Empty;
+        Filter = ShowsOther ? TableFilter.All : Filter;
         NewKey?.Dispose();
 
         NewKey = new NewKeyRow(_clipboard, Environments, Shown, name ?? string.Empty);

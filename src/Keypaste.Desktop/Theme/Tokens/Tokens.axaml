@@ -1210,6 +1210,15 @@
   <x:Double x:Key="KpLoginPickerWidth">288</x:Double>
   <x:Double x:Key="KpLoginPickerHeight">320</x:Double>
   <x:Double x:Key="KpEarlierValuesWidth">308</x:Double>
+  <x:Double x:Key="KpOtherValueWidth">398</x:Double>
+  <x:Double x:Key="KpOtherHeadHeight">46</x:Double>
+  <x:Double x:Key="KpOtherDotSize">15</x:Double>
+  <Thickness x:Key="KpOtherDotOn">4.5</Thickness>
+  <Thickness x:Key="KpOtherValuePad">12,10</Thickness>
+  <Thickness x:Key="KpOtherWordsMargin">0,4,0,10</Thickness>
+  <Thickness x:Key="KpOtherLineMargin">0,0,0,12</Thickness>
+  <Thickness x:Key="KpOtherRowPad">0,10</Thickness>
+  <Thickness x:Key="KpOtherCellPad">14,6,10,6</Thickness>
   <x:Double x:Key="KpEnvironmentsMenuWidth">198</x:Double>
   <x:Double x:Key="KpDropEnvHeight">340</x:Double>
   <x:Double x:Key="KpDropEnvTitleSize">16</x:Double>

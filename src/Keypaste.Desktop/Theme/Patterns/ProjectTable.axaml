@@ -18,6 +18,8 @@
       StackPanel.table-nothing         why no key shows
       Border.changes-bar               what waits to be saved; Border.changes-list the list it opens
       table-popover                    the inside of a popover at a cell or a button: logins, earlier values, environments
+      Button.other-mark                what another copy has for a value; StackPanel.table-popover.other the box it opens
+      Border.other-row                 a key of the list of other values, or a side in the box; Border.other-side one side, Border.other-head the headings
       Border.folder-row                a linked folder on On this computer; StackPanel.project-hole the page with none
       Grid.agents-line                 a row of what agents can read; StackPanel.agent-answer one answer: asked, blocked, same
       SheetBox.import-check            the import check; Grid.import-target an environment in it, Border.import-line a key
@@ -457,7 +459,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
 
-  <Style Selector="Grid.change-head Button.sm, StackPanel.table-popover Button.sm, Border.folder-row Button.sm">
+  <Style Selector="Grid.change-head Button.sm, StackPanel.table-popover Button.sm, Grid.other-heading Button.sm, Border.folder-row Button.sm">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="Height" Value="{StaticResource KpTableSmallButton}" />
     <Setter Property="MinHeight" Value="0" />
@@ -639,6 +641,95 @@
   </Style>
   <Style Selector="TextBox.environment-name">
     <Setter Property="Margin" Value="{StaticResource KpEnvironmentNamePad}" />
+  </Style>
+
+  <!-- Another copy's value: the mark in a cell, the box it opens, and the list of every such key. -->
+  <Style Selector="Button.other-mark">
+    <Setter Property="Height" Value="{StaticResource KpTableTabHeight}" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Button.other-mark.open">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector="Button.other-mark.open ctl|KpIcon, Button.other-choose ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector="StackPanel.table-popover.other">
+    <Setter Property="Width" Value="{StaticResource KpOtherValueWidth}" />
+    <Setter Property="Margin" Value="{StaticResource KpOtherValuePad}" />
+  </Style>
+  <Style Selector="StackPanel.table-popover.other > TextBlock.menu-heading">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="TextBlock.other-words, TextBlock.other-line">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="Margin" Value="{StaticResource KpOtherWordsMargin}" />
+  </Style>
+  <Style Selector="TextBlock.other-line">
+    <Setter Property="Margin" Value="{StaticResource KpOtherLineMargin}" />
+  </Style>
+  <Style Selector="Border.other-row">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpTableRowLine}" />
+  </Style>
+  <Style Selector="StackPanel.table-popover.other Border.other-row">
+    <Setter Property="Padding" Value="{StaticResource KpOtherRowPad}" />
+  </Style>
+  <Style Selector="TextBlock.other-title">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Grid.other-value, Grid.other-key">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpTableNameGap}" />
+  </Style>
+  <Style Selector="Grid.other-value > :is(Control), Grid.other-key > :is(Control), Grid.other-heading > :is(Control), Panel.other-key > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.other-head">
+    <Setter Property="Background" Value="{DynamicResource KpTableHeadGround}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpOtherHeadHeight}" />
+  </Style>
+  <Style Selector="Border.other-head TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector=":is(Panel).other-key, Grid.other-heading">
+    <Setter Property="Margin" Value="{StaticResource KpOtherCellPad}" />
+  </Style>
+  <Style Selector="Border.other-side">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpTableColumnLine}" />
+    <Setter Property="Padding" Value="{StaticResource KpOtherCellPad}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpOtherHeadHeight}" />
+  </Style>
+  <Style Selector="Border.other-side.chosen">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+  </Style>
+  <Style Selector="RadioButton.other-choice">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Fill" Background="Transparent" CornerRadius="{StaticResource KpRadiusSmall}">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpTableNameGap}">
+            <Border Name="Dot" VerticalAlignment="Center" Width="{StaticResource KpOtherDotSize}" Height="{StaticResource KpOtherDotSize}" CornerRadius="{StaticResource KpRadiusTable}"
+                    BorderBrush="{DynamicResource KpBorderControl}" BorderThickness="{StaticResource KpTableInputBorderThickness}" />
+            <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1" Content="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalContentAlignment="Stretch" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.other-choice:checked /template/ Border#Dot">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpOtherDotOn}" />
+  </Style>
+  <Style Selector="RadioButton.other-choice:focus-visible /template/ Border#Fill">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpFocusRow}" />
   </Style>
 
   <!-- What of a folder needs the person. -->

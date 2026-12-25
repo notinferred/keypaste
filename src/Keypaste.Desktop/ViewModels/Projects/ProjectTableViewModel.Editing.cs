@@ -199,6 +199,7 @@ internal sealed partial class ProjectTableViewModel
         }
         else
         {
+            LeaveOther(cell);
             cell.Hold(value, login, changesLogin);
         }
     }

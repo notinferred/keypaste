@@ -298,9 +298,10 @@
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:ProjectRow">
                   <Panel>
-                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding !IsRenaming}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsRenaming}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
                       <ctl:KpIcon Classes="place-icon" Icon="box" />
                       <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <Border Grid.Column="2" Classes="needs-dot" VerticalAlignment="Center" IsVisible="{Binding HasOtherValues}" ToolTip.Tip="{x:Static res:Strings.OtherValuesWaitHere}" />
                     </Grid>
                     <projects:ProjectNameEdit DataContext="{Binding Renaming}" IsVisible="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).IsRenaming, FallbackValue=False}" />
                   </Panel>

@@ -72,7 +72,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     internal bool HasKeys => _keys.Count > 0;
 
     /// <summary>Whether there is nothing yet, where the page asks for a .env instead.</summary>
-    internal bool IsEmpty => _keys.Count == 0 && NewKey is null && Query.Length == 0;
+    internal bool IsEmpty => _keys.Count == 0 && !HasOthers && NewKey is null && Query.Length == 0;
 
     internal bool ShowsTable => !IsEmpty;
 
@@ -88,7 +88,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsAll), nameof(ShowsMissing), nameof(ShowsSame))]
+    [NotifyPropertyChangedFor(nameof(ShowsAll), nameof(ShowsMissing), nameof(ShowsSame), nameof(ShowsOther), nameof(ShowsOtherRows))]
     internal partial TableFilter Filter { get; private set; }
 
     internal bool ShowsAll => Filter == TableFilter.All;
@@ -186,7 +186,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
     /// <summary>Why nothing shows under the filter or the search, or null.</summary>
     internal string? Nothing =>
-        Rows.Count > 0 || NewKey is not null ? null
+        (ShowsOther ? OtherRows.Count : Rows.Count) > 0 || NewKey is not null ? null
         : Query.Trim() is { Length: > 0 } query ? UseText.NoKeyMatches(EntryNameSanitizer.Sanitize(query).Text)
         : Filter == TableFilter.Missing ? Strings.NothingIsMissing
         : Filter == TableFilter.SameSecret ? Strings.NoSecretIsTheSame
@@ -263,6 +263,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
         // A key keeps its place while the table is open, and one that arrives goes first, where it is seen.
         _keys = placed.Count == 0 ? loaded : [.. loaded.OrderBy(row => placed.IndexOf(row.Name))];
+        LoadOthers(vault);
         _keys.ForEach(row => row.Say());
         Arrange();
     }
@@ -322,6 +323,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     {
         _ when _staying.Contains(key.Name) => true,
         TableFilter.Missing => IsMissing(key),
+        TableFilter.OtherValue => _others.Exists(row => row.Key.Key == key.Name),
         TableFilter.SameSecret => Shown.Any(environment => key[environment].SameAs.Count > 0),
         _ => true,
     };
@@ -341,6 +343,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         ReadLoosening();
         var query = Query.Trim();
         Rows = [.. _keys.Where(key => Matches(key, query) && Fits(key))];
+        OtherRows = [.. _others.Where(row => row.Key.Key.Contains(query, StringComparison.OrdinalIgnoreCase))];
         OnPropertyChanged(string.Empty);
         LayoutChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -436,6 +439,8 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         _keys.ForEach(Drop);
         _keys = [];
         Rows = [];
+        _others = [];
+        OtherRows = [];
         _marks.Dispose();
     }
 }

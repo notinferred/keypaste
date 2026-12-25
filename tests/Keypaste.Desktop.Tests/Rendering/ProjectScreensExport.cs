@@ -45,6 +45,7 @@ public sealed class ProjectScreensExport
         PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
 
         DrawTable();
+        DrawOtherValues();
         DrawChanges();
         DrawNewKey();
         DrawImports();
@@ -346,11 +347,57 @@ public sealed class ProjectScreensExport
         table.EndEdit();
     }
 
-    private void Draw(string name, Action<Drawn> arrange, string project = ProjectTableSample.Shopfront, int width = 1280)
+    /// <summary>What another copy of the vault changed, as it waits, is compared and is chosen.</summary>
+    private void DrawOtherValues()
+    {
+        Draw("PR4-other-value", _ => { }, seed: vault => Older(vault, ("SESSION_SECRET", "made-up-session-laptop")));
+        Draw("PR4-other-value-open", on => OpenOther(on), seed: vault => Older(vault, ("SESSION_SECRET", "made-up-session-laptop")));
+        Draw("PR4-other-value-shown", on =>
+        {
+            OpenOther(on);
+
+            foreach (var side in on.Table.OtherRows[0].Sides)
+            {
+                side.ToggleRevealCommand.Execute(null);
+            }
+        }, seed: vault => Older(vault, ("SESSION_SECRET", "made-up-session-laptop")));
+        Draw("PR4-other-value-removed", on => OpenOther(on), seed: vault => Older(vault, ("SESSION_SECRET", null)));
+        Draw("PR4-other-value-chosen", on => on.Table.UseAll(), seed: vault => Older(vault, ("SESSION_SECRET", "made-up-session-laptop")));
+        Draw("PR4-other-value-removal-chosen", on => on.Table.UseAll(), seed: vault => Older(vault, ("SESSION_SECRET", null)));
+        Draw("PR4-other-values-table", _ => { }, seed: Several);
+        Draw("PR4-other-values", on => on.Table.Choose(TableFilter.OtherValue), seed: Several);
+        Draw("PR4-other-values-chosen", on =>
+        {
+            on.Table.Choose(TableFilter.OtherValue);
+            on.Table.OtherRows[1].Others[0].ChooseCommand.Execute(null);
+            on.Table.OtherRows[2].InUse.ChooseCommand.Execute(null);
+            on.Table.OtherRows[3].Others[0].ToggleRevealCommand.Execute(null);
+        }, seed: Several);
+        Draw("PR4-other-values-narrow", on => on.Table.Choose(TableFilter.OtherValue), width: 760, seed: Several);
+
+        static void OpenOther(Drawn on)
+        {
+            var cell = on.Cell("SESSION_SECRET", "dev");
+            var mark = cell.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("other-mark"));
+            mark.Command!.Execute(null);
+            on.Over(cell.Opened);
+        }
+
+        static void Several(Vault vault) => Older(vault, ("ALGOLIA_API_KEY", "made-up-algolia"), ("DATABASE_URL", "postgresql://shop:made-up@localhost:5433/shop"), ("NODE_ENV", "test"), ("SENTRY_AUTH_TOKEN", null), ("SESSION_SECRET", "made-up-session-laptop"));
+
+        static void Older(Vault vault, params (string Key, string? Value)[] changes) =>
+            OlderCopy.Reaches(vault, RenderedShell.Master, ProjectTableSample.Shopfront, "dev", [.. changes.Select(change => (change.Key, change.Value, new DateTime(2026, 12, 14, 9, 30, 0, DateTimeKind.Utc)))]);
+    }
+
+    private void Draw(string name, Action<Drawn> arrange, string project = ProjectTableSample.Shopfront, int width = 1280, Action<Vault>? seed = null)
     {
         try
         {
-            using var app = new RenderedShell(seed: ProjectTableSample.FillWithFolders);
+            using var app = new RenderedShell(seed: vault =>
+            {
+                ProjectTableSample.FillWithFolders(vault);
+                seed?.Invoke(vault);
+            });
             app.Window.Width = width;
             app.Window.Height = 800;
             app.Window.SetRenderScaling(2);

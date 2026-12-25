@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.OtherValueSideView"
+             x:DataType="vm:OtherValueSide">
+
+  <Border Classes="other-side" Classes.chosen="{Binding IsChosen}">
+    <Grid ColumnDefinitions="*,Auto">
+      <RadioButton Classes="other-choice" GroupName="{Binding Row.Group}" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding ChooseCommand}" AutomationProperties.Name="{Binding Label}">
+        <StackPanel>
+          <projects:TableValueView DataContext="{Binding Value}" />
+          <TextBlock Classes="caption" Text="{Binding When}" IsVisible="{Binding HasWhen}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </RadioButton>
+      <Button Grid.Column="1" Classes="icon ghost" Command="{Binding ToggleRevealCommand}" IsVisible="{Binding HasEye}" AutomationProperties.Name="{Binding RevealLabel}">
+        <ctl:KpIcon Classes="small" Icon="{Binding RevealIcon}" />
+      </Button>
+    </Grid>
+  </Border>
+</UserControl>

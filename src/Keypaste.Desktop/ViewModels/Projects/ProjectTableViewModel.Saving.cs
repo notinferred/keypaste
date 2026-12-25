@@ -29,7 +29,7 @@ internal sealed partial class ProjectTableViewModel
         }
     }
 
-    internal int ChangeCount => _added.Count + _keys.Sum(key => key.IsNew || key.IsRemoved ? 1 : key.Cells.Count(cell => cell.Draft is not null));
+    internal int ChangeCount => _added.Count + _keys.Sum(key => key.IsNew || key.IsRemoved ? 1 : key.Cells.Count(cell => cell.Draft is not null)) + ChosenOthers.Count();
 
     internal bool HasChanges => ChangeCount > 0;
 
@@ -97,6 +97,7 @@ internal sealed partial class ProjectTableViewModel
                 key.IsHidden,
                 key.IsRemoved ? [] : [.. key.Cells.Where(cell => cell.Draft is not null).Select(cell => new TableChangeLine(cell.ShownEnvironment, Before(cell), After(cell)))],
                 new RelayCommand(() => UndoKey(key), () => !IsSaving))),
+            .. ChosenOthers.Select(ChangeOf),
         ];
         OnPropertyChanged(nameof(Changes));
         OnPropertyChanged(nameof(ChangesHoldSecrets));
@@ -180,7 +181,8 @@ internal sealed partial class ProjectTableViewModel
     /// <summary>What Save would write, in the order it is written.</summary>
     private List<HeldChange> Pending()
     {
-        List<HeldChange> changes = [.. Beginning(), .. _added.Select(added => new HeldChange(new ProjectTableChange(ProjectTableChangeKind.AddEnvironment, string.Empty, added)))];
+        // Keeping or taking another copy's value makes only the environment the key is in.
+        List<HeldChange> changes = [.. _added.Count > 0 || _keys.Exists(key => key.IsChanged) ? Beginning() : [], .. _added.Select(added => new HeldChange(new ProjectTableChange(ProjectTableChangeKind.AddEnvironment, string.Empty, added)))];
         List<ProjectLogin> written = [];
 
         foreach (var key in _keys.Where(key => key.IsChanged))
@@ -282,12 +284,14 @@ internal sealed partial class ProjectTableViewModel
 
         IsSaving = true;
         var count = ChangeCount;
+        var choices = Choices();
         var changes = Pending();
-        HashSet<string> reached = [.. _keys.Where(key => key.IsChanged).SelectMany(key => key.IsRemoved ? Environments : key.Cells.Where(cell => cell.Draft is not null).Select(cell => cell.Environment))];
+        var taken = Taken().ToList();
+        HashSet<string> reached = [.. taken.Select(change => change.Shape.Environment!), .. _keys.Where(key => key.IsChanged).SelectMany(key => key.IsRemoved ? Environments : key.Cells.Where(cell => cell.Draft is not null).Select(cell => cell.Environment))];
 
         try
         {
-            if (await WriteAsync(changes, Strings.RedoSave).ConfigureAwait(true) is not { } undo)
+            if (await WriteAsync(changes, Strings.RedoSave, choices, taken).ConfigureAwait(true) is not { } undo)
             {
                 return false;
             }
@@ -315,7 +319,12 @@ internal sealed partial class ProjectTableViewModel
     }
 
     /// <summary>Writes changes as one edit and answers what takes them back, or null with the problem said.</summary>
-    internal async Task<IReadOnlyList<HeldChange>?> WriteAsync(IReadOnlyList<HeldChange> changes, string redo)
+    /// <param name="changes">The changes to the table.</param>
+    /// <param name="redo">What to do again if they can't be saved.</param>
+    /// <param name="choices">What to do with other copies' values, or null for nothing.</param>
+    /// <param name="taken">What those choices change, or null.</param>
+    internal async Task<IReadOnlyList<HeldChange>?> WriteAsync(
+        IReadOnlyList<HeldChange> changes, string redo, IReadOnlyList<(KeyWithOtherValues Key, OtherValue? Use)>? choices = null, IReadOnlyList<HeldChange>? taken = null)
     {
         var project = Project;
         IReadOnlyList<HeldChange>? undo = null;
@@ -323,7 +332,13 @@ internal sealed partial class ProjectTableViewModel
         var write = await _session.WriteAsync(
             vault =>
             {
-                undo = HeldChange.Reversing(vault, project, changes, clipboard);
+                undo = HeldChange.Reversing(vault, project, [.. changes, .. taken ?? []], clipboard);
+
+                if (!OtherValues.Choose(vault, choices ?? []))
+                {
+                    return false;
+                }
+
                 ProjectTableEdit.Apply(vault, project, [.. changes.Select(change => change.Compose())]);
                 return true;
             },
@@ -341,7 +356,7 @@ internal sealed partial class ProjectTableViewModel
             change.Dispose();
         }
 
-        _actions.Report(EntryNameSanitizer.SanitizeProse(write.Problem(redo) ?? Strings.NotSaved, 1024).Text);
+        _actions.Report(EntryNameSanitizer.SanitizeProse(write.Outcome == WriteOutcome.NothingToSave ? Strings.OtherValuesChanged : write.Problem(redo) ?? Strings.NotSaved, 1024).Text);
         return null;
     }
 
@@ -548,6 +563,7 @@ internal sealed partial class ProjectTableViewModel
             }
         }
 
+        _others.ForEach(row => row.Put(null));
         _placed = [.. _keys.Where(key => !key.IsRemoved).Select(key => key.Name)];
         _keys.RemoveAll(gone.Contains);
     }
@@ -571,6 +587,7 @@ internal sealed partial class ProjectTableViewModel
         List<string> made = [.. _keys.Where(key => key.IsNew).Select(key => key.Name)];
         List<string> removed = [.. _keys.Where(key => key.IsRemoved).Select(key => key.Name)];
         List<string> added = [.. _added];
+        var chosen = _others.Where(row => !row.IsOpen).Select(row => (row.Key.Id, row.Chosen!.Other)).ToList();
 
         ShowsChanges = false;
         Forget();
@@ -594,6 +611,15 @@ internal sealed partial class ProjectTableViewModel
 
             drafts.Clear();
             removed.ForEach(name => _keys.Find(key => key.Name == name)?.Remove(true));
+
+            foreach (var (id, other) in chosen)
+            {
+                if (_others.Find(row => row.Key.Id == id) is { } row && row.Sides.FirstOrDefault(side => side.Other == other) is { } side)
+                {
+                    row.Put(side);
+                }
+            }
+
             Told(_keys);
         }
 

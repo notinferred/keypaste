@@ -89,14 +89,14 @@ internal sealed class TableCellView : Border
 
         var line = new DockPanel { Classes = { "table-value" } };
 
+        if (Signs(cell) is { } signs)
+        {
+            DockPanel.SetDock(signs, Dock.Right);
+            line.Children.Add(signs);
+        }
+
         if (cell.HasValue)
         {
-            if (Signs(cell) is { } signs)
-            {
-                DockPanel.SetDock(signs, Dock.Right);
-                line.Children.Add(signs);
-            }
-
             if (!cell.NeedsAChoice)
             {
                 line.Children.Add(Value(cell));
@@ -151,11 +151,48 @@ internal sealed class TableCellView : Border
         return chip;
     }
 
-    private static StackPanel? Signs(TableCell cell)
+    /// <summary>What another copy has for the cell: a button to choose while it waits, then what was chosen, which opens the same.</summary>
+    private Button OtherMark(TableCell cell, OtherValueRow other, string said)
     {
+        var mark = new Button
+        {
+            Classes = { "ghost", "other-mark" },
+            Command = new RelayCommand(() => ChooseOther(other)),
+            Content = new StackPanel { Classes = { "icon-words" }, Children = { new KpIcon { Icon = other.IsOpen ? "alert-triangle" : "check", Classes = { "small" } }, new TextBlock { Text = said } } },
+        };
+        mark.Classes.Set("open", other.IsOpen);
+        AutomationProperties.SetName(mark, UseText.ChooseTheValueOf(UseText.KeyIn(cell.Row.ShownName, cell.ShownEnvironment)));
+        return mark;
+    }
+
+    private void ChooseOther(OtherValueRow other)
+    {
+        Open(new OtherValueBox { DataContext = other });
+        var opened = Opened!;
+        other.Decided += Close;
+        opened.Closed += (_, _) =>
+        {
+            other.Decided -= Close;
+            other.Hide();
+        };
+
+        void Close(object? sender, EventArgs e) => opened.Hide();
+    }
+
+    private StackPanel? Signs(TableCell cell)
+    {
+        if (!cell.HasValue && cell.OtherSaid is null)
+        {
+            return null;
+        }
+
         var signs = new StackPanel { Classes = { "table-signs" } };
 
-        if (cell.Problem is { } problem)
+        if (cell is { Other: { } other, OtherSaid: { } said })
+        {
+            signs.Children.Add(OtherMark(cell, other, said));
+        }
+        else if (cell.Problem is { } problem)
         {
             signs.Children.Add(new TextBlock { Classes = { "table-problem" }, Text = problem });
         }
@@ -189,6 +226,19 @@ internal sealed class TableCellView : Border
         if (wanted && _actions is null)
         {
             _actions = new StackPanel { Classes = { "table-actions" } };
+
+            if (cell.Other is { } other)
+            {
+                var choose = new Button
+                {
+                    Classes = { "icon", "ghost", "table-action", "other-choose" },
+                    Content = new KpIcon { Icon = "alert-triangle", Classes = { "small" } },
+                    Command = new RelayCommand(() => ChooseOther(other)),
+                };
+                ToolTip.SetTip(choose, Strings.OtherValue);
+                AutomationProperties.SetName(choose, UseText.ChooseTheValueOf(UseText.KeyIn(cell.Row.ShownName, cell.ShownEnvironment)));
+                _actions.Children.Add(choose);
+            }
 
             if (_hidden is { } hidden)
             {

@@ -179,15 +179,10 @@ public static class UpgradeNotice
     }
 
     /// <summary>What a terminal says while other values wait for the person: how many variables have one, and where to choose.</summary>
-    /// <param name="differences">The vault's differences (<see cref="Vault.EnvDifferences"/>), at least one.</param>
+    /// <param name="keys">How many (<see cref="Projects.OtherValues"/>), at least one.</param>
     /// <returns>The line.</returns>
-    public static string Waiting(IReadOnlyList<EnvDifference> differences)
-    {
-        ArgumentNullException.ThrowIfNull(differences);
-
-        var keys = differences.DistinctBy(difference => (difference.Project, difference.Key)).Count();
-        return $"{Count(keys, "key")} {(keys == 1 ? "has" : "have")} another value in another copy of this vault; open the keypaste app to choose.";
-    }
+    public static string Waiting(int keys) =>
+        $"{Count(keys, "key")} {(keys == 1 ? "has" : "have")} another value in another copy of this vault; open the keypaste app to choose.";
 
     private static string Count(int count, string noun) => string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{(count == 1 ? string.Empty : "s")}");
 }

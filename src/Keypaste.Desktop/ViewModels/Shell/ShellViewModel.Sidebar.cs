@@ -928,6 +928,7 @@ internal sealed partial class ShellViewModel
         KeepScans();
 
         IReadOnlyList<ProjectListing> projects = [];
+        IReadOnlySet<string> waiting = new HashSet<string>(StringComparer.Ordinal);
 
         if (_itemsVault.Session.IsUnlocked)
         {
@@ -938,9 +939,11 @@ internal sealed partial class ShellViewModel
             }
 
             projects = listed;
+            waiting = _itemsVault.WithOtherValues;
         }
 
-        _projects = [.. projects.Select(project => new ProjectRow(project.Name))];
+        // A deleted project another copy still has values for stays until the person has chosen.
+        _projects = [.. projects.Select(project => project.Name).Union(waiting, StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(name => new ProjectRow(name) { HasOtherValues = waiting.Contains(name) })];
         OnPropertyChanged(nameof(Projects));
         RebuildSidebar();
     }

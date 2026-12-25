@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.OtherValueBox"
+             x:DataType="vm:OtherValueRow"
+             AutomationProperties.Name="{Binding ChooseLabel}">
+
+  <StackPanel Classes="table-popover other">
+    <TextBlock Classes="section-heading menu-heading" Text="{Binding Subject}" />
+    <TextBlock Classes="other-words" TextWrapping="Wrap" Text="{Binding Explanation}" />
+    <ItemsControl ItemsSource="{Binding Sides}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:OtherValueSide">
+          <Border Classes="other-row">
+            <StackPanel>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="other-title" Text="{Binding Title}" />
+                <TextBlock Grid.Column="1" Classes="caption" Text="{Binding When}" />
+              </Grid>
+              <Grid Classes="other-value" ColumnDefinitions="*,Auto,Auto">
+                <projects:TableValueView DataContext="{Binding Value}" />
+                <Button Grid.Column="1" Classes="icon ghost" Command="{Binding ToggleRevealCommand}" IsVisible="{Binding HasEye}" AutomationProperties.Name="{Binding RevealLabel}">
+                  <ctl:KpIcon Classes="small" Icon="{Binding RevealIcon}" />
+                </Button>
+                <Button Grid.Column="2" Classes="sm act" Content="{Binding Act}" Command="{Binding ChooseCommand}" AutomationProperties.Name="{Binding ActLabel}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Border Classes="other-row">
+      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.UpdateYourOtherComputers}" />
+    </Border>
+  </StackPanel>
+</UserControl>

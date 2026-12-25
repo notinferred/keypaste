@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Projects;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -72,6 +73,9 @@ internal sealed class VaultSection
     /// <summary>The vault's projects as the last count read them, none while it is locked, or null when it locked as it was read.</summary>
     internal IReadOnlyList<ProjectListing>? Projects { get; private set; } = [];
 
+    /// <summary>The projects another copy of the vault has other values for, as the last count read them; one may be deleted here.</summary>
+    internal IReadOnlySet<string> WithOtherValues { get; private set; } = new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>Whether the last count read the vault open now, or found it locked as it is now, so only an edit of it can have changed what it counted.</summary>
     internal bool CountsVaultOpenNow =>
         Session.Unlocked is { } vault
@@ -122,6 +126,7 @@ internal sealed class VaultSection
             _counts[ItemPlace.Favorites] = tagged.Count(item => Favorites.AreFavorite(item.Tags));
             _counts[ItemPlace.Shared] = tagged.Count(item => item.Tags.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal));
             Projects = projects;
+            WithOtherValues = OtherValues.Read(vault).Select(key => key.Project).ToHashSet(StringComparer.Ordinal);
             // As people read folders, as Finder and Explorer list them: case ignored and numbers in order, each folder before those in it.
             Folders = [.. VaultFolders.Read(vault).Order(Comparer<VaultFolder>.Create((left, right) => ComparePaths(left.GroupPath, right.GroupPath)))];
             var groups = vault.ReadSmartGroups();
@@ -135,6 +140,7 @@ internal sealed class VaultSection
             _counts.Clear();
             SearchableCount = 0;
             Projects = null;
+            WithOtherValues = new HashSet<string>(StringComparer.Ordinal);
             Folders = [];
             SmartGroups = [];
         }

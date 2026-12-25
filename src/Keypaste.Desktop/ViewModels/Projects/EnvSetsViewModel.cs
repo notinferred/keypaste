@@ -334,7 +334,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     private void ReadCatalog(Vault vault)
     {
         var catalog = ProjectCatalog.Read(vault);
-        Projects = catalog.Names;
+        Projects = [.. catalog.Names.Union(OtherValues.Read(vault).Select(key => key.Project), StringComparer.Ordinal).Order(StringComparer.Ordinal)];
         MalformedTags = [.. catalog.Problems.Select(Row)];
 
         EnvTagProblemRow Row(ProjectTagProblem problem) => new(

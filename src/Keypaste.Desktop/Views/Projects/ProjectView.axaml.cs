@@ -32,7 +32,7 @@ internal sealed partial class ProjectView : UserControl
         Narrow(Bounds.Width);
     }
 
-    // Values shown in the list of changes hide when any other shown value does.
+    // Values shown in the list of changes or beside another copy's hide when any other shown value does.
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
@@ -45,7 +45,11 @@ internal sealed partial class ProjectView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void HideChanges() => _project?.Table.HideChanges();
+    private void HideChanges()
+    {
+        _project?.Table.HideChanges();
+        _project?.Table.HideOthers();
+    }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
