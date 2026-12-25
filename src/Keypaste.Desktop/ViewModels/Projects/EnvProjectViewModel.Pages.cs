@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
@@ -156,7 +157,15 @@ internal sealed partial class EnvProjectViewModel
 
         if (document.Variables.Count == 0)
         {
-            _report(file is null ? Strings.NothingToImport : UseText.NotAnEnvFile(ShownPath.Of(file)));
+            if (file is null)
+            {
+                _announce(Strings.NothingToImport, ToastTone.Information);
+            }
+            else
+            {
+                _report(UseText.NotAnEnvFile(ShownPath.Of(file)));
+            }
+
             return;
         }
 

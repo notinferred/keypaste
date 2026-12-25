@@ -193,11 +193,14 @@
       <StackPanel Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
                   ctl:FormKeys.Confirm="{Binding ConfirmRenameEnvironmentCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding CancelRenameEnvironmentCommand, FallbackValue={x:Null}}">
         <TextBlock Name="RenameQuestion" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding RenameEnvironmentQuestion, FallbackValue={x:Null}}" />
-        <TextBox Name="EnvironmentRename" Classes="field mono" Text="{Binding EnvironmentRenameTo, FallbackValue={x:Null}}"
-                 DataValidationErrors.HasErrors="{Binding HasEnvironmentRenameProblem, FallbackValue=False}" ctl:FocusOn.Request="{Binding EnvironmentRenameFocusRequest, FallbackValue={x:Null}}"
-                 AutomationProperties.Name="{x:Static res:Strings.Name}" />
-        <TextBlock Name="EnvironmentRenameProblem" Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasEnvironmentRenameProblem, FallbackValue=False}"
-                   Text="{Binding EnvironmentRenameProblem, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding EnvironmentRenameProblem, FallbackValue={x:Null}}" />
+        <StackPanel Classes="labelled">
+          <TextBlock Classes="label" Text="{x:Static res:Strings.Name}" />
+          <TextBox Name="EnvironmentRename" Classes="field mono" Text="{Binding EnvironmentRenameTo, FallbackValue={x:Null}}"
+                   DataValidationErrors.HasErrors="{Binding HasEnvironmentRenameProblem, FallbackValue=False}" ctl:FocusOn.Request="{Binding EnvironmentRenameFocusRequest, FallbackValue={x:Null}}"
+                   AutomationProperties.Name="{x:Static res:Strings.Name}" />
+          <TextBlock Name="EnvironmentRenameProblem" Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasEnvironmentRenameProblem, FallbackValue=False}"
+                     Text="{Binding EnvironmentRenameProblem, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding EnvironmentRenameProblem, FallbackValue={x:Null}}" />
+        </StackPanel>
         <ctl:Note Classes="warn" IsVisible="{Binding LosesProtection, FallbackValue=False}">
           <Grid Classes="note-row" ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
