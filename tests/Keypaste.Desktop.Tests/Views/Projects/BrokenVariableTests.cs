@@ -53,9 +53,9 @@ public sealed class BrokenVariableTests
         Assert.Empty(Shown<RevealButton>(row));
         Assert.Equal(restores ? ["LinkVariable", "RestoreSource"] : ["LinkVariable"], Shown<Button>(row).Select(button => button.Name));
         Assert.Equal("Link SENTRY_DSN to a field", AutomationProperties.GetName(Shown<Button>(row)[0]));
-        Assert.Equal($"1 value {counted}.|keypaste run stops before it starts.", Line(shell));
+        Assert.Equal($"1 value {counted}.|An agent's run stops before it starts.", Line(shell));
         Assert.StartsWith("SENTRY_DSN is ", Row(project, "SENTRY_DSN").Selected.Tip, StringComparison.Ordinal);
-        Assert.EndsWith("). keypaste run refuses it.", Row(project, "SENTRY_DSN").Selected.Tip, StringComparison.Ordinal);
+        Assert.EndsWith("). An agent's run refuses it.", Row(project, "SENTRY_DSN").Selected.Tip, StringComparison.Ordinal);
     });
 
     /// <summary>A variable not set is a choice and one two items hold is asked about, so neither is counted; without a refused value the label is Variables.</summary>
@@ -111,7 +111,7 @@ public sealed class BrokenVariableTests
         Assert.Contains("warn", source.Classes);
         Assert.Single(Shown<RevealedValue>(row));
         Assert.DoesNotContain(Shown<Button>(row), button => button.Name == "LinkVariable");
-        Assert.Equal("1 value can't be used.|keypaste run stops before it starts.", Line(shell));
+        Assert.Equal("1 value can't be used.|An agent's run stops before it starts.", Line(shell));
     });
 
     /// <summary>The notice names the item as Trash does, which tells it from another deleted item of its name.</summary>

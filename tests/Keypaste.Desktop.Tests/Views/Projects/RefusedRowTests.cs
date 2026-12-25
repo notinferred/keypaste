@@ -115,10 +115,10 @@ public sealed class RefusedRowTests
 
     /// <summary>Whatever a run refuses a value for, its tooltip is whole sentences, each naming the item.</summary>
     [Theory]
-    [InlineData("deleted", "API_KEY is a reference to an item the vault no longer has (services/Shared). keypaste run refuses it.")]
-    [InlineData("holder expired", "API_KEY expired 2020-01-02 03:04:05Z (services/Shared). keypaste run refuses it.")]
-    [InlineData("case", "API_KEY differs only in case from api_key (services/Shared). keypaste run refuses it.")]
-    [InlineData("holder expired and link broken", "API_KEY expired 2020-01-02 03:04:05Z (services/Shared). It is a reference to an item the vault no longer has (services/Shared). keypaste run refuses it.")]
+    [InlineData("deleted", "API_KEY is a reference to an item the vault no longer has (services/Shared). An agent's run refuses it.")]
+    [InlineData("holder expired", "API_KEY expired 2020-01-02 03:04:05Z (services/Shared). An agent's run refuses it.")]
+    [InlineData("case", "API_KEY differs only in case from api_key (services/Shared). An agent's run refuses it.")]
+    [InlineData("holder expired and link broken", "API_KEY expired 2020-01-02 03:04:05Z (services/Shared). It is a reference to an item the vault no longer has (services/Shared). An agent's run refuses it.")]
     public Task The_tooltip_says_why_in_sentences(string cause, string said) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-refused-tip-", vault => Seed(vault, cause));
@@ -136,7 +136,7 @@ public sealed class RefusedRowTests
         var refused = shell.OpenProject().Rows.Where(row => row.IsRefused).ToList();
 
         Assert.NotEmpty(refused);
-        Assert.All(refused, row => Assert.Matches($@"^{row.Key} (is|holds) [^.]*\(services/Shared\)\. keypaste run refuses it\.$", row.Selected.Tip));
+        Assert.All(refused, row => Assert.Matches($@"^{row.Key} (is|holds) [^.]*\(services/Shared\)\. An agent's run refuses it\.$", row.Selected.Tip));
     });
 
     [Fact]
