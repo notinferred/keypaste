@@ -1347,8 +1347,8 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>How the app asks for a file; the platform's picker unless a test gives another.</summary>
     internal Func<TopLevel, IVaultFilePicker> Pickers { get; init; } = window => new StorageProviderPicker(window);
 
-    /// <summary>KeePassXC's local settings files, whose databases the first run offers; read each time the welcome shows, where KeePassXC keeps them unless a test gives others.</summary>
-    internal Func<IReadOnlyList<string>> KeePassXcConfigs { get; init; } = KeePassXcDatabases.LocalConfigPaths;
+    /// <summary>KeePassXC's local settings files, whose databases the first run offers; read each time the welcome shows. This computer's when <c>Program</c> starts the app, none unless a test gives them, so no test reads the person's own.</summary>
+    internal Func<IReadOnlyList<string>> KeePassXcConfigs { get; init; } = static () => [];
 
     /// <summary>How an item's web address reaches the browser; the platform's launcher unless a test gives another.</summary>
     internal Func<TopLevel, IWebLauncher> WebLaunchers { get; init; } = window => new PlatformWebLauncher(window);

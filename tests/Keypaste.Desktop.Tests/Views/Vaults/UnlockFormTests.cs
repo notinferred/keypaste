@@ -336,6 +336,22 @@ public sealed class UnlockFormTests
         Assert.Empty(both);
     }
 
+    /// <summary>An app a test makes reads no KeePassXC settings of the computer it runs on unless the test gives it some.</summary>
+    [Fact]
+    public Task An_app_given_no_KeePassXC_settings_reads_none() => HeadlessSession.On(() =>
+    {
+        using var app = new App();
+        Assert.Empty(app.KeePassXcConfigs());
+    });
+
+    /// <summary>The app a person starts offers the databases KeePassXC last opened on this computer.</summary>
+    /// <remarks>The mutation that must fail it: the line taken out of Program.cs, or made a comment.</remarks>
+    [Fact]
+    public void Program_gives_the_app_this_computers_KeePassXC_settings() =>
+        Assert.Contains(
+            File.ReadLines(Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Program.cs")),
+            line => line.Trim() == $"{nameof(App.KeePassXcConfigs)} = KeePassXcDatabases.LocalConfigPaths,");
+
     private static string RepoRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
