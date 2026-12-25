@@ -178,26 +178,35 @@ internal static class AgentsCommand
             return ExitCode.InternalError;
         }
 
-        // An app that answered as locked can still hold the vault, unlocking it or saving after a lock, and its sealed rules then stand.
-        if (VaultClaim.AppMayHold(home, vaultPath))
+        // Applied here only when nothing holds the vault: the owner's sealed rules, not this unverified copy, decide otherwise.
+        AgentRules Changed(AgentRules held) => kind switch
         {
-            context.Refuse($"{verb}: the keypaste app still has this vault, so nothing was changed; make this change in the app");
-            return ExitCode.InternalError;
+            RulesChangeKind.Remove => held.Without(agent),
+            RulesChangeKind.Set => AgentRuleTarget.Apply(held, agent, target),
+            RulesChangeKind.Forget => held.ForgettingKey(agent, target),
+            RulesChangeKind.EveryRunOff => held with { EveryAgentRuns = false },
+            _ => held.WithRun(agent, run: false),
+        };
+
+        string? declined = null;
+
+        // Asked again of the rules read under the lock, which may have changed since they were shown.
+        AgentRules? ChangedNow(AgentRules held)
+        {
+            // An app that answered as locked can still hold the vault, unlocking it or saving after a lock, and its sealed rules then stand.
+            declined = VaultClaim.AppMayHold(home, vaultPath)
+                ? "the keypaste app still has this vault, so nothing was changed; make this change in the app"
+                : held.LoosenedBy(kind, agent, target).Count > 0
+                    ? "these rules were changed at the same time, so nothing was changed; run this again"
+                    : null;
+            return declined is null ? Changed(held) : null;
         }
 
-        // Applied here only when nothing holds the vault: the owner's sealed rules, not this unverified copy, decide otherwise.
-        AgentRules changed;
+        bool written;
 
         try
         {
-            changed = kind switch
-            {
-                RulesChangeKind.Remove => rules.Without(agent),
-                RulesChangeKind.Set => AgentRuleTarget.Apply(rules, agent, target),
-                RulesChangeKind.Forget => rules.ForgettingKey(agent, target),
-                RulesChangeKind.EveryRunOff => rules with { EveryAgentRuns = false },
-                _ => rules.WithRun(agent, run: false),
-            };
+            written = file.TryChangeUnsealed(ChangedNow, out problem);
         }
         catch (ArgumentException refused)
         {
@@ -205,9 +214,9 @@ internal static class AgentsCommand
             return ExitCode.UsageError;
         }
 
-        if (!file.TryWrite(changed, seal: null, out problem))
+        if (!written)
         {
-            context.Refuse($"{verb}: nothing was changed: {problem}");
+            context.Refuse(declined is not null ? $"{verb}: {declined}" : $"{verb}: nothing was changed: {problem}");
             return ExitCode.InternalError;
         }
 

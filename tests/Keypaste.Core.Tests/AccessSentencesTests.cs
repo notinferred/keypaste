@@ -74,6 +74,21 @@ public sealed class AccessSentencesTests
         Assert.Equal(AccessRule.Allow, Decide([mineDevFree, Says(_claude, AccessActions.Use, _shopfrontDev, AccessRule.Allow, _private)], _inDev, _dev, _private));
     }
 
+    /// <summary>A sentence about one item that covers more actions than a wider one is no more exact than it, so for the action both cover the strictest decides.</summary>
+    [Theory]
+    [InlineData(AccessRule.Allow, AccessRule.Block, AccessRule.Block)]
+    [InlineData(AccessRule.Block, AccessRule.Allow, AccessRule.Block)]
+    [InlineData(AccessRule.Allow, AccessRule.Ask, AccessRule.Ask)]
+    public void ASentenceForMoreActionsInANarrowerPlace_LeavesTheStrictest(AccessRule narrower, AccessRule wider, AccessRule read)
+    {
+        var item = Says(_claude, AccessActions.Read | AccessActions.Use, new AccessPlace { Vault = _vault, Item = _inDev }, narrower);
+        var everywhere = Says(_claude, AccessActions.Read, _everywhere, wider);
+
+        Assert.All(new AccessSentence[][] { [item, everywhere], [everywhere, item] }, written => Assert.Equal(read, Decide(written, _inDev, _dev, action: AccessActions.Read)));
+        Assert.Equal(narrower, Decide([item, everywhere], _inDev, _dev));
+        Assert.Equal(narrower, Decide([item with { Actions = AccessActions.Read }, everywhere], _inDev, _dev, action: AccessActions.Read));
+    }
+
     [Fact]
     public void AYesForAProject_CoversProductionAndAStageAddedLater()
     {

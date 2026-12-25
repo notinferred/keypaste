@@ -25,11 +25,11 @@ public sealed class HomeContentsTests : IDisposable
         string[] settings =
         [
             "policy.toml", "agents.toml", "agents.id", "app.toml", "recent.toml", "recommendations.json", "browser-hosts.toml",
-            "browsers.json", "projects.json", "projects.json.1.0.0", $"agents/{_vault}.toml", $"folders/{_vault}.json", $"save-counts/{_vault}",
+            "browsers.json", "projects.json", "projects.json.1.0.0", $"agents/{_vault}.toml", $"agents/{_vault}.toml.lock", $"agents/{_vault}.toml.next", $"folders/{_vault}.json", $"save-counts/{_vault}",
         ];
         string[] passing =
         [
-            "account.json", "account-pending.json", "audit.jsonl.lock", "browser-hosts.toml.lock", "sessions/app.lock", $"sessions/{_vault}.lock",
+            "account.json", "account-pending.json", "audit.jsonl.lock", "agents.id.lock", "browser-hosts.toml.lock", "sessions/app.lock", $"sessions/{_vault}.lock",
             $"sessions/{_vault}.owner", $"sessions/app-start-{_vault}", "crash-reports/running", $"crash-reports/{new string('a', 64)}.json",
             "updates/1.2.3/keypaste-app-1.2.3-osx-arm64.dmg", $".app.toml.{_vault}.tmp", $"agents/.{_vault}.toml.{_vault}.tmp",
         ];

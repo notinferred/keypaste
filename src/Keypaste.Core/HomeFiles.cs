@@ -75,6 +75,11 @@ internal static class HomeFiles
         File.Move(source, destination, overwrite: false);
     }
 
+    /// <summary>Moves a file over the one beside it, in one rename.</summary>
+    /// <param name="source">The file.</param>
+    /// <param name="destination">The file it takes the place of, there or not.</param>
+    internal static void MoveReplacing(string source, string destination) => File.Move(source, destination, overwrite: true);
+
     /// <summary>Deletes a file, if it is there.</summary>
     /// <param name="path">The file.</param>
     internal static void Delete(string path) => File.Delete(path);

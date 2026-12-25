@@ -16,9 +16,15 @@ namespace Keypaste.Core.Agents;
 /// vault's key synced or copied from another computer do not make that computer's rules valid here.
 /// </para>
 /// <para>
-/// Each sealed write counts up this home's count in the vault first, in a record of the home's own, and writes the file
-/// after, so a file sealed before the home's latest write, put back, is ignored too, a write whose file never lands leaves
-/// the defaults, and another home sharing the vault changes nothing here.
+/// Every change is read, made and written under the file's one lock, so no two lose each other's. The new rules are written sealed beside
+/// the file first; the vault then counts up this home's count and keeps their seal, in one save and in a record of the home's own; and the
+/// new rules take the file's place last. A change that stops before the save leaves the rules as they were, and one that stops after it is
+/// finished by the next read. A file sealed before the home's latest write, put back, is ignored, as is one the vault never counted, and
+/// another home sharing the vault changes nothing here. A file an earlier keypaste sealed has a count and no kept seal, and holds by its count.
+/// </para>
+/// <para>
+/// While the seal does not hold, or the file is gone though the vault counted one, nothing is written until the person changes a rule:
+/// neither the types seen nor the types set on an item start the rules over.
 /// </para>
 /// <para>
 /// How long a new Always allow lasts is no rule in the file but a record of this home's own in the vault, beside its count, so only the
@@ -51,6 +57,9 @@ public sealed class SealedAgentRules(
     /// <summary>The field of each home's own record that counts that home's sealed writes, as a decimal number.</summary>
     internal const string CountField = "count";
 
+    /// <summary>The field of the same record that holds the seal counted last, after its count and a colon.</summary>
+    internal const string KeptField = "seal";
+
     /// <summary>The field of each home's own record that says how long a new Always allow lasts: <see cref="UntilRemovedWord"/>, or absent for the default.</summary>
     internal const string LastsField = "lasts";
 
@@ -70,21 +79,100 @@ public sealed class SealedAgentRules(
     {
         var open = _vault();
         TakeShared(open);
+        SettleIfFree(open);
 
-        if (!_file.TryReadFile(out var read, out problem))
+        while (true)
         {
-            rules = null;
-            return false;
+            var ended = open?.RulesWrite.Ended;
+
+            if (open?.RulesWrite.KeptFor(_file.Path) is { } kept)
+            {
+                _ignored = kept.Ignored;
+                rules = kept.Rules.Seeing(open.Types.Seen);
+                problem = string.Empty;
+                return true;
+            }
+
+            var readable = _file.TryReadFile(out var read, out problem);
+            var holds = readable && Holds(read!, open);
+
+            if (readable && !holds && _file.TryReadNext(out var next) && Sealed(next, open))
+            {
+                read = next;
+                holds = true;
+            }
+
+            if (!holds && open is not null && (open.RulesWrite.Ended != ended || open.RulesWrite.KeptFor(_file.Path) is not null))
+            {
+                continue;
+            }
+
+            if (!readable)
+            {
+                rules = null;
+                return false;
+            }
+
+            _ignored = holds ? null : IgnoredText;
+
+            // A file whose seal does not hold may have dropped records to loosen a type, so every field it does not record counts as at least a Secret.
+            rules = (holds ? read!.Rules : AgentRules.Defaults.WithRecordsFull()) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
+            rules = WithSeen(open, rules);
+            return true;
+        }
+    }
+
+    /// <summary>Settles a change that stopped part-way through, unless one is under way.</summary>
+    private void SettleIfFree(Vault? open)
+    {
+        if (open is null || !_file.HasNext)
+        {
+            return;
         }
 
-        var key = KeyOf(open);
-        var holds = !read.Present || Sealed(read, open, key);
-        _ignored = holds ? null : IgnoredText;
+        using var held = _file.HoldIfFree();
 
-        // A file whose seal does not hold may have dropped records to loosen a type, so every field it does not record counts as at least a Secret.
-        rules = (holds ? read.Rules : AgentRules.Defaults.WithRecordsFull()) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
-        rules = WithSeen(open, rules);
+        if (held is not null)
+        {
+            _ = TrySettle(open, out _);
+        }
+    }
+
+    /// <summary>Finishes a change the vault counted and drops one it never did. The caller holds the file's lock.</summary>
+    /// <returns>False when the only copy of the rules the vault counted is still beside the file, which another change would write over.</returns>
+    private bool TrySettle(Vault? open, out string problem)
+    {
+        problem = string.Empty;
+
+        if (open is null || !_file.HasNext || !_file.TryReadFile(out var read, out _))
+        {
+            return true;
+        }
+
+        if (!Holds(read, open))
+        {
+            return !_file.TryReadNext(out var next) || !Sealed(next, open) || _file.TryTakeNext(out problem);
+        }
+
+        if (!ChangedOnDisk(open))
+        {
+            // A vault saved since this copy was opened may have counted them.
+            _file.DropNext();
+        }
+
         return true;
+    }
+
+    private static bool ChangedOnDisk(Vault open)
+    {
+        try
+        {
+            return open.HasFileChangedSinceOpen();
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException or IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     /// <summary>
@@ -112,7 +200,7 @@ public sealed class SealedAgentRules(
     /// <summary>Moves the home's earlier rules here when this vault's key sealed them and this vault has none of its own yet.</summary>
     private void TakeShared(Vault? open)
     {
-        if (shared is null || open is null || File.Exists(_file.Path) || !shared.TryReadFile(out var read, out _) || !read.Present || !Sealed(read, open, KeyOf(open)))
+        if (shared is null || open is null || File.Exists(_file.Path) || !shared.TryReadFile(out var read, out _) || !read.Present || !Sealed(read, open))
         {
             return;
         }
@@ -127,17 +215,25 @@ public sealed class SealedAgentRules(
         }
     }
 
-    private bool Sealed(RulesFileRead read, Vault? open, byte[]? key) =>
-        read.Seal is { } seal && key is not null && _file.HomeId() is { } home && Count(open, home) is { } count
-        && Matches(Seal(key, home, count, read.Covered), seal);
+    /// <summary>Whether the vault vouches for what was read: its seal, or, with no file, that the vault never counted one.</summary>
+    private bool Holds(RulesFileRead read, Vault? open) =>
+        read.Present ? Sealed(read, open) : _file.HomeId() is not { } home || Count(open, home) is null or 0;
+
+    private bool Sealed(RulesFileRead read, Vault? open) =>
+        read.Seal is { } seal && KeyOf(open) is { } key && _file.HomeId() is { } home && Count(open, home) is { } count
+        && Matches(Seal(key, home, count, read.Covered), seal)
+        && (Kept(open, home) is not { } kept || !kept.StartsWith(KeptOf(count, string.Empty), StringComparison.Ordinal) || Matches(kept, KeptOf(count, seal)));
 
     /// <inheritdoc/>
-    /// <remarks>Applied to the rules that hold now, the defaults while the file's are ignored, so a change made outside keypaste is replaced, never carried on.</remarks>
+    /// <remarks>
+    /// Applied to the rules that hold now, the defaults while the file's are ignored, so a change made outside keypaste is replaced, never
+    /// carried on. Refused while they are ignored and the vault's file changed since it was opened, since the newer vault may vouch for them.
+    /// </remarks>
     public bool TryChange(Func<AgentRules, AgentRules> change, out string problem)
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        if (TryWrite(change, out problem))
+        if (TryWrite(change, startsOver: true, out problem))
         {
             return true;
         }
@@ -146,12 +242,47 @@ public sealed class SealedAgentRules(
         return false;
     }
 
-    private bool TryWrite(Func<AgentRules, AgentRules> change, out string problem)
+    /// <summary>Records under the seal what the person set elsewhere, such as a field's type, which never starts ignored rules over.</summary>
+    /// <param name="change">The new rules from those that hold now.</param>
+    /// <param name="problem">Why nothing was written, otherwise empty.</param>
+    /// <returns>Whether the rules now hold it.</returns>
+    public bool TryRecord(Func<AgentRules, AgentRules> change, out string problem)
     {
+        ArgumentNullException.ThrowIfNull(change);
+        return TryWrite(change, startsOver: false, out problem);
+    }
+
+    /// <param name="change">The new rules from those that hold now.</param>
+    /// <param name="startsOver">Whether the change replaces rules that are ignored, as only one the person makes to the rules does.</param>
+    /// <param name="problem">Why nothing was written, otherwise empty.</param>
+    private bool TryWrite(Func<AgentRules, AgentRules> change, bool startsOver, out string problem)
+    {
+        using var held = _file.Hold(out problem);
+
+        if (held is null || !TrySettle(_vault(), out problem))
+        {
+            return false;
+        }
+
         if (!TryRead(out var current, out problem))
         {
             problem = $"{problem}; keypaste left it as it is";
             return false;
+        }
+
+        if (_ignored is { } ignored)
+        {
+            if (!startsOver)
+            {
+                problem = ignored;
+                return false;
+            }
+
+            if (_vault() is { } ignoring && ChangedOnDisk(ignoring))
+            {
+                problem = "another program changed the vault since keypaste opened it, and the changed vault may hold these agent rules; lock and unlock it, then try again";
+                return false;
+            }
         }
 
         if (!TryKey(out var key, out problem) || !_file.TryEnsureHomeId(out var home, out problem))
@@ -167,26 +298,54 @@ public sealed class SealedAgentRules(
             return false;
         }
 
+        var seal = Seal(key, home, count + 1, next);
         var counted = (count + 1).ToString(CultureInfo.InvariantCulture);
+        var record = new EntryName(ReservedGroups.Keys, CountTitle(home));
         var lasts = next.AlwaysAllowLasts == AlwaysAllowLasts.UntilRemoved ? UntilRemovedWord : string.Empty;
-        var saved = _save(vault =>
-            vault.WriteRecord(new EntryName(ReservedGroups.Keys, CountTitle(home)), AcafIds.Agent, CountField, counted)
-            | (next.AlwaysAllowLasts != current.AlwaysAllowLasts && vault.WriteRecord(new EntryName(ReservedGroups.Keys, LastsTitle(home)), AcafIds.Agent, LastsField, lasts)));
 
-        if (!saved.Holds)
-        {
-            problem = $"the change could not be saved in the vault: {saved.Reason}";
-            return false;
-        }
-
-        if (!_file.TryWrite(next, Seal(key, home, count + 1, next), out problem))
+        if (!_file.TryWriteNext(next, seal, out problem))
         {
             return false;
         }
 
-        _vault()?.Types.Load(next.Records, next.RecordsFull);
-        _ignored = null;
-        return true;
+        // The save may put another open copy in place of this one, which shares what is under way.
+        var writing = _vault()?.RulesWrite;
+        writing?.Start(new RulesWrite.Kept(_file.Path, current, _ignored));
+
+        try
+        {
+            var saved = _save(vault =>
+                vault.WriteRecord(record, AcafIds.Agent, CountField, counted)
+                | vault.WriteRecord(record, AcafIds.Agent, KeptField, KeptOf(count + 1, seal))
+                | (next.AlwaysAllowLasts != current.AlwaysAllowLasts && vault.WriteRecord(new EntryName(ReservedGroups.Keys, LastsTitle(home)), AcafIds.Agent, LastsField, lasts)));
+
+            // A vault that cannot be read any more, locked meanwhile, may have counted them, so they wait for the next unlock.
+            var now = Count(_vault(), home);
+            var isCounted = now is null || (now == count + 1 && Kept(_vault(), home) == KeptOf(count + 1, seal));
+
+            if (!isCounted)
+            {
+                _file.DropNext();
+            }
+
+            if (!saved.Holds || !isCounted)
+            {
+                problem = saved.Holds
+                    ? "another copy of the vault changed these agent rules at the same time; try again"
+                    : $"the change could not be saved in the vault: {saved.Reason}";
+                return false;
+            }
+
+            // Kept either way: rules that cannot take the file's place yet are read from beside it.
+            _ = _file.TryTakeNext(out _);
+            _vault()?.Types.Load(next.Records, next.RecordsFull);
+            _ignored = null;
+            return true;
+        }
+        finally
+        {
+            writing?.End();
+        }
     }
 
     /// <summary>Whether a vault holds field types seen in this unlock that the rules do not yet record.</summary>
@@ -226,11 +385,14 @@ public sealed class SealedAgentRules(
     /// </summary>
     /// <param name="problem">Why they could not be written, otherwise empty.</param>
     /// <returns>Whether every type seen is recorded.</returns>
-    /// <remarks>A crash before this, or before any other sealed change, loses what was seen; the next unlock sees the types the vault stores then.</remarks>
+    /// <remarks>
+    /// A crash before this, or before any other sealed change, loses what was seen; the next unlock sees the types the vault stores then. So
+    /// do rules that are ignored, which nothing but the person's own change writes over.
+    /// </remarks>
     public bool TryRecordSeen(out string problem)
     {
         problem = string.Empty;
-        return _vault() is not { } open || open.Types.Seen.Count == 0 || TryWrite(rules => rules, out problem);
+        return _vault() is not { } open || open.Types.Seen.Count == 0 || TryWrite(rules => rules, startsOver: false, out problem);
     }
 
     /// <summary>
@@ -241,7 +403,8 @@ public sealed class SealedAgentRules(
     public int PendingReset()
     {
         var open = _vault();
-        return _file.TryReadFile(out var read, out _) && read.Reset > 0 && Sealed(read, open, KeyOf(open)) ? read.Reset : 0;
+        SettleIfFree(open);
+        return _file.TryReadFile(out var read, out _) && read.Reset > 0 && Sealed(read, open) ? read.Reset : 0;
     }
 
     /// <inheritdoc/>
@@ -252,13 +415,14 @@ public sealed class SealedAgentRules(
 
         problem = string.Empty;
         var open = _vault();
+        SettleIfFree(open);
 
-        if (!_file.TryReadFile(out var read, out _) || !read.HoldsEarlierForm || !Sealed(read, open, KeyOf(open)) || !mayWrite())
+        if (!_file.TryReadFile(out var read, out _) || !read.HoldsEarlierForm || !Sealed(read, open) || !mayWrite())
         {
             return false;
         }
 
-        return TryWrite(rules => rules, out problem);
+        return TryWrite(rules => rules, startsOver: false, out problem);
     }
 
     /// <summary>The seal of rules for a home under a key.</summary>
@@ -320,6 +484,22 @@ public sealed class SealedAgentRules(
         catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
         {
             return AlwaysAllowLasts.UntilLocked;
+        }
+    }
+
+    private static string KeptOf(ulong count, string seal) => string.Create(CultureInfo.InvariantCulture, $"{count}:{seal}");
+
+    /// <summary>The seal the vault counted last for this home, after its count, or null when it holds none, as before the first change this keypaste makes, or is locked.</summary>
+    private static string? Kept(Vault? vault, string home)
+    {
+        try
+        {
+            var title = CountTitle(home);
+            return vault?.ReadRecords(ReservedGroups.Keys, KeptField).FirstOrDefault(record => string.Equals(record.Title, title, StringComparison.Ordinal))?.Value is { Length: > 0 } kept ? kept : null;
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return null;
         }
     }
 

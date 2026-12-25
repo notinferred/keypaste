@@ -679,6 +679,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         var covered = $"keypaste agents.toml 2\n{_file.HomeId()}\n1\n{earlier}";
         var seal = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(Key(), System.Text.Encoding.UTF8.GetBytes(covered)));
         File.WriteAllText(_file.Path, $"{earlier}\n[[seal]]\nmac = \"{seal}\"\n");
+        SealedAgentRulesWriteTests.WithoutKeptSeal(_vault, _file);
 
         Assert.Equal(2, _rules.PendingReset());
         Assert.True(_rules.TryRead(out var before, out _));
@@ -691,6 +692,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         StartOwner();
 
         Assert.Contains("format = 1", rewritten, StringComparison.Ordinal);
+        Assert.True(SealedAgentRulesWriteTests.HoldsKeptSeal(_vault));
         Assert.Equal(rewritten, File.ReadAllText(_file.Path));
         Assert.Equal(0, _rules.PendingReset());
         Assert.True(_rules.TryRead(out var after, out _));
@@ -791,6 +793,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         var sealedText = $"keypaste agents.toml 2\n{_file.HomeId()}\n1\n{covered}";
         var seal = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(Key(), System.Text.Encoding.UTF8.GetBytes(sealedText)));
         File.WriteAllText(_file.Path, $"# written by keypaste 1.0.0\n{covered}\n[[seal]]\nmac = \"{seal}\"\n");
+        SealedAgentRulesWriteTests.WithoutKeptSeal(_vault, _file);
     }
 
     /// <summary>A sealed file without remembered fills is left as it is when an owner starts, and no line says otherwise.</summary>
@@ -830,6 +833,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         var seal = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(Key(), System.Text.Encoding.UTF8.GetBytes(covered)));
         Assert.True(_file.TryWrite(rules, seal: null, out var problem), problem);
         File.AppendAllText(_file.Path, $"{fill}\n[[seal]]\nmac = \"{seal}\"\n");
+        SealedAgentRulesWriteTests.WithoutKeptSeal(_vault, _file);
     }
 
     private byte[] Key() => Convert.FromBase64String(_vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.KeyField).Single(record => record.Title == SealedAgentRules.KeyTitle).Value!);

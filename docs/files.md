@@ -16,7 +16,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 | Path | Holds |
 |---|---|
 | `audit.jsonl` | The [audit log](audit-log.md): one line per call, never a value. |
-| `agents/` | The [agents' rules](policy.md#where-they-are-kept) for each vault, sealed with a key the vault holds. |
+| `agents/` | The [agents' rules](policy.md#where-they-are-kept) for each vault, sealed with a key the vault holds. Beside them, a `.lock` file keeps two changes to one vault's rules apart, and a `.next` file holds a change until the vault has counted it. |
 | `app.toml` | App settings, your answer on crash reports, the suggestions you hid, and the date of the terms of use you agreed to, shared by the app and the CLI. If you edit `offline_mode` by hand while the app runs, the `keypaste` command follows it at once and the app from its next start. |
 | `recent.toml` | Recent vaults, their key file paths and YubiKey slots. |
 | `browser-hosts.toml` | The browsers keypaste set up for its extension and those you turned off, which it never sets up on its own. Deleting it lets keypaste set up every browser its extension is in. |

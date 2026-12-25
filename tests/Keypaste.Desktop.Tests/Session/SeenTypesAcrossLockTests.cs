@@ -55,4 +55,21 @@ public sealed class SeenTypesAcrossLockTests : IDisposable
 
         Assert.Equal(FieldType.Secret, second.Vault.TypeOfCustom(_item, "TOKEN"));
     }
+
+    /// <summary>A type set on an item is no change to the agent rules, so rules edited outside keypaste stay ignored and as they are, and the person is told the type was not recorded.</summary>
+    [Fact]
+    public void A_type_set_while_the_rules_are_ignored_leaves_them()
+    {
+        using var screens = new UnlockedScreens(_vaultPath, _master, home: _home);
+        var rules = Core.Agents.AgentRulesFile.For(_home, Core.Home.VaultIdentity.Of(_home, _vaultPath));
+        Assert.Null(screens.Session.ConfirmTypes(_item, [("TOKEN", FieldType.Secret)]));
+        Assert.True(rules.TryRead(out var held, out var problem), problem);
+        Assert.True(rules.TryWrite(held.WithRun("claude-code", run: true), seal: null, out problem), problem);
+        var edited = File.ReadAllText(rules.Path);
+
+        var told = screens.Session.ConfirmTypes(_item, [("TOKEN", FieldType.Text)]);
+
+        Assert.Contains(Core.Agents.SealedAgentRules.IgnoredText, told, StringComparison.Ordinal);
+        Assert.Equal(edited, File.ReadAllText(rules.Path));
+    }
 }

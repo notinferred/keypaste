@@ -60,6 +60,7 @@ public sealed partial class HomeContents
         KeypasteHome.AccountFileName,
         KeypasteHome.PendingSignInsFileName,
         KeypasteHome.AuditFileName + AuditLog.LockSuffix,
+        KeypasteHome.HomeIdFileName + AuditLog.LockSuffix,
         KeypasteHome.BrowserHostsFileName + AuditLog.LockSuffix,
         BrowserPairings.FileName + AuditLog.LockSuffix,
         KeypasteHome.AccountFileName + AuditLog.LockSuffix,
@@ -384,7 +385,7 @@ public sealed partial class HomeContents
         }
     }
 
-    [GeneratedRegex(@"\A[0-9a-f]{16}\.toml\z")]
+    [GeneratedRegex(@"\A[0-9a-f]{16}\.toml(\.lock|\.next)?\z")]
     private static partial Regex VaultToml();
 
     [GeneratedRegex(@"\A[0-9a-f]{16}\.json\z")]
