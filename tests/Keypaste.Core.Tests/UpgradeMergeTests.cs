@@ -61,6 +61,71 @@ public sealed class UpgradeMergeTests : IDisposable
         Assert.Equal(historyLimit == 0 ? "BAR=bar-5 FOO=foo-1" : "BAR=bar-5", Listed(A));
     }
 
+    /// <summary>
+    /// The upgrade dates what it changes just after the version before, in every copy alike, which is no evidence that a copy had seen an
+    /// edit made in the second of the last change both share: the edit stays though the other copy deleted its item.
+    /// </summary>
+    [Theory]
+    [InlineData(true, true, true, 10)]
+    [InlineData(true, true, true, 0)]
+    [InlineData(true, true, false, 10)]
+    [InlineData(true, true, false, 0)]
+    [InlineData(true, false, true, 10)]
+    [InlineData(true, false, true, 0)]
+    [InlineData(true, false, false, 10)]
+    [InlineData(true, false, false, 0)]
+    [InlineData(false, true, true, 10)]
+    [InlineData(false, true, true, 0)]
+    [InlineData(false, true, false, 10)]
+    [InlineData(false, true, false, 0)]
+    [InlineData(false, false, true, 10)]
+    [InlineData(false, false, true, 0)]
+    [InlineData(false, false, false, 10)]
+    [InlineData(false, false, false, 0)]
+    public void An_edit_in_the_second_of_the_last_shared_change_outlives_a_deletion_that_never_saw_it(bool deletedInVault, bool copyUpgraded, bool note, int historyLimit)
+    {
+        Seed(note, historyLimit);
+        ForeignEdit.InFile(A, _password, database =>
+        {
+            var before = Day(-5).UtcDateTime;
+            var logins = new PwGroup(true, true, "logins", PwIcon.Folder);
+            var stripe = new PwEntry(true, true) { CreationTime = before, LastModificationTime = before, LocationChanged = before };
+            stripe.Strings.Set(PwDefs.TitleField, new ProtectedString(false, "stripe"));
+            stripe.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "stripe-0"));
+            database.RootGroup.AddGroup(logins, true);
+            logins.AddEntry(stripe, true);
+        });
+        File.Copy(A, B, overwrite: true);
+        ForeignEdit.InFile(deletedInVault ? B : A, _password, database => Change(Stripe(database), 1, PwDefs.PasswordField, "edited", historyLimit));
+        Upgrade(A, 2);
+
+        if (copyUpgraded)
+        {
+            Upgrade(B, 2);
+        }
+
+        ForeignEdit.InFile(deletedInVault ? A : B, _password, database =>
+        {
+            var stripe = Stripe(database);
+            stripe.ParentGroup.Entries.Remove(stripe);
+            database.DeletedObjects.Add(new PwDeletedObject(stripe.Uuid, Day(3).UtcDateTime));
+        });
+
+        VaultMergeReport? report;
+
+        using (var vault = Open(A, 6))
+        {
+            report = vault.MergeConflictedCopy(B, save: true).Report;
+        }
+
+        Assert.NotNull(report);
+        Assert.Empty(report.Removed);
+        Assert.Equal(new MergeKeptItem(new EntryName("logins", "stripe"), DeletedInFile: deletedInVault, Recycled: true), Assert.Single(report.Kept));
+        Assert.Equal("edited", ForeignEdit.Read(A, _password, database => Stripe(database).Strings.ReadSafe(PwDefs.PasswordField)));
+
+        static PwEntry Stripe(PwDatabase database) => database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == "stripe");
+    }
+
     /// <summary>FOO was removed from .env by keypaste 1.0.2, then the vault was upgraded; an untouched old copy still has it.</summary>
     [Theory]
     [InlineData(false)]
