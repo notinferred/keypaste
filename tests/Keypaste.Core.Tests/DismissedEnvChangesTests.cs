@@ -5,6 +5,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>Which changes of old .env items were dismissed on this computer, kept by their records' IDs alone.</summary>
+[Trait("Level", "Integration")]
 public sealed class DismissedEnvChangesTests : IDisposable
 {
     private readonly string _home = Directory.CreateTempSubdirectory("keypaste-dismissed-").FullName;
