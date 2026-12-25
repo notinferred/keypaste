@@ -4,6 +4,7 @@ using KeePass::KeePassLib;
 using KeePass::KeePassLib.Interfaces;
 using KeePass::KeePassLib.Security;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Upgrades;
 
 namespace Keypaste.Core.Internal;
 
@@ -256,10 +257,13 @@ internal sealed partial class KeePassInterop
         private void MergeSmartGroups()
         {
             var merged = SmartGroups.Merge(
-                SmartGroups.Read(_base.SmartGroups),
-                SmartGroups.Read(_mine.RootGroup.CustomData.Get(SmartGroups.CustomDataKey)),
-                SmartGroups.Read(_theirSmartGroups),
+                Read(_base.SmartGroups),
+                Read(_mine.RootGroup.CustomData.Get(SmartGroups.CustomDataKey)),
+                Read(_theirSmartGroups),
                 _replacedSmartGroups);
+
+            // A copy an earlier keypaste wrote names a kind as that one did, which would read as no group at all.
+            static IReadOnlyList<SmartGroup> Read(string? stored) => SmartGroups.Read(KindNameUpgrade.RewriteSmartGroups(stored) ?? stored);
 
             if (merged.Count == 0)
             {
@@ -481,8 +485,9 @@ internal sealed partial class KeePassInterop
 
             // The file descends from the base when the base's version is in its history: its change is taken whatever the stamps say.
             // So is a later file whose version differs only in place and stamps, as KeePassXC stamps an entry it recycles and keeps no version.
+            bool followsMine = known is not null && (HeldIn(history, known.Digest) || KeptByKeePassXc(theirs, known));
             bool onlyTheirs = !equal && !onlyMine && known is not null && Same(myDigest, known.Digest)
-                && (HeldIn(history, known.Digest) || KeptByKeePassXc(theirs, known) || (Second(theirs.LastModificationTime) > Second(mine.LastModificationTime) && SameContent(mine, theirs)));
+                && (followsMine || (Second(theirs.LastModificationTime) > Second(mine.LastModificationTime) && SameContent(mine, theirs)));
             bool byTime = !equal && !onlyMine && !onlyTheirs;
             bool tie = byTime && Second(mine.LastModificationTime) == Second(theirs.LastModificationTime);
             bool sameItem = byTime && SameButForANumber(mine, theirs);
@@ -496,7 +501,9 @@ internal sealed partial class KeePassInterop
             IdentifiedItem myLinks = _open.Identify(mine);
             IdentifiedItem theirLinks = _file.Identify(theirs);
             long sharedNumber = byTime && LatestSharedVersion(mine, theirs) is { } sharedVersion ? ReadIdentity(sharedVersion)?.Number ?? -1 : -1;
-            HiddenNotes? hiddenNotes = equal || byTime ? MergedHiddenNotes(mine, theirs) : null;
+
+            // A later file that never held this copy's version, as a conflicted copy's vault doesn't, may differ in the marks alone.
+            HiddenNotes? hiddenNotes = equal || byTime || (onlyTheirs && !followsMine) ? MergedHiddenNotes(mine, theirs) : null;
 
             // Each of this copy's versions the file lacks goes after the last version both hold that came before it, so one the file trimmed stays earliest.
             int at = 0;
@@ -674,9 +681,49 @@ internal sealed partial class KeePassInterop
             bool browserHide = sharedKeepsCustomData && !SameBrowserHide(older, shared) && SameBrowserHide(newer, shared);
             bool hiddenNotes = sharedKeepsCustomData && !HiddenNotesOf(older).SameAs(HiddenNotesOf(shared)) && HiddenNotesOf(newer).SameAs(HiddenNotesOf(shared));
 
-            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon && !qualityCheck && !browserHide && !hiddenNotes
+            List<StoredField> types = TypesOnlyTheOlderChanged(older, newer, shared, strings);
+
+            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon && !qualityCheck && !browserHide && !hiddenNotes && types.Count == 0
                 ? null
-                : new FieldsToKeep(older, strings, attachments, tags, kind, icon) { QualityCheck = qualityCheck, BrowserHide = browserHide };
+                : new FieldsToKeep(older, strings, attachments, tags, kind, icon) { QualityCheck = qualityCheck, BrowserHide = browserHide, Types = types };
+        }
+
+        /// <summary>
+        /// The older version's field types that join the newer: one it alone changed, one of a value it alone changed, and a hidden one it gave a
+        /// field the newer shows, since hiding wins where both changed it.
+        /// </summary>
+        private static List<StoredField> TypesOnlyTheOlderChanged(PwEntry older, PwEntry newer, PwEntry shared, List<string> strings)
+        {
+            List<StoredField> held = ReadStored(older) ?? [];
+            List<StoredField> other = ReadStored(newer) ?? [];
+            List<StoredField>? before = ReadStored(shared);
+
+            return held.FindAll(field =>
+            {
+                if (field.Type is null)
+                {
+                    return false;
+                }
+
+                StoredField? theirs = Of(other, field.Name);
+                StoredField? was = Of(before, field.Name);
+
+                if (SameType(field, theirs))
+                {
+                    return strings.Contains(field.Name, StringComparer.Ordinal);
+                }
+
+                return before is null ? strings.Contains(field.Name, StringComparer.Ordinal) || Hides(field, theirs)
+                    : !SameType(field, was) && (SameType(theirs, was) || Hides(field, theirs));
+            });
+
+            static StoredField? Of(List<StoredField>? fields, string name) =>
+                fields?.FindIndex(field => string.Equals(field.Name, name, StringComparison.Ordinal)) is { } at and >= 0 ? fields[at] : null;
+
+            static bool SameType(StoredField? one, StoredField? two) =>
+                string.Equals(one?.Type, two?.Type, StringComparison.Ordinal) && one?.Guessed == true == (two?.Guessed == true);
+
+            static bool Hides(StoredField field, StoredField? theirs) => !IsShown(field) && theirs is { Type: not null } shown && IsShown(shown);
         }
 
         /// <summary>
@@ -740,6 +787,9 @@ internal sealed partial class KeePassInterop
             /// <summary>Whether the older version's own <c>BrowserHideEntry</c>, or its absence, joins.</summary>
             internal bool BrowserHide { get; init; }
 
+            /// <summary>The field types of the older version's that join, as it stores them.</summary>
+            internal List<StoredField> Types { get; init; } = [];
+
             internal void ApplyTo(PwEntry entry)
             {
                 if (QualityCheck)
@@ -780,6 +830,22 @@ internal sealed partial class KeePassInterop
                     else
                     {
                         entry.Binaries.Remove(name);
+                    }
+                }
+
+                if (Types.Count > 0)
+                {
+                    List<StoredField> stored = ReadStored(entry) ?? [];
+                    WriteStored(entry, [.. stored.Where(field => !Types.Any(type => type.Name == field.Name)), .. Types]);
+                    PruneLayout(entry);
+
+                    foreach (StoredField field in Types)
+                    {
+                        if (entry.Strings.Get(field.Name) is { } value && Older.Strings.Get(field.Name) is { } typed)
+                        {
+                            // A value the newer version changed keeps its own protection at least, since the type was given to another.
+                            entry.Strings.Set(field.Name, value.WithProtection(typed.IsProtected || (value.IsProtected && !SameString(entry, Older, field.Name))));
+                        }
                     }
                 }
 
@@ -1221,6 +1287,9 @@ internal sealed partial class KeePassInterop
                 currentDigests?.Add(entry, digest);
                 AppendPlace(state, entry);
                 state.AppendData(digest);
+
+                // A digest leaves the marks out, so a merge that took only one of this copy's would read as having taken nothing and not be saved.
+                state.AppendData(Encoding.UTF8.GetBytes(entry.CustomData.Get(_hiddenNotes) ?? string.Empty));
                 AppendLinks(state, entry);
                 AppendNumber(state, entry.History.UCount);
 
