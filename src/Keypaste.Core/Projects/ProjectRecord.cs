@@ -74,7 +74,22 @@ internal sealed record ProjectAlias(string Id, string Is);
 /// <summary>One stage of a project as its record names it.</summary>
 /// <param name="Id">The stage's ID.</param>
 /// <param name="Name">The stage's name, as its tags spell it.</param>
-public sealed record ProjectStageId(string Id, string Name);
+public sealed record ProjectStageId(string Id, string Name)
+{
+    /// <summary>Its names before a rename, so a merge that keeps the copy without the rename still finds it.</summary>
+    public IReadOnlyList<string> Formerly { get; init; } = [];
+
+    /// <summary>The stage under another name, its own kept as a former one.</summary>
+    internal ProjectStageId RenamedTo(string name) => string.Equals(Name, name, StringComparison.Ordinal) ? this : this with
+    {
+        Name = name,
+        Formerly = [.. Formerly.Append(Name).Where(former => !string.Equals(former, name, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal)],
+    };
+
+    /// <summary>Whether <paramref name="other"/>, of the same stage, was renamed from this one's name, and this one not from its.</summary>
+    internal bool WasReplacedBy(ProjectStageId other) =>
+        other.Formerly.Contains(Name, StringComparer.Ordinal) && !Formerly.Contains(other.Name, StringComparer.Ordinal);
+}
 
 /// <summary>One variable as its record names it: the item and the field that hold its value.</summary>
 /// <param name="Id">The variable's ID, which a reference's <c>?id=</c> carries.</param>
@@ -230,7 +245,7 @@ public static class ProjectRecords
     /// <summary>The project's name.</summary>
     internal const string NameField = "keypaste.name";
 
-    /// <summary>The stages as JSON, <c>[{"id":"…","name":"dev"}]</c>.</summary>
+    /// <summary>The stages as JSON, <c>[{"id":"…","name":"dev","formerly":["…"]}]</c>, the former names only where there are some.</summary>
     internal const string StagesField = "keypaste.stages";
 
     /// <summary>The variables as JSON, <c>[{"id":"…","item":"&lt;UUID&gt;","field":"KEY"}]</c>.</summary>
@@ -547,7 +562,7 @@ public static class ProjectRecords
         {
             var updated = record with
             {
-                Stages = [.. record.Stages.Select(held => string.Equals(held.Name, stage, StringComparison.Ordinal) ? held with { Name = renamed } : held)],
+                Stages = [.. record.Stages.Select(held => string.Equals(held.Name, stage, StringComparison.Ordinal) ? held.RenamedTo(renamed) : held)],
             };
             changed |= vault.WriteProjectRecord(updated.Entry, updated.Name, Encode(updated));
         }
@@ -708,7 +723,7 @@ public static class ProjectRecords
                 Variables = variables,
                 Removed = removed,
                 Formerly = formerly,
-                Stages = [.. record.Stages.Concat(versions.SelectMany(old => old.Stages)).DistinctBy(stage => stage.Id, StringComparer.Ordinal)],
+                Stages = [.. record.Stages.Concat(versions.SelectMany(old => old.Stages)).GroupBy(stage => stage.Id, StringComparer.Ordinal).Select(same => JoinedStage([.. same]))],
                 Same = [.. record.Same.Concat(versions.SelectMany(old => old.Same)).Distinct()],
                 Earlier = [.. record.Earlier.Concat(versions.SelectMany(old => old.Earlier)).Distinct()],
                 Picks = LatestPicks([record, .. versions], variables),
@@ -724,6 +739,17 @@ public static class ProjectRecords
         }
 
         return restored;
+    }
+
+    /// <summary>One stage from its versions, the current first: every former name of it, under the name of a rename the current one missed.</summary>
+    private static ProjectStageId JoinedStage(IReadOnlyList<ProjectStageId> versions)
+    {
+        var current = versions[0];
+        var joined = current with
+        {
+            Formerly = [.. versions.SelectMany(stage => stage.Formerly).Where(name => !string.Equals(name, current.Name, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal)],
+        };
+        return versions.FirstOrDefault(current.WasReplacedBy) is { } later ? joined.RenamedTo(later.Name) : joined;
     }
 
     /// <summary>The latest pick of each stage and variable name, the record's own before an older version's of the same time.</summary>
@@ -744,7 +770,7 @@ public static class ProjectRecords
         ];
     }
 
-    /// <summary>Each record with the one name its project goes by now: two copies' records of one project differ in it once one copy renamed the project.</summary>
+    /// <summary>Each record with the one name its project and each of its stages go by now: two copies' records of one project differ in it once one copy renamed either.</summary>
     private static IReadOnlyList<ProjectRecord> OneName(IReadOnlyList<ProjectRecord> records)
     {
         ProjectPlaces places = new(records);
@@ -756,9 +782,17 @@ public static class ProjectRecords
                 var group = places.Find(places.KeyOf(record.Id))!.Records;
                 var newest = group.OrderByDescending(held => held.Modified).ThenBy(held => held.Name, StringComparer.Ordinal).ToList();
                 var name = (newest.Find(held => !group.Any(other => Replaced(held, other))) ?? newest[0]).Name;
-                return string.Equals(record.Name, name, StringComparison.Ordinal) ? record : Renamed(record, name);
+                var stages = record.Stages.Select(stage => stage.RenamedTo(StageName(newest, places.KeyOf(stage.Id)))).ToList();
+                var named = stages.Zip(record.Stages).All(pair => ReferenceEquals(pair.First, pair.Second)) ? record : record with { Stages = stages };
+                return string.Equals(record.Name, name, StringComparison.Ordinal) ? named : Renamed(named, name);
             }),
         ];
+
+        string StageName(IReadOnlyList<ProjectRecord> newest, string key)
+        {
+            var same = newest.SelectMany(held => held.Stages).Where(stage => string.Equals(places.KeyOf(stage.Id), key, StringComparison.Ordinal)).ToList();
+            return (same.Find(stage => !same.Exists(stage.WasReplacedBy)) ?? same[0]).Name;
+        }
 
         // A name another record of the project had before is an earlier one, unless each had the other's.
         static bool Replaced(ProjectRecord held, ProjectRecord other) =>
@@ -1182,6 +1216,9 @@ public static class ProjectRecords
             }
         }
 
+        var formerNames = FormerStageNames(stored.Fields.GetValueOrDefault(StagesField));
+        stages = stages.ConvertAll(stage => formerNames.GetValueOrDefault(stage.Id) is { Count: > 0 } former ? stage with { Formerly = [.. former.Where(name => !string.Equals(name, stage.Name, StringComparison.Ordinal))] } : stage);
+
         foreach (var item in Objects(stored.Fields.GetValueOrDefault(VariablesField)))
         {
             if (Text(item, "id") is { } variableId && ProjectIds.IsValid(variableId)
@@ -1226,6 +1263,15 @@ public static class ProjectRecords
             .ToDictionary(member => member.Name, member => member.Value.GetString()!, StringComparer.Ordinal));
 
     /// <summary>Each string of a JSON list; nothing for text that is not one.</summary>
+    /// <summary>Each stage's former names by its ID, read from the stages' JSON.</summary>
+    private static Dictionary<string, List<string>> FormerStageNames(string? json) =>
+        Elements(json, JsonValueKind.Object, stage => (
+                Id: stage.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString()! : string.Empty,
+                Names: stage.TryGetProperty("formerly", out var names) && names.ValueKind == JsonValueKind.Array
+                    ? names.EnumerateArray().Where(name => name.ValueKind == JsonValueKind.String).Select(name => name.GetString()!).Where(name => name.Length > 0).Distinct(StringComparer.Ordinal).ToList()
+                    : []))
+            .GroupBy(stage => stage.Id, StringComparer.Ordinal).ToDictionary(same => same.Key, same => same.First().Names, StringComparer.Ordinal);
+
     private static List<string> Strings(string? json) => Elements(json, JsonValueKind.String, element => element.GetString()!);
 
     /// <summary>Each element of one kind in a JSON list, read; nothing for text that is not a list.</summary>
@@ -1320,6 +1366,14 @@ public static class ProjectRecords
                 writer.WriteStartObject();
                 writer.WriteString("id", stage.Id);
                 writer.WriteString("name", stage.Name);
+
+                if (stage.Formerly.Count > 0)
+                {
+                    writer.WriteStartArray("formerly");
+                    Each(writer, stage.Formerly);
+                    writer.WriteEndArray();
+                }
+
                 writer.WriteEndObject();
             }
         }),

@@ -210,7 +210,8 @@ internal sealed partial class KeePassInterop
     /// there is the one they expect rather than a keypaste invention. A RecycleBinUuid naming a
     /// group that no longer exists is replaced, which is how KeePass treats it too.
     /// </remarks>
-    private PwGroup EnsureBin()
+    /// <param name="id">The UUID of one it creates, or null for a random one.</param>
+    private PwGroup EnsureBin(PwUuid? id = null)
     {
         if (Bin() is { } existing)
         {
@@ -218,6 +219,13 @@ internal sealed partial class KeePassInterop
         }
 
         var bin = NewGroup(RecycleBinName, PwIcon.TrashBin);
+
+        if (id is not null)
+        {
+            bin.Uuid = id;
+            Untombstone(id);
+        }
+
         bin.EnableAutoType = false;
         bin.EnableSearching = false;
 

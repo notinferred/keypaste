@@ -20,8 +20,14 @@ internal sealed record VaultShapeChanges(bool FormatUpgraded, int TokensRenamed,
     /// <summary>Each item in the Trash that took a later value, which nobody sees until it is restored.</summary>
     public IReadOnlyList<EntryName> InTrash { get; init; } = [];
 
+    /// <summary>Variables removed before their home item was split whose deletion was recorded.</summary>
+    public int RemovalsRecorded { get; init; }
+
+    /// <summary>Whether another copy's Trash became this one's.</summary>
+    public bool TrashAdopted { get; init; }
+
     /// <summary>Whether anything changed, the version included.</summary>
-    public bool Changed => FormatUpgraded || InTrash.Count > 0 || TokensRenamed > 0 || KindsRenamed > 0 || FieldsTyped > 0 || VariablesSplit > 0 || HomeItemsRetired > 0 || ReferencesFollowed > 0;
+    public bool Changed => FormatUpgraded || TrashAdopted || RemovalsRecorded > 0 || InTrash.Count > 0 || TokensRenamed > 0 || KindsRenamed > 0 || FieldsTyped > 0 || VariablesSplit > 0 || HomeItemsRetired > 0 || ReferencesFollowed > 0;
 
     /// <summary>Whether a shape only an earlier format wrote was converted, which the person is told about.</summary>
     public bool ConvertedEarlierShapes => TokensRenamed > 0 || KindsRenamed > 0 || VariablesSplit > 0;

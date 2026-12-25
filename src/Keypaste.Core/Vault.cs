@@ -150,6 +150,7 @@ public sealed class Vault : IDisposable
 
             if (claim is not null && interop.ConvertShapes() is { Changed: true } converted)
             {
+                ValuesTakenInTrash = converted.InTrash;
                 _pending = true;
                 _changes++;
                 _upgradesFormat = converted.FormatUpgraded;
@@ -268,6 +269,7 @@ public sealed class Vault : IDisposable
 
             var changes = _interop.ConvertShapes();
             var earlier = changes.FormatUpgraded;
+            ValuesTakenInTrash = [.. ValuesTakenInTrash, .. changes.InTrash];
 
             if (changes.Changed)
             {
@@ -280,12 +282,19 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>
+    /// Each item in the Trash that took a later value since this copy of the vault was opened: an older keypaste set it on another device after
+    /// the item was deleted here, so nobody sees it until the item is restored.
+    /// </summary>
+    public IReadOnlyList<EntryName> ValuesTakenInTrash { get; private set; } = [];
+
     /// <summary>Converts a copy nothing saves, as the vault it merges into was, so both hold the same items and IDs; what it held then is still what it had when it was opened.</summary>
-    private void ConvertUnsaved()
+    /// <param name="into">The vault it merges into.</param>
+    private void ConvertUnsaved(Vault into)
     {
         lock (_state)
         {
-            _interop.ConvertShapes();
+            _interop.ConvertShapes(into._interop);
             _base = _interop.TakeBase(_baseKey) with { OfAnotherCopy = true };
         }
     }
@@ -609,7 +618,9 @@ public sealed class Vault : IDisposable
                 var outcome = file._interop.MergeFrom(_interop, _base, out report);
 
                 // What the merge brought back from a copy an earlier keypaste saved is converted too.
-                var converted = outcome == VaultMergeOutcome.Merged && file._interop.ConvertShapes().Changed;
+                var conversion = outcome == VaultMergeOutcome.Merged ? file._interop.ConvertShapes() : null;
+                var converted = conversion is { Changed: true };
+                file.ValuesTakenInTrash = [.. file.ValuesTakenInTrash, .. conversion?.InTrash ?? []];
 
                 // Then what the merged records and links leave to be joined or asked, before a save writes over the signs of it.
                 var settled = outcome == VaultMergeOutcome.Merged && file._interop.SettleProjects();
@@ -665,9 +676,9 @@ public sealed class Vault : IDisposable
         {
             using var copy = Reread(copyPath, key, claim: null, copyOf: this);
             using var copyOpen = Merging(copy);
-            copy.ConvertUnsaved();
             using var file = Reread(Path, key, _claim, copyOf: this);
             using var fileOpen = Merging(file);
+            copy.ConvertUnsaved(file);
 
             // A test holds this save as it holds the open copy's.
             file._interop.WhileWriting = _interop.WhileWriting;

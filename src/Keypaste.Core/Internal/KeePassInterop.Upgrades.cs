@@ -27,19 +27,26 @@ internal sealed partial class KeePassInterop
     /// Converts, in memory, every shape an earlier format or another program wrote into the current one and writes the current format
     /// version: retired type tokens and kind names, untyped fields, variables leaving home items with the records and references naming them, and an ID for each project, stage and tagged item.
     /// </summary>
+    /// <param name="seen">Another copy of the vault, which this one is to be merged with, or null.</param>
     /// <returns>What changed.</returns>
-    internal VaultShapeChanges ConvertShapes()
+    /// <remarks>
+    /// Nothing here is a person's edit, so nothing here is dated now, which would make an old copy's names, notes and records the later ones
+    /// in a merge: every group keeps its times, the vault's own only a second later so the version reaches another copy.
+    /// </remarks>
+    internal VaultShapeChanges ConvertShapes(KeePassInterop? seen = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        List<(PwGroup Group, DateTime Changed, DateTime Used)> times = GroupsOf(_database).ConvertAll(group => (group, group.LastModificationTime, group.LastAccessTime));
         var earlier = (FormatVersion ?? 0) < VaultFormat.Current;
+        var adopted = AdoptUpgradeBin();
         var seeds = earlier ? ReadProjectIdSeeds() : null;
         var renamed = RenameRetiredTokens();
         var kinds = RenameFormerKinds();
         var typed = GuessUntypedFields();
-        var split = SplitHomeItems();
+        var split = SplitHomeItems(seen);
         List<SplitVariable> followed = [.. split.Moved, .. split.Settled];
-        Projects.ProjectRecords.FollowSplit(ReadProjectRecords(), followed, WriteProjectRecord);
+        Projects.ProjectRecords.FollowSplit(ReadProjectRecords(), followed, WriteConvertedRecord);
         var references = FollowSplitReferences(followed);
 
         if (seeds is not null)
@@ -49,7 +56,38 @@ internal sealed partial class KeePassInterop
 
         WriteFormatVersion();
 
-        return new VaultShapeChanges(earlier, renamed, typed, split.Moved.Count, split.Retired, references) { KindsRenamed = kinds, Moved = split.Moved, InTrash = split.InTrash };
+        foreach (var (group, changed, used) in times)
+        {
+            group.LastModificationTime = changed;
+            group.LastAccessTime = used;
+        }
+
+        if (earlier)
+        {
+            _database.RootGroup.LastModificationTime = After([_database.RootGroup.LastModificationTime]);
+        }
+
+        return new VaultShapeChanges(earlier, renamed, typed, split.Moved.Count, split.Retired, references) { KindsRenamed = kinds, Moved = split.Moved, InTrash = split.InTrash, RemovalsRecorded = split.Removed, TrashAdopted = adopted };
+    }
+
+    /// <summary>Writes a project's record as the upgrade does (<see cref="WriteProjectRecord"/>), one it changes dated a second after the version before.</summary>
+    private bool WriteConvertedRecord(Guid? entry, string title, IReadOnlyDictionary<string, string> fields)
+    {
+        PwEntry? kept = entry is { } id ? _database.RootGroup.FindEntry(ToPwUuid(id), true) : null;
+        DateTime? before = kept?.LastModificationTime;
+
+        if (!WriteProjectRecord(entry, title, fields))
+        {
+            return false;
+        }
+
+        if (kept is not null && before is { } changed)
+        {
+            kept.LastModificationTime = changed;
+            MarkConverted(kept);
+        }
+
+        return true;
     }
 
     /// <summary>Whether the vault holds a shape only an earlier format wrote: a retired field-type token, in any entry or revision, or a home item holding a variable.</summary>
@@ -257,10 +295,10 @@ internal sealed partial class KeePassInterop
     /// Every item in a project's own folder, tagged into it, holding a variable that can leave it (<see cref="Splittable"/>), with its group
     /// and its project, the earliest created first, so a title two of them would take goes to the same one in every copy.
     /// </summary>
-    private List<(PwGroup Group, PwEntry Entry, string Project)> FindHomeItems()
+    private List<(PwGroup? Group, PwEntry Entry, string Project)> FindHomeItems()
     {
         var earlier = (FormatVersion ?? 0) < VaultFormat.Current;
-        List<(PwGroup Group, PwEntry Entry, string Project)> found = [];
+        List<(PwGroup? Group, PwEntry Entry, string Project)> found = [];
 
         foreach (PwGroup env in _database.RootGroup.Groups.Where(group => string.Equals(group.Name, EnvConvention.RootGroup, StringComparison.Ordinal)))
         {
@@ -352,7 +390,8 @@ internal sealed partial class KeePassInterop
     /// <summary>Every live item outside keypaste's own records and the Trash.</summary>
     private IEnumerable<PwEntry> LiveEntries()
     {
+        PwGroup? bin = Bin();
         return _database.RootGroup.GetEntries(true).Where(entry =>
-            entry.ParentGroup is { } group && !IsInBin(group) && !ReservedGroups.IsReserved(PathOf(group) ?? string.Empty));
+            entry.ParentGroup is { } group && !IsRecycled(entry, bin) && !ReservedGroups.IsReserved(PathOf(group) ?? string.Empty));
     }
 }
