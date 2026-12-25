@@ -4,6 +4,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Views.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Projects;
@@ -43,5 +44,22 @@ public sealed class CopyAskSheetTests
         Assert.False(sheet.IsOpen, "Cancel left the sheet open");
         Assert.False(project.Copy.IsConfirmingCopy);
         Assert.Null(shell.Clipboard.Content);
+    });
+
+    [Fact]
+    public Task Copy_as_env_in_the_menu_bar_copies_the_environment_the_keyboard_is_in() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-copy-menu-", vault => ProjectVariables.Set(vault, "billing", "prod", "STRIPE_KEY", _prodValue));
+        shell.OpenProject();
+        RenderedShell.Drain();
+        var copy = shell.Commands.Menus.Single(menu => menu.Header == Strings.Project).Entries.OfType<AppCommand>().Single(command => command.Header == Strings.CopyAsDotEnv);
+        Assert.False(copy.CanRun(), "Copy as .env is on with no environment chosen");
+
+        shell.Window.GetVisualDescendants().OfType<TableCellView>().Single(view => view.Cell is { Environment: "prod", Row.Name: "STRIPE_KEY" }).Focus();
+        Assert.True(copy.CanRun(), "Copy as .env is off in prod");
+        copy.Run();
+        RenderedShell.Drain();
+
+        Assert.True(shell.Named<WindowSheet>("CopySheet").IsOpen, "prod was not the environment it copies");
     });
 }

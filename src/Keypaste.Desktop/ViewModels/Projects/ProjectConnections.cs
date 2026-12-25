@@ -18,6 +18,9 @@ internal sealed record ProjectConnections
     /// <summary>Says what was done, with a line under it and what undoes it.</summary>
     internal Action<string, string?, ToastAction?> Say { get; init; } = (_, _, _) => { };
 
+    /// <summary>Takes back an offer that can no longer do anything.</summary>
+    internal Action<ToastAction> Withdraw { get; init; } = _ => { };
+
     /// <summary>Says what was done and what it left for the person to settle.</summary>
     internal Action<string, string?, ToastAction?> Warn { get; init; } = (_, _, _) => { };
 

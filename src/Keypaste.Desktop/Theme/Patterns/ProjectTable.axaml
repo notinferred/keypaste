@@ -110,8 +110,10 @@
     <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
   </Style>
 
-  <Style Selector="ctl|TwoEnds.table-tools">
+  <Style Selector=":is(Panel).table-tools">
     <Setter Property="Margin" Value="{StaticResource KpTableToolsPad}" />
+  </Style>
+  <Style Selector="ctl|TwoEnds.table-tools">
     <Setter Property="Spacing" Value="{StaticResource KpTableToolsGap}" />
   </Style>
   <Style Selector="StackPanel.tools">
@@ -243,8 +245,6 @@
   <Style Selector="Border.cell-ground DockPanel.table-value">
     <Setter Property="Margin" Value="{StaticResource KpTableCellPad}" />
   </Style>
-  <Style Selector="Border.cell-ground">
-  </Style>
   <Style Selector=":is(Border).table-cell.first">
     <Setter Property="BorderThickness" Value="{StaticResource KpTableRowLine}" />
   </Style>
@@ -283,6 +283,9 @@
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="DockPanel.table-words.one-line > ctl|RevealedValue">
+    <Setter Property="KeepsMaskRoom" Value="True" />
   </Style>
   <Style Selector=":is(Border).table-cell.changed DockPanel.table-words > ctl|RevealedValue">
     <Setter Property="MaskBrush" Value="{DynamicResource KpInk}" />

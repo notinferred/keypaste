@@ -114,7 +114,10 @@ internal sealed class TableCellView : Border
 
     private DockPanel Value(TableCell cell)
     {
-        var value = new DockPanel { Classes = { "table-words" }, HorizontalAlignment = HorizontalAlignment.Left };
+        // Dots of one line keep the cell's whole width, so showing the value moves nothing beside it.
+        var keepsWidth = cell is { IsHidden: true, MoreLines: 0 };
+        var value = new DockPanel { Classes = { "table-words" }, HorizontalAlignment = keepsWidth ? HorizontalAlignment.Stretch : HorizontalAlignment.Left };
+        value.Classes.Set("one-line", keepsWidth);
 
         if (cell.MoreLines > 0)
         {

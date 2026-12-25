@@ -97,6 +97,28 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.True(Table.Find("NODE_ENV")!.IsRemoved);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_was_discarded_is_not_offered_once_the_vault_locks_or_the_project_closes(bool locks)
+    {
+        Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+        Table.DiscardCommand.Execute(null);
+        var offer = _on.Said[^1].Action!;
+        Assert.DoesNotContain(offer, _on.TakenBack);
+
+        if (locks)
+        {
+            _on.Session.Lock(VaultLockReason.Idle);
+        }
+        else
+        {
+            _on.Project.Dispose();
+        }
+
+        Assert.Contains(offer, _on.TakenBack);
+    }
+
     [Fact]
     public void The_changes_show_old_and_new_with_secrets_hidden_until_they_are_revealed()
     {

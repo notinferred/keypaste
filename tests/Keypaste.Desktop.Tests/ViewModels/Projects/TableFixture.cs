@@ -38,6 +38,7 @@ internal sealed class TableFixture : IDisposable
         {
             Files = Files,
             Say = (words, details, action) => Said.Add((words, details, action)),
+            Withdraw = TakenBack.Add,
             Warn = (words, details, action) => Warned.Add((words, details, action)),
         });
     }
@@ -57,6 +58,8 @@ internal sealed class TableFixture : IDisposable
     internal string? Problem { get; private set; }
 
     internal List<(string Words, string? Details, ToastAction? Action)> Said { get; } = [];
+
+    internal List<ToastAction> TakenBack { get; } = [];
 
     internal List<(string Words, string? Details, ToastAction? Action)> Warned { get; } = [];
 

@@ -109,6 +109,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     {
         Report = _report,
         Say = (said, details, undo) => _connections.Say(said, details, undo),
+        Withdraw = offer => _connections.Withdraw(offer),
         Warn = (said, details, settles) => _connections.Warn(said, details, settles),
         CopyCounted = CopyCountedAsync,
         ProjectsChanged = _projectsChanged,

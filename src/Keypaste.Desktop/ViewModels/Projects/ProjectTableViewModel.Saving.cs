@@ -314,8 +314,8 @@ internal sealed partial class ProjectTableViewModel
     internal ToastAction Undoing(IReadOnlyList<HeldChange> undo)
     {
         var used = false;
-        _session.Locked += OnLocked;
-        return ToastAction.Undo(() =>
+        ToastAction? offer = null;
+        offer = ToastAction.Undo(() =>
         {
             used = true;
             _ = PutBackAsync();
@@ -329,6 +329,8 @@ internal sealed partial class ProjectTableViewModel
                 }
             },
         };
+        _session.Locked += OnLocked;
+        return offer;
 
         async Task PutBackAsync()
         {
@@ -358,7 +360,15 @@ internal sealed partial class ProjectTableViewModel
             }
         }
 
-        void OnLocked(object? sender, VaultLockReason reason) => Clear();
+        void OnLocked(object? sender, VaultLockReason reason)
+        {
+            Clear();
+
+            if (offer is { } standing)
+            {
+                _actions.Withdraw(standing);
+            }
+        }
 
         void Clear()
         {
@@ -392,6 +402,9 @@ internal sealed partial class ProjectTableViewModel
         _keys.RemoveAll(gone.Contains);
     }
 
+    // Ends the offer to bring back what was discarded, which has no table to go to once this one closes.
+    private Action? _leaveDiscarded;
+
     /// <summary>Clears every change, and offers them back while the notice shows.</summary>
     [RelayCommand(CanExecute = nameof(CanSave))]
     internal void Discard()
@@ -412,16 +425,14 @@ internal sealed partial class ProjectTableViewModel
         ShowsChanges = false;
         Forget();
         Load();
+        ToastAction? offer = null;
+        offer = ToastAction.Undo(PutBack) with { Gone = Clear };
         _session.Locked += OnLocked;
-        _actions.Say(UseText.DiscardedChanges(count), null, ToastAction.Undo(PutBack) with { Gone = Clear });
+        _leaveDiscarded = End;
+        _actions.Say(UseText.DiscardedChanges(count), null, offer);
 
         void PutBack()
         {
-            if (_disposed)
-            {
-                return;
-            }
-
             _added.AddRange(added);
             Environments = [.. Environments, .. added];
             _keys.InsertRange(0, made.Where(name => !_keys.Exists(key => key.Name == name)).Select(name => Row(new ProjectTableKey(name, false, []), isNew: true)));
@@ -436,7 +447,17 @@ internal sealed partial class ProjectTableViewModel
             Told(_keys);
         }
 
-        void OnLocked(object? sender, VaultLockReason reason) => Clear();
+        void OnLocked(object? sender, VaultLockReason reason) => End();
+
+        void End()
+        {
+            Clear();
+
+            if (offer is { } standing)
+            {
+                _actions.Withdraw(standing);
+            }
+        }
 
         void Clear()
         {

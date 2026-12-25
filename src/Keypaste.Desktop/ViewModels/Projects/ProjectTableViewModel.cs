@@ -428,6 +428,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
         EndEdit();
         _disposed = true;
+        _leaveDiscarded?.Invoke();
         NewKey?.Dispose();
         _keys.ForEach(Drop);
         _keys = [];

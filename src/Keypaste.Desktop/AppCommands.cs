@@ -350,6 +350,7 @@ internal sealed class AppCommands : IShellMenus
         var removeAttachment = Routed(Strings.RemoveAttachment, Attachment, attachment => attachment.RemoveCommand) with { Icon = "trash", IsDestructive = true };
         var addKey = Routed(Strings.NewKeyLabel, Project, project => project.Table.AddKeyCommand) with { Icon = "plus" };
         var copyCell = new AppCommand(Strings.CopyValueMenu, [], () => Cell() is { HasValue: true }, () => Project()?.Table.CopyCommand.Execute(Cell())) { Icon = "copy" };
+        var copyEnvironment = new AppCommand(Strings.CopyAsDotEnv, [], () => EnvironmentInView() is not null, () => _ = Project()?.Copy.CopyAsync(EnvironmentInView()!)) { Icon = "copy" };
         var removeKey = new AppCommand(Strings.RemoveKey, [], () => Cell() is { Row.IsRemoved: false }, () => Project()?.Table.RemoveKeyCommand.Execute(Cell()?.Row)) { Icon = "trash", IsDestructive = true };
         var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Table.PasteCommand) with { Icon = "clipboard-check" };
         var rotateSealKey = Routed(Strings.RotateSealKeyLabel, Project, project => project.Seal.BeginRotateCommand) with { Icon = "refresh-cw" };
@@ -462,7 +463,7 @@ internal sealed class AppCommands : IShellMenus
         var projects = new AppMenuGroup(Strings.Project,
         [
             addKey, pasteDotEnv, importIntoProject, _line,
-            copyCell, removeKey, _line,
+            copyCell, copyEnvironment, removeKey, _line,
             rotateSealKey, _line,
             renameProject, deleteProject,
         ]);
@@ -916,6 +917,9 @@ internal sealed class AppCommands : IShellMenus
     private T? Target<T>()
         where T : class =>
         _context is not null ? _context as T : (Focus() as Visual)?.GetSelfAndVisualAncestors().OfType<StyledElement>().Select(element => element.DataContext).OfType<T>().FirstOrDefault();
+
+    /// <summary>The environment of the cell the keyboard is on, or the one shown alone.</summary>
+    private string? EnvironmentInView() => Cell()?.Environment ?? Project()?.Table.Only;
 
     private TableCell? Cell() => Project() is not null ? Target<TableCell>() : null;
 

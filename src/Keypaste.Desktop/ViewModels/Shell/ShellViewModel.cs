@@ -1176,6 +1176,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     Files = ProjectFiles,
                     Agents = ProjectAgents,
                     Say = (said, details, undo) => Toasts.Show(said, ToastTone.Success, undo, details),
+                    Withdraw = Toasts.Withdraw,
                     Warn = (said, details, settles) => Toasts.Show(said, ToastTone.Warning, settles, details),
                 }),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
