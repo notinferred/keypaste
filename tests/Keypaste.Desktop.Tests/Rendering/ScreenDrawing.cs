@@ -829,7 +829,7 @@ internal static partial class ScreenDrawing
         }
 
         WindowInput.Drain();
-        Assert.NotNull(entries.Error);
+        Assert.True(entries.Detail.HasSaveProblem);
         Assert.True(entries.Detail.IsEditing);
         Save(window, output, "61-save-refused");
         entries.Detail.CancelCommand.Press();

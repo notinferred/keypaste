@@ -184,7 +184,8 @@ public sealed class EntryFieldsTests : IDisposable
 
         Add(detail, name, _secret, protect: true);
 
-        Assert.NotNull(detail.EditedFields[^1].NameProblem ?? context.Entries.Error);
+        Assert.NotNull(detail.EditedFields[^1].Problem);
+        Assert.Null(context.Entries.Error);
         Assert.True(detail.IsEditing);
         Assert.Equal(before, File.ReadAllBytes(_vaultPath));
     }
@@ -565,7 +566,8 @@ public sealed class EntryFieldsTests : IDisposable
 
         Add(detail, "LATE", _secret, protect: true);
 
-        Assert.Contains("changed this vault", context.Entries.Error, StringComparison.Ordinal);
+        Assert.Contains("changed this vault", detail.EditedFields[^1].Problem, StringComparison.Ordinal);
+        Assert.Null(context.Entries.Error);
         Assert.DoesNotContain(Fields(), field => field.Name == "LATE");
     }
 

@@ -108,10 +108,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CopyReferenceCommand = new AsyncRelayCommand(CopyReferenceAsync, () => Reference is not null);
         CopyUrlCommand = new AsyncRelayCommand(CopyUrlAsync, () => Url.Length > 0);
         SaveCommand = new AsyncRelayCommand(SaveEditAsync, () => IsEditing && !IsSaving);
-        RotateCommand = new RelayCommand(() => IsConfirmingRotate = true, () => HasPassword && !IsConfirmingRotate && !IsEditing);
+        RotateCommand = Changes.Command(() => IsConfirmingRotate = true, () => HasPassword && !IsConfirmingRotate && !IsEditing);
         ConfirmRotateCommand = new AsyncRelayCommand(ConfirmRotateAsync, () => IsConfirmingRotate);
         CancelRotateCommand = new RelayCommand(() => IsConfirmingRotate = false, () => IsConfirmingRotate);
-        BeginAddFieldCommand = new RelayCommand(() => LeavingFieldForm(() =>
+        BeginAddFieldCommand = Changes.Command(() => LeavingFieldForm(() =>
         {
             if (OpenEdit())
             {
@@ -122,7 +122,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         OpenGeneratorCommand = new RelayCommand(() => OpenGeneratorFor(NewPassword), () => IsEditing);
         OpenFieldGeneratorCommand = new RelayCommand<SecretField>(field => OpenGeneratorFor(field));
         CloseGeneratorCommand = new RelayCommand(CloseGenerator);
-        GeneratePasswordCommand = new RelayCommand(GeneratePassword, () => HasPassword);
+        GeneratePasswordCommand = Changes.Command(GeneratePassword, () => HasPassword);
         // While the panel is open, its Apply is what changes these choices, and the value it hands over is the one shown.
         Generator.PropertyChanged += (_, _) =>
         {
@@ -145,13 +145,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         RemoveLastTagCommand = new RelayCommand(() => RemoveDraftTag(DraftTags[^1]), () => DraftTags.Count > 0);
         RestoreTagCommand = new RelayCommand(RestoreDraftTag, () => _removedTags.Any(removed => !HasDraftTag(removed.Chip.Tag)));
         AddTagCommand = new RelayCommand(() => AddDraftTag(DraftTag.Trim()), () => DraftTag.Trim().Length > 0);
-        BeginSetTotpCommand = new RelayCommand(() => LeavingFieldForm(OpenSetTotp), () => !IsSettingTotp && !IsEditing);
+        BeginSetTotpCommand = Changes.Command(() => LeavingFieldForm(OpenSetTotp), () => !IsSettingTotp && !IsEditing);
         ConfirmSetTotpCommand = new AsyncRelayCommand(ConfirmSetTotpAsync, () => IsSettingTotp);
         CancelSetTotpCommand = new RelayCommand(CancelSetTotp, () => IsSettingTotp && !IsSaving);
-        BeginRemoveTotpCommand = new RelayCommand(() => LeavingFieldForm(OpenRemoveTotp), () => !IsRemovingTotp && CanRemoveTotp);
+        BeginRemoveTotpCommand = Changes.Command(() => LeavingFieldForm(OpenRemoveTotp), () => !IsRemovingTotp && CanRemoveTotp);
         ConfirmRemoveTotpCommand = new AsyncRelayCommand(ConfirmRemoveTotpAsync, () => IsRemovingTotp);
         CancelRemoveTotpCommand = new RelayCommand(() => IsRemovingTotp = false, () => IsRemovingTotp);
-        ChangeKindCommand = new AsyncRelayCommand<TemplateChoice>(ChangeKindAsync, choice => choice is not null && !IsEditing);
+        ChangeKindCommand = Changes.Command<TemplateChoice>(ChangeKindAsync, choice => choice is not null && !IsEditing);
         ConfirmKindChangeCommand = new AsyncRelayCommand(ConfirmKindChangeAsync, () => PendingKindChange is not null);
         CancelKindChangeCommand = new RelayCommand(() => PendingKindChange = null, () => PendingKindChange is not null);
 
@@ -186,6 +186,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Attachments = new EntryAttachmentsViewModel(session, Name, picker, message => Report(message), (said, saved) => Tell?.Invoke(said, saved), History.Refresh);
         _picker = picker;
         ReadGeneratedPasswords();
+        Changes.Follow(ToggleFavoriteCommand);
+        Changes.Follow(ToggleChecksCommand);
+        Changes.Follow(ToggleBrowserFillCommand);
+        Changes.Follow(AddUserCommand);
+        Changes.Follow(ImportVariablesCommand);
+        Changes.Changed += OnCanChange;
 
         CertificatesCountedAt = Now;
         ReadTimes();
@@ -341,7 +347,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// The star shows the new state at once and the save runs behind it, every save still read back before it lands (SECURITY law 12); a save
     /// that fails puts the star back as the item's tags say, with the save's own error.
     /// </remarks>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task ToggleFavoriteAsync()
     {
         var adding = !IsFavorite;
@@ -449,15 +455,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     /// <summary>Whether Browser fill can be chosen: not in a read-only vault, nor while a folder hides the item, since its own mark would change nothing a browser sees.</summary>
-    internal bool ChoosesBrowserFill => CanToggleBrowserFill && !IsReadOnlyVault;
+    internal bool ChoosesBrowserFill => CanToggleBrowserFill;
 
     /// <summary>Why Browser fill can't be chosen, or null.</summary>
     internal string? BrowserFillTip => Exclusions.HiddenByFolder ? Resources.Strings.HiddenFromBrowserFillByItsFolder : null;
 
-    private bool CanToggleBrowserFill => !Exclusions.HiddenByFolder;
+    private bool CanToggleBrowserFill => CanChange && !Exclusions.HiddenByFolder;
 
     /// <summary>Leaves the item out of Security's checks, as KDBX 4.1's <c>QualityCheck</c> that KeePassXC's reports read too, or puts it back.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task ToggleChecksAsync()
     {
         var leftOut = !Exclusions.LeftOutOfChecks;
@@ -512,7 +518,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DraftTitle != _editOpenedWith.Title || DraftUsername != _editOpenedWith.Username || DraftUrl != _editOpenedWith.Url
         || NotesChanged || PasswordChanged || DraftTag.Trim().Length > 0
         || _editRemovedFields.Count > 0 || _editOrderChanged || ComposeExpiry() is not null
-        || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsShownElsewhere(tag)), StringComparer.Ordinal);
+        || TagsChanged;
+
+    private bool TagsChanged => !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsShownElsewhere(tag)), StringComparer.Ordinal);
 
     internal Func<string?> SetTotpDraft => () => IsSettingTotp && NewTotp.HasValue ? "this one-time code" : null;
 
@@ -1411,7 +1419,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [RelayCommand(CanExecute = nameof(CanImportVariables))]
     private void ImportVariables() => ImportAsVariables?.Invoke(Name);
 
-    private bool CanImportVariables => HoldsDotEnv && ImportAsVariables is not null;
+    private bool CanImportVariables => CanChange && HoldsDotEnv && ImportAsVariables is not null;
 
     private void ReadDotEnv()
     {
@@ -1809,6 +1817,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     {
         _disposed = true;
         _saveEnded = null;
+        Changes.Changed -= OnCanChange;
         _editSecrets?.Dispose();
         FollowSecurity(null);
         CloseGenerator();
@@ -2657,6 +2666,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void EndEdit()
     {
+        ForgetSaveProblem();
+        _keyboardIn = null;
         CloseEditedRows();
         IsEditing = false;
         Loosening = null;
@@ -2694,6 +2705,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             row.SettleTypeCommand.Execute(null);
         }
+
+        ForgetSaveProblem();
 
         // An edit that changed nothing closes without a save.
         if (!ChangesOutsideFieldRows() && !AllEditedFields.Any(row => row.IsChanged))
@@ -2830,12 +2843,17 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             }
             : write.Problem("make your change again");
 
+        var leftMeanwhile = _saveEnded is not null;
         _saveEnded?.Invoke(problem is null);
 
         // Said even when the pane closed meanwhile, since the edit was not saved; only the pane's refresh is skipped.
         if (problem is not null)
         {
-            Report(problem);
+            // A pane the person left while it saved is off the screen, so the line under its field alone would be missed.
+            if (_disposed || !SaysUnderTheField(write, problem) || leftMeanwhile)
+            {
+                Report(problem);
+            }
 
             if (!_disposed)
             {

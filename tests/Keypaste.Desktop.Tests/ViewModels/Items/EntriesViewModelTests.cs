@@ -355,8 +355,8 @@ public sealed class EntriesViewModelTests : IDisposable
         detail.DraftUsername = "someone-else";
         detail.SaveCommand.Press();
 
-        Assert.NotNull(context.Entries.Error);
-        Assert.Contains("changed this vault", context.Entries.Error, StringComparison.Ordinal);
+        Assert.Contains("changed this vault", detail.UsernameField.SaveProblem, StringComparison.Ordinal);
+        Assert.Null(context.Entries.Error);
 
         using var reopened = ClaimedVault.Open(_vaultPath, Master);
         Assert.NotNull(reopened.Find("from-the-terminal"));

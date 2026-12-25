@@ -28,7 +28,7 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
         Project = project;
         _report = report;
         _announce = announce;
-        BeginRotateCommand = new RelayCommand(() => IsConfirmingRotate = true, () => !IsConfirmingRotate);
+        BeginRotateCommand = session.Changes.Command(() => IsConfirmingRotate = true, () => !IsConfirmingRotate);
         CancelRotateCommand = new RelayCommand(() => IsConfirmingRotate = false);
         RotateCommand = new AsyncRelayCommand(RotateAsync, () => IsConfirmingRotate);
     }

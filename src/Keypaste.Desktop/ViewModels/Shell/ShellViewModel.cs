@@ -129,8 +129,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             }
         };
         BackCommand = new RelayCommand(() => Current = Destinations.UpOf(Current), () => HasBack);
-        ShareCommand = new RelayCommand<EntryName>(OpenShare, item => item is not null && Share is null);
-        ImportCommand = new AsyncRelayCommand(() => OpenImportSheetAsync(), () => _picker is not null && !HasImport);
+        ShareCommand = new RelayCommand<EntryName>(OpenShare, item => item is not null && Share is null && SharedFrom(item).Changes.Allowed);
+        ImportCommand = new AsyncRelayCommand(() => OpenImportSheetAsync(), () => _picker is not null && !HasImport && CanImport);
         ExportCommand = new RelayCommand(OpenExportSheet, () => _picker is not null && VaultForScreens.Session.IsUnlocked && !HasImport);
         CancelTouchCommand = new RelayCommand(_session.CancelHardwareKeyWait, () => IsWaitingForTouch);
 
@@ -1892,7 +1892,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         // Another open vault can hold the item's UUID, so the share must read the vault the item is listed under.
-        _shareVault = EntriesInView?.VaultOfOpen(item) ?? VaultForScreens.Session;
+        _shareVault = SharedFrom(item);
         var share = Sharing(_shareVault, item, CloseShare);
         Share = share;
     }
@@ -1905,8 +1905,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         share?.Dispose();
     }
 
+    /// <summary>The vault Share shares an item from.</summary>
+    private AppVaultSession SharedFrom(EntryName item) => EntriesInView?.VaultOfOpen(item) ?? VaultForScreens.Session;
+
     /// <summary>New project…, from the File menu, New's menu and Projects' +: Projects, in the vault New's menu names, with its create form open.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAdd))]
     private void NewProject() => StartProject(VaultForItems);
 
     private void StartProject(VaultSection vault) => Leave(() =>
@@ -1925,7 +1928,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     });
 
     /// <summary>Import .env…, in the File menu: the import sheet with a <c>.env</c> chosen, where the person says which project it goes into.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanImport))]
     private Task ImportEnvAsync() => OpenImportSheetAsync(ImportKind.DotEnv);
 
     /// <summary>
@@ -2164,6 +2167,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.Edited += OnEdited;
                 session.QuickUnlockChanged += OnSetUpChanged;
                 session.Locked += ForgetRecentSearches;
+                session.Changes.Changed += OnCanChange;
             }
 
             if (watch is not null)
@@ -2184,6 +2188,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         session.Edited -= OnEdited;
         session.QuickUnlockChanged -= OnSetUpChanged;
         session.Locked -= ForgetRecentSearches;
+        session.Changes.Changed -= OnCanChange;
         _recentSearches.Remove(session);
 
         if (_followed.TryGetValue(session, out var watch) && watch is not null)
@@ -2196,7 +2201,18 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>A vault's watch saw its file change or a merge start or finish: the title bar reads the vault in view again, and the sidebar its marks.</summary>
-    private void OnWatchChanged(object? sender, EventArgs e) => Post(() =>
+    private void OnWatchChanged(object? sender, EventArgs e)
+    {
+        // Asked on the watch's own thread, since a file on a slow drive can take a while to answer.
+        foreach (var (session, _) in _followed.ToList().Where(followed => ReferenceEquals(followed.Value, sender)))
+        {
+            session.Changes.Look();
+        }
+
+        Post(() => ShowWatched(sender));
+    }
+
+    private void ShowWatched(object? sender)
     {
         if (sender is not VaultFileWatch watch)
         {
@@ -2209,6 +2225,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         RebuildSidebar();
+    }
+
+    /// <summary>A vault's file was marked read-only or can be written again: the controls that change that vault go off or come back.</summary>
+    private void OnCanChange(object? sender, EventArgs e) => Post(() =>
+    {
+        if (_disposed || sender is not VaultChanges changes)
+        {
+            return;
+        }
+
+        changes.Refresh();
+        NotifyNew();
+        ListSuggestions();
     });
 
     /// <summary>Whether the screen in view reads <paramref name="session"/>'s vault, which a merge or a reload of it shows again.</summary>

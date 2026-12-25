@@ -53,7 +53,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         _owner = owner;
         _restored = restored;
 
-        RestoreCommand = new AsyncRelayCommand(() => RestoreAsync(_selected, confirmed: null), () => _selected is not null);
+        RestoreCommand = session.Changes.Command(() => RestoreAsync(_selected, confirmed: null), () => _selected is not null);
         ConfirmRestoreCommand = new AsyncRelayCommand(ConfirmRestoreAsync, () => Asking is not null);
         CancelRestoreCommand = new RelayCommand(() => Asking = null, () => Asking is not null);
     }

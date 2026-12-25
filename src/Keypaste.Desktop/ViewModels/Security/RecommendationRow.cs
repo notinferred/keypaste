@@ -21,12 +21,12 @@ internal sealed partial class RecommendationRow : ObservableObject, IRecommendat
         EntryPath = RecommendationsViewModel.Shown(findings[0].Entry);
         Keys = [.. findings.Select(finding => new NoteKeyRow(this, finding))];
 
-        MoveCommand = new AsyncRelayCommand(() => owner.MoveAsync([this]), () => NeedsReview && HasIncludedKeys);
-        AskMoveToStageCommand = new RelayCommand(() => owner.AskMoveToStage(this), () => NeedsReview && HasIncludedKeys);
+        MoveCommand = owner.Changes.Command(() => owner.MoveAsync([this]), () => NeedsReview && HasIncludedKeys);
+        AskMoveToStageCommand = owner.Changes.Command(() => owner.AskMoveToStage(this), () => NeedsReview && HasIncludedKeys);
         ConfirmMoveToStageCommand = new AsyncRelayCommand(() => owner.MoveToStageAsync(this), () => ChosenStage is not null && HasIncludedKeys);
         CancelMoveToStageCommand = new RelayCommand(() => Stages = []);
         OpenCommand = new RelayCommand(() => owner.Open(this));
-        DismissCommand = new AsyncRelayCommand(() => owner.DismissAsync(this));
+        DismissCommand = owner.Dismisses(() => owner.DismissAsync(this));
         ReviewAgainCommand = new RelayCommand(() => owner.ReviewAgain(this));
     }
 

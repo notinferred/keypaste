@@ -27,7 +27,9 @@ internal sealed partial class EnvProjectViewModel
     private bool CanRemoveStage(string stage) =>
         !string.Equals(stage, EnvProfileNames.Default, StringComparison.Ordinal) && MembersOf(stage).Count > 0;
 
-    [RelayCommand]
+    private bool CanDelete => Changes.Allowed;
+
+    [RelayCommand(CanExecute = nameof(CanDelete))]
     private void BeginDelete()
     {
         using var read = _session.Read();
@@ -56,7 +58,7 @@ internal sealed partial class EnvProjectViewModel
     [RelayCommand(CanExecute = nameof(CanRemoveSelectedStage))]
     private void BeginRemoveSelectedStage() => BeginRemoveStage(SelectedProfile);
 
-    private bool CanRemoveSelectedStage => CanRemoveStage(SelectedProfile);
+    private bool CanRemoveSelectedStage => Changes.Allowed && CanRemoveStage(SelectedProfile);
 
     /// <summary>Asks before a stage goes; a variable being typed for it is asked about first, since it would go too.</summary>
     internal void BeginRemoveStage(string stage)

@@ -6,7 +6,7 @@ using Keypaste.Desktop.Resources;
 namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>A fixed field of the item. Its value and its actions stay with the item, including placeholder expansion on copy.</summary>
-internal sealed class BuiltInField : ItemField
+internal sealed partial class BuiltInField : ItemField
 {
     private readonly string? _storedName;
 
@@ -27,11 +27,18 @@ internal sealed class BuiltInField : ItemField
             : FieldTypes.OfStandard(_storedName) ?? throw new ArgumentOutOfRangeException(nameof(part));
 
         TypeAndRulesCommand = part == NewItemField.Notes ? new RelayCommand(() => Owner.OpenTypeAndRules(this), () => ShowsValue) : null;
-        RemoveCommand = part is NewItemField.Username or NewItemField.Url or NewItemField.Notes ? new RelayCommand(() => Owner.BeginRemoveField(this), () => ShowsValue) : null;
+        RemoveCommand = part is NewItemField.Username or NewItemField.Url or NewItemField.Notes ? Owner.Changes.Command(() => Owner.BeginRemoveField(this), () => ShowsValue) : null;
         Refresh();
     }
 
     internal NewItemField Part { get; }
+
+    /// <summary>Why the last save of this field was refused, until the next one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSaveProblem))]
+    internal partial string? SaveProblem { get; set; }
+
+    internal override bool HasSaveProblem => SaveProblem is not null;
 
     internal override string? FieldToCheck => ShowsPlaceholder ? _storedName : null;
 

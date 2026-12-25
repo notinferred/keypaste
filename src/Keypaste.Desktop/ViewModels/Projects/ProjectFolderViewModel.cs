@@ -65,10 +65,10 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         _moved = moved ?? (static () => { });
         _choices = new EnvReviewChoices(PlanAgain, offersLinks: false);
 
-        BeginMoveCommand = new RelayCommand(BeginMove, () => OffersMove && !IsReviewingMove);
+        BeginMoveCommand = session.Changes.Command(BeginMove, () => OffersMove && !IsReviewingMove);
         ConfirmMoveCommand = new AsyncRelayCommand(ConfirmMoveAsync, () => IsReviewingMove && CanConvert);
         ImportKeepCommand = new AsyncRelayCommand(ImportKeepAsync, () => IsReviewingMove && _adoption is { ImportRefusal: null, LeavesEverythingOut: false });
-        ChooseFileCommand = new AsyncRelayCommand(ChooseFileAsync, () => _picker is not null);
+        ChooseFileCommand = session.Changes.Command(ChooseFileAsync, () => _picker is not null);
         CancelMoveCommand = new RelayCommand(CancelMove, () => IsReviewingMove);
     }
 

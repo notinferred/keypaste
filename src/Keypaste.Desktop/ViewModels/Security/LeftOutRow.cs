@@ -14,7 +14,7 @@ internal sealed class LeftOutRow
         Item = item;
         Entry = owner.Named(item.Entry);
         Icon = owner.IconOf(item.Uuid);
-        PutBackCommand = new AsyncRelayCommand(() => owner.PutBackAsync(this));
+        PutBackCommand = owner.Changes.Command(() => owner.PutBackAsync(this));
     }
 
     internal CheckedItem Item { get; }

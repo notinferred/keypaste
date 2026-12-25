@@ -819,8 +819,9 @@ public sealed class ItemEditTests
         entries.Detail.SaveCommand.Press();
         shell.Settle();
 
-        Assert.Contains("changed this vault", entries.Error, StringComparison.Ordinal);
-        Assert.True(entries.Detail!.IsEditing, "the edit closed on a save that was refused");
+        Assert.Contains("changed this vault", entries.Detail!.UrlField.SaveProblem, StringComparison.Ordinal);
+        Assert.Null(entries.Error);
+        Assert.True(entries.Detail.IsEditing, "the edit closed on a save that was refused");
 
         using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
         Assert.Equal("theirs", file.Find(_github)!.Username);

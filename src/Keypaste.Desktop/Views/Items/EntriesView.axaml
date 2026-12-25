@@ -24,7 +24,8 @@
          a one-line value its type shows in the clear in a bare text box, any other, a Note's lines included, drawn by the secret editor and kept unless
          typed over, with its eye and its menu in the row's slot. -->
     <DataTemplate x:Key="TemplateFieldRow" x:DataType="itemsvm:EditedFieldRow">
-      <ctl:FieldRow x:Name="TemplateField" Classes="item-field editing" Classes.top-label="{Binding HasLines}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
+      <StackPanel>
+      <ctl:FieldRow x:Name="TemplateField" Classes="item-field editing" DataValidationErrors.HasErrors="{Binding HasProblem}" Classes.top-label="{Binding HasLines}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
         <StackPanel>
           <ctl:FieldCell Classes="in-place" IsEnabled="{Binding IsWritable}">
             <Panel ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
@@ -79,6 +80,8 @@
           <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Value.Note.Length}" Text="{Binding Value.Note}" />
         </StackPanel>
       </ctl:FieldRow>
+      <ContentControl x:Name="TemplateFieldProblem" Classes="item-field-problem" ctl:ShowInView.Scrolls="True" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" Content="{Binding Problem}" />
+      </StackPanel>
     </DataTemplate>
 
     <!-- A person's own field while the item is in Edit: its name typed in the label's place, its value in the cell its type takes where the item shows it,
@@ -86,7 +89,7 @@
     <DataTemplate x:Key="NamedFieldRow" DataType="itemsvm:EditedFieldRow">
       <StackPanel>
       <items:PastedLinesView DataContext="{Binding Paste}" IsVisible="{Binding IsOffered}" />
-      <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" Classes.top-label="{Binding HasLines}" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
+      <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" Classes.top-label="{Binding HasLines}" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasProblem}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
         <ctl:FieldRow.LabelContent>
           <TextBox x:Name="EditedFieldName"
                    Classes="bare field-name"
@@ -205,8 +208,8 @@
           <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Value.Note.Length}" Text="{Binding Value.Note}" />
         </StackPanel>
       </ctl:FieldRow>
-      <ContentControl Classes="item-field-problem" IsVisible="{Binding HasNameProblem}"
-                      ctl:Announcer.Says="{Binding ShownNameProblem}" Content="{Binding ShownNameProblem}" />
+      <ContentControl x:Name="EditedFieldProblem" Classes="item-field-problem" ctl:ShowInView.Scrolls="True" IsVisible="{Binding HasProblem}"
+                      ctl:Announcer.Says="{Binding Problem}" Content="{Binding Problem}" />
       <!-- Said only while the person is in the row, under it. -->
       <ContentControl x:Name="EditedFieldStartsHidden" Classes="item-field-problem help" IsHitTestVisible="False" IsVisible="{Binding SaysStartsHidden}"
                       ctl:Announcer.Says="{Binding StartsHiddenNote}" Content="{Binding StartsHiddenNote}" />
@@ -228,7 +231,7 @@
     <items:ItemFieldTemplate x:Key="ItemFieldRow">
       <items:ItemFieldTemplate.Row>
         <DataTemplate x:DataType="itemsvm:ItemField">
-          <ctl:FieldRow Classes="item-field" IsVisible="{Binding IsShown}" Classes.editing="{Binding IsEditing}" Classes.top-label="{Binding HasLinesUnder}"
+          <ctl:FieldRow Classes="item-field" IsVisible="{Binding IsShown}" DataValidationErrors.HasErrors="{Binding HasSaveProblem}" Classes.editing="{Binding IsEditing}" Classes.top-label="{Binding HasLinesUnder}"
                         Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}" Classes.mono-dots="{Binding Owner.DotsInMonospace}"
                         Label="{Binding DisplayName}" HasAgentMark="{Binding HasAgentMark}" AgentMarkWords="{Binding AgentMarkWords}"
                         ctl:RowClick.Command="{Binding RowCommand}" ctl:RowKeys.Edit="{Binding Owner.EditCommand}"
@@ -550,7 +553,9 @@
             <DockPanel Classes="item-form" Classes.editing="{Binding IsEditing}" Classes.saving="{Binding IsSaving}" IsEnabled="{Binding !IsSaving}">
               <!-- The item's header: its 36 tile, its title in the monospace, typed in place in Edit, the kind and the vault under it, and its
                    buttons at the right; a menu drawn over the rows. -->
-              <Border x:Name="ItemHeader" Classes="item-header" DockPanel.Dock="Top" ZIndex="1">
+              <!-- In a stack, so its height is never offered: a grid offered a new height as a child narrows keeps its old columns (Avalonia 12). -->
+              <StackPanel DockPanel.Dock="Top" ZIndex="1">
+              <Border x:Name="ItemHeader" Classes="item-header">
                 <Grid ColumnDefinitions="Auto,*,Auto">
                   <ctl:IconTile x:Name="ItemTile" Classes.warn="{Binding CertificateExpiresSoon}" Icon="{Binding KindIcon}" Website="{Binding Url}" ToolTip.Tip="{Binding KindLabel}" />
                   <StackPanel Grid.Column="1" Classes="item-heading">
@@ -559,7 +564,13 @@
                       <ctl:FieldCell x:Name="TitleCell" Classes.mono="{Binding IsMachineTitle}" Background="Transparent" IsVisible="{Binding !IsEditing}">
                         <TextBlock x:Name="EntryTitle" Classes="item-title" Classes.mono="{Binding IsMachineTitle}" Classes.unnamed="{Binding IsUnnamed}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </ctl:FieldCell>
-                      <ctl:FieldCell x:Name="TitleEditor" Classes.mono="{Binding IsMachineTitle}" Classes="in-place title" HasError="{Binding HasTitleProblem}" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                      <ctl:FieldCell x:Name="TitleEditor" Classes.mono="{Binding IsMachineTitle}" Classes="in-place title" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                        <ctl:FieldCell.HasError>
+                          <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                            <Binding Path="HasTitleProblem" />
+                            <Binding Path="TitleSaveProblem" Converter="{x:Static ObjectConverters.IsNotNull}" />
+                          </MultiBinding>
+                        </ctl:FieldCell.HasError>
                         <TextBox x:Name="DraftTitle" Classes="bare item-title" Classes.mono="{Binding IsMachineTitle}" Text="{Binding DraftTitle}" ctl:EditorSwap.Paste="{Binding TitlePaste.PasteCommand}" MinHeight="0" Padding="0" VerticalContentAlignment="Center" AutomationProperties.Name="{x:Static res:Strings.Title}" />
                       </ctl:FieldCell>
                     </Panel>
@@ -585,6 +596,7 @@
                         </MultiBinding>
                       </TextBlock.IsVisible>
                     </TextBlock>
+                    <TextBlock x:Name="TitleSaveProblem" Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding TitleSaveProblem, Converter={x:Static ObjectConverters.IsNotNull}}" ctl:Announcer.Says="{Binding TitleSaveProblem}" Text="{Binding TitleSaveProblem}" />
                     <TextBlock x:Name="RenameAgentNote" Classes="caption" TextWrapping="Wrap" Text="{Binding RenameAgentNote}" IsVisible="{Binding RenameAgentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   </StackPanel>
                   <StackPanel x:Name="ItemToolbar" Grid.Column="2" Classes="item-toolbar" VerticalAlignment="Center">
@@ -766,8 +778,9 @@
                 </Popup>
                 </Grid>
               </Border>
+              </StackPanel>
               <!-- The vault can't be changed from here: one line across the pane says why, and no field opens for editing (final 407). -->
-              <ctl:Note x:Name="ReadOnlyNote" DockPanel.Dock="Top" Classes="read-only-note" IsVisible="{Binding IsReadOnlyVault}">
+              <ctl:Note x:Name="ReadOnlyNote" DockPanel.Dock="Top" Classes="read-only-note" IsVisible="{Binding ShowsReadOnlyNote}">
                 <StackPanel>
                   <ctl:KpIcon Classes="muted small" Icon="lock" VerticalAlignment="Center" />
                   <TextBlock Classes="size-13" Foreground="{DynamicResource KpText2}" Text="{Binding ReadOnlyReason}" TextWrapping="Wrap" VerticalAlignment="Center" ctl:Announcer.Says="{Binding ReadOnlyReason}" />
@@ -848,7 +861,9 @@
                         </ItemsControl>
 
                         <ContentControl Content="{Binding UsernameField}" IsVisible="{Binding ShowsUsernameRow}" ContentTemplate="{StaticResource ItemFieldRow}" />
+                        <ContentControl x:Name="UsernameSaveProblem" DataContext="{Binding UsernameField}" Classes="item-field-problem" ctl:ShowInView.Scrolls="True" IsVisible="{Binding HasSaveProblem}" ctl:Announcer.Says="{Binding SaveProblem}" Content="{Binding SaveProblem}" />
                         <ContentControl Content="{Binding PasswordField}" IsVisible="{Binding ShowsPasswordRow}" ContentTemplate="{StaticResource ItemFieldRow}" />
+                        <ContentControl x:Name="PasswordSaveProblem" DataContext="{Binding PasswordField}" Classes="item-field-problem" ctl:ShowInView.Scrolls="True" IsVisible="{Binding HasSaveProblem}" ctl:Announcer.Says="{Binding SaveProblem}" Content="{Binding SaveProblem}" />
                         <ContentControl Content="{Binding CodeField}" IsVisible="{Binding ShowsCodeRow}" ContentTemplate="{StaticResource ItemFieldRow}" />
 
                         <!-- The kind's own fields the item does not hold yet, each an empty row Edit fills. -->
@@ -882,10 +897,12 @@
                         <TextBlock x:Name="DatabaseUrlBreaks" Classes="caption url-breaks" TextWrapping="Wrap" IsVisible="{Binding DatabaseUrlBreaks}" Text="{x:Static res:Strings.DatabaseUrlBreaks}" />
 
                         <ContentControl Content="{Binding UrlField}" IsVisible="{Binding ShowsUrlRow}" ContentTemplate="{StaticResource ItemFieldRow}" />
+                        <ContentControl x:Name="UrlSaveProblem" DataContext="{Binding UrlField}" Classes="item-field-problem" ctl:ShowInView.Scrolls="True" IsVisible="{Binding HasSaveProblem}" ctl:Announcer.Says="{Binding SaveProblem}" Content="{Binding SaveProblem}" />
                         <ContentControl Content="{Binding NotesField}" IsVisible="{Binding ShowsNotesRow}" ContentTemplate="{StaticResource ItemFieldRow}" />
+                        <ContentControl x:Name="NotesSaveProblem" DataContext="{Binding NotesField}" Classes="item-field-problem" ctl:ShowInView.Scrolls="True" IsVisible="{Binding HasSaveProblem}" ctl:Announcer.Says="{Binding SaveProblem}" Content="{Binding SaveProblem}" />
 
                         <!-- An expiry KeePassXC set; once the session's clock passes it, Security's health line below says so. -->
-                        <ctl:FieldRow x:Name="ExpiresRow" Classes="item-field" Classes.editing="{Binding IsEditing}" Label="{Binding ExpiryLabel}" IsVisible="{Binding ShowsExpiryEdit}"
+                        <ctl:FieldRow x:Name="ExpiresRow" Classes="item-field" DataValidationErrors.HasErrors="{Binding ExpiresSaveProblem, Converter={x:Static ObjectConverters.IsNotNull}}" Classes.editing="{Binding IsEditing}" Label="{Binding ExpiryLabel}" IsVisible="{Binding ShowsExpiryEdit}"
                                       ctl:RowKeys.Edit="{Binding EditCommand}">
                           <Panel>
                             <ctl:FieldCell IsVisible="{Binding !IsEditing}">
@@ -914,9 +931,10 @@
                             </ctl:FieldCell>
                           </Panel>
                         </ctl:FieldRow>
+                        <ContentControl x:Name="ExpiresSaveProblem" Classes="item-field-problem" ctl:ShowInView.Scrolls="True" IsVisible="{Binding ExpiresSaveProblem, Converter={x:Static ObjectConverters.IsNotNull}}" ctl:Announcer.Says="{Binding ExpiresSaveProblem}" Content="{Binding ExpiresSaveProblem}" />
 
                         <!-- The item's own tags, edited in Edit; Details' Projects says a project's. -->
-                        <ctl:FieldRow x:Name="TagsRow" Classes="item-field" Classes.top-label="{Binding IsEditing}" Classes.editing="{Binding IsEditing}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTagsRow}"
+                        <ctl:FieldRow x:Name="TagsRow" Classes="item-field" DataValidationErrors.HasErrors="{Binding TagsSaveProblem, Converter={x:Static ObjectConverters.IsNotNull}}" Classes.top-label="{Binding IsEditing}" Classes.editing="{Binding IsEditing}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTagsRow}"
                                       ctl:RowKeys.Edit="{Binding EditCommand}">
                           <Panel>
                           <!-- Edited in place: the tags as chips with ×, and a box whose Return adds one; a project tag change is named before it is kept. -->
@@ -939,6 +957,7 @@
                           </ctl:FieldCell>
                           </Panel>
                         </ctl:FieldRow>
+                        <ContentControl x:Name="TagsSaveProblem" Classes="item-field-problem" ctl:ShowInView.Scrolls="True" IsVisible="{Binding TagsSaveProblem, Converter={x:Static ObjectConverters.IsNotNull}}" ctl:Announcer.Says="{Binding TagsSaveProblem}" Content="{Binding TagsSaveProblem}" />
                       </ctl:GroupedRows>
                       <!-- The person's own fields follow the item's rows in the same list, then a quiet Add field row, which opens Edit with an empty row. -->
                       <StackPanel x:Name="CustomFieldList">

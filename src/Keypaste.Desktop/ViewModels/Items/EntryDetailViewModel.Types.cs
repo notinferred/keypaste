@@ -396,7 +396,7 @@ internal sealed partial class EntryDetailViewModel
             custom?.IsTypeGuessed ?? false,
             rules,
             projects,
-            custom is { IsWritable: true } && !IsEditing,
+            custom is { IsWritable: true } && !IsEditing && CanChange,
             type => _ = RetypeFieldAsync(custom!, type),
             () => TypeAndRules = null,
             () => LimitsRequested?.Invoke())
@@ -404,7 +404,7 @@ internal sealed partial class EntryDetailViewModel
             Anchor = row,
             StartsHidden = row.StartsHidden,
             HideKeptByNewer = row.HideKeptByNewer,
-            HideCommand = row.Type == FieldType.Note && !row.HideKeptByNewer && custom?.IsWritable != false && !IsReadOnlyVault && !IsEditing ? new RelayCommand(() => _ = HideNoteAsync(row)) : null,
+            HideCommand = row.Type == FieldType.Note && !row.HideKeptByNewer && custom?.IsWritable != false && !IsEditing && CanChange ? Changes.Command(() => { _ = HideNoteAsync(row); }) : null,
         };
     }
 

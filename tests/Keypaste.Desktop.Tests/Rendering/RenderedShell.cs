@@ -438,12 +438,12 @@ internal sealed class RenderedShell : IDisposable
         return cell;
     }
 
-    internal EnvProjectViewModel OpenProject()
+    internal EnvProjectViewModel OpenProject(string name = "billing")
     {
         // Environments shows its list beside the environment, so its values get room for a whole long mask only in a wide window.
         Window.Width = 1400;
         var env = Show<EnvSetsViewModel>(DestinationKind.EnvSets);
-        env.OpenCommand.Press("billing");
+        env.OpenCommand.Press(name);
         Drain();
 
         return env.OpenProject!;

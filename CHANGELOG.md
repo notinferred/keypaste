@@ -60,6 +60,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **A vault that can't be written says so before you try:** While the vault's file is read-only, every control that would change it is off, New included, whose tooltip says "Read-only: this vault's file can't be written." Copying, revealing, searching, exporting and your agents' reads go on, and revoking a share link still works. The controls come back once the file can be written, with no restart. An edit already open keeps its Save, and nothing you typed is lost.
+- **A refused save says why at the field:** The reason stands under the field you were editing, with the keys that try again or restore what was there, in place of a notice over the item.
 - **Clearer search.** A result says why it was found on a line under its name, such as “username hostmaster”, where a narrow list cut it short. The menu for where to search says how many items each choice holds, the filter's icon turns blue while a filter narrows the search, and a search that finds nothing offers Search all vaults while another vault is open. A search from Favorites or Shared with me says All vaults, which is what it covers, and keeps to one vault when you choose This vault. As a vault opens, locks or closes, an open search follows: a new vault's items join the results, and those of a vault that locked or closed leave the results and the suggestions at once. The results of a search of All vaults also stay when the vault in view locks, without that vault's items and each with its vault's name, and clearing the search shows the unlock form. The suggestions also find an item added or changed while the search was already in use.
 - **Received shares:** An opened share shows its icon beside its name, who sent it and how often it opens on one line, and Reveal in words on a hidden field's row, with Close apart from Save.
 - **Share when sharing is unavailable:** The sheet says "Sharing is unavailable. Nothing was shared.", and One field names the field it would carry before you choose it.
@@ -335,6 +337,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 ### Fixed
 
 - **Unlocking for your browser on a busy computer:** What your browser asks of a locked keypaste now goes on after you unlock even if keypaste was slow to answer while it waited. Before, one late answer ended the request.
+- **A reference that leads nowhere:** On an item's page, a reference keypaste can't follow says only why. It also said "Agents get what gives.", with the name missing; agents get nothing from it, as before.
 - **Scrolling past a menu keeps its choice:** The mouse wheel over a closed menu, such as one in Settings you just chose from, now scrolls the page. Before, it changed the choice.
 - **Try again makes one link:** While Share's Try again makes a link, Create and copy link waits, so a second link can't be made at the same time.
 - **The notice of a copy no longer covers a sheet's buttons:** At a large text size, where a sheet reaches the window's foot, a notice such as "Share link copied" stands below the title bar until the sheet closes.

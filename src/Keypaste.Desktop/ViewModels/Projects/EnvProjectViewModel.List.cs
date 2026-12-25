@@ -54,7 +54,7 @@ internal sealed partial class EnvProjectViewModel
     internal string RefusedLabel => UseText.ValuesRefused(RefusedCount, Rows.All(row => !row.IsRefused || row.Broken is { IsMissing: true }));
 
     /// <summary>Add an item to the chosen stage…, from the stage's menu, as Items in each stage's Add item does.</summary>
-    internal RelayCommand BeginAddEntryToStageCommand => _beginAddEntryToStage ??= new RelayCommand(() => BeginAddEntry(SelectedProfile));
+    internal RelayCommand BeginAddEntryToStageCommand => _beginAddEntryToStage ??= Changes.Command(() => BeginAddEntry(SelectedProfile));
 
     /// <summary>"Add an item to dev…", the stage's menu's words for it.</summary>
     internal string AddEntryToStageLabel => UseText.AddAnItemTo(StageTitle);

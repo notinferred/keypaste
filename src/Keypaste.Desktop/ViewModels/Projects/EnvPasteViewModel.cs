@@ -85,9 +85,9 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         SaveNewCommand = new AsyncRelayCommand(SaveNewAsync, () => CanSaveNew);
         ConfirmCommand = new AsyncRelayCommand(ConfirmAsync, () => CanSave);
         CancelCommand = new RelayCommand(Cancel, () => IsPreviewing);
-        PasteCommand = new AsyncRelayCommand(PasteDotEnvAsync);
+        PasteCommand = session.Changes.Command(PasteDotEnvAsync);
         PasteIntoNameCommand = new AsyncRelayCommand(PasteIntoNameAsync);
-        FocusCommand = new RelayCommand(AskForFocus);
+        FocusCommand = session.Changes.Command(AskForFocus);
     }
 
     /// <summary>The new variable's name as typed: capitals, digits and <c>_</c>, normalized as it is typed (<see cref="EnvNameTyping"/>).</summary>

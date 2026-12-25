@@ -574,6 +574,34 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Equal("Work/github › GITHUB_TOKEN", Row(detail, "GH_TOKEN").ReferenceText);
     }
 
+    /// <summary>A Reference says what agents get by naming its source, and one that leads nowhere says only why.</summary>
+    [Fact]
+    public void A_reference_that_leads_nowhere_says_why_and_nothing_of_what_agents_get()
+    {
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.True(vault.SetFields(_item,
+            [
+                new FieldWrite("Linked", FieldReferences.To(_item with { Uuid = vault.EntryUuid(_item) }, "Region"), Type: FieldType.Reference),
+                new FieldWrite("Lost", FieldReferences.To(_item with { Uuid = vault.EntryUuid(_item) }, "Nowhere"), Type: FieldType.Reference),
+                new FieldWrite("By title", "{REF:P@T:Sentry}", Type: FieldType.Reference),
+            ]));
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+
+        Assert.Equal("Agents get what Work/deploy-box › Region gives.", Row(detail, "Linked").AgentsGet);
+
+        foreach (var name in (string[])["Lost", "By title"])
+        {
+            var row = Row(detail, name);
+            Assert.False(row.HasAgentsGet);
+            Assert.NotEmpty(row.ReferenceText);
+        }
+    }
+
     /// <summary>A Private key made Text in Type and rules waits on the rules' sheet, which names what agents then get; Cancel keeps the type.</summary>
     [Fact]
     public void Retyping_a_private_key_as_text_asks_first_and_Cancel_keeps_it()

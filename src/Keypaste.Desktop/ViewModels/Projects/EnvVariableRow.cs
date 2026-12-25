@@ -37,8 +37,8 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
 
         CopyValueCommand = new AsyncRelayCommand(CopyAsync);
         CopyReferenceCommand = new AsyncRelayCommand(CopyReferenceAsync);
-        RemoveCommand = new RelayCommand(() => _owner.BeginRemove(this));
-        ReplaceCommand = new RelayCommand(() => _owner.BeginReplace(this));
+        RemoveCommand = _owner.Changes.Command(() => _owner.BeginRemove(this));
+        ReplaceCommand = _owner.Changes.Command(() => _owner.BeginReplace(this));
     }
 
     /// <summary>The variable's name, as the vault holds it.</summary>

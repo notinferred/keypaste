@@ -67,13 +67,14 @@ public sealed class ItemStatesTests : IDisposable
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         var detail = entries.Detail!;
 
-        Assert.True(detail.IsReadOnlyVault);
-        Assert.Equal("Read-only: this vault's file can't be written.", detail.ReadOnlyReason);
-
+        // Marked since the last look at the file, so Edit still shows as on, and asks the file itself.
         detail.EditCommand.Press();
 
         Assert.False(detail.IsEditing);
+        Assert.True(detail.IsReadOnlyVault);
+        Assert.Equal("Read-only: this vault's file can't be written.", detail.ReadOnlyReason);
         Assert.Equal(detail.ReadOnlyReason, entries.Error);
+        Assert.False(detail.EditCommand.CanExecute(null));
     }
 
     [Fact]
