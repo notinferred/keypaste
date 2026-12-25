@@ -38,7 +38,7 @@ public sealed class SayWhatIsHappeningTests
     private readonly ManualClock _clock = new(AppClock.Start);
 
     [Theory]
-    [InlineData(nameof(ToastTone.Success), "circle-check")]
+    [InlineData(nameof(ToastTone.Success), "check")]
     [InlineData(nameof(ToastTone.Information), "info")]
     [InlineData(nameof(ToastTone.Warning), "alert-triangle")]
     public Task A_toast_draws_its_tone(string tone, string icon) => HeadlessSession.On(() =>
