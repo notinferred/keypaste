@@ -104,6 +104,7 @@ internal sealed partial class MainWindow : Window
         Opened += (_, _) =>
         {
             ApplyZoom();
+            TakeFrame();
             NoteBounds();
         };
 
@@ -123,6 +124,7 @@ internal sealed partial class MainWindow : Window
             {
                 if (!_closed)
                 {
+                    TakeFrame();
                     NoteBounds();
                 }
             },
@@ -211,17 +213,9 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
-        // The main screen first, where a window on no screen comes back to.
-        var areas = screens.All
-            .OrderByDescending(screen => screen.IsPrimary)
-            .Select(ScreenArea.Of)
-            .ToList();
-        var placed = WindowPlacement.Fit(saved, new Size(MinWidth, MinHeight), areas);
+        var placed = WindowPlacement.Fit(saved, new Size(MinWidth, MinHeight), Areas(screens));
 
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        Position = placed.Position;
-        Width = placed.Size.Width;
-        Height = placed.Size.Height;
+        Place(placed);
         _normal = (placed.Position, placed.Size);
         WindowState = saved.Mode switch
         {
@@ -230,6 +224,51 @@ internal sealed partial class MainWindow : Window
             _ => WindowState.Normal,
         };
     }
+
+    /// <summary>Opens a window that was never placed in the middle of its screen, no larger than the screen has room for, before it shows.</summary>
+    internal void PlaceFirst()
+    {
+        if (Screens is { ScreenCount: > 0 } screens && (screens.ScreenFromPoint(Position) ?? screens.Primary) is { } screen)
+        {
+            Place(WindowPlacement.Centre(new Size(Width, Height), new Size(MinWidth, MinHeight), ScreenArea.Of(screen)));
+        }
+    }
+
+    // The main screen first, where a window on no screen comes back to.
+    private List<ScreenArea> Areas(Screens screens) =>
+        [.. screens.All.OrderByDescending(screen => screen.IsPrimary).Select(screen => ScreenArea.Of(screen).Within(_frame))];
+
+    private void Place((PixelPoint Position, Size Size) placed)
+    {
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Position = placed.Position;
+        Width = placed.Size.Width;
+        Height = placed.Size.Height;
+    }
+
+    // A system says what it draws around a window only once it shows, on Linux a moment after.
+    private void TakeFrame()
+    {
+        if (_frame == default && FrameSize is { } whole)
+        {
+            HoldFrame(new Size(Math.Max(0, whole.Width - ClientSize.Width), Math.Max(0, whole.Height - ClientSize.Height)));
+        }
+    }
+
+    /// <summary>Makes room on the screen for the <paramref name="frame"/> the system draws around the window, such as Linux's title bar.</summary>
+    internal void HoldFrame(Size frame)
+    {
+        _frame = frame;
+
+        if (frame != default && WindowState == WindowState.Normal && Screens is { ScreenCount: > 0 } screens)
+        {
+            var minimum = HoldMinimum();
+            var now = new WindowLayout(Position.X, Position.Y, (int)Math.Ceiling(Width), (int)Math.Ceiling(Height), WindowMode.Normal, false);
+            Place(WindowPlacement.Fit(now, minimum, Areas(screens)));
+        }
+    }
+
+    private Size _frame;
 
     /// <summary>How the window stands, at its own bounds under any maximize, or null before it has ever had bounds.</summary>
     /// <param name="sidebarHidden">Whether the sidebar is hidden, which the shell holds.</param>
@@ -244,7 +283,7 @@ internal sealed partial class MainWindow : Window
     }
 
     private ScreenArea? ScreenInUse() =>
-        Screens is { ScreenCount: > 0 } screens && (screens.ScreenFromWindow(this) ?? screens.Primary) is { } screen ? ScreenArea.Of(screen) : null;
+        Screens is { ScreenCount: > 0 } screens && (screens.ScreenFromWindow(this) ?? screens.Primary) is { } screen ? ScreenArea.Of(screen).Within(_frame) : null;
 
     private Size HoldMinimum()
     {

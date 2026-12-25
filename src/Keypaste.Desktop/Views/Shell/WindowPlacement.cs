@@ -3,7 +3,7 @@ using Keypaste.Core.Settings;
 
 namespace Keypaste.Desktop.Views.Shell;
 
-/// <summary>Where a kept window goes on the screens there are now.</summary>
+/// <summary>Where a window goes on the screens there are now, as it was left or for the first time.</summary>
 internal static class WindowPlacement
 {
     /// <summary>The smallest the window goes at <paramref name="zoom"/>: the design's minimum scaled, but never more than its screen holds, so every zoom stays open to a small screen and the body scrolls inside.</summary>
@@ -35,6 +35,18 @@ internal static class WindowPlacement
                 Math.Clamp(saved.X, area.X, Math.Max(area.X, area.Right - spanX)),
                 Math.Clamp(saved.Y, area.Y, Math.Max(area.Y, area.Bottom - spanY))),
             new Size(width, height));
+    }
+
+    /// <summary>Puts a window that was never placed in the middle of <paramref name="area"/>, no larger than the area.</summary>
+    /// <param name="size">The size it opens at where there is room, in device-independent pixels.</param>
+    /// <param name="minimum">The window's minimum size, in device-independent pixels.</param>
+    /// <param name="area">The screen it opens on.</param>
+    /// <returns>Its position in screen units and its size in device-independent pixels.</returns>
+    internal static (PixelPoint Position, Size Size) Centre(Size size, Size minimum, ScreenArea area)
+    {
+        var middle = area.WorkingArea.CenterRect(new PixelRect(PixelSize.FromSize(size, area.Scaling)));
+
+        return Fit(new WindowLayout(middle.X, middle.Y, (int)Math.Ceiling(size.Width), (int)Math.Ceiling(size.Height), WindowMode.Normal, false), minimum, [area]);
     }
 
     private static long Overlap(WindowLayout saved, ScreenArea screen)

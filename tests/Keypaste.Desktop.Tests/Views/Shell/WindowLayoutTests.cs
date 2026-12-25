@@ -87,6 +87,81 @@ public sealed class WindowLayoutTests
         Assert.Equal(new PixelPoint(0, 0), position);
     }
 
+    /// <summary>The first window at its own size where there is room, else as large as the taskbar or Dock leaves, never under the smallest size unless the screen is.</summary>
+    [Theory]
+    [InlineData("1024x768 with a taskbar", 0, 0, 1024, 728, 1, 0, 0, 1024, 728)]
+    [InlineData("1366x768 with a taskbar", 0, 0, 1366, 728, 1, 43, 0, 1280, 728)]
+    [InlineData("1280x800 with a menu bar and a Dock", 0, 25, 1280, 705, 1, 0, 25, 1280, 705)]
+    [InlineData("1920x1080 at 150%", 0, 0, 1920, 1020, 1.5, 0, 0, 1280, 680)]
+    [InlineData("1024x768 at 150%, which is under the smallest size", 0, 0, 1024, 728, 1.5, 0, 0, 1024 / 1.5, 728 / 1.5)]
+    [InlineData("1920x1080 left of the first screen", -1920, 0, 1920, 1040, 1, -1600, 120, 1280, 800)]
+    [InlineData("1024x768 left of the first screen", -1024, 0, 1024, 728, 1, -1024, 0, 1024, 728)]
+    [InlineData("2560x1440, where there is room", 0, 0, 2560, 1400, 1, 640, 300, 1280, 800)]
+    public Task The_first_window_is_whole_and_in_the_middle_of_its_screen(
+        string screen, int left, int top, int across, int down, double scaling, int x, int y, double width, double height) => HeadlessSession.On(() =>
+    {
+        var area = new ScreenArea(new PixelRect(left, top, across, down), scaling);
+
+        var placed = WindowPlacement.Centre(new Size(1280, 800), WindowPlacement.Minimum(1, area), area);
+
+        Assert.True((new PixelPoint(x, y), new Size(width, height)) == placed, $"on {screen} it opens at {placed.Position}, {placed.Size}");
+    });
+
+    [Fact]
+    public void A_frame_the_system_draws_takes_its_room_from_the_screen()
+    {
+        var area = new ScreenArea(new PixelRect(-1920, 25, 1920, 1000), 1.5).Within(new Size(2, 30.5));
+
+        Assert.Equal(new PixelRect(-1920, 25, 1917, 954), area.WorkingArea);
+    }
+
+    [Fact]
+    public Task A_first_window_larger_than_its_screen_opens_at_the_screens_size() => HeadlessSession.On(() =>
+    {
+        var window = new MainWindow { Width = 4000, Height = 3000 };
+        var area = window.Screens!.Primary!.WorkingArea;
+
+        window.PlaceFirst();
+        window.Show();
+        WindowInput.Drain();
+
+        Assert.Equal((area.Position, new Size(area.Width, area.Height)), (window.Position, window.ClientSize));
+        window.Close();
+    });
+
+    /// <summary>Linux draws its title bar around the window, and says how high only once the window shows.</summary>
+    [Fact]
+    public Task A_frame_drawn_around_a_window_that_fills_the_screen_is_brought_onto_it() => HeadlessSession.On(() =>
+    {
+        var window = new MainWindow { Width = 4000, Height = 3000 };
+        var area = window.Screens!.Primary!.WorkingArea;
+        window.PlaceFirst();
+        window.Show();
+        WindowInput.Drain();
+
+        window.HoldFrame(new Size(2, 30));
+        WindowInput.Drain();
+
+        Assert.Equal((area.Position, new Size(area.Width - 2, area.Height - 30)), (window.Position, window.ClientSize));
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_frame_leaves_a_window_with_room_for_it_where_it_is() => HeadlessSession.On(() =>
+    {
+        var window = new MainWindow { Width = 800, Height = 600 };
+        window.PlaceFirst();
+        window.Show();
+        WindowInput.Drain();
+        var before = window.Layout(false);
+
+        window.HoldFrame(new Size(2, 30));
+        WindowInput.Drain();
+
+        Assert.Equal(before, window.Layout(false));
+        window.Close();
+    });
+
     [Fact]
     public Task Saved_bounds_are_restored_and_read_back_as_they_were() => HeadlessSession.On(() =>
     {
@@ -494,6 +569,7 @@ public sealed class WindowLayoutTests
         lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
 
         var main = lifetime.MainWindow!;
+        Assert.Equal(WindowStartupLocation.Manual, main.WindowStartupLocation);
         main.Show();
         WindowInput.Drain();
         main.Close();

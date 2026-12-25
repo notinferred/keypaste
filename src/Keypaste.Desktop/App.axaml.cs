@@ -272,6 +272,7 @@ internal sealed partial class App : Application, IDisposable
         }
         else
         {
+            _window.PlaceFirst();
             _window.Opened += NoteUntouchedLayout;
         }
 
