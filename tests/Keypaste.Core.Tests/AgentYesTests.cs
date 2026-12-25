@@ -38,7 +38,7 @@ public sealed class AgentYesTests : IDisposable
     {
         TheoryData<AskedFor, YesSize, bool, bool, bool, string> all = [];
 
-        foreach (var asked in new[] { AskedFor.Command, AskedFor.WebRequest, AskedFor.Read, AskedFor.Save, AskedFor.Trash, AskedFor.DeleteForever, AskedFor.Pick })
+        foreach (var asked in new[] { AskedFor.Command, AskedFor.WebCall, AskedFor.Read, AskedFor.Save, AskedFor.Trash, AskedFor.DeleteForever, AskedFor.Pick })
         {
             foreach (var size in new[] { YesSize.Key, YesSize.Environment, YesSize.Project, YesSize.Projects, YesSize.Sight })
             {
@@ -144,7 +144,7 @@ public sealed class AgentYesTests : IDisposable
         AccessActions.Read => "Read values",
         AccessActions.Commands or AccessActions.WebRequests => "Use",
         AccessActions.Save => "Save keys it was given",
-        AccessActions.Edit => "Move to Trash or mark expired",
+        AccessActions.Edit => "Move to Trash",
         AccessActions.Replace => "Replace secrets",
         _ => "Delete forever",
     };
@@ -264,5 +264,6 @@ public sealed class AgentYesTests : IDisposable
         In = asked == AskedFor.Pick ? null : _vault.Place("shopfront", "dev"),
         What = asked == AskedFor.Command ? "npm run migrate" : "Renamed",
         At = _now,
+        KeyHasValue = false,
     };
 }

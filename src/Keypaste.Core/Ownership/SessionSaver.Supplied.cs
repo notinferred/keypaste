@@ -84,7 +84,7 @@ public sealed partial class SessionSaver
         string? refusal = null;
         var isOutdated = false;
         var made = isAsked
-            ? new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person saved the value the agent supplied, marked as supplied by it; it was not sent back")
+            ? new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person saved the value the agent supplied, marked as supplied by it; it was not sent back") { Replaced = chosen.Shown.Replaces }
             : new SaveReply(AuditDecision.Granted, AuditMethod.Allowed, $"saved without asking, marked as supplied by the agent: the person {SettingWords.Decided(decided)}") { Decided = AuditDecider.Of(decided) };
 
         var written = LoggedWrite.Run(

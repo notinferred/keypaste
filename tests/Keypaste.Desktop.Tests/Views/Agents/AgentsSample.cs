@@ -87,6 +87,15 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         return new((string?)null);
     }
 
+    public ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences> change)
+    {
+        Connected.Add(agent);
+        return SaveAsync(change);
+    }
+
+    /// <summary>The agents connected in the vault, in order.</summary>
+    internal List<string> Connected { get; } = [];
+
     /// <summary>Made by the real engine for a made-up Mac with every tool on it, and running it only notes that it ran.</summary>
     public Task<(ToolPlan? Plan, string? Problem)> PlanAsync(AgentTool tool)
     {
@@ -160,9 +169,9 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     }
 
     /// <summary>Keeps an answer for keys in an environment.</summary>
-    internal AgentsSample Keep(Who who, string environment, AccessRule answer, AccessEnd? end = null)
+    internal AgentsSample Keep(Who who, string environment, AccessRule answer, AccessEnd? end = null, string project = Services)
     {
-        var place = Access.Place(Services, environment);
+        var place = Access.Place(project, environment);
         AccessPlace at = new() { Vault = Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) };
         Access.Keep(Current.With(new AccessSentence(AccessStatement.NewId(), who, AccessActions.Use, at, null, answer) { End = end }));
         Changed?.Invoke(this, EventArgs.Empty);

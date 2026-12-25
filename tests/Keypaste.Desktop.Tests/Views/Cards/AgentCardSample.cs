@@ -14,6 +14,7 @@ internal sealed class AgentCardSample : IDisposable
     internal static readonly TimeSpan Time = TimeSpan.FromSeconds(45);
 
     private readonly List<AgentCardViewModel> _cards = [];
+    private AskedKey? _long;
 
     internal AgentCardSample()
     {
@@ -32,6 +33,9 @@ internal sealed class AgentCardSample : IDisposable
         Access.Key("shopfront", "production", "PORT");
         Password = Access.Key("shopfront", "dev", "DATABASE_PASSWORD");
     }
+
+    internal const string LongProject = "customer-notifications-gateway";
+    internal const string LongEnvironment = "integration-testing-europe-west";
 
     internal AccessVault Access { get; } = new();
 
@@ -84,13 +88,27 @@ internal sealed class AgentCardSample : IDisposable
 
     internal AgentAsk Trash() => Ask(AskedFor.Trash, "Nothing uses it any more.", Dev, string.Empty, Old);
 
-    internal AgentAsk Send() => Ask(AskedFor.WebRequest, "Send one test email.", Dev, "POST api.resend.com/emails", Resend);
+    internal AgentAsk Send() => Ask(AskedFor.WebCall, "Send one test email.", Dev, "POST api.resend.com/emails", Resend);
 
     internal AgentAsk AddWebhook() => Ask(AskedFor.Add, "Needed to verify webhooks from Resend.", Dev, string.Empty, Unsaved("RESEND_WEBHOOK_SECRET"));
 
     internal AgentAsk Pick() => Ask(AskedFor.Pick, "A Cloudflare token that can edit DNS.", null, string.Empty, Cloudflare, CloudflareLogin);
 
-    internal AgentAsk Save() => Ask(AskedFor.Save, "I created it for the newsletter.", Dev, string.Empty, Unsaved("RESEND_API_KEY"));
+    internal AgentAsk Save() => Ask(AskedFor.Save, "I created it for the newsletter.", Dev, string.Empty, Unsaved("RESEND_API_KEY")) with { KeyHasValue = false };
+
+    internal AgentAsk SaveOver() => Ask(AskedFor.Save, "The old one was revoked.", Dev, string.Empty, Resend) with { KeyHasValue = true };
+
+    /// <summary>A command in a project and an environment whose names are each as long as a line shows.</summary>
+    internal AgentAsk LongNames()
+    {
+        if (_long is null)
+        {
+            _long = Access.Key(LongProject, LongEnvironment, "DATABASE_URL");
+            Access.Key(LongProject, "production", "DATABASE_URL");
+        }
+
+        return Migrate() with { Keys = [_long], In = Access.Place(LongProject, LongEnvironment) };
+    }
 
     internal AgentAsk MoveIn() => Ask(AskedFor.MoveIn, "The deploy script needs it.", Dev, string.Empty, GitHub);
 

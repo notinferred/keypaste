@@ -316,7 +316,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         var isFirst = _access.Agents.All(agent => string.Equals(agent.Name, AgentName, StringComparison.Ordinal));
         AgentAccessPage page = new(_access, who, isFirst, _clock.GetLocalNow(), _ => null);
         var chosen = Picker.Choice;
-        return SeenChoice.Of(_access.Current, who).IsSame(chosen) ? null : await _access.SaveAsync(page.See(chosen));
+        return await _access.ConnectAsync(AgentName, SeenChoice.Of(_access.Current, who).IsSame(chosen) ? access => access.Sentences : page.See(chosen));
     }
 
     private void OnAccessChanged(object? sender, EventArgs e) =>

@@ -102,7 +102,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     {
         // Until the person says which vault this is, a sentence can't say which one it is for.
         var isUnfit = false;
-        var problem = _access.Current.MayBe.Count > 0 ? Strings.SayWhichVaultFirst : await _access.SaveAsync(Fitting) ?? (isUnfit ? Strings.AnotherSettingStandsInTheWay : null);
+        var problem = _access.Current.MayBe.Count > 0 ? Strings.SayWhichVaultFirst : await _access.SaveAsync(Fitting) ?? (isUnfit ? Page?.WhyUnfit(change) ?? Strings.AnotherSettingStandsInTheWay : null);
         Problem = Sheet is null ? problem ?? string.Empty : string.Empty;
         return problem;
 

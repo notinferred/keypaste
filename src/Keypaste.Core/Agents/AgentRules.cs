@@ -913,6 +913,12 @@ public sealed record AgentRules
         }
     }
 
+    /// <summary>These rules with an agent connected in the vault: one that isn't gets nothing of it.</summary>
+    /// <param name="name">A named agent's label.</param>
+    /// <returns>The new rules.</returns>
+    /// <exception cref="ArgumentException">The name is not one agent's.</exception>
+    public AgentRules Connecting(string name) => Known(name);
+
     /// <summary>These rules knowing an agent, added following Every agent's run if it is new.</summary>
     private AgentRules Known(string name)
     {

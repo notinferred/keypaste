@@ -27,4 +27,10 @@ internal interface IAgentAccess : IAccessReader
     /// <param name="change">Makes the new sentences from those that decide at that moment, so one saved meanwhile isn't lost.</param>
     /// <returns>Null once they are kept, or why they aren't, in words for the person.</returns>
     ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change);
+
+    /// <summary>Connects an agent in this vault, with what it sees kept in the same save; one that isn't connected gets nothing of it.</summary>
+    /// <param name="agent">The name its requests carry.</param>
+    /// <param name="change">Makes the new sentences, as for <see cref="SaveAsync"/>.</param>
+    /// <returns>Null once it is kept, or why it isn't, in words for the person.</returns>
+    ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences> change);
 }

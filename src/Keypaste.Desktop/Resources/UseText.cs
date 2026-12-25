@@ -583,6 +583,16 @@ internal static class UseText
         ? names[0]
         : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
+    /// <summary>What still asks: <c>Private keys, passkeys and other changes still ask.</c></summary>
+    /// <param name="things">What does.</param>
+    internal static string StillAsk(IReadOnlyList<string> things) => string.Format(CultureInfo.CurrentCulture, Strings.TheseStillAsk, Capitalized(Listed(things)));
+
+    /// <summary>What to say where one setting keeps a change from being made.</summary>
+    /// <param name="setting">The setting and its answer, such as <c>Northwind: Asks</c>.</param>
+    /// <param name="isOfAllAgents">Whether it is on the page of all agents and not on this one.</param>
+    internal static string StandsInTheWay(string setting, bool isOfAllAgents) =>
+        string.Format(CultureInfo.CurrentCulture, isOfAllAgents ? Strings.ValueOnAllAgentsStandsInTheWay : Strings.ValueStandsInTheWay, setting);
+
     /// <summary>How many lines the Agents card lists under its summary.</summary>
     internal const int MaximumLines = 5;
 
@@ -823,6 +833,8 @@ internal static class UseText
     /// <summary>"Show …" for a folded fold, "Hide …" for an open one.</summary>
     internal static string ShowOrHide(bool folded, string what) =>
         string.Format(CultureInfo.CurrentCulture, folded ? Strings.ShowValue : Strings.HideValue, what);
+
+    internal static string CommandsUsed(int count) => string.Format(CultureInfo.CurrentCulture, Strings.CommandsUsedValue, Count(count));
 
     /// <summary>A count as the app shows it, in the person's culture and grouped as it groups thousands; nothing for zero where <paramref name="hideZero"/>, as a sidebar place shows no empty count.</summary>
     internal static string Count(long count, bool hideZero = false) =>

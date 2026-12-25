@@ -1950,10 +1950,25 @@
   <data name="WhenItAsksValue" xml:space="preserve"><value>When it asks: {0}</value></data>
   <data name="WhenShouldItAskYou" xml:space="preserve"><value>When should it ask you?</value></data>
   <data name="EveryTime" xml:space="preserve"><value>Every time</value></data>
+  <data name="ACommandUsed" xml:space="preserve"><value>A command used</value></data>
+  <data name="CommandsUsedValue" xml:space="preserve"><value>{0} commands used</value></data>
+  <data name="SavedDeed" xml:space="preserve"><value>Saved</value></data>
+  <data name="ChangedDeed" xml:space="preserve"><value>Changed</value></data>
+  <data name="DeniedDeed" xml:space="preserve"><value>Denied</value></data>
+  <data name="RefusedDeed" xml:space="preserve"><value>Refused</value></data>
+  <data name="ReadDeed" xml:space="preserve"><value>Read</value></data>
   <data name="PerProject" xml:space="preserve"><value>Per project</value></data>
   <data name="DontAsk" xml:space="preserve"><value>Don’t ask</value></data>
   <data name="EveryKeyItCanSee" xml:space="preserve"><value>Every key it can see.</value></data>
-  <data name="TheseStillAsk" xml:space="preserve"><value>Private keys, passkeys, reading secret values and other changes still ask.</value></data>
+  <data name="TheseStillAsk" xml:space="preserve"><value>{0} still ask.</value></data>
+  <data name="TheOnesYouSetToAsk" xml:space="preserve"><value>keys you set to ask</value></data>
+  <data name="PrivateKeysInAList" xml:space="preserve"><value>private keys</value></data>
+  <data name="PasskeysInAList" xml:space="preserve"><value>passkeys</value></data>
+  <data name="ReadingSecretValues" xml:space="preserve"><value>reading secret values</value></data>
+  <data name="SavingKeysItWasGiven" xml:space="preserve"><value>saving keys it was given</value></data>
+  <data name="MovingToTrash" xml:space="preserve"><value>moving to Trash</value></data>
+  <data name="DeletingForever" xml:space="preserve"><value>deleting forever</value></data>
+  <data name="OtherChanges" xml:space="preserve"><value>other changes</value></data>
   <data name="WhatYouSetStays" xml:space="preserve"><value>What you set for one project or item stays as it is.</value></data>
   <data name="AsTheRowsSay" xml:space="preserve"><value>As its page says, row by row.</value></data>
   <data name="SomeAsk" xml:space="preserve"><value>Some ask</value></data>
@@ -1966,6 +1981,8 @@
   <data name="ExceptPrivateKeysAndMarked" xml:space="preserve"><value>except private keys, passkeys, setup keys and keys marked not secret</value></data>
   <data name="ExceptWhereReadingIsNever" xml:space="preserve"><value>except where reading is Never</value></data>
   <data name="ExceptWhereReadingIsNotNever" xml:space="preserve"><value>except where reading isn’t Never</value></data>
+  <data name="ValueStandsInTheWay" xml:space="preserve"><value>Nothing changed. “{0}” stands in the way, so change that one first.</value></data>
+  <data name="ValueOnAllAgentsStandsInTheWay" xml:space="preserve"><value>Nothing changed. “{0}” on the All agents page stands in the way, so change that one first.</value></data>
   <data name="AnotherSettingStandsInTheWay" xml:space="preserve"><value>Nothing changed. Another setting here stands in the way, so change that one first.</value></data>
   <data name="SayWhichVaultFirst" xml:space="preserve"><value>Nothing changed. First say which vault this is.</value></data>
   <data name="InValueJoin" xml:space="preserve"><value> in </value></data>

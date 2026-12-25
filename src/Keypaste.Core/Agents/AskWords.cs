@@ -52,17 +52,18 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
 
         var agent = AgentName(ask.Agent);
         var what = DisplayTextSanitizer.SanitizeWhole(ask.What).Replace('\n', ' ').Replace('\t', ' ').Trim();
-        IReadOnlyList<Word> run = ask.For == AskedFor.WebRequest ? [new Word("To call "), Name(what)] : [new Word("To run "), Name(what)];
+        IReadOnlyList<Word> run = ask.For == AskedFor.WebCall ? [new Word("To call "), Name(what)] : [new Word("To run "), Name(what)];
         IReadOnlyList<Word> with = [new Word("with "), .. Names([.. ask.Keys.Select(key => key.Name)], LineLength)];
         var key = ask.Keys.Count > 0 ? ask.Keys[0] : new AskedKey(string.Empty, string.Empty, null, RequestSubject.OfField("password"), new RuledType(FieldType.Secret));
         var (hint, hintText) = HintOf(ask, agent);
 
         (string Question, IReadOnlyList<IReadOnlyList<Word>> Lines) said = ask.For switch
         {
-            AskedFor.Command or AskedFor.WebRequest => (UseOf(ask, key), [run, with]),
+            AskedFor.Command or AskedFor.WebCall => (UseOf(ask, key), [run, with]),
             AskedFor.Read => ($"Show {agent} this value?", [Beside(key.Name, " from ", At(ask, key)), [new Word("It goes into the conversation.")]]),
             AskedFor.Make => ($"Make {ShownName.Of(key.Name)}?", [[new Word("in "), .. At(ask, key)]]),
             AskedFor.Add => ($"Add {ShownName.Of(key.Name)}", [[new Word("to "), .. At(ask, key)]]),
+            AskedFor.Save when ask.IsOverAKey => ($"Replace {ShownName.Of(key.Name)}?", [[new Word("in "), .. At(ask, key)]]),
             AskedFor.Save => ($"Save {ShownName.Of(key.Name)}?", [[new Word("to "), .. At(ask, key)]]),
             AskedFor.Rename => ("Rename this item?", [Renamed(key.Title, what), [new Word("in "), .. Within(ask, key)]]),
             AskedFor.Edit => ("Edit this item?", [Beside(key.Title, " in ", Within(ask, key)), [Name(what)]]),
@@ -173,7 +174,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         var shown = lines.SelectMany(line => line).Where(word => word.IsName).Select(word => word.Text).ToHashSet(StringComparer.Ordinal);
         var names = ask.For switch
         {
-            AskedFor.Command or AskedFor.WebRequest => ask.Keys.Select(key => key.Name).Append(what),
+            AskedFor.Command or AskedFor.WebCall => ask.Keys.Select(key => key.Name).Append(what),
             AskedFor.Rename or AskedFor.Edit => ask.Keys.Select(key => key.Title).Append(what),
             AskedFor.Trash or AskedFor.DeleteForever => ask.Keys.Select(key => key.Title),
             _ => [],
@@ -184,7 +185,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     private static List<AskFact> FactsOf(AgentAsk ask, string what)
     {
         List<AskFact> facts = [];
-        Add(ask.For switch { AskedFor.Command => "Command", AskedFor.WebRequest => "Request", AskedFor.Rename => "New name", _ => "Change" }, what, isName: true);
+        Add(ask.For switch { AskedFor.Command => "Command", AskedFor.WebCall => "Request", AskedFor.Rename => "New name", _ => "Change" }, what, isName: true);
         Add(ask.Keys.Count == 1 ? "Key" : "Keys", ask.For == AskedFor.Pick ? string.Empty : string.Join('\n', ask.Keys.Select(key => Line(key.Name))), isName: true);
         Add("Item", ask.For == AskedFor.Pick ? string.Empty : string.Join('\n', ask.Keys.Select(key => Line(key.Title)).Distinct(StringComparer.Ordinal)), isName: false);
         Add("Project", ask.In is { } at ? $"{Line(at.Project)} {Line(at.Environment)}" : string.Empty, isName: true);

@@ -106,6 +106,9 @@ public sealed record AuditEntry
     /// <summary>On an agent's request for a value, its bridge's label when that names one agent; empty otherwise.</summary>
     public string RequesterLabel { get; init; } = string.Empty;
 
+    /// <summary>The <c>--expose</c> patterns an agent's bridge was started with, as the line records them; empty where it records none.</summary>
+    internal IReadOnlyList<string> Exposure { get; init; } = [];
+
     /// <summary>Each entry a run or token line released or asked about, sanitized; empty otherwise.</summary>
     public IReadOnlyList<string> Entries { get; init; } = [];
 
@@ -595,6 +598,9 @@ public static class AuditReader
             Origin = Repeated(root, "origin", sanitized),
             Requester = Repeated(root, "requester", sanitized),
             RequesterLabel = Repeated(root, "requester_label", sanitized),
+            Exposure = root.TryGetProperty("exposure", out var globs) && globs.ValueKind == JsonValueKind.Array
+                ? [.. globs.EnumerateArray().Where(glob => glob.ValueKind == JsonValueKind.String).Select(glob => glob.GetString()!)]
+                : [],
             Entries = EntryPaths(root, "entries"),
             Request = Text(root, "request"),
             Decided = DeciderOf(root, sanitized),

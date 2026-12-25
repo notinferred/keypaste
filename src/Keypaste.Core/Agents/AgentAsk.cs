@@ -7,7 +7,7 @@ public enum AskedFor
     Command = 0,
 
     /// <summary>Send a web request that carries them.</summary>
-    WebRequest = 1,
+    WebCall = 1,
 
     /// <summary>Get the value itself.</summary>
     Read = 2,
@@ -112,6 +112,12 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>Another environment that has a value for a key that isn't saved, whose value the person can use.</summary>
     public string? AlsoIn { get; init; }
 
+    /// <summary>
+    /// For a save, whether its key has a value already, which the new one would replace. It is looked up in the vault and never taken from
+    /// the agent; null, for nobody looked, counts as yes, so the save asks as a replacement.
+    /// </summary>
+    public bool? KeyHasValue { get; init; }
+
     /// <summary>When it asked.</summary>
     public DateTimeOffset At { get; init; }
 
@@ -121,7 +127,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>What Always allow would answer from then on; nothing where a yes is only ever for this one time.</summary>
     public AccessActions Lasting => For switch
     {
-        AskedFor.Command or AskedFor.WebRequest or AskedFor.Pick or AskedFor.Setting => AccessActions.Use,
+        AskedFor.Command or AskedFor.WebCall or AskedFor.Pick or AskedFor.Setting => AccessActions.Use,
         AskedFor.Read => AccessActions.Read,
         AskedFor.Save when !IsOverAKey => AccessActions.Save,
         AskedFor.Trash => AccessActions.Edit,
@@ -133,7 +139,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     public AccessActions Doing => For switch
     {
         AskedFor.Command or AskedFor.Pick or AskedFor.Setting => AccessActions.Commands,
-        AskedFor.WebRequest => AccessActions.WebRequests,
+        AskedFor.WebCall => AccessActions.WebRequests,
         AskedFor.Make or AskedFor.Add => AccessActions.Make,
         AskedFor.Rename or AskedFor.Edit or AskedFor.MoveIn => AccessActions.Edit,
         AskedFor.Replace => AccessActions.Replace,
@@ -161,13 +167,12 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     internal AccessDecision Decide(LinkedAccess access, AccessActions action, DateTimeOffset now) =>
         AccessRequest.DecideAll(Keys.Select(key => Request(access, key, action)).OfType<AccessRequest>(), now);
 
-    // A value sent for a key that is there takes the place of the one it has.
-    private bool IsOverAKey => For == AskedFor.Save && Keys.Any(key => key.Item is not null);
+    internal bool IsOverAKey => For == AskedFor.Save && KeyHasValue != false;
 
     private static ArgumentException Several => new("Only a command, a web request and a pick are about several keys, and a new value is for one.", nameof(Keys));
 
     private static bool Carries(AskedFor asked, IReadOnlyList<AskedKey>? keys) =>
-        keys is null or { Count: < 2 } || asked is AskedFor.Command or AskedFor.WebRequest or AskedFor.Pick
+        keys is null or { Count: < 2 } || asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Pick
         || (asked == AskedFor.Replace && keys is [var now, var next] && (now.Name, now.Title, now.Item, now.Field) == (next.Name, next.Title, next.Item, next.Field));
 
     private AccessRequest? Request(LinkedAccess access, AskedKey key, AccessActions action) =>

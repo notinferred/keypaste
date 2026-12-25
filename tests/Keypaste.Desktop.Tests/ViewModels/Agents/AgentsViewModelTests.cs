@@ -1,3 +1,4 @@
+using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
@@ -119,7 +120,7 @@ public sealed class AgentsViewModelTests
         whole.PressCommand.Execute(null);
         Assert.True(whole.IsOpen);
         var parts = screen.Page.Others.Where(row => row.IsPart).ToList();
-        Assert.Equal(["Save keys it was given: Asks", "Move to Trash or mark expired: Asks", "Delete forever: Asks"], parts.Select(row => row.Spoken));
+        Assert.Equal(["Save keys it was given: Asks", "Move to Trash: Asks", "Delete forever: Asks"], parts.Select(row => row.Spoken));
         Choose(parts[^1], "Never");
         Assert.Equal("Delete forever: Never", screen.Page.Others.Last(row => row.IsPart).Spoken);
         whole.PressCommand.Execute(null);
@@ -184,6 +185,58 @@ public sealed class AgentsViewModelTests
             Assert.Null(screen.Sheet);
             Assert.Equal($"When it asks: {name}", screen.Page.WhenWords);
         }
+    }
+
+    /// <summary>What a person set to ask, and what no setting frees, is named before Don't ask is saved, and nothing that doesn't ask is.</summary>
+    [Fact]
+    public void Dont_ask_names_only_what_still_asks_for_this_agent()
+    {
+        using AgentsSample on = new();
+        on.WithClaude();
+        using var screen = Screen(on);
+        Assert.Equal("Private keys, passkeys, reading secret values and other changes still ask.", StillAsk());
+        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read | AccessActions.Save, new AccessPlace { Vault = on.Current.Vault, InSight = true }, null, AccessRule.Allow)));
+        on.Keep(Who.AllAgents, "prod", AccessRule.Ask);
+        Assert.Equal("Keys you set to ask, private keys, passkeys, moving to Trash, deleting forever and other changes still ask.", StillAsk());
+        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Edit | AccessActions.DeleteForever, new AccessPlace { Vault = on.Current.Vault, InSight = true }, null, AccessRule.Block)));
+        on.Keep(Who.AllAgents, "prod", AccessRule.Block);
+        Assert.Equal("Private keys, passkeys and other changes still ask.", StillAsk());
+
+        string StillAsk()
+        {
+            screen.Page!.ChangeWhenCommand.Execute(null);
+            var sheet = screen.When!;
+            sheet.Tiles.Single(tile => tile.Name == Strings.DontAsk).IsTaken = true;
+            var said = sheet.SecondLine;
+            sheet.Tiles.Single(tile => tile.Name == Strings.EveryTime).IsTaken = true;
+            Assert.Empty(sheet.SecondLine);
+            sheet.CloseCommand.Execute(null);
+            return said;
+        }
+    }
+
+    /// <summary>All agents may use private keys unasked and one item asks, so one agent alone can't be set to ask every time.</summary>
+    [Fact]
+    public void A_setting_in_the_way_is_named_with_the_page_it_is_on()
+    {
+        using AgentsSample on = new();
+        on.WithThree();
+        AccessPlace all = new() { Vault = on.Current.Vault, InSight = true };
+
+        foreach (var kind in new[] { FieldType.PrivateKey, FieldType.Passkey })
+        {
+            on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Use, all, new RuledType(kind), AccessRule.Allow)));
+        }
+
+        on.Access.Keep(on.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Use, new AccessPlace { Vault = on.Current.Vault, Item = on.Database.Item }, null, AccessRule.Ask)));
+        using var screen = Screen(on);
+        screen.Open(screen.Agents[1]);
+        var kept = on.Current.Sentences.Access;
+        screen.Page!.ChangeWhenCommand.Execute(null);
+        screen.When!.Tiles.Single(tile => tile.Name == Strings.EveryTime).IsTaken = true;
+        screen.When.SaveCommand.Execute(null);
+        Assert.Matches("^Nothing changed\\. “.+: Asks” on the All agents page stands in the way, so change that one first\\.$", screen.When!.Problem);
+        Assert.Equal(kept, on.Current.Sentences.Access);
     }
 
     [Fact]

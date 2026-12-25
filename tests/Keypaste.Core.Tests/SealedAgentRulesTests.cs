@@ -675,13 +675,13 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         Assert.True(acmeRules.TryRead(out var work, out _));
         Assert.Equal((AccessRule.Ask, AccessRule.Ask), (work.ForTarget(new RuledType(FieldType.Secret)).Rule, work.ForTarget(new RuledType(FieldType.Note)).Rule));
-        Assert.False(acmeRules.TryRewriteEarlierForm(() => true, out _));
+        Assert.False(acmeRules.TryRewriteEarlierForm(() => true, () => [], out _));
 
         SealedAgentRules personalRules = new(_file, () => _vault, Saved, shared);
         Check(isWritten: false);
-        Assert.True(personalRules.TryRewriteEarlierForm(() => true, out problem), problem);
+        Assert.True(personalRules.TryRewriteEarlierForm(() => true, () => [], out problem), problem);
         Check(isWritten: true);
-        Assert.False(personalRules.TryRewriteEarlierForm(() => true, out _));
+        Assert.False(personalRules.TryRewriteEarlierForm(() => true, () => [], out _));
         Assert.Equal(written, File.ReadAllBytes(shared.Path));
 
         void Check(bool isWritten)
@@ -757,7 +757,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.False(held.Runs(_agent));
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
         var edited = File.ReadAllText(_file.Path);
-        Assert.False(_rules.TryRewriteEarlierForm(() => true, out _));
+        Assert.False(_rules.TryRewriteEarlierForm(() => true, () => [], out _));
         Assert.Equal(edited, File.ReadAllText(_file.Path));
     }
 

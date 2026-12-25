@@ -344,9 +344,13 @@ public sealed class SealedAgentRules(
             return read.Rules;
         }
 
-        var (root, items, _, _) = open.ReadAccessPlaces();
-        KnownVault here = new(AccessConversion.VaultId(home, _file.VaultKey, root), _file.VaultKey, root, open.Path);
-        return read.Rules with { Sentences = AccessConversion.Convert(earlier, here, items) };
+        return read.Rules with { Sentences = AccessConversion.Convert(earlier, Here(home, open), open.ReadAccessPlaces().Items) };
+    }
+
+    private KnownVault Here(string home, Vault open)
+    {
+        var root = open.ReadAccessPlaces().Root;
+        return new(AccessConversion.VaultId(home, _file.VaultKey, root), _file.VaultKey, root, open.Path);
     }
 
     /// <inheritdoc/>
@@ -620,20 +624,50 @@ public sealed class SealedAgentRules(
 
     /// <inheritdoc/>
     /// <remarks>A file whose seal does not hold is left as it is, so it still says the defaults hold.</remarks>
-    public bool TryRewriteEarlierForm(Func<bool> mayWrite, out string problem)
+    public bool TryRewriteEarlierForm(Func<bool> mayWrite, Func<IReadOnlyList<EarlierAgent>> agents, out string problem)
     {
         ArgumentNullException.ThrowIfNull(mayWrite);
+        ArgumentNullException.ThrowIfNull(agents);
 
         problem = string.Empty;
         var open = _vault();
         SettleIfFree(open);
 
-        if (Earlier(open) is null || !mayWrite())
+        var isEarlier = Earlier(open) is not null;
+
+        if (!isEarlier && (!_file.TryReadFile(out var own, out _) || own.Present))
         {
             return false;
         }
 
-        return TryWrite(rules => rules, out problem);
+        var used = agents();
+
+        if ((!isEarlier && used.Count == 0) || !mayWrite())
+        {
+            return false;
+        }
+
+        return TryWrite(rules => used.Aggregate(rules, Connecting), out problem);
+
+        AgentRules Connecting(AgentRules rules, EarlierAgent agent)
+        {
+            if (rules.Agents.Count >= AgentRules.MaximumAgents || open is null || _file.HomeId() is not { } home)
+            {
+                return rules;
+            }
+
+            var connected = rules.Connecting(agent.Name);
+            var here = Here(home, open);
+            var sentences = connected.Sentences;
+            return connected with
+            {
+                Sentences = sentences with
+                {
+                    Vaults = sentences.Vaults.Count == 0 ? [here] : sentences.Vaults,
+                    Seen = [.. sentences.Seen, .. AccessConversion.Seen(agent.Name, agent.Patterns, sentences.Vaults.Count == 0 ? here.Id : sentences.Vaults[0].Id, isReached: true)],
+                },
+            };
+        }
     }
 
     /// <summary>The seal of rules for a home under a key.</summary>

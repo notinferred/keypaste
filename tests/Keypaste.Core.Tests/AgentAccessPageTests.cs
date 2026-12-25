@@ -37,7 +37,7 @@ public sealed class AgentAccessPageTests : IDisposable
     {
         Assert.Equal(["Development: Asks once", "Production: Asks once", "Everything else: Asks", "Private keys and passkeys: Asks"], Page().CanUse().Select(Line));
         Assert.Equal(["Read values into the conversation: Asks", "Private keys, passkeys and setup keys: Never"], Page().Doing(AccessActions.Read).Select(Line));
-        Assert.Equal(["Save keys it was given: Asks", "Move to Trash or mark expired: Asks", "Delete forever: Asks"], AgentAccessPage.Changes.Select(action => Line(Assert.Single(Page().Doing(action)))));
+        Assert.Equal(["Save keys it was given: Asks", "Move to Trash: Asks", "Delete forever: Asks"], AgentAccessPage.Changes.Select(action => Line(Assert.Single(Page().Doing(action)))));
         Assert.Equal(WhenItAsks.PerProject, Page().When());
         Assert.Equal("All projects", SeenChoice.Of(_vault.Current, _claude).Words());
     }

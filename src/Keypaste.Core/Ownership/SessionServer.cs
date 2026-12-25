@@ -241,7 +241,7 @@ public sealed class SessionServer : IDisposable
     {
         var recorder = new RequestRecorder(audit);
 
-        if (!options.Rules.TryRewriteEarlierForm(() => recorder.Opens, out _))
+        if (!options.Rules.TryRewriteEarlierForm(() => recorder.Opens, Used, out _))
         {
             return;
         }
@@ -255,13 +255,16 @@ public sealed class SessionServer : IDisposable
             RewroteEarlierFormReason,
             session,
             options.Vault.Key));
+
+        IReadOnlyList<EarlierAgent> Used() =>
+            options.AuditPath is { } path && AuditReader.TryRead(path, out var lines, out _, out _) ? EarlierAgents.In(lines, options.Vault.Key) : [];
     }
 
     /// <summary>What the line for rewriting a rules file an earlier keypaste wrote says.</summary>
     internal const string RewroteEarlierFormReason =
-        "keypaste wrote this computer's agent rules again in its own form, with its format version: rules by field type, leaving out rules by "
-        + "category, the usernames switch and every remembered answer but an Always block, which an earlier keypaste kept and this one no longer reads, "
-        + "and the sites where a browser filled a login; each agent's run that was off follows Every agent, whose run is off";
+        "keypaste wrote this vault's agent rules again in its own form, with its format version: each Block an earlier keypaste kept is a Never, what "
+        + "it allowed asks, and the agents that used this vault are connected in it, seeing no more than they were set up to; the sites where a browser "
+        + "filled a login and the usernames switch are left out";
 
     /// <summary>Builds what answers agents for one unlock and binds its endpoint.</summary>
     /// <param name="pipeName">The vault's endpoint, as <see cref="ApproverEndpoint"/> names it.</param>

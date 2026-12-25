@@ -45,7 +45,7 @@ public sealed class EarlierRulesStopTests : IDisposable
         var earlier = isShared ? null : File.ReadAllBytes(_file.Path);
         var refused = Refused(Rules());
         Assert.NotEmpty(refused);
-        Assert.True(Rules().TryRewriteEarlierForm(() => true, out var problem), problem);
+        Assert.True(Rules().TryRewriteEarlierForm(() => true, () => [], out var problem), problem);
         File.Move(_file.Path, _file.Path + ".next");
 
         if (earlier is not null)
@@ -56,7 +56,7 @@ public sealed class EarlierRulesStopTests : IDisposable
         Assert.Equal(refused, Refused(Rules()));
         Assert.True(Rules().TryChange(rules => rules.WithRun("cursor", run: false), out problem), problem);
         Assert.Equal(refused, Refused(Rules()));
-        Assert.False(Rules().TryRewriteEarlierForm(() => true, out _));
+        Assert.False(Rules().TryRewriteEarlierForm(() => true, () => [], out _));
     }
 
     private SealedAgentRules Rules() => new(_file, () => _vault, Saved, _shared);

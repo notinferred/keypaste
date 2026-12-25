@@ -2,6 +2,7 @@ using System.Text;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
@@ -79,6 +80,8 @@ public sealed class ValueSaveRequestTests : IDisposable
         Assert.DoesNotContain(_value, Encoding.UTF8.GetString(ApproverProtocol.Encode(reply)), StringComparison.Ordinal);
         Assert.DoesNotContain(_value, _log.Text(), StringComparison.Ordinal);
         Assert.Equal("request_save", Assert.Single(_log.Lines()).GetProperty("tool").GetString());
+        Assert.EndsWith(RequestRecords.InPlaceOfAnother, Assert.Single(_log.Lines()).GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(RequestRecords.InPlaceOfAnother, reply.Reason, StringComparison.Ordinal);
         Assert.Equal("agent", Assert.Single(_log.Lines()).GetProperty("actor").GetString());
         Assert.Equal(_vault.EntryUuid(_github), Assert.Single(_log.Lines()).GetProperty("args").GetProperty("item").GetString());
     }
@@ -95,6 +98,7 @@ public sealed class ValueSaveRequestTests : IDisposable
 
         Assert.Equal((AuditDecision.Granted, AuditDecision.Granted), (item.Decision, variable.Decision));
         Assert.Equal((true, false), (itemPrompt.Creates, itemPrompt.Replaces));
+        Assert.All(_log.Lines(), line => Assert.DoesNotContain(RequestRecords.InPlaceOfAnother, line.GetProperty("reason").GetString(), StringComparison.Ordinal));
         Assert.True(variablePrompt.ForProject);
         Assert.Equal(_value, Reopened(vault => vault.ReadField(new EntryName("work", "stripe"), "STRIPE_KEY")));
         Assert.True(Reopened(vault => vault.Fields(new EntryName("work", "stripe"))!.Single().IsProtected));

@@ -45,7 +45,7 @@ public sealed class AccessSentencesFileTests : IDisposable
         var counted = EarlierCount();
         var before = Read(ignored: null);
 
-        Assert.True(_rules.TryRewriteEarlierForm(() => true, out var problem), problem);
+        Assert.True(_rules.TryRewriteEarlierForm(() => true, () => [], out var problem), problem);
 
         var after = Read(ignored: null);
         Assert.Equal(AgentRulesFile.Canonical(before), AgentRulesFile.Canonical(after));

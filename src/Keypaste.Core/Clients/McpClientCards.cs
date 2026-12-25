@@ -73,6 +73,9 @@ public static class McpClientCards
 
     private static readonly HashSet<string> _bridgeTools = new([AuditTools.List, AuditTools.Find, AuditTools.Credential, AuditTools.Set, AuditTools.Save, AuditTools.Value, AuditTools.ItemChange, AuditTools.Run], StringComparer.Ordinal);
 
+    /// <summary>Whether a line is of something an agent asked through a bridge; a run from a terminal, the shell hook or a token names a client but has none.</summary>
+    internal static bool IsFromABridge(AuditEntry line) => _bridgeTools.Contains(line.Tool);
+
     /// <summary>Builds the cards: each agent, each tool found on this computer, and every other agent.</summary>
     /// <param name="connected">The clients attached to the live session.</param>
     /// <param name="audit">Audit entries read so far.</param>
@@ -131,8 +134,7 @@ public static class McpClientCards
 
         foreach (var entry in audit)
         {
-            // A run from a terminal, the shell hook or a token names a client but has no bridge.
-            if (!_bridgeTools.Contains(entry.Tool)
+            if (!IsFromABridge(entry)
                 || entry.Actor != AuditActor.Agent
                 || !string.Equals(entry.Vault, vaultKey, StringComparison.Ordinal)
                 || entry.At is not { } at

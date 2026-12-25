@@ -50,11 +50,13 @@ public interface IAgentRules
     /// <summary>
     /// Writes again, sealed and in this keypaste's form, a file whose seal holds and that an earlier keypaste wrote in its own: one still
     /// naming the sites a browser filled a login on, or keeping a run switch for each agent where Every agent now holds the one most follow.
+    /// The agents that used the vault then are listed as connected in it, seeing no more than they were set up to.
     /// </summary>
     /// <param name="mayWrite">Asked only once there is something to write, and nothing is written unless it says yes.</param>
+    /// <param name="agents">Finds those agents; asked only where the vault has no file in this keypaste's form.</param>
     /// <param name="problem">Why it was not written when it needed to be, otherwise empty.</param>
     /// <returns>Whether it was written.</returns>
-    bool TryRewriteEarlierForm(Func<bool> mayWrite, out string problem)
+    bool TryRewriteEarlierForm(Func<bool> mayWrite, Func<IReadOnlyList<EarlierAgent>> agents, out string problem)
     {
         problem = string.Empty;
         return false;

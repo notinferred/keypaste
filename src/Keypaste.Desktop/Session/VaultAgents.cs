@@ -1,0 +1,241 @@
+using Keypaste.Core;
+using Keypaste.Core.Agents;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Requests;
+using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
+
+namespace Keypaste.Desktop.Session;
+
+/// <summary>What the screens for agents read and change in one open vault: its rules as they decide, the agents connected in it, and what those did.</summary>
+/// <remarks>
+/// It is read again every <see cref="Interval"/> and after each change, and <see cref="Changed"/> is raised only when something shown did.
+/// An agent is listed once the person connected it in this vault, for one they didn't has nothing here to set.
+/// </remarks>
+internal sealed class VaultAgents : IAgentAccess, IDisposable
+{
+    /// <summary>How often it is read again.</summary>
+    internal static readonly TimeSpan Interval = TimeSpan.FromSeconds(2);
+
+    private readonly AppAuthority _authority;
+    private readonly string _auditPath;
+    private readonly TimeProvider _clock;
+    private readonly Action<Action> _post;
+    private readonly ITimer _timer;
+    private readonly List<AuditEntry> _lines = [];
+    private AuditPosition _position = AuditPosition.Start;
+    private IReadOnlyList<McpToolFinding> _tools = [];
+    private VaultContents _contents = VaultContents.None;
+    private LinkedAccess? _current;
+    private IReadOnlyList<object> _shown = [];
+    private bool _disposed;
+
+    /// <param name="authority">What answers agents in the vault, which is open.</param>
+    /// <param name="auditPath">The audit log.</param>
+    /// <param name="clock">Tells the time.</param>
+    /// <param name="post">Runs an action on the UI thread.</param>
+    internal VaultAgents(AppAuthority authority, string auditPath, TimeProvider clock, Action<Action> post)
+    {
+        (_authority, _auditPath, _clock, _post) = (authority, auditPath, clock, post);
+        _authority.RulesChanged += OnRulesChanged;
+        Read();
+        _timer = clock.CreateTimer(_ => post(Refresh), null, Interval, Interval);
+    }
+
+    /// <inheritdoc/>
+    public event EventHandler? Changed;
+
+    /// <inheritdoc/>
+    public LinkedAccess Current => _current ?? throw new InvalidOperationException("the vault locked before its agents were read");
+
+    /// <summary>Whether there is a vault to show, open and answered for.</summary>
+    internal bool IsReadable => _current is not null;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<AskedPlace> Places => _contents.Places;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ConnectedAgent> Agents { get; private set; } = [];
+
+    /// <inheritdoc/>
+    public VaultHoldings Holds => new(
+        Path.GetFileNameWithoutExtension(_authority.Session.VaultPath) ?? string.Empty,
+        [.. _contents.Places.DistinctBy(place => place.ProjectId, StringComparer.Ordinal).Select(place => new HeldPlace(place.ProjectId, place.Project))],
+        [.. _contents.Folders.Select(folder => new HeldPlace(folder.Id, folder.Name) { Around = folder.Within })],
+        [
+            .. _contents.Items.Select(item => new HeldItem(item.Id, item.Name.Title, EntryKinds.Icon(EntryKinds.Of(item.Kind)))
+            {
+                IsName = item.Projects.Count > 0 && EnvConvention.IsValidKey(item.Name.Title, out _),
+                Folders = item.Folders,
+                Projects = item.Projects,
+            }),
+        ]);
+
+    /// <inheritdoc/>
+    public int KeysNotSecret => _contents.KeysNotSecret;
+
+    /// <summary>The tools found on this computer and what their own settings start for keypaste.</summary>
+    internal IReadOnlyList<McpToolFinding> Tools
+    {
+        get => _tools;
+        set
+        {
+            _tools = value;
+            Refresh();
+        }
+    }
+
+    /// <inheritdoc/>
+    public LinkedAccess Read(AccessSentences sentences) => Linked(sentences) ?? throw new InvalidOperationException("the vault locked while its agents were shown");
+
+    /// <inheritdoc/>
+    public IReadOnlyList<AgentDeed> Today(string? agent)
+    {
+        var now = _clock.GetLocalNow();
+        return
+        [
+            .. _lines
+                .Where(line => line.Actor == AuditActor.Agent && line.At is { } at && at.ToOffset(now.Offset).Date == now.Date && (agent is null || string.Equals(line.Label, agent, StringComparison.Ordinal)))
+                .SelectMany(line => DeedOf(line) is { } deed ? NamesOf(line).Select(name => (Deed: deed, Name: name, At: line.At!.Value)) : [])
+                .GroupBy(deed => (deed.Deed, deed.Name))
+                .Select(same => new AgentDeed([new Word(WordsOf(same.Key.Deed, same.Count())), new Word(ShownName.Of(same.Key.Name), IsName: true)], same.Max(deed => deed.At)))
+                .OrderByDescending(deed => deed.At),
+        ];
+    }
+
+    /// <inheritdoc/>
+    public ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change) => new(Save(AgentNames.Any, change, connects: false));
+
+    /// <inheritdoc/>
+    public ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences> change) => new(Save(agent, change, connects: true));
+
+    /// <summary>Reads everything again and says so where something shown changed.</summary>
+    internal void Refresh()
+    {
+        if (!_disposed && Read())
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        _disposed = true;
+        _authority.RulesChanged -= OnRulesChanged;
+        _timer.Dispose();
+    }
+
+    private void OnRulesChanged(object? sender, EventArgs e) => _post(Refresh);
+
+    private string? Save(string agent, Func<LinkedAccess, AccessSentences> change, bool connects)
+    {
+        var isUnread = false;
+        var reply = _authority.ChangeRules(agent, rules =>
+        {
+            if (Linked(rules.Sentences) is not { } linked)
+            {
+                isUnread = true;
+                return rules;
+            }
+
+            var changed = rules with { Sentences = change(linked) };
+            return connects ? changed.Connecting(agent) : changed;
+        });
+
+        Refresh();
+        return isUnread ? Strings.VaultIsLocked : reply.Changed ? null : reply.Reason;
+    }
+
+    private LinkedAccess? Linked(AccessSentences sentences) => _authority.Session.Identity is { } identity
+        ? _authority.Session.Read<LinkedAccess?>(vault => LinkedAccess.Read(vault, identity, sentences), null)
+        : null;
+
+    // Whether anything a screen shows is another than at the last read.
+    private bool Read()
+    {
+        if (!_authority.TryRules(out var rules, out _) || Linked(rules.Sentences) is not { } linked)
+        {
+            return false;
+        }
+
+        ReadLines();
+        _contents = _authority.Session.Read(VaultContents.Read, VaultContents.None);
+        _current = linked;
+        Agents =
+        [
+            .. McpClientCards.Build(_authority.Clients, _lines, _authority.Session.Identity!.Key, rules, _tools, _clock.GetUtcNow())
+                .Where(card => rules.Agents.Any(known => string.Equals(known.Name, card.Label, StringComparison.Ordinal)))
+                .Select(ConnectedAgent.From)
+                .OfType<ConnectedAgent>()
+                .OrderBy(agent => agent.Title, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(agent => agent.Name, StringComparer.Ordinal),
+        ];
+
+        IReadOnlyList<object> shown =
+        [
+            .. linked.Sentences.Access, .. linked.Sentences.Seen, .. linked.Sentences.Suggestions, .. linked.MayBe,
+            .. Agents, .. _contents.Places, _contents.Items.Count, _contents.Folders.Count, _contents.KeysNotSecret, _position.Line,
+        ];
+        (var before, _shown) = (_shown, shown);
+        return !before.SequenceEqual(shown);
+    }
+
+    private void ReadLines()
+    {
+        if (!AuditReader.TryReadFrom(_auditPath, _position, out var added, out var next, out _, out _))
+        {
+            return;
+        }
+
+        // A replaced log is read from its start again.
+        if (next.Line < _position.Line || (added.Count > 0 && added[0].Line <= _position.Line))
+        {
+            _lines.Clear();
+        }
+
+        var now = _clock.GetUtcNow();
+        var key = _authority.Session.Identity?.Key;
+        _position = next;
+        _lines.AddRange(added.Where(line => string.Equals(line.Vault, key, StringComparison.Ordinal)));
+        _lines.RemoveAll(line => line.At is not { } at || now - at > McpClientCards.SeenWindow);
+    }
+
+    private enum Deed
+    {
+        Command,
+        Read,
+        Saved,
+        Changed,
+        Denied,
+        Refused,
+    }
+
+    private static Deed? DeedOf(AuditEntry line) => line.Tool switch
+    {
+        AuditTools.List or AuditTools.Find or AuditTools.Summary or AuditTools.WaitForUnlock => null,
+        _ when !line.Granted => string.Equals(line.Method, "prompt", StringComparison.Ordinal) ? Deed.Denied : Deed.Refused,
+        AuditTools.Run => Deed.Command,
+        AuditTools.Save => Deed.Saved,
+        AuditTools.ItemChange => Deed.Changed,
+        AuditTools.Credential or AuditTools.Set or AuditTools.Value => Deed.Read,
+        _ => null,
+    };
+
+    private static IEnumerable<string> NamesOf(AuditEntry line) =>
+        line.Entries.Count > 0 ? line.Entries.Select(entry => EntryName.Parse(entry).Title).Distinct(StringComparer.Ordinal)
+        : line.Field.Length > 0 && line.Field != SaveRequestRules.Password ? [line.Field]
+        : line.Entry.Length > 0 ? [EntryName.Parse(line.Entry).Title]
+        : [];
+
+    private static string WordsOf(Deed deed, int times) => deed switch
+    {
+        Deed.Command => times == 1 ? Strings.ACommandUsed : UseText.CommandsUsed(times),
+        Deed.Saved => Strings.SavedDeed,
+        Deed.Changed => Strings.ChangedDeed,
+        Deed.Denied => Strings.DeniedDeed,
+        Deed.Refused => Strings.RefusedDeed,
+        _ => Strings.ReadDeed,
+    } + " ";
+}

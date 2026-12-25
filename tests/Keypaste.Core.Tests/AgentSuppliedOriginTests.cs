@@ -1,6 +1,7 @@
 using System.Text;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Xunit;
@@ -83,13 +84,14 @@ public sealed class AgentSuppliedOriginTests : IDisposable
     public async Task Replacing_a_value_an_agent_supplied_names_who_supplied_it_and_when()
     {
         await _owner.SaveAsync(new SaveRequest { Item = "work/stripe", Field = "STRIPE_KEY", Reason = "new key", Exposure = ["**"], Value = _supplied });
-        _owner.Channel.AnswerSupplied = _ => (0, false);
+        _owner.Channel.AnswerSupplied = _ => (0, true);
         _owner.Clock.Advance(TimeSpan.FromMinutes(2));
 
         await _owner.SaveAsync(new SaveRequest { Item = "work/stripe", Field = "STRIPE_KEY", Reason = "another key", Exposure = ["**"], Value = "rk_test_SECOND" });
 
         var target = _owner.Channel.SuppliedPrompts[^1].Targets[0];
         Assert.True(target.Replaces);
+        Assert.Equal([false, true], _owner.Log.Lines().Select(line => line.GetProperty("reason").GetString()!.EndsWith(RequestRecords.InPlaceOfAnother, StringComparison.Ordinal)));
         Assert.Equal($"supplied by claude-code on {DateOnly.FromDateTime(_owner.Clock.GetLocalNow().DateTime).ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)}", target.Changed);
     }
 

@@ -124,10 +124,11 @@ public sealed partial class SessionSaver
         // Whether it replaces a value is what the vault holds, whatever the agent says or leaves out.
         var decided = decider.Decide(
             access,
-            check.Replaces ? AskedFor.Replace : request.Supplied ? AskedFor.Save : AskedFor.Add,
+            request.Supplied ? AskedFor.Save : check.Replaces ? AskedFor.Replace : AskedFor.Add,
             check.Creates ? holder with { Uuid = null } : holder,
             RequestSubject.OfField(request.Named),
-            request.ForProject ? access.Linked.PlaceNamed(request.Project, request.Environment) : null);
+            request.ForProject ? access.Linked.PlaceNamed(request.Project, request.Environment) : null,
+            check.Replaces);
 
         if (decided.Rule == AccessRule.Block)
         {
@@ -185,7 +186,7 @@ public sealed partial class SessionSaver
         EditResult? result = null;
         var isOutdated = false;
         string? unmarked = null;
-        var made = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it") { Where = where };
+        var made = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it") { Where = where, Replaced = check.Replaces };
         var written = LoggedWrite.Run(
             _write,
             lifetime,

@@ -260,18 +260,19 @@ public sealed partial class ApproverHandler
     /// <param name="name">The entry.</param>
     /// <param name="subject">The field as a request names it, or the attachment.</param>
     /// <param name="place">The environment it is asked for in, or null when none was named.</param>
+    /// <param name="hasValue">For a save, whether the vault holds a value for the key; null, for nobody looked, counts as yes.</param>
     /// <returns>The decision.</returns>
     /// <remarks>
     /// A type this computer recorded and that is stricter than the one the vault stores now is weighed too, and the stricter answer and the
     /// stricter release form are taken apart, so neither type's looser half decides (T-77).
     /// </remarks>
-    public DecidedRule Decide(AgentAccess access, AskedFor asked, EntryName name, RequestSubject subject, AskedPlace? place = null)
+    public DecidedRule Decide(AgentAccess access, AskedFor asked, EntryName name, RequestSubject subject, AskedPlace? place = null, bool? hasValue = null)
     {
         ArgumentNullException.ThrowIfNull(access);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(subject);
 
-        return Decide(access, asked, name, subject, TypeOf(name, subject), subject.IsAttachment || CredentialFields.IsRequestWord(subject.Name), place);
+        return Decide(access, asked, name, subject, TypeOf(name, subject), subject.IsAttachment || CredentialFields.IsRequestWord(subject.Name), place, hasValue);
     }
 
     /// <summary>How one text variable of a run's set is decided for one agent: its own field, even one called <c>totp</c> or <c>attachment</c>.</summary>
@@ -289,7 +290,7 @@ public sealed partial class ApproverHandler
             : Decide(access, AskedFor.Command, name, field, HeldType(name, field), isWord: false, place);
     }
 
-    private DecidedRule Decide(AgentAccess access, AskedFor asked, EntryName name, RequestSubject subject, FieldType type, bool isWord, AskedPlace? place)
+    private DecidedRule Decide(AgentAccess access, AskedFor asked, EntryName name, RequestSubject subject, FieldType type, bool isWord, AskedPlace? place, bool? hasValue = null)
     {
         var item = _source.ItemId(name);
         var decided = As(type);
@@ -325,7 +326,7 @@ public sealed partial class ApproverHandler
             return Of(new RuledType(kind));
         }
 
-        DecidedRule Of(RuledType kind) => access.Decide(asked, new AskedKey(subject.Name, name.Title, item, subject, kind), place);
+        DecidedRule Of(RuledType kind) => access.Decide(asked, new AskedKey(subject.Name, name.Title, item, subject, kind), place, hasValue);
     }
 
     /// <summary>How a value the vault does not hold is decided: as a Secret, never looser, since it has no type yet.</summary>

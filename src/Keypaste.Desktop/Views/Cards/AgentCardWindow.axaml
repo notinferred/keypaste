@@ -128,10 +128,10 @@
                       <Button Classes="may-row" IsVisible="{Binding HasMenu}" AutomationProperties.Name="{Binding Spoken}">
                         <Grid ColumnDefinitions="Auto,*,Auto">
                           <TextBlock Classes="may-name" Text="{Binding Label}" />
-                          <StackPanel Grid.Column="1" Classes="may-values">
+                          <WrapPanel Grid.Column="1" Classes="may-values">
                             <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Value}" />
                             <TextBlock Classes="may-small" Text="{Binding Except}" IsVisible="{Binding HasExcept}" />
-                          </StackPanel>
+                          </WrapPanel>
                           <ctl:KpIcon Grid.Column="2" Icon="chevron-down" />
                         </Grid>
                         <Button.Flyout>

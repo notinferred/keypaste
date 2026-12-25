@@ -59,10 +59,11 @@ public sealed class AgentAccess : IAgentSight
     /// <param name="asked">What is asked for.</param>
     /// <param name="key">The key.</param>
     /// <param name="place">The environment it is asked for in, or null when none was named.</param>
+    /// <param name="hasValue">For a save, whether the vault holds a value for the key; null, for nobody looked, counts as yes.</param>
     /// <returns>The decision.</returns>
-    internal DecidedRule Decide(AskedFor asked, AskedKey key, AskedPlace? place)
+    internal DecidedRule Decide(AskedFor asked, AskedKey key, AskedPlace? place, bool? hasValue = null)
     {
-        var decision = _isConnected ? new AgentAsk(Who, Who.Name ?? string.Empty, asked, [key]) { In = place }.Decide(Linked, Now) : new AccessDecision(AccessRule.Block, null);
+        var decision = _isConnected ? new AgentAsk(Who, Who.Name ?? string.Empty, asked, [key]) { In = place, KeyHasValue = hasValue }.Decide(Linked, Now) : new AccessDecision(AccessRule.Block, null);
         var said = Linked.Sentence(decision.By);
 
         return new DecidedRule(decision.Answer, said is null or { IsDefault: true } ? RuleLevel.Default : RuleLevel.Rule, key.Kind, key.Kind.Release)

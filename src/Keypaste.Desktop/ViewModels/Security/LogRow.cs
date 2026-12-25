@@ -250,7 +250,7 @@ internal sealed record LogRow
         // A value an agent had the person save, by the field it changed and the item it is in, as a use names both (211; SECURITY law 3).
         if (single && Is(entry.Tool, AuditTools.Save) && entry.Granted && entry.Field.Length > 0)
         {
-            return ("Changed", entry.Field, " in ", Title(entry.Entry));
+            return (entry.Reason.EndsWith(RequestRecords.InPlaceOfAnother, StringComparison.Ordinal) ? "Replaced" : "Changed", entry.Field, " in ", Title(entry.Entry));
         }
 
         if (single && Is(entry.Tool, AuditTools.Browser) && Is(entry.Field, "fill") && entry.Granted)

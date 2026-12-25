@@ -341,6 +341,9 @@ public static class RequestRecords
         };
     }
 
+    /// <summary>How the reason of a save's line ends when the value took the place of one that was there.</summary>
+    public const string InPlaceOfAnother = ", in place of the value that was there";
+
     /// <summary>The line for an agent's request to save a value, which names the place and, for a value the agent supplied, that origin; never the value.</summary>
     /// <param name="client">Who asked.</param>
     /// <param name="request">Where the value goes and why.</param>
