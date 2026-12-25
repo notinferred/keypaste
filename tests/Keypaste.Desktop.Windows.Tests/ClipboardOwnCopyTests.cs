@@ -78,6 +78,7 @@ public sealed class ClipboardOwnCopyTests
 
     private static Task OnClipboardAsync(Func<AvaloniaClipboard, Task> check)
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows has this clipboard.");
         Assert.SkipUnless(Environment.GetEnvironmentVariable("CI") == "true", "It replaces what the person running it has copied.");
 
         return AppUiThread.RunAsync(async () =>
