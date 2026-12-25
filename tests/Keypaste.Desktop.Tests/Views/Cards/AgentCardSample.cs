@@ -35,7 +35,7 @@ internal sealed class AgentCardSample : IDisposable
     }
 
     internal const string LongProject = "customer-notifications-gateway";
-    internal const string LongEnvironment = "integration-testing-europe-west";
+    internal const string LongEnvironment = "integration";
 
     internal AccessVault Access { get; } = new();
 

@@ -152,20 +152,24 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <returns>The request for that key alone.</returns>
     public AgentAsk Picked(AskedKey key) => this with { Keys = [key] };
 
-    /// <summary>The answer to it. Renaming, editing and moving an item ask at most, for no setting says that a yes would cover them.</summary>
+    /// <summary>
+    /// The answer to it. Renaming, editing and moving an item ask at most, for no setting says that a yes would cover them. A save over a
+    /// key that is there both saves and replaces, so the stricter of the two holds.
+    /// </summary>
     /// <param name="access">What decides.</param>
     /// <param name="now">The time.</param>
     /// <returns>The strictest answer for its keys.</returns>
     public AccessDecision Decide(LinkedAccess access, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(access);
-        var decided = Decide(access, Doing, now);
+        AccessActions[] parts = IsOverAKey ? [AccessActions.Save, Doing] : [Doing];
+        var decided = AccessRequest.DecideAll(parts.SelectMany(part => Requests(access, part)), now);
         return decided.Answer == AccessRule.Allow && (For is AskedFor.Rename or AskedFor.Edit or AskedFor.MoveIn) ? decided with { Answer = AccessRule.Ask } : decided;
     }
 
     /// <summary>The answer for doing something else with the same keys.</summary>
     internal AccessDecision Decide(LinkedAccess access, AccessActions action, DateTimeOffset now) =>
-        AccessRequest.DecideAll(Keys.Select(key => Request(access, key, action)).OfType<AccessRequest>(), now);
+        AccessRequest.DecideAll(Requests(access, action), now);
 
     internal bool IsOverAKey => For == AskedFor.Save && KeyHasValue != false;
 
@@ -174,6 +178,8 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     private static bool Carries(AskedFor asked, IReadOnlyList<AskedKey>? keys) =>
         keys is null or { Count: < 2 } || asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Pick
         || (asked == AskedFor.Replace && keys is [var now, var next] && (now.Name, now.Title, now.Item, now.Field) == (next.Name, next.Title, next.Item, next.Field));
+
+    private IEnumerable<AccessRequest> Requests(LinkedAccess access, AccessActions action) => Keys.Select(key => Request(access, key, action)).OfType<AccessRequest>();
 
     private AccessRequest? Request(LinkedAccess access, AskedKey key, AccessActions action) =>
         key.Item is { } item && action != AccessActions.Make
