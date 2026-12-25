@@ -439,7 +439,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
         Change(deletedInVault ? CopyPath : VaultPath, vault => Update(vault, "stripe", "edited"));
         Change(deletedInVault ? VaultPath : CopyPath, vault =>
         {
-            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup(_work));
+            vault.RecycleGroupUnchecked(_work);
             vault.EmptyRecycleBin();
         });
 
@@ -549,7 +549,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
     {
         AddFolder("billing");
         ShareAnEditOf("github");
-        Change(VaultPath, vault => Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("billing")));
+        Change(VaultPath, vault => vault.RecycleGroupUnchecked("billing"));
         Change(CopyPath, vault => Move(vault, _stripe, "billing"));
 
         var report = MergeCopy();
@@ -585,7 +585,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
             });
         }
 
-        Change(CopyPath, vault => Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup(_work)));
+        Change(CopyPath, vault => vault.RecycleGroupUnchecked(_work));
 
         var report = MergeCopy();
 
@@ -618,8 +618,8 @@ public sealed class VaultConflictedCopyTests : IDisposable
         Change(deletedInVault ? CopyPath : VaultPath, vault => Assert.Equal(GroupOutcome.Renamed, vault.RenameGroup("old", "renamed", out _)));
         Change(deletedInVault ? VaultPath : CopyPath, vault =>
         {
-            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("old"));
-            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("empty"));
+            vault.RecycleGroupUnchecked("old");
+            vault.RecycleGroupUnchecked("empty");
             vault.EmptyRecycleBin();
         });
 
@@ -676,7 +676,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
     public void A_saved_search_one_side_made_is_kept_and_named(bool madeInVault)
     {
         ShareAnEditOf("github");
-        Change(madeInVault ? VaultPath : CopyPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("mine")]));
+        Change(madeInVault ? VaultPath : CopyPath, vault => vault.WriteSmartGroups([SmartGroups.New("mine", [new SmartCondition(SmartRule.TagIs, "mine")])]));
 
         var report = MergeCopy();
 
@@ -690,7 +690,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
     {
         var secondCopy = Path.Combine(_directory, "vault (conflicted copy 2026-11-10 120000).kdbx");
         ShareAnEditOf("github");
-        Change(VaultPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("mine")]));
+        Change(VaultPath, vault => vault.WriteSmartGroups([SmartGroups.New("mine", [new SmartCondition(SmartRule.TagIs, "mine")])]));
         Change(CopyPath, vault => Update(vault, "github", "later"));
         File.Copy(CopyPath, secondCopy);
         MergeCopy();
@@ -707,7 +707,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
     [InlineData(false)]
     public void A_saved_search_only_one_side_still_has_ends_as_the_vault_has_it_and_is_named(bool deletedInVault)
     {
-        Change(VaultPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("shared")]));
+        Change(VaultPath, vault => vault.WriteSmartGroups([SmartGroups.New("shared", [new SmartCondition(SmartRule.TagIs, "shared")])]));
         ShareAnEditOf("github");
         Change(deletedInVault ? VaultPath : CopyPath, vault => vault.WriteSmartGroups([]));
 
@@ -722,7 +722,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
     [InlineData(false)]
     public void A_saved_search_changed_on_both_sides_is_the_laters_and_the_other_is_named(bool copyLater)
     {
-        var search = SmartGroups.ForTag("shared");
+        var search = SmartGroups.New("shared", [new SmartCondition(SmartRule.TagIs, "shared")]);
         Change(VaultPath, vault => vault.WriteSmartGroups([search]));
         ShareAnEditOf("github");
         Change(copyLater ? VaultPath : CopyPath, vault => vault.WriteSmartGroups([search with { Name = "earlier" }]));
@@ -739,7 +739,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
     public void A_saved_search_without_a_date_comes_back_once_and_its_next_deletion_holds()
     {
         ShareAnEditOf("github");
-        Change(CopyPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("undated")]));
+        Change(CopyPath, vault => vault.WriteSmartGroups([SmartGroups.New("undated", [new SmartCondition(SmartRule.TagIs, "undated")])]));
         Undate(CopyPath);
 
         Assert.Equal(MergeSmartGroupOutcome.Added, Assert.Single(MergeCopy().SmartGroups).Outcome);
