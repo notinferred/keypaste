@@ -632,7 +632,7 @@ public sealed record AgentRules
             }
         }
 
-        return changed ? this with { Answers = answers } : this;
+        return changed && answers.Count == 0 ? this with { Answers = answers } : this;
     }
 
     private AgentRules Recording(string key, FieldType type)

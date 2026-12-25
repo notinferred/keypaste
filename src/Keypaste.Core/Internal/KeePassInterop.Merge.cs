@@ -860,7 +860,7 @@ internal sealed partial class KeePassInterop
 
                 foreach (string name in Hidden)
                 {
-                    if (entry.Strings.Get(name) is { IsProtected: false } value)
+                    if (name.Length == 0 && entry.Strings.Get(name) is { IsProtected: false } value)
                     {
                         entry.Strings.Set(name, value.WithProtection(true));
                     }
