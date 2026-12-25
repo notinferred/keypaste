@@ -363,4 +363,28 @@ public sealed class AgentAccessPageTests : IDisposable
             .Where(one => !rows.Exists(other => (other.Place != row.Place || !other.Kinds.SequenceEqual(row.Kinds)) && Names(other, one.Key, withMaking: true) && (other.Answer == one.Value || other.Except.Length > 0)))
             .Select(one => $"{Line(row)}, but {one.Key} gets {one.Value}");
     }
+
+    /// <summary>What is said of one item stays as it is whatever is chosen for what it is in.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_items_own_answer_outlives_every_wider_one(bool isAlone)
+    {
+        Set("one item");
+        var start = _vault.Current.Sentences;
+        var rows = Page(isAlone: isAlone).CanUse();
+
+        foreach (var row in rows.Where(row => row.Place.Item is null && row.Kinds.Count == 0))
+        {
+            foreach (var answer in new[] { AccessRule.Ask, AccessRule.Block, AccessRule.Allow })
+            {
+                _vault.Keep(start);
+                _vault.Keep(Page(isAlone: isAlone).Answer(row, answer, null)(_vault.Current));
+                Assert.Equal(AccessRule.Allow, Decisions()[new Probe("production", AccessActions.Commands, FieldType.Secret)]);
+                Assert.Equal(AccessRule.Allow, Decisions()[new Probe("production", AccessActions.Read, FieldType.Secret)]);
+                Assert.Equal(Line(rows[0]), Line(Page(isAlone: isAlone).CanUse()[0]));
+                Assert.Single(Page(isAlone: isAlone).CanUse(), one => one.Place.Item is not null);
+            }
+        }
+    }
 }

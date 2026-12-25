@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
@@ -97,6 +98,7 @@ public sealed class AgentScreensExport
         Screen("AA2-agent-page-all-agents", new AgentsSample().WithThree().Keep(Who.AllAgents, "dev", AccessRule.Allow).Keep(_cursor, "prod", AccessRule.Block), _ => { });
         Screen("AA2-agent-page-override", new AgentsSample().WithThree().Keep(_cursor, "prod", AccessRule.Block), on => on.Screen.Open(on.Screen.Agents[1]));
         Screen("AA2-agent-page-change", new AgentsSample().WithClaude().WithDeeds().Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
+        Screen("AA2-agent-page-exceptions", Excepted(), _ => { });
         Screen("AA2-agent-page-not-loaded", Claude(AgentPresence.NotLoaded), _ => { });
         Screen("AA2-agent-page-can-see", Claude(), on => on.OpenMenu("Can see"));
         Screen("AA2-agent-page-suggest-settings", Claude(), on => on.OpenMenu("Suggest settings"));
@@ -124,6 +126,21 @@ public sealed class AgentScreensExport
             on.Screen.AddPlaces!.Rows[1].Toggle();
         });
     });
+
+    // Answers that don't hold all over what their rows name.
+    private static AgentsSample Excepted()
+    {
+        var on = new AgentsSample().WithClaude().WithDeeds();
+        var place = on.Access.Place("keypaste-services", "dev");
+        AccessPlace vault = new() { Vault = on.Access.Current.Vault };
+        Say(AccessActions.Use, vault with { Stages = StageKind.Production }, null, AccessRule.Block);
+        Say(AccessActions.Use | AccessActions.Make, vault with { Project = place.ProjectId, Names = new ProjectNames(place.Project, null) }, null, AccessRule.Allow);
+        Say(AccessActions.Read | AccessActions.Use, vault, new RuledType(FieldType.Certificate), AccessRule.Block);
+        return on;
+
+        void Say(AccessActions actions, AccessPlace at, RuledType? kind, AccessRule answer) =>
+            on.Access.Keep(on.Access.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, actions, at, kind, answer)));
+    }
 
     private static AgentsSample Made() => new AgentsSample().WithClaude().WithDeeds(made: true).Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
 

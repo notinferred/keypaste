@@ -178,33 +178,48 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         return OthersKept(access, row, written, target);
     }
 
-    // What everything else gets reaches the environments and what has to be named too where nothing is said of them, so what their rows say is written down as it was.
+    // What the page says of anything more exact stays: the engine lets a sentence about more actions give way to a wider one about fewer, so one
+    // that would is written again for this action alone. What everything else gets also reaches the environments and what has to be named, where
+    // nothing is said of them, so what their rows say is written down as it was.
     private AccessSentences OthersKept(LinkedAccess before, AccessRow row, AccessSentences after, Who target)
     {
-        if (row is not { Actions: AccessActions.Use, Place: { InSight: true }, Kinds.Count: 0 })
+        AccessPlace vault = new() { Vault = before.Vault };
+        var isEverythingElse = row is { Actions: AccessActions.Use, Place: { InSight: true }, Kinds.Count: 0 };
+
+        if (isEverythingElse)
         {
-            return after;
+            after = _privateKeys.Aggregate(after, (sentences, kind) => Kept(sentences, target, AccessActions.Use, vault with { InSight = true }, [kind]));
+            after = new[] { StageKind.Development, StageKind.Production }.Aggregate(after, (sentences, stages) => KeptUse(sentences, vault with { Stages = stages }));
         }
 
-        AccessPlace vault = new() { Vault = before.Vault };
-        after = _privateKeys.Aggregate(after, (sentences, kind) => Kept(sentences, AccessActions.Use, vault with { InSight = true }, [kind]));
-        AccessPlace[] environments =
-        [
-            vault with { Stages = StageKind.Development },
-            vault with { Stages = StageKind.Production },
-            .. reader.Places.Select(place => vault with { Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) }),
-        ];
-        return environments.Aggregate(after, (sentences, place) => Kept(Kept(sentences, AccessActions.Use, place, []), AccessActions.Make, place, []));
+        after = before.Sentences.Access
+            .Where(sentence => IsMine(sentence) && Holds(sentence, row.Actions) && Exactness(sentence.Place) > Exactness(row.Place))
+            .Aggregate(after, (sentences, sentence) => Kept(sentences, sentence.Who, row.Actions, sentence.Place, sentence.Kind is { } kind ? [kind] : []));
 
-        AccessSentences Kept(AccessSentences sentences, AccessActions action, AccessPlace place, IReadOnlyList<RuledType> kinds)
+        return isEverythingElse
+            ? reader.Places.Aggregate(after, (sentences, place) => KeptUse(sentences, vault with { Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) }))
+            : after;
+
+        AccessSentences KeptUse(AccessSentences sentences, AccessPlace place) =>
+            Kept(Kept(sentences, target, AccessActions.Use, place, []), target, AccessActions.Make, place, []);
+
+        AccessSentences Kept(AccessSentences sentences, Who by, AccessActions action, AccessPlace place, IReadOnlyList<RuledType> kinds)
         {
             var was = HeldAt(before, action, place, kinds, null);
             var read = reader.Read(sentences);
             var held = HeldAt(read, action, place, kinds, null);
             return (held.Answer, held.Except) == (was.Answer, was.Except) ? sentences
-                : read.With(new AccessSentence(AccessStatement.NewId(), target, action, place, kinds.Count == 0 ? null : kinds[0], was.Answer) { End = before.Sentences.Access.FirstOrDefault(sentence => sentence.Id == was.By)?.End });
+                : read.With(new AccessSentence(AccessStatement.NewId(), by, action, place, kinds.Count == 0 ? null : kinds[0], was.Answer) { End = before.Sentences.Access.FirstOrDefault(sentence => sentence.Id == was.By)?.End });
         }
     }
+
+    private static int Exactness(AccessPlace place) => place switch
+    {
+        { Item: not null } => 3,
+        { Folder: not null } or { Stage: not null } => 2,
+        { Project: not null } or { Stages: not null } => 1,
+        _ => 0,
+    };
 
     // A yes or an ask for using keys takes making them with it, which goes by using them; a never on making stays until its own row is changed.
     private static AccessSentences Cleared(AccessSentences sentences, AccessRow row, Who target, AccessRule? only = null) => sentences.Access
