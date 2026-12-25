@@ -1233,7 +1233,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <summary>Whether the vault can be changed, and the commands here that change it.</summary>
     internal VaultChanges Changes => _session.Changes;
 
-    // A dismissal is kept on this computer; only the first one changes the vault, which is given the key it is kept under.
+    // A dismissal kept on this computer changes the vault only the first time, to give it the key they are kept under.
     private bool CanDismiss => Changes.Allowed || KeyNow() is not null;
 
     internal AsyncRelayCommand Dismisses(Func<Task> dismiss) => Changes.Follow(new AsyncRelayCommand(dismiss, () => CanDismiss));

@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
@@ -7,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Recommendations;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
@@ -16,6 +18,7 @@ using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Shell;
@@ -98,24 +101,42 @@ public sealed class ReadOnlyVaultTests
         [("Export a copy", settings.ExportCommand, null)]);
     });
 
-    /// <summary>A dismissal is kept on this computer, so it needs the vault only for the first one, which makes the key it is kept under.</summary>
+    /// <summary>
+    /// A reused password's dismissal is kept on this computer, so it needs the vault only for the first one, which makes the key it is kept
+    /// under; a weak one's leaves the item out of the checks in the vault, so it always does.
+    /// </summary>
     [Fact]
-    public Task A_finding_can_be_dismissed_while_the_vault_holds_the_dismissals_key() => HeadlessSession.On(() =>
+    public Task Only_a_dismissal_kept_on_this_computer_stays_on_once_the_vault_holds_its_key() => HeadlessSession.On(() =>
     {
         using var shell = Shell();
+        Assert.Equal(WriteOutcome.Saved, shell.Session.Write(
+            vault =>
+            {
+                vault.AddEntry(new VaultEntry { Title = "one", Password = "vK7#qRz!92mLw$Tx" });
+                vault.AddEntry(new VaultEntry { Title = "two", Password = "vK7#qRz!92mLw$Tx" });
+                return true;
+            },
+            added => added).Outcome);
+        shell.Settle();
         var security = shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
         security.Check();
-        var weak = security.Passwords.First(row => row.NeedsReview);
+        Assert.True(RenderedShell.RunUntil(security.Checking, TimeSpan.FromSeconds(30)));
+        var weak = security.Passwords.First(row => row.Finding is { Problem: PasswordProblem.Weak } && row.NeedsReview);
+        var reused = security.Passwords.First(row => row.Finding is { Problem: PasswordProblem.Reused } && row.NeedsReview);
+        Assert.True(weak.DismissCommand.CanExecute(null));
+        Assert.True(reused.DismissCommand.CanExecute(null));
         using var mark = Marked(shell);
 
         Assert.False(weak.DismissCommand.CanExecute(null));
+        Assert.False(reused.DismissCommand.CanExecute(null));
         Assert.False(weak.ChangePasswordCommand.CanExecute(null));
 
         mark.Dispose();
-        Assert.Equal(WriteOutcome.Saved, shell.Session.Write(Keypaste.Core.Recommendations.RecommendationDismissals.WriteKey, made => made).Outcome);
+        Assert.Equal(WriteOutcome.Saved, shell.Session.Write(RecommendationDismissals.WriteKey, made => made).Outcome);
         using var again = Marked(shell);
 
-        Assert.True(weak.DismissCommand.CanExecute(null));
+        Assert.False(weak.DismissCommand.CanExecute(null));
+        Assert.True(reused.DismissCommand.CanExecute(null));
         Assert.False(weak.ChangePasswordCommand.CanExecute(null));
     });
 
@@ -366,6 +387,93 @@ public sealed class ReadOnlyVaultTests
         detail.SaveCommand.Press();
         Assert.False(detail.IsEditing);
         Assert.Equal("typed", shell.Session.Read(vault => field == "Token" ? vault.ReadField(_item, "Token") : vault.Find(_item)!.Username, null));
+    });
+
+    /// <summary>With several fields changed, the reason stands under the one changed last, whichever comes first on the page.</summary>
+    [Theory]
+    [InlineData("Username", "Title")]
+    [InlineData("Username", "Expires")]
+    [InlineData("Username", "Tags")]
+    [InlineData("Username", "Token")]
+    [InlineData("Title", "Username")]
+    [InlineData("Token", "Password")]
+    [InlineData("Tags", "Notes")]
+    public Task A_refused_save_says_why_under_the_field_changed_last(string first, string last) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        var detail = Select(shell).Detail!;
+        shell.Tap(shell.Named<Button>("EditItem"));
+        var token = detail.AllEditedFields.Single(edited => edited.Name == "Token");
+        Change(first);
+        Change(last);
+        shell.Settle();
+
+        using (Marked(shell))
+        {
+            detail.SaveCommand.Press();
+            shell.Settle();
+            var said = new Dictionary<string, string?>
+            {
+                ["Title"] = detail.TitleSaveProblem,
+                ["Username"] = detail.UsernameField.SaveProblem,
+                ["Password"] = detail.PasswordField.SaveProblem,
+                ["Notes"] = detail.NotesField.SaveProblem,
+                ["Expires"] = detail.ExpiresSaveProblem,
+                ["Tags"] = detail.TagsSaveProblem,
+                ["Token"] = token.SaveProblem,
+            };
+            Assert.Equal((last, "Couldn't save: the vault file is read-only."), Assert.Single(said.Where(line => line.Value is not null).Select(line => (line.Key, line.Value!))));
+        }
+
+        void Change(string field)
+        {
+            Action change = field switch
+            {
+                "Title" => () => detail.DraftTitle = "renamed",
+                "Username" => () => detail.DraftUsername = "typed",
+                "Password" => () => detail.NewPassword.Replace("typed"),
+                "Notes" => () => detail.NewNotes.Replace("typed"),
+                "Expires" => () => detail.DraftExpires = new DateTime(2031, 5, 4),
+                "Tags" => () =>
+                {
+                    detail.DraftTag = "typed";
+                    detail.AddTagCommand.Execute(null);
+                },
+                _ => () => token.Value.Replace("typed"),
+            };
+            change();
+        }
+    });
+
+    /// <summary>A vault's watch answers on its own thread, so it can answer at the moment the window adds a vault to its list or takes one off.</summary>
+    [Fact]
+    public Task A_watch_answers_while_the_windows_list_of_vaults_changes() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-watch-answers-", secondVault: "Second");
+        var open = shell.Shell.Vaults!.All;
+        var watch = open.Single(vault => ReferenceEquals(vault.Session, shell.Session)).Watch;
+        var second = open.Single(vault => !ReferenceEquals(vault.Session, shell.Session)).Session;
+        var follow = Private<Action>("FollowVaults");
+        var unfollow = Private<Action<AppVaultSession>>("Unfollow");
+
+        var answering = Task.Run(() =>
+        {
+            for (var answers = 0; answers < 3000; answers++)
+            {
+                watch.Check();
+            }
+        }, TestContext.Current.CancellationToken);
+
+        while (!answering.IsCompleted)
+        {
+            unfollow(second);
+            follow();
+        }
+
+        Assert.Null(answering.Exception);
+
+        T Private<T>(string name)
+            where T : Delegate => typeof(ShellViewModel).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<T>(shell.Shell);
     });
 
     /// <summary>The words a save shows beside Save give their room back when it is refused, and the reason stands under the field.</summary>

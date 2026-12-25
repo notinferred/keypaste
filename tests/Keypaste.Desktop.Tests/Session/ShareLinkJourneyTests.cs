@@ -560,6 +560,43 @@ public sealed class ShareLinkJourneyTests : IDisposable
         window.Close();
     });
 
+    /// <summary>
+    /// A share is added by the Save of a sheet already open, over a link that may never open again, so Save stays on while the vault's file is
+    /// read-only: it says why in the sheet, the item stays there, and it is added once the file can be written.
+    /// </summary>
+    [Fact]
+    public Task An_opened_share_stays_in_its_sheet_while_the_vault_cant_be_written_and_is_saved_after() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        await OpenReadyAsync(shell, window, Plant(_sam));
+
+        using (ReadOnlyMark.Put(ReadOnlyMark.File, _session.VaultPath!))
+        {
+            _clock.Advance(Core.Ownership.VaultFileWatch.Poll);
+            WindowInput.Drain();
+            Assert.False(_session.Changes.Allowed);
+            Press(window, Visible<Button>(window, "AddReceivedToVault"));
+            await Until(() => Shows(window, "ReceiveError"));
+
+            Assert.Contains("the vault file is read-only", Visible<TextBlock>(window, "ReceiveError").Text, StringComparison.Ordinal);
+            Assert.DoesNotContain(_fixture.Home, Visible<TextBlock>(window, "ReceiveError").Text, StringComparison.Ordinal);
+            Assert.True(shell.HasReceived);
+            Assert.True(Shows(window, "ReceivedFields"));
+            Assert.Equal("Sam's bank", Visible<TextBlock>(window, "ReceivedTitle").Text);
+            Assert.True(Visible<Button>(window, "AddReceivedToVault").IsEffectivelyEnabled);
+            Assert.Null(Find("Sam's bank"));
+        }
+
+        Press(window, Visible<Button>(window, "AddReceivedToVault"));
+        await Until(() => !shell.HasReceived);
+
+        var made = Find("Sam's bank")!;
+        Assert.Equal(("sam@acme.dev", "the-shared-password"), (made.Username, made.Password));
+        Assert.Equal("1111 2222", _session.Unlocked!.ReadField(EntryName.Of(made), "Recovery codes"));
+        window.Close();
+    });
+
     /// <summary>Reads the handed link, which spends nothing, then presses Open on the sheet's warning.</summary>
     private static async Task OpenReadyAsync(ShellViewModel shell, Window window, string link)
     {
