@@ -172,13 +172,14 @@ public sealed class ItemHandleTests : IDisposable
     {
         Tag("bob", "env:mail");
         Tag("carol", "env:mail");
-        SetRequest Asking(string entry, string exposure) => Set("services/Forum", entry) with { Items = [new("services/Forum", "MAIL_TOKEN"), new(entry, "MAIL_TOKEN")], Exposure = [exposure] };
+        _fixture.Rules.Rules = _fixture.Rules.Rules.Viewing("tag:env:mail");
+        SetRequest Asking(string entry) => Set("services/Forum", entry) with { Items = [new("services/Forum", "MAIL_TOKEN"), new(entry, "MAIL_TOKEN")] };
 
-        var one = await _handler.RequestSetAsync(Asking("services/Mail", "tag:env:mail"), "conn-1", Token);
+        var one = await _handler.RequestSetAsync(Asking("services/Mail"), "conn-1", Token);
         Untag("bob", "env:mail");
-        var none = await _handler.RequestSetAsync(Asking("services/Mail", "tag:env:mail"), "conn-1", Token);
+        var none = await _handler.RequestSetAsync(Asking("services/Mail"), "conn-1", Token);
         Tag("dave", "env:other");
-        var hidden = await _handler.RequestSetAsync(Asking("services/Notes", "tag:env:mail"), "conn-1", Token);
+        var hidden = await _handler.RequestSetAsync(Asking("services/Notes"), "conn-1", Token);
 
         Assert.Equal((AuditDecision.Granted, "bob-token"), (one.Decision, one.Fields.Count == 2 ? one.Fields[1].Value : one.Reason));
         Assert.Equal((AuditMethod.OutOfScope, hidden.Reason), (none.Method, none.Reason));

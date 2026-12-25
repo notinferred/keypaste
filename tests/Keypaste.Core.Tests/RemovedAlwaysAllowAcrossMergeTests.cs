@@ -53,18 +53,18 @@ public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
     [Fact]
     public async Task A_removed_always_allow_is_asked_after_a_merge_of_a_copy_that_still_holds_the_row()
     {
-        var answer = await RemoveAnAlwaysAllowAfterSnapshotAsync();
-        DeliverTheSnapshotHoldingTheRow(answer.Item);
+        var item = await RemoveAnAlwaysAllowAfterSnapshotAsync();
+        DeliverTheSnapshotHoldingTheRow(item);
 
         var save = _vault.MergeAnotherSave();
         Assert.Equal(VaultMergeSaveOutcome.Saved, save.Outcome);
         using var merged = save.Copy!;
-        Assert.Contains(merged.ReadRecords(ReservedGroups.Agents, "acaf"), record => record.Value?.Contains(answer.Item, StringComparison.Ordinal) == true);
+        Assert.Contains(merged.ReadRecords(ReservedGroups.Agents, "acaf"), record => record.Value?.Contains(item, StringComparison.Ordinal) == true);
 
         var rules = Rules(merged);
         Assert.True(rules.TryRead(out var held, out var problem), problem);
         Assert.Null(rules.Ignored);
-        Assert.Empty(held.Answers);
+        Assert.DoesNotContain(held.Sentences.Access, said => said.Answer == AccessRule.Allow);
 
         var reply = await RequestAsync(merged, rules);
 
@@ -75,8 +75,8 @@ public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
     [Fact]
     public async Task A_removed_always_allow_is_asked_after_the_older_file_replaces_the_vault()
     {
-        var answer = await RemoveAnAlwaysAllowAfterSnapshotAsync();
-        DeliverTheSnapshotHoldingTheRow(answer.Item);
+        var item = await RemoveAnAlwaysAllowAfterSnapshotAsync();
+        DeliverTheSnapshotHoldingTheRow(item);
 
         using var reopened = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
         var rules = Rules(reopened);
@@ -86,23 +86,24 @@ public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
         Assert.Equal(2, _channel.Asked);
     }
 
-    private async Task<RememberedAnswer> RemoveAnAlwaysAllowAfterSnapshotAsync()
+    private async Task<string> RemoveAnAlwaysAllowAfterSnapshotAsync()
     {
         var rules = Rules(_vault);
-        var answer = new RememberedAnswer(_agent, _vault.EntryUuid(new EntryName("work", "github"))!, "password", AccessRule.Allow);
-        Assert.True(rules.TryChange(held => held.Remembering(answer, confirmed: true), out var problem), problem);
+        var item = _vault.EntryUuid(new EntryName("work", "github"))!;
+        AccessPlace password = new() { Item = item, Field = RequestSubject.OfField("password") };
+        Assert.True(rules.TryChange(held => TestRules.Connected(held).SayingIn(_vault, AccessActions.Read, AccessRule.Allow, password, agent: _agent), out var problem), problem);
 
         var released = await RequestAsync(_vault, rules);
         Assert.Equal(_password, released.Value);
         Assert.Equal(0, _channel.Asked);
 
         File.Copy(VaultPath, SnapshotPath);
-        Assert.True(rules.TryChange(held => held.Forgetting(answer), out problem), problem);
+        Assert.True(rules.TryChange(held => held with { Sentences = held.Sentences with { Access = [.. held.Sentences.Access.Where(said => said.Answer != AccessRule.Allow)] } }, out problem), problem);
 
         var removed = await RequestAsync(_vault, rules);
         Assert.Null(removed.Value);
         Assert.Equal(1, _channel.Asked);
-        return answer;
+        return item;
     }
 
     private void DeliverTheSnapshotHoldingTheRow(string item)

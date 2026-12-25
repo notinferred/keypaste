@@ -1,11 +1,12 @@
 using Keypaste.Core.Agents;
+using Keypaste.Core.Home;
 
 namespace Keypaste.Core.Tests;
 
 /// <summary>Agent rules as a test sets them: its agents connected and seeing every item, so a test says only what differs.</summary>
 internal static class TestRules
 {
-    private static readonly string[] _agents = ["claude-code", "billing-bot", "ci-probe", "cc", "codex", "other", "terminal-1", "test-label", "no-bridge", "n5", "f21"];
+    private static readonly string[] _agents = ["claude-code", "billing-bot", "ci-probe", "cc", "codex", "cursor", "other", "terminal-1", "test-label", "no-bridge", "n5", "f21"];
 
     /// <summary>The defaults, with every agent a test asks as connected in the vault and every item in view.</summary>
     internal static AgentRules Open { get; } = Connected(AgentRules.Defaults);
@@ -13,6 +14,10 @@ internal static class TestRules
     /// <summary>Rules with a test's agents connected in the vault and every item in view.</summary>
     internal static AgentRules Connected(AgentRules rules) =>
         (rules with { Agents = [.. _agents.Select(agent => new KnownAgent(agent, null))] }).Seeing(new SightSentence("view", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown));
+
+    /// <summary>The rules with more agents connected.</summary>
+    internal static AgentRules Connecting(this AgentRules rules, params string[] agents) =>
+        rules with { Agents = [.. rules.Agents, .. agents.Select(agent => new KnownAgent(agent, null))] };
 
     /// <summary>The rules with an agent seeing what patterns reach and nothing else, as its AI tool's settings said.</summary>
     internal static AgentRules Viewing(this AgentRules rules, params string[] patterns) => rules with
@@ -33,8 +38,19 @@ internal static class TestRules
         rules with { Sentences = rules.Sentences with { Seen = [.. rules.Sentences.Seen, sentence] } };
 
     /// <summary>The rules with one more sentence.</summary>
+    internal static AgentRules Saying(this AgentRules rules, AccessActions actions, AccessRule answer, RuledType? kind, AccessPlace? place = null, string? agent = null) =>
+        rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place ?? AccessPlace.Everywhere, kind, answer)] } };
+
+    /// <summary>The rules with one more sentence for every type its actions reach unnamed, or one.</summary>
     internal static AgentRules Saying(this AgentRules rules, AccessActions actions, AccessRule answer, AccessPlace? place = null, FieldType? type = null, string? agent = null) =>
-        rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place ?? AccessPlace.Everywhere, type is { } kind ? new RuledType(kind) : null, answer)] } };
+        rules.Saying(actions, answer, type is { } kind ? new RuledType(kind) : null, place, agent);
+
+    /// <summary>The rules with one more sentence about a place in one open vault, by the ID that vault has in them.</summary>
+    internal static AgentRules SayingIn(this AgentRules rules, Vault vault, AccessActions actions, AccessRule answer, AccessPlace place, string? agent = null)
+    {
+        var linked = LinkedAccess.Read(vault, VaultIdentity.Of(Path.GetDirectoryName(vault.Path)!, vault.Path), rules.Sentences);
+        return rules with { Sentences = linked.With(new AccessSentence(AccessStatement.NewId(), Who.Asking(agent), actions, place with { Vault = linked.Vault }, null, answer)) };
+    }
 
     /// <summary>The rules with reading one type's values answered so, everywhere; a never refuses using them too, and null takes the answer back.</summary>
     internal static AgentRules Saying(this AgentRules rules, FieldType type, AccessRule? answer, string? agent = null)

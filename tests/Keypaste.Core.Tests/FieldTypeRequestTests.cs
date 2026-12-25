@@ -168,7 +168,7 @@ public sealed class FieldTypeRequestTests : IDisposable
     [MemberData(nameof(Values))]
     public async Task Each_asked_type_set_to_Allow_is_released_unasked_and_logged_as_allowed(FieldType type, string entry, string field)
     {
-        _rules.Rules = TestRules.Open.Setting(Every(type), AccessRule.Allow, confirmed: true);
+        _rules.Rules = TestRules.Open.Saying(type, AccessRule.Allow);
 
         var reply = await RequestAsync(entry, field);
 
@@ -176,14 +176,14 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.NotNull(reply.Value);
         Assert.Equal(0, _channel.Asked);
         Assert.Equal([("granted", "allowed")], Lines());
-        Assert.StartsWith($"released without asking: the person allows {FieldTypes.Words(type)} for every agent", Assert.Single(_log.Lines()).GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith("released without asking: the person set Read values to Without asking for all agents, for everything", Assert.Single(_log.Lines()).GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
     [Theory]
     [MemberData(nameof(Values))]
     public async Task Each_asked_type_set_to_Block_is_refused_unasked_and_logged_as_blocked(FieldType type, string entry, string field)
     {
-        _rules.Rules = TestRules.Open.Setting(Every(type), AccessRule.Block, confirmed: false);
+        _rules.Rules = TestRules.Open.Saying(type, AccessRule.Block);
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var reply = await RequestAsync(entry, field);
@@ -193,20 +193,25 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.Equal([("denied", "blocked")], Lines());
     }
 
-    /// <summary>Each type a person can be shown is released by default without asking, and logged (SECURITY law 2).</summary>
+    /// <summary>A plain type is asked about like any other until the person lets it be read, and then released and logged.</summary>
     [Theory]
     [InlineData("TEXT", "plain text")]
     [InlineData("SITE", "https://example.com")]
     [InlineData("MAIL", "me@example.com")]
     [InlineData("SINCE", "2026-12-14")]
     [InlineData("ENABLED", "true")]
-    public async Task Each_shown_type_is_released_unasked_by_default_and_logged(string field, string value)
+    public async Task Each_plain_type_is_asked_by_default_and_released_unasked_once_allowed(string field, string value)
     {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var asked = await RequestAsync("work/every type", field);
+        _rules.Rules = TestRules.Open.Letting(TypeOf("work/every type", field));
         var reply = await RequestAsync("work/every type", field);
 
+        Assert.Equal((AuditMethod.Prompt, value), (asked.Method, asked.Value));
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, value), (reply.Decision, reply.Method, reply.Value));
-        Assert.Equal(0, _channel.Asked);
-        Assert.EndsWith(": the value]", Assert.Single(_log.Lines()).GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Equal(1, _channel.Asked);
+        Assert.EndsWith(": the value]", _log.Lines().Last().GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
     /// <summary>A field typed One-time code under any name gives its current code, never its setup key, however it is answered.</summary>
@@ -215,7 +220,7 @@ public sealed class FieldTypeRequestTests : IDisposable
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
         var asked = await RequestAsync("work/every type", "GITHUB_2FA");
-        _rules.Rules = TestRules.Open.Setting(Every(FieldType.OneTimeCode), AccessRule.Allow, confirmed: true);
+        _rules.Rules = TestRules.Open.Saying(FieldType.OneTimeCode, AccessRule.Allow);
         var allowed = await RequestAsync("work/every type", "GITHUB_2FA");
 
         Assert.All([asked, allowed], reply => Assert.Matches("^[0-9]{6}$", reply.Value!));
@@ -224,8 +229,8 @@ public sealed class FieldTypeRequestTests : IDisposable
     }
 
     /// <summary>
-    /// A setup key, a Private key and a Passkey are Blocked by default; a rule for every type never loosens them, and only a rule naming
-    /// one, confirmed in the app, releases its value.
+    /// A setup key, a Private key and a Passkey are never given by default; an answer for every type doesn't loosen them, and only one
+    /// naming them releases a value.
     /// </summary>
     [Theory]
     [InlineData("DEPLOY_KEY", FieldType.PrivateKey, "SENTINEL-TYPED-PRIVATE-KEY")]
@@ -234,15 +239,11 @@ public sealed class FieldTypeRequestTests : IDisposable
     public async Task A_type_never_released_leaves_only_under_a_rule_naming_it(string field, FieldType type, string value)
     {
         var target = new RuledType(type, SetupKey: type == FieldType.OneTimeCode);
-        var scope = new TypeRule(target, null, ThisVault: false, Project: null, AccessRule.Allow);
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        _rules.Rules = TestRules.Open.Setting(new TypeRule(null, null, false, null, AccessRule.Allow), AccessRule.Allow, confirmed: true);
+        _rules.Rules = AllowingEveryType();
         var everyType = await RequestAsync("work/every type", field);
-        Assert.Throws<ArgumentException>(() => TestRules.Open.Narrowing(scope, AccessRule.Allow));
-        Assert.Same(TestRules.Open, TestRules.Open.Setting(scope, AccessRule.Allow, confirmed: false));
-        Assert.Contains("themselves", TestRules.Open.AllowConfirmation(scope, AccessRule.Allow), StringComparison.Ordinal);
-        _rules.Rules = TestRules.Open.Setting(scope, AccessRule.Allow, confirmed: true);
+        _rules.Rules = TestRules.Open.Saying(AccessActions.Read, AccessRule.Allow, target);
         var named = await RequestAsync("work/every type", field);
 
         Assert.NotEqual(value, everyType.Value);
@@ -256,10 +257,10 @@ public sealed class FieldTypeRequestTests : IDisposable
     public async Task A_rule_for_files_does_not_decide_a_text_field_stored_as_one(AccessRule files)
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _rules.Rules = TestRules.Open.Setting(Every(FieldType.File), files, confirmed: true);
+        _rules.Rules = TestRules.Open.Saying(FieldType.File, files);
 
         var asked = await RequestAsync("work/every type", "BUNDLE");
-        _rules.Rules = _rules.Rules.Setting(Every(FieldType.Secret), AccessRule.Block, confirmed: true);
+        _rules.Rules = _rules.Rules.Saying(FieldType.Secret, AccessRule.Block);
         var blocked = await RequestAsync("work/every type", "BUNDLE");
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (asked.Decision, asked.Method));
@@ -280,24 +281,6 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.DoesNotContain("{REF:", reply.Value ?? string.Empty, StringComparison.Ordinal);
     }
 
-    /// <summary>Allow is taken only with the person's confirmation: without it the category is still asked, and no other way sets it.</summary>
-    [Fact]
-    public async Task Allow_holds_only_once_the_person_confirmed_it()
-    {
-        Assert.Throws<ArgumentException>(() => TestRules.Open.Narrowing(Every(FieldType.Secret), AccessRule.Allow));
-        _rules.Rules = TestRules.Open.Setting(Every(FieldType.Secret), AccessRule.Allow, confirmed: false);
-
-        var unconfirmed = await RequestAsync("work/github", "password");
-        _clock.Advance(TimeSpan.FromMinutes(2));
-        _rules.Rules = _rules.Rules.Setting(Every(FieldType.Secret), AccessRule.Allow, confirmed: true);
-        var confirmed = await RequestAsync("work/github", "password");
-
-        Assert.Equal(AuditMethod.Prompt, unconfirmed.Method);
-        Assert.Null(unconfirmed.Value);
-        Assert.Equal((AuditMethod.Allowed, _password), (confirmed.Method, confirmed.Value));
-        Assert.Equal(1, _channel.Asked);
-    }
-
     /// <summary>An untyped custom field of any name, spaces or lower case included, is asked about as a Secret and released under its Allow.</summary>
     [Theory]
     [InlineData("Recovery codes", _codes)]
@@ -308,7 +291,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         _channel.Answer = ApprovalAnswer.Denied;
 
         var asked = await RequestAsync("work/github", field);
-        _rules.Rules = TestRules.Open.Setting(Every(FieldType.Secret), AccessRule.Allow, confirmed: true);
+        _rules.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Allow);
         _clock.Advance(TimeSpan.FromMinutes(2));
         var allowed = await RequestAsync("work/github", field);
 
@@ -369,35 +352,33 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.DoesNotContain(searched.Entry.Listing.Fields, field => field.StartsWith("HmacOtp-", StringComparison.Ordinal));
     }
 
-    /// <summary>An item's username is Text, released unasked until a rule asks about text, which leaves its URL alone.</summary>
+    /// <summary>An answer for text decides an item's username and leaves its URL, of another type, asked.</summary>
     [Fact]
-    public async Task A_username_is_released_unasked_unless_a_rule_asks_about_text()
+    public async Task An_answer_for_text_decides_a_username_and_not_a_URL()
     {
-        Assert.Equal(FieldType.Text, TypeOf("work/github", "username"));
+        Assert.Equal((FieldType.Text, FieldType.Url), (TypeOf("work/github", "username"), TypeOf("work/github", "url")));
 
-        var shown = await RequestAsync("work/github", "username");
-        _rules.Rules = TestRules.Open.Setting(Every(FieldType.Text), AccessRule.Ask, confirmed: false);
-        var hidden = await RequestAsync("work/github", "username");
+        var asked = await RequestAsync("work/github", "username");
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        _rules.Rules = TestRules.Open.Letting(FieldType.Text);
+        var allowed = await RequestAsync("work/github", "username");
         var url = await RequestAsync("work/github", "url");
 
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, "octocat"), (shown.Decision, shown.Method, shown.Value));
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (hidden.Decision, hidden.Method));
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, "https://github.com"), (url.Decision, url.Method, url.Value));
-        Assert.Equal(1, _channel.Asked);
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (asked.Decision, asked.Method));
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, "octocat"), (allowed.Decision, allowed.Method, allowed.Value));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (url.Decision, url.Method));
+        Assert.Equal(2, _channel.Asked);
     }
 
-    /// <summary>An item's URL reaches agents unasked by default, and a Block for every type refuses it.</summary>
+    /// <summary>A never for reading refuses every type, a plain one included, without asking anybody.</summary>
     [Fact]
-    public async Task A_URL_is_released_unasked_by_default_and_refused_under_a_Block()
+    public async Task A_never_for_reading_refuses_a_URL_unasked()
     {
-        Assert.Equal(FieldType.Url, TypeOf("work/github", "url"));
+        _rules.Rules = TestRules.Open.Saying(AccessActions.Read, AccessRule.Block);
 
-        var shown = await RequestAsync("work/github", "url");
-        _rules.Rules = TestRules.Open.Setting(new TypeRule(null, null, false, null, AccessRule.Block), AccessRule.Block, confirmed: false);
         var blocked = await RequestAsync("work/github", "url");
 
-        Assert.Equal("released without asking: agents get URLs without asking unless the person sets a rule [URL: the value]", _log.Lines().First().GetProperty("reason").GetString());
-        Assert.Equal((AuditMethod.Allowed, AuditMethod.Blocked), (shown.Method, blocked.Method));
+        Assert.Equal((AuditMethod.Blocked, null), (blocked.Method, blocked.Value));
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -405,7 +386,7 @@ public sealed class FieldTypeRequestTests : IDisposable
     [Fact]
     public async Task Listing_works_with_text_asked()
     {
-        _rules.Rules = TestRules.Open.Setting(Every(FieldType.Text), AccessRule.Ask, confirmed: false);
+        _rules.Rules = TestRules.Open.Saying(FieldType.Text, AccessRule.Ask);
         var connection = $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient("Claude Code", "2.1.0", _agent) }, connection, Token);
 
@@ -424,7 +405,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         await RequestAsync("work/github", "notes");
         var handler = Handler(_vault);
 
-        Assert.True(handler.TryChangeRules(rules => rules.Setting(Every(FieldType.Secret), AccessRule.Allow, confirmed: true), out var problem), problem);
+        Assert.True(handler.TryChangeRules(rules => rules.Letting(FieldType.Secret), out var problem), problem);
         var password = await RequestAsync("work/github", "password", handler: handler);
         var notes = await RequestAsync("work/github", "notes", handler: handler);
 
@@ -474,7 +455,7 @@ public sealed class FieldTypeRequestTests : IDisposable
     [Fact]
     public async Task A_standard_field_is_never_decided_by_the_record_of_a_custom_one()
     {
-        _rules.Rules = TestRules.Open.Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [AgentRules.RecordKey(_vault.EntryUuid(_github)!, "username")] = FieldType.PrivateKey });
+        _rules.Rules = TestRules.Open.Letting(FieldType.Text).Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [AgentRules.RecordKey(_vault.EntryUuid(_github)!, "username")] = FieldType.PrivateKey });
 
         var reply = await RequestAsync("work/github", "username");
 
@@ -497,7 +478,7 @@ public sealed class FieldTypeRequestTests : IDisposable
 
         Assert.True(_vault.AddAttachment(both, CredentialFields.Attachment, new MemoryStream(_keyBytes), out _));
         _vault.Save();
-        _rules.Rules = TestRules.Open.Setting(Every(FieldType.File), AccessRule.Allow, confirmed: true);
+        _rules.Rules = TestRules.Open.Saying(FieldType.File, AccessRule.Allow);
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
         var given = await RequestAttachmentAsync("work/both", CredentialFields.Attachment);
@@ -515,9 +496,9 @@ public sealed class FieldTypeRequestTests : IDisposable
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        _rules.Rules = TestRules.Open.Setting(Every(FieldType.File), AccessRule.Allow, confirmed: true);
+        _rules.Rules = TestRules.Open.Saying(FieldType.File, AccessRule.Allow);
         var allowed = await RequestAttachmentAsync("work/github", _key);
-        _rules.Rules = TestRules.Open.Setting(Every(FieldType.File), AccessRule.Block, confirmed: false);
+        _rules.Rules = TestRules.Open.Saying(FieldType.File, AccessRule.Block);
         var blocked = await RequestAttachmentAsync("work/github", _key);
 
         Assert.Equal((AuditMethod.Allowed, Convert.ToBase64String(_keyBytes)), (allowed.Method, allowed.Value));
@@ -544,7 +525,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.Equal(1, interop.SetAttachment(_github, "large.bin", large, large.Length, out _));
         Assert.Equal(1, interop.SetAttachment(_github, "most.bin", large, EntryAttachment.MaximumSize, out _));
         _vault.Save();
-        _rules.Rules = TestRules.Open.Setting(Every(FieldType.File), AccessRule.Allow, confirmed: true);
+        _rules.Rules = TestRules.Open.Saying(FieldType.File, AccessRule.Allow);
 
         var over = await RequestAttachmentAsync("work/github", "large.bin");
         var most = await RequestAttachmentAsync("work/github", "most.bin");
@@ -613,7 +594,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         _lifetime.End();
         var withdrawn = await asked.WaitAsync(TimeSpan.FromSeconds(10), Token);
 
-        _rules.Rules = TestRules.Open.Setting(Every(FieldType.Note), AccessRule.Allow, confirmed: true);
+        _rules.Rules = TestRules.Open.Saying(FieldType.Note, AccessRule.Allow);
         var afterwards = await RequestAsync("work/github", "notes", attach: false);
 
         Assert.Equal((AuditDecision.Denied, AuditMethod.VaultLocked, null), (withdrawn.Decision, withdrawn.Method, withdrawn.Value));
@@ -648,33 +629,28 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.Contains(record, reopened.ReadRecords(ReservedGroups.Agents, "acaf").Select(read => read.Value));
     }
 
-    /// <summary>Run stays off until it is turned on for the agent, and then every run is asked, whatever the rules allow.</summary>
+    /// <summary>Letting an agent read every value doesn't let it run commands with them, which has an answer of its own.</summary>
     [Fact]
-    public async Task A_run_is_asked_under_every_rule_once_run_is_on()
+    public async Task A_run_is_decided_by_the_answer_for_commands_whatever_reading_is()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        var allowingEverything = AllowingEveryType();
 
-        _rules.Rules = allowingEverything;
-        var off = await RunAsync();
-        _rules.Rules = allowingEverything.WithRun(_agent, run: false);
-        await RunAsync();
-        Assert.Equal(["default", "rule"], _log.Lines().Select(line => line.GetProperty("decided").GetProperty("by").GetString()));
-        _rules.Rules = allowingEverything.WithRun(_agent, run: true);
-        var first = await RunAsync();
-        var second = await RunAsync();
+        _rules.Rules = AllowingEveryType();
+        var asked = await RunAsync();
+        _rules.Rules = AllowingEveryType().Saying(AccessActions.Commands, AccessRule.Block, agent: _agent);
+        var never = await RunAsync();
 
-        Assert.Equal((EnvOutcome.Unauthorized, AuditMethod.RunOff), (off.Set.Outcome, off.Method));
-        Assert.All([first, second], run => Assert.Equal((EnvOutcome.Resolved, AuditMethod.Prompt), (run.Set.Outcome, run.Method)));
-        Assert.Equal(2, _channel.Asked);
-        Assert.EndsWith("[DATABASE_URL secret: the value]", _log.Lines().Last().GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Equal((EnvOutcome.Resolved, AuditMethod.Prompt), (asked.Set.Outcome, asked.Method));
+        Assert.Equal((EnvOutcome.Unauthorized, AuditMethod.Blocked), (never.Set.Outcome, never.Method));
+        Assert.Equal(1, _channel.Asked);
+        Assert.EndsWith("[DATABASE_URL secret: the value]", _log.Lines().First().GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task A_run_whose_set_holds_a_Blocked_field_is_refused_unasked()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _rules.Rules = TestRules.Open.WithRun(_agent, run: true).Setting(Every(FieldType.Secret), AccessRule.Block, confirmed: false);
+        _rules.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block);
 
         var reply = await RunAsync();
 
@@ -684,7 +660,7 @@ public sealed class FieldTypeRequestTests : IDisposable
     }
 
     /// <summary>
-    /// A card's own fields have fixed types by its kind: its number a Secret, asked, and its brand Text, released unasked; a hand-made card of
+    /// A card's own fields have fixed types by its kind: its number a Secret and its brand Text, so letting text be read releases the brand alone; a hand-made card of
     /// no kind keeps an untyped number, which counts as a Secret too, so nothing reads looser.
     /// </summary>
     [Fact]
@@ -695,6 +671,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.Equal(FieldType.Secret, TypeOf("cards/Hand made", "Number"));
         Assert.Equal(ItemKind.Card, _vault.Find(new EntryName("cards", "Drawn"))!.Kind);
         Assert.Equal(FieldType.Secret, TypeOf("cards/Drawn", "Number"));
+        _rules.Rules = TestRules.Open.Letting(FieldType.Text);
         _channel.Answer = ApprovalAnswer.Denied;
 
         var brand = await RequestAsync("cards/Visa", "Brand");
@@ -740,9 +717,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         return new ApproverHandler(new VaultCredentialSource(() => _vault), new VaultEntryNameLister(() => _vault), _gate, _rules).TypeOf(name, field);
     }
 
-    private static TypeRule Every(FieldType type) => new(new RuledType(type), null, ThisVault: false, Project: null, AccessRule.Ask);
-
-    private static AgentRules AllowingEveryType() => TestRules.Open.Setting(new TypeRule(null, null, false, null, AccessRule.Ask), AccessRule.Allow, confirmed: true);
+    private static AgentRules AllowingEveryType() => TestRules.Open.Saying(AccessActions.Read, AccessRule.Allow);
 
     private ValueTask<CredentialReply> RequestAttachmentAsync(string entry, string attachment) =>
         RequestAsync(entry, CredentialFields.Attachment, attachment: attachment);

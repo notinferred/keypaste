@@ -72,8 +72,8 @@ public sealed class SessionAuthorityRunTests : IDisposable
         _fixture.Rules.Rules = Runs;
     }
 
-    /// <summary>The rules the test's agent is held to: every category asked, and run on for it.</summary>
-    private static AgentRules Runs { get; } = TestRules.Open.WithRun(_label, run: true);
+    /// <summary>The rules the test's agent is held to: every use asked, and part of the vault in view.</summary>
+    private static AgentRules Runs { get; } = TestRules.Open.Viewing("env/acme-api/**", "env/acme-files/**", "env/big/**", "env/hijack/**", "env/wide/**", "personal/**", ".keypaste/**");
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -97,7 +97,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Directory = _directory,
         Project = project,
         Reason = "run the pending migration",
-        Exposure = ["env/acme-api/**", "env/acme-files/**", "env/big/**", "env/hijack/**", "env/wide/**", "personal/**", ".keypaste/**"],
+        Exposure = ["**"],
         ClientName = "claude-code-cli",
         ClientVersion = "1.0",
         ClientLabel = _label,
@@ -145,7 +145,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
     public async Task AFileVariable_IsReleasedMarkedAsAFile_AndNotUnderABlockForFiles()
     {
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var owner = StartOwner(vaultSource: true);
+        await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
 
         var asked = await client.ReleaseRunAsync(Run(project: "acme-files"), Token);
@@ -173,12 +173,13 @@ public sealed class SessionAuthorityRunTests : IDisposable
             ["env:signed"]);
         _vault.Save();
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var owner = StartOwner(vaultSource: true);
+        await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
 
         var whole = await client.ReleaseRunAsync(Run(project: "signed"), Token);
         var named = await client.ReleaseRunAsync(Run(project: "signed") with { Keys = ["SIGNING_KEY"] }, Token);
-        var hidden = await client.ReleaseRunAsync(Run(project: "signed") with { Exposure = ["personal/**"] }, Token);
+        _fixture.Rules.Rules = TestRules.Open.Viewing("personal/**");
+        var hidden = await client.ReleaseRunAsync(Run(project: "signed"), Token);
 
         Assert.Equal([new EnvVariable("REGION", "eu")], whole!.Set.Variables);
         Assert.Equal(["SIGNING_KEY"], whole.LeftOut);
@@ -207,7 +208,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         _vault.SetExpiryUnchecked(new EntryName("env/acme-files", "old"), expired);
         _vault.Save();
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var owner = StartOwner(vaultSource: true);
+        await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
 
         var reply = await client.ReleaseRunAsync(byReference ? References(("OLD_KEY", "kp://aging/dev/OLD_KEY")) : Run(project: "aging"), Token);
@@ -230,7 +231,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
             ["env:words"]);
         _vault.Save();
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var owner = StartOwner(vaultSource: true);
+        await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
 
         _fixture.Rules.Rules = Runs.Saying(meant, AccessRule.Block);
@@ -252,7 +253,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         _vault.CreateEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title }, [new FieldWrite(item.Title, text, Protect: true, FieldType.Secret)], ["env:words"]);
         _vault.Save();
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var owner = StartOwner(vaultSource: true);
+        await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
         AgentRules Answered(AgentRules rules, AccessRule rule) => rules.Remembering(new RememberedAnswer(_label, _vault.EntryUuid(item)!, CredentialFields.Totp, rule), confirmed: true);
 
@@ -329,7 +330,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
     }
 
     [Fact]
-    public async Task AProtectedProfile_IsAskedEveryTime()
+    public async Task AProductionProfile_IsAskedEveryTime()
     {
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
@@ -344,7 +345,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
     }
 
     [Fact]
-    public async Task AReferenceIntoAProtectedProfile_IsAsked()
+    public async Task AReferenceIntoAProductionProfile_IsAsked()
     {
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
@@ -357,12 +358,12 @@ public sealed class SessionAuthorityRunTests : IDisposable
     }
 
     [Fact]
-    public async Task AReferenceToAnEntryTaggedIntoAProtectedEnvironment_IsAsked()
+    public async Task AReferenceToAnEntryTaggedIntoProduction_IsAsked()
     {
         Assert.True(_vault.AddTag(new EntryName("personal", "github"), "env:acme-api:prod"));
         _vault.Save();
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var owner = StartOwner(vaultSource: true);
+        await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
 
         var reply = await client.ReleaseRunAsync(References(("GH", "kp:///personal/github#username")), Token);
@@ -377,13 +378,13 @@ public sealed class SessionAuthorityRunTests : IDisposable
         await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
 
-        var narrow = Run() with { Exposure = ["env/acme-api/variables prod"] };
-        var replies = new[]
-        {
+        List<RunReply?> replies =
+        [
             await client.ReleaseRunAsync(Run(project: "billing"), Token),
-            await client.ReleaseRunAsync(narrow, Token),
             await client.ReleaseRunAsync(References(("T", "kp://billing/dev/TOKEN")), Token),
-        };
+        ];
+        _fixture.Rules.Rules = TestRules.Open.Viewing("env/acme-api/variables prod");
+        replies.Add(await client.ReleaseRunAsync(Run(), Token));
 
         foreach (var reply in replies)
         {
@@ -408,10 +409,11 @@ public sealed class SessionAuthorityRunTests : IDisposable
         _vault.Save();
 
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var owner = StartOwner(vaultSource: true);
+        await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
 
-        var set = await client.ReleaseRunAsync(Run() with { Exposure = [EntryExposure.DefaultGlob] }, Token);
+        _fixture.Rules.Rules = TestRules.Open.Viewing(EntryExposure.DefaultGlob);
+        var set = await client.ReleaseRunAsync(Run(), Token);
 
         Assert.NotNull(set);
         Assert.Equal(EnvOutcome.Resolved, set.Set.Outcome);
@@ -419,7 +421,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Contains("services/Sentry", set.Entries!);
 
         var password = await client.ReleaseRunAsync(
-            References(("P", "kp:///services/Sentry#password")) with { Exposure = [EntryExposure.DefaultGlob] },
+            References(("P", "kp:///services/Sentry#password")),
             Token);
 
         AssertNothingReleased(password);
@@ -440,10 +442,11 @@ public sealed class SessionAuthorityRunTests : IDisposable
         _vault.Save();
 
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var owner = StartOwner(vaultSource: true);
+        await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
 
-        var reply = await client.ReleaseRunAsync(Run() with { Exposure = [EntryExposure.DefaultGlob] }, Token);
+        _fixture.Rules.Rules = TestRules.Open.Viewing(EntryExposure.DefaultGlob);
+        var reply = await client.ReleaseRunAsync(Run(), Token);
 
         Assert.NotNull(reply);
         Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
@@ -680,7 +683,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
     public async Task A_refused_field_holds_back_a_run_and_a_refused_run_holds_back_a_credential_request()
     {
         _fixture.Channel.Answer = ApprovalAnswer.Denied;
-        await using var owner = StartOwner(vaultSource: true);
+        await using var owner = StartOwner();
 
         await using (var client = await AttachedAsync(owner))
         {
@@ -770,24 +773,22 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(0, _fixture.Channel.Asked);
     }
 
-    /// <summary>An agent whose run is off is refused before anything is resolved or anybody asked, an unnamed bridge's included.</summary>
+    /// <summary>A never for commands, set for all agents, refuses a run before anybody is asked, an unnamed bridge's included.</summary>
     [Fact]
-    public async Task RunOff_IsRefusedUnasked_AndSoIsAnUnnamedBridge()
+    public async Task ANeverForCommands_IsRefusedUnasked_AndSoIsAnUnnamedBridge()
     {
-        using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = TestRules.Open;
-        fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        await using var owner = StartOwner(fixture);
+        _fixture.Rules.Rules = Runs.Saying(AccessActions.Commands, AccessRule.Block);
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
 
-        var off = await client.ReleaseRunAsync(Run(), Token);
+        var named = await client.ReleaseRunAsync(Run(), Token);
         var unnamed = await client.ReleaseRunAsync(Run() with { ClientLabel = null }, Token);
 
-        AssertNothingReleased(off);
+        AssertNothingReleased(named);
         AssertNothingReleased(unnamed);
-        Assert.Equal((AuditMethod.RunOff, AuditMethod.RunOff), (off!.Method, unnamed!.Method));
-        Assert.Equal(0, fixture.Channel.Asked);
-        Assert.Contains(_narration, said => said.Contains("run is off for it on this computer", StringComparison.Ordinal));
+        Assert.Equal((AuditMethod.Blocked, AuditMethod.Blocked), (named!.Method, unnamed!.Method));
+        Assert.Equal(0, _fixture.Channel.Asked);
     }
 
     [Fact]
@@ -840,14 +841,9 @@ public sealed class SessionAuthorityRunTests : IDisposable
     }
 
     /// <summary>A real owner of the test's vault on its own pipe.</summary>
-    private ServedOwner StartOwner(ApproverFixture? fixture = null, bool vaultSource = false)
+    private ServedOwner StartOwner()
     {
-        var used = fixture ?? _fixture;
-        var handler = new ApproverHandler(
-            vaultSource ? new VaultCredentialSource(() => _vault) : used.Source,
-            vaultSource ? new VaultEntryNameLister(() => _vault) : used.Source,
-            used.Gate,
-            used.Rules);
+        var handler = ServedOwner.VaultHandler(() => _vault, _fixture.Gate, _fixture.Rules);
 
         return ServedOwner.Serve(new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
@@ -855,10 +851,10 @@ public sealed class SessionAuthorityRunTests : IDisposable
             handler,
             audit: () => _log.Log,
             new SessionEnvironments(
-                used.Gate,
+                _fixture.Gate,
                 lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null,
-                used.Clock,
+                _fixture.Clock,
                 _narration.Add),
-            clock: used.Clock));
+            clock: _fixture.Clock));
     }
 }

@@ -175,7 +175,7 @@ public sealed class NotSecretKeyTests : IDisposable
     private static AccessRule Read(ApproverFixture fixture, ApproverHandler handler, AgentRules rules, EntryName name, RequestSubject field)
     {
         fixture.Rules.Rules = rules;
-        Assert.True(handler.TryAccess("claude-code", out var access, out _));
+        Assert.True(handler.TryAccess("claude-code", [], out var access, out _));
         return handler.Decide(access, AskedFor.Read, name, field).Rule;
     }
 
@@ -196,7 +196,8 @@ public sealed class NotSecretKeyTests : IDisposable
         vault.EditItem(host, new ItemEdit { Password = "made-up" });
         vault.SetFields(host, [new FieldWrite("HOST", "x/{PASSWORD}")]);
         var handler = new ApproverHandler(new VaultCredentialSource(() => vault), new VaultEntryNameLister(() => vault), fixture.Gate, fixture.Rules);
-        var rules = secrets is { } rule ? TestRules.Open.Saying(FieldType.Secret, rule, "claude-code") : TestRules.Open;
+        var plain = TestRules.Open.Letting(FieldType.Text).Letting(FieldType.Url);
+        var rules = secrets is { } rule ? plain.Saying(FieldType.Secret, rule, "claude-code") : plain;
 
         Assert.Equal(given, Read(fixture, handler, rules, host, "HOST"));
         Assert.Equal(given, Read(fixture, handler, rules, _login, RequestSubject.OfField("Link")));

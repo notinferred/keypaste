@@ -35,6 +35,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     {
         _vault = ClaimedVault.Create(VaultPath, EnvStoreTests.MasterPassword);
         _vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "github", Password = _password });
+        Assert.True(_vault.AddTag(new EntryName("work", "github"), "env:shop"));
         _vault.Save();
         _log = new OwnerLog(_directory);
         _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default);
@@ -61,7 +62,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     [Fact]
     public async Task A_sealed_Allow_releases_unasked()
     {
-        Assert.True(_rules.TryChange(rules => rules.Allowing(FieldType.Secret), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => TestRules.Connected(rules).Letting(FieldType.Secret), out var problem), problem);
 
         var reply = await RequestAsync();
 
@@ -134,48 +135,58 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(before, File.ReadAllText(_file.Path));
     }
 
-    /// <summary>An Allow written into the file by hand, with or without the old seal, is ignored and asked, and the file is left as it is.</summary>
+    /// <summary>
+    /// An Allow written into the file by hand, with or without the old seal, is ignored with the agents that file lists, so none it names has
+    /// anything of the vault, and the file is left as it is.
+    /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task A_hand_edited_Allow_is_ignored_and_asked(bool keepsTheSeal)
+    public async Task A_hand_edited_Allow_is_ignored_and_gives_nothing(bool keepsTheSeal)
     {
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
         Assert.True(_file.TryReadFile(out var sealedRead, out problem), problem);
-        Assert.True(_file.TryWrite(sealedRead.Rules.Allowing(FieldType.Secret), keepsTheSeal ? sealedRead.Seal : null, out problem), problem);
+        Assert.True(_file.TryWrite(sealedRead.Rules.Letting(FieldType.Secret), keepsTheSeal ? sealedRead.Seal : null, out problem), problem);
         var edited = File.ReadAllText(_file.Path);
 
         var reply = await RequestAsync();
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (reply.Decision, reply.Method, reply.Value));
-        Assert.Equal(1, _channel.Asked);
+        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal(0, _channel.Asked);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
         Assert.True(_rules.TryRead(out var held, out _));
-        Assert.False(held.Runs(_agent));
+        Assert.Empty(held.Agents);
+        Assert.DoesNotContain(held.Sentences.Access, said => said.Answer == AccessRule.Allow);
         Assert.Equal(edited, File.ReadAllText(_file.Path));
     }
 
     /// <summary>
-    /// While the rules are ignored a card is still answered: Always allow until the vault locks holds as ever, and one that would last longer
-    /// gives this request its value, isn't kept, and says why.
+    /// Under an older copy of the vault, the agents connected since still ask, every never holds and no answer allows. A card's Always allow
+    /// gives that request its value, isn't kept, and says why.
     /// </summary>
-    [Theory]
-    [InlineData(AlwaysAllowLasts.UntilLocked, 1)]
-    [InlineData(AlwaysAllowLasts.UntilRemoved, 2)]
-    public async Task An_Always_allow_while_the_rules_are_ignored_answers_the_request(AlwaysAllowLasts lasts, int asked)
+    [Fact]
+    public async Task An_older_copy_of_the_vault_asks_every_time_and_keeps_no_Always_allow()
     {
-        Assert.True(_rules.TryChange(rules => rules with { AlwaysAllowLasts = lasts }, out var problem), problem);
-        Assert.True(_file.TryWrite(AgentRules.Defaults.Allowing(FieldType.Secret), seal: null, out problem), problem);
-        var edited = File.ReadAllText(_file.Path);
+        Assert.True(_rules.TryChange(rules => rules, out var problem), problem);
+        var olderPath = Path.Combine(_directory, "older.kdbx");
+        File.Copy(VaultPath, olderPath);
+        Assert.True(_rules.TryChange(rules => TestRules.Connected(rules).Letting(FieldType.Secret).Saying(FieldType.Note, AccessRule.Block), out problem), problem);
+        var written = File.ReadAllText(_file.Path);
+        using var older = ClaimedVault.Open(olderPath, EnvStoreTests.MasterPassword);
+        var rules = Sealer(_file, older);
+        var handler = new ApproverHandler(new VaultCredentialSource(() => older, _clock), new VaultEntryNameLister(() => older), _gate, rules);
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
 
-        var first = await RequestAsync();
-        var second = await RequestAsync();
+        var first = await handler.RequestAsync(Request(), "conn-1", Token);
+        var second = await handler.RequestAsync(Request(), "conn-1", Token);
+        var never = await handler.RequestAsync(Request() with { Field = "notes" }, "conn-1", Token);
 
         Assert.Equal((_password, _password), (first.Value, second.Value));
-        Assert.Equal(asked, _channel.Asked);
-        Assert.Equal(lasts == AlwaysAllowLasts.UntilRemoved, _log.Text().Contains("could not keep Always allow: keypaste isn", StringComparison.Ordinal));
-        Assert.Equal(edited, File.ReadAllText(_file.Path));
+        Assert.Equal((AuditMethod.Prompt, AuditMethod.Prompt, AuditMethod.Blocked), (first.Method, second.Method, never.Method));
+        Assert.Equal(2, _channel.Asked);
+        Assert.Contains("could not keep Always allow: keypaste isn", first.Reason, StringComparison.Ordinal);
+        Assert.NotNull(rules.Ignored);
+        Assert.Equal(written, File.ReadAllText(_file.Path));
     }
 
     /// <summary>With no record in the vault, a new Always allow lasts until the vault locks.</summary>
@@ -227,34 +238,11 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(counted, _vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.CountField).Single(record => record.Title == SealedAgentRules.CountTitle(_file.HomeId()!)).Value);
     }
 
-    /// <summary>An Allow until locked is kept in the owner's memory alone: the rules file is not written, nor anything else under the home but the log.</summary>
-    [Fact]
-    public async Task An_Allow_until_locked_writes_nothing_to_disk()
-    {
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
-        var before = Files();
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-
-        var first = await RequestAsync();
-        var second = await RequestAsync();
-
-        Assert.Equal((AuditMethod.Prompt, AuditMethod.UntilLocked), (first.Method, second.Method));
-        Assert.Equal(before, Files());
-        Assert.True(_rules.TryRead(out var held, out _));
-        Assert.Empty(held.Answers);
-    }
-
-    /// <summary>Every file under the home but the audit log and its lock, with its bytes, so a write anywhere else shows.</summary>
-    private Dictionary<string, string> Files() =>
-        Directory.EnumerateFiles(_directory, "*", SearchOption.AllDirectories)
-            .Where(path => !path.StartsWith(_log.Path, StringComparison.Ordinal))
-            .ToDictionary(path => path, path => Convert.ToHexString(File.ReadAllBytes(path)), StringComparer.Ordinal);
-
     /// <summary>An Always allow confirmed on a prompt is sealed like any change, so the next request is released unasked.</summary>
     [Fact]
     public async Task An_always_answered_on_a_prompt_is_sealed_and_holds()
     {
-        Assert.True(_rules.TryChange(rules => rules with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved }, out var problem), problem);
+        Assert.True(_rules.TryChange(rules => TestRules.Connected(rules) with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved }, out var problem), problem);
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
 
         var first = await RequestAsync();
@@ -265,37 +253,19 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Null(_rules.Ignored);
     }
 
-    /// <summary>A remembered answer written into the file by hand, with or without the old seal, is ignored and asked.</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_hand_written_always_answer_is_ignored_and_asked(bool keepsTheSeal)
-    {
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
-        Assert.True(_file.TryReadFile(out var sealedRead, out problem), problem);
-        var item = _vault.EntryUuid(new EntryName("work", "github"))!;
-        var edited = sealedRead.Rules.Remembering(new RememberedAnswer(_agent, item, "password", AccessRule.Allow), confirmed: true);
-        Assert.True(_file.TryWrite(edited, keepsTheSeal ? sealedRead.Seal : null, out problem), problem);
-
-        var reply = await RequestAsync();
-
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (reply.Decision, reply.Method, reply.Value));
-        Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
-    }
-
     /// <summary>A file this owner sealed, put back after a later sealed change, is ignored: the seal covers the vault's count of changes.</summary>
     [Fact]
-    public async Task An_older_sealed_file_put_back_is_ignored_and_asked()
+    public async Task An_older_sealed_file_put_back_is_ignored_and_gives_nothing()
     {
-        Assert.True(_rules.TryChange(rules => rules.Allowing(FieldType.Secret), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => TestRules.Connected(rules).Letting(FieldType.Secret), out var problem), problem);
         var older = File.ReadAllText(_file.Path);
-        Assert.True(_rules.TryChange(rules => rules.Ruling(FieldType.Secret, AccessRule.Ask), out problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Saying(FieldType.Secret, AccessRule.Ask), out problem), problem);
         File.WriteAllText(_file.Path, older);
 
         var reply = await RequestAsync();
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt, null), (reply.Decision, reply.Method, reply.Value));
-        Assert.Equal(1, _channel.Asked);
+        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal(0, _channel.Asked);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
 
@@ -360,14 +330,14 @@ public sealed class SealedAgentRulesTests : IDisposable
     {
         var other = Path.Combine(_directory, "other-home");
         var otherFile = RulesIn(other);
-        Assert.True(Sealer(otherFile, _vault).TryChange(rules => rules.Allowing(FieldType.Secret), out var problem), problem);
+        Assert.True(Sealer(otherFile, _vault).TryChange(rules => TestRules.Connected(rules).Letting(FieldType.Secret), out var problem), problem);
         Assert.True(_file.TryEnsureHomeId(out _, out problem), problem);
         Directory.CreateDirectory(Path.GetDirectoryName(_file.Path)!);
         File.Copy(otherFile.Path, _file.Path);
 
         var reply = await RequestAsync();
 
-        Assert.Equal(AuditMethod.Prompt, reply.Method);
+        Assert.Equal(AuditMethod.OutOfScope, reply.Method);
         Assert.Null(reply.Value);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
@@ -377,11 +347,11 @@ public sealed class SealedAgentRulesTests : IDisposable
     public async Task A_vault_without_the_key_ignores_the_file()
     {
         using var another = ClaimedVault.Create(Path.Combine(_directory, "another.kdbx"), EnvStoreTests.MasterPassword);
-        Assert.True(Sealer(_file, another).TryChange(rules => rules.Allowing(FieldType.Secret), out var problem), problem);
+        Assert.True(Sealer(_file, another).TryChange(rules => TestRules.Connected(rules).Letting(FieldType.Secret), out var problem), problem);
 
         var reply = await RequestAsync();
 
-        Assert.Equal(AuditMethod.Prompt, reply.Method);
+        Assert.Equal(AuditMethod.OutOfScope, reply.Method);
         Assert.Null(reply.Value);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
@@ -701,20 +671,21 @@ public sealed class SealedAgentRulesTests : IDisposable
         }
     }
 
-    /// <summary>A shared file no open vault's key sealed, unsealed or edited, moves nowhere, and every vault asks about every value.</summary>
+    /// <summary>A shared file no open vault's key sealed, unsealed or edited, moves nowhere, and gives no agent anything in any vault.</summary>
     [Fact]
-    public async Task Shared_rules_no_vault_sealed_stay_and_every_value_is_asked()
+    public async Task Shared_rules_no_vault_sealed_stay_and_give_nothing()
     {
         var shared = AgentRulesFile.Shared(_directory);
-        Assert.True(shared.TryWrite(AgentRules.Defaults.Allowing(FieldType.Secret), seal: null, out var problem), problem);
+        Assert.True(shared.TryWrite(TestRules.Open.Letting(FieldType.Secret), seal: null, out var problem), problem);
         var rules = new SealedAgentRules(_file, () => _vault, _ => AgentSave.Saved, shared);
 
         Assert.True(rules.TryRead(out var read, out _));
 
-        Assert.Equal(AccessRule.Ask, read.ForTarget(new RuledType(FieldType.Secret)).Rule);
+        Assert.Empty(read.Agents);
+        Assert.DoesNotContain(read.Sentences.Access, said => said.Answer == AccessRule.Allow);
         Assert.True(File.Exists(shared.Path));
         Assert.False(File.Exists(_file.Path));
-        Assert.Equal(AuditMethod.Prompt, (await RequestAsync()).Method);
+        Assert.Equal(AuditMethod.OutOfScope, (await RequestAsync()).Method);
     }
 
     /// <summary>
@@ -726,7 +697,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     {
         var item = _vault.EntryUuid(new EntryName("work", "github"))!;
         Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
-        var earlier = AgentRules.Defaults.WithRun(_agent, run: true).Remembering(new RememberedAnswer(_agent, item, "password", AccessRule.Allow), confirmed: true);
+        var earlier = TestRules.Open.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, new AccessPlace { Item = item, Field = RequestSubject.OfField("password") }, agent: _agent);
         WriteSealedWithFills(earlier, item, _site);
 
         Assert.True(_rules.TryRead(out var before, out _));
@@ -806,7 +777,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     {
         var item = _vault.EntryUuid(new EntryName("work", "github"))!;
         Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
-        var earlier = AgentRules.Defaults.WithRun(_agent, run: true).Remembering(new RememberedAnswer(_agent, item, "password", AccessRule.Allow), confirmed: true);
+        var earlier = TestRules.Open.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, new AccessPlace { Item = item, Field = RequestSubject.OfField("password") }, agent: _agent);
         WriteSealedWithFills(earlier, item, _site);
 
         StartOwner();

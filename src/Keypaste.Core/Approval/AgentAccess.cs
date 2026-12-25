@@ -9,15 +9,18 @@ namespace Keypaste.Core.Approval;
 /// </summary>
 /// <remarks>
 /// An agent has nothing of a vault nobody connected it in, whatever that vault's sentences say, not even names, and is told what it would
-/// be of an item that isn't there. One without a name is held to what all agents are.
+/// be of an item that isn't there. One without a name is held to what all agents are, and sees none of it that its own setup line didn't show:
+/// nothing the person says can name it, so its line is the only thing that ever narrowed it alone.
 /// </remarks>
 public sealed class AgentAccess : IAgentSight
 {
     private readonly bool _isConnected;
+    private readonly EntryExposure? _limit;
 
-    internal AgentAccess(LinkedAccess linked, AgentRules rules, string? label, DateTimeOffset now)
+    internal AgentAccess(LinkedAccess linked, AgentRules rules, string? label, IReadOnlyList<string> line, DateTimeOffset now)
     {
         (Linked, Rules, Who, Now) = (linked, rules, Who.Asking(label), now);
+        _limit = Who.Name is null ? EntryExposure.LimitOf(line) : null;
         _isConnected = Who.Name is not { } name || rules.Agents.Any(agent => string.Equals(agent.Name, name, StringComparison.Ordinal));
     }
 
@@ -35,12 +38,16 @@ public sealed class AgentAccess : IAgentSight
     /// <inheritdoc/>
     public ExposureReach Reach(EntryName name, IEnumerable<string> tags) =>
         Permits(name, tags, SaveRequestRules.Password) ? ExposureReach.Entry
-        : _isConnected && Linked.Named(name, tags).Any(item => item.Subjects.Any(subject => IsShown([item], subject))) ? ExposureReach.ProjectFields
+        : _isConnected && Linked.Named(name, tags).Any(item => item.Subjects.Any(subject => IsInLimit(name, tags, subject.Name) && IsShown([item], subject))) ? ExposureReach.ProjectFields
         : ExposureReach.None;
 
     /// <inheritdoc/>
     public bool Permits(EntryName name, IEnumerable<string> tags, string field) =>
-        _isConnected && IsShown(Linked.Named(name, tags), RequestSubject.OfField(field));
+        _isConnected && IsInLimit(name, tags, field) && IsShown(Linked.Named(name, tags), RequestSubject.OfField(field));
+
+    // keypaste's own records are no items, whatever a sentence covers.
+    private bool IsInLimit(EntryName name, IEnumerable<string> tags, string field) =>
+        !ReservedGroups.IsReserved(name.GroupPath) && (_limit is null || _limit.Permits(name, tags, field));
 
     private bool IsShown(IReadOnlyList<MappedItem> items, RequestSubject field) =>
         items.All(item => Linked.RequestFor(Who, AccessActions.Read, item, field, new RuledType(FieldType.Text)).Sees(Now).Sight == Sight.Shown);
