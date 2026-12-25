@@ -184,7 +184,6 @@ public sealed class QuitWithToolsLeftTests
 
         private Running(bool quitByPerson, bool fails, bool staysInTray)
         {
-            UninstalledMark.Clear(Home);
             Tools = new FakeTools(_computer.Path).ClaudeCode(connected: true);
             Tools.Runner.DoesNotStart = "claude";
             Removal = new RecordedRemoval { Fails = fails ? new System.ComponentModel.Win32Exception(2) : null };
@@ -315,7 +314,6 @@ public sealed class QuitWithToolsLeftTests
             Lifetime.Dispose();
             _computer.Dispose();
             _vault.Dispose();
-            UninstalledMark.Clear(Home);
         }
     }
 }
