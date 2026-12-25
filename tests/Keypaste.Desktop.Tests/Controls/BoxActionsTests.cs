@@ -90,6 +90,46 @@ public sealed class BoxActionsTests
         ShowsFromItsMenuAlone(unlock.Window, await unlock.OpenField(field));
     });
 
+    /// <summary>Return held on a row of the password's menu does not go on to unlock; a fresh one does.</summary>
+    [Theory]
+    [InlineData("Select all")]
+    [InlineData("Paste")]
+    public Task Return_held_in_the_unlock_screen_s_menu_does_not_unlock(string choice) => HeadlessSession.On(async () =>
+    {
+        using var unlock = new RenderedUnlock();
+        var password = await unlock.OpenField("Password");
+        var box = password.Editor!;
+        var submitted = 0;
+        password.Submitted += (_, _) => submitted++;
+        box.Focus(NavigationMethod.Tab);
+        WindowInput.Type(unlock.Window, "wrong password");
+        OpenMenu(box);
+
+        for (var step = 0; Focused(unlock.Window) is not MenuItem { Header: string words } || words != choice; step++)
+        {
+            Assert.True(step < 10, $"{choice} was not reached");
+            Press(unlock.Window, PhysicalKey.ArrowDown);
+        }
+
+        Hold(3);
+        Menus.WaitOutTheExit((MenuFlyout)box.ContextFlyout!);
+        Hold(5);
+        Assert.Equal(0, submitted);
+        unlock.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        WindowInput.Drain();
+        Press(unlock.Window, PhysicalKey.Enter);
+        Assert.Equal(1, submitted);
+
+        void Hold(int repeats)
+        {
+            for (var repeat = 0; repeat < repeats; repeat++)
+            {
+                unlock.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                WindowInput.Drain();
+            }
+        }
+    });
+
     [Fact]
     public Task A_new_variable_goes_from_its_name_to_its_value_and_its_type_is_in_the_menu() => HeadlessSession.On(() =>
     {
