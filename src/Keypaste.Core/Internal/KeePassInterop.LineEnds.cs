@@ -8,6 +8,9 @@ namespace Keypaste.Core.Internal;
 
 internal sealed partial class KeePassInterop
 {
+    /// <summary>A text as the file gives back one it keeps as plain text: without the characters XML can't hold, which the format leaves out unsaid. A value the file protects keeps them.</summary>
+    internal static string AsSaved(string text) => StrUtil.SafeXmlString(text);
+
     /// <summary>
     /// Gives each value the file keeps as plain text the line ends every program keeps. KeePass and KeePassXC write a carriage return as it is,
     /// which XML then reads as <c>\n</c>, so their next save would change a value holding one, as a paste on Windows does: its stored type and

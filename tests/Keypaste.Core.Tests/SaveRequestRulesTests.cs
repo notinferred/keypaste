@@ -126,6 +126,8 @@ public sealed class SaveRequestRulesTests : IDisposable
     [InlineData("kp:///work/github#password")]
     [InlineData("{PASSWORD}")]
     [InlineData(@"\{REF:P@I:<id>\}")]
+    [InlineData("{RE\u0001F:P@I:<id>}")]
+    [InlineData("k\u0001p:///work/github?id=<id>#password")]
     public async Task A_supplied_value_that_stands_for_another_is_refused_unasked_wherever_it_would_go(string written)
     {
         var value = written.Replace("<id>", _owner.Vault.EntryUuid(new EntryName("work", "github")), StringComparison.Ordinal);

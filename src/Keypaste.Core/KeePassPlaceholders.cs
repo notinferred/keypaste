@@ -96,12 +96,17 @@ public static class KeePassPlaceholders
     /// <summary>Whether a value stands for another one instead of being its own text: a whole reference, or a placeholder anywhere in it.</summary>
     /// <param name="value">The value.</param>
     /// <returns><see langword="true"/> for <c>{REF:…}</c>, a whole <c>kp://</c> reference and <c>{PASSWORD}</c>; <see langword="false"/> for braces that name nothing, such as JSON.</returns>
-    /// <remarks>An escape is judged by the text it gives, because that text can be saved as a value in turn, such as in another stage.</remarks>
+    /// <remarks>
+    /// Judged as the vault keeps it, without the control characters its format leaves out. An escape is judged by the text it gives,
+    /// because that text can be saved as a value in turn, such as in another stage.
+    /// </remarks>
     internal static bool StandsForAnotherValue(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
 
-        return FieldReferences.IsReference(value) || HoldsPlaceholder(Escaped(value) ? Unescaped(value) : value);
+        var kept = Internal.KeePassInterop.AsSaved(value);
+
+        return FieldReferences.IsReference(kept) || HoldsPlaceholder(Escaped(kept) ? Unescaped(kept) : kept);
     }
 
     /// <summary>Fills in every placeholder a value holds from its own item's fields, or refuses it whole.</summary>

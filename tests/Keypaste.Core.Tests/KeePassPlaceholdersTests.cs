@@ -368,6 +368,8 @@ public sealed class KeePassPlaceholdersTests
     [InlineData(@"\{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C\}")]
     [InlineData(@"\{PASSWORD\}")]
     [InlineData(@"{\{PASSWORD\}}")]
+    [InlineData("{PASS\u0001WORD}")]
+    [InlineData("\\\u0001{PASSWORD\\\uFFFE}")]
     public void A_reference_or_a_placeholder_stands_for_another_value(string value) =>
         Assert.True(KeePassPlaceholders.StandsForAnotherValue(value));
 
@@ -382,6 +384,7 @@ public sealed class KeePassPlaceholdersTests
     [InlineData(@"\{\}")]
     [InlineData(@"\{}")]
     [InlineData("kp:///x?id=abc")]
+    [InlineData("a\u0001{b}")]
     [InlineData("see kp:///work/Stripe#password")]
     public void A_text_whose_braces_name_nothing_is_its_own_value(string value) =>
         Assert.False(KeePassPlaceholders.StandsForAnotherValue(value));

@@ -80,7 +80,7 @@ public static partial class FieldReferences
     /// <summary>Why a value a person sets can't be kept, completing a sentence about its field, or null: a <c>kp://</c> reference without its item's UUID, which nothing follows.</summary>
     /// <param name="value">The value.</param>
     internal static string? Unkept(string value) =>
-        value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal) && IsReference(value) && !TryTarget(value, out _)
+        Internal.KeePassInterop.AsSaved(value) is var kept && kept.StartsWith(KpReferences.Scheme, StringComparison.Ordinal) && IsReference(kept) && !TryTarget(kept, out _)
             ? "is given a kp:// reference without its item's ID, which keypaste doesn't follow; link the field in the app, or write kp:///<group>/<title>?id=<UUID>#<field>"
             : null;
 
