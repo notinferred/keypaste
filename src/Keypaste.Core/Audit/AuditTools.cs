@@ -43,6 +43,9 @@ public static class AuditTools
     /// <summary>The person's pick of the item that answers for a variable two items in a stage hold with different values; never a value.</summary>
     public const string Pick = "pick_variable_item";
 
+    /// <summary>A project folder's <c>.env</c> that keypaste keeps up to date: written, removed, turned on or off, or taken into the vault; names, never a value.</summary>
+    public const string EnvFile = "env_file";
+
     /// <summary>An agent's request that the person allow a change to an item, such as moving it to Trash.</summary>
     public const string ItemChange = "request_item_change";
 

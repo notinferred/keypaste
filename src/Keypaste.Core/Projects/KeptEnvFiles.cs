@@ -1,0 +1,896 @@
+using Keypaste.Core.Agents;
+using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
+using Keypaste.Core.Home;
+using Keypaste.Core.Processes;
+
+namespace Keypaste.Core.Projects;
+
+/// <summary>
+/// The project folders whose <c>.env</c> keypaste keeps up to date from one open vault: which they are, how each stands, and what the
+/// person can do with one. The secrets are on the disk there, unencrypted, for as long as a folder is on.
+/// </summary>
+/// <remarks>
+/// A file is written only from a vault that matches its own file, and never over a change made by hand. Every call reads the disk and may
+/// run Git, so a window calls from another thread; <see cref="States"/> alone answers at once.
+/// </remarks>
+/// <param name="home">The keypaste home, as <see cref="KeypasteHome.Resolve"/> takes it.</param>
+/// <param name="identity">The vault.</param>
+/// <param name="open">The open vault, or null once it is locked.</param>
+/// <param name="save">Runs an edit on the open vault and saves it.</param>
+/// <param name="log">Appends a line to the log; nothing is written to a folder when it can't.</param>
+/// <param name="git">What runs Git.</param>
+/// <param name="clock">What expiry is judged against.</param>
+/// <param name="person">The app, for the lines about what the person pressed.</param>
+/// <param name="session">The unlocked session, or null.</param>
+public sealed class KeptEnvFiles(
+    string? home, VaultIdentity identity, Func<Vault?> open, Func<Func<Vault, bool>, AgentSave> save, Func<AuditRecord, bool> log,
+    IProcessRunner git, TimeProvider clock, AuditClient person, string? session = null)
+{
+    private const string _locked = "the vault is locked, or has a change that isn't saved yet";
+    private const string _notKept = "keypaste doesn't keep this file";
+    private const string _editedSince = "the file changed again since it was shown";
+
+    private readonly AgentRulesFile _home = AgentRulesFile.For(home, identity);
+    private readonly KeptEnvMarks _marks = KeptEnvMarks.For(home, identity);
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, (DateTime Written, long Length)> _seen = new(StringComparer.Ordinal);
+    private volatile IReadOnlyList<KeptEnvState> _states = [];
+
+    /// <summary>How each folder's file stood when last looked at.</summary>
+    public IReadOnlyList<KeptEnvState> States => _states;
+
+    /// <summary>How many files on this computer a vault keeps, which its marks tell while it is locked too.</summary>
+    /// <param name="home">The keypaste home.</param>
+    /// <param name="vault">The vault.</param>
+    /// <returns>How many.</returns>
+    public static int CountKept(string? home, VaultIdentity vault) => KeptEnvMarks.For(home, vault).Read().Count;
+
+    /// <summary>Brings every file up to date that can be, and says how each stands.</summary>
+    /// <returns>The states, those last known when the vault is locked.</returns>
+    public IReadOnlyList<KeptEnvState> Refresh()
+    {
+        lock (_gate)
+        {
+            try
+            {
+                if (_home.HomeId() is { } id && open() is { } vault)
+                {
+                    var choices = KeptEnvChoices.Read(vault, id);
+                    var current = choices.Count > 0 ? Read() : null;
+                    _states = [.. choices.Select(choice => current is null
+                        ? StateOf(choice) with { Status = KeptEnvStatus.Waiting }
+                        : Pass(current, choice, AuditClient.Itself))];
+                }
+            }
+            catch (ObjectDisposedException)
+            {
+                // Locked meanwhile: the files wait for the next unlock.
+            }
+
+            return _states;
+        }
+    }
+
+    /// <summary>Whether a file on the disk isn't as it was last seen, or waits for the vault's save; cheap enough to ask every few seconds.</summary>
+    /// <returns>Whether <see cref="Refresh"/> has something to look at.</returns>
+    public bool LooksChanged()
+    {
+        lock (_gate)
+        {
+            return _states.Any(state => state.Status == KeptEnvStatus.Waiting || Stamp(state.Folder, state.Name) != _seen.GetValueOrDefault(Path.Combine(state.Folder, state.Name)));
+        }
+    }
+
+    /// <summary>What turning a file on would do. Nothing is written.</summary>
+    /// <param name="folder">The project's folder.</param>
+    /// <param name="name">The file's name, <c>.env</c> or one starting with <c>.env.</c>.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="stage">The stage it holds.</param>
+    /// <returns>What the person is shown first.</returns>
+    public KeptEnvPreview Preview(string folder, string name, string project, string stage)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(folder);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(stage);
+
+        lock (_gate)
+        {
+            var preview = new KeptEnvPreview(PathIdentity.Canonical(folder), name, project, stage);
+
+            if (!IsName(name))
+            {
+                return preview with { Refusal = "the file's name is .env, or starts with .env. as .env.local does" };
+            }
+
+            if (Read() is not { } current)
+            {
+                return preview with { Refusal = _locked };
+            }
+
+            if (!current.Snapshot.Entries.Any(entry => !entry.IsInReservedGroup && entry.IsTaggedInto(project, stage)))
+            {
+                return preview with { Refusal = $"{project} has no stage {stage}" };
+            }
+
+            var here = current.Choices.Where(choice => string.Equals(choice.Folder, preview.Folder, PathIdentity.Comparison)).ToList();
+
+            if (here.Find(choice => !string.Equals(choice.Place.ProjectName(current.Snapshot), project, StringComparison.Ordinal)) is { } other)
+            {
+                var held = other.Place.ProjectName(current.Snapshot);
+                return preview with { HeldBy = held, Refusal = $"this folder already holds {held ?? "a project that is no longer in the vault"}" };
+            }
+
+            if (here.Exists(choice => choice.IsAt(preview.Folder, name)))
+            {
+                return preview with { Refusal = "keypaste already keeps this file" };
+            }
+
+            if (_marks.AnotherVaultKeeps(preview.Folder))
+            {
+                return preview with { Refusal = "another vault on this computer already keeps a file in this folder" };
+            }
+
+            var problem = KeptEnvDisk.Locate(preview.Folder, name, out var path);
+            byte[]? bytes = null;
+
+            if (problem != KeptEnvDiskProblem.None || (problem = KeptEnvDisk.Read(path, out bytes)) != KeptEnvDiskProblem.None)
+            {
+                return preview with { Refusal = Words(problem) };
+            }
+
+            var place = KeptEnvPlace.Find(current.Snapshot, project, stage);
+            var values = ValuesOf(current, place, project, stage);
+            var text = KeptEnvText.Empty;
+
+            if (bytes is not null && !TryParse(bytes, out text, out var unreadable))
+            {
+                return preview with { FileExists = true, Refusal = $"the folder's {name} can't be read: {unreadable}" };
+            }
+
+            IReadOnlyList<string> toImport = [.. Compare(current, place, text!, values, mark: null, project, stage).Select(row => row.Name)];
+            var next = text!.With(Lines(current, values, KeptEnvReader.Any, preview.Folder, name, stageId: null, mark: null), Gone(values), [], out var unwritten, out _);
+
+            return preview with
+            {
+                FileExists = bytes is not null,
+                NeedsImport = toImport,
+                Refusal = toImport.Count == 0 ? string.Empty : $"the folder's {name} holds values {project}/{stage} doesn't have: {string.Join(", ", toImport)}",
+                Git = GitOf(path),
+                InGitHistory = GitIgnore.InHistory(path, git),
+                SyncedBy = SyncedFolder.Of(preview.Folder),
+                IsProtectedStage = EnvProfileNames.IsProtected(stage),
+                Names = [.. next.Names],
+                Missing = [.. values.Missing],
+                LeftOut = LeftOut(values, unwritten),
+            };
+        }
+    }
+
+    /// <summary>Turns a file on as the person was shown it, and writes it.</summary>
+    /// <param name="shown">What <see cref="Preview"/> said, which the person went on with.</param>
+    /// <param name="reader">What reads the file, where the person said.</param>
+    /// <returns>What came of it; the file is on even when the first write has to wait.</returns>
+    public KeptEnvResult TurnOn(KeptEnvPreview shown, KeptEnvReader reader = KeptEnvReader.Any)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+
+        lock (_gate)
+        {
+            var now = Preview(shown.Folder, shown.Name, shown.Project, shown.Stage);
+
+            if (now.Refusal.Length > 0)
+            {
+                return new KeptEnvResult(false, now.Refusal, null);
+            }
+
+            if (now.Git > shown.Git)
+            {
+                return new KeptEnvResult(false, "what Git would do with the file changed since it was shown", null);
+            }
+
+            if (!_home.TryEnsureHomeId(out var id, out var problem))
+            {
+                return new KeptEnvResult(false, problem, null);
+            }
+
+            if (!Log(person, EnvFileAct.On, true, Path.Combine(now.Folder, now.Name), now.Project, now.Stage, now.Names))
+            {
+                return new KeptEnvResult(false, Words(KeptEnvDiskProblem.NotLogged), null);
+            }
+
+            var on = Choose(id, now.Folder, now.Name, vault => new KeptEnvChoice(now.Folder, now.Name, KeptEnvPlace.Ensure(vault, now.Project, now.Stage), reader, shown.Git));
+            LogFailure(!on.Done, person, EnvFileAct.On, Path.Combine(now.Folder, now.Name), now.Project, now.Stage, now.Names);
+            return on;
+        }
+    }
+
+    /// <summary>Has a file hold another stage of its project: every value of the stage it held goes.</summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="name">The file's name.</param>
+    /// <param name="stage">The stage.</param>
+    /// <returns>What came of it; refused while a change by hand isn't settled.</returns>
+    public KeptEnvResult Switch(string folder, string name, string stage)
+    {
+        ArgumentNullException.ThrowIfNull(stage);
+
+        return Change(folder, name, (current, choice) =>
+        {
+            if (choice.Place.ProjectName(current.Snapshot) is not { } project
+                || !current.Snapshot.Entries.Any(entry => !entry.IsInReservedGroup && entry.IsTaggedInto(project, stage)))
+            {
+                return new KeptEnvResult(false, $"the project has no stage {stage}", StateOf(choice));
+            }
+
+            var state = Pass(current, choice, AuditClient.Itself);
+
+            return state.Status is KeptEnvStatus.UpToDate or KeptEnvStatus.StageGone
+                ? Choose(current.Home, choice.Folder, choice.Name, vault => choice with { Place = KeptEnvPlace.Ensure(vault, project, stage) })
+                : new KeptEnvResult(false, "the file isn't settled, so it can't be switched yet", state);
+        });
+    }
+
+    /// <summary>Sets what reads a file, which decides how <c>$</c> and <c>\</c> are written.</summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="name">The file's name.</param>
+    /// <param name="reader">What reads it.</param>
+    /// <returns>What came of it.</returns>
+    public KeptEnvResult SetReader(string folder, string name, KeptEnvReader reader) =>
+        Change(folder, name, (current, choice) => Choose(current.Home, choice.Folder, choice.Name, _ => choice with { Reader = reader }));
+
+    /// <summary>Goes on writing a file though Git would take it as far as the person was just told.</summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="name">The file's name.</param>
+    /// <param name="told">What they were told, from <see cref="KeptEnvState.Git"/>.</param>
+    /// <returns>What came of it.</returns>
+    public KeptEnvResult AcceptGit(string folder, string name, KeptEnvGit told) =>
+        Change(folder, name, (current, choice) => Choose(current.Home, choice.Folder, choice.Name, _ => choice with { GitTold = told }));
+
+    /// <summary>Adds the file to the folder's .gitignore, which leaves a file Git already tracks tracked.</summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="name">The file's name.</param>
+    /// <param name="error">Why it couldn't be, otherwise empty.</param>
+    /// <returns>What came of it.</returns>
+    public GitIgnoreOutcome IgnoreInGit(string folder, string name, out string error) =>
+        GitIgnore.EnsureIgnored(PathIdentity.Canonical(folder), name, git, out error);
+
+    /// <summary>What was changed by hand, or that the file is gone or can't be read.</summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="name">The file's name.</param>
+    /// <returns>What to settle, or null when there is nothing.</returns>
+    public KeptEnvDifference? Difference(string folder, string name)
+    {
+        lock (_gate)
+        {
+            if (Read() is not { } current || Find(current, folder, name) is not { } choice || Look(current, choice) is not { Problem: KeptEnvDiskProblem.None } look)
+            {
+                return null;
+            }
+
+            return look.Status is KeptEnvStatus.ChangedByHand or KeptEnvStatus.Unreadable or KeptEnvStatus.Removed
+                ? new KeptEnvDifference(choice.Folder, choice.Name, look.Status, look.HeldStage ?? string.Empty, look.Rows, look.Bytes) { Why = look.Why }
+                : null;
+        }
+    }
+
+    /// <summary>Takes the changes made by hand into keypaste: changed and new values are saved, and a variable whose line is gone leaves the stage.</summary>
+    /// <param name="shown">What the person was shown.</param>
+    /// <returns>What came of it; either every change is taken or none is.</returns>
+    public KeptEnvResult Take(KeptEnvDifference shown)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+
+        return Change(shown.Folder, shown.Name, (current, choice) =>
+        {
+            var look = Look(current, choice);
+
+            if (shown.Status != KeptEnvStatus.ChangedByHand || look.Status != KeptEnvStatus.ChangedByHand || !Same(look.Bytes, shown.Bytes))
+            {
+                return new KeptEnvResult(false, _editedSince, StateOf(choice));
+            }
+
+            if (look.HeldProject is not { } project || look.HeldStage is not { } stage)
+            {
+                return new KeptEnvResult(false, "the stage these changes belong to is no longer in the vault", StateOf(choice));
+            }
+
+            if (look.Rows.FirstOrDefault(row => row.Follows is not null) is { } link)
+            {
+                return new KeptEnvResult(false, $"{link.Name} follows {link.Follows}, so its value is changed there", StateOf(choice));
+            }
+
+            List<KeyValuePair<string, string>> written = [.. look.Rows.Where(row => row.InFile is not null).Select(row => KeyValuePair.Create(row.Name, row.InFile!))];
+            var plan = new EnvStore(current.Vault).PlanEach(project, stage, written, types: null, out var refused);
+
+            if (refused.Count > 0 || plan.Refusal is not null)
+            {
+                return new KeptEnvResult(false, plan.Refusal ?? string.Join("; ", refused.Select(each => each.Value)), StateOf(choice));
+            }
+
+            if (!Log(person, EnvFileAct.Take, true, Path.Combine(choice.Folder, choice.Name), project, stage, [.. look.Rows.Select(row => row.Name)]))
+            {
+                return new KeptEnvResult(false, Words(KeptEnvDiskProblem.NotLogged), StateOf(choice));
+            }
+
+            var problem = string.Empty;
+            var saved = save(vault =>
+            {
+                var before = vault.Checkpoint();
+                var store = new EnvStore(vault);
+
+                if (store.PlanEach(project, stage, written, types: null, out _) is var again && !store.TryApply(again, out problem))
+                {
+                    vault.Restore(before);
+                    return false;
+                }
+
+                foreach (var row in look.Rows.Where(row => row.Change == KeptEnvChange.Removed))
+                {
+                    if (store.Remove(project, stage, row.Name) is { Outcome: not (EnvRemoveOutcome.FieldRemoved or EnvRemoveOutcome.ItemTrashed) } kept)
+                    {
+                        problem = kept.Refusal.Length > 0 ? kept.Refusal : $"{row.Name} is no longer in the stage";
+                        vault.Restore(before);
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+
+            if (problem.Length > 0 || !saved.Holds)
+            {
+                LogFailure(true, person, EnvFileAct.Take, Path.Combine(choice.Folder, choice.Name), project, stage, [.. look.Rows.Select(row => row.Name)]);
+                return new KeptEnvResult(false, problem.Length > 0 ? problem : saved.Reason, StateOf(choice));
+            }
+
+            return Settled(choice);
+        });
+    }
+
+    /// <summary>Puts keypaste's values back over what was changed by hand, or makes a removed file again. Comments stay; a file that can't be read is replaced whole.</summary>
+    /// <param name="shown">What the person was shown.</param>
+    /// <returns>What came of it.</returns>
+    public KeptEnvResult PutBack(KeptEnvDifference shown)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+
+        return Change(shown.Folder, shown.Name, (current, choice) =>
+        {
+            var look = Look(current, choice);
+
+            if (look.Status != shown.Status || !Same(look.Bytes, shown.Bytes))
+            {
+                return new KeptEnvResult(false, _editedSince, StateOf(choice));
+            }
+
+            var state = Write(current, choice, look, person);
+            Remember(state);
+            return new KeptEnvResult(state.Status == KeptEnvStatus.UpToDate, state.Status switch
+            {
+                KeptEnvStatus.UpToDate => string.Empty,
+                KeptEnvStatus.StageGone => "the stage is no longer in the vault",
+                KeptEnvStatus.GitWouldCommit => "Git would commit the file",
+                _ => Words(state.Problem),
+            }, state);
+        });
+    }
+
+    /// <summary>Stops keeping a file.</summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="name">The file's name.</param>
+    /// <param name="removeFile">Whether the file goes too; one changed by hand is not removed until that is settled.</param>
+    /// <returns>What came of it. A file that couldn't be removed is still kept.</returns>
+    public KeptEnvResult TurnOff(string folder, string name, bool removeFile) => Change(folder, name, (current, choice) =>
+    {
+        var path = Path.Combine(choice.Folder, choice.Name);
+        var look = Look(current, choice);
+        var project = look.HeldProject ?? "a project no longer in the vault";
+        var stage = look.HeldStage ?? "a stage no longer in it";
+
+        if (removeFile)
+        {
+            if (look.Problem != KeptEnvDiskProblem.None)
+            {
+                return new KeptEnvResult(false, Words(look.Problem), StateOf(choice));
+            }
+
+            if (look.Status is KeptEnvStatus.ChangedByHand or KeptEnvStatus.Unreadable)
+            {
+                return new KeptEnvResult(false, "the file was changed by hand, so it isn't removed until that is settled", StateOf(choice));
+            }
+
+            if (look.Bytes is { } bytes)
+            {
+                List<string> names = [.. look.Text!.Names];
+                var logged = false;
+                var removed = KeptEnvDisk.Remove(look.Path, bytes, () => logged = Log(person, EnvFileAct.Remove, true, path, project, stage, names));
+
+                if (removed != KeptEnvDiskProblem.None)
+                {
+                    LogFailure(logged, person, EnvFileAct.Remove, path, project, stage, names);
+                    return new KeptEnvResult(false, Words(removed), StateOf(choice));
+                }
+            }
+        }
+
+        if (!Log(person, EnvFileAct.Off, true, path, project, stage, []))
+        {
+            return new KeptEnvResult(false, Words(KeptEnvDiskProblem.NotLogged), StateOf(choice));
+        }
+
+        var saved = save(vault => KeptEnvChoices.Write(vault, current.Home, [.. KeptEnvChoices.Read(vault, current.Home).Where(each => !each.IsAt(choice.Folder, choice.Name))]));
+
+        if (!saved.Holds)
+        {
+            LogFailure(true, person, EnvFileAct.Off, path, project, stage, []);
+            return new KeptEnvResult(false, saved.Reason, StateOf(choice));
+        }
+
+        _marks.Set(choice.Folder, choice.Name, null);
+        _states = [.. _states.Where(state => !IsState(state, choice))];
+        return new KeptEnvResult(true, string.Empty, null);
+    });
+
+    /// <summary>The files a project's folders hold, which unlinking a folder or deleting the project asks about first.</summary>
+    /// <param name="project">The project.</param>
+    /// <returns>Their states.</returns>
+    public IReadOnlyList<KeptEnvState> Of(string project) => [.. _states.Where(state => string.Equals(state.Project, project, StringComparison.Ordinal))];
+
+    /// <summary>A disk problem in words.</summary>
+    /// <param name="problem">The problem.</param>
+    /// <returns>The words, or empty for none.</returns>
+    public static string Words(KeptEnvDiskProblem problem) => problem switch
+    {
+        KeptEnvDiskProblem.None => string.Empty,
+        KeptEnvDiskProblem.FolderGone => "the folder isn't there",
+        KeptEnvDiskProblem.LinkLeavesFolder => "the file is a link that leads out of the folder or nowhere",
+        KeptEnvDiskProblem.ReadOnly => "the file is read-only",
+        KeptEnvDiskProblem.Denied => "this computer doesn't let keypaste read or write there",
+        KeptEnvDiskProblem.Full => "the disk is full",
+        KeptEnvDiskProblem.ChangedMeanwhile => "another program changed the file at that moment",
+        KeptEnvDiskProblem.NotLogged => "keypaste couldn't write its log, so it wrote nothing else",
+        _ => "the file couldn't be written; another program may have it open",
+    };
+
+    /// <summary>Why no form suits a value, in words.</summary>
+    /// <param name="problem">The problem.</param>
+    /// <returns>The words, or empty for none.</returns>
+    public static string Words(KeptEnvFormProblem problem) => problem switch
+    {
+        KeptEnvFormProblem.None => string.Empty,
+        KeptEnvFormProblem.Dollar => "holds $ before a name, which some programs replace with another variable",
+        KeptEnvFormProblem.Backslash => "holds two backslashes together or ends with one, which programs read differently",
+        KeptEnvFormProblem.Quotes => "holds a single quote together with a double quote, a backslash or a backtick, which programs read differently",
+        KeptEnvFormProblem.CarriageReturn => "holds Windows line endings, which some programs change",
+        _ => "holds something that isn't text",
+    };
+
+    /// <summary>One read of the vault, with this home's choices and the key of its marks.</summary>
+    private sealed record Current(Vault Vault, string Home, EnvSnapshot Snapshot, IReadOnlyList<KeptEnvChoice> Choices, byte[]? Key);
+
+    /// <summary>One look at a file, judged and not touched.</summary>
+    private sealed record Looked(KeptEnvStatus Status, string Path)
+    {
+        internal KeptEnvDiskProblem Problem { get; init; }
+
+        internal byte[]? Bytes { get; init; }
+
+        internal KeptEnvText? Text { get; init; }
+
+        internal KeptEnvMark? Mark { get; init; }
+
+        internal IReadOnlyList<KeptEnvRow> Rows { get; init; } = [];
+
+        internal string Why { get; init; } = string.Empty;
+
+        /// <summary>The project and stage the file held when last written, which a change by hand was made to.</summary>
+        internal string? HeldProject { get; init; }
+
+        internal string? HeldStage { get; init; }
+
+        internal KeptEnvValues? Held { get; init; }
+    }
+
+    private Current? Read()
+    {
+        try
+        {
+            if (open() is not { } vault || vault.ReadSavedEnv(out var snapshot) != SavedRead.Current)
+            {
+                return null;
+            }
+
+            return _home.HomeId() is { } id
+                ? new Current(vault, id, snapshot!, KeptEnvChoices.Read(vault, id), KeptEnvChoices.Key(vault, id))
+                : new Current(vault, string.Empty, snapshot!, [], null);
+        }
+        catch (ObjectDisposedException)
+        {
+            return null;
+        }
+    }
+
+    private KeptEnvResult Change(string folder, string name, Func<Current, KeptEnvChoice, KeptEnvResult> change)
+    {
+        lock (_gate)
+        {
+            return Read() is not { } current ? new KeptEnvResult(false, _locked, null)
+                : Find(current, folder, name) is not { } choice ? new KeptEnvResult(false, _notKept, null)
+                : change(current, choice);
+        }
+    }
+
+    private static KeptEnvChoice? Find(Current current, string folder, string name)
+    {
+        var canonical = PathIdentity.Canonical(folder);
+        return current.Choices.FirstOrDefault(choice => choice.IsAt(canonical, name));
+    }
+
+    /// <summary>Saves one file's choice in the vault, then brings the file up to it.</summary>
+    private KeptEnvResult Choose(string id, string folder, string name, Func<Vault, KeptEnvChoice> choose)
+    {
+        KeptEnvChoice? made = null;
+        var saved = save(vault =>
+        {
+            var before = ProjectRecords.Read(vault).Count;
+            made = choose(vault);
+            var choices = KeptEnvChoices.Read(vault, id);
+            return KeptEnvChoices.Write(vault, id, [.. choices.Where(each => !each.IsAt(folder, name)), made]) || ProjectRecords.Read(vault).Count != before;
+        });
+
+        return saved.Holds ? Settled(made!) : new KeptEnvResult(false, saved.Reason, _states.FirstOrDefault(state => state.Folder == folder && state.Name == name));
+    }
+
+    private KeptEnvResult Settled(KeptEnvChoice choice)
+    {
+        var state = Read() is { } current ? Pass(current, choice, person) : StateOf(choice) with { Status = KeptEnvStatus.Waiting };
+        Remember(state);
+        return new KeptEnvResult(true, string.Empty, state);
+    }
+
+    private void Remember(KeptEnvState state) =>
+        _states = [.. _states.Where(each => !(string.Equals(each.Folder, state.Folder, PathIdentity.Comparison) && string.Equals(each.Name, state.Name, PathIdentity.Comparison))), state];
+
+    private KeptEnvState StateOf(KeptEnvChoice choice) =>
+        _states.FirstOrDefault(state => IsState(state, choice)) ?? new KeptEnvState(choice.Folder, choice.Name, null, null, KeptEnvStatus.Waiting) { Reader = choice.Reader };
+
+    private static bool IsState(KeptEnvState state, KeptEnvChoice choice) => choice.IsAt(state.Folder, state.Name);
+
+    /// <summary>Brings one file up to its choice where nothing stands against it.</summary>
+    private KeptEnvState Pass(Current current, KeptEnvChoice choice, AuditClient by)
+    {
+        var look = Look(current, choice);
+
+        if (look.Status == KeptEnvStatus.UpToDate)
+        {
+            var state = Write(current, choice, look, by);
+
+            // Somebody saved at that moment: what they saved is looked at now, not written over.
+            if (state.Problem != KeptEnvDiskProblem.ChangedMeanwhile)
+            {
+                return state;
+            }
+
+            look = Look(current, choice);
+
+            if (look.Status == KeptEnvStatus.UpToDate)
+            {
+                return state;
+            }
+        }
+
+        if (look.Status == KeptEnvStatus.Removed && look.Mark is { File: not null } mark)
+        {
+            _marks.Set(choice.Folder, choice.Name, mark with { File = null, Values = [], Forms = [] });
+        }
+
+        Stamped(choice);
+        var (project, stage) = choice.Place.Names(current.Snapshot) is { } names ? names : (choice.Place.ProjectName(current.Snapshot), (string?)null);
+        return new KeptEnvState(choice.Folder, choice.Name, project, stage, look.Status)
+        {
+            Problem = look.Problem,
+            Reader = choice.Reader,
+            Count = look.Text?.Values.Count ?? 0,
+            At = look.Mark?.At,
+        };
+    }
+
+    /// <summary>Reads one file and judges it against what keypaste last wrote; <see cref="KeptEnvStatus.UpToDate"/> here means nobody's change stands in the way.</summary>
+    private Looked Look(Current current, KeptEnvChoice choice)
+    {
+        var problem = KeptEnvDisk.Locate(choice.Folder, choice.Name, out var path);
+        var mark = _marks.Read().Find(each => choice.IsAt(each.Folder, each.Name));
+        byte[]? bytes = null;
+
+        if (problem == KeptEnvDiskProblem.None)
+        {
+            KeptEnvDisk.ClearLeftovers(path, aside => IsLast(current, choice, mark, aside));
+            problem = KeptEnvDisk.Read(path, out bytes);
+        }
+
+        var place = mark?.Place ?? choice.Place;
+        var names = place.Names(current.Snapshot);
+        var look = new Looked(KeptEnvStatus.UpToDate, path) { Bytes = bytes, Mark = mark, Problem = problem, HeldProject = names?.Project, HeldStage = names?.Stage };
+
+        if (problem != KeptEnvDiskProblem.None)
+        {
+            return look with { Status = KeptEnvStatus.CannotWrite };
+        }
+
+        var stageGone = choice.Place.Names(current.Snapshot) is null;
+
+        if (bytes is null)
+        {
+            return look with { Text = KeptEnvText.Empty, Status = mark is not null ? KeptEnvStatus.Removed : stageGone ? KeptEnvStatus.StageGone : KeptEnvStatus.UpToDate };
+        }
+
+        if (!TryParse(bytes, out var text, out var why))
+        {
+            return look with { Status = KeptEnvStatus.Unreadable, Why = why };
+        }
+
+        var held = names is { } at ? ValuesOf(current, place, at.Project, at.Stage) : null;
+        List<KeptEnvRow> rows = IsLast(current, choice, mark, bytes) ? [] : Compare(current, place, text!, held, mark, names?.Project, names?.Stage);
+
+        return look with
+        {
+            Text = text,
+            Held = held,
+            Rows = rows,
+            Status = rows.Count > 0 ? KeptEnvStatus.ChangedByHand : stageGone ? KeptEnvStatus.StageGone : KeptEnvStatus.UpToDate,
+        };
+    }
+
+    private static bool IsLast(Current current, KeptEnvChoice choice, KeptEnvMark? mark, byte[] bytes) =>
+        mark?.File is { } last && current.Key is { } key && string.Equals(last, KeptEnvMarks.OfFile(key, choice.Folder, choice.Name, bytes), StringComparison.Ordinal);
+
+    /// <summary>What a person changed by hand: each value that is neither the vault's nor the one keypaste last wrote, and each line of theirs that is gone.</summary>
+    private static List<KeptEnvRow> Compare(Current current, KeptEnvPlace? place, KeptEnvText text, KeptEnvValues? held, KeptEnvMark? mark, string? project, string? stage)
+    {
+        var members = project is null || stage is null ? [] : EnvResolution.Members(OwnOf(current, place), project, stage, out _);
+        List<KeptEnvRow> rows = [];
+
+        foreach (var (name, value) in text.Values)
+        {
+            var inVault = held?.ByName.GetValueOrDefault(name)?.Value;
+
+            if (string.Equals(value, inVault, StringComparison.Ordinal) || (LastWas(name) is { } last && string.Equals(last, MarkOf(name, value), StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            rows.Add(Row(name, members.Exists(member => string.Equals(member.Key, name, StringComparison.Ordinal)) ? KeptEnvChange.Changed : KeptEnvChange.Added, value, inVault));
+        }
+
+        rows.AddRange((mark?.Values.Keys ?? Enumerable.Empty<string>())
+            .Where(name => !text.Values.ContainsKey(name) && held?.ByName.ContainsKey(name) == true)
+            .Select(name => Row(name, KeptEnvChange.Removed, null, held!.ByName[name].Value)));
+
+        return rows;
+
+        string? LastWas(string name) => mark?.Values.GetValueOrDefault(name);
+
+        string? MarkOf(string name, string value) =>
+            mark is not null && current.Key is { } key ? KeptEnvMarks.OfValue(key, mark.Folder, mark.Name, mark.Place.StageId, name, value) : null;
+
+        KeptEnvRow Row(string name, KeptEnvChange change, string? inFile, string? inVault)
+        {
+            var member = members.Find(each => string.Equals(each.Key, name, StringComparison.Ordinal));
+            return new KeptEnvRow(name, change, inFile, inVault)
+            {
+                ChangedInVaultToo = inVault is not null && LastWas(name) is { } last && !string.Equals(last, MarkOf(name, inVault), StringComparison.Ordinal),
+                AlsoIn = member?.Entry.AlsoIn(project!, stage!) ?? [],
+                Follows = member?.Entry.References.GetValueOrDefault(member.Field)?.Shown,
+            };
+        }
+    }
+
+    /// <summary>Writes one file's stage over what was looked at, unless it holds that already or Git would now commit it.</summary>
+    private KeptEnvState Write(Current current, KeptEnvChoice choice, Looked look, AuditClient by)
+    {
+        if (choice.Place.Names(current.Snapshot) is not var (project, stage))
+        {
+            return StateOf(choice) with { Status = KeptEnvStatus.StageGone, Stage = null };
+        }
+
+        var values = ValuesOf(current, choice.Place, project, stage);
+        var leaves = look.Mark is { } held && held.Place != choice.Place;
+        var text = look.Text ?? KeptEnvText.Empty;
+        var next = text.With(
+            Lines(current, values, choice.Reader, choice.Folder, choice.Name, choice.Place.StageId, look.Mark),
+            Gone(values),
+            leaves ? look.Held is { } leaving ? [.. leaving.Values.Where(value => value.IsSecret).Select(value => value.Value)] : [.. text.Values.Values] : [],
+            out var unwritten,
+            out var commentsRemoved);
+        var bytes = next.ToBytes();
+        var state = new KeptEnvState(choice.Folder, choice.Name, project, stage, KeptEnvStatus.UpToDate)
+        {
+            Reader = choice.Reader,
+            Count = next.Values.Count,
+            Missing = [.. values.Missing],
+            LeftOut = LeftOut(values, unwritten),
+            CommentsRemoved = commentsRemoved,
+            At = look.Mark?.At,
+        };
+
+        if (!Same(look.Bytes, bytes))
+        {
+            state = state with { Git = GitOf(look.Path) };
+
+            if (state.Git > choice.GitTold)
+            {
+                Stamped(choice);
+                return state with { Status = KeptEnvStatus.GitWouldCommit, Count = text.Values.Count };
+            }
+
+            var file = Path.Combine(choice.Folder, choice.Name);
+            List<string> names =
+            [
+                .. next.Names.Where(name => !text.Values.TryGetValue(name, out var was) || !string.Equals(was, next.Values[name], StringComparison.Ordinal))
+                    .Concat(text.Names.Where(name => !next.Values.ContainsKey(name))),
+            ];
+            var logged = false;
+            var problem = KeptEnvDisk.Replace(look.Path, look.Bytes, bytes, () => logged = Log(by, EnvFileAct.Write, true, file, project, stage, names));
+
+            if (problem != KeptEnvDiskProblem.None)
+            {
+                LogFailure(logged, by, EnvFileAct.Write, file, project, stage, names);
+                Stamped(choice);
+                return state with { Status = KeptEnvStatus.CannotWrite, Problem = problem, Count = text.Values.Count };
+            }
+        }
+
+        Stamped(choice);
+        return state with { At = Mark(current, choice, look, next, bytes) };
+    }
+
+    /// <summary>Remembers a file as it is now.</summary>
+    private DateTimeOffset Mark(Current current, KeptEnvChoice choice, Looked look, KeptEnvText text, byte[] bytes)
+    {
+        var now = clock.GetUtcNow();
+
+        if (current.Key is not { } key)
+        {
+            return now;
+        }
+
+        var whole = KeptEnvMarks.OfFile(key, choice.Folder, choice.Name, bytes);
+
+        if (look.Mark is { } last && string.Equals(last.File, whole, StringComparison.Ordinal) && last.Place == choice.Place && last.Reader == choice.Reader)
+        {
+            return last.At;
+        }
+
+        string Value(string name) => KeptEnvMarks.OfValue(key, choice.Folder, choice.Name, choice.Place.StageId, name, text.Values[name]);
+        _marks.Set(choice.Folder, choice.Name, new KeptEnvMark(choice.Folder, choice.Name, choice.Place, now)
+        {
+            File = whole,
+            Reader = choice.Reader,
+            Values = text.Values.Keys.ToDictionary(name => name, Value, StringComparer.Ordinal),
+            Forms =
+            [
+                .. (look.Mark?.Forms ?? []).Where(form => !string.Equals(form.Stage, choice.Place.StageId, StringComparison.Ordinal)),
+                .. text.OwnForms(choice.Reader).Select(own => new KeptEnvOwnForm(choice.Place.StageId, own.Key, own.Value, Value(own.Key))),
+            ],
+        });
+        return now;
+    }
+
+    private KeptEnvValues ValuesOf(Current current, KeptEnvPlace? place, string project, string stage) =>
+        KeptEnvValues.Of(current.Snapshot, OwnOf(current, place), project, stage, clock.GetUtcNow());
+
+    private static EnvSnapshot OwnOf(Current current, KeptEnvPlace? place) => place?.Own(current.Snapshot, current.Vault.ReadMemberships) ?? current.Snapshot;
+
+    private static List<KeptEnvLine> Lines(Current current, KeptEnvValues values, KeptEnvReader reader, string folder, string file, string? stageId, KeptEnvMark? mark)
+    {
+        List<KeptEnvLine> lines = [];
+
+        foreach (var value in values.Values)
+        {
+            if (value.NeverWritten is not null && value.Value.Length > 0)
+            {
+                lines.Add(new KeptEnvLine(value.Name, value.Value, null, KeptEnvFormProblem.None));
+                continue;
+            }
+
+            string? written = null;
+            var problem = KeptEnvFormProblem.None;
+
+            // A name without a value is never written as an empty one, and a person's own empty line comes back as they wrote it.
+            if (value.NeverWritten is null)
+            {
+                KeptEnvForm.TryWrite(value.Value, reader, out written, out problem);
+            }
+
+            if (stageId is not null && current.Key is { } key
+                && mark?.Forms.Find(form => string.Equals(form.Stage, stageId, StringComparison.Ordinal) && string.Equals(form.Name, value.Name, StringComparison.Ordinal)) is { } own
+                && string.Equals(own.Mark, KeptEnvMarks.OfValue(key, folder, file, stageId, value.Name, value.Value), StringComparison.Ordinal))
+            {
+                written = KeptEnvForm.WriteAs(own.Kind, value.Value);
+            }
+
+            string? before = null;
+
+            if (mark is not null && mark.Reader != reader && KeptEnvForm.TryWrite(value.Value, mark.Reader, out before, out _) && string.Equals(before, written, StringComparison.Ordinal))
+            {
+                before = null;
+            }
+
+            lines.Add(new KeptEnvLine(value.Name, value.Value, written, problem) { Replaces = before });
+        }
+
+        return lines;
+    }
+
+    private static HashSet<string> Gone(KeptEnvValues values) => [.. values.Missing, .. values.LeftOut.Select(each => each.Name)];
+
+    private static List<KeptEnvLeftOut> LeftOut(KeptEnvValues values, IReadOnlyList<(string Name, KeptEnvFormProblem Problem)> unwritten) =>
+    [
+        .. values.LeftOut
+            .Concat(unwritten.Where(each => !values.Missing.Contains(each.Name)).Select(each => values.ByName[each.Name].NeverWritten is { } never
+                ? new KeptEnvLeftOut(each.Name, never)
+                : new KeptEnvLeftOut(each.Name, Words(each.Problem)) { Form = each.Problem }))
+            .OrderBy(each => each.Name, StringComparer.Ordinal),
+    ];
+
+    private static bool TryParse(byte[] bytes, out KeptEnvText? text, out string problem)
+    {
+        if (!KeptEnvText.TryRead(bytes, out text, out problem))
+        {
+            return false;
+        }
+
+        if (text!.HoldsReferences)
+        {
+            problem = $"it holds {KpReferences.Scheme} references, not values";
+            return false;
+        }
+
+        return true;
+    }
+
+    private KeptEnvGit GitOf(string path) => GitIgnore.Inspect(path, git) switch
+    {
+        { Repository: null } => KeptEnvGit.Ignored,
+        { Tracked: true } => KeptEnvGit.Tracked,
+        { Tracked: false, Ignored: true } => KeptEnvGit.Ignored,
+        { Tracked: false, Ignored: false } => KeptEnvGit.NotIgnored,
+        _ => KeptEnvGit.Unknown,
+    };
+
+    private bool Log(AuditClient by, EnvFileAct act, bool done, string file, string project, string stage, IReadOnlyList<string> names) =>
+        log(RequestRecords.EnvFile(by, act, done, file, project, stage, names, session, identity.Key));
+
+    /// <summary>Says that what the line before it told didn't happen, where there is such a line.</summary>
+    private void LogFailure(bool logged, AuditClient by, EnvFileAct act, string file, string project, string stage, IReadOnlyList<string> names)
+    {
+        if (logged)
+        {
+            Log(by, act, false, file, project, stage, names);
+        }
+    }
+
+    private void Stamped(KeptEnvChoice choice) => _seen[Path.Combine(choice.Folder, choice.Name)] = Stamp(choice.Folder, choice.Name);
+
+    private static (DateTime Written, long Length) Stamp(string folder, string name)
+    {
+        try
+        {
+            var file = new FileInfo(Path.Combine(folder, name));
+            var target = file.LinkTarget is null ? file : file.ResolveLinkTarget(returnFinalTarget: true) as FileInfo ?? file;
+            return target.Exists ? (target.LastWriteTimeUtc, target.Length) : default;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return default;
+        }
+    }
+
+    private static bool IsName(string name) =>
+        (string.Equals(name, ".env", StringComparison.Ordinal) || (name.StartsWith(".env.", StringComparison.Ordinal) && name.Length > 5))
+        && name.IndexOfAny(['/', '\\', ':']) < 0 && !name.Any(char.IsControl);
+
+    private static bool Same(byte[]? left, byte[]? right) =>
+        left is null ? right is null : right is not null && left.AsSpan().SequenceEqual(right);
+}
