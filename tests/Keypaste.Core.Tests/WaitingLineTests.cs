@@ -46,6 +46,39 @@ public sealed class WaitingLineTests
         Assert.Equal(2, turns.Requests);
     }
 
+    /// <summary>A lock leaves nothing on the line, whether a request's time ran out just before it or just after.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_lock_empties_the_line_in_either_order(bool lockFirst)
+    {
+        using var owner = new CancellationTokenSource();
+        Withdrawals.AddOwner(owner.Token);
+        var turns = new PromptTurns();
+        var shown = turns.Join("agent\0claude-code")!;
+
+        if (lockFirst)
+        {
+            Lock();
+            turns.Hold(shown);
+        }
+        else
+        {
+            turns.Hold(shown);
+            Lock();
+        }
+
+        turns.Finish(shown);
+        Assert.Null(turns.Current);
+        Assert.Equal((0, 0), turns.PlaceOf(shown));
+
+        void Lock()
+        {
+            owner.Cancel();
+            turns.DismissHeld();
+        }
+    }
+
     [Fact]
     public void A_request_that_never_waits_takes_an_empty_line_and_is_busy_while_any_card_is_up()
     {

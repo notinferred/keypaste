@@ -448,15 +448,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>Whether a tool whose configuration was read and holds no keypaste gets no command that clears an earlier entry.</summary>
     internal bool ClearsOnlyWhatIsThere { get; init; }
 
-    /// <summary>Where the tool can be told not to ask its own question before finding and asking, or null.</summary>
-    internal McpOwnQuestion? OwnQuestion { get; private set; }
-
-    /// <summary>Whether connecting also stops that question; only for a person who chose it.</summary>
-    internal bool StopsOwnQuestion { get; set; }
-
-    /// <summary>Why that question was left as it was although the tool is connected, or null.</summary>
-    internal string? OwnQuestionProblem { get; private set; }
-
     internal Task PreviewAsync() => Removes ? PreviewRemoveAsync() : PreviewConnectAsync();
 
     private async Task PreviewConnectAsync()
@@ -545,7 +536,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
             return;
         }
 
-        OwnQuestion = detection.OwnQuestion;
         Pending = holdsNone ? plan.WithoutClearing() : plan;
         _pendingRegistration = registration;
         Describe(Pending, ConnectNotes(client, target));
@@ -637,11 +627,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
             return;
         }
 
-        if (StopsOwnQuestion && OwnQuestion is { } question)
-        {
-            plan = plan.Stopping(question);
-        }
-
         var registration = _pendingRegistration;
         var copies = _copies;
         IsRunning = true;
@@ -657,7 +642,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         }
 
         Forget();
-        OwnQuestionProblem = result.OwnQuestionProblem;
 
         var removing = plan.Action == McpSetupAction.Remove;
         var client = plan.Client;

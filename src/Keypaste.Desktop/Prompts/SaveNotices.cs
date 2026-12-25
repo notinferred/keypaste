@@ -38,7 +38,7 @@ internal sealed class SaveNotices(TimeProvider clock, SharedPromptScreen screen,
         }
     });
 
-    /// <summary>Takes away what names a value, as a lock does. Called on the UI thread.</summary>
+    /// <summary>Takes away what was said before a lock; a save the lock came before still says so. Called on the UI thread.</summary>
     internal void Lock()
     {
         var kept = _next.Where(end => end.Locked).ToList();

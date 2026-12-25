@@ -327,7 +327,7 @@ public sealed class AgentCardTests
         Shown(card, (window, clock) =>
         {
             Assert.Equal("Asked 12 minutes ago", Text(window, "AskedAgo"));
-            Assert.Equal("Runs when Claude Code asks again", Named<TextBlock>(window, "AfterwardsText").Text);
+            Assert.Equal("Runs when Claude Code asks again", window.GetVisualDescendants().OfType<TextBlock>().Single(line => line.Name == "AfterwardsText").Text);
             Assert.EndsWith("Asked 12 minutes ago. Runs when Claude Code asks again.", card.Opening, StringComparison.Ordinal);
             Assert.False(card.IsAnswered);
             clock.Advance(PromptWindow.FrontDelay);

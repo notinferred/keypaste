@@ -8,9 +8,8 @@ using Keypaste.Desktop.Session;
 namespace Keypaste.Desktop.ViewModels.Agents;
 
 /// <summary>
-/// The sheet that connects an AI tool: pick it, see exactly what that changes and choose what it can see, then let keypaste do it or copy
-/// it. Nothing runs or is written before that. What it may use starts as it is for every agent, so nothing else is asked here. What it can
-/// see is kept before the tool gets keypaste, copied or not, so it never starts with more.
+/// The sheet that connects an AI tool: pick it, see exactly what that changes, then let keypaste do it or copy it. Nothing runs or is
+/// written before that. What it can see and use starts as it is for every agent and is changed on its page, so nothing is asked here.
 /// </summary>
 internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisposable
 {
@@ -19,19 +18,17 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     private readonly IAgentAccess _access;
     private readonly IAgentTools _tools;
     private readonly ClipboardCountdown? _clipboard;
-    private readonly TimeProvider _clock;
     private readonly CancellationTokenSource _closed = new();
     private AgentTool? _tool;
 
     /// <param name="access">What decides, and what there is to pick from.</param>
     /// <param name="tools">The tools.</param>
     /// <param name="clipboard">Where Copy puts what to type, or null for none.</param>
-    /// <param name="clock">Tells the time.</param>
     /// <param name="close">Closes the sheet.</param>
-    internal ConnectAgentViewModel(IAgentAccess access, IAgentTools tools, ClipboardCountdown? clipboard, TimeProvider clock, Action close)
+    internal ConnectAgentViewModel(IAgentAccess access, IAgentTools tools, ClipboardCountdown? clipboard, Action close)
         : base(Strings.ConnectAnAITool, close)
     {
-        (_access, _tools, _clipboard, _clock) = (access, tools, clipboard, clock);
+        (_access, _tools, _clipboard) = (access, tools, clipboard);
         Tiles =
         [
             .. tools.Tools.Select(tool =>
@@ -42,7 +39,6 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
             new ChoiceTile("plus", Strings.Another, () => Take(null)) { IsTool = true, Group = _tileGroup },
         ];
 
-        Picker = new SeenPickerViewModel(access.Holds, SeenChoice.Of(access.Current, Who.AllAgents));
         Tiles.First(tile => tile.CanTake).IsTaken = true;
         access.Changed += OnAccessChanged;
     }
@@ -50,29 +46,23 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     /// <summary>The tools, and one for any other.</summary>
     internal IReadOnlyList<ChoiceTile> Tiles { get; }
 
-    /// <summary>What it can see.</summary>
-    internal SeenPickerViewModel Picker { get; }
-
     /// <summary>Where the sheet is.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ChoosesTool), nameof(ChoosesSight), nameof(Loads), nameof(NamesIt), nameof(StartsAsAll), nameof(ShowsLines), nameof(WaitWords), nameof(ShowsPlan), nameof(IsLooking), nameof(OffersCopy), nameof(OffersPrompt))]
+    [NotifyPropertyChangedFor(nameof(ChoosesTool), nameof(ShowsChanges), nameof(Loads), nameof(NamesIt), nameof(ShowsLines), nameof(WaitWords), nameof(ShowsPlan), nameof(IsLooking), nameof(OffersCopy), nameof(OffersPrompt))]
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     internal partial ConnectStep Step { get; private set; }
 
     /// <summary>Whether it asks which tool.</summary>
     internal bool ChoosesTool => Step == ConnectStep.Tools;
 
-    /// <summary>Whether it asks what the tool can see.</summary>
-    internal bool ChoosesSight => Step == ConnectStep.See;
+    /// <summary>Whether it shows what connecting changes, or looks for it.</summary>
+    internal bool ShowsChanges => Step == ConnectStep.Changes;
 
     /// <summary>Whether the tool is set up and has still to load keypaste.</summary>
     internal bool Loads => Step == ConnectStep.Load;
 
     /// <summary>Whether it asks for the name of a tool keypaste doesn't know.</summary>
-    internal bool NamesIt => ChoosesSight && _tool is null;
-
-    /// <summary>Whether another agent is connected, whose settings this one starts with.</summary>
-    internal bool StartsAsAll => ChoosesSight && _access.Agents.Count > 0;
+    internal bool NamesIt => ShowsChanges && _tool is null;
 
     /// <summary>The name its settings are kept under.</summary>
     [ObservableProperty]
@@ -90,15 +80,15 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
 
     /// <summary>What connecting would change, or null while it is looked for, can't be done or is done by hand.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsPlan), nameof(IsLooking), nameof(PlanWords), nameof(GoesInAFile), nameof(NextWords), nameof(CantCopy), nameof(ConnectWords), nameof(OffersCopy), nameof(OffersPrompt))]
+    [NotifyPropertyChangedFor(nameof(ShowsPlan), nameof(IsLooking), nameof(PlanWords), nameof(GoesInAFile), nameof(NextWords), nameof(ConnectWords), nameof(OffersCopy), nameof(OffersPrompt))]
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     internal partial ToolPlan? Plan { get; private set; }
 
-    /// <summary>Whether it shows what connecting changes.</summary>
-    internal bool ShowsPlan => ChoosesSight && Plan is not null;
+    /// <summary>Whether what connecting changes is known.</summary>
+    internal bool ShowsPlan => ShowsChanges && Plan is not null;
 
     /// <summary>Whether the tool is being looked for.</summary>
-    internal bool IsLooking => ChoosesSight && _tool is not null && Plan is null && !HasProblem;
+    internal bool IsLooking => ShowsChanges && _tool is not null && Plan is null && !HasProblem;
 
     /// <summary>What it says meanwhile.</summary>
     internal string LookingWords => UseText.LookingFor(ShownAs);
@@ -117,23 +107,11 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     /// <summary>What to do afterwards, or empty.</summary>
     internal string NextWords => Plan?.Next is { } next ? UseText.Then(next) : string.Empty;
 
-    /// <summary>Why there is nothing to copy, or no prompt, or empty.</summary>
-    internal string CantCopy => Plan switch
-    {
-        { CopyProblem: { } problem } => problem,
-        { Prompt: null } => UseText.CantSetItselfUp(ShownAs),
-        _ => string.Empty,
-    };
-
     /// <summary>Whether the command or the lines can be copied.</summary>
-    internal bool OffersCopy => ShowsPlan && !IsBusy && Plan!.CopyProblem is null;
+    internal bool OffersCopy => ShowsPlan && !IsBusy && Plan!.CanCopy;
 
     /// <summary>Whether a prompt can be.</summary>
     internal bool OffersPrompt => ShowsPlan && !IsBusy && Plan!.Prompt is not null;
-
-    /// <summary>Whether connecting also stops the tool's own question; off until the person ticks it.</summary>
-    [ObservableProperty]
-    internal partial bool StopsOwnQuestion { get; set; }
 
     /// <summary>What the button that connects says.</summary>
     internal string ConnectWords => Plan switch
@@ -151,10 +129,6 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsLines))]
     internal partial string Lines { get; private set; } = string.Empty;
-
-    /// <summary>Why the tool still asks its own question although that was to stop, or empty.</summary>
-    [ObservableProperty]
-    internal partial string QuestionLeft { get; private set; } = string.Empty;
 
     /// <summary>Whether there is something to type or add.</summary>
     internal bool ShowsLines => Loads && Lines.Length > 0;
@@ -211,14 +185,12 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         }
     }
 
-    /// <summary>Goes on to what the tool can see.</summary>
+    /// <summary>Goes on to what connecting changes.</summary>
     [RelayCommand]
     private void Continue()
     {
         Title = _tool is null ? Strings.ConnectAnotherTool : UseText.ConnectTool(_tool.Name);
-        Mark = Marks.OfTool(_tool?.Id);
-        Icon = "cpu";
-        Step = ConnectStep.See;
+        Step = ConnectStep.Changes;
         Looking = _tool is { } tool ? LookAsync(tool) : Task.CompletedTask;
     }
 
@@ -237,7 +209,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         }
     }
 
-    private bool CanConnect() => ChoosesSight && (_tool is null ? Name.Trim().Length > 0 && !HasNameProblem : Plan is not null);
+    private bool CanConnect() => ShowsChanges && (_tool is null ? Name.Trim().Length > 0 && !HasNameProblem : Plan is not null);
 
     /// <summary>Connects it, by what the sheet shows.</summary>
     [RelayCommand(CanExecute = nameof(CanConnect))]
@@ -277,7 +249,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
 
     private async Task HandOverAsync(string text, string words)
     {
-        if (_clipboard is null || !await TryAsync(KeepSightAsync))
+        if (_clipboard is null)
         {
             return;
         }
@@ -293,31 +265,11 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         OnAccessChanged(this, EventArgs.Empty);
     }
 
-    private async Task<string?> SetUpAsync()
-    {
-        if (await KeepSightAsync() is { } problem)
-        {
-            return problem;
-        }
-
-        if (Plan is not { } plan)
-        {
-            return null;
-        }
-
-        var done = await plan.RunAsync(StopsOwnQuestion && plan.OwnQuestion is not null);
-        QuestionLeft = done.QuestionLeft is { } why ? UseText.StillAsksToo(ShownAs, why) : string.Empty;
-        return done.Problem;
-    }
-
-    private async Task<string?> KeepSightAsync()
-    {
-        var who = Who.Agent(AgentName);
-        var isFirst = _access.Agents.All(agent => string.Equals(agent.Name, AgentName, StringComparison.Ordinal));
-        AgentAccessPage page = new(_access, who, isFirst, _clock.GetLocalNow(), _ => null);
-        var chosen = Picker.Choice;
-        return await _access.ConnectAsync(AgentName, SeenChoice.Of(_access.Current, who).IsSame(chosen) ? access => access.Sentences : page.See(chosen));
-    }
+    // The vault knows the tool before its settings do, so its first request finds what this vault lets it see.
+    private async Task<string?> SetUpAsync() =>
+        await _access.ConnectAsync(AgentName, access => access.Sentences) is { } problem ? problem
+        : Plan is { } plan ? await plan.RunAsync()
+        : null;
 
     private void OnAccessChanged(object? sender, EventArgs e) =>
         HasLoaded = Loads && _access.Agents.Any(agent => string.Equals(agent.Name, AgentName, StringComparison.Ordinal) && agent.Presence == AgentPresence.InSession);

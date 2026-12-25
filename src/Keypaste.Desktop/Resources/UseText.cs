@@ -1281,20 +1281,11 @@ internal static class UseText
     /// <summary>What to do once keypaste is added.</summary>
     internal static string Then(string next) => string.Format(CultureInfo.CurrentCulture, Strings.ThenValue, next);
 
-    /// <summary>Why a tool has no prompt to copy.</summary>
-    internal static string CantSetItselfUp(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValueCantSetItselfUp, tool);
-
-    /// <summary>Why a command can't be copied while something has to be made first.</summary>
-    internal static string OnlyKeypasteCanMake(string path) => string.Format(CultureInfo.CurrentCulture, Strings.OnlyKeypasteCanMakeValue, path);
-
     /// <summary>What to do with a copied prompt.</summary>
     internal static string PasteThisInto(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.PasteThisIntoValue, tool);
 
     /// <summary>What to do with copied lines.</summary>
     internal static string AddTheseLinesIn(string file) => string.Format(CultureInfo.CurrentCulture, Strings.AddTheseLinesInValue, file);
-
-    /// <summary>Why a tool asks its own question although that was to stop.</summary>
-    internal static string StillAsksToo(string tool, string why) => string.Format(CultureInfo.CurrentCulture, Strings.ValueStillAsksToo, tool, why);
 
     /// <summary>What to paste into a tool so that it adds keypaste itself.</summary>
     /// <param name="lines">The command it runs, or the lines it adds.</param>

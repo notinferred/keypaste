@@ -173,7 +173,7 @@
         </ScrollViewer>
 
         <StackPanel IsVisible="{Binding IsAsking}">
-          <StackPanel Name="Expiry" Classes="claim-note" Classes.warn="{Binding HasExpired}" IsVisible="{Binding HasExpiry}" ctl:Announcer.Says="{Binding ExpirySaid}">
+          <StackPanel Name="Expiry" Classes="claim-note expiry" Classes.warn="{Binding HasExpired}" IsVisible="{Binding HasExpiry}" ctl:Announcer.Says="{Binding ExpirySaid}">
             <ctl:KpIcon Classes="claim-muted" Icon="clock" />
             <ctl:WordsText x:Name="ExpiryText" Classes="claim-line" Words="{Binding ExpiryWords}" />
           </StackPanel>

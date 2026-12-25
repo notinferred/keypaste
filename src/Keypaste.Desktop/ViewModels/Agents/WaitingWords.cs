@@ -39,7 +39,8 @@ internal static class WaitingWords
     private static Word Item(string title) =>
         EnvConvention.IsEnvNamedField(title) ? Name(title) : ShownName.Of(title) is ['“', ..] quoted ? new(quoted) : new($"“{ShownName.Of(title)}”");
 
-    private static IReadOnlyList<Word> Place(string place, bool isProject) =>
+    /// <summary>An item, or a project and its environment, the project a name.</summary>
+    internal static IReadOnlyList<Word> Place(string place, bool isProject) =>
         !isProject ? [Item(place)] : place.LastIndexOf(' ', StringComparison.Ordinal) is var at and > 0 ? [Name(place[..at]), new(place[at..])] : [Name(place)];
 
     /// <summary>The mark of the tool that asks, or null for one keypaste doesn't know.</summary>

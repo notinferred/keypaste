@@ -40,7 +40,7 @@ internal sealed class AgentTools : IAgentTools, IDisposable
         await connecting.PreviewAsync();
 
         return connecting.Plan is { } plan
-            ? (Describe(plan, _connector.Machine, connecting.OwnQuestion, stops => RunAsync(connecting, stops)), null)
+            ? (Describe(plan, _connector.Machine, () => RunAsync(connecting)), null)
             : (null, connecting.Message);
     }
 
@@ -55,39 +55,32 @@ internal sealed class AgentTools : IAgentTools, IDisposable
     /// <summary>Puts a plan into the words the connect sheet shows and copies.</summary>
     /// <param name="plan">The plan.</param>
     /// <param name="machine">Whose home folder.</param>
-    /// <param name="question">Where the tool's own question can be stopped, or null.</param>
     /// <param name="run">Runs the same plan.</param>
-    internal static ToolPlan Describe(McpSetupPlan plan, McpClientMachine machine, McpOwnQuestion? question, Func<bool, Task<ToolSetUp>> run)
+    internal static ToolPlan Describe(McpSetupPlan plan, McpClientMachine machine, Func<Task<string?>> run)
     {
         var client = plan.Client;
         var edit = plan.Steps.OfType<McpConfigEdit>().FirstOrDefault();
         var link = plan.Steps.OfType<McpBridgeLink>().FirstOrDefault();
         var commands = plan.Steps.OfType<McpClientCommand>().ToList();
         var lines = edit is null ? string.Join('\n', commands.Select(command => command.Display)) : LinesOf(edit);
-        var copyProblem = link is not null ? UseText.OnlyKeypasteCanMake(HomeFolder.Shorten(link.Link.LinkPath, machine.Home))
-            : commands.All(command => command.CanBePasted) ? null
-            : Strings.TerminalsReadThisCommandDifferently;
+        var canCopy = link is null && commands.All(command => command.CanBePasted);
 
         return new ToolPlan(lines, edit is null ? null : HomeFolder.Shorten(edit.Path, machine.Home), run)
         {
+            Shown = edit is null ? string.Join('\n', commands.Select(command => command.DisplayOverLines)) : lines,
             Also = string.Join('\n', plan.Steps.Where(step => step is McpBridgeLink or McpOwnQuestionEdit).Select(step => step.Display)),
-            CopyProblem = copyProblem,
-            Prompt = copyProblem is null && client.CanSetItselfUp ? UseText.SetUpPrompt(lines, edit?.Path, client.LoadStep) : null,
+            CanCopy = canCopy,
+            Prompt = canCopy && client.CanSetItselfUp ? UseText.SetUpPrompt(lines, edit?.Path, client.LoadStep) : null,
             Next = client.LoadStep,
-            OwnQuestion = question is { IsStopped: false } ? new ToolQuestion(McpOwnQuestion.Offer([client.DisplayName]), question.Edit(stops: true).Display) : null,
         };
     }
 
     private static string LinesOf(McpConfigEdit edit) =>
         $"\"{edit.ServersKey}\": {{\n  \"{McpClientCatalog.ServerName}\": {ConnectSheetViewModel.OneLine(edit.Entry)}\n}}";
 
-    private static async Task<ToolSetUp> RunAsync(ConnectClientViewModel connecting, bool stopsOwnQuestion)
+    private static async Task<string?> RunAsync(ConnectClientViewModel connecting)
     {
-        connecting.StopsOwnQuestion = stopsOwnQuestion;
         await connecting.ConfirmCommand.ExecuteAsync(null);
-
-        return new ToolSetUp(
-            connecting.Registered is null ? connecting.Message : connecting.Reaches ? null : connecting.CheckMessage,
-            connecting.OwnQuestionProblem);
+        return connecting.Registered is null ? connecting.Message : connecting.Reaches ? null : connecting.CheckMessage;
     }
 }

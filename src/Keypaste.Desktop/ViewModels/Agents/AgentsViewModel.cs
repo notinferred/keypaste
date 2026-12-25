@@ -152,7 +152,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     private void StartConnect()
     {
         Show(null);
-        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, _clock, () => Show(null));
+        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, () => Show(null));
     }
 
     partial void OnChosenChanged(AgentListRow? value)

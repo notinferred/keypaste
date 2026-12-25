@@ -62,11 +62,10 @@ public sealed class WaitingScreensExport
         shell.Current = Destinations.Of(DestinationKind.Settings);
         shell.Current = Destinations.Of(DestinationKind.AgentActivity);
         Draw("4-on-the-new-page");
-
         await OpenedAsync(0, "5-run-card-from-the-list");
         await OpenedAsync(1, "5-save-card-from-the-list");
 
-        var end = new SaveEnd("claude-code", "PAYMENTS_KEY", "shopfront dev");
+        var end = new SaveEnd("claude-code", "PAYMENTS_KEY", "shopfront dev", InProject: true);
         Notice("6-saved", end);
         Notice("6-not-saved", end with { Problem = "the vault file is read-only" });
         Notice("6-locked", end with { Problem = "the vault locked first", Locked = true });
