@@ -8,6 +8,8 @@ using Avalonia.Input;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -212,7 +214,10 @@ public sealed class AgentCardTests
         card.Picked = card.Options[1];
         WindowInput.Drain();
         WindowInput.Tap(window, Named<Button>(window, "Always"));
-        Assert.Equal(["This key only", "Everything it can see"], card.Rows[0].Choices.Select(choice => choice.Label));
+
+        // It is in none of the agent's projects, so what covers everything it can see would not cover this.
+        Assert.Equal(["This key only"], card.Rows[0].Choices.Select(choice => choice.Label));
+        Assert.True(card.Rows[0].IsFact);
         Assert.Equal("Cloudflare login", Word.Join(card.Rows[0].Value));
         Assert.Equal(on.CloudflareLogin.Item, card.Terms!.Sentences[0].Place.Item);
     });
@@ -317,7 +322,7 @@ public sealed class AgentCardTests
             var card = on.Card(ask, () => "made up");
             Shown(card, (window, clock) =>
             {
-                Check(window, ask.For.ToString());
+                Check(window, ask.For.ToString(), ask.For == AskedFor.Add);
                 Assert.Contains(AskWords.Of(ask).Question, card.Announced, StringComparison.Ordinal);
 
                 if (card.OffersChoosing && !card.HasOptions)
@@ -329,8 +334,18 @@ public sealed class AgentCardTests
             });
         }
 
-        static void Check(Window window, string name) =>
-            Assert.True(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Concat(RepeatedViews.Problems(window)).ToList() is { Count: 0 }, name);
+        // The approved card names the value to type by its question alone, so the field has a name of its own and no label beside it.
+        static void Check(Window window, string name, bool typesAValue = false)
+        {
+            if (typesAValue)
+            {
+                Assert.Equal(Strings.TheValueToSave, AutomationProperties.GetName(Named<MaskedInput>(window, "ValueInput")));
+            }
+
+            var unnamed = typesAValue ? [] : LabelledFields.Problems(window);
+            var problems = ReachableControls.Problems(window).Concat(unnamed).Concat(RepeatedViews.Problems(window)).ToList();
+            Assert.True(problems.Count == 0, $"{name}: {string.Join("; ", problems)}");
+        }
     });
 
     [Fact]
@@ -351,7 +366,7 @@ public sealed class AgentCardTests
             clock.Advance(PromptWindow.FrontDelay);
             Invoke(change);
             Assert.False(card.IsAnswered);
-            Arm(clock);
+            card.Arm();
             Invoke(change);
             Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
             Assert.Same(before, on.Access.Current.Sentences);

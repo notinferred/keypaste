@@ -39,6 +39,8 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
 
     private const int _agentLength = 24;
     private const int _projectLength = 24;
+    private const int _environmentLength = 16;
+    private const int _shortest = 12;
     private const int _reasonLength = 2000;
 
     /// <summary>What a request's card says.</summary>
@@ -58,14 +60,14 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         (string Question, IReadOnlyList<IReadOnlyList<Word>> Lines) said = ask.For switch
         {
             AskedFor.Command or AskedFor.WebRequest => (UseOf(ask, key), [run, with]),
-            AskedFor.Read => ($"Show {agent} this value?", [[Name(key.Name), new Word(" from "), .. At(ask, key)], [new Word("It goes into the conversation.")]]),
+            AskedFor.Read => ($"Show {agent} this value?", [Beside(key.Name, " from ", At(ask, key)), [new Word("It goes into the conversation.")]]),
             AskedFor.Make => ($"Make {ShownName.Of(key.Name)}?", [[new Word("in "), .. At(ask, key)]]),
             AskedFor.Add => ($"Add {ShownName.Of(key.Name)}", [[new Word("to "), .. At(ask, key)]]),
             AskedFor.Save => ($"Save {ShownName.Of(key.Name)}?", [[new Word("to "), .. At(ask, key)]]),
             AskedFor.Rename => ("Rename this item?", [[Name(key.Title), new Word(" to "), Name(what)], [new Word("in "), .. Within(ask, key)]]),
-            AskedFor.Edit => ("Edit this item?", [[Name(key.Title), new Word(" in "), .. Within(ask, key)], [Name(what)]]),
-            AskedFor.Trash => ("Move this item to Trash?", [[Name(key.Title), new Word(" in "), .. Within(ask, key)]]),
-            AskedFor.DeleteForever => ("Delete this item forever?", [[Name(key.Title), new Word(" in "), .. Within(ask, key)], [new Word("Nothing brings it back.")]]),
+            AskedFor.Edit => ("Edit this item?", [Beside(key.Title, " in ", Within(ask, key)), [Name(what)]]),
+            AskedFor.Trash => ("Move this item to Trash?", [Beside(key.Title, " in ", Within(ask, key))]),
+            AskedFor.DeleteForever => ("Delete this item forever?", [Beside(key.Title, " in ", Within(ask, key)), [new Word("Nothing brings it back.")]]),
             AskedFor.MoveIn => ($"Move {ShownName.Of(key.Title)} into {AtText(ask)}?", [[new Word($"{agent} could then use it without asking.")]]),
             AskedFor.Replace => ($"Switch to the new {ShownName.Of(key.Name)}?", [[new Word("in "), .. At(ask, key)]]),
             AskedFor.Setting => ("Change a setting?", []),
@@ -73,7 +75,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         };
 
         var facts = FactsOf(ask, what);
-        return new AskWords(said.Question, said.Lines, hint, hintText, ShownReason(ask.Reason), facts, IsLeftOut(ask, what, said.Lines));
+        return new AskWords(said.Question, said.Lines, hint, hintText, ShownReason(ask.Reason), facts, IsLeftOut(ask, what, said.Question, said.Lines));
     }
 
     /// <summary>What an agent is called: the name keypaste knows its tool by, or the one it gave itself, which is never taken for keypaste's.</summary>
@@ -120,7 +122,11 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         return words;
     }
 
-    private static Word Name(string name) => new(ShownName.Cut(name.Length == 0 ? "nothing" : DisplayTextSanitizer.SanitizeLine(name), LineLength - 6), IsName: true);
+    private static Word Name(string name, int room = LineLength - 6) => new(ShownName.Cut(name.Length == 0 ? "nothing" : DisplayTextSanitizer.SanitizeLine(name), room), IsName: true);
+
+    // The place ends the line, so a long name gives way to it and never pushes it out of sight.
+    private static IReadOnlyList<Word> Beside(string name, string join, IReadOnlyList<Word> place) =>
+        [Name(name, Math.Max(_shortest, LineLength - place.Sum(word => word.Text.Length))), new Word(join), .. place];
 
     // A key that is released only by naming it is asked for by its own name, since its environment says nothing of it.
     private static string UseOf(AgentAsk ask, AskedKey key) => ask switch
@@ -131,7 +137,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     };
 
     private static IReadOnlyList<Word> At(AgentAsk ask, AskedKey key) => ask.In is { } at
-        ? [new Word(ShownName.Of(at.Project, _projectLength), IsName: true), new Word($" {ShownName.Of(at.Environment)}")]
+        ? [new Word(ShownName.Of(at.Project, _projectLength), IsName: true), new Word($" {ShownName.Of(at.Environment, _environmentLength)}")]
         : Within(ask, key);
 
     private static IReadOnlyList<Word> Within(AgentAsk ask, AskedKey key) => ask.In is { } at
@@ -155,7 +161,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         return ShownName.Cut(line, _reasonLength);
     }
 
-    private static bool IsLeftOut(AgentAsk ask, string what, IReadOnlyList<IReadOnlyList<Word>> lines)
+    private static bool IsLeftOut(AgentAsk ask, string what, string question, IReadOnlyList<IReadOnlyList<Word>> lines)
     {
         var shown = lines.SelectMany(line => line).Where(word => word.IsName).Select(word => word.Text).ToHashSet(StringComparer.Ordinal);
         var names = ask.For switch
@@ -165,7 +171,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.Trash or AskedFor.DeleteForever => ask.Keys.Select(key => key.Title),
             _ => [],
         };
-        return names.Any(name => !shown.Contains(name));
+        return names.Any(name => !shown.Contains(name)) || lines.SelectMany(line => line).Select(word => word.Text).Append(question).Any(text => text.Contains('…', StringComparison.Ordinal));
     }
 
     private static List<AskFact> FactsOf(AgentAsk ask, string what)

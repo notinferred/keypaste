@@ -1,3 +1,5 @@
+using Keypaste.Core.Agents;
+
 namespace Keypaste.Desktop.Session;
 
 /// <summary>What the open vault holds, by name and never by value, for the person to pick from.</summary>
@@ -5,7 +7,18 @@ namespace Keypaste.Desktop.Session;
 /// <param name="Projects">Its projects.</param>
 /// <param name="Folders">Its folders.</param>
 /// <param name="Items">Its items.</param>
-internal sealed record VaultHoldings(string Name, IReadOnlyList<HeldPlace> Projects, IReadOnlyList<HeldPlace> Folders, IReadOnlyList<HeldItem> Items);
+internal sealed record VaultHoldings(string Name, IReadOnlyList<HeldPlace> Projects, IReadOnlyList<HeldPlace> Folders, IReadOnlyList<HeldItem> Items)
+{
+    /// <summary>How many items a choice shows now.</summary>
+    /// <param name="seen">What is ticked.</param>
+    /// <returns>The count, each item once.</returns>
+    internal int Shown(SeenChoice seen) => Items.Count(item =>
+        seen.Kind == SeenKind.All
+        || (seen.AllProjects && item.Projects.Count > 0)
+        || item.Projects.Any(seen.Projects.Contains)
+        || item.Folders.Any(seen.Folders.Contains)
+        || seen.Items.Contains(item.Id));
+}
 
 /// <summary>A project or a folder.</summary>
 /// <param name="Id">A project's ID, or a folder's UUID as hex.</param>

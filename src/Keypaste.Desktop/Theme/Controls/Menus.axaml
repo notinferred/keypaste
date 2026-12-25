@@ -41,6 +41,9 @@
       <Style Selector="^.setting">
         <Setter Property="MinWidth" Value="{StaticResource KpAccessMenuWidth}" />
       </Style>
+      <Style Selector="^.covers">
+        <Setter Property="MinWidth" Value="{StaticResource KpAgentCardMenuWidth}" />
+      </Style>
       <Style Selector="^.setting.answers">
         <Setter Property="MinWidth" Value="{StaticResource KpAccessAnswersMenuWidth}" />
       </Style>
@@ -300,6 +303,14 @@
                    Button.menu-row.active > Grid > ctl|KpIcon:not(.detail),
                    Button.menu-row > Grid > ctl|KpIcon.current">
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <!-- A setting's menu holds two choices, an answer and how long, so its checks stay quiet and only the row being chosen is lit. -->
+  <Style Selector="MenuFlyoutPresenter.setting MenuItem:checked:not(:pointerover):not(:selected), MenuFlyoutPresenter.covers MenuItem:checked:not(:pointerover):not(:selected)">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="MenuFlyoutPresenter.setting MenuItem ctl|KpIcon.choice-check, MenuFlyoutPresenter.covers MenuItem ctl|KpIcon.choice-check">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="MenuItem.danger">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />

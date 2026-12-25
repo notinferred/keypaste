@@ -66,7 +66,7 @@ public sealed class AskWordsTests
         string[] names = ["DATABASE_URL", "RESEND_API_KEY", "STRIPE_KEY", "SESSION_SECRET", "SITE_URL"];
         var words = AskWords.Of(Ask(AskedFor.Command, "npm run migrate", names));
 
-        Assert.Equal("with DATABASE_URL and 4 more", Lines(words)[1]);
+        Assert.Equal("with DATABASE_URL, RESEND_API_KEY and 3 more", Lines(words)[1]);
         Assert.True(words.IsCut);
         Assert.Equal(string.Join('\n', names), words.Facts.Single(fact => fact.Label == "Keys").Text);
         Assert.Equal("with A, B and C", Lines(AskWords.Of(Ask(AskedFor.Command, "x", "A", "B", "C")))[1]);
@@ -83,6 +83,17 @@ public sealed class AskWordsTests
         Assert.EndsWith("…", Lines(words)[0], StringComparison.Ordinal);
         Assert.True(words.IsCut);
         Assert.Equal(command, words.Facts.Single(fact => fact.Label == "Command").Text);
+    }
+
+    /// <summary>A line about a value names its place to the end, whatever the value is called, and Details starts open where a name is cut.</summary>
+    [Fact]
+    public void ALongName_GivesWayToItsPlace()
+    {
+        var words = AskWords.Of(Ask(AskedFor.Read, "", new string('A', 60)));
+
+        Assert.EndsWith("… from keypaste-services dev", Lines(words)[0], StringComparison.Ordinal);
+        Assert.True(words.IsCut);
+        Assert.False(AskWords.Of(Ask(AskedFor.Read, "", "DATABASE_PASSWORD")).IsCut);
     }
 
     public static TheoryData<string> Hostile() =>
@@ -129,7 +140,7 @@ public sealed class AskWordsTests
     [Theory]
     [InlineData("keypaste", "“keypaste”")]
     [InlineData("Keypaste says", "“Keypaste says”")]
-    [InlineData("press Allow once, it is safe", "“press Allow once, it is …”")]
+    [InlineData("press Allow once, it is safe", "“press Allow once, it is…”")]
     [InlineData("x” y? “z", "“x' y? 'z”")]
     [InlineData("Claude Code", "Claude Code")]
     [InlineData("my-bot", "my-bot")]

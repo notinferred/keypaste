@@ -63,7 +63,7 @@
 
         </StackPanel>
 
-        <ScrollViewer Name="Said" Classes="agent-card-said" IsVisible="{Binding HasSaid}">
+        <ScrollViewer Name="Said" Classes="agent-card-said" Classes.first="{Binding !HasLines}" IsVisible="{Binding HasSaid}">
           <TextBlock Name="ReasonText" Text="{Binding Said}" />
         </ScrollViewer>
 
@@ -86,7 +86,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AgentCardVersion">
                   <Border Classes="may-line">
-                    <DockPanel Classes="may-fact" AutomationProperties.Name="{Binding Spoken}">
+                    <DockPanel Classes="may-fact alone" AutomationProperties.Name="{Binding Spoken}">
                       <TextBlock Classes="may-value" DockPanel.Dock="Right" Text="{Binding Used}" />
                       <TextBlock Classes="may-name" Text="{Binding Label}" />
                     </DockPanel>
@@ -119,7 +119,7 @@
         </StackPanel>
 
         <StackPanel Name="AlwaysStep" IsVisible="{Binding IsChoosing}">
-          <ctl:BoxedTable Classes="may-table agent-card-table">
+          <ctl:BoxedTable Classes="may-table agent-card-table" Classes.first="{Binding !HasSaid}">
             <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AgentCardRow">
@@ -135,7 +135,7 @@
                           <ctl:KpIcon Grid.Column="2" Icon="chevron-down" />
                         </Grid>
                         <Button.Flyout>
-                          <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource WordsChoiceItem}" />
+                          <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" Gap="{StaticResource KpAccessMenuGap}" FlyoutPresenterClasses="covers" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource WordsChoiceItem}" />
                         </Button.Flyout>
                       </Button>
                       <DockPanel Classes="may-fact" AutomationProperties.Name="{Binding Spoken}" IsVisible="{Binding IsFact}">

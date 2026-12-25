@@ -100,6 +100,9 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>Whether the second line has words.</summary>
     internal bool HasSecondLine => SecondLine.Count > 0;
 
+    /// <summary>Whether anything stands between the question and the agent's words.</summary>
+    internal bool HasLines => !IsSuggestion && (HasFirstLine || HasHint);
+
     /// <summary>The icon before the line saying who sees the value.</summary>
     internal string HintIcon => Words.Hint == AskHint.SentByAgent ? "eye" : "eye-off";
 

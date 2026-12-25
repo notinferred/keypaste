@@ -210,7 +210,8 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private AgentSettingWords Seen()
     {
         var seen = SeenChoice.Of(_access.Current, _page.Who);
-        return new AgentSettingWords("see", [new Word(Strings.CanSee)], seen.Words())
+        var shown = seen.Kind == SeenKind.Picked ? _access.Holds.Shown(seen) : 0;
+        return new AgentSettingWords("see", [new Word(Strings.CanSee)], shown > 0 ? UseText.Items(shown) : seen.Words())
         {
             Choices =
             [

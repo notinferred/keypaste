@@ -2,7 +2,7 @@ namespace Keypaste.Core.Agents;
 
 /// <summary>
 /// An agent's page, or the page of all agents, read from the sentences and answered by the engine: every row's answer is what a request
-/// there would get, and a change of a row gives back the sentences that make it so.
+/// there would get for something it can see, and a change of a row gives back the sentences that make it so.
 /// </summary>
 /// <param name="reader">What decides.</param>
 /// <param name="who">Whose page it is.</param>
@@ -13,6 +13,8 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
 {
     // A project no vault has, whose environments are judged by kind alone, so a row for all of one kind says what a project without settings of its own gets.
     private const string _noProject = "keypaste-any-project";
+
+    private (LinkedAccess? Of, LinkedAccess? All) _seeing;
 
     private static readonly RuledType _secret = new(FieldType.Secret);
     private static readonly RuledType[] _privateKeys = [new(FieldType.PrivateKey), new(FieldType.Passkey)];
@@ -63,12 +65,9 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
     {
         AccessRow[] stages = [General(string.Empty, AccessActions.Use, StageKind.Development), General(string.Empty, AccessActions.Use, StageKind.Production)];
         var rest = General(string.Empty, AccessActions.Use, null);
-
-        // Outside what it can see it asks by describing what it needs, whatever is chosen here.
-        var seesRest = SeenChoice.Of(reader.Current, who).Kind == SeenKind.All;
         return stages switch
         {
-            [{ Answer: AccessRule.Allow, End: null }, { Answer: AccessRule.Allow, End: null }] when !seesRest || rest is { Answer: AccessRule.Allow, End: null } => WhenItAsks.Never,
+            [{ Answer: AccessRule.Allow, End: null }, { Answer: AccessRule.Allow, End: null }] when rest is { Answer: AccessRule.Allow, End: null } => WhenItAsks.Never,
             [{ AsksOnce: true }, { AsksOnce: true }] when rest.Answer == AccessRule.Ask => WhenItAsks.PerProject,
             [{ Answer: AccessRule.Ask, AsksOnce: false }, { Answer: AccessRule.Ask, AsksOnce: false }] when rest.Answer == AccessRule.Ask => WhenItAsks.EveryTime,
             _ => WhenItAsks.Picked,
@@ -229,16 +228,29 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
             _ => [null, Any("dev"), Any("production")],
         };
         IReadOnlyList<string> folders = place.Folder is { } folder ? [folder] : [];
+        var deciding = place.InSight ? Seeing(access) : access;
         return
         [
             .. from tag in tags
                from kind in held
-               select access.RequestForNewItem(who, action, RequestSubject.OfField("password"), kind, tag is null ? [] : [tag], folders).Decide(now),
+               select deciding.RequestForNewItem(who, action, RequestSubject.OfField("password"), kind, tag is null ? [] : [tag], folders).Decide(now),
         ];
 
         static string Any(string environment) => ProjectTag.TryFor(_noProject, environment, out var tag, out _) ? tag : throw new InvalidOperationException("the project's name is one");
 
         static string? Tag(AskedPlace? place) => place is { Tags: [var tag, ..] } ? tag : null;
+    }
+
+    // A row for everything it can see is judged as if it saw everything: outside that it asks by describing what it needs, whatever the row says.
+    private LinkedAccess Seeing(LinkedAccess access)
+    {
+        if (!ReferenceEquals(_seeing.Of, access))
+        {
+            SightSentence all = new(AccessStatement.NewId(), who, new AccessPlace { Vault = access.Vault }, Sight.Shown);
+            _seeing = (access, reader.Read(access.Sentences with { Seen = [all] }));
+        }
+
+        return _seeing.All!;
     }
 
     private IEnumerable<AccessRow> Own(AccessActions action) => Said()
@@ -256,7 +268,18 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         _ => SettingWords.Place(sentence.Place, itemName),
     };
 
-    private IEnumerable<AccessSentence> Said() => reader.Current.Sentences.Access.Where(IsMine);
+    // One with an end sets a lasting one for the same aside while it holds, so only what decides now is a row.
+    private IEnumerable<AccessSentence> Said()
+    {
+        List<AccessSentence> mine = [.. reader.Current.Sentences.Access.Where(IsMine)];
+        return mine
+            .Select(sentence => sentence.End is not null ? sentence : sentence with
+            {
+                Actions = mine.Where(other => other.End is not null && other.Who == sentence.Who && other.Kind == sentence.Kind && IsSame(other.Place, sentence.Place))
+                    .Aggregate(sentence.Actions, (left, other) => left & ~other.Actions),
+            })
+            .Where(sentence => sentence.Actions != AccessActions.None);
+    }
 
     private bool IsMine(AccessSentence sentence) =>
         !sentence.IsDefault && !sentence.HasEnded && sentence.End?.HasPassed(now) != true && IsHere(sentence.Place) && (sentence.Who == who || (isAlone && sentence.Who == Who.AllAgents));

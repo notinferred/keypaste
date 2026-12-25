@@ -41,6 +41,9 @@ internal sealed partial class AgentCardViewModel
     /// <summary>Gives what the rows say.</summary>
     internal RelayCommand KeepCommand { get; }
 
+    /// <summary>Told before the card goes to its other step, while the control that takes it there still has the keyboard.</summary>
+    internal Action? Turning { get; set; }
+
     /// <summary>Starts the card's protections over, set by its window: the step opened, or what a yes covers changed.</summary>
     internal Action? AskedAnew { get; set; }
 
@@ -101,6 +104,7 @@ internal sealed partial class AgentCardViewModel
         if (InFrontToAllow())
         {
             _stepSaid = $"Always allow. {RowsSaid}.";
+            Turning?.Invoke();
             IsChoosing = true;
             Refresh();
             AskedAnew?.Invoke();
@@ -109,6 +113,7 @@ internal sealed partial class AgentCardViewModel
 
     private void GoBack()
     {
+        Turning?.Invoke();
         IsChoosing = false;
         Refresh();
         AskedAnew?.Invoke();

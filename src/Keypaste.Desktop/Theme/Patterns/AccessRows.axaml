@@ -42,6 +42,10 @@
     <Setter Property="Margin" Value="{StaticResource KpAccessFactPad}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- In a table where no row has a menu, so there is no chevron to stand clear of. -->
+  <Style Selector=":is(Panel).may-fact.alone">
+    <Setter Property="Margin" Value="{StaticResource KpAccessRowPad}" />
+  </Style>
   <!-- A part of the row above it, further in and lower. -->
   <Style Selector="ContentPresenter > Border.may-line.part">
     <Setter Property="MinHeight" Value="{StaticResource KpAccessPartHeight}" />
@@ -94,7 +98,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="ctl|WordsText.may-name, ctl|WordsText.may-value, MenuItem ctl|WordsText">
-    <Setter Property="NameRoom" Value="{StaticResource KpAccessNameRoom}" />
+    <Setter Property="SetsNamesApart" Value="True" />
   </Style>
   <Style Selector="TextBlock.may-name">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />

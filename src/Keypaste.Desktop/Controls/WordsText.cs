@@ -12,13 +12,13 @@ internal sealed class WordsText : TextBlock
     internal static readonly StyledProperty<IReadOnlyList<Word>?> WordsProperty =
         AvaloniaProperty.Register<WordsText, IReadOnlyList<Word>?>(nameof(Words));
 
-    internal static readonly StyledProperty<double> NameRoomProperty =
-        AvaloniaProperty.Register<WordsText, double>(nameof(NameRoom));
+    internal static readonly StyledProperty<bool> SetsNamesApartProperty =
+        AvaloniaProperty.Register<WordsText, bool>(nameof(SetsNamesApart));
 
     static WordsText()
     {
         WordsProperty.Changed.AddClassHandler<WordsText>((line, _) => line.Draw());
-        NameRoomProperty.Changed.AddClassHandler<WordsText>((line, _) => line.Draw());
+        SetsNamesApartProperty.Changed.AddClassHandler<WordsText>((line, _) => line.Draw());
     }
 
     /// <summary>The words.</summary>
@@ -28,11 +28,11 @@ internal sealed class WordsText : TextBlock
         set => SetValue(WordsProperty, value);
     }
 
-    /// <summary>How much more than a space stands between a name and a word after it, as a project and its environment stand apart in a row.</summary>
-    internal double NameRoom
+    /// <summary>Whether a word after a name stands three spaces from it and not one, as a project and its environment do in a row.</summary>
+    internal bool SetsNamesApart
     {
-        get => GetValue(NameRoomProperty);
-        set => SetValue(NameRoomProperty, value);
+        get => GetValue(SetsNamesApartProperty);
+        set => SetValue(SetsNamesApartProperty, value);
     }
 
     protected override Type StyleKeyOverride => typeof(TextBlock);
@@ -44,15 +44,8 @@ internal sealed class WordsText : TextBlock
 
         foreach (var (index, word) in words.Index())
         {
-            var text = word.Text;
-
-            if (NameRoom > 0 && index > 0 && words[index - 1].IsName && text is [' ', ..])
-            {
-                runs.Add(new Run(" ") { LetterSpacing = NameRoom });
-                text = text[1..];
-            }
-
-            Run run = new(text);
+            var isApart = SetsNamesApart && index > 0 && words[index - 1].IsName && word.Text is [' ', ..];
+            Run run = new(isApart ? "  " + word.Text : word.Text);
             run.Classes.Set("mono", word.IsName);
             runs.Add(run);
         }

@@ -116,7 +116,7 @@ public sealed class AgentScreensExport
         Screen("AA7-add-and-change-agent-page-open", Made(), on =>
         {
             on.Row("Add and change items").PressCommand.Execute(null);
-            on.ScrollToEnd();
+            on.ScrollTo(31);
         });
         Screen("add-a-project-or-item", Claude(), on =>
         {
@@ -316,10 +316,10 @@ public sealed class AgentScreensExport
             Screen.When!.Tiles[tile].IsTaken = true;
         }
 
-        internal void ScrollToEnd()
+        internal void ScrollTo(double top)
         {
             WindowInput.Drain();
-            app.Window.GetVisualDescendants().OfType<AgentPageView>().Single().FindAncestorOfType<ScrollViewer>()!.ScrollToEnd();
+            app.Window.GetVisualDescendants().OfType<AgentPageView>().Single().FindAncestorOfType<ScrollViewer>()!.Offset = new Vector(0, top);
         }
 
         internal AgentSettingRow Row(string name) => Screen.Page!.Uses.Concat(Screen.Page.Others).Single(row => Word.Join(row.Name) == name);

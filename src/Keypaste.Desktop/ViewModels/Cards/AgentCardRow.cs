@@ -53,8 +53,8 @@ internal sealed partial class AgentCardRow : ObservableObject
     /// <summary>Whether it is a switch.</summary>
     internal bool IsSwitch => _turn is not null;
 
-    /// <summary>Whether it opens a menu.</summary>
-    internal bool HasMenu => Choices.Count > 0;
+    /// <summary>Whether it opens a menu, which one choice alone would not be.</summary>
+    internal bool HasMenu => Choices.Count > 1;
 
     /// <summary>Whether the switch is on.</summary>
     internal bool IsOn
