@@ -58,6 +58,12 @@ public sealed class ProjectScreensExport
         Draw("PR2-table-rest", _ => { });
         Draw("PR2-table-hover", on => on.Cell("SESSION_SECRET", "dev").Focus());
         Draw("PR2-table-menu", on => on.OpenCellMenu("SESSION_SECRET", "staging"));
+        Draw("PR2-project-more", on => on.OpenFlyout("ProjectMore"));
+        Draw("PR2-table-generate", on =>
+        {
+            on.Choose(on.OpenCellMenu("SESSION_SECRET", "staging"), "CellGenerate");
+            Menus.WaitOutTheEntrance();
+        });
         Draw("PR2-table-history", on =>
         {
             on.Choose(on.OpenCellMenu("SESSION_SECRET", "dev"), "CellHistory");

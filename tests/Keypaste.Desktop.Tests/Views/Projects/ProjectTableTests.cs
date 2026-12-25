@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -114,6 +115,77 @@ public sealed class ProjectTableTests(ITestOutputHelper output)
         WindowInput.Tap(shell.Window, Cell(shell, "RESEND_API_KEY", "dev"));
         Assert.Equal(table.AlsoChanges, shell.Named<TextBlock>("AlsoChanges").Text);
         Assert.Contains("staging", table.AlsoChanges, StringComparison.Ordinal);
+    });
+
+    /// <summary>The app's one generator hangs from the cell, over the window as at an item's field, and the keyboard goes back to the cell with the value in it.</summary>
+    [Fact]
+    public Task Generate_opens_the_apps_one_generator_at_the_cell() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        var cell = Cell(shell, "SESSION_SECRET", "staging");
+        cell.Focus();
+        cell.OpenMenu();
+        shell.Settle();
+        Menus.Choose(cell.Menu!, Menus.Item(cell.Menu!, "CellGenerate"));
+        shell.Settle();
+
+        var popover = Assert.Single(shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Views.Generator.GeneratorPopover>());
+        Assert.True(popover.IsVisible);
+        Assert.True(shell.Shell.IsCovered, "the app's menus still act behind the generator");
+        var card = shell.Named<Control>("GeneratorCard");
+        var (at, hangs) = (cell.TranslatePoint(new Point(cell.Bounds.Width, cell.Bounds.Height), shell.Window)!.Value, card.TranslatePoint(new Point(card.Bounds.Width, 0), shell.Window)!.Value);
+        Assert.Equal(at.X, hangs.X, 1);
+        Assert.InRange(hangs.Y - at.Y, 0, 8);
+        Assert.False(table.HasChanges);
+
+        shell.Tap(shell.Named<Button>("UseGenerated"));
+        shell.Settle();
+
+        Assert.True(table.HasChanges);
+        Assert.False(shell.Shell.IsCovered);
+        Assert.True(Cell(shell, "SESSION_SECRET", "staging").IsFocused, "the keyboard didn't go back to the cell");
+    });
+
+    /// <summary>The line under a new key says what is wrong with its name, so none of it may be cut where the window is narrowest.</summary>
+    [Fact]
+    public Task A_new_keys_line_is_whole_in_the_narrowest_window() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        shell.Window.Width = shell.Window.MinWidth;
+        shell.Settle();
+        table.AddKey(string.Empty);
+        shell.Settle();
+        Whole();
+
+        table.NewKey!.Name = "NODE_ENV";
+        Assert.False(table.FinishNewKey());
+        shell.Settle();
+        Whole();
+
+        void Whole()
+        {
+            var said = shell.Named<TextBlock>("NewKeyNote");
+            var line = said.GetVisualAncestors().OfType<Border>().First(border => border.Classes.Contains("table-new-foot"));
+            Assert.All(said.TextLayout.TextLines, text => Assert.False(text.HasCollapsed || text.HasOverflowed, $"{said.Text} is cut off"));
+            Assert.True(said.TextLayout.Height <= said.Bounds.Height + 0.5 && said.Bounds.Height <= line.Bounds.Height, $"{said.Text} has no room");
+        }
+    });
+
+    [Fact]
+    public Task A_new_keys_Generate_fills_the_value_the_keyboard_was_last_in() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        table.AddKey("NEW_SECRET");
+        shell.Settle();
+        var staging = shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.SecretEditor>().Single(editor => Avalonia.Automation.AutomationProperties.GetName(editor) == "NEW_SECRET in staging");
+        staging.Focus();
+        shell.Tap(shell.Named<Button>("NewKeyGenerate"));
+        shell.Settle();
+        shell.Tap(shell.Named<Button>("UseGenerated"));
+        shell.Settle();
+
+        Assert.True(table.NewKey!.ValueFor("staging").HasValue);
+        Assert.False(table.NewKey.ValueFor("dev").HasValue);
     });
 
     [Fact]

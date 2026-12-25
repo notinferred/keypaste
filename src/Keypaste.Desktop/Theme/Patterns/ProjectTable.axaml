@@ -455,7 +455,7 @@
   </Style>
   <Style Selector="Grid.table-new-foot-line > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="Grid.table-new-foot-line > TextBlock.danger">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />

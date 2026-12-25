@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
@@ -318,12 +319,20 @@ public sealed class ProjectTableViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Generate_makes_a_secret_and_an_earlier_value_can_come_back()
+    public async Task Generate_shows_a_secret_that_Use_puts_in_the_cell_and_an_earlier_value_can_come_back()
     {
         var cell = _on.Cell("SESSION_SECRET", "dev");
         Table.Generate(cell);
-        var made = cell.Read();
-        Assert.NotEqual("made-up-session-dev", made);
+        var made = _on.Project.GeneratorPopover!.Reveal();
+        Assert.Equal("made-up-session-dev", cell.Read());
+        Assert.False(Table.HasChanges);
+
+        await _on.Project.GeneratorPopover.UseCommand.ExecuteAsync(null);
+        Assert.Null(_on.Project.GeneratorPopover);
+        cell = _on.Cell("SESSION_SECRET", "dev");
+        Assert.Equal(made, cell.Read());
+        Assert.True(cell.IsChanged);
+        Assert.Equal("made-up-session-dev", _on.Saved("SESSION_SECRET", "dev"));
         Assert.True(await Table.SaveAllAsync());
         Assert.Equal(made, _on.Saved("SESSION_SECRET", "dev"));
 
@@ -333,6 +342,53 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Table.UseEarlier(cell, earlier[0]);
         Assert.Equal("made-up-session-dev", cell.Read());
         Assert.True(cell.IsChanged);
+    }
+
+    [Fact]
+    public void Closing_the_generator_leaves_the_cell_as_it_was()
+    {
+        Table.Generate(_on.Cell("SESSION_SECRET", "dev"));
+        _on.Project.GeneratorPopover!.CancelCommand.Execute(null);
+
+        Assert.Null(_on.Project.GeneratorPopover);
+        Assert.False(Table.HasChanges);
+    }
+
+    [Fact]
+    public async Task Generating_a_logins_value_starts_from_its_settings_and_changes_every_place_that_uses_it()
+    {
+        Assert.Equal(WriteOutcome.Saved, _on.Session.Write(vault => vault.RememberGeneratorSettings(ProjectTableSample.Resend, SecretRecipe.For(PasswordRecipe.Default with { Length = 41 })), _ => true).Outcome);
+
+        Table.Generate(_on.Cell("RESEND_API_KEY", "dev"));
+        var made = _on.Project.GeneratorPopover!.Reveal();
+        Assert.Equal(41, made!.Length);
+        await _on.Project.GeneratorPopover.UseCommand.ExecuteAsync(null);
+
+        Assert.Equal(made, _on.Cell("RESEND_API_KEY", "dev").Read());
+        Assert.Equal(made, _on.Cell("RESEND_API_KEY", "staging").Read());
+        Assert.False(_on.Cell("RESEND_API_KEY", "prod").IsChanged);
+    }
+
+    [Fact]
+    public async Task Generate_fills_a_new_keys_value_and_no_other()
+    {
+        Table.AddKey("NEW_SECRET");
+        Table.GenerateForNewKey("staging");
+        var made = _on.Project.GeneratorPopover!.Reveal();
+        await _on.Project.GeneratorPopover.UseCommand.ExecuteAsync(null);
+
+        Assert.Equal(made, Table.NewKey!.ValueFor("staging").Compose());
+        Assert.False(Table.NewKey.ValueFor("dev").HasValue);
+    }
+
+    [Fact]
+    public void Locking_closes_the_generator()
+    {
+        Table.Generate(_on.Cell("SESSION_SECRET", "dev"));
+        _on.Session.Lock(VaultLockReason.Manual);
+        _on.Project.Reload();
+
+        Assert.Null(_on.Project.GeneratorPopover);
     }
 
     [Fact]

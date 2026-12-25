@@ -237,7 +237,7 @@ internal sealed partial class ProjectTableViewModel
         }
     }
 
-    /// <summary>Gives a cell a new random secret; on a login's value it is the login's that changes.</summary>
+    /// <summary>Opens the generator for a cell, which takes the value used there, unsaved like any other change; on a login's value it is the login's that changes.</summary>
     /// <param name="cell">The cell.</param>
     [RelayCommand]
     internal void Generate(TableCell? cell)
@@ -248,10 +248,23 @@ internal sealed partial class ProjectTableViewModel
         }
 
         EndEdit();
-        using var made = new SecretField(_clipboard);
-        made.Generate(_actions.Recipe());
-        Give(cell, made);
+        var (key, environment) = (cell.Row.Name, cell.Environment);
+
+        // Keeping the value in the generator's history saves the vault, which can have the table read again under the generator.
+        _actions.Generate(PlaceOf(cell), made =>
+        {
+            if (Find(key)?[environment] is { TakesEdits: true } now && !IsSaving)
+            {
+                Give(now, made);
+            }
+        });
     }
+
+    /// <summary>The item's field a cell's value is in, or null where no one item holds it.</summary>
+    private static ProjectLogin? PlaceOf(TableCell cell) =>
+        cell.Login is { } login ? login
+        : cell.Saved is { HasValue: true, IsOnSeveralItems: false, Source: { } source } ? new ProjectLogin(source.HeldBy, source.Field)
+        : null;
 
     private void Give(TableCell cell, SecretField value)
     {

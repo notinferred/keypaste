@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -23,6 +24,9 @@ internal sealed class TableCellView : Border
     private RevealedValue? _hidden;
     private StackPanel? _actions;
     private Button? _more;
+
+    // Whether the keyboard's ring showed as the menu opened, so it goes on to what the menu opens.
+    private bool _openedByKeyboard;
 
     /// <summary>What is open over the cell: its logins or its earlier values.</summary>
     internal Popover? Opened { get; private set; }
@@ -244,7 +248,7 @@ internal sealed class TableCellView : Border
 
             if (cell is { IsHidden: true, TakesEdits: true })
             {
-                items.Add(Item("CellGenerate", Strings.Generate, "wand-2", () => table.Generate(cell)));
+                items.Add(Item("CellGenerate", Strings.Generate, "wand-2", () => Generate(table, cell)));
             }
 
             if (cell.TakesEdits)
@@ -278,6 +282,21 @@ internal sealed class TableCellView : Border
         return menu;
     }
 
+    // The generator hangs from what has the keyboard, which is the cell's once its menu has closed.
+    private void Generate(ProjectTableViewModel table, TableCell cell)
+    {
+        var how = _openedByKeyboard ? NavigationMethod.Directional : NavigationMethod.Pointer;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (ReferenceEquals(Cell, cell) && Focus(how))
+                {
+                    table.Generate(cell);
+                }
+            },
+            DispatcherPriority.Loaded);
+    }
+
     private static MenuItem Item(string name, string words, string icon, Action run, bool danger = false)
     {
         var item = new MenuItem { Name = name, Header = words, Icon = new KpIcon { Icon = icon }, Command = new RelayCommand(run) };
@@ -290,6 +309,7 @@ internal sealed class TableCellView : Border
     {
         if (Cell is { HasValue: true, Row.IsRemoved: false } cell)
         {
+            _openedByKeyboard = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is StyledElement { Classes: var classes } && classes.Contains(":focus-visible");
             Menu = MenuFor(cell);
             Menu.ShowAt(this);
         }

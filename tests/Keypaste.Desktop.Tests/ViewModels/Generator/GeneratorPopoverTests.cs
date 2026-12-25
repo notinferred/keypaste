@@ -451,9 +451,11 @@ public sealed class GeneratorPopoverTests : IDisposable
         chosen.CancelCommand.Execute(null);
         Assert.False(item.Password.HasValue);
         items.CancelAddCommand.Execute(null);
-        var table = shell.OpenProject().Table;
-        table.Generate(table.Find("STRIPE_KEY")!["dev"]);
-        Assert.Equal(10, table.Find("STRIPE_KEY")!["dev"].Read()!.Split('\\').Length);
+        var project = shell.OpenProject();
+        project.Table.Generate(project.Table.Find("STRIPE_KEY")!["dev"]);
+        Assert.Equal(10, project.GeneratorPopover!.Reveal()!.Split('\\').Length);
+        project.GeneratorPopover.CancelCommand.Execute(null);
+        Assert.False(project.Table.HasChanges);
         Assert.Empty(shell.Session.Unlocked!.ReadGeneratorHistory());
     });
 
