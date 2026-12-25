@@ -167,12 +167,13 @@ public sealed class SaveRequestRulesTests : IDisposable
 
     /// <summary>A text another KeePass app would act on is refused unasked as a value, a new item's title and its folder, saying why.</summary>
     [Theory]
-    [InlineData("{CMD:!tool!W=0!}")]
-    [InlineData("key{cmd:!tool!}")]
-    [InlineData("{CLIPBOARD}")]
-    [InlineData("%API_KEY%")]
-    [InlineData("{NEWPASSWORD}")]
-    public async Task A_supplied_text_another_KeePass_app_would_act_on_is_refused_unasked_wherever_it_would_go(string text)
+    [InlineData("{CMD:!tool!W=0!}", SaveRequestRules.Acts)]
+    [InlineData("key{cmd:!tool!}", SaveRequestRules.Acts)]
+    [InlineData("{CLIPBOARD}", SaveRequestRules.Acts)]
+    [InlineData("%API_KEY%", SaveRequestRules.FillsFromAround)]
+    [InlineData("{GROUP}", SaveRequestRules.FillsFromAround)]
+    [InlineData("{NEWPASSWORD}", SaveRequestRules.Acts)]
+    public async Task A_supplied_text_another_KeePass_app_would_act_on_is_refused_unasked_wherever_it_would_go(string text, string why)
     {
         _owner.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         Assert.True(EntryExposure.TryCreate(["**"], out var exposure, out _));
@@ -185,10 +186,10 @@ public sealed class SaveRequestRulesTests : IDisposable
         Assert.All([variable, field, title, folder], reply =>
         {
             Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (reply.Decision, reply.Method));
-            Assert.Contains(SaveRequestRules.Acts, reply.Reason, StringComparison.Ordinal);
+            Assert.Contains(why, reply.Reason, StringComparison.Ordinal);
         });
-        Assert.Equal("the new item's title " + SaveRequestRules.Acts, SessionValues.SurveyField(_owner.Vault, "work/" + text, "STRIPE_KEY", exposure).Refusal);
-        Assert.Equal("the new item's folder " + SaveRequestRules.Acts, SessionValues.SurveyField(_owner.Vault, text + "/stripe", "STRIPE_KEY", exposure).Refusal);
+        Assert.Equal("the new item's title " + why, SessionValues.SurveyField(_owner.Vault, "work/" + text, "STRIPE_KEY", exposure).Refusal);
+        Assert.Equal("the new item's folder " + why, SessionValues.SurveyField(_owner.Vault, text + "/stripe", "STRIPE_KEY", exposure).Refusal);
         Assert.Equal(0, _owner.Channel.Asked);
         Assert.Empty(_owner.Channel.SuppliedPrompts);
     }

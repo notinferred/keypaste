@@ -172,7 +172,7 @@ public static class EnvImport
     /// </summary>
     internal static string? LinkRefusal(string key, string value) => Unstorable(key, value)
         ?? (KeePassPlaceholders.Acts(value) ? $"{key} {Requests.SaveRequestRules.Acts}"
-        : KeePassPlaceholders.StandsForAnotherValue(value) ? $"{key} holds text that names another field rather than a value; link {key} to that field in keypaste instead" : null);
+        : KeePassPlaceholders.LeadsElsewhere(value) ? $"{key} holds text that names another field rather than a value; link {key} to that field in keypaste instead" : null);
 
     private static string? Unstorable(string key, string value) =>
         Internal.KeePassInterop.CanHold(value) ? null : $"{key} {Requests.SaveRequestRules.Unstorable}";

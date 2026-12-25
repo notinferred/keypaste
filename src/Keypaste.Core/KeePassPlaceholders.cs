@@ -77,8 +77,13 @@ public static partial class KeePassPlaceholders
     private static readonly string[] _acting =
     [
         "{CMD:", "{CLIPBOARD-SET:", "{C:", "{NEWPASSWORD}", "{NEWPASSWORD:", "{HMACOTP}",
-        "{PICKCHARS}", "{PICKCHARS:", "{PICKPASSWORDCHARS", "{PICKFIELD}",
-        "{CLIPBOARD}", "{BASE}", "{BASE:", "{PASSWORD_ENC}",
+        "{PICKCHARS}", "{PICKCHARS:", "{PICKPASSWORDCHARS", "{PICKFIELD}", "{CLIPBOARD}",
+    ];
+
+    // KeePass 2 fills these in too, but they are ordinary text in a program's settings.
+    private static readonly string[] _surrounding =
+    [
+        "{BASE}", "{BASE:", "{PASSWORD_ENC}",
         "{GROUP}", "{GROUP_PATH}", "{GROUPPATH}", "{GROUP_NOTES}", "{GROUP_SEL}", "{GROUP_SEL_PATH}", "{GROUP_SELPATH}", "{GROUP_SEL_NOTES}",
         "{DB_PATH}", "{DB_NAME}", "{DB_BASENAME}", "{DB_EXT}", "{DOCDIR}", "{APPDIR}", "{ENV_DIRSEP}", "{ENV_PROGRAMFILES_X86}",
         "{INTERNETEXPLORER}", "{FIREFOX}", "{OPERA}", "{GOOGLECHROME}", "{SAFARI}", "{EDGE}",
@@ -106,14 +111,19 @@ public static partial class KeePassPlaceholders
         return Scan(value).Any(token => token.Placeholder is not null);
     }
 
-    /// <summary>Whether a text from an agent, a file or a page isn't taken as a value of its own: a whole reference, a placeholder anywhere in it, one <see cref="Acts"/> names included, or a character the vault's format can't hold.</summary>
+    /// <summary>Whether a text from an agent or a page isn't taken as a value of its own: one <see cref="LeadsElsewhere"/> refuses from anyone but the person, or one KeePass 2 <see cref="FillsFromAround"/>.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns><see langword="true"/> when only the person may write it; the browser's saves ask this, the full question.</returns>
+    internal static bool StandsForAnotherValue(string value) => LeadsElsewhere(value) || FillsFromAround(value);
+
+    /// <summary>Whether a text from anyone but the person, a <c>.env</c> included, isn't taken as a value: a whole reference, a placeholder of the item's own anywhere in it, one <see cref="Acts"/> names, or a character the vault's format can't hold.</summary>
     /// <param name="value">The value.</param>
     /// <returns><see langword="true"/> for <c>{REF:…}</c>, a whole <c>kp://</c> reference and <c>{PASSWORD}</c>; <see langword="false"/> for braces that name nothing, such as JSON.</returns>
     /// <remarks>
     /// A text the format can't hold whole is refused as it is, whatever it says without those characters. An escape is judged by the text
     /// it gives, because that text can be saved as a value in turn, such as in another stage.
     /// </remarks>
-    internal static bool StandsForAnotherValue(string value)
+    internal static bool LeadsElsewhere(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
 
@@ -121,7 +131,7 @@ public static partial class KeePassPlaceholders
             || FieldReferences.IsReference(value) || HoldsPlaceholder(Escaped(value) ? Unescaped(value) : value);
     }
 
-    /// <summary>Whether a text holds a placeholder that, where the text is copied or typed, KeePass 2 carries out, such as <c>{CMD:…}</c>, which runs a command line, or fills in from outside the item, such as <c>{CLIPBOARD}</c> or the environment variable <c>%API_KEY%</c>.</summary>
+    /// <summary>Whether a text holds a placeholder that, where the text is copied or typed, KeePass 2 carries out, such as <c>{CMD:…}</c>, which runs a command line, or fills in with what the person last copied, <c>{CLIPBOARD}</c>.</summary>
     /// <param name="text">The text.</param>
     /// <returns><see langword="true"/> wherever in the text it sits, KeePassXC's escape included, which KeePass 2 doesn't read.</returns>
     /// <remarks>keypaste carries out and fills in none, and a value a person saved with one leaves as its text.</remarks>
@@ -129,7 +139,17 @@ public static partial class KeePassPlaceholders
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        return _acting.Any(placeholder => text.Contains(placeholder, StringComparison.OrdinalIgnoreCase)) || EnvironmentName().IsMatch(text);
+        return _acting.Any(placeholder => text.Contains(placeholder, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Whether KeePass 2 fills in part of a text from around the item where the text is copied or typed: its folder, the vault's file, a program's path or an environment variable, such as <c>{GROUP}</c> or <c>%API_KEY%</c>.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns><see langword="true"/> for text an agent or a page can't save; in a <c>.env</c> it is a setting, taken as written.</returns>
+    internal static bool FillsFromAround(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return _surrounding.Any(placeholder => text.Contains(placeholder, StringComparison.OrdinalIgnoreCase)) || EnvironmentName().IsMatch(text);
     }
 
     // KeePass 2 fills in any name its computer has; these shapes are a variable's, where a password's or a web address's own percent signs seldom are.

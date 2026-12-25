@@ -401,7 +401,7 @@ public sealed class KeePassPlaceholdersTests
     public void A_text_whose_braces_name_nothing_is_its_own_value(string value) =>
         Assert.False(KeePassPlaceholders.StandsForAnotherValue(value));
 
-    /// <summary>What KeePass 2 carries out or fills in from outside the item, as its source finds it: in any case, with no closing brace, inside other braces or an escape, and split by a comment it takes out first.</summary>
+    /// <summary>What KeePass 2 carries out, or fills in with what was last copied, as its source finds it: in any case, with no closing brace, inside other braces or an escape, and split by a comment it takes out first.</summary>
     [Theory]
     [InlineData("{CMD:/tool/}")]
     [InlineData("pre{cmd:!tool --flag!W=0!}post")]
@@ -417,6 +417,16 @@ public sealed class KeePassPlaceholdersTests
     [InlineData("{PICKPASSWORDCHARS3}")]
     [InlineData("{PICKFIELD}")]
     [InlineData("a{Clipboard}b")]
+    public void A_text_another_KeePass_app_would_act_on_is_no_value_of_its_own(string value)
+    {
+        Assert.True(KeePassPlaceholders.Acts(value));
+        Assert.True(KeePassPlaceholders.LeadsElsewhere(value));
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(@"\" + value + @"\}"));
+        Assert.Equal(value, KeePassPlaceholders.Fill(value, () => _stripe).Value);
+    }
+
+    /// <summary>What KeePass 2 fills in from around the item is refused to an agent or a page, and is an ordinary setting in a file.</summary>
+    [Theory]
     [InlineData("{BASE}")]
     [InlineData("{BASE:HOST}")]
     [InlineData("{PASSWORD_ENC}")]
@@ -445,11 +455,10 @@ public sealed class KeePassPlaceholdersTests
     [InlineData("%PATH%")]
     [InlineData("x%username%y")]
     [InlineData("50%off%Api_Key%")]
-    public void A_text_another_KeePass_app_would_act_on_is_no_value_of_its_own(string value)
+    public void A_text_KeePass_fills_in_from_around_the_item_is_no_value_of_an_agents_or_a_pages(string value)
     {
-        Assert.True(KeePassPlaceholders.Acts(value));
         Assert.True(KeePassPlaceholders.StandsForAnotherValue(value));
-        Assert.True(KeePassPlaceholders.StandsForAnotherValue(@"\" + value + @"\}"));
+        Assert.False(KeePassPlaceholders.LeadsElsewhere(value));
         Assert.Equal(value, KeePassPlaceholders.Fill(value, () => _stripe).Value);
     }
 

@@ -17,7 +17,10 @@ public static class SaveRequestRules
     internal const string Unstorable = "holds a character keypaste can't store";
 
     /// <summary>Why a text another KeePass app would act on isn't taken, completing a sentence that names it.</summary>
-    internal const string Acts = "holds a KeePass placeholder that makes another KeePass app do something or put in text from outside the item, such as {CMD:…}, {CLIPBOARD} or %NAME%";
+    internal const string Acts = "holds a KeePass placeholder that makes another KeePass app do something or put in what was last copied, such as {CMD:…} or {CLIPBOARD}";
+
+    /// <summary>Why a text another KeePass app would fill in from around its item isn't taken from an agent, completing a sentence that names it.</summary>
+    internal const string FillsFromAround = "holds text another KeePass app fills in from outside the item, such as {GROUP} or %NAME%";
 
     /// <summary>Why an agent can't have an item created under a name, or null. Its folder counts too: KeePass 2 fills <c>{GROUP}</c> from it and then fills in what it holds.</summary>
     /// <param name="name">The new item's folder and title.</param>
@@ -26,6 +29,7 @@ public static class SaveRequestRules
     private static string? NameRefusal(string part, string text) =>
         !Internal.KeePassInterop.CanHold(text) ? $"the new item's {part} {Unstorable}"
         : KeePassPlaceholders.Acts(text) ? $"the new item's {part} {Acts}"
+        : KeePassPlaceholders.FillsFromAround(text) ? $"the new item's {part} {FillsFromAround}"
         : KeePassPlaceholders.StandsForAnotherValue(text) ? NameStandsForAnother : null;
 
     /// <summary>Why a request names no place a value can be saved, or null.</summary>
@@ -48,6 +52,11 @@ public static class SaveRequestRules
         if (request.Value is { } acting && KeePassPlaceholders.Acts(acting))
         {
             return new CredentialRequestProblem("value", Acts);
+        }
+
+        if (request.Value is { } filled && KeePassPlaceholders.FillsFromAround(filled))
+        {
+            return new CredentialRequestProblem("value", FillsFromAround);
         }
 
         if (request.Value is { } text && KeePassPlaceholders.StandsForAnotherValue(text))

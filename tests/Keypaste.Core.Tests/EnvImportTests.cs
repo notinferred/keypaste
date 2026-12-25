@@ -273,6 +273,26 @@ public sealed class EnvImportTests : IDisposable
         Assert.Equal(refusedInATerminal, imported.Refusal is not null);
     }
 
+    /// <summary>What another KeePass app would fill in from around the item is an ordinary setting here, so it is saved and resolved as the file has it.</summary>
+    [Fact]
+    public void A_setting_with_a_percent_name_or_a_group_in_braces_is_taken_as_written_from_a_file_and_a_paste()
+    {
+        const string text = "DATA='%USERPROFILE%\\data'\nTEAM_URL=https://git.example/{GROUP}/repo\n";
+        (string, string)[] written = [("DATA", @"%USERPROFILE%\data"), ("TEAM_URL", "https://git.example/{GROUP}/repo")];
+
+        foreach (var pasted in new[] { false, true })
+        {
+            using var vault = Opened(_ => { });
+            var store = new EnvStore(vault);
+            var plan = pasted ? EnvImport.PlanText(store, "dev", "dev", text).Write : EnvImport.Plan(store, "dev", Parsed(text));
+
+            Assert.Null(plan.Refusal);
+            Assert.True(store.TryApply(plan, out var rejection), rejection);
+            vault.Save();
+            Assert.Equal(written, EnvResolution.Resolve(vault, "dev", "dev", TimeProvider.System).Variables.Select(each => (each.Key, each.Value)));
+        }
+    }
+
     [Fact]
     public void A_value_with_an_emoji_is_taken_from_a_file_and_a_paste()
     {
