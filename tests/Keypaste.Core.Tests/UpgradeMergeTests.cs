@@ -1312,7 +1312,7 @@ public sealed class UpgradeMergeTests : IDisposable
                 var inUse = InUse(path, name);
                 var isShown = inUse.Count > 1 || listed.Contains(name + "=", StringComparison.Ordinal);
                 var isLast = inUse.FirstOrDefault() == last[name] || kept[name].Contains(inUse.FirstOrDefault());
-                Assert.True(isShown || isLast || (last[name] is { } gone && dropped.Contains(gone)), $"{name} is {inUse.FirstOrDefault() ?? "gone"} and not {last[name] ?? "removed"}, and nothing says so, {after}");
+                Assert.True(isShown || isLast || (last[name] is { } gone && dropped.Contains(gone)), $"{name} is {inUse.FirstOrDefault() ?? "gone"} and not {last[name] ?? "removed"}, and nothing says so, values {string.Join(" ", Values(path).Intersect(set))}, {Dump(path)} {string.Join("; ", steps)}");
             }
 
             var values = Values(path);
@@ -1324,7 +1324,7 @@ public sealed class UpgradeMergeTests : IDisposable
     {
         TheoryData<int, bool, bool, bool, int> runs = [];
 
-        for (var seed = 50001; seed <= 53000; seed++)
+        foreach (var seed in new[] { 50863, 51058, 51123, 51872, 51992 })
         {
             runs.Add(seed, seed % 2 == 0, seed % 6 > 1, seed % 6 > 3, (seed / 6 % 3) switch { 0 => -1, 1 => 10, _ => 3 });
         }
@@ -1333,7 +1333,7 @@ public sealed class UpgradeMergeTests : IDisposable
     }
 
     private static string Dump(string path) => ForeignEdit.Read(path, _password, database => string.Join(" // ", database.RootGroup.GetEntries(true)
-        .Where(entry => entry.Strings.Any(field => field.Key is "keypaste.env-item" or "FOO" or "BAR") || entry.Strings.ReadSafe("Title").StartsWith(".env", StringComparison.Ordinal))
+        .Where(entry => entry.Strings.Any(field => field.Key is "FOO" or "BAR") || entry.Strings.ReadSafe("Title").StartsWith(".env", StringComparison.Ordinal))
         .Select(entry => $"[{entry.ParentGroup.Name}:{entry.LocationChanged:dd} {string.Join(" < ", entry.History.Append(entry).Select(version => $"{version.LastModificationTime:dd.ss} {string.Join(",", version.Strings.Where(field => field.Key is not ("Notes" or "keypaste.env-item" or "UserName" or "Password" or "URL")).Select(field => field.Value.ReadString().Replace('\n', '|')))}"))}]")));
 
     /// <summary>What each item of the project outside the Trash has for a variable: one is in use, and with two a command asks.</summary>

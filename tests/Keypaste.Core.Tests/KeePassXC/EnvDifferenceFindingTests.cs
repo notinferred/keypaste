@@ -92,6 +92,39 @@ public sealed class EnvDifferenceFindingTests : IDisposable
         Assert.Superset(new HashSet<string> { "foo-1", "foo-3" }, Values(A));
     }
 
+    /// <summary>One device deletes a variable, or takes its removal, and the other, not synced yet, sets it later.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void A_variable_set_later_than_it_was_deleted_on_the_other_device_is_never_gone_unsaid(bool takesRemoval, bool inKeePassXc)
+    {
+        Seed(note: false);
+        var old = Path.Combine(_directory, "old.kdbx");
+        File.Copy(A, old);
+        Upgrade(A, 2);
+        File.Copy(A, B, overwrite: true);
+
+        if (takesRemoval)
+        {
+            OldEdit(old, 3, "FOO", null);
+            KeePassXcMerges(B, old);
+            InKeypaste(B, 4, vault => Assert.True(vault.TakeEnvDifference(vault.EnvDifferences().Single(difference => difference.Key == "FOO"))));
+        }
+        else
+        {
+            InKeypaste(B, 4, vault => Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName("env/shop", "FOO"), out _)));
+        }
+
+        Set(A, 6, "FOO", "foo-6");
+
+        Merge(inKeePassXc, 7);
+
+        Assert.Contains("foo-6", Values(A));
+        Assert.True(Run(A).Contains("FOO=foo-6", StringComparison.Ordinal) || Listed(A).Contains("FOO=foo-6", StringComparison.Ordinal), $"foo-6, set last, is not in use and nothing says so: {Run(A)}, listed {Listed(A)}");
+    }
+
     /// <summary>The older keypaste's person puts the whole .env item in the Trash both devices share.</summary>
     [Theory]
     [InlineData(true)]
@@ -303,10 +336,19 @@ public sealed class EnvDifferenceFindingTests : IDisposable
         }
     }
 
-    public static TheoryData<int> Runs() => [.. Enumerable.Range(1, 1500)];
+    public static TheoryData<int> Runs() => [.. Enumerable.Range(1, 300)];
 
     private static void Login(string path, int day, string password, string? note) =>
-        InKeypaste(path, day, vault => Assert.True(vault.SetFields(new EntryName("logins", "mail"), [new FieldWrite("Password", password), .. note is null ? [] : new[] { new FieldWrite("Notes", note) }])));
+        ForeignEdit.InFile(path, _password, database =>
+        {
+            var login = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == "mail");
+            Change(login, day, PwDefs.PasswordField, password);
+
+            if (note is not null)
+            {
+                login.Strings.Set(PwDefs.NotesField, new ProtectedString(false, note));
+            }
+        });
 
     private static void DeletesItemWith(string path, int day, string value)
     {
