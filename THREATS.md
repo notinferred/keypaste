@@ -702,7 +702,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Mitigation.** It is off until the person turns it on for that folder, in the app alone, and the screen that does says what it means. Only the person's account can read the file. keypaste looks first whether Git would commit it, says when the folder's path shows a cloud service, and writes each change to the log with the names and never a value.
 
-**Limit.** keypaste can't see who reads the file, and can't recall a copy. After a write, the values it replaced stay for a few seconds, or until the next unlock when keypaste is locked or closed first, in a folder beside the file that only the person's account can open and Git ignores. A value with `$` or `\` in it is written for the program the person says reads the file; another can read such a value differently.
+**Limit.** keypaste can't see who reads the file, and can't recall a copy. After a write, the values it replaced stay for a few seconds, or until the next unlock when keypaste is locked or closed first, in a folder beside the file that only the person's account can open and Git ignores. Where a program saved to the replaced file in that time, that save stays there until the person deletes it, and keypaste names the folder. A value with `$` or `\` in it is written for the program the person says reads the file; another can read such a value differently.
 
 **Status.** Unreleased.
 
