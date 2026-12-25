@@ -99,6 +99,8 @@ public sealed class AgentScreensExport
         Screen("AA2-agent-page-override", new AgentsSample().WithThree().Keep(_cursor, "prod", AccessRule.Block), on => on.Screen.Open(on.Screen.Agents[1]));
         Screen("AA2-agent-page-change", new AgentsSample().WithClaude().WithDeeds().Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
         Screen("AA2-agent-page-exceptions", Excepted(), _ => { });
+        Screen("AA2-agent-page-private-keys-except", HeldBack(), _ => { });
+        Screen("AA2-agent-page-project-choices", Excepted(), on => on.OpenMenu("keypaste-services, all environments"));
         Screen("AA2-agent-page-reading-open", Marked(), on =>
         {
             on.Row("Read values into the conversation").PressCommand.Execute(null);
@@ -144,6 +146,20 @@ public sealed class AgentScreensExport
 
         void Say(AccessActions actions, AccessPlace at, RuledType? kind, AccessRule answer) =>
             on.Access.Keep(on.Access.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, actions, at, kind, answer)));
+    }
+
+    // Private keys without asking, but for an item set to ask.
+    private static AgentsSample HeldBack()
+    {
+        var on = new AgentsSample().WithClaude().WithDeeds();
+        AccessPlace item = new() { Vault = on.Access.Current.Vault, Item = on.Northwind().Item };
+        Keep(page => page.See(SeenChoice.Everything));
+        Keep(page => page.Answer(page.CanUse()[^1], AccessRule.Allow, null));
+        Keep(page => page.Add(item, AccessRule.Ask, null));
+        return on;
+
+        void Keep(Func<AgentAccessPage, Func<LinkedAccess, AccessSentences>> change) =>
+            on.Access.Keep(change(new AgentAccessPage(on.Access, Who.Agent("Claude Code"), true, AgentsSample.Now, _ => null))(on.Access.Current));
     }
 
     // Reading, with keys the person marked not secret.

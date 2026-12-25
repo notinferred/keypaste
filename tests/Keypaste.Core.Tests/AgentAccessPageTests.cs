@@ -316,6 +316,7 @@ public sealed class AgentAccessPageTests : IDisposable
     [InlineData(false)]
     public void A_place_set_to_ask_holds_back_private_keys_there_and_their_row_says_so(bool isAlone)
     {
+        _vault.Keep(Page(isAlone: isAlone).See(SeenChoice.Everything)(_vault.Current));
         _vault.Keep(Page(isAlone: isAlone).Answer(Page(isAlone: isAlone).CanUse()[^1], AccessRule.Allow, null)(_vault.Current));
         Assert.Equal(AccessRule.Allow, Decisions()[new Probe("login", AccessActions.Commands, FieldType.PrivateKey)]);
         _vault.Keep(Page(isAlone: isAlone).Add(new AccessPlace { Vault = _vault.Current.Vault, Item = _login.Item }, AccessRule.Ask, null)(_vault.Current));

@@ -162,6 +162,14 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>An item in no project, which its rows name.</summary>
+    internal AskedKey Northwind()
+    {
+        var login = Access.Login("Work", "Northwind");
+        Holds = Holds with { Items = [.. Holds.Items, new HeldItem(login.Item!, "Northwind", "globe")] };
+        return login;
+    }
+
     /// <summary>Takes an agent out.</summary>
     internal void Drop(string name)
     {
