@@ -11,31 +11,63 @@ namespace Keypaste.Desktop.Tests;
 [Trait("Level", "Rules")]
 public sealed partial class WindowThreadSourceRulesTests
 {
-    [GeneratedRegex(@"\bDispatcher\s*\.UIThread\s*\.Post\b")]
-    private static partial Regex Posts();
+    /// <summary>Reading either gives the thread away, whatever is then called on it.</summary>
+    [GeneratedRegex(@"\bDispatcher\s*\.\s*(UIThread|CurrentDispatcher)\b")]
+    private static partial Regex Reads();
 
-    [GeneratedRegex(@"CreateTimer\(\s*\w+\s*=>\s*\{?\s*Dispatcher\s*\.UIThread\b")]
-    private static partial Regex PostsFromATimer();
+    /// <summary>A clock's or a system's timer that is started with anything but a direct call of <c>UiThread</c>, which is the one form that is seen to be safe.</summary>
+    [GeneratedRegex(@"(\bCreateTimer|\bnew\s+(System\.Threading\.)?Timer)\s*\((?!\s*(static\s+)?(\w+|\(\s*\w+\s*\))\s*=>\s*UiThread\s*\.\s*\w+\()")]
+    private static partial Regex TimersOfTheirOwn();
+
+    [GeneratedRegex(@"(?<!:)//.*")]
+    private static partial Regex Comments();
 
     /// <summary>The mutation that must fail it: <c>action => Dispatcher.UIThread.Post(action)</c> handed to a view model.</summary>
     [Fact]
-    public void Nothing_outside_the_views_and_controls_posts_to_the_window_itself() =>
-        Assert.DoesNotContain(Sources(), file => !IsDrawn(file) && Posts().IsMatch(File.ReadAllText(file)));
+    public void Nothing_outside_the_views_and_controls_reads_the_windows_thread_itself() =>
+        Assert.DoesNotContain(Sources(), file => !IsDrawn(file) && ReadsIt(File.ReadAllText(file)));
 
     /// <summary>The mutation that must fail it: <c>CreateTimer(_ => Dispatcher.UIThread.Post(...))</c> in a control.</summary>
     [Fact]
-    public void No_timer_posts_to_the_window_itself() =>
-        Assert.DoesNotContain(Sources(), file => PostsFromATimer().IsMatch(File.ReadAllText(file)));
+    public void A_views_or_controls_timer_calls_the_window_through_UiThread_alone() =>
+        Assert.DoesNotContain(Sources(), file => IsDrawn(file) && TimesItself(File.ReadAllText(file)));
 
     [Theory]
-    [InlineData("new Shell(action => Dispatcher.UIThread.Post(action));", true, false)]
-    [InlineData("clock.CreateTimer(\n    _ => Dispatcher.UIThread.Post(() => Hide()), null, after, after);", true, true)]
-    [InlineData("clock.CreateTimer(_ => UiThread.Post(Hide), null, after, after);", false, false)]
-    public void The_rules_find_the_direct_call(string code, bool posts, bool fromATimer)
-    {
-        Assert.Equal(posts, Posts().IsMatch(code));
-        Assert.Equal(fromATimer, PostsFromATimer().IsMatch(code));
-    }
+    [InlineData("new Shell(action => Dispatcher.UIThread.Post(action));")]
+    [InlineData("await Dispatcher.UIThread.InvokeAsync(Clear, DispatcherPriority.Send);")]
+    [InlineData("Dispatcher.UIThread.Invoke(Clear);")]
+    [InlineData("var window = Dispatcher.UIThread;")]
+    [InlineData("Avalonia.Threading.Dispatcher\n    .UIThread\n    .Post(Clear);")]
+    [InlineData("Dispatcher.CurrentDispatcher.Post(Clear);")]
+    public void Each_way_to_read_the_windows_thread_is_found(string code) => Assert.True(ReadsIt(code));
+
+    [Theory]
+    [InlineData("UiThread.Post(Clear);")]
+    [InlineData("Application.Current?.Dispatcher.Post(Clear);")]
+    [InlineData("/// <c>Dispatcher.UIThread</c>, read while no app is set up")]
+    public void What_reads_the_running_app_or_only_names_the_thread_is_not(string code) => Assert.False(ReadsIt(code));
+
+    [Theory]
+    [InlineData("clock.CreateTimer(_ => Dispatcher.UIThread.Post(Hide), null, after, after);")]
+    [InlineData("clock.CreateTimer(\n    _ => Dispatcher.UIThread.Post(() => Hide()), null, after, after);")]
+    [InlineData("clock.CreateTimer(static _ => Dispatcher.UIThread.Post(Hide), null, after, after);")]
+    [InlineData("clock.CreateTimer((_) => Dispatcher.UIThread.Post(Hide), null, after, after);")]
+    [InlineData("clock.CreateTimer(_ => Dispatcher.UIThread.InvokeAsync(Hide), null, after, after);")]
+    [InlineData("clock.CreateTimer(_ => Dispatcher.CurrentDispatcher.Post(Hide), null, after, after);")]
+    [InlineData("clock.CreateTimer(_ => { _ticks++; Dispatcher.UIThread.Post(Hide); }, null, after, after);")]
+    [InlineData("clock.CreateTimer(OnTick, null, after, after);")]
+    [InlineData("new Timer(OnTick, null, after, after);")]
+    [InlineData("new System.Threading.Timer(_ => Dispatcher.UIThread.Post(Hide), null, after, after);")]
+    public void Each_timer_that_could_read_the_windows_thread_is_found(string code) => Assert.True(TimesItself(code));
+
+    [Theory]
+    [InlineData("clock.CreateTimer(_ => UiThread.Post(Hide), null, after, after);")]
+    [InlineData("clock.CreateTimer(\n    static _ => UiThread.PostAfterInput(() => Hide()), null, after, after);")]
+    public void A_timer_that_calls_UiThread_is_not(string code) => Assert.False(TimesItself(code));
+
+    private static bool ReadsIt(string code) => Reads().IsMatch(Comments().Replace(code, string.Empty));
+
+    private static bool TimesItself(string code) => TimersOfTheirOwn().IsMatch(Comments().Replace(code, string.Empty));
 
     private static bool IsDrawn(string file) =>
         Path.GetRelativePath(App(), file).Split(Path.DirectorySeparatorChar)[0] is "Views" or "Controls";

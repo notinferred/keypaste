@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Threading;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Desktop.Platform;
@@ -163,6 +164,6 @@ internal sealed class YubiKeyHardware : IChallengeResponseDevice
             CancellationToken.None,
             TaskContinuationOptions.None,
             TaskScheduler.Default);
-        Dispatcher.UIThread.PushFrame(frame);
+        Application.Current!.Dispatcher.PushFrame(frame);
     }
 }

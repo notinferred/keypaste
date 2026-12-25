@@ -160,7 +160,7 @@ internal sealed partial class App : Application, IDisposable
         // made to lock, clear and quit; a test that launches the app in the shared test process sets no hook.
         if (Crashes is not null)
         {
-            Dispatcher.UIThread.UnhandledException += OnUnhandledException;
+            this.Dispatcher.UnhandledException += OnUnhandledException;
         }
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -369,7 +369,7 @@ internal sealed partial class App : Application, IDisposable
 
         // A second start of this user's app in this home asks it to show the window instead.
         _reopen = Claim?.Listen(
-            path => Dispatcher.UIThread.InvokeAsync(() =>
+            path => UiThread.InvokeAsync(() =>
             {
                 ComeForwardForPerson();
                 OpenWindow();
@@ -382,7 +382,7 @@ internal sealed partial class App : Application, IDisposable
                 {
                     TakeHanded(path);
                 }
-            }).GetTask(),
+            }),
             reason => Console.Error.WriteLine($"keypaste: another start of keypaste cannot reach this one: {reason}"));
 
         // Where the system says only later what started the app, the window waits for that; Open at login passes no flag there.
@@ -1459,13 +1459,13 @@ internal sealed partial class App : Application, IDisposable
 
         if (clipboard is not null)
         {
-            await Dispatcher.UIThread.InvokeAsync(clipboard.ClearNowAsync, DispatcherPriority.Send).ConfigureAwait(false);
+            await UiThread.InvokeAsync(clipboard.ClearNowAsync, DispatcherPriority.Send).ConfigureAwait(false);
         }
 
         await locking.ConfigureAwait(false);
 
         // After what the locks queued for the window, and the layout it asked for.
-        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+        await UiThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
     }
 
     /// <summary>
@@ -1571,7 +1571,7 @@ internal sealed partial class App : Application, IDisposable
         _clearingCopies = true;
         e.Cancel = true;
 
-        _ = Dispatcher.UIThread.InvokeAsync(async () =>
+        _ = UiThread.InvokeAsync(async () =>
         {
             await GiveBackClipboardAsync().ConfigureAwait(true);
             _clearingCopies = false;
@@ -2304,7 +2304,7 @@ internal sealed partial class App : Application, IDisposable
         // An app ending after a crash keeps its hook until the process ends, so nothing further reaches the runtime.
         if (Crashes is not null && !_crashed)
         {
-            Dispatcher.UIThread.UnhandledException -= OnUnhandledException;
+            this.Dispatcher.UnhandledException -= OnUnhandledException;
         }
 
         if (_preferences is not null)
