@@ -404,8 +404,10 @@
   <Style Selector="DockPanel.stage-line">
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
-  <Style Selector="DockPanel.stage-line > Button.link.stage">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+  <!-- A project's name and its stages are machine names, so the whole line is in the monospace. -->
+  <Style Selector="DockPanel.stage-line > Button.link.stage, ItemsControl.stage-words TextBlock.project, ItemsControl.stage-words TextBlock.separator">
+    <Setter Property="TextElement.FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="TextElement.FontSize" Value="{StaticResource KpFontSizeMono}" />
   </Style>
   <!-- A project's line of several stages: its name in ink, then each stage's link, quiet marks between them. -->
   <Style Selector="ItemsControl.stage-words TextBlock.project">

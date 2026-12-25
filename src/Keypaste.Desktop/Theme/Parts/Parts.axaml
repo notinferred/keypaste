@@ -492,7 +492,7 @@
             <Border Name="DropFrame" BorderThickness="{DynamicResource KpDropFrameStroke}" BorderBrush="{DynamicResource KpAccent}" Background="{DynamicResource KpSel}" />
           </Panel>
           <ctl:ToastBox Classes="cue" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{TemplateBinding CaptionMargin}"
-                        Icon="{TemplateBinding Icon}" Message="{TemplateBinding Caption}" />
+                        Icon="{TemplateBinding Icon}" Message="{TemplateBinding Caption}" MessageWords="{TemplateBinding CaptionWords}" />
           <!-- Over a whole window, the caption stands by the pointer instead: the drop's icon, large and muted, and what dropping does in a tag. -->
           <StackPanel Name="PointerCaption" Margin="{TemplateBinding PointerMargin}" IsVisible="False">
             <ctl:KpIcon Icon="{TemplateBinding Icon}" />

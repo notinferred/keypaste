@@ -551,6 +551,14 @@ internal static class UseText
         };
     }
 
+    /// <summary>How long ago a time was, in weeks from the second one, and the day itself once four have passed, since a month on the count of days says less than the day.</summary>
+    private static string AgoOrDay(DateTimeOffset at, DateTimeOffset now) => (now - at).TotalDays switch
+    {
+        < 14 => AgoInWords(at, now),
+        < 28 and var days => string.Format(CultureInfo.CurrentCulture, Strings.WeeksAgo, (int)days / 7),
+        _ => Day(at),
+    };
+
     /// <summary>
     /// Details' Changed row: how long since the item changed and who changed it where that is known, "1 hour ago, by you", "2 days ago, by
     /// Claude Code", "Just now, from a terminal", "3 days ago, merged from another program", or the time alone; the day itself once four weeks have passed.
@@ -561,13 +569,7 @@ internal static class UseText
     /// <param name="byYou">Whether the person made it in this app's pane this run.</param>
     internal static string ChangedAgo(DateTimeOffset at, DateTimeOffset now, EntryChange? logged, bool byYou)
     {
-        // A month on, how many days it has been says less than the day itself.
-        var ago = now - at < TimeSpan.FromDays(28) ? Capitalized(AgoInWords(at, now)) : Day(at);
-
-        if (now - at is { TotalDays: >= 14 and < 28 } weeks)
-        {
-            ago = string.Format(CultureInfo.CurrentCulture, Strings.WeeksAgo, (int)weeks.TotalDays / 7);
-        }
+        var ago = Capitalized(AgoOrDay(at, now));
 
         return logged switch
         {
@@ -658,12 +660,12 @@ internal static class UseText
         return [.. clients.Take(MaximumLines)];
     }
 
-    /// <summary>A generated password's row in an item: "Generated 2 days ago".</summary>
-    internal static string GeneratedAgo(DateTimeOffset at, DateTimeOffset now) => string.Format(CultureInfo.CurrentCulture, Strings.GeneratedValue, AgoInWords(at, now));
+    /// <summary>A generated password's row in an item: "Generated 2 days ago", "Generated 3 weeks ago" or "Generated 12 Aug 2025".</summary>
+    internal static string GeneratedAgo(DateTimeOffset at, DateTimeOffset now) => string.Format(CultureInfo.CurrentCulture, Strings.GeneratedValue, AgoOrDay(at, now));
 
     /// <summary>A custom field's generated value's row: "PIN, generated 2 days ago".</summary>
     internal static string FieldGeneratedAgo(string field, DateTimeOffset at, DateTimeOffset now) =>
-        string.Format(CultureInfo.CurrentCulture, Strings.ValueGeneratedValue, EntryNameSanitizer.Sanitize(field).Text, AgoInWords(at, now));
+        string.Format(CultureInfo.CurrentCulture, Strings.ValueGeneratedValue, EntryNameSanitizer.Sanitize(field).Text, AgoOrDay(at, now));
 
     /// <summary>A paste into Add field: "3 lines pasted".</summary>
     internal static string LinesPasted(int count) => Plural(count, Strings.ValueLinesPastedOne, Strings.ValueLinesPasted);

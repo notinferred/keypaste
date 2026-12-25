@@ -29,6 +29,20 @@ public sealed class ItemListDrawnTests
         vault.AddEntry(new VaultEntry { Title = "forum (old)", Username = "old me", Password = "Zr8$wq1Np0aE-long-enough", Url = "https://www.example.com" });
     }
 
+    /// <summary>A file's name is a machine name though its ending is also a web address's; a site's keeps the text font.</summary>
+    [Theory]
+    [InlineData("notes.md", true)]
+    [InlineData("backup-codes.txt", true)]
+    [InlineData("Recovery.PDF", true)]
+    [InlineData(".env.newsletter", true)]
+    [InlineData("github-deploy", true)]
+    [InlineData("github.com", false)]
+    [InlineData("northwind.dev", false)]
+    [InlineData("bun.sh", false)]
+    [InlineData("my notes.md", false)]
+    [InlineData("notes", false)]
+    public void A_files_name_is_told_from_a_web_address(string title, bool machine) => Assert.Equal(machine, new EntryRow(title, string.Empty) { Uuid = "1" }.IsMachineName);
+
     [Fact]
     public Task Trash_keeps_the_list_header_and_a_single_line_for_each_deleted_item() => HeadlessSession.On(() =>
     {

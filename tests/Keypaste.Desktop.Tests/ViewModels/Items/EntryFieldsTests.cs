@@ -811,6 +811,19 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal($"{UseText.Day(at)}, by you", UseText.ChangedAgo(at, at.AddDays(28), null, byYou: true));
     }
 
+    /// <summary>A generated value's row counts as Changed does: days, then weeks, then the day itself.</summary>
+    [Fact]
+    public void A_generated_values_age_is_told_in_days_then_weeks_then_by_its_day()
+    {
+        var at = new DateTimeOffset(2026, 3, 4, 12, 0, 0, TimeSpan.Zero);
+
+        foreach (var (days, told) in new[] { (6, "6 days ago"), (7, "7 days ago"), (13, "13 days ago"), (14, "2 weeks ago"), (21, "3 weeks ago"), (27, "3 weeks ago"), (28, UseText.Day(at)), (60, UseText.Day(at)) })
+        {
+            Assert.Equal($"Generated {told}", UseText.GeneratedAgo(at, at.AddDays(days)));
+            Assert.Equal($"PIN, generated {told}", UseText.FieldGeneratedAgo("PIN", at, at.AddDays(days)));
+        }
+    }
+
     /// <summary>Add field…, then the new row's name, value and protection, then Return, which keeps it.</summary>
     private static void Add(EntryDetailViewModel detail, string name, string value, bool protect)
     {

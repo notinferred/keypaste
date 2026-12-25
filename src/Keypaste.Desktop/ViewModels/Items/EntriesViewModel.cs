@@ -1324,6 +1324,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         List<EntryRow> rows = [];
         List<EntryRow> foundInside = [];
+        var asksForTag = SearchQuery.Parse(query).Tags.Count > 0;
 
         foreach (var row in Sorted().Where(row => InScope(row) && OfKind(row)))
         {
@@ -1333,7 +1334,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             }
             else if (_matches.TryGetValue((SessionOf(row), row.Uuid, row.Name), out var match))
             {
-                var found = row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Marks = match.Marks };
+                var found = row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Marks = match.Marks, AsksForTag = asksForTag };
                 (found.IsFoundInside ? foundInside : rows).Add(found);
             }
         }

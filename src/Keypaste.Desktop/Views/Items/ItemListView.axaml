@@ -82,17 +82,23 @@
                     </DataTemplate>
                     <!-- A section's heading folds its rows away: the whole heading is the button, so a press never chooses it. -->
                     <DataTemplate DataType="itemsvm:ListSection">
-                      <Button Classes="section-fold"
-                              Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).ToggleSectionCommand, FallbackValue={x:Null}}"
-                              CommandParameter="{Binding}"
-                              ToolTip.Tip="{Binding FoldLabel}"
-                              AutomationProperties.Name="{Binding FoldLabel}">
-                        <StackPanel>
-                          <ctl:KpIcon Classes="small" Icon="{Binding Chevron}" />
-                          <TextBlock Classes="section-heading" Classes.mono="{Binding IsProject}" Text="{Binding Title}" />
+                      <Panel>
+                        <StackPanel Classes="section-line" IsVisible="{Binding !CanFold}">
+                          <TextBlock Classes="section-heading" Text="{Binding Title}" />
                           <TextBlock Classes="section-heading count" Text="{Binding CountText}" />
                         </StackPanel>
-                      </Button>
+                        <Button Classes="section-fold" IsVisible="{Binding CanFold}"
+                                Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).ToggleSectionCommand, FallbackValue={x:Null}}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding FoldLabel}"
+                                AutomationProperties.Name="{Binding FoldLabel}">
+                          <StackPanel>
+                            <ctl:KpIcon Classes="small" Icon="{Binding Chevron}" />
+                            <TextBlock Classes="section-heading" Classes.mono="{Binding IsProject}" Text="{Binding Title}" />
+                            <TextBlock Classes="section-heading count" Text="{Binding CountText}" />
+                          </StackPanel>
+                        </Button>
+                      </Panel>
                     </DataTemplate>
                     <DataTemplate DataType="itemsvm:EntryRow">
                       <!-- Its website's icon, else its kind's, the name, in the monospace for a machine name, then under it only why a search found the row (A13)
