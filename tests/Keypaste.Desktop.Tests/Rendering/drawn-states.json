@@ -168,7 +168,8 @@
   "A85-long-fields--open",
   "314-confirm-delete",
   "414-key-hints",
-  "208-item-history"
+  "208-item-history",
+  "1116a-type-rules-field"
  ],
  "states": [
   {
