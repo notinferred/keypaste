@@ -121,10 +121,10 @@ internal sealed partial class AgentCardViewModel
         AskedAnew?.Invoke();
     }
 
-    // A second click of a double click lands here too, so this answer waits for the card to arm even when it is clicked.
+    // A second click of a double click lands here too, so this answer waits for the card to arm, or to stand still a second, even when it is clicked.
     private void Keep()
     {
-        if (IsArmed)
+        if (IsArmed || LeavesKeyboard?.Invoke() == true)
         {
             AlwaysAllowCommand.Execute(null);
         }

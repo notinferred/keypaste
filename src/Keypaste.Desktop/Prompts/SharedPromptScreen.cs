@@ -97,6 +97,7 @@ internal sealed class SharedPromptScreen : IPromptScreen
         if (card.Window.LeavesKeyboard)
         {
             card.Window.AsksForKeyboard = () => Keyboard.Take(card.Window);
+            card.Window.HasKeyboard = () => Keyboard.Holds(card.Window) ? true : Keyboard.KeysProveIt ? null : false;
 
             // Read again, as a Mac can still name the app in use while the card is given the keyboard.
             card.Window.Activated += (_, _) => NoteInUse(Keyboard.InUse());
