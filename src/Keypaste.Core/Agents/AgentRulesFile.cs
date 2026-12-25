@@ -242,7 +242,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     public static AgentRulesFile For(string? home, VaultIdentity vault) =>
         new(KeypasteHome.AgentsPath(home, vault), KeypasteHome.HomeIdPath(home));
 
-    /// <summary>The one <c>agents.toml</c> every vault in a home shared before each vault kept its own, read only to move its rules to the vault that sealed them.</summary>
+    /// <summary>The one <c>agents.toml</c> every vault in a home shared before each vault kept its own, read only for what it blocks.</summary>
     /// <param name="home"><c>KEYPASTE_HOME</c>, or null for the default home.</param>
     /// <returns>The file.</returns>
     public static AgentRulesFile Shared(string? home) =>
@@ -279,14 +279,30 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             var directory = new DirectoryInfo(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
             return own is null || !directory.Exists
                 ? []
-                : [.. directory.EnumerateFiles("*.toml*").Where(file => VaultOf(file.Name) is { } vault && vault != own).Take(_mostOthers)
-                    .Select(file => (file.FullName, string.Create(CultureInfo.InvariantCulture, $"{file.Name} {file.Length} {file.LastWriteTimeUtc.Ticks}")))];
+                : [.. directory.EnumerateFiles("*.toml*").Where(file => VaultOf(file.Name) is { } vault && vault != own).Take(_mostOthers).Select(Written)];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return [];
         }
     }
+
+    /// <summary>This file with what changes when it is written, as <see cref="Others"/> gives each, or none where there is none.</summary>
+    internal IReadOnlyList<(string Path, string Written)> Itself()
+    {
+        try
+        {
+            FileInfo file = new(Path);
+            return file.Exists ? [Written(file)] : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    private static (string Path, string Written) Written(FileInfo file) =>
+        (file.FullName, string.Create(CultureInfo.InvariantCulture, $"{file.Name} {file.Length} {file.LastWriteTimeUtc.Ticks}"));
 
     /// <summary>The vault's key a rules file is named by, or null for another file.</summary>
     private static string? VaultOf(string name) =>

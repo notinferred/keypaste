@@ -44,14 +44,14 @@ namespace Keypaste.Core.Agents;
 /// </para>
 /// <para>
 /// Each vault keeps its own file, so two vaults open at once never seal over each other's rules. The one
-/// <c>agents.toml</c> a home kept before moves, whole and as it is, to the first vault whose key sealed it, read while that
-/// vault has no file of its own; one no open vault's key sealed stays where it is, and every vault asks about everything.
+/// <c>agents.toml</c> a home kept before stays as it is. A vault whose key sealed it, and which has no file of its own yet, starts anew from
+/// what it blocks, whichever copy of the vault is opened first; nothing it allows goes to any.
 /// </para>
 /// </remarks>
 /// <param name="file">This vault's rules in this home.</param>
 /// <param name="vault">The owner's unlocked vault, or null while it is locked.</param>
 /// <param name="save">Saves an edit to that vault under the owner's claim, which the key is created by when there is none.</param>
-/// <param name="shared">The home's earlier <c>agents.toml</c>, from <see cref="AgentRulesFile.Shared"/>, or null to move nothing.</param>
+/// <param name="shared">The home's earlier <c>agents.toml</c>, from <see cref="AgentRulesFile.Shared"/>, or null for none.</param>
 /// <param name="notKept">Told when a change somebody asked for was not kept, never of a record keypaste makes by itself, or null.</param>
 public sealed class SealedAgentRules(
     AgentRulesFile file, Func<Vault?> vault, Func<Func<Vault, bool>, AgentSave> save, AgentRulesFile? shared = null, Action? notKept = null) : IAgentRules
@@ -108,7 +108,6 @@ public sealed class SealedAgentRules(
     public bool TryRead([NotNullWhen(true)] out AgentRules? rules, out string problem)
     {
         var open = _vault();
-        TakeShared(open);
         SettleIfFree(open);
 
         while (true)
@@ -124,7 +123,8 @@ public sealed class SealedAgentRules(
             }
 
             var readable = _file.TryReadFile(out var read, out problem);
-            var holds = readable && Holds(read!, open);
+            var before = readable && !read!.Present ? BlocksBefore(open) : null;
+            var holds = before is not null || (readable && Holds(read!, open));
 
             if (readable && !holds && _file.TryReadNext(out var next) && Sealed(next, open))
             {
@@ -146,7 +146,7 @@ public sealed class SealedAgentRules(
             string? reason = null;
 
             // A file whose seal does not hold may have dropped records to loosen a type, so every field it does not record counts as at least a Secret.
-            rules = (holds ? Said(read!, open) : Blocks(open, read, out reason, out _).AskingByDefault()) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
+            rules = (before ?? (holds ? Said(read!, open) : Blocks(open, read, out reason, out _).AskingByDefault())) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
 
             if (holds && open is not null)
             {
@@ -182,7 +182,7 @@ public sealed class SealedAgentRules(
         var count = counted ?? KeptCount(open, CountTitle(home));
         var earlierCount = Count(open, EarlierCountTitle(home));
         var isCounted = counted is not null && (counted > 0 || earlierCount is not null);
-        var others = _file.Others();
+        IReadOnlyList<(string Path, string Written)> others = [.. _file.Others(), .. shared?.Itself() ?? []];
         var stamp = string.Create(CultureInfo.InvariantCulture, $"{home} {isCounted} {count} {earlierCount} {own?.Seal} {own?.Covered}")
             + string.Concat(others.Select(file => $"\n{file.Written}"));
 
@@ -313,23 +313,17 @@ public sealed class SealedAgentRules(
         }
     }
 
-    /// <summary>Moves the home's earlier rules here when this vault's key sealed them and this vault has none of its own yet.</summary>
-    private void TakeShared(Vault? open)
-    {
-        if (shared is null || open is null || File.Exists(_file.Path) || !shared.TryReadFile(out var read, out _) || !read.Present || !Sealed(read, open))
-        {
-            return;
-        }
+    /// <summary>What the home's earlier file for every vault blocks, where this vault's key sealed it as it counts now; null for any other.</summary>
+    private AgentRules? BlocksBefore(Vault? open) => Before(open) is { } read ? AgentRules.OnlyBlocks([Said(read, open)]) : null;
 
-        try
-        {
-            HomeFiles.MoveWithoutReplacing(shared.Path, _file.Path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Another vault took it, or it cannot move: this vault reads what its own file says, the defaults while there is none.
-        }
-    }
+    private RulesFileRead? Before(Vault? open) =>
+        shared is not null && open is not null && shared.TryReadFile(out var read, out _) && read.Present && Sealed(read, open) ? read : null;
+
+    /// <summary>What is read as an earlier keypaste's: this vault's own file, or, while it has none, the home's earlier one.</summary>
+    private RulesFileRead? Earlier(Vault? open) =>
+        !_file.TryReadFile(out var read, out _) ? null
+            : !read.Present ? Before(open)
+            : read.HoldsEarlierForm && Sealed(read, open) ? read : null;
 
     /// <summary>Whether the vault vouches for what was read: its seal, or, with no file, that the vault never counted one or is locked.</summary>
     private bool Holds(RulesFileRead read, Vault? open) =>
@@ -621,7 +615,7 @@ public sealed class SealedAgentRules(
     {
         var open = _vault();
         SettleIfFree(open);
-        return _file.TryReadFile(out var read, out _) && read.Reset > 0 && Sealed(read, open) ? read.Reset : 0;
+        return Earlier(open)?.Reset ?? 0;
     }
 
     /// <inheritdoc/>
@@ -634,7 +628,7 @@ public sealed class SealedAgentRules(
         var open = _vault();
         SettleIfFree(open);
 
-        if (!_file.TryReadFile(out var read, out _) || !read.HoldsEarlierForm || !Sealed(read, open) || !mayWrite())
+        if (Earlier(open) is null || !mayWrite())
         {
             return false;
         }

@@ -658,14 +658,15 @@ public sealed class SealedAgentRulesTests : IDisposable
     }
 
     /// <summary>
-    /// The home's earlier shared <c>agents.toml</c> moves, sealed as it was, to the vault whose key sealed it; another vault
-    /// read first leaves it where it is and asks about everything.
+    /// The vault whose key sealed the home's earlier shared <c>agents.toml</c> starts anew from what it blocks and nothing it allows, written
+    /// once to a file of its own; another vault takes nothing, and the shared file stays as it was.
     /// </summary>
     [Fact]
-    public void The_shared_rules_move_to_the_vault_that_sealed_them_and_no_other()
+    public void The_shared_rules_leave_their_blocks_to_the_vault_that_sealed_them_and_to_no_other()
     {
         var shared = AgentRulesFile.Shared(_directory);
-        Assert.True(Sealer(shared, _vault).TryChange(rules => rules.Allowing(FieldType.Secret), out var problem), problem);
+        Assert.True(Sealer(shared, _vault).TryChange(rules => rules.Allowing(FieldType.Secret).Ruling(FieldType.Note, AccessRule.Block).WithRun(_agent, run: true).WithRun("codex", run: false), out var problem), problem);
+        var written = File.ReadAllBytes(shared.Path);
 
         var acmePath = Path.Combine(_directory, "acme.kdbx");
         using var acme = ClaimedVault.Create(acmePath, EnvStoreTests.MasterPassword);
@@ -673,17 +674,31 @@ public sealed class SealedAgentRulesTests : IDisposable
         var acmeRules = new SealedAgentRules(acmeFile, () => acme, _ => AgentSave.Saved, shared);
 
         Assert.True(acmeRules.TryRead(out var work, out _));
-        Assert.Equal(AccessRule.Ask, work.ForTarget(new RuledType(FieldType.Secret)).Rule);
-        Assert.True(File.Exists(shared.Path));
-        Assert.False(File.Exists(acmeFile.Path));
+        Assert.Equal((AccessRule.Ask, AccessRule.Ask), (work.ForTarget(new RuledType(FieldType.Secret)).Rule, work.ForTarget(new RuledType(FieldType.Note)).Rule));
+        Assert.False(acmeRules.TryRewriteEarlierForm(() => true, out _));
 
-        var personalRules = new SealedAgentRules(_file, () => _vault, _ => AgentSave.Saved, shared);
+        SealedAgentRules personalRules = new(_file, () => _vault, Saved, shared);
+        Check(isWritten: false);
+        Assert.True(personalRules.TryRewriteEarlierForm(() => true, out problem), problem);
+        Check(isWritten: true);
+        Assert.False(personalRules.TryRewriteEarlierForm(() => true, out _));
+        Assert.Equal(written, File.ReadAllBytes(shared.Path));
 
-        Assert.True(personalRules.TryRead(out var personal, out _));
-        Assert.Equal(AccessRule.Allow, personal.ForTarget(new RuledType(FieldType.Secret)).Rule);
-        Assert.Null(personalRules.Ignored);
-        Assert.False(File.Exists(shared.Path));
-        Assert.True(File.Exists(_file.Path));
+        void Check(bool isWritten)
+        {
+            Assert.True(personalRules.TryRead(out var held, out _));
+            Assert.Null(personalRules.Ignored);
+            Assert.Equal((AccessRule.Ask, AccessRule.Block), (held.ForTarget(new RuledType(FieldType.Secret)).Rule, held.ForTarget(new RuledType(FieldType.Note)).Rule));
+            Assert.Equal((false, (bool?)false), (held.Runs(_agent), held.RunFor("codex")));
+            Assert.Equal(isWritten, File.Exists(_file.Path));
+        }
+
+        AgentSave Saved(Func<Vault, bool> edit)
+        {
+            edit(_vault);
+            _vault.Save();
+            return AgentSave.Saved;
+        }
     }
 
     /// <summary>A shared file no open vault's key sealed, unsealed or edited, moves nowhere, and every vault asks about every value.</summary>

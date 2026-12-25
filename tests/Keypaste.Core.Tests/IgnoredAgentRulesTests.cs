@@ -620,6 +620,22 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal(AccessRule.Block, held.Decide(_agent, id, "Zone", FieldType.Text, []).Rule);
     }
 
+    /// <summary>The home's one earlier file for every vault gives a copy nothing it allows.</summary>
+    [Fact]
+    public void The_homes_earlier_file_gives_a_copy_no_allow()
+    {
+        var shared = AgentRulesFile.Shared(_directory);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () =>
+        {
+            File.Copy(_first, second);
+            File.Move(RulesOf(_first).Path, shared.Path);
+        });
+        _rules = new SealedAgentRules(RulesOf(second), () => _vault, edit => Saved(_vault, edit), shared);
+
+        Assert.Equal((false, AccessRule.Ask, AccessRule.Block), (Held().Runs, Held().Secret, Held().Note));
+    }
+
     private static void Edit(AgentRulesFile file)
     {
         Assert.True(file.TryReadFile(out var read, out var problem), problem);
