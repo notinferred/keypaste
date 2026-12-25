@@ -34,6 +34,8 @@ public sealed class KeyHalvesTests : IDisposable
     [InlineData("")]
     [InlineData("hunter2")]
     [InlineData("-----BEGIN PRIVATE KEY-----\nAAAA")]
+    [InlineData("-----BEGIN PRIVATE KEY-----END PRIVATE KEY-----")]
+    [InlineData("-----BEGIN PRIVATE KEY----------END PRIVATE KEY-----")]
     [InlineData("-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----")]
     [InlineData("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n-----BEGIN PRIVATE KEY-----\nBBBB\n-----END PRIVATE KEY-----")]
     public void No_key_half_a_key_or_two_keys_give_none(string? text)

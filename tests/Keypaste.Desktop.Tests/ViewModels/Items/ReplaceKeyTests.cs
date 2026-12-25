@@ -3,6 +3,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
@@ -249,6 +250,74 @@ public sealed class ReplaceKeyTests : IDisposable
 
         Assert.Equal("Certificate replaced · the old one is kept in History", context.Entries.Notice);
         Assert.Null(context.Entries.Error);
+    }
+
+    /// <summary>A replacement that isn't made leaves nothing to save: the file is as it was, and the vault isn't marked as changed.</summary>
+    [Theory]
+    [InlineData("no key")]
+    [InlineData("broken")]
+    [InlineData("no line breaks")]
+    [InlineData("unknown kind")]
+    [InlineData("the same key")]
+    [InlineData("unreadable clipboard")]
+    [InlineData("unreadable file")]
+    [InlineData("item gone")]
+    [InlineData("not kept in history")]
+    public async Task A_refusal_leaves_nothing_to_save(string why)
+    {
+        using var context = Open();
+
+        for (var part = 0; why == "not kept in history" && part < 2; part++)
+        {
+            foreach (var item in new[] { _ssh, _tls })
+            {
+                using var content = new MemoryStream(RandomNumberGenerator.GetBytes(3_500_000));
+                Assert.True(context.Vault.AddAttachment(item, $"{part}.bin", content, out _));
+            }
+        }
+
+        var detail = context.Open(_ssh);
+        var key = Key(detail);
+
+        if (why == "item gone")
+        {
+            context.Vault.RemoveEntry(_ssh, out _);
+        }
+
+        Assert.Equal(WriteOutcome.Saved, (await context.Session.WriteAsync(_ => true, changed => changed)).Outcome);
+        var before = File.ReadAllBytes(_temp.Path_);
+        var text = why switch
+        {
+            "no key" => "hunter2",
+            "broken" => string.Join('\n', Pem(_new).Split('\n').Where((_, line) => line != 1)),
+            "no line breaks" => Pem(_new).Replace("\n", "\\n", StringComparison.Ordinal),
+            "unknown kind" => DemoKeys.OfUnknownKind,
+            "the same key" => Pem(_old),
+            _ => Pem(_new),
+        };
+        context.Clipboard.Plant(text);
+        context.Clipboard.ReadFails = why == "unreadable clipboard";
+        _picker.KeyFilePath = why == "unreadable file" ? Path.Combine(_files, "missing") : Chosen("chosen", text);
+
+        foreach (var command in why switch { "unreadable clipboard" => [key.PasteKeyCommand!], "unreadable file" => [key.ImportKeyCommand!], _ => new[] { key.PasteKeyCommand!, key.ImportKeyCommand! } })
+        {
+            await command.PressAsync();
+            Assert.NotNull(context.Entries.Error);
+            Assert.False(context.Session.HasUnsaved);
+            Assert.Equal(before, File.ReadAllBytes(_temp.Path_));
+        }
+
+        if (why is "item gone" or "the same key" or "unreadable clipboard")
+        {
+            return;
+        }
+
+        var certificate = context.Open(_tls);
+        _picker.KeyFilePath = why == "not kept in history" ? Chosen("new.pem", Certificate(_new)) : Chosen("chosen", "hunter2");
+        await certificate.ReplaceCertificateCommand.PressAsync();
+        Assert.NotNull(context.Entries.Error);
+        Assert.False(context.Session.HasUnsaved);
+        Assert.Equal(before, File.ReadAllBytes(_temp.Path_));
     }
 
     /// <summary>Nothing asks before a replacement, so a key the vault's limits would drop from history is never written over.</summary>
