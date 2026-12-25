@@ -730,7 +730,7 @@ public sealed class UpgradeMergeTests : IDisposable
         var live = Live(A);
         var isAsked = (madeHome || mixed) && got.Contains("is on more than one item", StringComparison.Ordinal)
             && last.All(pair => live.Contains(pair.Value) || kept[pair.Key].Overlaps(live));
-        var isKept = got.Contains('=', StringComparison.Ordinal) && got.Split(' ').Select(each => each.Split('=')).ToDictionary(each => each[0], each => each[1], StringComparer.Ordinal) is var inUse
+        var isKept = got.Split(' ').All(each => each.Split('=').Length == 2) && got.Split(' ').Select(each => each.Split('=')).ToDictionary(each => each[0], each => each[1], StringComparer.Ordinal) is var inUse
             && names.All(each => inUse.GetValueOrDefault(each) == last.GetValueOrDefault(each) || kept[each].Contains(inUse.GetValueOrDefault(each) ?? string.Empty));
         Assert.True(expected == got || isAsked || isKept, $"expected {expected}, got {got}, after {string.Join("; ", steps)}");
         Assert.True(set.TrueForAll(values.Contains), $"lost {string.Join(' ', set.Where(value => !values.Contains(value)))}, after {string.Join("; ", steps)}");

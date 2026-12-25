@@ -183,12 +183,6 @@ internal sealed partial class KeePassInterop
             {
                 PwUuid id = SplitId(home, name);
 
-                // A merge of two copies each read on its own changes nothing a removal is known by, but its deletion.
-                if (IsRead(home) && !(tally.Deletions.TryGetValue(id, out DateTime known) && Second(known) == Second(at)))
-                {
-                    continue;
-                }
-
                 // Another app's merge applies no deletion, so the item of a value removed in another copy goes here, unless it was changed or moved since. The home item's history has the value.
                 if (tally.Entries.TryGetValue(id, out PwEntry? own)
                     && (IsInBin(own.ParentGroup) || Second(own.LastModificationTime) >= Second(at) || Second(own.LocationChanged) > Second(home.LocationChanged)))
