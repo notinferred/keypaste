@@ -529,6 +529,18 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal string RemoveFieldPrompt => UseText.DeleteField(RemovingField?.DisplayName);
 
+    /// <summary>Whether the item's history will keep the value a deletion takes, which the vault's limits may not let it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RemovedFieldFate))]
+    internal partial bool KeepsRemovedField { get; private set; } = true;
+
+    /// <summary>What becomes of the value, under the question.</summary>
+    internal string RemovedFieldFate => KeepsRemovedField ? Strings.ItStaysInTheItemsHistory : Strings.ItIsGoneForGood;
+
+    /// <summary>The stages of projects that read the field, which its deletion leaves without a value; empty for none.</summary>
+    [ObservableProperty]
+    internal partial string RemovedFieldReadBy { get; private set; } = string.Empty;
+
     /// <summary>The title being typed while the item is edited.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TitleProblem), nameof(HasTitleProblem), nameof(RenameAgentNote))]
@@ -1093,9 +1105,34 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         LeavingFieldForm(() =>
         {
             CloseTotpForms();
+            ReadWhatRemovingTakes(row);
             RemovingField = row;
             Report(null);
         });
+
+    private void ReadWhatRemovingTakes(ItemField row)
+    {
+        RemovedFieldReadBy = string.Empty;
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
+        {
+            return;
+        }
+
+        try
+        {
+            KeepsRemovedField = vault.KeepsNextRevision(Name);
+
+            // The query names every stage the item is in, so for a field that is no variable those are left out, even one that fills in from it.
+            var own = row.IsVariable ? [] : (_session.ReadEnvironments(vault, Name) ?? []).Select(environment => new ProjectMembership(environment.Project, environment.Environment)).ToHashSet();
+            RemovedFieldReadBy = UseText.StagesReadIt([.. row.ReadNames.SelectMany(field => EnvResolution.StagesReading(vault, Name with { Uuid = _uuid }, field)).Distinct().Where(stage => !own.Contains(stage))]);
+        }
+        catch (VaultException e)
+        {
+            Report(e.Message);
+        }
+    }
 
     /// <summary>Opens another of the pane's field forms, first asking when the one open holds what was typed.</summary>
     private void LeavingFieldForm(Action open)
@@ -2236,13 +2273,29 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         var shown = row.DisplayName;
+        var saidKept = KeepsRemovedField;
+        var kept = true;
 
-        if (await WriteAsync((vault, name) => row.RemoveFrom(vault, name), $"{shown} is no longer on this item.").ConfigureAwait(true))
+        var removed = await WriteAsync(
+            (vault, name) =>
+            {
+                kept = vault.KeepsNextRevision(name);
+                return (kept || !saidKept) && row.RemoveFrom(vault, name);
+            },
+            $"{shown} is no longer on this item.").ConfigureAwait(true);
+
+        if (removed)
         {
             RemovingField = null;
 
             // The deletion is the item's newest revision, so Undo makes the one before it current again; any later write ends the offer.
-            OfferUndo?.Invoke(UseText.FieldDeleted(shown), PutBackField(Name));
+            OfferUndo?.Invoke(UseText.FieldDeleted(shown, kept), kept ? PutBackField(Name) : null);
+        }
+        else if (saidKept && !kept)
+        {
+            // The item grew past the limits after the question said its history keeps the value, so it asks again with what is true now.
+            KeepsRemovedField = false;
+            Report(null);
         }
     }
 

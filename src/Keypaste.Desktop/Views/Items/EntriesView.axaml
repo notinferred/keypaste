@@ -1481,7 +1481,8 @@
                         ctl:FormKeys.Cancel="{Binding CancelRemoveFieldCommand}">
                   <StackPanel>
                     <TextBlock Text="{Binding RemoveFieldPrompt}" TextWrapping="Wrap" />
-                    <TextBlock Classes="caption" Text="{x:Static res:Strings.ItStaysInTheItemsHistory}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="DeleteFieldFate" Classes="caption" Text="{Binding RemovedFieldFate}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="DeleteFieldReadBy" Classes="caption" Text="{Binding RemovedFieldReadBy}" IsVisible="{Binding RemovedFieldReadBy, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
                     <StackPanel Classes="form-buttons end">
                       <Button x:Name="KeepField" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveFieldCommand}" />
                       <Button x:Name="ConfirmDeleteField" Classes="danger" Content="{x:Static res:Strings.Delete}" Command="{Binding ConfirmRemoveFieldCommand}" />

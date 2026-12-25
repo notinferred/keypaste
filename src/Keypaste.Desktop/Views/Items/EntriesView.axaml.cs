@@ -30,6 +30,9 @@ internal sealed partial class EntriesView : UserControl
     private EntryRow? _opened;
     private (HeldKeyboard Keyboard, int Row, string? Field)? _held;
 
+    // The row the open question before a deletion is about.
+    private Control? _askedRow;
+
     public EntriesView()
     {
         AvaloniaXamlLoader.Load(this);
@@ -652,6 +655,7 @@ internal sealed partial class EntriesView : UserControl
 
         if (!ReferenceEquals(_detail, _entries?.Detail))
         {
+            OpenUnder("DeleteFieldPopup", null);
             _held = null;
             _keyboardRow = null;
         }
@@ -941,7 +945,10 @@ internal sealed partial class EntriesView : UserControl
     {
         if (sender is Popup { Child: { } ask, PlacementTarget: { } row } popup)
         {
+            _askedRow = row;
+            row.Classes.Add("asked");
             Popover.FollowResize(popup, this);
+            RowKeys.WaitForHeld(ask);
             var drawn = row.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Pointer;
 
             // The keyboard's move would otherwise scroll the pane, and its row away from the question.
@@ -956,12 +963,20 @@ internal sealed partial class EntriesView : UserControl
 
     private void OnDeleteFieldClosed(object? sender, EventArgs e)
     {
-        if (sender is not Popup { PlacementTarget: { } row, DataContext: EntryDetailViewModel detail } popup)
+        if (sender is not Popup popup || _askedRow is not { } row)
         {
             return;
         }
 
+        _askedRow = null;
+        row.Classes.Remove("asked");
         popup.Child?.RemoveHandler(RequestBringIntoViewEvent, StayInPlace);
+
+        if (_detail is not { } detail)
+        {
+            return;
+        }
+
         detail.CancelRemoveFieldCommand.Execute(null);
 
         if (row.DataContext is { } field)

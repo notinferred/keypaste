@@ -1891,6 +1891,21 @@ public sealed class Vault : IDisposable
         return SetFields(name, [write]);
     }
 
+    /// <summary>Whether an edit of this item now would leave what it holds today in its history, so a person can be told before a value goes for good.</summary>
+    /// <param name="name">The item.</param>
+    /// <returns>False when the vault's history limits would drop that revision at once, or the item is not there.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public bool KeepsNextRevision(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.KeepsNextRevision(name);
+        }
+    }
+
     /// <summary>Removes one custom field as an edit with one history revision. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The field's name, matched exactly.</param>

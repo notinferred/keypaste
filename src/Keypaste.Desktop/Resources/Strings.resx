@@ -1423,6 +1423,11 @@
   <data name="ImportNotSavedAtLock" xml:space="preserve"><value>The import of {0} wasn’t saved: the vault locked.</value></data>
   <data name="NewItemNotSavedAtLock" xml:space="preserve"><value>Your new item wasn’t saved: the vault locked.</value></data>
   <data name="WhatYouTypedInItems" xml:space="preserve"><value>what you typed in {0}</value></data>
+  <data name="ItIsGoneForGood" xml:space="preserve"><value>This vault keeps no earlier version of it, so it's gone for good.</value></data>
+  <data name="FieldDeleted" xml:space="preserve"><value>{0} deleted</value></data>
+  <data name="StageReadsIt" xml:space="preserve"><value>{0} reads it.</value></data>
+  <data name="TwoStagesReadIt" xml:space="preserve"><value>{0} and {1} read it.</value></data>
+  <data name="MoreStagesReadIt" xml:space="preserve"><value>{0}, {1} and {2} more read it.</value></data>
   <data name="ItStaysInTheItemsHistory" xml:space="preserve"><value>It stays in the item's history.</value></data>
   <data name="DeleteFieldPrompt" xml:space="preserve"><value>Delete {0}?</value></data>
   <data name="FieldDeletedKeptInHistory" xml:space="preserve"><value>{0} deleted · kept in History</value></data>
