@@ -46,6 +46,8 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Flows.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Sheets.axaml" />
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/UnlockCard.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/AccessRows.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Agents.axaml" />
   </Application.Styles>
 
 </Application>

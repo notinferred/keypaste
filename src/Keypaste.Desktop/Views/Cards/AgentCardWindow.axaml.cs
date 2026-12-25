@@ -24,7 +24,12 @@ internal sealed partial class AgentCardWindow : PromptWindow
     }
 
     protected override Control? FirstStop() =>
-        DataContext is AgentCardViewModel { IsChoosing: true } ? FirstRow() : base.FirstStop();
+        DataContext is AgentCardViewModel card ? card switch
+        {
+            { IsSuggestion: true } => this.FindControl<Button>("Back"),
+            { IsChoosing: true } => FirstRow(),
+            _ => base.FirstStop(),
+        } : null;
 
     private Button? FirstRow() => this.FindControl<ItemsControl>("Rows")?.GetVisualDescendants().OfType<Button>().FirstOrDefault(row => row.IsEffectivelyVisible);
 

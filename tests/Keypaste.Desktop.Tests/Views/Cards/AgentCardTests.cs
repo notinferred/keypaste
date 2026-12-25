@@ -3,13 +3,11 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.VisualTree;
-using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
-using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -333,6 +331,63 @@ public sealed class AgentCardTests
 
         static void Check(Window window, string name) =>
             Assert.True(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Concat(RepeatedViews.Problems(window)).ToList() is { Count: 0 }, name);
+    });
+
+    [Fact]
+    public Task A_suggested_setting_says_the_change_and_only_the_persons_press_makes_it() => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        var before = on.Access.Current.Sentences;
+        var card = on.Suggest("You told me to stop asking.", AccessRule.Allow, YesSize.Environment, on.Shop);
+        Assert.Equal(("Claude Code suggests a setting", "Stop asking for shopfront dev?"), (card.Head, card.Question));
+        Assert.Equal(["Use: shopfront dev keys", "Answer: Without asking, was Asks", "Make new secrets", "For: Claude Code", "Until: keypaste locks"], card.Rows.Select(row => row.Spoken));
+        Shown(card, (window, clock) =>
+        {
+            var change = Named<Button>(window, "Keep");
+            Assert.Equal("Change", change.Content);
+            Assert.False(Named<Button>(window, "AllowOnce").IsEffectivelyVisible);
+            Invoke(change);
+            Assert.False(card.IsAnswered);
+            clock.Advance(PromptWindow.FrontDelay);
+            Invoke(change);
+            Assert.False(card.IsAnswered);
+            Arm(clock);
+            Invoke(change);
+            Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
+            Assert.Same(before, on.Access.Current.Sentences);
+        });
+        on.Access.Keep(card.Terms!);
+        Assert.Equal(AccessRule.Allow, (on.Migrate() with { In = on.Shop, Keys = [on.Database with { Item = null }] }).Decide(on.Access.Current, on.Clock.GetLocalNow()).Answer);
+    });
+
+    [Fact]
+    public Task Tab_reaches_Deny_first_on_a_suggestion_and_Escape_denies_it() => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        var card = on.Suggest("You told me never to touch production.", AccessRule.Block, YesSize.Environment, on.ShopProduction);
+        Assert.Equal("Never use shopfront production?", card.Question);
+        Assert.Equal(["Use: shopfront production keys", "Answer: Never, was Asks", "For: Claude Code", "Until: I remove it"], card.Rows.Select(row => row.Spoken));
+        Shown(card, (window, _) =>
+        {
+            Assert.Null(window.FocusManager?.GetFocusedElement());
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            WindowInput.Drain();
+            Assert.Equal("Deny", ((Button)Focused(window)).Content);
+            WindowInput.Escape(window);
+            Assert.Equal(ApprovalAnswer.Denied, Answered(card));
+        });
+    });
+
+    [Fact]
+    public Task What_a_suggestion_covers_can_be_changed_first_and_its_question_follows() => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        var card = on.Suggest("You told me to release without asking.", AccessRule.Allow, YesSize.Production, null);
+        Assert.Equal("Stop asking for production?", card.Question);
+        Assert.Equal("Use: Production keys, all projects", card.Rows[0].Spoken);
+        card.Rows[0].Choices[0].Command.Execute(null);
+        Assert.Equal("Stop asking for development?", card.Question);
+        Assert.Equal(StageKind.Development, card.Terms!.Sentences[0].Place.Stages);
     });
 
     private static void OpenStep(Window window, ManualClock clock)

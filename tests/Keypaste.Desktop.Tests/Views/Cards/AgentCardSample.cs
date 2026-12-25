@@ -1,6 +1,5 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -64,6 +63,8 @@ internal sealed class AgentCardSample : IDisposable
 
     internal AskedPlace Shop => Access.Place("shopfront", "dev");
 
+    internal AskedPlace ShopProduction => Access.Place("shopfront", "production");
+
     internal static AskedKey Unsaved(string name) => new(name, name, null, RequestSubject.OfField(name), new RuledType(FieldType.Secret));
 
     internal AgentAsk Ask(AskedFor what, string reason, AskedPlace? place, string text, params AskedKey[] keys) =>
@@ -107,10 +108,15 @@ internal sealed class AgentCardSample : IDisposable
         Password with { LastUsed = Clock.GetLocalNow().AddMinutes(-3) },
         Password with { LastUsed = Clock.GetLocalNow().AddMinutes(-1) });
 
+    /// <summary>A card for a setting the agent suggests, with its time started.</summary>
+    internal AgentCardViewModel Suggest(string reason, AccessRule answer, YesSize size, AskedPlace? place) =>
+        Started(new(AgentSuggestion.Of(Ask(AskedFor.Setting, reason, place, string.Empty), answer, size), Access, Clock));
+
     /// <summary>A card for a request, with its time started.</summary>
-    internal AgentCardViewModel Card(AgentAsk ask, Func<string?>? other = null)
+    internal AgentCardViewModel Card(AgentAsk ask, Func<string?>? other = null) => Started(new(ask, Access, Clock, otherValue: other));
+
+    private AgentCardViewModel Started(AgentCardViewModel card)
     {
-        AgentCardViewModel card = new(ask, Access, Clock, otherValue: other);
         _cards.Add(card);
         card.Tick(Time);
         return card;

@@ -68,6 +68,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.DeleteForever => ("Delete this item forever?", [[Name(key.Title), new Word(" in "), .. Within(ask, key)], [new Word("Nothing brings it back.")]]),
             AskedFor.MoveIn => ($"Move {ShownName.Of(key.Title)} into {AtText(ask)}?", [[new Word($"{agent} could then use it without asking.")]]),
             AskedFor.Replace => ($"Switch to the new {ShownName.Of(key.Name)}?", [[new Word("in "), .. At(ask, key)]]),
+            AskedFor.Setting => ("Change a setting?", []),
             _ => ("Which one should it use?", []),
         };
 

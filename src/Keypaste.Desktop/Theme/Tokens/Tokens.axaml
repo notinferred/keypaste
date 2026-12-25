@@ -60,6 +60,9 @@
       <BoxShadows x:Key="KpLineUnder">inset 0 -1 0 0 #12FFFFFF</BoxShadows>
       <!-- A disabled button keeps its measured size with the line inside its edges. -->
       <BoxShadows x:Key="KpDisabledButtonRing">inset 0 0 0 1 #12FFFFFF</BoxShadows>
+      <!-- A tile to choose: line inside its edge, and the accent at 1.5 once it is the one taken. -->
+      <BoxShadows x:Key="KpChoiceTileRing">inset 0 0 0 1 #12FFFFFF</BoxShadows>
+      <BoxShadows x:Key="KpChoiceTileTakenRing">inset 0 0 0 1.5 #4B93FF</BoxShadows>
       <!-- A row, or an action waiting to take presses, keeps its own face. -->
       <BoxShadows x:Key="KpNoButtonRing">none</BoxShadows>
       <BoxShadows x:Key="KpEditLine">inset 0 -1.5 0 0 #4B93FF</BoxShadows>
@@ -366,6 +369,47 @@
   <Thickness x:Key="KpAccessFactPad">14,0,40,0</Thickness>
   <x:Double x:Key="KpAccessRowGap">14</x:Double>
   <x:Double x:Key="KpAccessValueGap">10</x:Double>
+  <!-- The part rows of Add and change items (AA7), the signs before an answer, and an agent's tiles and lists to tick (AA1, AA2). -->
+  <x:Double x:Key="KpAccessPartHeight">31</x:Double>
+  <Thickness x:Key="KpAccessPartPad">34,0,14,0</Thickness>
+  <x:Double x:Key="KpAccessSignSize">8</x:Double>
+  <CornerRadius x:Key="KpAccessSignRadius">4</CornerRadius>
+  <Thickness x:Key="KpAccessSignRing">2</Thickness>
+  <x:Double x:Key="KpAccessNeverHeight">2</x:Double>
+  <x:Double x:Key="KpAccessSignGap">4</x:Double>
+  <x:Double x:Key="KpAccessAnswerGap">7</x:Double>
+  <x:Double x:Key="KpAccessMenuWidth">220</x:Double>
+  <x:Double x:Key="KpAgentMarkSize">20</x:Double>
+  <x:Double x:Key="KpAgentMarksGap">9</x:Double>
+  <Thickness x:Key="KpAgentMarksMargin">0,4,0,0</Thickness>
+  <Thickness x:Key="KpAllAgentsMargin">0,0,0,10</Thickness>
+  <Thickness x:Key="KpAgentRestMargin">0,6,0,0</Thickness>
+  <x:Double x:Key="KpSheetTileSize">32</x:Double>
+  <x:Double x:Key="KpSheetTitleGap">12</x:Double>
+  <x:Double x:Key="KpChoiceTilesGap">10</x:Double>
+  <x:Double x:Key="KpChoiceTileHeight">78</x:Double>
+  <x:Double x:Key="KpToolTileHeight">104</x:Double>
+  <x:Double x:Key="KpChoiceTileIconSize">20</x:Double>
+  <x:Double x:Key="KpToolTileIconSize">26</x:Double>
+  <Thickness x:Key="KpChoiceTileWordsMargin">0,7,0,0</Thickness>
+  <Thickness x:Key="KpChoiceTileSmallMargin">0,1,0,0</Thickness>
+  <Thickness x:Key="KpToolTileWordsMargin">0,9,0,0</Thickness>
+  <Thickness x:Key="KpToolTilesMargin">0,16,0,0</Thickness>
+  <Thickness x:Key="KpSeenLabelMargin">0,18,0,6</Thickness>
+  <Thickness x:Key="KpSeenListMargin">0,10,0,0</Thickness>
+  <Thickness x:Key="KpSeenRowsPad">0,5</Thickness>
+  <x:Double x:Key="KpSeenRowsMostHeight">318</x:Double>
+  <Thickness x:Key="KpSeenInsideMargin">24,0,0,0</Thickness>
+  <x:Double x:Key="KpSeenFindHeight">36</x:Double>
+  <Thickness x:Key="KpSeenFindPad">10,0</Thickness>
+  <x:Double x:Key="KpSeenColumnsHeight">318</x:Double>
+  <x:Double x:Key="KpSeenPlacesWidth">216</x:Double>
+  <Thickness x:Key="KpSeenPlacesPad">6,8</Thickness>
+  <Thickness x:Key="KpSeenPlacePad">8,0</Thickness>
+  <Thickness x:Key="KpSeenHeadingPad">8,10,8,4</Thickness>
+  <Thickness x:Key="KpSeenFirstHeadingPad">8,0,8,4</Thickness>
+  <x:Double x:Key="KpSeenPlaceGap">8</x:Double>
+  <Thickness x:Key="KpHairlineRight">0,0,1,0</Thickness>
   <!-- A sign-in frame's facts, wider apart than other cards'. -->
   <x:Double x:Key="KpCardFrameFactGap">12</x:Double>
   <x:Double x:Key="KpCardFrameFactRowGap">6</x:Double>

@@ -103,6 +103,9 @@ public sealed record AgentYes(AgentAsk Ask, YesSize Size)
 /// <param name="Still">The environments inside its size that a more exact setting keeps asking or refusing in.</param>
 public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Sentences, IReadOnlyList<AccessActions> Switches, IReadOnlyList<AskedPlace> Still)
 {
+    /// <summary>For a suggested setting, the answer in force until now, or null where it isn't one and the same all over its size.</summary>
+    public AccessRule? Was { get; init; }
+
     private static readonly RuledType[] _privateKeys = [new(FieldType.PrivateKey), new(FieldType.Passkey)];
 
     /// <summary>Whether it can cover private keys and passkeys, a switch of its own.</summary>
@@ -119,7 +122,8 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
         ArgumentNullException.ThrowIfNull(reader);
 
         var ask = yes.Ask;
-        List<AccessActions> switches = [.. Switchable(yes).Where(action => yes.Answer == AccessRule.Block || ask.Decide(reader.Current, action, now).Answer != AccessRule.Block)];
+        List<AskedPlace> inside = yes.Size == YesSize.Key ? [] : [.. reader.Places.Where(place => IsInside(yes, place, reader.Current))];
+        List<AccessActions> switches = [.. Switchable(yes).Where(action => AnswerOf(reader.Current, action) != AccessRule.Block)];
         var on = switches.Where(action => yes.With.HasFlag(action)).Aggregate(AccessActions.None, (one, other) => one | other);
         var places = PlacesOf(yes, reader.Current.Vault);
         List<AccessSentence> sentences = [.. places.Select(place => Say(ask.Lasting | on, place.Place, place.Kind, yes.Answer))];
@@ -133,7 +137,7 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
         var after = terms.Read(reader);
 
         // Making follows using, so a yes to use would also let it make what its card says it can't.
-        foreach (var off in switches.Where(action => !on.HasFlag(action) && ask.Decide(after, action, now).Answer == AccessRule.Allow))
+        foreach (var off in switches.Where(action => !on.HasFlag(action) && AnswerOf(after, action) == AccessRule.Allow))
         {
             sentences.AddRange(places.Select(place => Say(off, place.Place, null, AccessRule.Ask)));
         }
@@ -142,14 +146,20 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
         {
             Still = yes.Size is YesSize.Key or YesSize.Environment
                 ? []
-                : [.. reader.Places.Where(place => IsInside(yes, place, reader.Current) && AnswerAt(place) != yes.Answer)],
+                : [.. inside.Where(place => AnswerAt(after, place, ask.Lasting) != yes.Answer)],
+            Was = ask.For == AskedFor.Setting && inside.Select(place => AnswerAt(reader.Current, place, ask.Lasting)).Distinct().ToList() is [var was] ? was : null,
         };
 
         AccessSentence Say(AccessActions actions, AccessPlace place, RuledType? kind, AccessRule answer) =>
             new(AccessStatement.NewId(), yes.ForAllAgents ? Who.AllAgents : ask.Who, actions, place, kind, answer) { End = yes.Until };
 
-        AccessRule AnswerAt(AskedPlace place) =>
-            after.RequestForNewItem(ask.Who, ask.Lasting == AccessActions.Use ? AccessActions.Commands : ask.Lasting, RequestSubject.OfField("password"), new RuledType(FieldType.Secret), place.Tags, []).Decide(now).Answer;
+        // A suggested setting is about no key, so it is held against every environment inside it.
+        AccessRule AnswerOf(LinkedAccess access, AccessActions action) => ask.For != AskedFor.Setting
+            ? ask.Decide(access, action, now).Answer
+            : inside.Select(place => AnswerAt(access, place, action)).DefaultIfEmpty(AccessRule.Ask).MinBy(answer => answer switch { AccessRule.Allow => 0, AccessRule.Ask => 1, _ => 2 });
+
+        AccessRule AnswerAt(LinkedAccess access, AskedPlace place, AccessActions action) =>
+            access.RequestForNewItem(ask.Who, action == AccessActions.Use ? AccessActions.Commands : action, RequestSubject.OfField("password"), new RuledType(FieldType.Secret), place.Tags, []).Decide(now).Answer;
     }
 
     /// <summary>What decides once these sentences are kept.</summary>
@@ -163,7 +173,7 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
 
     private static IEnumerable<AccessActions> Switchable(AgentYes yes) => yes.Ask.Lasting switch
     {
-        AccessActions.Use when yes.Size != YesSize.Key => [AccessActions.Make],
+        AccessActions.Use when yes.Size != YesSize.Key && yes.Answer == AccessRule.Allow => [AccessActions.Make],
         AccessActions.Edit => [AccessActions.Replace, AccessActions.DeleteForever],
         _ => [],
     };
@@ -185,6 +195,7 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
 
     private static bool IsInside(AgentYes yes, AskedPlace place, LinkedAccess access) => yes.Size switch
     {
+        YesSize.Environment => string.Equals(place.EnvironmentId, yes.Ask.In?.EnvironmentId, StringComparison.Ordinal),
         YesSize.Project => string.Equals(place.ProjectId, yes.Ask.In?.ProjectId, StringComparison.Ordinal),
         YesSize.Production => access.IsProduction(place.EnvironmentId),
         YesSize.Development => !access.IsProduction(place.EnvironmentId),

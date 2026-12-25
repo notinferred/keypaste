@@ -1,0 +1,208 @@
+using Keypaste.Core.Agents;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Session;
+
+namespace Keypaste.Desktop.Tests.Views.Agents;
+
+/// <summary>
+/// What the screens for agents are answered by, with the drawings' sample: the real engine over sentences held in memory, a made-up vault,
+/// and tools that only note what they were asked.
+/// </summary>
+internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
+{
+    internal const string Services = "keypaste-services";
+    internal const string Claude = "Claude Code";
+
+    internal static readonly DateTimeOffset Now = new(2026, 12, 24, 14, 20, 0, TimeSpan.Zero);
+
+    private readonly List<ConnectedAgent> _agents = [];
+    private readonly List<AgentDeed> _deeds = [];
+
+    internal AgentsSample(params string[] otherProjects)
+    {
+        Database = Access.Key(Services, "dev", "DATABASE_URL");
+        Access.Key(Services, "prod", "DATABASE_URL");
+
+        foreach (var project in otherProjects)
+        {
+            Access.Key(project, "dev", "PORT");
+        }
+
+        Holds = Fill(otherProjects);
+    }
+
+    public event EventHandler? Changed;
+
+    internal AccessVault Access { get; } = new();
+
+    internal AskedKey Database { get; }
+
+    internal ManualClock Clock { get; } = new(Now) { Zone = TimeZoneInfo.Utc };
+
+    /// <summary>Why the next save fails, or null for one that works.</summary>
+    internal string? SaveProblem { get; set; }
+
+    /// <summary>Why the next connection fails, or null for one that works.</summary>
+    internal string? ConnectProblem { get; set; }
+
+    /// <summary>What the tools were asked, in order.</summary>
+    internal List<string> Asked { get; } = [];
+
+    /// <summary>What decided at the moment a tool got keypaste.</summary>
+    internal LinkedAccess? AtConnect { get; private set; }
+
+    public LinkedAccess Current => Access.Current;
+
+    public IReadOnlyList<AskedPlace> Places => Access.Places;
+
+    public IReadOnlyList<ConnectedAgent> Agents => _agents;
+
+    public VaultHoldings Holds { get; private set; }
+
+    public IReadOnlyList<AgentTool> Tools { get; } =
+    [
+        new(McpClient.ClaudeCodeId, Claude, "/reload-plugins"),
+        new("codex", "Codex", null),
+        new("cursor", "Cursor", null),
+        new("vscode", "Copilot", null),
+        new("gemini-cli", "Gemini CLI", "/mcp refresh"),
+    ];
+
+    public LinkedAccess Read(AccessSentences sentences) => Access.Read(sentences);
+
+    public IReadOnlyList<AgentDeed> Today(string? agent) => _deeds;
+
+    public ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change)
+    {
+        if (SaveProblem is { } problem)
+        {
+            return new(problem);
+        }
+
+        Access.Keep(change(Current));
+        Changed?.Invoke(this, EventArgs.Empty);
+        return new((string?)null);
+    }
+
+    public Task<string?> ConnectAsync(AgentTool tool, CancellationToken cancelled)
+    {
+        Asked.Add($"connect {tool.Name}");
+        AtConnect = Current;
+
+        if (ConnectProblem is null)
+        {
+            Set(new ConnectedAgent(tool.Name, tool.Id, AgentPresence.NotLoaded));
+        }
+
+        return Task.FromResult(ConnectProblem);
+    }
+
+    public string LinesFor(string name) => $"keypaste-mcp --as \"{name}\"";
+
+    public void Repair(ConnectedAgent agent) => Asked.Add($"repair {agent.Name}");
+
+    public void Disconnect(ConnectedAgent agent) => Asked.Add($"disconnect {agent.Name}");
+
+    /// <summary>One agent, in a session, as most of the drawings show it.</summary>
+    internal AgentsSample WithClaude(AgentPresence presence = AgentPresence.InSession)
+    {
+        Set(new ConnectedAgent(Claude, McpClient.ClaudeCodeId, presence) { Folder = "~/code/keypaste-services" });
+        return this;
+    }
+
+    /// <summary>The drawings' three agents, with production refused to one of them.</summary>
+    internal AgentsSample WithThree()
+    {
+        WithClaude();
+        Set(new ConnectedAgent("Cursor", "cursor", AgentPresence.Seen));
+        Set(new ConnectedAgent("Codex", "codex", AgentPresence.Seen));
+        return this;
+    }
+
+    /// <summary>What the drawings' agent did today.</summary>
+    internal AgentsSample WithDeeds()
+    {
+        _deeds.AddRange(
+        [
+            new([new Word("3 commands used "), new Word("DATABASE_URL", IsName: true)], Now.AddMinutes(-2)),
+            new([new Word("A web request used "), new Word("RESEND_API_KEY", IsName: true)], Now.AddMinutes(-8)),
+            new([new Word("Denied "), new Word("VERCEL_TOKEN", IsName: true)], new DateTimeOffset(2026, 12, 24, 9, 38, 0, TimeSpan.Zero)),
+        ]);
+        return this;
+    }
+
+    /// <summary>Keeps an answer for keys in an environment.</summary>
+    internal AgentsSample Keep(Who who, string environment, AccessRule answer, AccessEnd? end = null)
+    {
+        var place = Access.Place(Services, environment);
+        AccessPlace at = new() { Vault = Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) };
+        Access.Keep(Current.With(new AccessSentence(AccessStatement.NewId(), who, AccessActions.Use, at, null, answer) { End = end }));
+        Changed?.Invoke(this, EventArgs.Empty);
+        return this;
+    }
+
+    /// <summary>Puts an agent in the list, or what is known of it now in its place.</summary>
+    internal void Set(ConnectedAgent agent)
+    {
+        var at = _agents.FindIndex(known => known.Name == agent.Name);
+
+        if (at < 0)
+        {
+            _agents.Add(agent);
+        }
+        else
+        {
+            _agents[at] = agent;
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Takes an agent out.</summary>
+    internal void Drop(string name)
+    {
+        _agents.RemoveAll(agent => agent.Name == name);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Dispose() => Access.Dispose();
+
+    private VaultHoldings Fill(IReadOnlyList<string> otherProjects)
+    {
+        List<HeldItem> items =
+        [
+            Item(".env.newsletter", "braces", isName: true) with { Projects = [ProjectId(Services)] },
+            Item("Postgres - Default", "database"),
+            Item("release-checklist", "file-text", isName: true),
+            Item("GitHub recovery codes", "password"),
+            Item(".env.release", "braces", isName: true) with { Projects = [ProjectId(Services)] },
+            Item("Home router", "globe") with { Folders = ["Host"] },
+            Item(".env", "braces", isName: true) with { Projects = [ProjectId(Services)] },
+            Item("dashboard.contoso.com", "globe"),
+            Item("Apple Developer", "file-text"),
+            Item("Developer ID Application", "password"),
+            Item("fabrikam.com", "globe"),
+            Item("northwind.dev", "globe"),
+            Item("keypaste", "file-text"),
+            Item("github.com", "globe"),
+            Item("github-deploy", "password", isName: true),
+        ];
+
+        items.AddRange(otherProjects.SelectMany(project => Enumerable.Range(1, 2).Select(number => Item($"{project}-{number}", "braces", isName: true) with { Projects = [ProjectId(project)] })));
+        items.AddRange(Enumerable.Range(1, 9).Select(number => Item($"CV {number}", "file-text") with { Folders = ["CV"] }));
+        items.AddRange(Enumerable.Range(1, 7).Select(number => Item($"Host {number}", "globe") with { Folders = ["Host"] }));
+        items.AddRange(Enumerable.Range(1, 7).Select(number => Item($"imports {number}", "file-text") with { Folders = ["imports"] }));
+        items.AddRange(Enumerable.Range(1, 341 - items.Count).Select(number => Item($"Login {number}", "globe")));
+
+        return new VaultHoldings(
+            "Personal",
+            [.. new[] { Services }.Concat(otherProjects).Select(project => new HeldPlace(ProjectId(project), project))],
+            [.. new[] { "CV", "Host", "imports", "KeePassXC-Browser" }.Select(folder => new HeldPlace(folder, folder))],
+            items);
+
+        static HeldItem Item(string title, string icon, bool isName = false) => new($"item {title}", title, icon) { IsName = isName };
+    }
+
+    private string ProjectId(string project) => Access.Places.First(place => place.Project == project).ProjectId;
+}

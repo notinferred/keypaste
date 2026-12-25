@@ -1773,4 +1773,71 @@
   <data name="LineBetweenWords" xml:space="preserve"><value>An underscore between the words</value></data>
   <data name="CommaBetweenWords" xml:space="preserve"><value>A comma between the words</value></data>
   <data name="OtherBetweenWords" xml:space="preserve"><value>The saved separator between the words</value></data>
+  <data name="AllAgents" xml:space="preserve"><value>All agents</value></data>
+  <data name="CanUse" xml:space="preserve"><value>Can use</value></data>
+  <data name="AlsoLabel" xml:space="preserve"><value>Also</value></data>
+  <data name="SuggestSettings" xml:space="preserve"><value>Suggest settings</value></data>
+  <data name="AddAndChangeItems" xml:space="preserve"><value>Add and change items</value></data>
+  <data name="AddAProjectOrItem" xml:space="preserve"><value>Add a project or item</value></data>
+  <data name="AddAnOverride" xml:space="preserve"><value>Add an override</value></data>
+  <data name="OnlyForValue" xml:space="preserve"><value>Only for {0}</value></data>
+  <data name="TheRestFollowsAllAgents" xml:space="preserve"><value>The rest follows All agents</value></data>
+  <data name="FollowsAllAgents" xml:space="preserve"><value>Follows All agents</value></data>
+  <data name="FollowAllAgents" xml:space="preserve"><value>Follow All agents</value></data>
+  <data name="WhenIBringItUp" xml:space="preserve"><value>When I bring it up</value></data>
+  <data name="Anytime" xml:space="preserve"><value>Anytime</value></data>
+  <data name="NamesNeverValues" xml:space="preserve"><value>Names, never values</value></data>
+  <data name="ProjectsEllipsis" xml:space="preserve"><value>Projects…</value></data>
+  <data name="YouPickEllipsis" xml:space="preserve"><value>You pick…</value></data>
+  <data name="YouPick" xml:space="preserve"><value>You pick</value></data>
+  <data name="AnyItem" xml:space="preserve"><value>Any item</value></data>
+  <data name="AllProjects" xml:space="preserve"><value>All projects</value></data>
+  <data name="AllLabel" xml:space="preserve"><value>All</value></data>
+  <data name="XOfYLabel" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="WhatCanItSee" xml:space="preserve"><value>What can it see?</value></data>
+  <data name="WhatCanValueSee" xml:space="preserve"><value>What can {0} see?</value></data>
+  <data name="SameAsAllAgents" xml:space="preserve"><value>Same as All agents</value></data>
+  <data name="Another" xml:space="preserve"><value>Another</value></data>
+  <data name="ConnectAnotherTool" xml:space="preserve"><value>Connect another tool</value></data>
+  <data name="ValueIsSetUp" xml:space="preserve"><value>{0} is set up</value></data>
+  <data name="TypeThisInValueToLoadIt" xml:space="preserve"><value>Type this in {0} to load it.</value></data>
+  <data name="StartValueAgainToLoadIt" xml:space="preserve"><value>Start {0} again to load it.</value></data>
+  <data name="AddThisToValue" xml:space="preserve"><value>Add this to the MCP servers in {0}.</value></data>
+  <data name="WaitingForValue" xml:space="preserve"><value>Waiting for {0}…</value></data>
+  <data name="ValueHasLoadedIt" xml:space="preserve"><value>{0} has loaded it</value></data>
+  <data name="TypeValueInTool" xml:space="preserve"><value>Type {0} in {1}</value></data>
+  <data name="NotLoaded" xml:space="preserve"><value>Not loaded</value></data>
+  <data name="NotLoadedYet" xml:space="preserve"><value>Not loaded yet</value></data>
+  <data name="OneOverride" xml:space="preserve"><value>{0} override</value></data>
+  <data name="ValueOverrides" xml:space="preserve"><value>{0} overrides</value></data>
+  <data name="InFolderWord" xml:space="preserve"><value>In </value></data>
+  <data name="WhenItAsksValue" xml:space="preserve"><value>When it asks: {0}</value></data>
+  <data name="WhenShouldItAskYou" xml:space="preserve"><value>When should it ask you?</value></data>
+  <data name="EveryTime" xml:space="preserve"><value>Every time</value></data>
+  <data name="PerProject" xml:space="preserve"><value>Per project</value></data>
+  <data name="DontAsk" xml:space="preserve"><value>Don’t ask</value></data>
+  <data name="EveryKeyItCanSee" xml:space="preserve"><value>Every key it can see, and new ones it makes.</value></data>
+  <data name="TheseStillAsk" xml:space="preserve"><value>Private keys, passkeys, reading and other changes still ask.</value></data>
+  <data name="WhatYouSetStays" xml:space="preserve"><value>What you set for one project or item stays as it is.</value></data>
+  <data name="AsTheRowsSay" xml:space="preserve"><value>As its page says, row by row.</value></data>
+  <data name="SomeAsk" xml:space="preserve"><value>Some ask</value></data>
+  <data name="SomeNever" xml:space="preserve"><value>Some never</value></data>
+  <data name="FollowsTheProject" xml:space="preserve"><value>Follows the project</value></data>
+  <data name="UntilValue" xml:space="preserve"><value>Until {0}</value></data>
+  <data name="InValueJoin" xml:space="preserve"><value> in </value></data>
+  <data name="AnswerLabel" xml:space="preserve"><value>Answer</value></data>
+  <data name="Ticked" xml:space="preserve"><value>Ticked</value></data>
+  <data name="NotTicked" xml:space="preserve"><value>Not ticked</value></data>
+  <data name="PartlyTicked" xml:space="preserve"><value>Partly ticked</value></data>
+  <data name="TickedWithItsPlace" xml:space="preserve"><value>Ticked with the place it is in</value></data>
+  <data name="NothingMatches" xml:space="preserve"><value>Nothing matches</value></data>
+  <data name="AProjectOrItemEllipsis" xml:space="preserve"><value>A project or item…</value></data>
+  <data name="WhenItAsksEllipsis" xml:space="preserve"><value>When it asks…</value></data>
+  <data name="WhatItCanSeeEllipsis" xml:space="preserve"><value>What it can see…</value></data>
+  <data name="WhereToLook" xml:space="preserve"><value>Where to look</value></data>
+  <data name="PartsShow" xml:space="preserve"><value>{0}, its parts show</value></data>
+  <data name="PartsHidden" xml:space="preserve"><value>{0}, opens its parts</value></data>
+  <data name="CopyIt" xml:space="preserve"><value>Copy what to type</value></data>
+  <data name="NeverLabel" xml:space="preserve"><value>Never</value></data>
+  <data name="AddLabel" xml:space="preserve"><value>Add</value></data>
 </root>

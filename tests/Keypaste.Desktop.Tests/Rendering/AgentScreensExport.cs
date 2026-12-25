@@ -3,9 +3,15 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Keypaste.Desktop.Controls;
+using Keypaste.Core.Agents;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.Tests.Views.Cards;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Views.Agents;
 using Keypaste.Desktop.Views.Cards;
 using Xunit;
 
@@ -23,6 +29,9 @@ public sealed class AgentScreensExport
     private const double _scale = 2;
 
     private static readonly double[] _columns = [40, 450, 860];
+
+    private static readonly string[] _others = ["shopfront", "mobile-api"];
+    private static readonly Who _cursor = Who.Agent("Cursor");
 
     private readonly List<string> _failures = [];
     private string _output = string.Empty;
@@ -43,6 +52,101 @@ public sealed class AgentScreensExport
         Cards("AA7-add-and-change-cards-more", on => [("Replacing a secret", on.Card(on.Switch())), ("Always allow, after a rename", Step(on.Card(on.Rename()))), ("A key that isn’t saved", on.Card(on.AddCronAlsoInDev(), () => "made up"))]);
         Cards("details", on => [("Details", Detailed(on.Card(on.Deploy()))), ("Picked", Chosen(on.Card(on.Pick()))), ("Wide yes", Step(on.Card(on.Deploy()), 3))]);
     });
+
+    [Fact]
+    public Task Suggested_settings_are_drawn_to_files() => Draws(() => Cards("AA8-suggest-a-setting-cards", on =>
+    [
+        ("Looser", on.Suggest("You told me to stop asking.", AccessRule.Allow, YesSize.Environment, on.Shop)),
+        ("Stricter", on.Suggest("You told me never to touch production.", AccessRule.Block, YesSize.Environment, on.ShopProduction)),
+        ("Wide", on.Suggest("You told me to release without asking.", AccessRule.Allow, YesSize.Production, null)),
+    ]));
+
+    [Fact]
+    public Task Connecting_a_tool_is_drawn_to_files() => Draws(() =>
+    {
+        Screen("AA1-connect-tools", new AgentsSample(), on => on.Connect());
+        Screen("AA1-connect-see-projects", new AgentsSample(), on => on.Connect().ContinueCommand.Execute(null));
+        Screen("AA1-connect-see-three-projects", new AgentsSample(_others), on => on.Connect().ContinueCommand.Execute(null));
+        Screen("AA1-connect-see-some-projects", new AgentsSample(_others), on => Leave(See(on), "mobile-api"));
+        Screen("AA1-connect-see-all-items", new AgentsSample(), on => See(on).Tiles[0].IsTaken = true);
+        Screen("AA1-connect-see-you-pick", new AgentsSample(), on => Pick(See(on)));
+        Screen("AA1-connect-see-find-item", new AgentsSample(), on =>
+        {
+            var picker = See(on);
+            Pick(picker);
+            picker.Find = "github";
+            picker.Items.Single(row => row.Name == "GitHub recovery codes").Toggle();
+        });
+        Screen("AA1-connect-connected", new AgentsSample(), on =>
+        {
+            See(on);
+            on.Screen.Connect!.ConnectCommand.Execute(null);
+        });
+        Screen("AA1-connect-another", new AgentsSample(), on =>
+        {
+            on.Connect().Tiles[^1].IsTaken = true;
+            on.Screen.Connect!.ContinueCommand.Execute(null);
+        });
+        Screen("AA7-add-and-change-second-tool-see", Claude(), on => on.Connect().ContinueCommand.Execute(null));
+    });
+
+    [Fact]
+    public Task The_agents_pages_are_drawn_to_files() => Draws(() =>
+    {
+        Screen("AA2-agent-page-one-agent", Claude(), _ => { });
+        Screen("AA2-agent-page-all-agents", new AgentsSample().WithThree().Keep(Who.AllAgents, "dev", AccessRule.Allow).Keep(_cursor, "prod", AccessRule.Block), _ => { });
+        Screen("AA2-agent-page-override", new AgentsSample().WithThree().Keep(_cursor, "prod", AccessRule.Block), on => on.Screen.Open(on.Screen.Agents[1]));
+        Screen("AA2-agent-page-change", new AgentsSample().WithClaude().WithDeeds().Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
+        Screen("AA2-agent-page-not-loaded", Claude(AgentPresence.NotLoaded), _ => { });
+        Screen("AA2-agent-page-can-see", Claude(), on => on.OpenMenu("Can see"));
+        Screen("AA2-agent-page-suggest-settings", Claude(), on => on.OpenMenu("Suggest settings"));
+        Screen("AA2-agent-page-can-see-all-items", Claude(), on => Sees(on, "Projects…").Tiles[0].IsTaken = true);
+        Screen("AA2-agent-page-can-see-some-projects", Claude(_others), on => Leave(Sees(on, "Projects…"), "mobile-api"));
+        Screen("AA2-agent-page-can-see-you-pick", Claude(), on => Pick(Sees(on, "You pick…")));
+        Screen("AA2-agent-page-narrow", Claude(), on => on.Screen.Open(on.Screen.Agents[0]), width: 640);
+        Screen("AA1-connect-ask", Claude(), on => on.When(1));
+        Screen("AA1-connect-ask-every-time", Claude(), on => on.When(0));
+        Screen("AA1-connect-ask-you-pick", Claude(), on => on.When(2));
+        Screen("AA1-connect-dont-ask", Claude(), on => on.When(3));
+        Screen("AA7-add-and-change-agent-page", Claude(), _ => { });
+        Screen("AA7-add-and-change-agent-page-open", Claude(), on => on.Row("Add and change items").PressCommand.Execute(null));
+        Screen("add-a-project-or-item", Claude(), on =>
+        {
+            on.Screen.Page!.AddPlaceCommand.Execute(null);
+            on.Screen.AddPlaces!.Rows[1].Toggle();
+        });
+    });
+
+    private static AgentsSample Claude(AgentPresence presence, params string[] others) =>
+        new AgentsSample(others).WithClaude(presence).WithDeeds().Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
+
+    private static AgentsSample Claude(params string[] others) => Claude(AgentPresence.InSession, others);
+
+    private static SeenPickerViewModel See(DrawnScreen on)
+    {
+        on.Connect().ContinueCommand.Execute(null);
+        return on.Screen.Connect!.Picker;
+    }
+
+    private static SeenPickerViewModel Sees(DrawnScreen on, string choice)
+    {
+        on.Row("Can see").Choices.Single(each => each.Label == choice).Command!.Execute(null);
+        return on.Screen.See!.Picker;
+    }
+
+    private static void Leave(SeenPickerViewModel picker, string project)
+    {
+        picker.ProjectRows[0].Toggle();
+        picker.ProjectRows.Single(row => row.Name == project).Toggle();
+    }
+
+    // The drawing's ticks: all projects, a folder of eight and one item, which come to twelve.
+    private static void Pick(SeenPickerViewModel picker)
+    {
+        picker.Tiles[2].IsTaken = true;
+        picker.Places.Single(row => row.Name == "Host").Toggle();
+        picker.Items.Single(row => row.Name == "Postgres - Default").Toggle();
+    }
 
     private static AgentCardViewModel Step(AgentCardViewModel card, int? size = null)
     {
@@ -92,6 +196,28 @@ public sealed class AgentScreensExport
         draw();
         Assert.True(_failures.Count == 0, string.Join("\n\n", _failures));
     });
+
+    private void Screen(string name, AgentsSample sample, Action<DrawnScreen> arrange, int width = 1280)
+    {
+        try
+        {
+            using var _ = sample;
+            using RenderedShell app = new();
+            app.Window.Width = width;
+            app.Window.Height = 800;
+            app.Window.SetRenderScaling(_scale);
+            (app.Shell.AgentAccess, app.Shell.AgentTools) = (sample, sample);
+            DrawnScreen on = new(app, app.Show<AgentsViewModel>(DestinationKind.AgentActivity));
+            arrange(on);
+            WindowInput.Drain();
+            Menus.WaitOutTheEntrance();
+            ScreenDrawing.Save(app.Window, _output, name, sheet: true, over: on.Popups);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _failures.Add($"{name}: {exception}");
+        }
+    }
 
     // Each card's own window stands where the drawing places the card, over a frame of the drawing's size.
     private void Cards(string name, Func<AgentCardSample, (string Caption, AgentCardViewModel Card)[]> cards, int? menuOf = null)
@@ -147,6 +273,41 @@ public sealed class AgentScreensExport
             }
 
             desk.Close();
+        }
+    }
+
+    /// <summary>One state of the Agents screen being drawn, and what is open over the window.</summary>
+    private sealed class DrawnScreen(RenderedShell app, AgentsViewModel screen)
+    {
+        internal AgentsViewModel Screen { get; } = screen;
+
+        internal List<TopLevel> Popups { get; } = [];
+
+        internal ConnectAgentViewModel Connect()
+        {
+            Screen.StartConnectCommand.Execute(null);
+            return Screen.Connect!;
+        }
+
+        internal void When(int tile)
+        {
+            Screen.Page!.ChangeWhenCommand.Execute(null);
+            Screen.When!.Tiles[tile].IsTaken = true;
+        }
+
+        internal AgentSettingRow Row(string name) => Screen.Page!.Uses.Concat(Screen.Page.Others).Single(row => Word.Join(row.Name) == name);
+
+        internal void OpenMenu(string name)
+        {
+            WindowInput.Drain();
+            var row = Row(name);
+            var button = app.Window.GetVisualDescendants().OfType<SettingRowView>().Single(view => view.DataContext == row).GetVisualDescendants().OfType<Button>().First();
+            var (_, menu) = Menus.Open(button);
+
+            if (menu != app.Window)
+            {
+                Popups.Add(menu);
+            }
         }
     }
 }

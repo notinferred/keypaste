@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.AddPlacesView"
+             x:DataType="vm:AddPlacesViewModel">
+  <Grid RowDefinitions="*,Auto" ctl:FormKeys.Cancel="{Binding CloseCommand}">
+    <ScrollViewer Classes="sheets-scroll">
+    <StackPanel>
+      <TextBlock Classes="dialog-title" Text="{Binding Title}" />
+      <ctl:BoxedTable Classes="seen-list">
+        <StackPanel>
+          <Border Classes="seen-find">
+            <Grid ColumnDefinitions="Auto,*">
+              <ctl:KpIcon Icon="search" />
+              <TextBox Grid.Column="1" Name="PlaceFind" Classes="bare" Text="{Binding Find}" PlaceholderText="{Binding FindWords}" AutomationProperties.Name="{Binding FindWords}" />
+            </Grid>
+          </Border>
+          <Panel>
+            <ctl:TickList x:Name="PlaceRows" Classes="tick-rows own-height" ItemsSource="{Binding Rows}" AutomationProperties.Name="{Binding Title}"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ctl:TickList.ItemTemplate>
+                <DataTemplate x:DataType="vm:SeenRow">
+                  <agents:SeenRowView />
+                </DataTemplate>
+              </ctl:TickList.ItemTemplate>
+            </ctl:TickList>
+            <TextBlock Classes="nothing" Text="{x:Static res:Strings.NothingMatches}" IsVisible="{Binding FindsNothing}" />
+          </Panel>
+        </StackPanel>
+      </ctl:BoxedTable>
+      <ctl:BoxedTable Classes="seen-list">
+        <Border Classes="may-line">
+          <agents:SettingRowView DataContext="{Binding Answer}" />
+        </Border>
+      </ctl:BoxedTable>
+      <TextBlock Classes="body danger sheet-load" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
+    </StackPanel>
+    </ScrollViewer>
+    <Grid Grid.Row="1" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+      <StackPanel Grid.Column="1">
+        <Button Name="Cancel" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" />
+        <Button Name="Add" Classes="primary" Content="{x:Static res:Strings.AddLabel}" Command="{Binding AddCommand}" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

@@ -1,0 +1,38 @@
+using System.ComponentModel;
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.ViewModels.Agents;
+
+namespace Keypaste.Desktop.Views.Agents;
+
+/// <summary>One row of an agent's settings: a button that opens the menu of its choices, or does what the row does where it has none.</summary>
+internal sealed partial class SettingRowView : UserControl
+{
+    private readonly Button _button;
+    private readonly ButtonMenu _menu;
+    private AgentSettingRow? _row;
+
+    public SettingRowView()
+    {
+        AvaloniaXamlLoader.Load(this);
+        _button = this.FindControl<Button>("Setting")!;
+        _menu = (ButtonMenu)_button.Flyout!;
+        DataContextChanged += (_, _) =>
+        {
+            _row?.PropertyChanged -= OnRowChanged;
+            _row = DataContext as AgentSettingRow;
+            _row?.PropertyChanged += OnRowChanged;
+            Offer();
+        };
+    }
+
+    private void OnRowChanged(object? sender, PropertyChangedEventArgs e) => Offer();
+
+    // A button with a menu opens it on any press, also an empty one.
+    private void Offer()
+    {
+        _menu.ItemsSource = _row?.Choices;
+        _button.Flyout = _row is { HasMenu: true } ? _menu : null;
+    }
+}

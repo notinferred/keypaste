@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Desktop.Clipboard;
@@ -25,9 +26,24 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <param name="clipboard">Where a key the person types is pasted from, or null for none.</param>
     /// <param name="otherValue">Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</param>
     internal AgentCardViewModel(AgentAsk ask, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard = null, Func<string?>? otherValue = null)
+        : this(ask, null, access, clock, clipboard, otherValue)
+    {
+    }
+
+    /// <summary>A card for a setting an agent suggests, which is the second step alone, filled in.</summary>
+    /// <param name="suggestion">What it suggests.</param>
+    /// <param name="access">What decides.</param>
+    /// <param name="clock">The clock.</param>
+    internal AgentCardViewModel(AgentSuggestion suggestion, IAccessReader access, TimeProvider clock)
+        : this(suggestion.Yes.Ask, suggestion, access, clock, null, null)
+    {
+    }
+
+    private AgentCardViewModel(AgentAsk ask, AgentSuggestion? suggestion, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard, Func<string?>? otherValue)
         : base(new RequesterIdentity(AskWords.AgentName(ask.Agent), null))
     {
-        (Ask, _access, _clock, _otherValue) = (ask, access, clock, otherValue);
+        (Ask, Suggestion, _access, _clock, _otherValue) = (ask, suggestion, access, clock, otherValue);
+        IsChoosing = suggestion is not null;
         Words = AskWords.Of(ask);
         DetailsOpen = Words.IsCut;
         Options = ask.For == AskedFor.Pick ? [.. ask.Keys.Select(key => new AgentCardOption(key))] : [];
@@ -36,7 +52,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
             : [];
 
         ChooseCommand = new RelayCommand(Choose, () => CanAllow && OffersChoosing && !IsAnswered && !IsChoosing);
-        BackCommand = new RelayCommand(GoBack, () => IsChoosing && !IsAnswered);
+        BackCommand = new RelayCommand(GoBack, () => IsChoosing && !IsSuggestion && !IsAnswered);
         KeepCommand = new RelayCommand(Keep, () => IsChoosing && AlwaysAllowCommand.CanExecute(null));
         GenerateCommand = new RelayCommand(() => Value?.Generate(SecretRecipe.Default), () => !IsAnswered);
         UseOtherCommand = new RelayCommand(UseOther, () => !IsAnswered);
@@ -54,6 +70,15 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>The request.</summary>
     internal AgentAsk Ask { get; }
 
+    /// <summary>The setting it suggests, or null for a request.</summary>
+    internal AgentSuggestion? Suggestion { get; }
+
+    /// <summary>Whether it suggests a setting.</summary>
+    internal bool IsSuggestion => Suggestion is not null;
+
+    /// <summary>Who asks, at the head of the card.</summary>
+    internal string Head => IsSuggestion ? $"{RequesterAgent} suggests a setting" : RequesterAgent;
+
     /// <summary>What the card says of it.</summary>
     internal AskWords Words { get; }
 
@@ -61,7 +86,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal string? Mark => Marks.OfTool(Ask.Tool);
 
     /// <summary>What it asks, or the second step's heading.</summary>
-    internal string Question => IsChoosing ? "Always allow" : Words.Question;
+    internal string Question => Suggestion is not null && Terms is not null ? AgentSuggestion.Question(Terms) : IsChoosing ? "Always allow" : Words.Question;
 
     /// <summary>What it is for: a command, an address or a place, and the keys.</summary>
     internal IReadOnlyList<Word> FirstLine => Words.Lines.Count > 0 ? Words.Lines[0] : [];
@@ -88,7 +113,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     internal string Said => $"Says, not verified: “{Words.Reason}”";
 
     /// <summary>Whether the agent said why.</summary>
-    internal bool HasSaid => Words.Reason.Length > 0;
+    internal bool HasSaid => Words.Reason.Length > 0 && (IsAsking || IsSuggestion);
 
     /// <summary>The keys the person picks from.</summary>
     internal IReadOnlyList<AgentCardOption> Options { get; }
@@ -172,7 +197,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     }
 
     /// <summary>Whether the card counts down: not once it waits, while the person types a key or chooses what Always allow covers.</summary>
-    internal bool HasTimer => !IsWaiting && !IsChoosing && Value is null && !IsExpired;
+    internal bool HasTimer => !IsWaiting && (IsAsking || IsSuggestion) && Value is null && !IsExpired;
 
     /// <inheritdoc/>
     protected override string AtTheEnd => "Joins the waiting line";
@@ -186,16 +211,18 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         : "The AI tool this connection was set up for. Another program on this computer could use the same name.";
 
     /// <summary>What a screen reader is told as the card or its second step opens.</summary>
-    internal string Announced => IsChoosing ? _stepSaid : Opening;
+    internal string Announced => IsChoosing && !IsSuggestion ? _stepSaid : Opening;
 
     /// <inheritdoc/>
-    protected override string Asks => string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText]).Where(part => part.Length > 0));
+    protected override string Asks => IsSuggestion
+        ? $"{Head}: {Question} {RowsSaid}"
+        : string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText]).Where(part => part.Length > 0));
 
     /// <inheritdoc/>
     internal override string Wants => string.Empty;
 
     /// <inheritdoc/>
-    internal override bool HasDetails => !IsChoosing && Words.Facts.Count > 0;
+    internal override bool HasDetails => (IsAsking || IsSuggestion) && Words.Facts.Count > 0;
 
     /// <summary>Whether Details shows: open, and not on the second step.</summary>
     internal bool ShowsDetails => HasDetails && DetailsOpen;

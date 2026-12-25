@@ -23,7 +23,7 @@ internal sealed partial class AgentCardViewModel
 
     /// <summary>Whether the card is on its second step.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAsking), nameof(Question), nameof(HasTimer), nameof(HasDetails), nameof(ShowsDetails), nameof(OffersDetails), nameof(HasFooter), nameof(Announced))]
+    [NotifyPropertyChangedFor(nameof(IsAsking), nameof(Question), nameof(HasSaid), nameof(HasTimer), nameof(HasDetails), nameof(ShowsDetails), nameof(OffersDetails), nameof(HasFooter), nameof(Announced))]
     internal partial bool IsChoosing { get; private set; }
 
     /// <summary>Whether the card is on its first step.</summary>
@@ -63,7 +63,7 @@ internal sealed partial class AgentCardViewModel
     /// <inheritdoc/>
     internal override void Escape()
     {
-        if (IsChoosing)
+        if (IsChoosing && !IsSuggestion)
         {
             BackCommand.Execute(null);
         }
@@ -73,13 +73,24 @@ internal sealed partial class AgentCardViewModel
         }
     }
 
+    /// <summary>What leaves the second step as it is: back to the request, or Deny for a suggested setting.</summary>
+    internal string BackLabel => IsSuggestion ? "Deny" : "Back";
+
+    /// <summary>The same as a command.</summary>
+    internal RelayCommand LeaveCommand => IsSuggestion ? DenyCommand : BackCommand;
+
+    /// <summary>What gives what the rows say.</summary>
+    internal string KeepLabel => IsSuggestion ? "Change" : "Always allow";
+
+    private string RowsSaid => string.Join(". ", Rows.Select(row => row.IsSwitch ? $"{row.Label}: {(row.IsOn ? "on" : "off")}" : row.Spoken));
+
     // A yes starts filled in for the request, or for the key the person picked.
     private void Start(AgentAsk? ask)
     {
         var now = _clock.GetLocalNow();
         _asked = ask;
-        _yes = ask is null ? null : AgentYes.First(ask, _access, now);
-        _sizes = ask is null || _yes is null ? [] : AgentYes.Sizes(ask, _access, now);
+        _yes = ask is null ? null : Suggestion?.Yes ?? AgentYes.First(ask, _access, now);
+        _sizes = ask is null || _yes is null ? [] : Suggestion?.Sizes ?? AgentYes.Sizes(ask, _access, now);
         Terms = _yes is null ? null : YesTerms.Of(_yes, _access, now);
         ShowRows();
         OnPropertyChanged(nameof(OffersChoosing));
@@ -89,7 +100,7 @@ internal sealed partial class AgentCardViewModel
     {
         if (InFrontToAllow())
         {
-            _stepSaid = $"Always allow. {string.Join(". ", Rows.Select(row => row.IsSwitch ? $"{row.Label}: {(row.IsOn ? "on" : "off")}" : row.Spoken))}.";
+            _stepSaid = $"Always allow. {RowsSaid}.";
             IsChoosing = true;
             Refresh();
             AskedAnew?.Invoke();
@@ -122,6 +133,7 @@ internal sealed partial class AgentCardViewModel
         _yes = yes;
         Terms = YesTerms.Of(yes, _access, _clock.GetLocalNow());
         ShowRows();
+        OnPropertyChanged(nameof(Question));
         AskedAnew?.Invoke();
     }
 
@@ -162,6 +174,7 @@ internal sealed partial class AgentCardViewModel
             {
                 YesPart.Covers => new AgentCardRow(row, [.. _sizes.Select(size => Sized(yes with { Size = size }, size == yes.Size))], null),
                 YesPart.Also => new AgentCardRow(row, [], isOn => Change(yes with { With = isOn ? yes.With | row.Action : yes.With & ~row.Action })),
+                YesPart.Answer => new AgentCardRow(row, [], null),
                 YesPart.PrivateKeys => new AgentCardRow(row, [], isOn => Change(yes with { WithPrivateKeys = isOn })),
                 YesPart.For => new AgentCardRow(
                     row,

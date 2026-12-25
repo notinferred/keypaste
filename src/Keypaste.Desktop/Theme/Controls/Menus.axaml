@@ -38,6 +38,9 @@
       <Style Selector="^ /template/ Border#LayoutRoot">
         <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
       </Style>
+      <Style Selector="^.setting">
+        <Setter Property="MinWidth" Value="{StaticResource KpAccessMenuWidth}" />
+      </Style>
       <Style Selector="^.new-item">
         <Setter Property="MinWidth" Value="{StaticResource KpNewMenuMinWidth}" />
       </Style>
@@ -166,6 +169,31 @@
               <ctl:KpIcon Name="PART_Check" Classes="choice-check" IsVisible="{Binding $parent[MenuItem].IsChecked}" />
             </Panel>
             <ctl:WordsText Grid.Column="1" Words="{ReflectionBinding}" VerticalAlignment="Center" />
+          </Grid>
+        </DataTemplate>
+      </Setter>
+    </ControlTheme>
+    <!-- What an answer is, before its word: a full dot goes without asking, a ring asks, a bar is never. -->
+    <DataTemplate x:Key="AnswerSigns" x:DataType="x:Object">
+      <StackPanel Classes="signs">
+        <Border Classes="sign free" IsVisible="{ReflectionBinding IsFree}" />
+        <Border Classes="sign ask" IsVisible="{ReflectionBinding IsAsk}" />
+        <Border Classes="sign no" IsVisible="{ReflectionBinding IsNo}" />
+      </StackPanel>
+    </DataTemplate>
+    <!-- A line of a setting's menu: a choice with its answer's sign and a count at its end, a heading, or the rule of a line that says "-". -->
+    <ControlTheme x:Key="SettingChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceCommandItem}" x:DataType="presentation:IMenuChoice">
+      <Setter Property="IsEnabled" Value="{ReflectionBinding IsChoice}" />
+      <Setter Property="Focusable" Value="{ReflectionBinding IsChoice}" />
+      <Setter Property="HeaderTemplate">
+        <DataTemplate x:DataType="x:String">
+          <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{DynamicResource KpMenuRowGap}">
+            <Panel Width="{DynamicResource KpMenuIconSize}" VerticalAlignment="Center">
+              <ctl:KpIcon Name="PART_Check" Classes="choice-check" IsVisible="{Binding $parent[MenuItem].IsChecked}" />
+            </Panel>
+            <ContentControl Grid.Column="1" Classes="answer-signs" Content="{ReflectionBinding $parent[MenuItem].DataContext.Signs}" ContentTemplate="{StaticResource AnswerSigns}" IsVisible="{ReflectionBinding $parent[MenuItem].DataContext.HasSigns}" />
+            <TextBlock Grid.Column="2" Text="{Binding}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="3" Classes="may-small" Text="{ReflectionBinding $parent[MenuItem].DataContext.Count}" />
           </Grid>
         </DataTemplate>
       </Setter>

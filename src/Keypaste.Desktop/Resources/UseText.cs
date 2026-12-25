@@ -1404,4 +1404,46 @@ internal static class UseText
 
     /// <summary>What the undo notice says once a field is deleted.</summary>
     internal static string FieldDeleted(string field) => string.Format(CultureInfo.CurrentCulture, Strings.FieldDeletedKeptInHistory, field);
+
+    /// <summary>What the sheet asks before what an agent can see changes.</summary>
+    internal static string WhatCanItSee(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.WhatCanValueSee, agent);
+
+    /// <summary>Over what is set for one agent alone.</summary>
+    internal static string OnlyFor(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.OnlyForValue, agent);
+
+    /// <summary>How many things are set for one agent alone.</summary>
+    internal static string Overrides(int count) => Plural(count, Strings.OneOverride, Strings.ValueOverrides);
+
+    /// <summary>How many of them are ticked: <c>2 of 3</c>.</summary>
+    internal static string SomeOf(int some, int all) => string.Format(CultureInfo.CurrentCulture, Strings.XOfYLabel, Count(some), Count(all));
+
+    /// <summary>The connect sheet's title once a tool holds keypaste.</summary>
+    internal static string IsSetUp(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValueIsSetUp, tool);
+
+    /// <summary>What to do with the words under it so a tool loads keypaste.</summary>
+    internal static string TypeThisIn(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.TypeThisInValueToLoadIt, tool);
+
+    /// <summary>What loads keypaste in a tool that has nothing to type for it.</summary>
+    internal static string StartAgain(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.StartValueAgainToLoadIt, tool);
+
+    /// <summary>What to do with the lines under it for a tool set up by hand.</summary>
+    internal static string AddTheseTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AddThisToValue, tool);
+
+    /// <summary>The connect sheet's wait for a tool to load keypaste.</summary>
+    internal static string WaitingFor(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.WaitingForValue, tool);
+
+    /// <summary>The end of that wait.</summary>
+    internal static string HasLoaded(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValueHasLoadedIt, tool);
+
+    /// <summary>What to type in a connected tool that hasn't loaded keypaste yet.</summary>
+    internal static string TypeIn(string command, string tool) => string.Format(CultureInfo.CurrentCulture, Strings.TypeValueInTool, command, tool);
+
+    /// <summary>The link that says when an agent asks and changes it.</summary>
+    internal static string WhenItAsks(string when) => string.Format(CultureInfo.CurrentCulture, Strings.WhenItAsksValue, when);
+
+    /// <summary>A setting's end in its menu.</summary>
+    internal static string Until(string end) => string.Format(CultureInfo.CurrentCulture, Strings.UntilValue, end);
+
+    /// <summary>A row of settings as a screen reader says it, with whether the rows it is made of show.</summary>
+    internal static string WithParts(string row, bool show) => string.Format(CultureInfo.CurrentCulture, show ? Strings.PartsShow : Strings.PartsHidden, row);
 }

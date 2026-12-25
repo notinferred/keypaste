@@ -42,6 +42,51 @@
     <Setter Property="Margin" Value="{StaticResource KpAccessFactPad}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- A part of the row above it, further in and lower. -->
+  <Style Selector="ContentPresenter > Border.may-line.part">
+    <Setter Property="MinHeight" Value="{StaticResource KpAccessPartHeight}" />
+  </Style>
+  <Style Selector="Border.may-line.part Button.may-row">
+    <Setter Property="MinHeight" Value="{StaticResource KpAccessPartHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpAccessPartPad}" />
+  </Style>
+  <Style Selector="Border.may-line.part TextBlock.may-name">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Button.may-row.open > Grid > ctl|KpIcon">
+    <Setter Property="RenderTransform" Value="rotate(180deg)" />
+  </Style>
+  <Style Selector="StackPanel.may-answer">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpAccessAnswerGap}" />
+  </Style>
+  <Style Selector="StackPanel.signs">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpAccessSignGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ContentControl.answer-signs">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+  </Style>
+  <Style Selector="Border.sign">
+    <Setter Property="Width" Value="{StaticResource KpAccessSignSize}" />
+    <Setter Property="Height" Value="{StaticResource KpAccessSignSize}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpAccessSignRadius}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.sign.free">
+    <Setter Property="Background" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector="Border.sign.ask">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpAccessSignRing}" />
+  </Style>
+  <Style Selector="Border.sign.no">
+    <Setter Property="Height" Value="{StaticResource KpAccessNeverHeight}" />
+    <Setter Property="Background" Value="{DynamicResource KpDanger}" />
+  </Style>
   <Style Selector="StackPanel.may-values">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpAccessValueGap}" />
@@ -63,6 +108,9 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.may-value.was">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="TextBlock.may-small">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />

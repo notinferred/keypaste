@@ -1,4 +1,5 @@
 using Keypaste.Core.Agents;
+using Keypaste.Desktop.ViewModels.Agents;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
@@ -17,12 +18,12 @@ internal sealed partial class AgentCardRow : ObservableObject
 
     /// <summary>What it says.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Value), nameof(Except), nameof(HasExcept), nameof(IsOn), nameof(Spoken), nameof(Label))]
+    [NotifyPropertyChangedFor(nameof(Value), nameof(Except), nameof(HasExcept), nameof(Was), nameof(HasWas), nameof(IsOn), nameof(Spoken), nameof(Label))]
     internal partial YesRow Row { get; private set; }
 
     /// <summary>What its menu offers.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMenu))]
+    [NotifyPropertyChangedFor(nameof(HasMenu), nameof(IsFact))]
     internal partial IReadOnlyList<AgentCardChoice> Choices { get; private set; }
 
     /// <summary>Its heading.</summary>
@@ -36,6 +37,18 @@ internal sealed partial class AgentCardRow : ObservableObject
 
     /// <summary>Whether it leaves anything out.</summary>
     internal bool HasExcept => Except.Length > 0;
+
+    /// <summary>The answer it changes, or empty.</summary>
+    internal string Was => Row.Was;
+
+    /// <summary>Whether it changes an answer.</summary>
+    internal bool HasWas => Was.Length > 0;
+
+    /// <summary>The sign of the answer it changes to; nothing for a row about something else.</summary>
+    internal AnswerSigns Signs => Row.Answer is { } answer ? AnswerSigns.Of([answer]) : AnswerSigns.None;
+
+    /// <summary>Whether it only says something.</summary>
+    internal bool IsFact => !IsSwitch && !HasMenu;
 
     /// <summary>Whether it is a switch.</summary>
     internal bool IsSwitch => _turn is not null;
@@ -57,7 +70,7 @@ internal sealed partial class AgentCardRow : ObservableObject
     }
 
     /// <summary>What a screen reader says for it.</summary>
-    internal string Spoken => IsSwitch ? Label : HasExcept ? $"{Label}: {Word.Join(Value)}, {Except}" : $"{Label}: {Word.Join(Value)}";
+    internal string Spoken => IsSwitch ? Label : HasWas ? $"{Label}: {Word.Join(Value)}, was {Was}" : HasExcept ? $"{Label}: {Word.Join(Value)}, {Except}" : $"{Label}: {Word.Join(Value)}";
 
     /// <summary>Whether it is the same row as another, whatever each says.</summary>
     internal bool IsSame(AgentCardRow other) => Row.Part == other.Row.Part && Row.Action == other.Row.Action;

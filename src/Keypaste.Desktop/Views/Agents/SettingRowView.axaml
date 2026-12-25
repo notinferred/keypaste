@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.SettingRowView"
+             x:DataType="vm:AgentSettingRow">
+  <!-- One button for both: with a menu it opens it, and without one it does what the row does. -->
+  <Button Name="Setting" Classes="may-row" Classes.open="{Binding IsOpen}" Command="{Binding PressCommand}" AutomationProperties.Name="{Binding Spoken}">
+    <Grid ColumnDefinitions="*,Auto,Auto">
+      <ctl:WordsText Classes="may-name" Words="{Binding Name}" />
+      <StackPanel Grid.Column="1" Classes="may-values">
+        <StackPanel Classes="may-answer">
+          <ContentControl Classes="answer-signs" Content="{Binding Signs}" ContentTemplate="{StaticResource AnswerSigns}" IsVisible="{Binding HasSigns}" />
+          <TextBlock Classes="may-value" Text="{Binding Value}" />
+        </StackPanel>
+        <TextBlock Classes="may-small" Text="{Binding Until}" IsVisible="{Binding HasUntil}" />
+      </StackPanel>
+      <ctl:KpIcon Grid.Column="2" Icon="chevron-down" />
+    </Grid>
+    <Button.Flyout>
+      <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="setting" ItemContainerTheme="{StaticResource SettingChoiceItem}" />
+    </Button.Flyout>
+  </Button>
+</UserControl>

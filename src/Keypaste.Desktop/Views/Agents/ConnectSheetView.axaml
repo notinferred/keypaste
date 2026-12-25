@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.ConnectSheetView"
+             x:DataType="vm:ConnectAgentViewModel">
+  <Grid RowDefinitions="*,Auto" ctl:FormKeys.Cancel="{Binding CloseCommand}">
+    <ScrollViewer Classes="sheets-scroll">
+    <StackPanel>
+      <StackPanel Classes="sheet-title">
+        <ctl:IconTile Classes="plain in-title" Icon="{Binding Icon}" Mark="{Binding Mark}" IsVisible="{Binding HasTile}" />
+        <StackPanel>
+          <TextBlock Name="ConnectTitle" Classes="dialog-title" Text="{Binding Title}" ctl:Announcer.Says="{Binding Title}" />
+          <StackPanel Classes="starts-as" IsVisible="{Binding StartsAsAll}">
+            <ctl:KpIcon Icon="users" />
+            <TextBlock Text="{x:Static res:Strings.SameAsAllAgents}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+
+      <ItemsControl Name="Tools" Classes="choice-tiles tools" ItemsSource="{Binding Tiles}" IsVisible="{Binding ChoosesTool}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ChoiceTile">
+            <agents:ChoiceTileView />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <StackPanel IsVisible="{Binding ChoosesSight}">
+        <StackPanel Classes="sheet-lines" IsVisible="{Binding NamesIt}">
+          <ctl:BoxedTable Classes="in-sheet">
+            <ctl:GroupedRows>
+              <ctl:FieldRow Label="{x:Static res:Strings.Name}">
+                <TextBox Name="AgentName" Classes="field" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.Name}" />
+              </ctl:FieldRow>
+            </ctl:GroupedRows>
+          </ctl:BoxedTable>
+          <TextBlock Classes="body danger" Text="{Binding NameProblem}" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" />
+        </StackPanel>
+        <Grid Classes="seen-label" ColumnDefinitions="*,Auto">
+          <TextBlock Classes="section-heading" Text="{x:Static res:Strings.WhatCanItSee}" />
+          <StackPanel Grid.Column="1">
+            <ctl:KpIcon Icon="eye" />
+            <TextBlock Classes="section-heading" Text="{x:Static res:Strings.NamesNeverValues}" />
+          </StackPanel>
+        </Grid>
+        <agents:SeenPickerView DataContext="{Binding Picker}" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding Loads}">
+        <TextBlock Name="LoadWords" Classes="sheet-load" Text="{Binding LoadWords}" />
+        <ctl:BoxedTable Classes="diff load-lines" IsVisible="{Binding ShowsLines}">
+          <SelectableTextBlock Name="LoadLines" Classes="diff-lines plain" Text="{Binding Lines}" />
+        </ctl:BoxedTable>
+      </StackPanel>
+      <TextBlock Classes="body danger sheet-load" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
+    </StackPanel>
+    </ScrollViewer>
+    <Grid Grid.Row="1" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+      <StackPanel Classes="sheet-wait" HorizontalAlignment="Left" IsVisible="{Binding Loads}">
+        <ctl:Spinner IsVisible="{Binding Waits}" />
+        <ctl:KpIcon Classes="small ok" Icon="check" IsVisible="{Binding HasLoaded}" />
+        <TextBlock Name="WaitWords" Text="{Binding WaitWords}" ctl:Announcer.Says="{Binding WaitWords}" />
+      </StackPanel>
+      <StackPanel Grid.Column="1">
+        <Button Name="Cancel" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" IsVisible="{Binding !Loads}" />
+        <Button Name="Continue" Classes="primary" Content="{x:Static res:Strings.Continue}" Command="{Binding ContinueCommand}" IsVisible="{Binding ChoosesTool}" />
+        <Button Name="Connect" Classes="primary" Content="{x:Static res:Strings.Connect}" Command="{Binding ConnectCommand}" IsVisible="{Binding ChoosesSight}" />
+        <Button Name="CopyLines" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyCommand}" IsVisible="{Binding ShowsLines}" AutomationProperties.Name="{x:Static res:Strings.CopyIt}" />
+        <Button Name="Done" Classes="primary" Content="{x:Static res:Strings.Done}" Command="{Binding CloseCommand}" IsVisible="{Binding Loads}" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>
