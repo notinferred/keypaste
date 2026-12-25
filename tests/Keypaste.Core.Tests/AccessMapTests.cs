@@ -539,6 +539,146 @@ public sealed class AccessMapTests : IDisposable
         Assert.Equal((AccessRule.Block, AccessRule.Allow), (Asking(now, item).Decide(default).Answer, Decide(now, Home("blog"))));
     }
 
+    /// <summary>A yes for the very item decides over a folder's never once the folder is gone as it did while it was there, and a wider one asks.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void AYesForAnItem_DecidesAsBefore_OnceARefusedFolderIsGone(bool isAnsweredAfter, bool isAboutSeeing)
+    {
+        var folder = FolderOf(_login);
+        var item = IdOf(_login);
+        var never = Never(new AccessPlace { Vault = Id, Folder = folder });
+        var yes = Yes(new AccessPlace { Vault = Id, Item = item });
+        var kept = Written([Yes(AccessPlace.Everywhere) with { Id = "wide" }, .. isAboutSeeing ? [] : new[] { never }, .. isAnsweredAfter ? [] : new[] { yes }]);
+        kept = isAboutSeeing ? kept with { Seen = [.. kept.Seen, new SightSentence("never", Who.AllAgents, never.Place, Sight.Never)] } : kept;
+        var expected = isAboutSeeing ? AccessRule.Ask : AccessRule.Allow;
+        Assert.Equal(isAnsweredAfter || isAboutSeeing ? AccessRule.Block : AccessRule.Allow, Decide(Follow(kept), _login));
+
+        Assert.Equal(DeletionOutcome.Recycled, _vault.RemoveEntry(_login, out var recycled));
+        Assert.Equal(GroupOutcome.Deleted, _vault.DeleteGroup("Work"));
+        Assert.NotEqual(RestoreOutcome.NothingMatched, _vault.RestoreRecycled(recycled));
+        kept = isAnsweredAfter ? Follow(kept).With(yes) : kept;
+        var now = Follow(kept);
+        Assert.Equal((expected, AccessRule.Ask), (Asking(now, item).Decide(default).Answer, Decide(now, Home("blog"))));
+        Assert.Equal([new AccessAttention("never", PlaceState.Unknown)], now.Attention);
+
+        // Shown again, the item is what the person says; and one press ends the never.
+        var shown = Follow(now.With(new SightSentence("shown", _agent, yes.Place, Sight.Shown)));
+        Assert.Equal(AccessRule.Allow, Asking(shown, item).Decide(default).Answer);
+        now = Follow(now.Settled("never", null));
+        Assert.Equal((AccessRule.Allow, AccessRule.Allow), (Asking(now, item).Decide(default).Answer, Decide(now, Home("blog"))));
+        Assert.Empty(now.Attention);
+    }
+
+    /// <summary>Deleting a folder in keypaste asks once whether its nevers stay on its items, those of the folders inside it included, and leaves nothing unsettled.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AFolderDeletedHere_LeavesItsNeverOnItsItems_OrEndsIt(bool staysOnItems)
+    {
+        var outer = FolderOf(_login);
+        var inner = _vault.ReadAccessPlaces().Items.Single(held => string.Equals(held.Id, IdOf(_login), StringComparison.OrdinalIgnoreCase)).Folders[0];
+        Assert.NotEqual(inner, outer);
+        _vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = "other", Password = "x" });
+        var (login, other) = (IdOf(_login), IdOf(new EntryName("Work", "other")));
+        var kept = Written(
+            Never(new AccessPlace { Vault = Id, Folder = inner }) with { Id = "inner" },
+            Never(new AccessPlace { Vault = Id, Folder = outer }),
+            Yes(AccessPlace.Everywhere));
+        kept = kept with { Seen = [.. kept.Seen, new SightSentence("seen", Who.Agent("codex"), new AccessPlace { Vault = Id, Folder = inner }, Sight.Never)] };
+        var before = Follow(kept);
+        Assert.Equal(["inner", "seen"], before.HeldByFolder(inner));
+        Assert.Equal(["inner", "seen", "never"], before.HeldByFolder(outer));
+
+        kept = before.WithoutFolder(outer, staysOnItems);
+        Assert.Equal(GroupOutcome.Deleted, _vault.DeleteGroup("Work"));
+        RestoreAll();
+        var now = Follow(kept);
+        var expected = staysOnItems ? AccessRule.Block : AccessRule.Allow;
+        Assert.Equal((expected, expected, AccessRule.Allow), (Asking(now, login).Decide(default).Answer, Asking(now, other).Decide(default).Answer, Decide(now, Home("blog"))));
+        Assert.Equal(staysOnItems ? Sight.Never : Sight.Unlisted, now.Request(Who.Agent("codex"), AccessActions.Read, login, "KEY", _secret)!.Sees(default).Sight);
+        Assert.Empty(now.Attention);
+    }
+
+    /// <summary>A folder's name is kept for the person, as it was when last read, and changes no answer.</summary>
+    [Fact]
+    public void ADeletedFoldersNever_StillNamesTheFolder()
+    {
+        var kept = Follow(Written(Never(new AccessPlace { Vault = Id, Folder = FolderOf(_login) }))).Sentences;
+        string? Named(AccessSentences sentences) => sentences.Access.Single(sentence => sentence.Id == "never").Place.FolderName;
+        Assert.Equal("Work", Named(kept));
+
+        Assert.Equal(GroupOutcome.Renamed, _vault.RenameGroup("Work", "Office", out _));
+        var renamed = Follow(kept);
+        Assert.Equal(("Office", true), (Named(renamed.Sentences), renamed.HasChanged));
+        Assert.DoesNotContain(renamed.With(Never(new AccessPlace { Vault = Id, Folder = FolderOf(new EntryName("Office/AWS", _login.Title)) }) with { Id = "again" }).Access, sentence => sentence.Id == "never");
+
+        Assert.Equal(GroupOutcome.Deleted, _vault.DeleteGroup("Office"));
+        var gone = Follow(renamed.Sentences);
+        Assert.Equal([new AccessAttention("never", PlaceState.Unknown)], gone.Attention);
+        Assert.Equal(Named(renamed.Sentences), Named(gone.Sentences));
+    }
+
+    /// <summary>Each copy made its own takes one of each never, however many copies say the same.</summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(6)]
+    public void EachCopy_TakesTheFirstsNeversOnce(int copies)
+    {
+        var place = new AccessPlace { Vault = Id, Item = IdOf(_login) };
+        var kept = Follow(Written(Never(place), Never(place) with { Id = "field", Place = place with { Field = "KEY" }, OtherFields = ["OTHER"] })).Sentences;
+        _vault.Save();
+
+        for (var number = 0; number < copies; number++)
+        {
+            var path = Path.Combine(_directory, $"copy{number}.kdbx");
+            File.Copy(_vault.Path, path);
+            using var copy = ClaimedVault.Open(path, EnvStoreTests.MasterPassword);
+            var identity = VaultIdentity.Of(_directory, path);
+            kept = LinkedAccess.Read(copy, identity, kept).Separate();
+
+            // Read back from a file, no two sentences share a list.
+            kept = kept with { Access = [.. kept.Access.Select(sentence => sentence with { OtherFields = [.. sentence.OtherFields] })] };
+            Assert.Equal(AccessRule.Block, Asking(LinkedAccess.Read(copy, identity, kept), IdOf(_login)).Decide(default).Answer);
+        }
+
+        Assert.Equal(2 * (copies + 1), kept.Access.Count(held => !held.IsDefault));
+        Assert.All(kept.Access.Where(held => held.Place.Field is not null), held => Assert.Equal([RequestSubject.OfField("OTHER")], held.OtherFields));
+    }
+
+    /// <summary>A stage renamed in another copy, and merged, is still the production it was read as here.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AProductionStageRenamedElsewhere_StaysProduction(bool isNever)
+    {
+        ProjectVariables.Set(_vault, "shop", "prod", "API_KEY", "x");
+        ProjectRecords.Ensure(_vault, "shop");
+        _vault.Save();
+        var item = IdOf(Home("shop", "prod"));
+        var expected = isNever ? AccessRule.Block : AccessRule.Ask;
+        var kept = Follow(isNever
+            ? Written(Never(new AccessPlace { Stages = StageKind.Production }), Yes(AccessPlace.Everywhere))
+            : Written(Yes(new AccessPlace { Stages = StageKind.Development }))).Sentences;
+        Assert.Equal(expected, Asking(Follow(kept), item).Decide(default).Answer);
+
+        var path = Path.Combine(_directory, "other.kdbx");
+        File.Copy(_vault.Path, path);
+
+        using (var other = ClaimedVault.Open(path, EnvStoreTests.MasterPassword, new ManualClock(DateTimeOffset.UtcNow.AddHours(1))))
+        {
+            Assert.True(StageRename.Preview(other, "shop", "prod", "live").TryApply(other, out var problem), problem);
+            other.Save();
+        }
+
+        using var merged = ClaimedVault.Open(path, EnvStoreTests.MasterPassword);
+        Assert.Equal(VaultMergeOutcome.Merged, _vault.MergeInto(merged, out _));
+        var now = LinkedAccess.Read(merged, Identity, kept);
+        Assert.Equal(expected, Asking(now, item).Decide(default).Answer);
+        Assert.Equal(AccessMaps.PlaceIn(merged, Id, "shop", "live").Stage, Assert.Single(now.NamedOtherwise));
+    }
+
     /// <summary>An item moved out of a folder that is still there leaves its never, as one taken out of a project does.</summary>
     [Fact]
     public void AnItemMovedOutOfAFolder_LeavesItsNever()
@@ -577,7 +717,7 @@ public sealed class AccessMapTests : IDisposable
         var moved = LinkedAccess.Read(opened, there, unsaid.Moved(Id));
         Assert.Empty(moved.MayBe);
         Assert.Equal((AccessRule.Allow, AccessRule.Block, AccessRule.Allow), Answers(moved));
-        Assert.Equal([new KnownVault(Id, there.Key, kept.Vaults[0].Root)], Follow(moved.Sentences).MayBe);
+        Assert.Equal([new KnownVault(Id, there.Key, kept.Vaults[0].Root, there.Path)], Follow(moved.Sentences).MayBe);
 
         var copied = LinkedAccess.Read(opened, there, unsaid.Separate());
         Assert.Empty(copied.MayBe);
@@ -628,7 +768,7 @@ public sealed class AccessMapTests : IDisposable
         var written = isNever
             ? Written(Never(new AccessPlace { Stages = StageKind.Production }), Yes(AccessPlace.Everywhere))
             : Written(Yes(new AccessPlace { Stages = StageKind.Development }));
-        var kept = Follow(written with { ProductionStages = [PlaceOf("shop", "live").Stage!] }).Sentences;
+        var kept = Follow(written with { Stages = [new KnownStage(PlaceOf("shop", "live").Stage!, IsProduction: true)] }).Sentences;
         Assert.Equal(expected, Decide(Follow(kept), Home("shop", "live")));
 
         Assert.True(StageRemoval.Preview(_vault, "shop", "live").TryApply(_vault, out var problem), problem);
@@ -792,6 +932,20 @@ public sealed class AccessMapTests : IDisposable
 
         Assert.All(fields, field => Assert.Equal(AccessRule.Block, converted.Request(_agent, AccessActions.Read, field.Item, field.Field, text)!.Decide(default).Answer));
         Assert.Empty(converted.Attention);
+    }
+
+    /// <summary>A variable whose item was in Trash at the upgrade is still blocked once it is back, under its own item or, where the home item was, under that.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhatWasSetForAVariableInTrash_HoldsOnceItIsBack(bool isOwnItem)
+    {
+        var home = new string('b', 32);
+        var item = isOwnItem ? SplitVariable.IdOf(Guid.ParseExact(home, "N"), "KEY").ToString("N") : home;
+        var rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent.Name!, home, RequestSubject.OfField("KEY"), AccessRule.Block), confirmed: true);
+        var converted = AccessConversion.Convert(rules, AccessMaps.Known("v"), [], [home]);
+        var back = AccessMaps.Of("v", [], [new MappedItem(item, new EntryName("services", "KEY"), [], []) { Subjects = ["KEY"] }]);
+        Assert.Equal(AccessRule.Block, back.Follow(converted).Request(_agent, AccessActions.Read, item, "KEY", _secret)!.Decide(default).Answer);
     }
 
     private VaultIdentity Identity => VaultIdentity.Of(_directory, _vault.Path);

@@ -3388,8 +3388,8 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>Its root group's UUID, which a copy of its file shares, every live item's place, every live folder's UUID, and what each item is to each project, read together, for finding what an access sentence names.</summary>
-    internal (string Root, IReadOnlyList<Agents.MappedItem> Items, IReadOnlySet<string> Folders, Projects.ProjectMemberships Memberships) ReadAccessPlaces()
+    /// <summary>Its root group's UUID, which a copy of its file shares, every live item's place, every live folder, and what each item is to each project, read together, for finding what an access sentence names.</summary>
+    internal (string Root, IReadOnlyList<Agents.MappedItem> Items, IReadOnlyDictionary<string, Agents.MappedFolder> Folders, Projects.ProjectMemberships Memberships) ReadAccessPlaces()
     {
         lock (_state)
         {

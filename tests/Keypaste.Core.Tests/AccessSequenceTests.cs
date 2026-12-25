@@ -125,10 +125,10 @@ internal sealed class AccessSequenceModel : IDisposable
             : [new("wide", _agent, AccessActions.Read, AccessPlace.Everywhere, null, AccessRule.Allow), new("it", Who.AllAgents, AccessActions.Read, place, null, AccessRule.Block)];
         var sentences = AccessMaps.Over([known], written);
 
-        // The stage is refused as one the person counts as production, wherever a name says nothing of it.
+        // The stage is refused as production, which its name says when it is first read or else the person, and no name after.
         if (made.Counted)
         {
-            sentences = AccessMaps.Over([known], [written[0], written[1] with { Place = new AccessPlace { Stages = StageKind.Production } }]) with { ProductionStages = [place.Stage!] };
+            sentences = AccessMaps.Over([known], [written[0], written[1] with { Place = new AccessPlace { Stages = StageKind.Production } }]) with { Stages = EnvProfileNames.IsProtected(stage!.Name) ? [] : [new KnownStage(place.Stage!, IsProduction: true)] };
         }
 
         told?.Add($"WRITE {(made.Yes ? "yes" : made.Counted ? "never in production + yes everywhere" : "never + yes everywhere")} {target.Name}/{stage?.Name}");

@@ -134,7 +134,7 @@ public sealed class AccessCaseTests : IDisposable
     {
         var item = new EntryName("Bank", "login");
         _vault.AddEntry(new VaultEntry { GroupPath = "Bank", Title = "login", Password = "x" });
-        var folder = AccessMap.Read(_vault, Identity.Key).Find(_vault.EntryUuid(item)!)[0].Folders[0];
+        var folder = AccessMap.Read(_vault, Identity).Find(_vault.EntryUuid(item)!)[0].Folders[0];
         var kept = Real(Written(Says("never", _all, AccessRule.Block, new AccessPlace { Vault = Id, Folder = folder }), Says("yes", _agent, AccessRule.Allow, AccessPlace.Everywhere))).Sentences;
         Assert.Equal(AccessRule.Block, Real(kept, item));
         Assert.Equal(DeletionOutcome.Recycled, _vault.RemoveEntry(item));
@@ -446,6 +446,10 @@ public sealed class AccessCaseTests : IDisposable
 
         var named = kept with { Access = [.. kept.Access, Says("named", _agent, AccessRule.Allow, new AccessPlace { Vault = _key, Item = _a, Field = "RENAMED" })] };
         Assert.Equal((AccessRule.Allow, AccessRule.Ask), (Of(named, "RENAMED", "RENAMED", "OTHER"), Of(named, "OTHER", "RENAMED", "OTHER")));
+
+        // One that says its kind settles it as well.
+        named = named with { Access = [.. named.Access.Select(sentence => sentence.Id == "named" ? sentence with { Kind = new RuledType(FieldType.Text) } : sentence)] };
+        Assert.Equal((AccessRule.Allow, AccessRule.Ask), (Of(named, "RENAMED", "RENAMED", "OTHER"), Of(named, "OTHER", "RENAMED", "OTHER")));
     }
 
     /// <summary>A name read in a file that only has the vault's path is another project's, so the sentence isn't bound to it.</summary>
@@ -468,29 +472,98 @@ public sealed class AccessCaseTests : IDisposable
         Assert.Equal(AccessRule.Ask, Decide(Map([], Item(_a)), written, _a));
     }
 
-    /// <summary>What a stage's new name would loosen, which the app asks about first.</summary>
-    [Fact]
-    public void ARenameThatChangesAStagesKind_TellsWhatItLoosens()
+    /// <summary>A stage is what it was first read as, whatever it is called after, until the person says otherwise.</summary>
+    [Theory]
+    [InlineData("prod", "live")]
+    [InlineData("live", "prod")]
+    public void AStage_StaysProductionOrNot_UnderAnyName(string first, string later)
     {
-        var map = Map([Record("p", "shop", ("s1", "prod"), ("s2", "live"))], Item(_a, "env:shop:prod"));
+        var (before, after) = (Map([Record("p", "shop", ("s1", first))], Item(_a, $"env:shop:{first}")), Map([Record("p", "shop", ("s1", later))], Item(_a, $"env:shop:{later}")));
         var written = Written(
             Says("never", _all, AccessRule.Block, new AccessPlace { Stages = StageKind.Production }),
-            Says("dev", _agent, AccessRule.Allow, new AccessPlace { Stages = StageKind.Development }),
-            Says("ask-dev", _agent, AccessRule.Ask, new AccessPlace { Stages = StageKind.Development }),
-            Says("wide", _agent, AccessRule.Allow, AccessPlace.Everywhere));
+            Says("dev", _agent, AccessRule.Allow, new AccessPlace { Stages = StageKind.Development }));
+        var expected = first == "prod" ? AccessRule.Block : AccessRule.Allow;
+        var other = first == "prod" ? AccessRule.Allow : AccessRule.Block;
+        var read = before.Follow(written);
+        Assert.Equal((expected, true), (Decide(before, written, _a), read.HasChanged));
+        Assert.Empty(read.NamedOtherwise);
 
-        Assert.Equal(["never", "dev"], map.Follow(written).LoosenedByRename("s1", "main"));
-        Assert.Equal(["ask-dev"], map.Follow(written).LoosenedByRename("s2", "prod"));
-        Assert.Empty(map.Follow(written).LoosenedByRename("s1", "prod-eu"));
-        Assert.Empty(map.Follow(written).LoosenedByRename("s2", "main"));
-        Assert.Empty(map.Follow(written with { ProductionStages = ["s1"] }).LoosenedByRename("s1", "main"));
+        var now = after.Follow(read.Sentences);
+        Assert.Equal((expected, false), (Decide(after, read.Sentences, _a), now.HasChanged));
+        Assert.Equal((first == "prod", "s1"), (now.IsProduction("s1"), Assert.Single(now.NamedOtherwise)));
+
+        var said = now.WithProduction("s1", later == "prod");
+        Assert.Equal((other, later == "prod"), (Decide(after, said, _a), after.Follow(said).IsProduction("s1")));
+        Assert.Empty(after.Follow(said).NamedOtherwise);
+        Assert.Equal(other, Decide(before, said, _a));
+    }
+
+    /// <summary>One stage of two joined keeps being production if either was.</summary>
+    [Fact]
+    public void TwoStagesJoined_AreProductionIfEitherWas()
+    {
+        var written = Written(Says("never", _all, AccessRule.Block, new AccessPlace { Stages = StageKind.Production }), Says("wide", _agent, AccessRule.Allow, AccessPlace.Everywhere));
+        var kept = Map([Record("p", "shop", ("s1", "live"), ("s2", "prod"))]).Follow(written).Sentences;
+        var joined = Map([Record("p", "shop", ("s1", "live")), Record("p", "shop", ("s2", "live")) with { Same = [new ProjectAlias("s2", "s1")] }], Item(_a, "env:shop:live"));
+        Assert.Equal(AccessRule.Block, Decide(joined, kept, _a));
+        Assert.Equal(AccessRule.Allow, Decide(joined, joined.Follow(kept).WithProduction("s2", isProduction: false), _a));
+    }
+
+    /// <summary>Production is stricter only where the person made it so: a yes for every stage, project or thing in sight covers it, whatever is kept of the stage.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AWideYes_CoversProduction(bool isKeptAsProduction)
+    {
+        var map = Map([Record("p", "shop", ("s1", "prod"))], Item(_a, "env:shop:prod"));
+
+        foreach (var place in new AccessPlace[] { AccessPlace.Everywhere, new() { Stages = StageKind.Any }, new() { InSight = true }, Shop, Shop with { Stage = "s1" } })
+        {
+            var written = Written(Says("yes", _agent, AccessRule.Allow, place));
+            Assert.Equal(AccessRule.Allow, Decide(map, isKeptAsProduction ? map.Follow(written).WithProduction("s1", isProduction: true) : written, _a));
+        }
+    }
+
+    /// <summary>What a deleted folder's sentence did where another was as close: the item's own answer and a never go on deciding.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhatStaysOnAFoldersItems_LoosensNothing(bool isNever)
+    {
+        var folder = new string('f', 32);
+        AccessMap In(params string[] folders) => AccessMaps.Of(_key, [Record("p", "shop")], [Item(_a, "env:shop") with { Folders = folders }, Item(_b) with { Folders = folders }], folders);
+        var answer = isNever ? AccessRule.Block : AccessRule.Ask;
+        var place = new AccessPlace { Vault = _key, Folder = folder };
+        var written = Written(
+            Says("folder", _agent, answer, place),
+            Says("project", _all, isNever ? AccessRule.Ask : AccessRule.Block, Shop),
+            Says("item", _agent, AccessRule.Allow, new AccessPlace { Vault = _key, Item = _b }),
+            Says("wide", _agent, AccessRule.Allow, AccessPlace.Everywhere));
+        var read = In(folder).Follow(written);
+        Assert.Equal((AccessRule.Block, AccessRule.Allow), (Decide(In(folder), written, _a), Decide(In(folder), written, _b)));
+        Assert.Equal(["folder"], read.HeldByFolder(folder));
+
+        var kept = read.WithoutFolder(folder, staysOnItems: true);
+        Assert.Equal((AccessRule.Block, AccessRule.Allow), (Decide(In(), kept, _a), Decide(In(), kept, _b)));
+        Assert.Empty(In().Follow(kept).Attention);
+    }
+
+    /// <summary>A vault is told to the person by its path, which no text about it repeats.</summary>
+    [Fact]
+    public void AVaultsPath_IsForThePersonOnly()
+    {
+        var open = AccessMaps.Of("v2", [], [Item(_a)]).Follow(Written() with { Vaults = [AccessMaps.Known(_key) with { Key = "v2" }] });
+        var known = Assert.Single(open.MayBe);
+        Assert.Equal("path of v1", known.Path);
+        Assert.DoesNotContain(known.Path, $"{known} {open.Sentences} {open.Request(_agent, AccessActions.Read, _a, "KEY", _secret)!.Decide(default)}", StringComparison.Ordinal);
+        Assert.Equal(new KnownVault(_key, "v2", "root of v2", "path of v2"), Assert.Single(open.Moved(_key).Vaults));
     }
 
     /// <summary>A stage the person counts as production is that stage under any name.</summary>
     [Fact]
     public void AStageCountedAsProduction_StaysSoWhenRenamed()
     {
-        var written = Written(Says("never", _all, AccessRule.Block, new AccessPlace { Stages = StageKind.Production }), Says("wide", _agent, AccessRule.Allow, AccessPlace.Everywhere)) with { ProductionStages = ["s1"] };
+        var written = Written(Says("never", _all, AccessRule.Block, new AccessPlace { Stages = StageKind.Production }), Says("wide", _agent, AccessRule.Allow, AccessPlace.Everywhere)) with { Stages = [new KnownStage("s1", IsProduction: true)] };
 
         Assert.Equal(AccessRule.Block, Decide(Map([Record("p", "shop", ("s1", "live"))], Item(_a, "env:shop:live")), written, _a));
         Assert.Equal(AccessRule.Block, Decide(Map([Record("p", "shop", ("s1", "eu"), ("s2", "live"))], Item(_a, "env:shop:eu")), written, _a));

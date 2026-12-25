@@ -1,3 +1,4 @@
+using System.Numerics;
 using Keypaste.Core.Projects;
 
 namespace Keypaste.Core.Agents;
@@ -57,7 +58,7 @@ internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State
         && Place with { Project = null, Stage = null, Names = null } == later.Place with { Project = null, Stage = null, Names = null };
 
     /// <summary>The place by its IDs, whatever its names were when each sentence was written.</summary>
-    private AccessPlace Meant => Reaches is [var own, ..] ? Place with { Project = own.Project, Stage = own.Stage, Names = null } : Place;
+    private AccessPlace Meant => Reaches is [var own, ..] ? Place with { Project = own.Project, Stage = own.Stage, Names = null } : Place with { FolderName = null };
 
     /// <summary>Whether it is about the project or stage an item is in there, or is to be.</summary>
     internal bool IsAt(ItemPlace? at) => at is not null
@@ -88,8 +89,9 @@ internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State
 /// <remarks>
 /// <para>
 /// It is read again after each change to the vault, one synced from another computer included, and <see cref="Sentences"/> is saved each
-/// time <see cref="HasChanged"/> is set. Reading keeps only a vault met for the first time, the ID and today's name of a project a
-/// sentence names, and that a yes has ended, so a missed save makes no answer looser. Nothing read while <see cref="MayBe"/> is open is kept.
+/// time <see cref="HasChanged"/> is set. Reading keeps only a vault and a stage met for the first time, today's name of a project or
+/// folder a sentence names and the project's ID, and that a yes has ended, so a missed save makes no answer looser, but for a stage renamed
+/// before it was ever kept as production. Nothing read while <see cref="MayBe"/> is open is kept.
 /// </para>
 /// <para>A key is judged by the stage it is asked for in, and by every stage it is in when none is named, the strictest answer deciding.
 /// A yes needs the item to be a <see cref="Projects.StageMembership.Member"/> there. An ask or never also holds for each stage the item may
@@ -108,9 +110,9 @@ public sealed class LinkedAccess
     private readonly IReadOnlyList<PlacedSentence> _access;
     private readonly IReadOnlyList<PlacedSentence> _seen;
     private readonly ILookup<string, FieldKind> _keptKinds;
-    private readonly HashSet<string> _production;
+    private readonly IReadOnlyDictionary<string, bool> _production;
 
-    internal LinkedAccess(AccessMap map, AccessSentences sentences, bool hasChanged, IReadOnlyList<PlacedSentence> access, IReadOnlyList<PlacedSentence> seen, VaultInUse vault)
+    internal LinkedAccess(AccessMap map, AccessSentences sentences, bool hasChanged, IReadOnlyList<PlacedSentence> access, IReadOnlyList<PlacedSentence> seen, VaultInUse vault, IReadOnlyDictionary<string, bool> production)
     {
         _map = map;
         Sentences = sentences;
@@ -118,7 +120,7 @@ public sealed class LinkedAccess
         _access = access;
         _seen = seen;
         _vault = vault;
-        _production = [.. sentences.ProductionStages.SelectMany(map.StagesOf)];
+        _production = production;
         _keptKinds = sentences.KeptKinds.ToLookup(kept => kept.Item, StringComparer.OrdinalIgnoreCase);
     }
 
@@ -133,7 +135,7 @@ public sealed class LinkedAccess
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(sentences);
-        return AccessMap.Read(vault, identity.Key).Follow(sentences);
+        return AccessMap.Read(vault, identity).Follow(sentences);
     }
 
     /// <summary>The vault's ID, which <see cref="AccessPlace.Vault"/> names it by, or null until the person says which vault it is (<see cref="MayBe"/>).</summary>
@@ -219,33 +221,108 @@ public sealed class LinkedAccess
 
     private IReadOnlyList<PlacedSentence> Added(AccessStatement sentence) => MayBe.Count == 0
         ? _map.Place(_map.Said(sentence, Vault), _vault)
-        : throw new InvalidOperationException("the person hasn't said which vault this is");
+        : throw Open;
+
+    private static InvalidOperationException Open => new("the person hasn't said which vault this is");
 
     private static bool IsReplaced(PlacedSentence held, IReadOnlyList<PlacedSentence> added) =>
         added.Any(placed => held.IsSame(placed) && (placed.Sentence.End is null || held.Sentence.End is not null));
 
     /// <summary>
-    /// The sentences that stop refusing or asking, or start allowing, where a stage's new name says another kind than its old one, so the
-    /// person is asked before it is renamed. Adding a production stage to <see cref="AccessSentences.ProductionStages"/> first keeps it one.
+    /// The live stages whose name says another kind than they are kept as, by ID: one called prod after a rename is still not production,
+    /// and one called live still is, until the person says otherwise.
     /// </summary>
+    public IReadOnlyList<string> NamedOtherwise => _map.NamedOtherwise(_production);
+
+    /// <summary>Whether a stage is production; one this vault doesn't hold isn't.</summary>
     /// <param name="stage">Any ID the stage has.</param>
-    /// <param name="name">The name it is to have.</param>
-    /// <returns>Their IDs; none for a stage that stays what it is.</returns>
-    public IReadOnlyList<string> LoosenedByRename(string stage, string name)
+    /// <returns>Whether it is.</returns>
+    public bool IsProduction(string stage)
     {
         ArgumentNullException.ThrowIfNull(stage);
-        ArgumentNullException.ThrowIfNull(name);
+        return _production.GetValueOrDefault(_map.KeyOf(stage)!);
+    }
 
-        var key = _map.StagesOf(stage)[0];
-        var wasProduction = _map.NamesOf(key).Any(EnvProfileNames.IsProtected);
+    /// <summary>The sentences once the person said whether a stage is production, which no name changes after.</summary>
+    /// <param name="stage">Any ID the stage has.</param>
+    /// <param name="isProduction">Whether it is.</param>
+    /// <returns>The sentences to save and read again.</returns>
+    public AccessSentences WithProduction(string stage, bool isProduction)
+    {
+        ArgumentNullException.ThrowIfNull(stage);
+        return Sentences with { Stages = _map.Counted(Sentences.Stages, new KnownStage(stage, isProduction)) };
+    }
 
-        if (_production.Contains(key) || wasProduction == EnvProfileNames.IsProtected(name))
+    /// <summary>The sentences that ask or refuse in a folder or one inside it, by ID: before deleting it, the person says whether they stay on its items.</summary>
+    /// <param name="folder">The folder's UUID as hex.</param>
+    /// <returns>Their IDs; with none there is nothing to ask.</returns>
+    public IReadOnlyList<string> HeldByFolder(string folder)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        return [.. _map.AboutFolder(folder.ToLowerInvariant(), _access.Concat(_seen)).Select(placed => placed.Sentence.Id)];
+    }
+
+    /// <summary>
+    /// The sentences once a folder is deleted here, from what was read before: each of <see cref="HeldByFolder"/> ends or goes on for every
+    /// item it covered. One deleted elsewhere instead leaves them <see cref="PlaceState.Unknown"/>, for the person to settle.
+    /// </summary>
+    /// <param name="folder">The folder's UUID as hex.</param>
+    /// <param name="staysOnItems">Whether they stay on the items.</param>
+    /// <returns>The sentences to save once the folder is deleted, and read again.</returns>
+    /// <exception cref="InvalidOperationException"><see cref="MayBe"/> is open.</exception>
+    public AccessSentences WithoutFolder(string folder, bool staysOnItems)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+
+        if (MayBe.Count > 0)
         {
-            return [];
+            throw Open;
         }
 
-        var (before, after) = wasProduction ? (StageKind.Production, StageKind.Development) : (StageKind.Development, StageKind.Production);
-        return [.. _access.Concat(_seen).Where(placed => !placed.IsElsewhere && placed.Place.Stages == (placed.Answer == AccessRule.Allow ? after : before)).Select(placed => placed.Sentence.Id)];
+        folder = folder.ToLowerInvariant();
+        return Sentences with { Access = [.. OnItems(_access).Cast<AccessSentence>()], Seen = [.. OnItems(_seen).Cast<SightSentence>()] };
+
+        IEnumerable<AccessStatement> OnItems(IReadOnlyList<PlacedSentence> placed)
+        {
+            var held = _map.AboutFolder(folder, placed);
+            List<PlacedSentence> kept = [.. placed.Where(each => !held.Contains(each))];
+
+            foreach (var each in staysOnItems ? held : [])
+            {
+                foreach (var item in _map.Items.Where(item => item.Folders.Contains(each.Place.Folder!, StringComparer.Ordinal) && (each.Place.Item is null || string.Equals(each.Place.Item, item.Id, StringComparison.Ordinal))))
+                {
+                    if (OnItem(placed, each, item) is { } moved && !kept.Exists(other => other.Sentence.End is null && other.Actions == moved.Actions && other.IsSame(moved)))
+                    {
+                        kept.Add(moved);
+                    }
+                }
+            }
+
+            return kept.Select(each => each.Sentence);
+        }
+    }
+
+    /// <summary>
+    /// A folder's sentence as one for an item in it, or null where nothing is left of it. A sentence about an item gives way to less, so
+    /// an ask goes on only for the actions no never refuses.
+    /// </summary>
+    private PlacedSentence? OnItem(IReadOnlyList<PlacedSentence> sentences, PlacedSentence held, MappedItem item)
+    {
+        var sentence = held.Sentence with { Id = AccessStatement.NewId(), Place = held.Place with { Folder = null, FolderName = null, Item = item.Id } };
+        List<AccessActions> left = [.. Enum.GetValues<AccessActions>().Where(IsLeft)];
+        return left.Count == 0 ? null
+            : new PlacedSentence(_map.Said(sentence is AccessSentence access ? access with { Actions = left.Aggregate((one, other) => one | other) } : sentence, Vault), PlaceState.Found);
+
+        bool IsLeft(AccessActions action) =>
+            (held.Sentence is AccessSentence ? BitOperations.IsPow2((int)action) && (held.Actions & action) == action : action == AccessActions.None)
+            && (held.Answer == AccessRule.Block || !Judged([item], null).Any(judged => IsRefused(judged, action)));
+
+        bool IsRefused(JudgedItem judged, AccessActions action)
+        {
+            var kind = held.Kind ?? new RuledType(FieldType.Text);
+            Case asked = new(new AccessRequest(this, held.Sentence.Who, AccessActions.Read, [judged], held.Place.Field ?? RequestSubject.OfField("password"), kind), kind, judged, DateTimeOffset.MinValue);
+            return sentences.Any(never => never.Answer == AccessRule.Block && (never.Kind is null || never.Kind == held.Kind) && Covers(never, asked, action) && !Outweighs(held, never, asked));
+        }
     }
 
     /// <summary>A request for one field of a live item.</summary>
@@ -319,6 +396,7 @@ public sealed class LinkedAccess
          from kind in KindsOf(request, judged.Item)
          select DecideIn(new Case(request, kind, judged, now)))
         .Concat(from judged in request.JudgedIn
+                where !YesesOn(_access, new Case(request, request.Kind, judged, now), request.Action).Exists(placed => placed.Place.Field is not null)
                 from kind in LostKindsOf(request, judged.Item)
                 let decided = DecideIn(new Case(request, kind, judged, now))
                 where decided.Answer != AccessRule.Allow
@@ -374,7 +452,7 @@ public sealed class LinkedAccess
 
         // A never about what is seen refuses every action, so one that can't be found leaves no yes either.
         asked = asked with { IsShown = seen.Answer == AccessRule.Allow };
-        return UnlessLost(_seen, Answered(asked, asked.Request.Action), asked, AccessActions.None, YesesOn(_access, asked, asked.Request.Action), neversOnly: true);
+        return UnlessLost(_seen, Answered(asked, asked.Request.Action), asked with { Kind = new RuledType(FieldType.Text) }, AccessActions.None, YesesOn(_access, asked, asked.Request.Action), neversOnly: true);
     }
 
     private AccessDecision Answered(Case asked, AccessActions action)
@@ -420,11 +498,16 @@ public sealed class LinkedAccess
 
         // The person who named the very field said which it is, for whom they said it.
         var isNamed = onItem.Exists(placed => placed.Place.Field is not null);
-        var unsure = sentences.Where(placed => (placed.State == PlaceState.Unknown || (!isNamed && MayBeRenamed(placed, asked))) && (neversOnly ? placed.Answer == AccessRule.Block : placed.Answer != AccessRule.Allow) && IsAbout(placed, asked, action))
+        var unsure = sentences.Where(placed => ((placed.State == PlaceState.Unknown && !GivesWay(placed)) || (!isNamed && MayBeRenamed(placed, asked))) && (neversOnly ? placed.Answer == AccessRule.Block : placed.Answer != AccessRule.Allow) && IsAbout(placed, asked, action))
             .MinBy(placed => placed.Sentence.Id, StringComparer.Ordinal);
         var isDoubted = action != AccessActions.None
             && (MayBe.Count > 0 || (asked.In is { Membership: not StageMembership.Member } && onItem.Count == 0));
         return unsure is not null || isDoubted ? new AccessDecision(AccessRule.Ask, unsure?.Sentence.Id) : decided;
+
+        // One about a folder that is gone gives way to a yes for the item as it did while the folder was there.
+        bool GivesWay(PlacedSentence lost) =>
+            lost.Place is { Folder: not null, Vault: { } vault } && _vault.Known.Contains(vault)
+            && YesesOn(sentences, asked, action).Exists(yes => Outweighs(yes, lost, asked));
     }
 
     /// <summary>The yeses that cover a request by naming its item, or its field.</summary>
@@ -504,7 +587,7 @@ public sealed class LinkedAccess
 
     private bool IsOf(StageKind kind, ItemPlace at) =>
         kind == StageKind.Any
-        || (EnvProfileNames.IsProtected(at.Named.Stage) || (at.Stage is not null && _production.Contains(at.Stage))) == (kind == StageKind.Production);
+        || (at.Stage is not null && _production.TryGetValue(at.Stage, out var isProduction) ? isProduction : EnvProfileNames.IsProtected(at.Named.Stage)) == (kind == StageKind.Production);
 
     /// <summary>
     /// Whether everything one sentence is about lies within the other, both covering the request: an item is inside the project, stage,
@@ -538,6 +621,12 @@ public sealed class LinkedAccess
 
     private static int Depth(string folder, Case asked) =>
         asked.Item.Folders.TakeWhile(held => !string.Equals(held, folder, StringComparison.Ordinal)).Count();
+
+    /// <summary>Whether one sentence sets another aside, as <see cref="Weighed"/> does.</summary>
+    private bool Outweighs(PlacedSentence one, PlacedSentence other, Case asked) =>
+        other.Sentence.Who.Kind == AskerKind.AllAgents && one.Sentence.Who.Kind != AskerKind.AllAgents
+            ? other.Answer != AccessRule.Block || IsWithin(one, other, asked)
+            : IsMoreExact(one, other, asked);
 
     private bool IsMoreExact(PlacedSentence one, PlacedSentence other, Case asked) =>
         IsNarrower(one, other, asked) && !IsNarrower(other, one, asked);

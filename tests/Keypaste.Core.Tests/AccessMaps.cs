@@ -10,14 +10,14 @@ internal static class AccessMaps
     {
         ProjectPlaces places = new(records);
         List<MappedItem> held = [.. items.Select(item => item.Held is null ? item with { Held = Linked(places, item) } : item)];
-        return new AccessMap(vault, $"root of {vault}", new ProjectMemberships(records, () => [.. held.Select(item => item.Held!)]), held, folders.ToHashSet(StringComparer.Ordinal));
+        return new AccessMap(Known(vault), new ProjectMemberships(records, () => [.. held.Select(item => item.Held!)]), held, folders.ToDictionary(folder => folder, folder => new MappedFolder($"name of {folder}", []), StringComparer.Ordinal));
     }
 
     /// <summary>The vault <see cref="Of"/> makes, as sentences know it; its ID is the text it goes by there.</summary>
-    internal static KnownVault Known(string vault) => new(vault, vault, $"root of {vault}");
+    internal static KnownVault Known(string vault) => new(vault, vault, $"root of {vault}", $"path of {vault}");
 
     /// <summary>A real vault as sentences know it, under an ID a test can write down.</summary>
-    internal static KnownVault Known(Vault vault, string id, Home.VaultIdentity identity) => new(id, identity.Key, vault.ReadAccessPlaces().Root);
+    internal static KnownVault Known(Vault vault, string id, Home.VaultIdentity identity) => new(id, identity.Key, vault.ReadAccessPlaces().Root, identity.Path);
 
     /// <summary>The defaults, and what the person wrote in the vaults they know.</summary>
     internal static AccessSentences Over(IReadOnlyList<KnownVault> vaults, IEnumerable<AccessSentence> written) =>

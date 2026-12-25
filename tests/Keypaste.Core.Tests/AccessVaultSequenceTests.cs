@@ -30,7 +30,7 @@ public sealed class AccessVaultSequenceTests
 
         for (var round = 0; round < 4000; round++)
         {
-            List<Step> steps = [.. Enumerable.Range(0, random.Next(3, 16)).Select(_ => new Step(random.Next(12), random.Next(60), random.Next(60)))];
+            List<Step> steps = [.. Enumerable.Range(0, random.Next(3, 16)).Select(_ => new Step(random.Next(14), random.Next(60), random.Next(60)))];
 
             if (new World().Run(steps, ref allowed, ref refused) is null)
             {
@@ -61,6 +61,9 @@ public sealed class AccessVaultSequenceTests
         internal string? Id { get; set; }
 
         internal bool IsAllowed { get; set; }
+
+        /// <summary>The items the person allowed the agent by themselves.</summary>
+        internal HashSet<string> Allowed { get; } = [];
 
         /// <summary>The items and folders the person refused, a copy's among them once they said it is one.</summary>
         internal HashSet<string> Refused { get; } = [];
@@ -136,6 +139,23 @@ public sealed class AccessVaultSequenceTests
                     file.Items.Where(held => held.Value == folder).Select(held => held.Key).ToList().ForEach(held => file.Items[held] = null);
                     Told.Add($"delete {folder} of {path}");
                     break;
+                case 12 when file.Folders.Contains(folder):
+                    Answer(path, file.Vault);
+                    var stays = step.One % 2 == 0;
+                    _kept = Read(path).WithoutFolder(folder, stays);
+                    var inside = file.Items.Where(each => each.Value == folder).Select(each => each.Key).ToList();
+                    file.Vault.Refused.UnionWith(stays && file.Vault.Refused.Contains(folder) ? inside : []);
+                    file.Vault.Refused.Remove(folder);
+                    file.Folders.Remove(folder);
+                    inside.ForEach(each => file.Items[each] = null);
+                    Told.Add($"delete {folder} of {path} in keypaste, its never {(stays ? "kept" : "ended")}");
+                    break;
+                case 13:
+                    Answer(path, file.Vault);
+                    _kept = Read(path).With(new AccessSentence($"yes {item}", _agent, AccessActions.Read, new AccessPlace { Vault = file.Vault.Id, Item = item }, null, AccessRule.Allow));
+                    file.Vault.Allowed.Add(item);
+                    Told.Add($"allow {item} of {path}");
+                    break;
                 case 7 or 8:
                     _kept = Read(path).Sentences;
                     Told.Add($"read {path}");
@@ -195,20 +215,21 @@ public sealed class AccessVaultSequenceTests
             foreach (var (item, folder) in file.Items)
             {
                 var answer = read.Request(_agent, AccessActions.Read, item, "KEY", new RuledType(FieldType.Secret))!.Decide(default).Answer;
+                var isOwn = file.Vault.Allowed.Contains(item) && !isOpen;
                 bool IsRefused(Known vault) => vault.Refused.Contains(item) || (folder is not null && vault.Refused.Contains(folder)) || vault.Refused.Any(each => _folders.Contains(each) && !file.Folders.Contains(each));
                 (allowed, refused) = (allowed + (answer == AccessRule.Allow ? 1 : 0), refused + (answer == AccessRule.Block ? 1 : 0));
 
-                if (answer == AccessRule.Allow && (!file.Vault.IsAllowed || IsRefused(file.Vault) || (isOpen && lineage.Exists(IsRefused))))
+                if (answer == AccessRule.Allow && !isOwn && (!file.Vault.IsAllowed || IsRefused(file.Vault) || (isOpen && lineage.Exists(IsRefused))))
                 {
                     return $"{item} of {path} is allowed";
                 }
 
-                if (answer != AccessRule.Block && !isOpen && (file.Vault.Refused.Contains(item) || (folder is not null && file.Vault.Refused.Contains(folder))))
+                if (answer != AccessRule.Block && !isOpen && !isOwn && (file.Vault.Refused.Contains(item) || (folder is not null && file.Vault.Refused.Contains(folder))))
                 {
                     return $"{item} of {path} isn't refused";
                 }
 
-                if (answer != AccessRule.Allow && !isOpen && file.Vault.IsAllowed && file.Vault.Id == read.Vault && !IsRefused(file.Vault))
+                if (answer != AccessRule.Allow && !isOpen && file.Vault.Id == read.Vault && (isOwn || (file.Vault.IsAllowed && !IsRefused(file.Vault))))
                 {
                     return $"{item} of {path} isn't allowed";
                 }
@@ -239,7 +260,7 @@ public sealed class AccessVaultSequenceTests
         private LinkedAccess Read(string path)
         {
             var file = _files[path];
-            return new AccessMap(path, file.Vault.Root, new ProjectMemberships([], () => []), file.Items.Select(item => new MappedItem(item.Key, new EntryName(string.Empty, item.Key), [], item.Value is null ? [] : [item.Value])), file.Folders).Follow(_kept);
+            return new AccessMap(new KnownVault(AccessStatement.NewId(), path, file.Vault.Root, path), new ProjectMemberships([], () => []), file.Items.Select(item => new MappedItem(item.Key, new EntryName(string.Empty, item.Key), [], item.Value is null ? [] : [item.Value])), file.Folders.ToDictionary(folder => folder, folder => new MappedFolder(folder, []), StringComparer.Ordinal)).Follow(_kept);
         }
     }
 }

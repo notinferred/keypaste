@@ -138,7 +138,7 @@ public enum StageKind
     /// <summary>Those that are not production.</summary>
     Development = 1,
 
-    /// <summary>Those whose name is production's (<see cref="EnvProfileNames.IsProtected"/>), so a rename can change it (<see cref="LinkedAccess.LoosenedByRename"/>), and those the person put there (<see cref="AccessSentences.ProductionStages"/>).</summary>
+    /// <summary>Those kept as production (<see cref="AccessSentences.Stages"/>), and one without an ID by its name (<see cref="EnvProfileNames.IsProtected"/>).</summary>
     Production = 2,
 }
 
@@ -190,6 +190,9 @@ public sealed record AccessPlace
         get => _folder;
         init => _folder = value?.ToLowerInvariant();
     }
+
+    /// <summary>The folder's path when last read, for a person to read: once it is gone, <see cref="Folder"/> says nothing to them.</summary>
+    public string? FolderName { get; init; }
 
     /// <summary>One item, by its UUID as hex.</summary>
     public string? Item

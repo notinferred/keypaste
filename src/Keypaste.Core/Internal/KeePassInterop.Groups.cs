@@ -458,17 +458,17 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>Every live entry's name, tags and folders, and every live folder, by UUID as lower-case hex; the recycle bin and keypaste's own groups are left out.</summary>
-    internal (IReadOnlyList<MappedItem> Items, IReadOnlySet<string> Folders) ReadAccessPlaces()
+    internal (IReadOnlyList<MappedItem> Items, IReadOnlyDictionary<string, MappedFolder> Folders) ReadAccessPlaces()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<MappedItem> items = [];
-        HashSet<string> folders = new(StringComparer.Ordinal);
+        Dictionary<string, MappedFolder> folders = new(StringComparer.Ordinal);
         CollectAccessPlaces(_database.RootGroup, string.Empty, [], Bin(), items, folders);
         return (items, folders);
     }
 
-    private void CollectAccessPlaces(PwGroup group, string groupPath, IReadOnlyList<string> within, PwGroup? bin, List<MappedItem> items, HashSet<string> folders)
+    private void CollectAccessPlaces(PwGroup group, string groupPath, IReadOnlyList<string> within, PwGroup? bin, List<MappedItem> items, Dictionary<string, MappedFolder> folders)
     {
         foreach (PwEntry entry in group.Entries)
         {
@@ -490,7 +490,7 @@ internal sealed partial class KeePassInterop
             }
 
             var id = Convert.ToHexStringLower(child.Uuid.UuidBytes);
-            folders.Add(id);
+            folders[id] = new MappedFolder(childPath, within);
             CollectAccessPlaces(child, childPath, [id, .. within], bin, items, folders);
         }
     }

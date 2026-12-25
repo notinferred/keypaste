@@ -18,8 +18,11 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     /// </summary>
     public static AccessSentences Defaults { get; } = new([.. DefaultsFor(Who.AllAgents, "default"), .. DefaultsFor(Who.Terminals, "default-terminals")], [DefaultSight(Who.AllAgents, "default"), DefaultSight(Who.Terminals, "default-terminals")], []);
 
-    /// <summary>Stages the person counts as production besides those named so, by ID. One restored from Trash stays among them.</summary>
-    public IReadOnlyList<string> ProductionStages { get; init; } = [];
+    /// <summary>
+    /// Which stages are production, each by its ID and so under any name: what its name said when it was first read, until the person says
+    /// otherwise (<see cref="LinkedAccess.WithProduction"/>). One renamed before it was ever read here goes by its new name.
+    /// </summary>
+    public IReadOnlyList<KnownStage> Stages { get; init; } = [];
 
     /// <summary>Each vault the sentences were read in, which their places name by <see cref="KnownVault.Id"/>.</summary>
     public IReadOnlyList<KnownVault> Vaults { get; init; } = [];
@@ -52,4 +55,15 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
 /// <param name="Id">Its own random ID, which a sentence for it holds (<see cref="AccessPlace.Vault"/>), whatever happens to its file.</param>
 /// <param name="Key">Its path when last known, as <see cref="Home.VaultIdentity.Key"/> names it, which another vault's file can take.</param>
 /// <param name="Root">Its root group's UUID as hex, which a copy of its file shares.</param>
-public sealed record KnownVault(string Id, string Key, string Root);
+/// <param name="Path">That path as the person reads it, to say which vault is meant. It stays in keypaste on this computer: no log and no answer to an agent has it.</param>
+public sealed record KnownVault(string Id, string Key, string Root, string Path)
+{
+    /// <summary>Its ID alone, so its path reaches no text by accident.</summary>
+    /// <returns><see cref="Id"/>.</returns>
+    public override string ToString() => Id;
+}
+
+/// <summary>A stage and whether it is production.</summary>
+/// <param name="Id">Any ID it has.</param>
+/// <param name="IsProduction">Whether it is.</param>
+public sealed record KnownStage(string Id, bool IsProduction);

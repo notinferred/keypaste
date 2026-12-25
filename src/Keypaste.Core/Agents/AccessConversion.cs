@@ -15,7 +15,7 @@ public static class AccessConversion
     /// <summary>The sentences for one vault's rules, over the defaults: a never for each Block, and an ask wherever another rule won over one.</summary>
     /// <param name="rules">The rules, as this vault reads them.</param>
     /// <param name="known">The vault, whose ID the sentences name it by.</param>
-    /// <param name="fields">Each field the vault holds and its kind now, a one-time code also as its setup key.</param>
+    /// <param name="fields">Each field the vault holds and its kind now, a one-time code also as its setup key, those in Trash among them.</param>
     /// <param name="homes">The UUID of each item that may have held a stage's variables together before the upgrade gave each its own item, those in Trash among them.</param>
     /// <returns>The sentences; the same rules always give the same IDs.</returns>
     public static AccessSentences Convert(AgentRules rules, KnownVault known, IReadOnlyList<FieldKind> fields, IReadOnlyList<string> homes)
@@ -26,7 +26,7 @@ public static class AccessConversion
         ArgumentNullException.ThrowIfNull(homes);
 
         var vault = known.Id;
-        var answers = Answers(rules.Answers, fields);
+        var answers = Answers(rules.Answers, fields, homes);
         var kinds = fields.Concat(Recorded(rules, fields, homes)).Distinct().ToList();
 
         return AccessSentences.Defaults with
@@ -94,15 +94,18 @@ public static class AccessConversion
         ? new() { Vault = vault, Names = new ProjectNames(project, stage), Pattern = rest }
         : new() { Vault = vault, Pattern = pattern };
 
-    /// <summary>The answers remembered for fields, one for a variable the upgrade gave its own item following it there.</summary>
-    private static List<RememberedAnswer> Answers(IReadOnlyList<RememberedAnswer> remembered, IReadOnlyList<FieldKind> fields)
+    /// <summary>
+    /// The answers remembered for fields, one for a variable the upgrade gave its own item following it there. Where neither item is
+    /// among the fields, the variable may come back as either, so both keep the answer.
+    /// </summary>
+    private static List<RememberedAnswer> Answers(IReadOnlyList<RememberedAnswer> remembered, IReadOnlyList<FieldKind> fields, IReadOnlyList<string> homes)
     {
-        return [.. remembered.SelectMany(answer => OwnItem(answer) is not { } own ? [answer] : Holds(answer) ? [answer, own] : new[] { own }).Distinct()];
+        return [.. remembered.SelectMany(answer => OwnItem(answer) is not { } own ? [answer] : Holds(answer) || !Holds(own) ? [answer, own] : new[] { own }).Distinct()];
 
         bool Holds(RememberedAnswer answer) => fields.Any(held => SameItem(held.Item, answer.Item) && held.Field == answer.Field);
 
         RememberedAnswer? OwnItem(RememberedAnswer answer) =>
-            !answer.Field.IsAttachment && SplitFrom(answer.Item, answer.Field) is { } own && fields.Any(held => SameItem(held.Item, own)) ? answer with { Item = own } : null;
+            !answer.Field.IsAttachment && SplitFrom(answer.Item, answer.Field) is { } own && (fields.Any(held => SameItem(held.Item, own)) || homes.Contains(answer.Item, StringComparer.OrdinalIgnoreCase)) ? answer with { Item = own } : null;
     }
 
     /// <summary>The UUID of the item the upgrade gives a variable, or null for a home item without one.</summary>

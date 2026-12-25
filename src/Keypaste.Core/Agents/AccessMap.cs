@@ -17,6 +17,11 @@ internal sealed record MappedItem(string Id, EntryName? Name, IReadOnlyList<stri
     internal IReadOnlyList<RequestSubject> Subjects { get; init; } = [];
 }
 
+/// <summary>One live folder.</summary>
+/// <param name="Name">Its path, for a person to read.</param>
+/// <param name="Within">The UUIDs of the folders it is in as hex, lower-case, the innermost first.</param>
+internal sealed record MappedFolder(string Name, IReadOnlyList<string> Within);
+
 /// <summary>A stage an item is or was in.</summary>
 /// <param name="Named">Its project's name and its own.</param>
 /// <param name="Project">What every ID of the project leads to, or null while the project has none.</param>
@@ -31,20 +36,22 @@ internal sealed record ItemPlace(KeyStage Named, string? Project, string? Stage,
 internal sealed record VaultInUse(string? Id, IReadOnlyList<KnownVault> MayBe, IReadOnlySet<string> Known);
 
 /// <summary>The open vault's projects, stages, folders and items, which sentences are read against.</summary>
-/// <param name="key">Its file's path, as <see cref="Home.VaultIdentity.Key"/> names it.</param>
-/// <param name="root">Its root group's UUID, which a copy of its file shares.</param>
+/// <param name="here">The vault as it is known if it is new, with its file's path, its root group and an ID of its own.</param>
 /// <param name="memberships">What each item is to each project.</param>
 /// <param name="items">The live items.</param>
-/// <param name="folders">The live folders' UUIDs.</param>
-internal sealed class AccessMap(string key, string root, ProjectMemberships memberships, IEnumerable<MappedItem> items, IReadOnlySet<string> folders)
+/// <param name="folders">The live folders, by UUID as hex, lower-case.</param>
+internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships, IEnumerable<MappedItem> items, IReadOnlyDictionary<string, MappedFolder> folders)
 {
     private readonly ILookup<string, MappedItem> _items = items.ToLookup(item => item.Id, StringComparer.Ordinal);
 
-    internal static AccessMap Read(Vault vault, string key)
+    internal static AccessMap Read(Vault vault, Home.VaultIdentity identity)
     {
         var (root, items, folders, memberships) = vault.ReadAccessPlaces();
-        return new AccessMap(key, root, memberships, items, folders);
+        return new AccessMap(new KnownVault(AccessStatement.NewId(), identity.Key, root, identity.Path), memberships, items, folders);
     }
+
+    /// <summary>The live items.</summary>
+    internal IEnumerable<MappedItem> Items => _items.SelectMany(same => same);
 
     /// <summary>Every stage an item is in or was in.</summary>
     internal IReadOnlyList<ItemPlace> PlacesOf(MappedItem item) => item.Held is { } held
@@ -63,16 +70,27 @@ internal sealed class AccessMap(string key, string root, ProjectMemberships memb
     /// <summary>What every ID of one project or stage leads to.</summary>
     internal string? KeyOf(string? id) => id is null ? null : memberships.Places.KeyOf(id);
 
-    /// <summary>What a stage's ID leads to and, where it was deleted and came back, the stages it is now.</summary>
-    internal IReadOnlyList<string> StagesOf(string id)
+    /// <summary>
+    /// Whether each stage is production, by what its ID leads to: as kept for it, for one restored as kept for the one deleted, and
+    /// else as its name says. Of two joined into one, either makes it production.
+    /// </summary>
+    private Dictionary<string, bool> Production(IReadOnlyList<KnownStage> kept)
     {
-        var stage = memberships.Places.KeyOf(id);
-        return [stage, .. memberships.Places.FollowedStages(stage)];
+        var places = memberships.Places;
+        var own = kept.ToLookup(each => places.KeyOf(each.Id), each => each.IsProduction, StringComparer.Ordinal);
+        var earlier = kept.SelectMany(each => places.FollowedStages(places.KeyOf(each.Id)).Select(stage => (Stage: stage, each.IsProduction))).ToLookup(each => each.Stage, each => each.IsProduction, StringComparer.Ordinal);
+        return StagesOf(places).ToDictionary(stage => stage.Key, stage => (own[stage.Key].Any() ? own : earlier)[stage.Key] is var said && said.Any() ? said.Contains(true) : stage.Names.Any(EnvProfileNames.IsProtected), StringComparer.Ordinal);
     }
 
-    /// <summary>The names of a stage, by what its ID leads to.</summary>
-    internal IReadOnlyList<string> NamesOf(string stage) =>
-        [.. memberships.Places.Projects.SelectMany(project => project.Stages).Where(each => string.Equals(each.Key, stage, StringComparison.Ordinal)).SelectMany(each => each.Names)];
+    private static IEnumerable<StagePlace> StagesOf(ProjectPlaces places) => places.Projects.SelectMany(project => project.Stages).DistinctBy(stage => stage.Key, StringComparer.Ordinal);
+
+    /// <summary>The live stages whose name says production where they aren't, or doesn't where they are.</summary>
+    internal IReadOnlyList<string> NamedOtherwise(IReadOnlyDictionary<string, bool> production) =>
+        [.. StagesOf(memberships.Places).Where(stage => stage.IsLive && stage.Names.Any(EnvProfileNames.IsProtected) != production[stage.Key]).Select(stage => stage.Id)];
+
+    /// <summary>What is kept of which stages are production once the person said it of one.</summary>
+    internal IReadOnlyList<KnownStage> Counted(IReadOnlyList<KnownStage> kept, KnownStage stage) =>
+        [.. kept.Where(each => !string.Equals(KeyOf(each.Id), KeyOf(stage.Id), StringComparison.Ordinal)), stage];
 
     /// <summary>Finds what each sentence means in this vault now.</summary>
     internal LinkedAccess Follow(AccessSentences sentences)
@@ -83,15 +101,19 @@ internal sealed class AccessMap(string key, string root, ProjectMemberships memb
         }
 
         var known = sentences.Vaults.FirstOrDefault(IsHere);
-        List<KnownVault> mayBe = known is not null ? [] : [.. sentences.Vaults.Where(each => string.Equals(each.Key, key, StringComparison.Ordinal) || string.Equals(each.Root, root, StringComparison.Ordinal))];
-        var met = known is null && mayBe.Count == 0 ? Here() : null;
+        List<KnownVault> mayBe = known is not null ? [] : [.. sentences.Vaults.Where(each => string.Equals(each.Key, here.Key, StringComparison.Ordinal) || string.Equals(each.Root, here.Root, StringComparison.Ordinal))];
+        var met = known is null && mayBe.Count == 0 ? here : null;
         VaultInUse vault = new((known ?? met)?.Id, mayBe, sentences.Vaults.Select(each => each.Id).ToHashSet(StringComparer.Ordinal));
         List<PlacedSentence> access = [.. sentences.Access.SelectMany(sentence => Place(sentence, vault))];
         List<PlacedSentence> seen = [.. sentences.Seen.SelectMany(sentence => Place(sentence, vault))];
 
+        var production = Production(sentences.Stages);
+        var keptStages = sentences.Stages.Select(each => KeyOf(each.Id)!).ToHashSet(StringComparer.Ordinal);
+        List<KnownStage> metStages = [.. production.Where(stage => !keptStages.Contains(stage.Key)).Select(stage => new KnownStage(stage.Key, stage.Value))];
+
         // What reads right in a file that may be another vault's says nothing of the vault the sentences are for.
         var hasChanged = mayBe.Count == 0
-            && (met is not null
+            && (met is not null || metStages.Count > 0
                 || !access.Select(placed => placed.Sentence).SequenceEqual(sentences.Access, ReferenceEqualityComparer.Instance)
                 || !seen.Select(placed => placed.Sentence).SequenceEqual(sentences.Seen, ReferenceEqualityComparer.Instance));
         var kept = hasChanged
@@ -100,30 +122,28 @@ internal sealed class AccessMap(string key, string root, ProjectMemberships memb
                 Access = [.. access.Select(placed => (AccessSentence)placed.Sentence)],
                 Seen = [.. seen.Select(placed => (SightSentence)placed.Sentence)],
                 Vaults = met is null ? sentences.Vaults : [.. sentences.Vaults, met],
+                Stages = [.. sentences.Stages, .. metStages],
             }
             : sentences;
 
-        return new LinkedAccess(this, kept, hasChanged, access, seen, vault);
+        return new LinkedAccess(this, kept, hasChanged, access, seen, vault, production);
     }
 
-    private bool IsHere(KnownVault known) => string.Equals(known.Key, key, StringComparison.Ordinal) && string.Equals(known.Root, root, StringComparison.Ordinal);
-
-    private KnownVault Here() => new(AccessStatement.NewId(), key, root);
+    private bool IsHere(KnownVault known) => string.Equals(known.Key, here.Key, StringComparison.Ordinal) && string.Equals(known.Root, here.Root, StringComparison.Ordinal);
 
     /// <summary>The sentences once the person said this file is one of the vaults they know, so everything written for that one is for this.</summary>
     internal AccessSentences Moved(AccessSentences sentences, string from) => sentences with
     {
-        Vaults = [.. sentences.Vaults.Select(known => string.Equals(known.Id, from, StringComparison.Ordinal) ? known with { Key = key, Root = root } : known)],
+        Vaults = [.. sentences.Vaults.Select(known => string.Equals(known.Id, from, StringComparison.Ordinal) ? here with { Id = from } : known)],
     };
 
     /// <summary>
     /// The sentences once the person said this file is a vault of its own. A copy, which shares the root group, takes along what asks or
-    /// refuses in the first and no yes; one that merely took another's path takes nothing.
+    /// refuses in the first and no yes, once where several copies say it; one that merely took another's path takes nothing.
     /// </summary>
     internal AccessSentences Separate(AccessSentences sentences, IReadOnlyList<KnownVault> from)
     {
-        var here = Here();
-        var copied = from.Where(known => string.Equals(known.Root, root, StringComparison.Ordinal)).Select(known => known.Id).ToHashSet(StringComparer.Ordinal);
+        var copied = from.Where(known => string.Equals(known.Root, here.Root, StringComparison.Ordinal)).Select(known => known.Id).ToHashSet(StringComparer.Ordinal);
         return sentences with
         {
             Access = [.. sentences.Access, .. Held(sentences.Access).Cast<AccessSentence>()],
@@ -133,8 +153,16 @@ internal sealed class AccessMap(string key, string root, ProjectMemberships memb
 
         IEnumerable<AccessStatement> Held(IEnumerable<AccessStatement> held) => held
             .Where(sentence => sentence.Place.Vault is { } vault && copied.Contains(vault) && PlacedSentence.AnswerOf(sentence) != AccessRule.Allow)
-            .Select(sentence => sentence with { Id = AccessStatement.NewId(), Place = sentence.Place with { Vault = here.Id } });
+            .GroupBy(sentence => sentence with { Id = string.Empty, OtherFields = [], Place = Unnamed(sentence.Place) with { Vault = here.Id } })
+            .Select(same => same.First() with { Id = AccessStatement.NewId(), Place = same.First().Place with { Vault = here.Id }, OtherFields = [.. same.Select(sentence => sentence.OtherFields.AsEnumerable()).Aggregate((one, other) => one.Intersect(other))] });
+
+        static AccessPlace Unnamed(AccessPlace place) => place with { FolderName = null, Names = place.Project is null ? place.Names : null };
     }
+
+    /// <summary>The asks and nevers about a folder or one inside it, which its deletion leaves about nothing, the innermost first.</summary>
+    internal IReadOnlyList<PlacedSentence> AboutFolder(string folder, IEnumerable<PlacedSentence> placed) =>
+        [.. placed.Where(each => each is { IsElsewhere: false, Place.Folder: { } its } && each.Answer != AccessRule.Allow && folders.TryGetValue(its, out var held) && held.Within.Prepend(its).Contains(folder, StringComparer.Ordinal))
+            .OrderByDescending(each => folders[each.Place.Folder!].Within.Count).ThenBy(each => each.Sentence.Id, StringComparer.Ordinal)];
 
     /// <summary>A sentence as the person says it: a never on a field keeps what else its item holds, so a field that turns up later asks, since it may be the same one, renamed in another app.</summary>
     internal AccessStatement Said(AccessStatement sentence, string? vault) =>
@@ -186,6 +214,12 @@ internal sealed class AccessMap(string key, string root, ProjectMemberships memb
             return [new PlacedSentence(sentence, PlaceState.Unknown)];
         }
 
+        if (place.Folder is { } within && folders.TryGetValue(within, out var folder) && !string.Equals(folder.Name, place.FolderName, StringComparison.Ordinal))
+        {
+            place = place with { FolderName = folder.Name };
+            sentence = sentence with { Place = place };
+        }
+
         IReadOnlyList<PlacedSentence> placed = place.Project is not null ? [InProject(sentence, isYes)]
             : place.Names is not null ? ByName(sentence, isYes)
             : [new PlacedSentence(sentence, StateOf(place, isYes))];
@@ -195,7 +229,7 @@ internal sealed class AccessMap(string key, string root, ProjectMemberships memb
     /// <summary>What became of a place that names no project. A folder that is gone says nothing of what was in it, so its ask or never can't be placed.</summary>
     private PlaceState StateOf(AccessPlace place, bool isYes) => place switch
     {
-        { Folder: { } folder } when !folders.Contains(folder) => isYes ? PlaceState.Missing : PlaceState.Unknown,
+        { Folder: { } folder } when !folders.ContainsKey(folder) => isYes ? PlaceState.Missing : PlaceState.Unknown,
         { Item: { } item } when !_items.Contains(item) => PlaceState.Missing,
         { Item: { } item, Field: { } field } when !Holds(item, field) => PlaceState.FieldGone,
         _ => PlaceState.Found,

@@ -369,7 +369,7 @@ public sealed class AccessSentencesTests
         var never = Over(Says(_all, AccessActions.Use, _production, AccessRule.Block), Says(_all, AccessActions.Use, new AccessPlace { Stages = StageKind.Development }, AccessRule.Allow));
 
         Assert.Equal(AccessRule.Allow, Ask(map.Follow(never), _claude, AccessActions.Commands, _inDev, _secret).Answer);
-        Assert.Equal(AccessRule.Block, Ask(map.Follow(never with { ProductionStages = ["stage4"] }), _claude, AccessActions.Commands, _inDev, _secret).Answer);
+        Assert.Equal(AccessRule.Block, Ask(map.Follow(never with { Stages = [new KnownStage("stage4", IsProduction: true)] }), _claude, AccessActions.Commands, _inDev, _secret).Answer);
     }
 
     [Fact]
