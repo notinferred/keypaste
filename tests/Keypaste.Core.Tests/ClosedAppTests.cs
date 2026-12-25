@@ -84,6 +84,43 @@ public sealed class ClosedAppTests : IDisposable
     }
 
     [Fact]
+    public void While_a_failed_start_holds_back_the_next_a_requester_that_does_not_wait_is_refused_T7()
+    {
+        using var app = new FakeAppStarter(() => null, fails: "it quit at once");
+        var closed = Closed(app, _clock);
+
+        Assert.Equal(ClosedAppOutcome.Failed, closed.StartWithoutWaiting("browser:" + _name, _vault.Path).Outcome);
+        _clock.Advance(ClosedApp.StartsAtMostEvery - TimeSpan.FromSeconds(1));
+        var (outcome, reason) = closed.StartWithoutWaiting("browser:" + _name, _vault.Path);
+
+        Assert.Equal(ClosedAppOutcome.Failed, outcome);
+        Assert.Contains("could not be started", reason, StringComparison.Ordinal);
+        Assert.Equal(1, app.Starts);
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        closed.StartWithoutWaiting("browser:" + _name, _vault.Path);
+        Assert.Equal(2, app.Starts);
+    }
+
+    [Fact]
+    public void A_start_under_way_or_done_answers_a_requester_that_does_not_wait_as_started()
+    {
+        ClosedApp? closed = null;
+        ClosedAppOutcome? meanwhile = null;
+        using var app = new FakeAppStarter(() =>
+        {
+            meanwhile = closed!.StartWithoutWaiting("browser:" + _name, _vault.Path).Outcome;
+            return null;
+        });
+        closed = Closed(app, _clock);
+
+        Assert.Equal(ClosedAppOutcome.Started, closed.StartWithoutWaiting("browser:" + _name, _vault.Path).Outcome);
+        Assert.Equal(ClosedAppOutcome.Started, meanwhile);
+        Assert.Equal(ClosedAppOutcome.Started, closed.StartWithoutWaiting("browser:" + _name, _vault.Path).Outcome);
+        Assert.Equal(1, app.Starts);
+    }
+
+    [Fact]
     public async Task A_start_under_way_is_waited_on_and_not_repeated()
     {
         using var app = new FakeAppStarter(() => null);
