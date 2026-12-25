@@ -110,9 +110,9 @@ public sealed class UnlockFormTests
         await unlocking;
     });
 
-    /// <summary>While the upgrade runs Not now is off and drawn off, and is ready again once the upgrade has failed (A02, upgrading and failed).</summary>
+    /// <summary>While the upgrade runs Not now and the foot's links are off and drawn off, and are ready again once the upgrade has failed (A02, upgrading and failed).</summary>
     [Fact]
-    public Task Not_now_is_drawn_off_while_the_upgrade_runs() => HeadlessSession.On(() =>
+    public Task Not_now_and_the_foots_links_are_drawn_off_while_the_upgrade_runs() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -120,22 +120,20 @@ public sealed class UnlockFormTests
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = Show(model);
         Set(nameof(model.UpgradeAsk), "Upgrade?");
-        var notNow = Named<Button>(window, "NotNow");
-        var ready = Ink(notNow);
-
-        var links = new[] { Named<Button>(window, "OpenAnotherVault"), Named<Button>(window, "CreateAVaultFoot") };
-        Assert.All(links, link => Assert.True(link.IsEffectivelyEnabled, link.Name));
+        Button[] ways = [Named<Button>(window, "NotNow"), Named<Button>(window, "OpenAnotherVault"), Named<Button>(window, "CreateAVaultFoot")];
+        Assert.All(ways, way => Assert.True(way.IsEffectivelyEnabled, way.Name));
+        var ready = ways.Select(Ink).ToList();
+        Assert.True(window.TryFindResource("KpDim", window.ActualThemeVariant, out var dim));
+        var off = ((ISolidColorBrush)dim!).Color;
+        Assert.DoesNotContain(off, ready.OfType<Color>());
 
         Set(nameof(model.Busy), true);
-        Assert.False(notNow.IsEffectivelyEnabled);
-        Assert.All(links, link => Assert.False(link.IsEffectivelyEnabled, link.Name));
-        Assert.True(notNow.TryFindResource("KpDim", notNow.ActualThemeVariant, out var dim));
-        Assert.Equal(((ISolidColorBrush)dim!).Color, Ink(notNow));
-        Assert.NotEqual(ready, Ink(notNow));
+        Assert.All(ways, way => Assert.False(way.IsEffectivelyEnabled, way.Name));
+        Assert.All(ways, way => Assert.Equal(off, Ink(way)));
 
         Set(nameof(model.Busy), false);
-        Assert.Equal(ready, Ink(notNow));
-        Assert.All(links, link => Assert.True(link.IsEffectivelyEnabled, link.Name));
+        Assert.All(ways, way => Assert.True(way.IsEffectivelyEnabled, way.Name));
+        Assert.Equal(ready, ways.Select(Ink));
 
         void Set(string property, object value)
         {

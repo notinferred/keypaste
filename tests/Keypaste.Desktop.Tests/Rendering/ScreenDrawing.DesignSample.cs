@@ -639,7 +639,8 @@ internal static partial class ScreenDrawing
                 }
             }
 
-            if (sample.Strip is { } sentence && updates is null)
+            // A drawing whose strip is the notice about the file has no agents' strip, which says only who has access.
+            if (sample.Strip is { } sentence && sentence != sample.Notice && updates is null)
             {
                 SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.Sentence), sentence);
                 SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.OffersEnd), true);

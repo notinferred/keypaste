@@ -46,15 +46,15 @@
            screen, Open a file… where the form isn't opening one already, and the terms of use, agreed to only at an online service's first use. -->
       <ctl:VaultScreen.Foot>
         <StackPanel Name="LockFoot" Classes="fw-links">
-          <Button Name="OpenAnotherVault" Classes="link" IsEnabled="{Binding CanOpenAnother}" Classes.busy="{Binding !CanOpenAnother}" Content="{x:Static res:Strings.OpenAnotherVault}" IsVisible="{Binding !IsFirstRunForm}">
+          <Button Name="OpenAnotherVault" Classes="link" IsEnabled="{Binding CanOpenAnother}" Content="{x:Static res:Strings.OpenAnotherVault}" IsVisible="{Binding !IsFirstRunForm}">
             <Button.Flyout>
               <ctl:ButtonMenu Placement="Top" />
             </Button.Flyout>
           </Button>
           <TextBlock Text=" · " IsVisible="{Binding !IsFirstRunForm}" />
-          <Button Name="CreateAVaultFoot" Classes="link" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.CreateAVault}" Command="{Binding StartCreateCommand}" IsVisible="{Binding !IsFirstRunForm}" />
+          <Button Name="CreateAVaultFoot" Classes="link" Classes.busy="{Binding UnlockRuns}" Content="{x:Static res:Strings.CreateAVault}" Command="{Binding StartCreateCommand}" IsVisible="{Binding !IsFirstRunForm}" />
           <TextBlock Text=" · " IsVisible="{Binding OffersRestore}" />
-          <Button Name="RestoreBackupFoot" Classes="link" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" IsVisible="{Binding OffersRestore}" />
+          <Button Name="RestoreBackupFoot" Classes="link" Classes.busy="{Binding UnlockRuns}" Content="{x:Static res:Strings.RestoreABackupLabel}" Command="{Binding StartRestoreCommand}" IsVisible="{Binding OffersRestore}" />
           <Button Name="OpenAFile" Classes="link" Content="{x:Static res:Strings.OpenAFileEllipsis}" Command="{Binding FirstRun.ChooseFileCommand, FallbackValue={x:Null}}" IsVisible="{Binding OffersOpenAFile}" />
           <TextBlock Text=" · " IsVisible="{Binding OffersOpenAFile}" />
           <Button Name="ReadTerms" Classes="link" Content="{x:Static res:Strings.TermsOfUse}" IsVisible="{Binding IsFirstRunForm}" />
