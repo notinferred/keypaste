@@ -158,31 +158,31 @@ internal sealed partial class KeePassInterop
             {
                 PwUuid id = SplitId(home, name);
 
-                if (tally.Entries.TryGetValue(id, out PwEntry? own))
+                // Another app's merge applies no deletion, so the item of a value removed in another copy goes here, unless it was changed or moved since.
+                if (tally.Entries.TryGetValue(id, out PwEntry? own)
+                    && (IsInBin(own.ParentGroup) || Second(own.LastModificationTime) >= Second(at) || Second(own.LocationChanged) > Second(home.LocationChanged)))
                 {
-                    // Another app's merge applies no deletion, so the item of a value removed in another copy goes here, unless it was changed or moved since.
-                    if (!IsInBin(own.ParentGroup) && Second(own.LastModificationTime) < Second(at) && Second(own.LocationChanged) <= Second(home.LocationChanged))
-                    {
-                        if (RecyclesItems)
-                        {
-                            _ = Recycle(own.ParentGroup, own);
-                        }
-                        else
-                        {
-                            Forget(own.ParentGroup, own);
-                            tally.Entries.Remove(id);
-                            tally.Deletions[id] = at;
-                        }
-
-                        recorded++;
-                    }
+                    continue;
                 }
-                else if (!tally.Deletions.ContainsKey(id))
+
+                if (own is not null && RecyclesItems)
+                {
+                    _ = Recycle(own.ParentGroup, own);
+                    recorded++;
+                    continue;
+                }
+
+                own?.ParentGroup.Entries.Remove(own);
+                tally.Entries.Remove(id);
+
+                var isNew = tally.Deletions.TryAdd(id, at);
+
+                if (isNew)
                 {
                     _database.DeletedObjects.Add(Tombstone(id, at));
-                    tally.Deletions[id] = at;
-                    recorded++;
                 }
+
+                recorded += isNew || own is not null ? 1 : 0;
             }
         }
 
