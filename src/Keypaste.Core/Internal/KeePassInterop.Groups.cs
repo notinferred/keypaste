@@ -468,12 +468,16 @@ internal sealed partial class KeePassInterop
         return (items, folders);
     }
 
-    private static void CollectAccessPlaces(PwGroup group, string groupPath, IReadOnlyList<string> within, PwGroup? bin, List<MappedItem> items, HashSet<string> folders)
+    private void CollectAccessPlaces(PwGroup group, string groupPath, IReadOnlyList<string> within, PwGroup? bin, List<MappedItem> items, HashSet<string> folders)
     {
         foreach (PwEntry entry in group.Entries)
         {
             var id = Convert.ToHexStringLower(entry.Uuid.UuidBytes);
-            items.Add(new MappedItem(id, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }, TagsOf(entry), within));
+            items.Add(new MappedItem(id, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }, TagsOf(entry), within)
+            {
+                Held = Identify(entry),
+                Subjects = [.. entry.Strings.Select(field => field.Key).Where(field => !PwDefs.IsStandardField(field)).Select(RequestSubject.OfField), .. entry.Binaries.Select(attachment => RequestSubject.OfAttachment(attachment.Key))],
+            });
         }
 
         foreach (PwGroup child in group.Groups)

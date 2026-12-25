@@ -480,7 +480,7 @@ public static class RequestRecords
             Tool = AuditTools.Run,
             Request = AuditRequest.CurrentOrNew,
             Client = client,
-            Args = AuditArgs.ForRun(group, asked.Reason),
+            Args = AuditArgs.ForRun(group, asked.Reason) with { Place = group is null ? null : new AuditPlace(asked.Project!, asked.Profile ?? EnvProfileNames.Default) },
             Decision = decision,
             Method = method,
             Reason = typed is { Length: > 0 } ? $"{reason} [{typed}]" : reason,
@@ -578,10 +578,13 @@ public static class RequestRecords
     /// <param name="session">The unlocked session.</param>
     /// <param name="vault">The vault's identity key.</param>
     /// <returns>The record to append.</returns>
-    public static AuditRecord Pick(AuditClient client, string where, string variable, AuditDecision decision, AuditMethod method, string reason, string? item, string? session, string? vault)
+    public static AuditRecord Pick(AuditClient client, AuditPlace where, string variable, AuditDecision decision, AuditMethod method, string reason, string? item, string? session, string? vault)
     {
-        var record = Credential(client, where, variable, string.Empty, decision, method, reason, item ?? where, [], session, vault);
-        return record with { Tool = AuditTools.Pick };
+        ArgumentNullException.ThrowIfNull(where);
+
+        var place = $"{where.Project}/{where.Stage}";
+        var record = Credential(client, place, variable, string.Empty, decision, method, reason, item ?? place, [], session, vault);
+        return record with { Tool = AuditTools.Pick, Args = item is null ? record.Args with { Place = where } : record.Args };
     }
 
     /// <summary>The line for the person's pick of one of a clash's holders made outside a run's prompt, in a terminal or in Projects; never a value.</summary>
@@ -597,7 +600,7 @@ public static class RequestRecords
         ArgumentNullException.ThrowIfNull(clash);
 
         var item = TerminalEdit.PathOf(clash.Holders[holder].Source.Entry);
-        return Pick(client, $"{clash.Project}/{clash.Stage}", clash.Key, AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {item} to answer for {clash.Key} in this stage{PickedIn(madeIn)}", item, session, vault);
+        return Pick(client, new AuditPlace(clash.Project, clash.Stage), clash.Key, AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {item} to answer for {clash.Key} in this stage{PickedIn(madeIn)}", item, session, vault);
     }
 
     /// <summary>The line for the person's Let it ask again, which ends a denial of a name for a requester before the vault locks.</summary>
@@ -716,6 +719,14 @@ public static class RequestRecords
             _ => (string.Empty, null, "an edit"),
         };
 
+        AuditPlace? place = edit switch
+        {
+            EnvSetKey env => new(env.Project, env.Environment),
+            EnvRemoveKey env => new(env.Project, env.Environment),
+            EnvPullFile pull => new(pull.Project, pull.Environment),
+            _ => null,
+        };
+
         return new AuditRecord
         {
             Tool = AuditTools.Edit,
@@ -726,6 +737,7 @@ public static class RequestRecords
                 Entry = EntryNameSanitizer.SanitizePath(target, maximumLength: AuditArgs.EntryLength).Text,
                 EntryKind = EntryAddressKind.Path,
                 Field = field is null ? null : EntryNameSanitizer.Sanitize(field).Text,
+                Place = place,
             },
             Decision = decision,
             Method = method,
@@ -1136,6 +1148,7 @@ public static class RequestRecords
                 Entry = EntryNameSanitizer.SanitizePath(
                     $"{EnvConvention.RootGroup}/{project}/{profile}",
                     maximumLength: AuditArgs.EntryLength).Text,
+                Place = new AuditPlace(project, profile),
             },
             Decision = released ? AuditDecision.Granted : AuditDecision.Denied,
             Method = method,

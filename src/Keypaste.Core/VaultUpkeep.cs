@@ -26,4 +26,6 @@ internal sealed class VaultUpkeep
 
     internal bool WriteProjectRecord(Guid? entry, string title, IReadOnlyDictionary<string, string> fields) =>
         _interop.WriteProjectRecord(entry, title, fields);
+
+    internal bool SettleProjects() => _interop.SettleProjects();
 }

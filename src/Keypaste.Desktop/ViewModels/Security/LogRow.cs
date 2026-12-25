@@ -174,10 +174,13 @@ internal sealed record LogRow
     /// <summary>What a screen reader says for the row in the list.</summary>
     public override string ToString() => RowName;
 
-    internal static LogRow From(AuditEntry entry, bool verified, TimeProvider clock, bool edited = false, bool unsigned = false, bool afterUncleanStop = false)
+    internal static LogRow From(AuditEntry entry, bool verified, TimeProvider clock, bool edited = false, bool unsigned = false, bool afterUncleanStop = false, AuditNames? names = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(clock);
+
+        var source = entry;
+        entry = names?.Now(entry) ?? entry;
 
         var (secrets, where) = Place(entry);
         var (result, tone) = Outcome(entry);
@@ -194,7 +197,7 @@ internal sealed record LogRow
             result = entry.At is { } created && Lifetime(expires - created) is { } lifetime ? lifetime : Strings.Shared;
         }
 
-        return new LogRow(entry)
+        return new LogRow(source)
         {
             Time = local is { } shown ? $"{DayWords(shown.Date, today)} {PersonTime.Clock(shown)}" : Strings.LogDayUndated,
             Date = local?.Date,

@@ -1,43 +1,49 @@
 using Keypaste.Core.Agents;
+using Keypaste.Core.Home;
 using Keypaste.Core.Projects;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// A vault as a person sees it, where a project and a stage are the same one through a rename and another one once deleted. The answer
-/// expected comes from that alone. A failing run is shrunk to its fewest steps.
+/// Real vaults changed as a person changes them, beside what the person knows: a project and a stage are the same one through a rename
+/// and another one once deleted, whatever its name. The answer expected comes from that alone. A failing run is shrunk to its fewest steps.
 /// </summary>
-internal static class AccessSequenceModel
+internal sealed class AccessSequenceModel : IDisposable
 {
-    private const string _vault = "v1";
+    private const int _casesInAVault = 20;
     private static readonly Who _agent = Who.Agent("claude-code");
     private static readonly string[] _names = ["shop", "Shop", "caf\u00e9", "cafe\u0301", "a b", "store"];
     private static readonly string[] _stages = ["dev", "prod", "prod-eu", "live"];
     private static readonly RuledType _secret = new(FieldType.Secret);
 
+    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-access-sequence-").FullName;
+    private Vault? _vault;
+    private int _cases;
+
     internal sealed record Step(int Kind, int One, int Two, int Three, bool Follow);
 
-    internal sealed record Case(bool Pinned, bool StageOnly, bool Yes, IReadOnlyList<Step> Before, IReadOnlyList<Step> After);
+    internal sealed record Case(bool StageOnly, bool Yes, IReadOnlyList<Step> Before, IReadOnlyList<Step> After);
 
     internal static void Run(int seed, int rounds, bool yes, bool alwaysFollow)
     {
+        using var model = new AccessSequenceModel();
         var random = new Random(seed);
         Dictionary<string, (int Count, string Text)> failures = [];
         var checkedRequests = 0;
 
         for (var round = 0; round < rounds; round++)
         {
-            var made = new Case(random.Next(2) == 0, random.Next(2) == 0, yes, Steps(random, 6, true), Steps(random, random.Next(1, 7), alwaysFollow));
+            var made = new Case(random.Next(2) == 0, yes, Steps(random, 6, true), Steps(random, random.Next(1, 7), alwaysFollow));
 
-            if (Fails(made, ref checkedRequests) is not { } failed)
+            if (model.Fails(made, ref checkedRequests) is not { } failed)
             {
                 continue;
             }
 
-            var small = Shrink(made, failed.Class);
-            var kind = $"{failed.Class} pinned={small.Pinned} stage={small.StageOnly}";
-            var text = Told(small);
+            var small = model.Shrink(made, failed.Class);
+            var kind = $"{failed.Class} stage={small.StageOnly}";
+            var text = model.Told(small);
             failures[kind] = failures.TryGetValue(kind, out var held) ? (held.Count + 1, held.Text.Length <= text.Length ? held.Text : text) : (1, text);
         }
 
@@ -45,10 +51,16 @@ internal static class AccessSequenceModel
         Assert.True(failures.Count == 0, $"seed {seed} rounds {rounds} requests {checkedRequests}\n" + string.Join("\n", failures.Select(failure => $"Expected: [{failure.Value.Count}x] {failure.Key}: {failure.Value.Text}")));
     }
 
+    public void Dispose()
+    {
+        _vault?.Dispose();
+        Directory.Delete(_directory, recursive: true);
+    }
+
     private static List<Step> Steps(Random random, int count, bool follow) =>
         [.. Enumerable.Range(0, count).Select(_ => new Step(random.Next(12), random.Next(60), random.Next(60), random.Next(60), follow || random.Next(2) == 0))];
 
-    private static Case Shrink(Case made, string kind)
+    private Case Shrink(Case made, string kind)
     {
         for (var changed = true; changed;)
         {
@@ -70,7 +82,7 @@ internal static class AccessSequenceModel
         return made;
     }
 
-    private static string Told(Case made)
+    private string Told(Case made)
     {
         var ignored = 0;
         List<string> told = [];
@@ -78,73 +90,85 @@ internal static class AccessSequenceModel
         return $"{string.Join("; ", told)} => {failed?.Text}";
     }
 
-    private static (string Class, string Text)? Fails(Case made, ref int requests, List<string>? told = null)
+    private Vault Fresh()
     {
-        var world = new World();
-        world.Make("shop", "dev");
+        if (_vault is null || _cases % _casesInAVault == 0)
+        {
+            _vault?.Dispose();
+            _vault = ClaimedVault.Create(Path.Combine(_directory, $"{_cases}.kdbx"), EnvStoreTests.MasterPassword);
+        }
+
+        _cases++;
+        return _vault;
+    }
+
+    private (string Class, string Text)? Fails(Case made, ref int requests, List<string>? told = null)
+    {
+        var vault = Fresh();
+        var identity = VaultIdentity.Of(_directory, vault.Path);
+        var world = new World(vault, _cases);
+        world.Add("shop", "dev", shared: false);
         var target = world.Projects[0];
         made.Before.ToList().ForEach(step => world.Do(step, told));
 
-        if (target.Deleted || (made.StageOnly && target.Stages.Count == 0))
+        if (target.Gone || (made.StageOnly && !target.Stages.Exists(held => !held.Gone)))
         {
             return null;
         }
 
-        var stage = made.StageOnly ? target.Stages[0] : null;
-        var place = new AccessPlace { Vault = made.Pinned ? _vault : null, Project = target.Name, Stage = stage?.Name };
-        var wide = new AccessSentence("wide", _agent, AccessActions.Read, AccessPlace.Everywhere, null, AccessRule.Allow);
-        AccessSentence[] written = made.Yes ? [new("it", _agent, AccessActions.Read, place, null, AccessRule.Allow)] : [wide, new("it", Who.AllAgents, AccessActions.Read, place, null, AccessRule.Block)];
+        var stage = made.StageOnly ? target.Stages.First(held => !held.Gone) : null;
+        var place = AccessMaps.PlaceIn(vault, identity.Key, target.Name, stage?.Name);
+        AccessSentence[] written = made.Yes
+            ? [new("it", _agent, AccessActions.Read, place, null, AccessRule.Allow)]
+            : [new("wide", _agent, AccessActions.Read, AccessPlace.Everywhere, null, AccessRule.Allow), new("it", Who.AllAgents, AccessActions.Read, place, null, AccessRule.Block)];
         told?.Add($"WRITE {(made.Yes ? "yes" : "never + yes everywhere")} {target.Name}/{stage?.Name}");
-        var kept = world.Map().Follow(AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access, .. written] }).Sentences;
-        HashSet<string> heldItems = [];
-        var ended = false;
-        HashSet<string> first = [.. world.Items.Where(item => item.Tags.Any(tag => tag.Project == target.Name && tag.Stage == stage?.Name)).Select(item => item.Id)];
+        var kept = LinkedAccess.Read(vault, identity, AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access, .. written] }).Sentences;
 
         foreach (var step in made.After)
         {
-            var had = target.Deleted ? [] : world.Items.Where(item => item.Live && item.Tags.Any(tag => tag.Project == target.Name && (stage is null || tag.Stage == stage.Name))).Select(item => item.Id).ToList();
             world.Do(step, told);
-
-            if (target.Deleted && !ended)
-            {
-                ended = true;
-                heldItems.UnionWith(had);
-            }
 
             if (step.Follow)
             {
                 told?.Add("follow");
-                kept = world.Map().Follow(kept).Sentences;
+                kept = LinkedAccess.Read(vault, identity, kept).Sentences;
             }
         }
 
-        var map = world.Map();
-        var access = map.Follow(kept);
-        var isStageGone = stage is not null && !target.Stages.Contains(stage);
+        var access = LinkedAccess.Read(vault, identity, kept);
+        var hasEnded = target.Gone || stage is { Gone: true };
+        bool IsTargets(Stage held) => held.Project == target && (stage is null || held == stage);
 
         foreach (var item in world.Items.Where(item => item.Live))
         {
-            foreach (var asked in item.Tags.Select(tag => (KeyStage?)new KeyStage(tag.Project, tag.Stage)).DefaultIfEmpty(null))
+            foreach (var asked in world.TagsOf(item).Select(tag => (KeyStage?)new KeyStage(tag.Project, tag.Environment)).Append(null))
             {
                 requests++;
                 var answer = access.Request(_agent, AccessActions.Read, item.Id, "KEY", _secret, asked)!.Decide(default).Answer;
-                var project = asked is null ? null : world.Named(asked.Project);
-                var isIn = !ended && !isStageGone && asked is not null && project == target && (stage is null || stage.Name == asked.Stage);
-                var text = $"{item.Id[^2..]} [{string.Join(",", item.Tags)}] asked {asked?.Project}/{asked?.Stage} is {answer}, told {string.Join(",", access.Attention.Select(told => told.State))}";
+                var judged = item.In.Where(held => asked is null || held.Value == (asked.Project, asked.Stage)).Select(held => held.Key).ToList();
+                var text = $"{item.Id[^4..]} [{string.Join(",", item.In.Values)}] certain {item.IsCertain} asked {asked?.Project}/{asked?.Stage} is {answer}, told {string.Join(",", access.Attention.Select(told => told.State))}";
 
-                if (made.Yes && answer == AccessRule.Allow && !isIn && !(isStageGone && !ended && first.Contains(item.Id)))
+                if (made.Yes)
                 {
-                    return (ended ? "yes-after-delete" : isStageGone ? "yes-after-stage-gone" : "yes-elsewhere", text);
+                    var isIn = !hasEnded && judged.Count > 0 && judged.TrueForAll(IsTargets);
+
+                    if (answer == AccessRule.Allow && !isIn && (item.IsCertain || !item.In.Keys.Any(IsTargets) || hasEnded))
+                    {
+                        return (hasEnded ? "yes-after-end" : "yes-elsewhere", text);
+                    }
+
+                    if (isIn && item.IsCertain && answer != AccessRule.Allow)
+                    {
+                        return ("yes-lost-in-place", text);
+                    }
                 }
-
-                if (made is { Yes: true, Pinned: true } && isIn && answer != AccessRule.Allow)
+                else if (answer != AccessRule.Block && (judged.Exists(IsTargets) || (asked is null && item.Was.Any(IsTargets))))
                 {
-                    return ("yes-lost-in-place", text);
+                    return (hasEnded ? "never-lost-after-end" : "never-lost-in-place", text);
                 }
-
-                if (!made.Yes && answer != AccessRule.Block && (isIn || (ended && item.Tags.Count == 0 && heldItems.Contains(item.Id))))
+                else if (answer != AccessRule.Allow && !hasEnded && item.IsCertain && !item.Was.Any(IsTargets))
                 {
-                    return (isIn ? "never-lost-in-place" : "never-lost-after-delete", text);
+                    return ("never-elsewhere", text);
                 }
             }
         }
@@ -152,23 +176,22 @@ internal static class AccessSequenceModel
         return null;
     }
 
-    internal sealed class Stage(string name)
+    internal sealed class Stage(Project project, string name)
     {
+        internal Project Project { get; } = project;
+
         internal string Name { get; set; } = name;
 
-        internal string Id { get; } = Guid.NewGuid().ToString("N");
+        internal bool Gone { get; set; }
     }
 
     internal sealed class Project(string name)
     {
         internal string Name { get; set; } = name;
 
-        internal bool Deleted { get; set; }
+        internal bool Gone { get; set; }
 
         internal List<Stage> Stages { get; } = [];
-
-        /// <summary>Stages removed, which are the same ones once a key is in them again, until another stage takes the name.</summary>
-        internal List<Stage> Removed { get; } = [];
     }
 
     internal sealed class Entry(string id)
@@ -177,32 +200,43 @@ internal static class AccessSequenceModel
 
         internal bool Live { get; set; } = true;
 
-        internal bool Shared { get; init; }
+        /// <summary>Whether its tags can mean only what they did when written: not once it came back from Trash to a changed name.</summary>
+        internal bool IsCertain { get; set; } = true;
 
-        internal HashSet<(string Project, string Stage)> Tags { get; set; } = [];
+        /// <summary>Each stage it is in, and how its tag spells it, which is an old name for one that was in Trash through a rename.</summary>
+        internal Dictionary<Stage, (string Project, string Stage)> In { get; } = [];
+
+        /// <summary>Each stage it was in and the person didn't take it out of.</summary>
+        internal HashSet<Stage> Was { get; } = [];
     }
 
-    private sealed class World
+    private sealed class World(Vault vault, int number)
     {
-        private readonly List<ProjectRecord> _records = [];
-        private int _deletions;
-
         internal List<Project> Projects { get; } = [];
 
         internal List<Entry> Items { get; } = [];
 
-        internal Project? Named(string name) => Projects.FirstOrDefault(project => !project.Deleted && project.Name == name);
+        internal IReadOnlyList<ProjectMembership> TagsOf(Entry item) =>
+            [.. Held(item).Tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => new ProjectMembership(tag.Project!, tag.Environment!)).Distinct()];
 
-        internal AccessMap Map() => new(_vault, [.. _records], Items.Where(item => item.Live).Select(item => new MappedItem(item.Id, new EntryName("services", item.Id), [.. item.Tags.Select(Tag)], [])), new HashSet<string>());
-
-        internal void Make(string name, string stage) => Add(name, stage, shared: false);
+        internal void Add(string name, string stage, bool shared)
+        {
+            var project = $"{name} {number}";
+            var place = new EntryName(shared ? "services" : EnvConvention.GroupPath(project), $"item {number}-{Items.Count}");
+            vault.CreateVariableItem(place, Tag(project, stage), new FieldWrite("KEY", "x", Protect: true));
+            var item = new Entry(vault.EntryUuid(place)!);
+            Items.Add(item);
+            Join(item, project, stage);
+        }
 
         internal void Do(Step step, List<string>? told)
         {
             var name = _names[step.One % _names.Length];
             var stage = _stages[step.Two % _stages.Length];
-            var live = Projects.Where(project => !project.Deleted).ToList();
+            var live = Projects.Where(project => !project.Gone).ToList();
             var picked = live.Count == 0 ? null : live[step.One % live.Count];
+            var pickedStages = picked?.Stages.Where(held => !held.Gone).ToList() ?? [];
+            var pickedStage = pickedStages.Count == 0 ? null : pickedStages[step.Three % pickedStages.Count];
             var items = Items.Where(item => item.Live).ToList();
             var item = items.Count == 0 ? null : items[step.Three % items.Count];
 
@@ -212,52 +246,59 @@ internal static class AccessSequenceModel
                     told?.Add($"add {(step.Kind == 1 ? "shared" : "own")} item to {name}/{stage}");
                     Add(name, stage, step.Kind == 1);
                     break;
-                case 2 when item is not null:
-                    told?.Add($"tag {item.Id[^2..]} into {name}/{stage}");
-                    Put(item, name, stage);
+                case 2 when item is not null && vault.AddTag(Held(item).Name!, Tag($"{name} {number}", stage)):
+                    told?.Add($"tag {item.Id[^4..]} into {name}/{stage}");
+                    Join(item, $"{name} {number}", stage);
                     break;
-                case 3 when item is { Shared: true, Tags.Count: > 0 }:
-                    var off = item.Tags.ElementAt(step.Two % item.Tags.Count);
-                    told?.Add($"untag {item.Id[^2..]} from {off}");
-                    item.Tags.Remove(off);
+                case 3 when item is { IsCertain: true, In.Count: > 0 }:
+                    var (off, spelled) = item.In.ElementAt(step.Two % item.In.Count);
+                    told?.Add($"untag {item.Id[^4..]} from {spelled}");
+                    Assert.True(vault.RemoveTags(Held(item).Name!, [Tag(spelled.Project, spelled.Stage)]));
+                    item.In.Remove(off);
+                    item.Was.Remove(off);
                     break;
-                case 4 or 5 when picked is not null && Named(_names[step.Two % _names.Length]) is null:
-                    var renamed = _names[step.Two % _names.Length];
-                    told?.Add($"rename {picked.Name} to {renamed}");
-                    items.ForEach(each => each.Tags = [.. each.Tags.Select(tag => tag.Project == picked.Name ? (renamed, tag.Stage) : tag)]);
-                    Change(picked.Name, record => record with { Name = renamed, Formerly = [.. record.Formerly.Append(picked.Name).Where(former => former != renamed).Distinct()] });
-                    picked.Name = renamed;
+                case 4 or 5 when picked is not null:
+                    var renamed = $"{_names[step.Two % _names.Length]} {number}";
+                    var emptied = Named(renamed);
+
+                    if (renamed != picked.Name && ProjectRename.Preview(vault, picked.Name, renamed).TryApply(vault, out _))
+                    {
+                        told?.Add($"rename {picked.Name} to {renamed}");
+                        End(emptied);
+                        picked.Name = renamed;
+                        Respell();
+                    }
+
                     break;
-                case 6 when picked is { Stages.Count: > 0 } && picked.Stages.TrueForAll(held => held.Name != stage) && stage != "dev" && picked.Stages[step.Three % picked.Stages.Count].Name != "dev":
-                    var changing = picked.Stages[step.Three % picked.Stages.Count];
-                    told?.Add($"rename stage {picked.Name}/{changing.Name} to {stage}");
-                    items.ForEach(each => each.Tags = [.. each.Tags.Select(tag => tag == (picked.Name, changing.Name) ? (picked.Name, stage) : tag)]);
-                    Change(picked.Name, record => record with { Stages = ProjectRecords.Renaming(record.Stages, changing.Name, stage) });
-                    picked.Removed.RemoveAll(held => held.Name == stage);
-                    changing.Name = stage;
+                case 6 when picked is not null && pickedStage is not null:
+                    var taken = picked.Stages.Find(held => !held.Gone && held.Name == stage);
+
+                    if (stage != pickedStage.Name && StageRename.Preview(vault, picked.Name, pickedStage.Name, stage).TryApply(vault, out _))
+                    {
+                        told?.Add($"rename stage {picked.Name}/{pickedStage.Name} to {stage}");
+                        End(taken);
+                        pickedStage.Name = stage;
+                        Respell();
+                    }
+
                     break;
-                case 7 or 8 when picked is not null:
+                case 7 or 8 when picked is not null && ProjectDeletion.Preview(vault, picked.Name).TryApply(vault, out _):
                     told?.Add($"delete {picked.Name}");
-                    List<(string, string)> taken = [.. items.SelectMany(each => each.Tags.Where(tag => tag.Project == picked.Name).Select(tag => (tag.Stage, each.Id)))];
-                    Change(picked.Name, record => ProjectRecords.Retiring(record, [record], $"deletion{++_deletions}", taken));
-                    items.ForEach(each => Leave(each, tag => tag.Project == picked.Name));
-                    picked.Deleted = true;
+                    End(picked);
                     break;
-                case 9 when picked is { Stages.Count: > 1 } && picked.Stages[step.Three % picked.Stages.Count].Name != "dev":
-                    var gone = picked.Stages[step.Three % picked.Stages.Count];
-                    told?.Add($"delete stage {picked.Name}/{gone.Name}");
-                    items.ForEach(each => Leave(each, tag => tag == (picked.Name, gone.Name)));
-                    picked.Stages.Remove(gone);
-                    picked.Removed.Add(gone);
+                case 9 when picked is not null && pickedStage is not null && StageRemoval.Preview(vault, picked.Name, pickedStage.Name).TryApply(vault, out _):
+                    told?.Add($"delete stage {picked.Name}/{pickedStage.Name}");
+                    End(pickedStage);
                     break;
                 case 10 when Items.Exists(each => !each.Live):
                     var back = Items.Where(each => !each.Live).ElementAt(step.Three % Items.Count(each => !each.Live));
-                    told?.Add($"restore {back.Id[^2..]} [{string.Join(",", back.Tags)}]");
-                    back.Live = true;
-                    back.Tags.ToList().ForEach(tag => Ensure(tag.Project, tag.Stage));
+                    told?.Add($"restore {back.Id[^4..]} [{string.Join(",", back.In.Values)}]");
+                    Assert.NotEqual(RestoreOutcome.NothingMatched, vault.RestoreRecycled(RecycledEntryId.FromUuidHex(back.Id)));
+                    Restored(back);
                     break;
                 case 11 when item is not null:
-                    told?.Add($"trash {item.Id[^2..]}");
+                    told?.Add($"trash {item.Id[^4..]}");
+                    Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(Held(item).Name!));
                     item.Live = false;
                     break;
                 default:
@@ -265,78 +306,100 @@ internal static class AccessSequenceModel
             }
         }
 
-        private static string Tag((string Project, string Stage) tag) => ProjectTag.TryFor(tag.Project, tag.Stage, out var written, out var error) ? written : throw new InvalidOperationException(error);
+        private static string Tag(string project, string stage) => ProjectTag.TryFor(project, stage, out var written, out var error) ? written : throw new InvalidOperationException(error);
 
-        /// <summary>A project's own item goes to Trash with its tags; one used elsewhere loses only the tag.</summary>
-        private static void Leave(Entry item, Func<(string Project, string Stage), bool> isGone)
-        {
-            if (!item.Tags.Any(isGone))
-            {
-                return;
-            }
+        private MappedItem Held(Entry item) => vault.ReadAccessPlaces().Items.Single(held => string.Equals(held.Id, item.Id, StringComparison.OrdinalIgnoreCase));
 
-            if (item.Shared || !item.Tags.All(isGone))
-            {
-                item.Tags.RemoveWhere(tag => isGone(tag));
-            }
-            else
-            {
-                item.Live = false;
-            }
-        }
+        private Project? Named(string name) => Projects.Find(project => !project.Gone && project.Name == name);
 
-        private void Add(string name, string stage, bool shared)
-        {
-            var item = new Entry((Items.Count + 1).ToString("x32", System.Globalization.CultureInfo.InvariantCulture)) { Shared = shared };
-            Items.Add(item);
-            Put(item, name, stage);
-        }
-
-        private void Put(Entry item, string name, string stage)
-        {
-            item.Tags.Add((name, stage));
-            Ensure(name, stage);
-            Change(name, record => record.Variables.Any(held => held.Item == item.Id) ? record : record with { Variables = [.. record.Variables, new ProjectVariableId(Guid.NewGuid().ToString("N"), item.Id, "KEY")] });
-        }
-
-        /// <summary>A record outlives its project, so a project made again under the name has the same ID, as in the app.</summary>
-        private void Ensure(string name, string stage)
+        private void Join(Entry item, string name, string stage)
         {
             if (Named(name) is not { } project)
             {
                 Projects.Add(project = new Project(name));
             }
 
-            if (project.Stages.Find(held => held.Name == stage) is null)
+            if (project.Stages.Find(held => !held.Gone && held.Name == stage) is not { } joined)
             {
-                var back = project.Removed.Find(held => held.Name == stage);
-                project.Removed.Remove(back!);
-                project.Stages.Add(back ?? new Stage(stage));
+                project.Stages.Add(joined = new Stage(project, stage));
             }
 
-            if (!_records.Exists(record => record.Name == name))
-            {
-                _records.Add(new ProjectRecord(Guid.NewGuid().ToString("N"), name, [], []));
-            }
+            item.In[joined] = (name, stage);
+            item.Was.Add(joined);
+        }
 
-            if (!_records.Exists(record => record.Name == name && record.Stages.Any(held => held.Name == stage)))
+        private void End(Project? project)
+        {
+            if (project is not null)
             {
-                var at = _records.FindIndex(record => record.Name == name);
-                _records[at] = _records[at] with { Stages = [.. _records[at].Stages, new ProjectStageId(Guid.NewGuid().ToString("N"), stage)] };
+                project.Gone = true;
+                project.Stages.ForEach(End);
             }
         }
 
-        private void Change(string name, Func<ProjectRecord, ProjectRecord> change)
+        /// <summary>An item that was only there is in Trash with its tags now, and any other lost only the tag.</summary>
+        private void End(Stage? stage)
         {
-            for (var at = 0; at < _records.Count; at++)
+            if (stage is null)
             {
-                _records[at] = _records[at].Name == name ? change(_records[at]) : _records[at];
+                return;
+            }
+
+            stage.Gone = true;
+            var left = vault.ReadAccessPlaces().Items.Select(held => held.Id.ToUpperInvariant()).ToHashSet(StringComparer.Ordinal);
+
+            foreach (var item in Items.Where(item => item.Live && item.In.ContainsKey(stage)))
+            {
+                item.Live = left.Contains(item.Id.ToUpperInvariant());
+
+                if (item.Live)
+                {
+                    item.In.Remove(stage);
+                }
+            }
+        }
+
+        /// <summary>A rename changes the tags of every item but those in Trash.</summary>
+        private void Respell()
+        {
+            foreach (var item in Items.Where(item => item.Live))
+            {
+                foreach (var held in item.In.Keys.ToList())
+                {
+                    item.In[held] = (held.Project.Name, held.Name);
+                }
+            }
+        }
+
+        /// <summary>What it was in may have another name now, or be gone, and then comes back as a new one under a name nobody took.</summary>
+        private void Restored(Entry item)
+        {
+            item.Live = true;
+
+            foreach (var (stage, spelled) in item.In.ToList())
+            {
+                if (!stage.Gone)
+                {
+                    item.IsCertain &= spelled == (stage.Project.Name, stage.Name);
+                    continue;
+                }
+
+                item.In.Remove(stage);
+
+                if (stage.Project.Gone && Named(spelled.Project) is null)
+                {
+                    Join(item, spelled.Project, spelled.Stage);
+                }
+                else
+                {
+                    item.IsCertain = false;
+                }
             }
         }
     }
 }
 
-[Trait("Level", "Unit")]
+[Trait("Level", "Integration")]
 public sealed class AccessSequenceNeverTests
 {
     [Theory]
@@ -344,10 +407,10 @@ public sealed class AccessSequenceNeverTests
     [InlineData(102, true)]
     [InlineData(103, false)]
     [InlineData(104, false)]
-    public void WithRecords(int seed, bool follow) => AccessSequenceModel.Run(seed, 4000, yes: false, follow);
+    public void WithRecords(int seed, bool follow) => AccessSequenceModel.Run(seed, 150, yes: false, follow);
 }
 
-[Trait("Level", "Unit")]
+[Trait("Level", "Integration")]
 public sealed class AccessSequenceYesTests
 {
     [Theory]
@@ -355,5 +418,5 @@ public sealed class AccessSequenceYesTests
     [InlineData(202, true)]
     [InlineData(203, false)]
     [InlineData(204, false)]
-    public void Generated(int seed, bool follow) => AccessSequenceModel.Run(seed, 4000, yes: true, follow);
+    public void Generated(int seed, bool follow) => AccessSequenceModel.Run(seed, 150, yes: true, follow);
 }

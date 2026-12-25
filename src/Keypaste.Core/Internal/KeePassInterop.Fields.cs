@@ -439,6 +439,7 @@ internal sealed partial class KeePassInterop
             return new ItemEditResult(ItemEditOutcome.Unchanged, name);
         }
 
+        var identified = Identify(entry);
         KeepRevision(entry);
 
         if (renames)
@@ -483,6 +484,8 @@ internal sealed partial class KeePassInterop
         {
             RemoveTagFrom(entry, tag);
         }
+
+        FollowTags(entry, identified);
 
         if (edit.Expires is { } expires)
         {
@@ -587,6 +590,7 @@ internal sealed partial class KeePassInterop
         }
 
         PwEntry entry = found.Entry;
+        var before = Identify(entry);
         KeepRevision(entry);
 
         foreach (FieldWrite write in writes)
@@ -601,6 +605,7 @@ internal sealed partial class KeePassInterop
             AddTagTo(entry, tag);
         }
 
+        FollowTags(entry, before);
         MarkEdited(entry);
         return 1;
     }

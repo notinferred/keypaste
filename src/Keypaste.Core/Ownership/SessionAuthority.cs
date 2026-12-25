@@ -145,7 +145,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         _vault = vault;
         _lifetime = lifetime;
         _inner = inner;
-        _recorder = new RequestRecorder(audit);
+        _recorder = new RequestRecorder(audit, OpenVault);
         _environments = environments;
         _editor = editor;
         _saver = saver;
@@ -867,6 +867,25 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <returns>The item's name now.</returns>
     public string? ItemShown(string item) => _inner.ItemShown(item);
 
+    /// <summary>What the items and projects that activity lines hold by ID are called in this vault now.</summary>
+    /// <param name="lines">The lines.</param>
+    /// <returns>The names; none while the vault is locked.</returns>
+    /// <remarks>The vault names an item only by its upper-case ID.</remarks>
+    public AuditNames NamesNow(IEnumerable<AuditEntry> lines)
+    {
+        try
+        {
+            return OpenVault() is { } vault ? AuditNames.Read(lines, _vault.Key, item => _inner.ItemShown(InvariantUpper.Of(item)), place => place.NamedIn(vault)) : AuditNames.None;
+        }
+        catch (ObjectDisposedException)
+        {
+            // The vault locked meanwhile.
+            return AuditNames.None;
+        }
+    }
+
+    private Vault? OpenVault() => Live() is { } live ? _environments?.VaultFor(live) : null;
+
     /// <summary>The rules this owner decides by now, and why the file's are ignored when they are.</summary>
     /// <param name="rules">The rules, when they could be read.</param>
     /// <param name="ignored">Why the file's rules are ignored and the defaults hold, or null.</param>
@@ -1359,6 +1378,9 @@ public sealed partial class SessionAuthority : IApproverHandler
                     (folderFile is null ? Projects.ProjectRecords.Find(holder, request.Project) : folderFile.ProjectIn(holder))?.Id ?? string.Empty,
                     request.Profile,
                     app)
+                {
+                    StageId = Projects.ProjectRecords.StageId(holder, folderFile?.ProjectIn(holder)?.Name ?? request.Project, request.Profile),
+                }
                 : null;
         var underYes = false;
 
@@ -1427,14 +1449,14 @@ public sealed partial class SessionAuthority : IApproverHandler
         // A project gets its ID the first time something has to name it lastingly, which a Yes does.
         void Remember(Projects.RunAllowance run)
         {
-            if (run.ProjectId.Length == 0
+            if ((run.ProjectId.Length == 0 || run.StageId.Length == 0)
                 && environments.Save?.Invoke(edited => Projects.ProjectRecords.Ensure(edited, request.Project).Changed) is { Holds: true }
                 && source(admitted) is { } open && Projects.ProjectRecords.Find(open, request.Project) is { } record)
             {
-                run = run with { ProjectId = record.Id };
+                run = run with { ProjectId = record.Id, StageId = Projects.ProjectRecords.StageId(open, record.Name, run.Stage) };
             }
 
-            if (run.ProjectId.Length > 0)
+            if (run.ProjectId.Length > 0 && run.StageId.Length > 0)
             {
                 folders!.TryAllowRun(run, out _);
             }

@@ -77,7 +77,7 @@ public sealed partial class SessionAuthority
             question = question with { Project = project };
         }
 
-        return new ProjectNamesReply(ProjectNames.Read(vault, question, environments.Clock), AuditMethod.LookedUp, string.Empty);
+        return new ProjectNamesReply(ProjectReader.Read(vault, question, environments.Clock), AuditMethod.LookedUp, string.Empty);
     }
 
     /// <inheritdoc/>

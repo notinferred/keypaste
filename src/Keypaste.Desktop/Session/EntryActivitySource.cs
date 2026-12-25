@@ -33,6 +33,7 @@ internal sealed class EntryActivitySource : IDisposable
     private readonly List<AuditEntry> _read = [];
     private AuditPosition _position = AuditPosition.Start;
     private AuditReleases? _released;
+    private AuditNames _names = AuditNames.None;
     private bool _disposed;
 
     /// <param name="authority">What answers agents for this vault.</param>
@@ -106,13 +107,18 @@ internal sealed class EntryActivitySource : IDisposable
 
             changed |= _read.RemoveAll(entry => entry.At is not { } at || now - at > Horizon) > 0;
 
+            // A rename moves an item's past with it, and a name used again brings none along.
+            var names = _authority.NamesNow(_read);
+            changed |= !names.IsSameAs(_names);
+            _names = names;
+
             // Cleared before folding again, so a fold that throws is retried next tick instead of a stale one standing in.
             if (changed)
             {
                 _released = null;
             }
 
-            _released ??= EntryActivity.Fold(_read, _vaultKey);
+            _released ??= EntryActivity.Fold([.. _read.Where(line => !_names.IsGone(line)).Select(_names.Now)], _vaultKey);
 
             picture = EntryActivity.Build(_released, _authority.Activity, _authority.Released, now, Reach());
             Current = picture;

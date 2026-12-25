@@ -36,7 +36,11 @@ public sealed record FolderAllowance(string Folder, string ProjectId, string Ver
 /// <param name="ProjectId">The project, by the ID its record had when the person answered, or empty for one with none yet, which no Yes covers; the one place the Yes names a project.</param>
 /// <param name="Stage">The stage, so a Yes to dev is none to prod.</param>
 /// <param name="App">The app the run came from, as <c>OwnRun</c> reads it.</param>
-public sealed record RunAllowance(string Folder, string ProjectId, string Stage, string App);
+public sealed record RunAllowance(string Folder, string ProjectId, string Stage, string App)
+{
+    /// <summary>The stage's ID, or empty for one with none yet, so a stage made later under the name is another.</summary>
+    public string StageId { get; init; } = string.Empty;
+}
 
 /// <summary>
 /// The one Yes per folder: which folders this computer allowed to use which project, each with the copy of its file last verified
@@ -170,8 +174,9 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
     private bool Covers(RunAllowance held, RunAllowance run) =>
         string.Equals(held.Folder, PathIdentity.Canonical(run.Folder), PathIdentity.Comparison)
-        && SameProject(held.ProjectId, run.ProjectId)
+        && IsOne(held.ProjectId, run.ProjectId)
         && string.Equals(held.Stage, run.Stage, StringComparison.Ordinal)
+        && IsOne(held.StageId, run.StageId)
         && string.Equals(held.App, run.App, StringComparison.Ordinal);
 
     /// <summary>The folder's allow, while the file's seal holds.</summary>
@@ -385,6 +390,10 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
     private bool IsUnder(RunAllowance run, FolderAllowance link) =>
         string.Equals(run.Folder, link.Folder, PathIdentity.Comparison) && SameProject(link.ProjectId, run.ProjectId);
+
+    // Unlike a link, which follows a file's older ID, a Yes ends with the ID it was given under.
+    private bool IsOne(string held, string now) =>
+        string.Equals(held, now, StringComparison.Ordinal) || (_vault() is { } open && ProjectRecords.AreOne(open, held, now));
 
     private bool SameProject(string allowed, string named) =>
         string.Equals(allowed, named, StringComparison.Ordinal)
@@ -631,7 +640,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
             foreach (var run in holds.Runs)
             {
-                Append(run.Folder, run.ProjectId, run.Stage, run.App);
+                Append(run.Folder, run.ProjectId, run.Stage, run.StageId, run.App);
             }
         }
 
@@ -687,6 +696,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
             writer.WriteString("folder", run.Folder);
             writer.WriteString("project", run.ProjectId);
             writer.WriteString("stage", run.Stage);
+            writer.WriteString("stage_id", run.StageId);
             writer.WriteString("app", run.App);
             writer.WriteEndObject();
         }
@@ -773,14 +783,14 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
         foreach (var item in list.EnumerateArray())
         {
-            if (item.ValueKind != JsonValueKind.Object || item.GetPropertyCount() != 4
+            if (item.ValueKind != JsonValueKind.Object || item.GetPropertyCount() != 5
                 || Text(item, "folder") is not { } folder || Text(item, "project") is not { } project
-                || Text(item, "stage") is not { } stage || Text(item, "app") is not { } app)
+                || Text(item, "stage") is not { } stage || Text(item, "stage_id") is not { } stageId || Text(item, "app") is not { } app)
             {
                 return false;
             }
 
-            runs.Add(new RunAllowance(folder, project, stage, app));
+            runs.Add(new RunAllowance(folder, project, stage, app) { StageId = stageId });
         }
 
         asksEveryRun = asks.GetBoolean();

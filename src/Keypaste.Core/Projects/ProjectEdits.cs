@@ -89,7 +89,7 @@ public sealed class ProjectDeletion
             return false;
         }
 
-        ProjectRecords.Retire(vault, Project);
+        ProjectRecords.Delete(vault, Project);
 
         foreach (var kept in ToUntag)
         {
@@ -226,22 +226,19 @@ public sealed class ProjectRename
         }
 
         // An empty project that has the name already is deleted by this, so nothing said of it passes to this one.
-        ProjectRecords.Retire(vault, Renamed);
+        ProjectRecords.Delete(vault, Renamed);
+
+        // The record before the tags: a tag still spelling the old name goes on meaning this project, where a new one would name no project yet.
+        vault.SettleMemberships();
+        ProjectRecords.Rename(vault, Project, Renamed);
 
         foreach (var tagged in Retagged)
         {
             var entry = MovesGroup && home.Contains(tagged)
                 ? new EntryName(EnvConvention.GroupPath(Renamed), tagged.Entry.Title) { Uuid = tagged.Entry.Uuid }
                 : tagged.Entry;
-            vault.RemoveTags(entry, tagged.Tags);
-
-            foreach (var tag in tagged.Tags.Select(tag => Retag(tag, Renamed)).Distinct(StringComparer.Ordinal))
-            {
-                vault.AddTag(entry, tag);
-            }
+            vault.RenameTags(entry, [.. tagged.Tags.Select(tag => (tag, Retag(tag, Renamed)))]);
         }
-
-        ProjectRecords.Rename(vault, Project, Renamed);
 
         problem = string.Empty;
         return true;
@@ -356,13 +353,15 @@ public sealed class StageRename
             return false;
         }
 
+        // An empty stage of the new name ends first, and the record changes before the tags, as in a project's rename.
+        ProjectRecords.Delete(vault, Project, Renamed);
+        vault.SettleMemberships();
+        ProjectRecords.RenameStage(vault, Project, Stage, Renamed);
+
         foreach (var tagged in Retagged)
         {
-            vault.RemoveTags(tagged.Entry, tagged.Tags);
-            vault.AddTag(tagged.Entry, tag);
+            vault.RenameTags(tagged.Entry, [.. tagged.Tags.Select(old => (old, tag))]);
         }
-
-        ProjectRecords.RenameStage(vault, Project, Stage, Renamed);
 
         problem = string.Empty;
         return true;
@@ -376,8 +375,8 @@ public sealed class StageRename
 /// <remarks>
 /// <para>
 /// An own item that an item staying behind references stays too, untagged, so no other stage loses a value with this one. A recycled
-/// item keeps its history and is restored from Trash with its tags, which brings the stage back; the project's record keeps the
-/// stage's ID for that.
+/// item keeps its history and is restored from Trash with its tags, which brings the stage back under a new ID, its old one kept
+/// as an earlier ID so what was refused for it still is.
 /// </para>
 /// <para><c>dev</c> is refused, as <see cref="StageRename"/> refuses it: it is the stage a command uses when it names none.</para>
 /// </remarks>
@@ -456,6 +455,8 @@ public sealed class StageRemoval
             problem = $"{EntryNameSanitizer.Sanitize(Project).Text}/{Stage} changed since this was shown, so nothing was removed; look at it again";
             return false;
         }
+
+        ProjectRecords.Delete(vault, Project, Stage);
 
         foreach (var kept in ToUntag)
         {

@@ -311,6 +311,21 @@ internal sealed class SessionHost : IDisposable
         return hosted?.ItemShown(item);
     }
 
+    /// <summary>What the items and projects that activity lines hold by ID are called now; no names while nothing here answers agents.</summary>
+    /// <param name="lines">The lines.</param>
+    /// <returns>The names.</returns>
+    internal Core.Audit.AuditNames NamesNow(IEnumerable<Core.Audit.AuditEntry> lines)
+    {
+        Hosted? hosted;
+
+        lock (_gate)
+        {
+            hosted = _hosted;
+        }
+
+        return hosted?.NamesNow(lines) ?? Core.Audit.AuditNames.None;
+    }
+
     /// <summary>The Always allows one agent holds until the vault locks, none while nothing here answers agents.</summary>
     /// <param name="agent">The agent's name.</param>
     /// <returns>Its answers.</returns>
@@ -742,6 +757,8 @@ internal sealed class SessionHost : IDisposable
         }
 
         internal string? ItemShown(string item) => AnswersAgents ? _server.Authority.ItemShown(item) : null;
+
+        internal Core.Audit.AuditNames NamesNow(IEnumerable<Core.Audit.AuditEntry> lines) => AnswersAgents ? _server.Authority.NamesNow(lines) : Core.Audit.AuditNames.None;
 
         internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedOf(string agent) => AnswersAgents ? _server.Authority.UntilLockedOf(agent) : [];
 

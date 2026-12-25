@@ -89,7 +89,7 @@ public sealed class SessionAuthorityOwnRunTests : IDisposable
         Assert.Equal(EnvOutcome.Resolved, again.Set.Outcome);
         Assert.Equal(1, _fixture.Channel.Asked);
         Assert.Equal(["prompt", "own-run"], Lines(AuditTools.Run).Select(line => line.Method));
-        Assert.Equal(new RunAllowance(PathIdentity.Canonical(Folder), ProjectId(), "dev", "iTerm"), Assert.Single(_allows.Runs()));
+        Assert.Equal(new RunAllowance(PathIdentity.Canonical(Folder), ProjectId(), "dev", "iTerm") { StageId = ProjectRecords.StageId(_vault, "myapp", "dev") }, Assert.Single(_allows.Runs()));
         Assert.DoesNotContain(_url, File.ReadAllText(_allows.Path), StringComparison.Ordinal);
     }
 
@@ -147,6 +147,52 @@ public sealed class SessionAuthorityOwnRunTests : IDisposable
         Assert.Equal(EnvOutcome.Declined, reply.Set.Outcome);
         Assert.Equal(2, _fixture.Channel.Asked);
         Assert.Empty(reply.Set.Variables);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("prod")]
+    public async Task A_yes_ends_with_its_project_or_stage_even_when_another_computer_deleted_it_and_it_came_back(string? stage)
+    {
+        await using var owner = StartOwner();
+        var run = Run() with { Profile = "prod" };
+        _fixture.Channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        await RunAsync(owner, run);
+        await RunAsync(owner, run);
+        Assert.Equal(1, _fixture.Channel.Asked);
+
+        // Straight in the vault, as a sync brings it, so nothing here ends the Yes.
+        Assert.True(
+            stage is null
+                ? ProjectDeletion.Preview(_vault, "myapp").TryApply(_vault, out var problem)
+                : StageRemoval.Preview(_vault, "myapp", stage).TryApply(_vault, out problem),
+            problem);
+
+        foreach (var recycled in _vault.ReadRecycled())
+        {
+            _vault.RestoreRecycled(recycled.Id);
+        }
+
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.Denied;
+
+        Assert.Equal(EnvOutcome.Declined, (await RunAsync(owner, run)).Set.Outcome);
+        Assert.Equal(2, _fixture.Channel.Asked);
+    }
+
+    [Fact]
+    public async Task Prods_yes_and_devs_are_two_and_neither_answers_for_the_other()
+    {
+        await using var owner = StartOwner();
+        var prod = Run() with { Profile = "prod" };
+        _fixture.Channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        await RunAsync(owner, prod);
+        _fixture.Channel.Answer = ApprovalAnswer.Denied;
+
+        Assert.Equal(EnvOutcome.Declined, (await RunAsync(owner, Run())).Set.Outcome);
+        Assert.Equal(EnvOutcome.Resolved, (await RunAsync(owner, prod)).Set.Outcome);
+        Assert.Equal("prod", Assert.Single(_allows.Runs()).Stage);
+        Assert.Equal(2, _fixture.Channel.Asked);
     }
 
     [Fact]

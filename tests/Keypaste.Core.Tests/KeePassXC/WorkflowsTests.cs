@@ -581,9 +581,9 @@ public sealed class WorkflowsTests
             Assert.Equal(4, File.ReadAllBytes(file.Path_)[10]);
         }
 
-        // KeePassXC-Browser's items, sorted and unstamped: a save may reorder them or stamp them, and neither changes one.
+        // KeePassXC-Browser's items outside keypaste's own group, sorted and unstamped: a save may reorder them or stamp them, and neither changes one.
         private static string Browser(XDocument export) =>
-            string.Join('\n', export.Descendants("Item")
+            string.Join('\n', export.Descendants("Item").Where(item => !item.Ancestors("Group").Any(group => (string?)group.Element("Name") == ReservedGroups.Root))
                 .Select(item => $"{(string?)item.Element("Key")}={(string?)item.Element("Value")}")
                 .Where(item => item.StartsWith("KPXC_BROWSER_", StringComparison.Ordinal) || item.StartsWith("_CREATED_", StringComparison.Ordinal)
                     || item.StartsWith("KeePassXC-Browser Settings", StringComparison.Ordinal) || item.StartsWith("BrowserHideEntry", StringComparison.Ordinal)

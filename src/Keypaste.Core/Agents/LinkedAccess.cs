@@ -1,21 +1,23 @@
+using Keypaste.Core.Projects;
+
 namespace Keypaste.Core.Agents;
 
 /// <summary>What became of a sentence's place in the open vault.</summary>
 public enum PlaceState
 {
-    /// <summary>It is there, or nothing says it ever was.</summary>
+    /// <summary>It is there, or is another vault's, or waits for a project of a name this vault never had.</summary>
     Found = 0,
 
     /// <summary>An ask or never whose project, stage or folder is gone: it covers the items that were in it, and no other place under the name.</summary>
     Held = 1,
 
-    /// <summary>An ask or never of which nothing was ever found: until the person looks at it, no request it could be about goes unasked.</summary>
+    /// <summary>An ask or never whose project or stage the vault says nothing of: until the person settles it (<see cref="LinkedAccess.Settled"/>), no request it could be about goes unasked.</summary>
     Unknown = 2,
 
-    /// <summary>The place isn't in the vault, or a yes names a project and no vault it is in, so the sentence covers nothing.</summary>
+    /// <summary>The item or folder isn't in the vault, so the sentence covers nothing.</summary>
     Missing = 3,
 
-    /// <summary>The project a yes was given for is gone, or had no ID to know it by, and another under the same name doesn't bring it back.</summary>
+    /// <summary>The project or stage a yes was given for is gone, and neither another under its name nor the same one restored brings it back.</summary>
     Ended = 4,
 }
 
@@ -24,38 +26,41 @@ public enum PlaceState
 /// <param name="State">What became of its place.</param>
 public sealed record AccessAttention(string Id, PlaceState State);
 
-/// <summary>A sentence and where its place is now, by the names used now.</summary>
-internal sealed record PlacedSentence(AccessStatement Sentence, AccessPlace Place, PlaceState State)
+/// <summary>A sentence and what became of its place in this vault.</summary>
+internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State)
 {
+    internal AccessPlace Place => Sentence.Place;
+
     /// <summary>The place's pattern, read.</summary>
     internal EntryExposure? Pattern { get; init; }
 
-    /// <summary>The project it is about, once found.</summary>
-    internal KnownProject? Project { get; init; }
+    /// <summary>What every ID of its project and stage leads to, the first its own and the rest, for an ask or never, what they became.</summary>
+    internal IReadOnlyList<(string Project, string? Stage)> Reaches { get; init; } = [];
 
-    /// <summary>The stage it is about, once found.</summary>
-    internal KnownStage? Stage { get; init; }
+    /// <summary>Whether it is another vault's.</summary>
+    internal bool IsElsewhere { get; init; }
 
-    /// <summary>The items an ask or never still covers though its place is gone.</summary>
-    internal IReadOnlyList<string> Held { get; init; } = [];
+    /// <summary>Whether two sentences are for the same asker, place and kind, both the person's or both defaults.</summary>
+    internal bool IsSame(PlacedSentence other) =>
+        Sentence.IsDefault == other.Sentence.IsDefault && Sentence.Who == other.Sentence.Who && Kind == other.Kind && Meant == other.Meant;
 
-    /// <summary>Whether its project or stage is gone, so that any other sentence about one of its name is about that one.</summary>
-    internal bool IsLost { get; init; }
+    /// <summary>The place by its IDs, whatever its names were when each sentence was written.</summary>
+    private AccessPlace Meant => Reaches is [var own, ..] ? Place with { Project = own.Project, Stage = own.Stage, Names = null } : Place;
 
-    /// <summary>Whether a later sentence took its place in this vault.</summary>
-    internal bool IsReplaced { get; init; }
-
-    /// <summary>Whether two sentences are for the same asker and place, both the person's or both defaults.</summary>
-    internal bool IsSame(PlacedSentence other) => IsAlike(other) && Place == other.Place && !IsLost && !other.IsLost;
-
-    internal bool IsAlike(PlacedSentence other) => Sentence.IsDefault == other.Sentence.IsDefault && Sentence.Who == other.Sentence.Who && Kind == other.Kind;
+    /// <summary>Whether it is about the project or stage an item is in there, or is to be.</summary>
+    internal bool IsAt(ItemPlace? at) => at is not null
+        && (Reaches.Count > 0
+            ? Reaches.Any(reached => string.Equals(reached.Project, at.Project, StringComparison.Ordinal) && (reached.Stage is null || string.Equals(reached.Stage, at.Stage, StringComparison.Ordinal)))
+            : Place.Names is { } names && string.Equals(names.Project, at.Named.Project, StringComparison.Ordinal) && (names.Stage is null || string.Equals(names.Stage, at.Named.Stage, StringComparison.Ordinal)));
 
     internal AccessActions Actions => Sentence is AccessSentence access ? access.Actions : AccessActions.None;
 
     internal RuledType? Kind => (Sentence as AccessSentence)?.Kind;
 
-    /// <summary>The sentence's answer; what is seen is weighed alike, from shown to never, though nobody is asked about it.</summary>
-    internal AccessRule Answer => Sentence switch
+    internal AccessRule Answer => AnswerOf(Sentence);
+
+    /// <summary>A sentence's answer; what is seen is weighed alike, from shown to never, though nobody is asked about it.</summary>
+    internal static AccessRule AnswerOf(AccessStatement sentence) => sentence switch
     {
         AccessSentence access => access.Answer,
         SightSentence { Sight: Sight.Shown } => AccessRule.Allow,
@@ -71,18 +76,18 @@ internal sealed record PlacedSentence(AccessStatement Sentence, AccessPlace Plac
 /// <remarks>
 /// <para>
 /// It is read again after each change to the vault, one synced from another computer included, and <see cref="Sentences"/> is saved each
-/// time <see cref="HasChanged"/> is set. A yes holds its project's ID from when it was added, so a missed save never widens one. For an ask
-/// or never, a missed save matters once its folder is gone, or its project by another app: what was added there since isn't covered. A
-/// deletion in keypaste writes what it took into the vault, which every computer reads.
+/// time <see cref="HasChanged"/> is set. A sentence about a project holds its ID, so a missed save changes no answer but one: an ask or
+/// never on a folder that is then deleted doesn't cover what was put there since.
 /// </para>
-/// <para>A key is judged by the stage it is asked for in, and by every stage it is in when none is named, the strictest answer deciding.</para>
+/// <para>A key is judged by the stage it is asked for in, and by every stage it is in when none is named, the strictest answer deciding.
+/// A yes needs the item to be a <see cref="Projects.StageMembership.Member"/> there. An ask or never also holds for each stage the item may
+/// be in, and for each it left unless it is asked for in another it is a member of, as before it left.</para>
 /// <para>What the person wrote beats a default. An agent's own sentence beats one for all agents, except a never for all agents that the
 /// agent's sentence names neither the place of nor one inside it. A more exact sentence beats a wider one, one with an end sets aside the
 /// lasting one it was written over, and of those left the strictest decides.</para>
 /// <para>A yes covers a setup key, private key or passkey only by naming that kind, so one about a one-time code never releases its setup
 /// key. An ask and a never cover them unnamed.</para>
-/// <para>Where an item is in a project or stage that has no ID, no yes about a project covers it, and an ask or never that could be about it
-/// turns any other yes into an ask.</para>
+/// <para>Where an item's tags and links disagree, only a yes for the item itself goes unasked.</para>
 /// </remarks>
 public sealed class LinkedAccess
 {
@@ -90,31 +95,64 @@ public sealed class LinkedAccess
     private readonly IReadOnlyList<PlacedSentence> _access;
     private readonly IReadOnlyList<PlacedSentence> _seen;
     private readonly ILookup<string, FieldKind> _keptKinds;
+    private readonly HashSet<string?> _production;
 
-    internal LinkedAccess(AccessMap map, AccessSentences sentences, bool hasChanged, IReadOnlyList<PlacedSentence> access, IReadOnlyList<PlacedSentence> seen)
+    internal LinkedAccess(AccessMap map, AccessSentences sentences, bool hasChanged, IReadOnlyList<PlacedSentence> access, IReadOnlyList<PlacedSentence> seen, IReadOnlyList<string> copyOf)
     {
         _map = map;
         Sentences = sentences;
         HasChanged = hasChanged;
         _access = access;
         _seen = seen;
+        MayBeCopyOf = copyOf;
+        _production = [.. sentences.ProductionStages.Select(map.KeyOf)];
         _keptKinds = sentences.KeptKinds.ToLookup(kept => kept.Item, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>Reads what sentences mean in the open vault, which writes nothing.</summary>
     /// <param name="vault">The open vault.</param>
+    /// <param name="identity">The vault as every keypaste process names it, by its path.</param>
     /// <param name="sentences">The sentences.</param>
     /// <returns>What decides requests until the vault or the sentences change.</returns>
     /// <exception cref="ArgumentException">A sentence's place has parts that don't go together.</exception>
-    public static LinkedAccess Read(Vault vault, AccessSentences sentences)
+    public static LinkedAccess Read(Vault vault, Home.VaultIdentity identity, AccessSentences sentences)
     {
         ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(sentences);
-        return AccessMap.Read(vault).Follow(sentences);
+        return AccessMap.Read(vault, identity.Key).Follow(sentences);
     }
 
-    /// <summary>The vault's own ID, which stays when its file is moved, renamed or restored from a backup.</summary>
+    /// <summary>The vault, by its path.</summary>
     public string Vault => _map.Vault;
+
+    /// <summary>
+    /// The vaults whose file this one was moved or copied from, by <see cref="AccessPlace.Vault"/>. Until the person says which, through
+    /// <see cref="Moved"/> or <see cref="Copied"/>, what asks or refuses there holds here and nothing goes unasked.
+    /// </summary>
+    public IReadOnlyList<string> MayBeCopyOf { get; }
+
+    /// <summary>The sentences once the person said the file was moved: everything written for the vault it was is for this one.</summary>
+    /// <param name="from">Which of <see cref="MayBeCopyOf"/> it was.</param>
+    /// <returns>The sentences to save and read again.</returns>
+    public AccessSentences Moved(string from) =>
+        MayBeCopyOf.Contains(from, StringComparer.Ordinal) ? _map.Moved(Sentences, from) : throw new ArgumentException("this vault wasn't moved from there", nameof(from));
+
+    /// <summary>The sentences once the person said the file is a copy, which takes along what asks or refuses and no yes.</summary>
+    /// <returns>The sentences to save and read again.</returns>
+    public AccessSentences Copied() => _map.Copied(Sentences, MayBeCopyOf);
+
+    /// <summary>The sentences once the person settled one whose place is <see cref="PlaceState.Unknown"/>: about another place, or gone.</summary>
+    /// <param name="id">The sentence's ID.</param>
+    /// <param name="place">What it is about, or null to remove it.</param>
+    /// <returns>The sentences to save and read again.</returns>
+    public AccessSentences Settled(string id, AccessPlace? place)
+    {
+        return Sentences with { Access = [.. Sentences.Access.Select(Settle).OfType<AccessSentence>()], Seen = [.. Sentences.Seen.Select(Settle).OfType<SightSentence>()] };
+
+        AccessStatement? Settle(AccessStatement sentence) =>
+            !string.Equals(sentence.Id, id, StringComparison.Ordinal) ? sentence : place is null ? null : sentence with { Place = place, OtherFields = null, FolderItems = [] };
+    }
 
     /// <summary>The sentences to keep, with what reading them found.</summary>
     public AccessSentences Sentences { get; }
@@ -126,51 +164,36 @@ public sealed class LinkedAccess
     public IReadOnlyList<AccessAttention> Attention =>
         [.. _access.Concat(_seen).Where(placed => placed.State != PlaceState.Found).Select(placed => new AccessAttention(placed.Sentence.Id, placed.State))];
 
-    /// <summary>Where a sentence is about in this vault, its project and stage named as they are now.</summary>
-    /// <param name="id">The sentence's ID.</param>
-    /// <returns>The place, or null when no sentence has the ID.</returns>
-    public AccessPlace? PlaceOf(string id) => _access.Concat(_seen).FirstOrDefault(placed => string.Equals(placed.Sentence.Id, id, StringComparison.Ordinal))?.Place;
-
     /// <summary>
     /// The sentences with one more, in place of the one before for the same asker, action, place and kind, a default for a default. One
-    /// with an end replaces only another with an end: a lasting one is set aside while it holds and decides again after. One about a
-    /// project that is gone stays, since the new one is about another.
+    /// with an end replaces only another with an end: a lasting one is set aside while it holds and decides again after.
     /// </summary>
-    /// <param name="sentence">The sentence. A yes about a project covers nothing unless <see cref="Projects.ProjectRecords.EnsurePlace"/> gave the project and stage an ID before this was read.</param>
+    /// <param name="sentence">The sentence. <see cref="Projects.ProjectRecords.EnsurePlace"/> gives a project or stage without an ID the one to write it with.</param>
     /// <returns>The sentences to save and read again.</returns>
     public AccessSentences With(AccessSentence sentence)
     {
         ArgumentNullException.ThrowIfNull(sentence);
 
-        var added = _map.Place(sentence);
+        var added = _map.Place(sentence, []);
         List<AccessSentence> kept = [];
 
-        foreach (var placed in _access)
+        foreach (var held in _access)
         {
-            var held = (AccessSentence)placed.Sentence;
-            var left = (AccessSentence?)LeftOf(placed, added);
-
-            if (ReferenceEquals(left, held))
-            {
-                kept.Add(held);
-                continue;
-            }
-
-            var rest = held.Actions & ~sentence.Actions;
-            var other = held.Actions & sentence.Actions;
+            var rest = IsReplaced(held, added) ? held.Actions & ~sentence.Actions : held.Actions;
 
             if (rest != AccessActions.None)
             {
-                kept.Add(held with { Actions = rest });
-            }
-
-            if (left is not null && other != AccessActions.None)
-            {
-                kept.Add(left with { Id = rest == AccessActions.None ? held.Id : AccessStatement.NewId(), Actions = other });
+                kept.Add(Answered(rest == held.Actions ? (AccessSentence)held.Sentence : (AccessSentence)held.Sentence with { Actions = rest }));
             }
         }
 
-        return Sentences with { Access = [.. kept, (AccessSentence)added.Sentence] };
+        return Sentences with { Access = [.. kept, .. added.Select(placed => (AccessSentence)placed.Sentence)] };
+
+        // The person named the field just now, so a never on another field of the item no longer takes it for that one renamed.
+        AccessSentence Answered(AccessSentence held) =>
+            sentence.Place is { Item: { } item, Field: { } field } && held.OtherFields is { } others && held.Place.Item == item && held.Place.Field != field && !others.Contains(field)
+                ? held with { OtherFields = [.. others, field] }
+                : held;
     }
 
     /// <summary>The sentences with one more about what is seen, in place of the one before for the same asker and place, as <see cref="With(AccessSentence)"/> does.</summary>
@@ -180,9 +203,12 @@ public sealed class LinkedAccess
     {
         ArgumentNullException.ThrowIfNull(sentence);
 
-        var added = _map.Place(sentence);
-        return Sentences with { Seen = [.. _seen.Select(placed => (SightSentence?)LeftOf(placed, added)).OfType<SightSentence>(), (SightSentence)added.Sentence] };
+        var added = _map.Place(sentence, []);
+        return Sentences with { Seen = [.. _seen.Where(held => !IsReplaced(held, added)).Concat(added).Select(placed => (SightSentence)placed.Sentence)] };
     }
+
+    private static bool IsReplaced(PlacedSentence held, IReadOnlyList<PlacedSentence> added) =>
+        added.Any(placed => held.IsSame(placed) && (placed.Sentence.End is null || held.Sentence.End is not null));
 
     /// <summary>A request for one field of a live item.</summary>
     /// <param name="who">Who asks: an agent, or terminals.</param>
@@ -231,23 +257,33 @@ public sealed class LinkedAccess
     }
 
     /// <summary>Each item in the stage asked for, or in every stage it is in when none was named or it isn't in that one.</summary>
-    private IReadOnlyList<(MappedItem Item, ItemPlace? In)> Judged(IReadOnlyList<MappedItem> items, KeyStage? askedIn) =>
-    [
-        .. from item in items
-           let places = _map.PlacesOf(item)
-           let asked = askedIn is null ? null : places.FirstOrDefault(place => place?.Named == askedIn)
-           from place in asked is null ? places : [asked]
-           select (item, place),
-    ];
+    private IReadOnlyList<JudgedItem> Judged(IReadOnlyList<MappedItem> items, KeyStage? askedIn)
+    {
+        return [.. items.SelectMany(Of)];
+
+        IEnumerable<JudgedItem> Of(MappedItem item)
+        {
+            var places = _map.PlacesOf(item);
+
+            // A tag that surely means one of two projects sharing its name leaves the other only as a place the item may be in.
+            List<ItemPlace> held = [.. places.Where(place => place.Membership is StageMembership.Member or StageMembership.Asks)
+                .GroupBy(place => place.Named).SelectMany(same => same.Any(place => place.Membership == StageMembership.Member) ? same.Where(place => place.Membership == StageMembership.Member) : same)];
+            List<ItemPlace> asked = [.. held.Where(place => place.Named == askedIn)];
+            var judged = asked.Count > 0 ? asked : held;
+            var isCertain = asked.Count > 0 && asked.TrueForAll(place => place.Membership == StageMembership.Member);
+            List<ItemPlace> doubted = [.. places.Where(place => place.Membership == StageMembership.Asks || (place.Membership == StageMembership.Left && !isCertain))];
+            return judged.Count > 0 ? judged.Select(place => new JudgedItem(item, place, doubted)) : [new JudgedItem(item, null, doubted)];
+        }
+    }
 
     internal AccessDecision Decide(AccessRequest request, DateTimeOffset now) => Strictest(
         from judged in request.JudgedIn
         from kind in KindsOf(request, judged.Item)
-        select DecideIn(new Case(request, kind, judged.Item, judged.In, now)));
+        select DecideIn(new Case(request, kind, judged, now)));
 
     internal (Sight Sight, string? By) Sees(AccessRequest request, DateTimeOffset now)
     {
-        var most = request.JudgedIn.Select(judged => SeenIn(new Case(request, request.Kind, judged.Item, judged.In, now))).OrderBy(seen => DecidedRule.Strictness(seen.Answer)).ThenBy(seen => seen.By, StringComparer.Ordinal).First();
+        var most = request.JudgedIn.Select(judged => SeenIn(new Case(request, request.Kind, judged, now))).OrderBy(seen => DecidedRule.Strictness(seen.Answer)).ThenBy(seen => seen.By, StringComparer.Ordinal).First();
         return (most.Answer switch { AccessRule.Allow => Sight.Shown, AccessRule.Block => Sight.Never, _ => Sight.Unlisted }, most.By);
     }
 
@@ -258,48 +294,14 @@ public sealed class LinkedAccess
     /// <summary>A request in one of the stages and as one of the kinds it is judged by.</summary>
     /// <param name="Request">The request.</param>
     /// <param name="Kind">The kind.</param>
-    /// <param name="Item">The item.</param>
-    /// <param name="In">The stage, or null for a key in no project.</param>
+    /// <param name="Judged">The item and where.</param>
     /// <param name="Now">The time.</param>
     /// <param name="IsShown">Whether the asker sees it there.</param>
-    private sealed record Case(AccessRequest Request, RuledType Kind, MappedItem Item, ItemPlace? In, DateTimeOffset Now, bool IsShown = false);
-
-    /// <summary>
-    /// What of a sentence the one added leaves: all where they aren't for the same thing, nothing where they are. Of one about every vault
-    /// that is this project's under another name, or was replaced under the name alone, the rest of its projects.
-    /// </summary>
-    private static AccessStatement? LeftOf(PlacedSentence placed, PlacedSentence added)
+    private sealed record Case(AccessRequest Request, RuledType Kind, JudgedItem Judged, DateTimeOffset Now, bool IsShown = false)
     {
-        var (held, now) = (placed.Sentence, added.Place);
+        internal MappedItem Item => Judged.Item;
 
-        if (!placed.IsAlike(added) || (added.Sentence.End is not null && held.End is null))
-        {
-            return held;
-        }
-
-        if (now.Vault is not null || now.Project is null)
-        {
-            return placed.IsSame(added) ? null : held;
-        }
-
-        // A yes about no vault covers nothing, so it takes nothing's place.
-        var isAbout = placed.Place with { Project = now.Project, Stage = now.Stage } == now && placed.Place is { Project: not null, Vault: null };
-
-        if (!isAbout || added.Answer == AccessRule.Allow)
-        {
-            return held;
-        }
-
-        var isNameReplaced = held.IsNameReplaced || (held.Place.Project, held.Place.Stage) == (now.Project, now.Stage);
-        List<PlaceLink> links =
-        [
-            .. held.Links.Select(link => !link.IsLost && (link.Project, link.Stage) == (now.Project, now.Stage) ? link with { IsReplaced = true } : link)
-                .Where(link => !isNameReplaced || !link.IsReplaced),
-        ];
-
-        return !isNameReplaced ? links.SequenceEqual(held.Links) ? held : held with { Links = links }
-            : links.Count > 0 ? held with { Links = links, IsNameReplaced = true }
-            : null;
+        internal ItemPlace? In => Judged.In;
     }
 
     private IEnumerable<RuledType> KindsOf(AccessRequest request, MappedItem item) =>
@@ -356,19 +358,31 @@ public sealed class LinkedAccess
         static bool IsOwn(PlacedSentence placed) => placed.Sentence is { Who.Kind: AskerKind.Agent, IsDefault: false };
     }
 
-    /// <summary>A yes, or an ask in its place where a sentence that could forbid it can't be told to be about it or not.</summary>
-    private AccessDecision UnlessLost(IReadOnlyList<PlacedSentence> sentences, AccessDecision decided, Case asked, AccessActions action, bool neversOnly = false) =>
-        decided.Answer == AccessRule.Allow
-        && sentences.Where(placed => IsUnsure(placed, asked.In) && (neversOnly ? placed.Answer == AccessRule.Block : placed.Answer != AccessRule.Allow) && IsAbout(placed, asked, action))
-            .MinBy(placed => placed.Sentence.Id, StringComparer.Ordinal) is { } unknown
-            ? new AccessDecision(AccessRule.Ask, unknown.Sentence.Id)
-            : decided;
+    /// <summary>
+    /// A yes, or an ask in its place where a sentence that could forbid it can't be told to be about it or not, where the item may not be in
+    /// the stage it is asked for in, and in a vault that may be a copy.
+    /// </summary>
+    private AccessDecision UnlessLost(IReadOnlyList<PlacedSentence> sentences, AccessDecision decided, Case asked, AccessActions action, bool neversOnly = false)
+    {
+        if (decided.Answer != AccessRule.Allow)
+        {
+            return decided;
+        }
 
-    /// <summary>Whether a sentence's place was never found, or is a project's while the item is in one that has no ID.</summary>
-    private bool IsUnsure(PlacedSentence placed, ItemPlace? at) =>
+        var unsure = sentences.Where(placed => IsUnsure(placed, asked) && (neversOnly ? placed.Answer == AccessRule.Block : placed.Answer != AccessRule.Allow) && IsAbout(placed, asked, action))
+            .MinBy(placed => placed.Sentence.Id, StringComparer.Ordinal);
+        var isDoubted = action != AccessActions.None
+            && (MayBeCopyOf.Count > 0 || (asked.In is { Membership: not StageMembership.Member } && !sentences.Any(placed => placed.Place.Item is not null && string.Equals(placed.Sentence.Id, decided.By, StringComparison.Ordinal))));
+        return unsure is not null || isDoubted ? new AccessDecision(AccessRule.Ask, unsure?.Sentence.Id) : decided;
+    }
+
+    /// <summary>Whether a sentence's place was never found, or it is a never on another field of the item, which held none of the name asked for when it was written.</summary>
+    private static bool IsUnsure(PlacedSentence placed, Case asked) =>
         placed.State == PlaceState.Unknown
-        || (at is not null && placed is { Place.Project: not null, IsReplaced: false } && (placed.Place.Vault is null || string.Equals(placed.Place.Vault, _map.Vault, StringComparison.Ordinal))
-            && (at.Project is null || (at.Stage is null && placed.Stage is not null && at.Project == placed.Project)));
+        || (placed is { IsElsewhere: false, Answer: AccessRule.Block, Sentence.OtherFields: { } others, Place: { Field: { } field, Item: { } item } }
+            && string.Equals(item, asked.Item.Id, StringComparison.Ordinal)
+            && asked.Request.Field != field && !others.Contains(asked.Request.Field)
+            && (asked.Request.Field.IsAttachment || !CredentialFields.IsRequestWord(asked.Request.Field.Name)));
 
     /// <summary>What the sentences covering a request come to, or null when none does.</summary>
     private AccessDecision? Weighed(IReadOnlyList<PlacedSentence> sentences, Case asked, AccessActions action)
@@ -408,29 +422,38 @@ public sealed class LinkedAccess
         var (item, field) = (asked.Item, asked.Request.Field);
         var isNever = placed.Answer == AccessRule.Block;
 
-        return placed is { State: not (PlaceState.Missing or PlaceState.Ended), IsReplaced: false }
+        return placed is { State: not (PlaceState.Missing or PlaceState.Ended), IsElsewhere: false }
             && IsAbout(placed, asked, action)
-            && (place.Vault is null || string.Equals(place.Vault, _map.Vault, StringComparison.Ordinal))
             && (!place.InSight || asked.IsShown)
             && (place.Item is null || string.Equals(place.Item, item.Id, StringComparison.Ordinal))
             && (place.Field is null || (isNever ? field.IsUnderBlockOf(place.Field) : field == place.Field))
-            && (place.Folder is null || item.Folders.Contains(place.Folder, StringComparer.Ordinal) || placed.Held.Contains(item.Id, StringComparer.Ordinal))
+            && (place.Folder is null || item.Folders.Contains(place.Folder, StringComparer.Ordinal) || IsHeld(placed, item))
             && (place.Pattern is null || (placed.Pattern is { } pattern && item.Name is { } name && IsReached(pattern.Reach(name, item.Tags), field, isNever)))
-            && (place.Stages is not { } kind || (asked.In is not null && IsOf(kind, asked.In.Named)))
-            && (place.Project is null || IsIn(placed, asked.In) || placed.Held.Contains(item.Id, StringComparer.Ordinal));
+            && ((place.Stages is null && place.Project is null && place.Names is null) || IsWhere(placed, asked.In) || IsByDoubt(placed, asked));
     }
+
+    /// <summary>Whether a sentence about a project, stage or kind of stage is about one the item is in; a yes only about one it is surely in, though what an agent sees goes by the tags where no project is named.</summary>
+    private bool IsWhere(PlacedSentence placed, ItemPlace? at) =>
+        at is not null
+        && (placed.Place.Stages is not { } kind || IsOf(kind, at))
+        && ((placed.Place.Project is null && placed.Place.Names is null) || placed.IsAt(at))
+        && (placed.Answer != AccessRule.Allow || at.Membership == StageMembership.Member || (placed is { Sentence: SightSentence, Place.Project: null }));
+
+    /// <summary>Whether an ask or never holds because the item left its place, or may be in it, and not because of where it is asked for.</summary>
+    private bool IsByDoubt(PlacedSentence placed, Case asked) =>
+        placed.Answer != AccessRule.Allow && !IsWhere(placed, asked.In) && asked.Judged.Doubted.Any(place => IsWhere(placed, place));
+
+    /// <summary>Whether an ask or never on a folder that is gone stays on the item, which was in it.</summary>
+    private static bool IsHeld(PlacedSentence placed, MappedItem item) => placed.State == PlaceState.Held && placed.Sentence.FolderItems.Contains(item.Id, StringComparer.Ordinal);
 
     /// <summary>Whether what a pattern reaches of an item covers a field; a never takes the whole item.</summary>
     private static bool IsReached(ExposureReach reach, RequestSubject field, bool isNever) =>
         reach == ExposureReach.Entry
         || (reach == ExposureReach.ProjectFields && (isNever || (!field.IsAttachment && EntryExposure.Permits(reach, field.Name))));
 
-    private bool IsOf(StageKind kind, KeyStage stage) =>
+    private bool IsOf(StageKind kind, ItemPlace at) =>
         kind == StageKind.Any
-        || (EnvProfileNames.IsProtected(stage.Stage) || Sentences.ProductionStages.Contains(stage.Stage, StringComparer.Ordinal)) == (kind == StageKind.Production);
-
-    private static bool IsIn(PlacedSentence placed, ItemPlace? at) =>
-        at?.Project is not null && at.Project == placed.Project && (placed.Stage is null || at.Stage == placed.Stage);
+        || (EnvProfileNames.IsProtected(at.Named.Stage) || (at.Stage is not null && _production.Contains(at.Stage))) == (kind == StageKind.Production);
 
     /// <summary>
     /// Whether everything one sentence is about lies within the other, both covering the request: an item is inside the project, stage,
@@ -439,10 +462,8 @@ public sealed class LinkedAccess
     private bool IsWithin(PlacedSentence inner, PlacedSentence outer, Case asked)
     {
         var (small, wide) = (inner.Place, outer.Place);
-        var id = asked.Item.Id;
-
-        // One whose place is gone still answers for its items, which only a sentence about the item itself takes from it.
-        if (inner.State == PlaceState.Unknown || inner.Held.Contains(id, StringComparer.Ordinal) || (small.Item is null && outer.Held.Contains(id, StringComparer.Ordinal))
+        // One that holds for an item no longer in its place, or that may not be, gives way only to a sentence about the item itself.
+        if (inner.State == PlaceState.Unknown || IsLoose(inner) || (small.Item is null && IsLoose(outer))
             || (wide.Item is not null && small.Item is null)
             || (wide.Field is not null && small.Field != wide.Field)
             || (outer.Kind is not null && inner.Kind is null && (small.Field is null || wide.Field is not null)))
@@ -453,16 +474,18 @@ public sealed class LinkedAccess
         return small.Item is not null
             || ((wide.Vault is null || small.Vault is not null)
                 && (!wide.InSight || small.InSight || small.IsPartOfAVault || (wide.Vault is null && small.Vault is not null))
-                && (wide.Project is null || inner.Project == outer.Project)
-                && (wide.Stage is null || inner.Stage == outer.Stage)
-                && (wide.Stages is not { } kind || IsOneOf(small, kind, asked.In?.Named))
+                && (wide.Project is null || (small.Project is not null && outer.IsAt(asked.In) && inner.IsAt(asked.In) && (wide.Stage is null || small.Stage is not null)))
+                && (wide.Names is null || wide.Project is not null || small == wide)
+                && (wide.Stages is not { } kind || IsOneOf(small, kind, asked.In))
                 && (wide.Folder is null || (small.Folder is not null && Depth(small.Folder, asked) <= Depth(wide.Folder, asked)))
                 && (wide.Pattern is null || string.Equals(wide.Pattern, small.Pattern, StringComparison.Ordinal)));
+
+        bool IsLoose(PlacedSentence placed) => IsHeld(placed, asked.Item) || IsByDoubt(placed, asked);
     }
 
-    private bool IsOneOf(AccessPlace place, StageKind kind, KeyStage? stage) =>
+    private bool IsOneOf(AccessPlace place, StageKind kind, ItemPlace? at) =>
         kind == StageKind.Any ? place.Project is not null || place.Stages is not null
-        : place.Stages == kind || (place.Stage is not null && stage is not null && IsOf(kind, stage));
+        : place.Stages == kind || (place.Stage is not null && at is not null && IsOf(kind, at));
 
     private static int Depth(string folder, Case asked) =>
         asked.Item.Folders.TakeWhile(held => !string.Equals(held, folder, StringComparison.Ordinal)).Count();
