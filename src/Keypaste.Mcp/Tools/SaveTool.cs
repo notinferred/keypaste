@@ -59,12 +59,13 @@ internal sealed class SaveTool(ServerOptions options, BridgeVaults vaults, Audit
                 return unanswered;
             }
 
-            var reference = reply!.Reference ?? (asked.ForProject ? KpReferences.For(asked.Project, asked.Environment, asked.Key) : null);
+            // The owner's own reference names no environment, so ask and run, which release from one, could not take it back.
+            var id = asked.ForProject ? KpReferences.For(asked.Project, asked.Environment, asked.Key) : null;
 
-            return new Verdict(reply.Method, reply.Reason, Session: reply.Session)
+            return new Verdict(reply!.Method, reply.Reason, Session: reply.Session)
             {
                 AppOwnsLine = true,
-                Answer = reply is { Decision: AuditDecision.Granted, Where: { } where } ? ToolResults.Saved(where, reference) : null,
+                Answer = reply is { Decision: AuditDecision.Granted, Where: { } where } ? ToolResults.Saved(where, id) : null,
             };
         }
 

@@ -46,27 +46,27 @@ Where several requests wait, the card says which it is, such as "2 of 3", with a
 
 ### Several matches, attachments
 
-When several items match the name asked for, you pick one, and only its field is sent. If you choose Always allow, the agent gets that field of the item you picked whenever it asks for that name. A `request_attachment` releases one attachment by name, at most 5 MiB.
+When several items match the name asked for, you pick one, and only its field is sent. If you choose Always allow, the agent gets that field of the item you picked whenever it asks for that name. An attachment is asked for by itself and released whole, at most 5 MiB.
 
 <a id="linked-sets"></a>
 
 ### Linked sets
 
-A `request_linked_set` asks for two to four fields from one item and the items `find_access` links to it. It is asked every time, even when your settings allow each field, with Deny and Allow once only. Deny sends nothing and holds each field back for a minute. A set holding a blocked or recently refused field, or an item out of reach, is refused without asking.
+An `ask` for two to four values takes them from one item and the items linked to it by a project or a site. It is asked every time, even when your settings allow each field, with Deny and Allow once only. Deny sends nothing and holds each field back for a minute. A set holding a blocked or recently refused field, or an item out of reach, is refused without asking.
 
 <a id="item-changes"></a>
 
 ### Item changes
 
-A `request_item_change` asks to move an item to Trash, mark it expired, or delete it for good. Delete is offered only for an item that same agent created through a `request_save` you approved. The change is asked every time, and no setting allows one. Deny holds the item back for a minute. Adding or removing the tag `needs-update` is not asked ([the tools](mcp.md#the-tools)).
+A `change` asks to move an item to Trash, mark it expired, or delete it for good. Delete is offered only for an item that same agent created through a `save` you approved. The change is asked every time, and no setting allows one. Deny holds the item back for a minute. Adding or removing the tag `needs-update` is not asked ([the tools](mcp.md#the-tools)).
 
 ### Values keypaste doesn't hold
 
-An agent's `request_value` opens one prompt when keypaste doesn't hold the value: Use once, Save as a field…, Link to a project variable…, or Deny ([the tools](mcp.md#a-value-keypaste-doesnt-hold)). It opens with nothing focused; Tab goes to the value field first, and Return there can only use once. Saving and linking are a deliberate click and are asked every time; no setting allows them. A stage another stage's value could fill is offered it first, never for a protected stage and never from one. Values the vault holds under other names that the request likely means are listed under Already in keypaste, by item and field, a login of a site the variable names first, saying that Use this gives the agent its password, each with what its field records and Use this, which releases that value once as Allow once would and copies nothing; the agent's answer is the same whether or not any is listed. A name you deny is refused without asking, for that agent, until the vault locks; the refusal shows nothing on screen, Activity lists it as Refused unasked, and its Let it ask again lets that agent ask once more.
+An agent's `ask` for a project's key opens one prompt when keypaste doesn't hold the value: Use once, Save as a field…, Link to a project variable…, or Deny ([the tools](mcp.md#a-value-keypaste-doesnt-hold)). It opens with nothing focused; Tab goes to the value field first, and Return there can only use once. Saving and linking are a deliberate click and are asked every time; no setting allows them. A stage another stage's value could fill is offered it first, never for a protected stage and never from one. Values the vault holds under other names that the request likely means are listed under Already in keypaste, by item and field, a login of a site the variable names first, saying that Use this gives the agent its password, each with what its field records and Use this, which releases that value once as Allow once would and copies nothing; the agent's answer is the same whether or not any is listed. A name you deny is refused without asking, for that agent, until the vault locks; the refusal shows nothing on screen, Activity lists it as Refused unasked, and its Let it ask again lets that agent ask once more.
 
 ### A value an agent hands over
 
-An agent's `request_save` with a value of its own asks "Save claude-code's value as STRIPE_KEY?", with the value masked and its eye, where it goes, and the warning that it will be marked as supplied by that agent and should be rotated ([the tools](mcp.md#a-value-the-agent-hands-over)). Deny and Save only, asked every time; no setting allows it, Return saves only on a focused Save, and a replace waits for its own confirmation, which names the field and when its value last changed.
+An agent's `save` with a value of its own asks "Save claude-code's value as STRIPE_KEY?", with the value masked and its eye, where it goes, and the warning that it will be marked as supplied by that agent and should be rotated ([the tools](mcp.md#a-value-the-agent-hands-over)). Deny and Save only, asked every time; no setting allows it, Return saves only on a focused Save, and a replace waits for its own confirmation, which names the field and when its value last changed.
 
 ### Two items hold one variable
 

@@ -95,6 +95,7 @@ A removed name runs nothing: it exits 1 and names its replacement, or says it wa
 | Bridge, holding no vault and never asking for a master password | `v0.3.0` | `keypaste mcp` in 1.0.0; `doctor` flags a client still on `keypaste-mcp` |
 | Tools: `list_entry_names` and `request_credential`, one field of one item | `v0.3.0` | |
 | Tools: `request_attachment`, `request_save`, and `run` with `--allow-run` | 1.0.0 | [T-35], [T-54] |
+| Five tools, `find`, `run`, `ask`, `save` and `change`, in place of the nine before; a call to an earlier one does nothing and names the one to call | 1.1.0 | An AI tool that had allowed an earlier tool by name asks again ([the tools](mcp.md#the-tools-of-10)) |
 | Tool: `request_save` without `value`: a value the person types is marked typed for that agent, as `request_value`'s save is | 1.0.1 | That agent is asked every time it asks for it ([T-77]) |
 | Tool: `request_save` with `value`, a value the agent holds: shown masked with Reveal, saved where the person chooses, asked every time, the field marked as supplied by that agent in Details and the log until the value changes, the agent told where and its reference, never the value | 1.0.1 | A person who saves without checking keeps the value ([T-79]) |
 | A variable two items in a stage hold with different values: an agent's run waits on the person's pick in keypaste's prompt, kept for the stage and shown and changed in Projects; equal values resolve silently | 1.0.1 | Only the person picks ([T-13]) |

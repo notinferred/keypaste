@@ -399,8 +399,8 @@ public sealed class ServerToolsTests
     }
 
     /// <summary>
-    /// A value an agent supplies through save reaches the owner once, and no result echoes it back: a save names where and the
-    /// reference, a refusal says not saved, and neither the transcript nor the bridge's log holds it (S-0001j).
+    /// A value an agent supplies through save reaches the owner once, and no result echoes it back: a save names the id ask and
+    /// run take, a refusal says so, and neither the transcript nor the bridge's log holds it (S-0001j).
     /// </summary>
     [Fact]
     public async Task A_supplied_value_reaches_the_owner_and_no_tool_result_echoes_it()
@@ -417,7 +417,7 @@ public sealed class ServerToolsTests
         var empty = await CallAsync(client, ToolText.SaveToolName, new Dictionary<string, object?> { ["item"] = "env/dev/stripe", ["field"] = "STRIPE_KEY", ["value"] = "", ["reason"] = "x" });
 
         Assert.False(saved.IsError, TextOf(saved));
-        Assert.Equal("""{"status":"saved","id":"kp://acme/STRIPE_KEY?id=q81mzt2a"}""", TextOf(saved));
+        Assert.Equal("""{"status":"saved","id":"kp://acme/dev/STRIPE_KEY"}""", TextOf(saved));
         Assert.Equal(ToolText.DeniedByHuman, TextOf(refused));
         Assert.True(empty.IsError);
         Assert.Equal(supplied, harness.Approver.SavesReceived.First().Value);

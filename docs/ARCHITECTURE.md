@@ -85,15 +85,13 @@ The [desktop guide](desktop.md) describes what the person sees.
 
 | MCP tool | Class in `Mcp/Tools/` | Does |
 |---|---|---|
-| `find_access` | `FindAccessTool` | Searches what the bridge exposes |
-| `list_entry_names` | `ListEntryNamesTool` | Lists exposed items' titles, groups, askable fields with their types and release forms, and project tags, never a value |
-| `request_credential` | `RequestCredentialTool` | Asks for one field |
-| `request_attachment` | `RequestCredentialTool` | Asks for one attachment by name |
-| `request_linked_set` | `RequestLinkedSetTool` | Asks for up to four linked fields in one prompt |
-| `request_save` | `SaveValueTool` | Asks the person to save a value they type, or one the agent supplies |
-| `request_value` | `RequestValueTool` | Asks for a value by what it is for; a held one as `request_credential`, a missing one typed by the person and never returned |
-| `request_item_change` | `RequestItemChangeTool` | Asks the person to allow a change to an item |
-| `run` | `RunTool` | Starts an approved command with the set in its environment; only under `--allow-run` |
+| `find` | `FindTool` | A project's keys, a search or an overview of what the bridge exposes, never a value |
+| `ask` | `AskTool` | Asks for one to four values, or for one the person types |
+| `save` | `SaveTool` | Asks to save a value the person enters, or one the agent holds |
+| `change` | `ChangeTool` | Asks to trash, expire or delete an item, or marks it `needs-update` |
+| `run` | `RunTool` | Runs one command with values in its environment, with `--allow-run` |
+
+`RetiredTools` answers a call to a tool of 1.0 with the one that replaced it, and does nothing else.
 
 ### The browser relay
 

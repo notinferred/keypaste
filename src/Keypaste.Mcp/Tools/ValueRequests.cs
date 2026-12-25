@@ -134,7 +134,7 @@ internal sealed class KeyAsk(Asker asker, KeyAddress address, EnvReference key, 
         {
             ValueOutcome.Released when reply.Value is { } value => answered with { Answer = ToolResults.Allowed([new GivenValue(address, value, 0)]) },
             ValueOutcome.UseOnce => answered with { Answer = ToolResults.TypedForOneRun(ToolText.UseOnce(key)) },
-            ValueOutcome.Saved or ValueOutcome.Linked or ValueOutcome.Reused => answered with { Answer = ToolResults.Saved(null, reply.Reference ?? address.Id) },
+            ValueOutcome.Saved or ValueOutcome.Linked or ValueOutcome.Reused => answered with { Answer = ToolResults.Saved(null, address.Id) },
             _ => answered with { Method = AuditMethod.Failed },
         };
     }

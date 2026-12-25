@@ -60,7 +60,7 @@ public sealed class AskToolTests
         Assert.False(tool.InputSchema.GetProperty("additionalProperties").GetBoolean());
     }
 
-    /// <summary>What became of a typed value is said, with the id to use it by when it was saved.</summary>
+    /// <summary>What became of a typed value is said, with the id ask and run take when it was saved, whatever reference the owner has for it.</summary>
     [Theory]
     [InlineData(ValueOutcome.UseOnce, "typed for one run")]
     [InlineData(ValueOutcome.Saved, "saved")]
@@ -72,10 +72,9 @@ public sealed class AskToolTests
         harness.Approver.Names = Holding("DATABASE_URL");
         harness.Approver.Start();
         var client = await harness.StartAsync();
-        var reference = outcome == ValueOutcome.UseOnce ? null : "kp://acme/STRIPE_KEY?id=abcdefgh";
 
         // An owner that wrongly sends the typed value back: the frame drops it before the bridge reads it.
-        harness.Approver.ValueAnswer = new ValueReply(AuditDecision.Granted, AuditMethod.Prompt, "typed") { Outcome = outcome, Value = _typed, Reference = reference };
+        harness.Approver.ValueAnswer = new ValueReply(AuditDecision.Granted, AuditMethod.Prompt, "typed") { Outcome = outcome, Value = _typed, Reference = outcome == ValueOutcome.UseOnce ? null : "kp://acme/STRIPE_KEY?id=abcdefgh" };
 
         var result = await AskAsync(client, _key);
 
@@ -84,13 +83,13 @@ public sealed class AskToolTests
         Assert.DoesNotContain(_typed, harness.Transcript, StringComparison.Ordinal);
         Assert.DoesNotContain(_typed, harness.AuditText, StringComparison.Ordinal);
 
-        if (reference is null)
+        if (outcome == ValueOutcome.UseOnce)
         {
             Assert.Contains("run with project acme, environment dev and keys [STRIPE_KEY]", JsonOf(result).GetProperty("next").GetString(), StringComparison.Ordinal);
         }
         else
         {
-            Assert.Equal(reference, JsonOf(result).GetProperty("id").GetString());
+            Assert.Equal(_key, JsonOf(result).GetProperty("id").GetString());
         }
 
         var sent = Assert.Single(harness.Approver.ValuesReceived);
