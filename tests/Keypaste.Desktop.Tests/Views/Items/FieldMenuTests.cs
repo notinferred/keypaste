@@ -160,7 +160,7 @@ public sealed class FieldMenuTests
     [InlineData(DesktopSystem.Linux)]
     public Task The_focused_rows_buttons_show_their_keys_where_they_fit(object system) => HeadlessSession.On(() =>
     {
-        using var restore = new Drawing((DesktopSystem)system);
+        using var restore = new DrawnAs((DesktopSystem)system);
         using var shell = new RenderedShell("keypaste-field-menu-room-", vault =>
         {
             Seed(vault);
@@ -414,16 +414,6 @@ public sealed class FieldMenuTests
         entries.Detail!.EditCommand.Execute(null);
         Assert.False(AppCommands.HasContextMenu(username));
     });
-
-    /// <summary>Draws the app as another system's until disposed.</summary>
-    private sealed class Drawing : IDisposable
-    {
-        private readonly DesktopSystem _before = DrawnSystem.Current;
-
-        internal Drawing(DesktopSystem system) => DrawnSystem.Current = system;
-
-        public void Dispose() => DrawnSystem.Current = _before;
-    }
 
     private static int Uses(RenderedShell shell) => shell.Session.Unlocked!.ReadUses().Values.Sum(use => (int)use.Count);
 }
