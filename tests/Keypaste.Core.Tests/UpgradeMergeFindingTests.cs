@@ -359,6 +359,79 @@ public sealed class UpgradeMergeFindingTests : IDisposable
         Assert.True(set.TrueForAll(values.Contains), $"lost {string.Join(' ', set.Where(value => !values.Contains(value)))}, after {string.Join("; ", steps)}");
     }
 
+    /// <summary>Random runs over two upgraded copies that share a Trash, edited in keypaste and KeePassXC and merged by either: the value set last is the one a command gets.</summary>
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void Any_order_of_edits_and_merges_by_either_app_after_the_upgrade_leaves_the_value_set_last(int seed)
+    {
+#pragma warning disable CA5394
+        Random random = new(seed);
+        Seed(note: false, historyLimit: -1);
+        ForeignEdit.InFile(A, _password, database =>
+        {
+            var bin = new PwGroup(true, true, "Recycle Bin", PwIcon.TrashBin);
+            database.RootGroup.AddGroup(bin, true);
+            database.RecycleBinUuid = bin.Uuid;
+        });
+        File.Copy(A, B, overwrite: true);
+        Upgrade(A, 2);
+        Upgrade(B, 3);
+        Dictionary<string, string> last = new(StringComparer.Ordinal) { ["FOO"] = "foo-1", ["BAR"] = "bar-1" };
+        List<string> set = ["foo-1", "bar-1"];
+        List<string> steps = [];
+
+        for (var day = 4; day < 34; day++)
+        {
+            var path = random.Next(2) == 0 ? A : B;
+            var other = path == A ? B : A;
+            var name = random.Next(2) == 0 ? "FOO" : "BAR";
+            var value = string.Create(CultureInfo.InvariantCulture, $"{name}-{day}");
+            var kind = random.Next(5);
+            steps.Add($"{day} {(kind == 0 ? "keypaste edits" : kind < 3 ? "KeePassXC edits" : kind == 3 ? "keypaste merges into" : "KeePassXC merges into")} {Path.GetFileName(path)} {name}");
+
+            if (kind < 3)
+            {
+                last[name] = value;
+                set.Add(value);
+            }
+
+            switch (kind)
+            {
+                case 0:
+                    Set(path, day, name, value);
+                    break;
+                case 1:
+                case 2:
+                    ForeignEdit.InFile(path, _password, database => KeePassXcModel.Edit(
+                        database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == name),
+                        Day(day).UtcDateTime,
+                        keepsCustomData: kind == 2,
+                        entry => entry.Strings.Set(name, new ProtectedString(true, value))));
+                    break;
+                case 3:
+                    MergeCopy(path, other, day);
+                    break;
+                default:
+                    KeePassXcModel.Merge(path, other, _password);
+                    break;
+            }
+
+            if (random.Next(2) == 0)
+            {
+                Upgrade(path, day);
+            }
+        }
+#pragma warning restore CA5394
+
+        MergeCopy(A, B, 40);
+        Upgrade(A, 41);
+        var values = Values(A);
+        Assert.True($"BAR={last["BAR"]} FOO={last["FOO"]}" == Run(A), $"expected {last["BAR"]} {last["FOO"]}, got {Run(A)}, after {string.Join("; ", steps)}");
+        Assert.True(set.TrueForAll(values.Contains), $"lost {string.Join(' ', set.Where(value => !values.Contains(value)))}, after {string.Join("; ", steps)}");
+    }
+
+    public static TheoryData<int> Seeds() => [.. Enumerable.Range(1, 100)];
+
     public static TheoryData<int, bool, bool> Runs()
     {
         TheoryData<int, bool, bool> runs = [];
