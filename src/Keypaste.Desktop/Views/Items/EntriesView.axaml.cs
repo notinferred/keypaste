@@ -939,7 +939,7 @@ internal sealed partial class EntriesView : UserControl
 
     private void HoldKeyboard()
     {
-        if (_held is not null || (HeldKeyboard.In(this.FindControl<ContentControl>("EntryPane")!) ?? HeldKeyboard.In(TotpSetup)) is not { } keyboard)
+        if (_held is not null || HeldKeyboard.In(this.FindControl<ContentControl>("EntryPane")!) is not { } keyboard)
         {
             return;
         }
@@ -958,8 +958,7 @@ internal sealed partial class EntriesView : UserControl
 
         _held = null;
 
-        // The sheet that closed gives the keyboard back itself, to where it was before.
-        if (held.Keyboard.GiveTo(held.Keyboard.Control) || TotpSetup.IsVisualAncestorOf(held.Keyboard.Control))
+        if (held.Keyboard.GiveTo(held.Keyboard.Control))
         {
             return;
         }
