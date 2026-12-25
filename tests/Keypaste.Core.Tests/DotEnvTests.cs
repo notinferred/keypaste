@@ -183,6 +183,15 @@ public sealed class DotEnvTests
     }
 
     [Fact]
+    public void A_line_is_counted_past_the_comments_and_blank_lines_before_it()
+    {
+        Assert.False(DotEnv.TryParse("# one\n\nA=1\n# four\nB=2\nnothing\n", out var document));
+
+        Assert.Equal([3, 5], document.Variables.Select(variable => variable.Line));
+        Assert.Equal(6, Assert.Single(document.Problems).Line);
+    }
+
+    [Fact]
     public void CrlfParsesIdenticallyToLf()
     {
         const string Body = "A=1\nB=\"two\nlines\"\nC=3";

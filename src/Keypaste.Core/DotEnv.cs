@@ -282,14 +282,13 @@ public static class DotEnv
 
         private void ReadAssignment()
         {
-            int startLine = _line;
-
             SkipBlanks();
             if (_index >= text.Length)
             {
                 return;
             }
 
+            int startLine = _line;
             int keyStart = _index;
             SkipToEndOfLine();
             string statement = text[keyStart.._index];
