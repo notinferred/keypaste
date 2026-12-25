@@ -160,11 +160,20 @@ internal sealed partial class KeePassInterop
 
                 if (tally.Entries.TryGetValue(id, out PwEntry? own))
                 {
-                    // Another app's merge applies no deletion, so the item it brought in from another copy goes to the Trash, not away.
-                    if (RecyclesItems && !IsInBin(own.ParentGroup) && tally.Deletions.TryGetValue(id, out DateTime deleted)
-                        && Second(own.LastModificationTime) < Second(deleted) && Second(own.LocationChanged) <= Second(home.LocationChanged))
+                    // Another app's merge applies no deletion, so the item of a value removed in another copy goes here, unless it was changed or moved since.
+                    if (!IsInBin(own.ParentGroup) && Second(own.LastModificationTime) < Second(at) && Second(own.LocationChanged) <= Second(home.LocationChanged))
                     {
-                        Recycle(own.ParentGroup, own);
+                        if (RecyclesItems)
+                        {
+                            _ = Recycle(own.ParentGroup, own);
+                        }
+                        else
+                        {
+                            Forget(own.ParentGroup, own);
+                            tally.Entries.Remove(id);
+                            tally.Deletions[id] = at;
+                        }
+
                         recorded++;
                     }
                 }
@@ -195,12 +204,20 @@ internal sealed partial class KeePassInterop
         }
 
         List<PwEntry> versions = [.. VersionsByDate(home)];
+        List<int?> parents = ParentsOf(versions);
 
         foreach (string name in versions.SelectMany(version => version.Strings).Select(field => field.Key).Distinct(StringComparer.Ordinal).Where(HomeItems.IsVariable))
         {
-            if (home.Strings.Exists(name) ? isDeleted : !versions.Exists(version => IsSplitOff(version, name)))
+            // The version the last removal was made from; what the item holds now was not removed, but for a deletion of the whole.
+            int? from = home.Strings.Exists(name)
+                ? isDeleted ? versions.Count - 1 : null
+                : Enumerable.Range(0, versions.Count).Reverse()
+                    .Where(at => !versions[at].Strings.Exists(name) && parents[at] is { } parent && versions[parent].Strings.Exists(name) && !IsSplitOff(versions, parents, at, name))
+                    .Select(at => parents[at]).FirstOrDefault();
+
+            if (from is { } last)
             {
-                removals.Add((name, After([Dated(home, version => version.Strings.Get(name)).Last(version => version.Value is not null).Since])));
+                removals.Add((name, After([SetAt(versions, parents, last, name, [])])));
             }
         }
 
@@ -386,14 +403,18 @@ internal sealed partial class KeePassInterop
     private static DateTime SetAt(PwEntry home, string variable, List<PwEntry> others)
     {
         List<PwEntry> versions = [.. VersionsByDate(home)];
-        ProtectedString? value = home.Strings.Get(variable);
-        var at = versions.Count - 1;
+        return SetAt(versions, ParentsOf(versions), versions.Count - 1, variable, others);
+    }
 
-        while (EditedFrom(versions, at) is { } from)
+    private static DateTime SetAt(List<PwEntry> versions, List<int?> parents, int at, string variable, List<PwEntry> others)
+    {
+        ProtectedString? value = versions[at].Strings.Get(variable);
+
+        while (parents[at] is { } from)
         {
             if (!SameValue(versions[from].Strings.Get(variable), value))
             {
-                if (IsSplitOff(versions[from], variable))
+                if (IsSplitOff(versions, parents, from, variable))
                 {
                     break;
                 }
@@ -408,6 +429,9 @@ internal sealed partial class KeePassInterop
         return others.SelectMany(VersionsByDate).Where(version => SameValue(version.Strings.Get(variable), value))
             .Append(versions[at]).Min(version => version.LastModificationTime);
     }
+
+    /// <summary>For each version of a history the one it was edited from (<see cref="EditedFrom"/>), by index.</summary>
+    private static List<int?> ParentsOf(List<PwEntry> versions) => [.. Enumerable.Range(0, versions.Count).Select(at => EditedFrom(versions, at))];
 
     /// <summary>
     /// The version of a history, by index, that the one at <paramref name="at"/> was edited from, or null for the first: the latest of those before it that differ
@@ -546,9 +570,15 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>Whether a version is without a variable because the upgrade took it out.</summary>
-    private static bool IsSplitOff(PwEntry version, string variable) =>
-        !version.Strings.Exists(variable) && (version.CustomData.Get(_splitVariables)?.Split(' ').Contains(variable, StringComparer.Ordinal) ?? false);
+    /// <summary>
+    /// Whether a version of a home item is without a variable because the upgrade took it out: it says so, or one edited from it does, or it is dated
+    /// the second after the version it was edited from, as the upgrade dates its change, since KeePassXC 2.7 keeps no custom data in a history.
+    /// </summary>
+    private static bool IsSplitOff(List<PwEntry> versions, List<int?> parents, int at, string variable) =>
+        !versions[at].Strings.Exists(variable)
+        && ((versions[at].CustomData.Get(_splitVariables)?.Split(' ').Contains(variable, StringComparer.Ordinal) ?? false)
+            || (parents[at] is { } from && Second(versions[at].LastModificationTime) == Second(versions[from].LastModificationTime) + 1)
+            || Enumerable.Range(at + 1, versions.Count - at - 1).Any(next => parents[next] == at && IsSplitOff(versions, parents, next, variable)));
 
     private static bool SameValue(ProtectedString? one, ProtectedString? other) =>
         one is null ? other is null : other is not null && one.Equals(other, false);

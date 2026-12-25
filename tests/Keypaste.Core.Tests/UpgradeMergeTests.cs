@@ -399,6 +399,52 @@ public sealed class UpgradeMergeTests : IDisposable
         Assert.Contains("foo-1", Values(A));
     }
 
+    /// <summary>KeePassXC 2.7 drops the custom data of the version an edit replaces, and with it what says the upgrade took the variables out.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_note_edited_in_KeePassXC_after_the_upgrade_removes_no_variable(int edits)
+    {
+        Seed(note: true);
+        Upgrade(A, 2);
+
+        for (var edit = 0; edit < edits; edit++)
+        {
+            ForeignEdit.InFile(A, _password, database => KeePassXcModel.Edit(
+                database.RootGroup.GetEntries(true).Single(IsHome),
+                Day(3 + edit).UtcDateTime,
+                keepsCustomData: false,
+                home => home.Strings.Set(PwDefs.NotesField, new ProtectedString(false, $"note {edit}"))));
+        }
+
+        Upgrade(A, 6);
+
+        Assert.Equal("BAR=bar-1 FOO=foo-1", Run(A));
+    }
+
+    /// <summary>An old copy removed a variable after the vault was upgraded, and KeePassXC merges it: the item the upgrade made goes with it, unless it was changed since.</summary>
+    [Theory]
+    [InlineData(false, "BAR=bar-1")]
+    [InlineData(true, "BAR=bar-1 FOO=foo-2")]
+    public void A_variable_an_old_copy_removed_after_the_upgrade_goes_when_KeePassXC_merges_it(bool changed, string expected)
+    {
+        Seed(note: true);
+        Upgrade(A, 2);
+
+        if (changed)
+        {
+            Set(A, 3, "FOO", "foo-2");
+        }
+
+        OldEdit(B, 5, "FOO", null);
+
+        KeePassXcModel.Merge(A, B, _password);
+        Upgrade(A, 6);
+
+        Assert.Equal(expected, Run(A));
+        Assert.Contains("foo-1", Values(A));
+    }
+
     /// <summary>Each upgrade that makes a Trash makes the same one, so what one copy deletes is not live in another after KeePassXC merges them.</summary>
     [Fact]
     public void An_item_deleted_in_one_upgraded_copy_is_not_live_in_another_KeePassXC_merges_it_into()
