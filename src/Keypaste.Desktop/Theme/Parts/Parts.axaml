@@ -13,6 +13,8 @@
   <ControlTheme x:Key="{x:Type ctl:FoldedLines}" TargetType="ctl:FoldedLines">
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
     <Setter Property="Focusable" Value="False" />
+    <!-- Show all's target and focus ring reach past the lines. -->
+    <Setter Property="ClipToBounds" Value="False" />
     <Setter Property="Template">
       <ControlTemplate>
         <StackPanel>
