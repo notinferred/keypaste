@@ -41,6 +41,9 @@
       <Style Selector="^.new-item">
         <Setter Property="MinWidth" Value="{StaticResource KpNewMenuMinWidth}" />
       </Style>
+      <Style Selector="^.item-more">
+        <Setter Property="MinWidth" Value="{StaticResource KpItemMenuMinWidth}" />
+      </Style>
     </ControlTheme>
 
     <!-- A caption starts at the row's inset, clear of the menu's shared icon column. -->
@@ -240,6 +243,11 @@
   <Style Selector="MenuItem:pointerover, MenuItem:selected, MenuItem:checked:not(:radio):not(:toggle)">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <!-- A menu with a choice in each of its groups marks them by their checks alone: the fill is where the pointer or the keyboard is. -->
+  <Style Selector="MenuFlyoutPresenter.several-choices MenuItem:checked:not(:pointerover):not(:selected)">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="Button.menu-row:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    Grid.menu-actions:pointerover > Button.menu-row /template/ ContentPresenter#PART_ContentPresenter,

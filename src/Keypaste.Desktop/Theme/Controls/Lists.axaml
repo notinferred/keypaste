@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ctl="using:Keypaste.Desktop.Controls">
+        xmlns:ctl="using:Keypaste.Desktop.Controls"
+        xmlns:res="using:Keypaste.Desktop.Resources">
 
   <!-- A list's class chooses its row theme. The presenter owns the fill so it never reaches a group divider. -->
   <!-- Each control's default theme, Fluent's beneath it: its variants as classes and its states as pseudo-classes. -->
@@ -327,6 +328,20 @@
 
   <Style Selector="AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl">
     <Setter Property="ItemContainerTheme" Value="{StaticResource SuggestionRow}" />
+  </Style>
+
+  <!-- The usernames a box offers, under a heading that stays while they scroll. -->
+  <Style Selector="AutoCompleteBox.usernames /template/ ListBox#PART_SelectingItemsControl">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Classes="section-heading menu-heading" Text="{x:Static res:Strings.Suggestions}" />
+          <ScrollViewer Name="PART_ScrollViewer" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" Margin="{TemplateBinding Padding}" />
+          </ScrollViewer>
+        </DockPanel>
+      </ControlTemplate>
+    </Setter>
   </Style>
 
   <Style Selector="Grid.list-row, Grid.item-row">

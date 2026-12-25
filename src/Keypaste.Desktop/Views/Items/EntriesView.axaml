@@ -344,7 +344,7 @@
             <StackPanel Classes="value-line" VerticalAlignment="Center">
               <ctl:TagChip >
                 <StackPanel Classes="mark-words">
-                  <ctl:KpIcon Classes="small" Icon="user" VerticalAlignment="Center" />
+                  <ctl:KpIcon Classes="small" Icon="passkey" VerticalAlignment="Center" />
                   <TextBlock Text="{x:Static res:Strings.FieldTypePasskey}" />
                 </StackPanel>
               </ctl:TagChip>
@@ -525,18 +525,17 @@
       <items:ItemListView x:Name="List" ZIndex="1" />
 
       <!-- What the chosen thing shows, or a choice of one, or, narrow, the Back that replaced the list. -->
-      <DockPanel>
-        <Border DockPanel.Dock="Top" IsVisible="{Binding #Split.ShowsBack}">
-          <Button x:Name="BackToList"
-                  Classes="ghost sm back-link"
-                  Command="{Binding CloseItemCommand}"
-                  AutomationProperties.Name="{Binding ListTitle, StringFormat={x:Static res:Strings.BackToValue}}">
-            <StackPanel>
-              <ctl:KpIcon Classes="small" Icon="chevron-left" />
-              <TextBlock Text="{Binding ListTitle}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-        </Border>
+      <Panel Classes="item-pane" Classes.has-back="{Binding #Split.ShowsBack}">
+        <!-- Beside the item's tile (411), and first in the Tab order, as the list it goes back to is. -->
+        <Button x:Name="BackToList"
+                ZIndex="2"
+                Classes="capsule icon back-arrow"
+                IsVisible="{Binding #Split.ShowsBack}"
+                Command="{Binding CloseItemCommand}"
+                ToolTip.Tip="{Binding ListTitle, StringFormat={x:Static res:Strings.BackToValue}}"
+                AutomationProperties.Name="{Binding ListTitle, StringFormat={x:Static res:Strings.BackToValue}}">
+          <ctl:KpIcon Icon="chevron-left" />
+        </Button>
 
         <Panel>
         <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItem}" IsVisible="{Binding ShowsPlaceholder}" />
@@ -548,7 +547,7 @@
                       Content="{Binding Detail}">
         <ContentControl.DataTemplates>
           <DataTemplate DataType="itemsvm:EntryDetailViewModel">
-            <DockPanel Classes="item-form" Classes.editing="{Binding IsEditing}" IsEnabled="{Binding !IsSaving}">
+            <DockPanel Classes="item-form" Classes.editing="{Binding IsEditing}" Classes.saving="{Binding IsSaving}" IsEnabled="{Binding !IsSaving}">
               <!-- The item's header: its 36 tile, its title in the monospace, typed in place in Edit, the kind and the vault under it, and its
                    buttons at the right; a menu drawn over the rows. -->
               <Border x:Name="ItemHeader" Classes="item-header" DockPanel.Dock="Top" ZIndex="1">
@@ -589,10 +588,11 @@
                     <TextBlock x:Name="RenameAgentNote" Classes="caption" TextWrapping="Wrap" Text="{Binding RenameAgentNote}" IsVisible="{Binding RenameAgentNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   </StackPanel>
                   <StackPanel x:Name="ItemToolbar" Grid.Column="2" Classes="item-toolbar" VerticalAlignment="Center">
-                <!-- A save in progress, then its outcome for a moment: the spinner with "Saving…", then "Saved" (final 409a, 409b). -->
+                <!-- A save in progress, then its outcome for a moment: the spinner with "Saving…", then a tick with "Saved" (final 409a, 409b). -->
                 <StackPanel x:Name="SaveState" Classes="item-save-state" IsVisible="{Binding HasSaveWords}">
                   <ctl:Spinner IsVisible="{Binding IsSaving}" />
-                  <TextBlock x:Name="SaveWords" Classes="size-12-5" Foreground="{DynamicResource KpMuted}" VerticalAlignment="Center"
+                  <ctl:KpIcon Classes="small ok" Icon="check" IsVisible="{Binding IsSavedShown}" VerticalAlignment="Center" />
+                  <TextBlock x:Name="SaveWords" Classes="size-12-5" Classes.ok="{Binding IsSavedShown}" VerticalAlignment="Center"
                              Text="{Binding SaveWords}" ctl:Announcer.Says="{Binding SaveWords}" />
                 </StackPanel>
                 <!-- A project's variables copy as one .env, from here (DESIGN, item header). -->
@@ -687,7 +687,7 @@
                   <ctl:KpIcon Icon="ellipsis" />
                   <Button.Flyout>
                     <!-- The item's menu as 311 draws it, Share on the header's own button: History, Add tag, Duplicate, Move to…, Import as variables… and Copy reference, then Move to Trash. -->
-                    <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
+                    <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="item-more">
                       <MenuItem x:Name="HistoryToggle" Header="{x:Static res:Strings.History}" Command="{Binding History.ToggleCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="history" /></MenuItem.Icon>
                       </MenuItem>
@@ -757,7 +757,7 @@
                       <Button x:Name="MoveNewFolder" Classes="menu-row" Command="{Binding NewFolderForChosenItemsCommand}"
                               AutomationProperties.Name="{x:Static res:Strings.NewFolderLabel}">
                         <Grid ColumnDefinitions="Auto,*">
-                          <ctl:KpIcon Icon="folder-plus" />
+                          <ctl:KpIcon Icon="plus" />
                           <TextBlock Grid.Column="1" Text="{x:Static res:Strings.NewFolderLabel}" />
                         </Grid>
                       </Button>
@@ -812,13 +812,14 @@
 
                       <!-- Rotate asks first: the old value stays in history and the new one is never shown here. -->
                       <ctl:Note IsVisible="{Binding IsConfirmingRotate}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRotateCommand}" ctl:FormKeys.Cancel="{Binding CancelRotateCommand}">
-                        <StackPanel Classes="form-body">
-                          <TextBlock Text="{Binding RotatePrompt}" TextWrapping="Wrap" Classes="primary size-13" />
-                          <StackPanel Classes="form-buttons">
+                        <!-- The question and its answers share a line where both fit. -->
+                        <DockPanel Classes="ask-line">
+                          <StackPanel DockPanel.Dock="Right" Classes="form-buttons" VerticalAlignment="Center">
                             <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRotateCommand}" />
                             <Button x:Name="ConfirmRotate" Classes="primary" Content="{x:Static res:Strings.Rotate}" Command="{Binding ConfirmRotateCommand}" />
                           </StackPanel>
-                        </StackPanel>
+                          <TextBlock Text="{Binding RotatePrompt}" TextWrapping="Wrap" VerticalAlignment="Center" Classes="primary size-13" />
+                        </DockPanel>
                       </ctl:Note>
 
                       <!-- The screen's form about this entry: deleting it. -->
@@ -1559,7 +1560,7 @@
       <items:NewItemSheet x:Name="NewItemPane" />
 
         </Panel>
-      </DockPanel>
+      </Panel>
     </ctl:ListDetail>
 
   </DockPanel>

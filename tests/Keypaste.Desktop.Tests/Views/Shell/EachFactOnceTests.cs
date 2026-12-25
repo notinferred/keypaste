@@ -173,7 +173,7 @@ public sealed class EachFactOnceTests
             "keypaste-empty-rows-",
             seed: vault =>
             {
-                vault.AddEntry(new VaultEntry { Title = "bare" });
+                vault.AddEntry(new VaultEntry { Title = "bare", Kind = ItemKind.Login });
                 vault.SetFields(new EntryName(string.Empty, "bare"), [new FieldWrite("KEY", RenderedShell.FieldValue)]);
             });
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);

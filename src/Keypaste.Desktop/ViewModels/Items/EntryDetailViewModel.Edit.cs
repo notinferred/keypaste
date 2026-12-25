@@ -54,7 +54,7 @@ internal sealed partial class EntryDetailViewModel
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsAddNote)));
         }
 
-        if (e.PropertyName is nameof(Username) or nameof(PasswordLength) or nameof(Url) or nameof(Kind) or nameof(Layout))
+        if (e.PropertyName is nameof(IsEditing) or nameof(Username) or nameof(PasswordLength) or nameof(Url) or nameof(Kind) or nameof(Layout))
         {
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsUsernameRow)));
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsPasswordRow)));
@@ -183,13 +183,16 @@ internal sealed partial class EntryDetailViewModel
     private IReadOnlyList<EmptyTemplateRow> _emptyTemplateRows = [];
 
     /// <summary>Whether the username row shows: it holds one, or the item's kind uses one, so Edit can fill it.</summary>
-    internal bool ShowsUsernameRow => HasUsername || Uses(NewItemField.Username);
+    internal bool ShowsUsernameRow => HasUsername || AsksFor(NewItemField.Username);
 
     /// <summary>Whether the password row shows: it holds one, or the item's kind uses one.</summary>
     internal bool ShowsPasswordRow => HasPassword || Uses(NewItemField.Password);
 
     /// <summary>Whether the website row shows: it holds one, or the item's kind uses one.</summary>
-    internal bool ShowsUrlRow => HasUrl || Uses(NewItemField.Url);
+    internal bool ShowsUrlRow => HasUrl || AsksFor(NewItemField.Url);
+
+    // At rest an item of no kind, such as a password on its own, shows only what it holds; Edit offers it every standard field.
+    private bool AsksFor(NewItemField field) => Uses(field) && (IsEditing || Layout.Template != ItemTemplate.Blank);
 
     /// <inheritdoc/>
     public AppVaultSession SavesIn => _session;
@@ -485,8 +488,8 @@ internal sealed partial class EntryDetailViewModel
 
     private RelayCommand<ItemField>? _deleteField;
 
-    /// <summary>How the screen offers Undo for a field this pane deleted: the notice's words, and the write that puts the item back as it was, or null when nothing can.</summary>
-    internal Action<string, Func<Vault, bool>?>? OfferUndo { get; set; }
+    /// <summary>How the screen offers Undo for a field this pane deleted: the notice's words, the field's name in them, and the write that puts the item back as it was, or null when nothing can.</summary>
+    internal Action<string, string, Func<Vault, bool>?>? OfferUndo { get; set; }
 
     /// <summary>The write that undoes a field's deletion: the item's newest revision, the one the deletion kept, made current again.</summary>
     private static Func<Vault, bool> PutBackField(EntryName item) => vault =>

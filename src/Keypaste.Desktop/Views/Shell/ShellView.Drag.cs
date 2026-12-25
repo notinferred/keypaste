@@ -45,7 +45,7 @@ internal sealed partial class ShellView
         }
 
         var area = this.FindControl<Control>("ContentArea")!;
-        Cue.Show(drop.OnItem ? area.GetVisualDescendants().OfType<ContentControl>().FirstOrDefault(pane => pane.Name == "EntryPane" && pane.IsEffectivelyVisible) ?? this : area, drop.Caption, drop.Icon);
+        Cue.Show(drop.OnItem ? area.GetVisualDescendants().OfType<ContentControl>().FirstOrDefault(pane => pane.Name == "EntryPane" && pane.IsEffectivelyVisible) ?? this : area, drop.Caption, drop.Icon, words: Path.GetFileName(path));
         return true;
     }
 

@@ -53,7 +53,7 @@ internal sealed partial class EntriesViewModel
 
             try
             {
-                folders = VaultFolders.Read(vault);
+                folders = VaultSection.FoldersOf(vault);
             }
             catch (ObjectDisposedException)
             {

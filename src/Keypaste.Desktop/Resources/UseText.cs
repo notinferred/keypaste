@@ -509,7 +509,7 @@ internal static class UseText
 
     /// <summary>
     /// Details' Changed row: how long since the item changed and who changed it where that is known, "1 hour ago, by you", "2 days ago, by
-    /// Claude Code", "Just now, from a terminal", "3 days ago, merged from another program", or the time alone.
+    /// Claude Code", "Just now, from a terminal", "3 days ago, merged from another program", or the time alone; the day itself once four weeks have passed.
     /// </summary>
     /// <param name="at">When it changed.</param>
     /// <param name="now">The time to measure from.</param>
@@ -517,7 +517,13 @@ internal static class UseText
     /// <param name="byYou">Whether the person made it in this app's pane this run.</param>
     internal static string ChangedAgo(DateTimeOffset at, DateTimeOffset now, EntryChange? logged, bool byYou)
     {
-        var ago = Capitalized(AgoInWords(at, now));
+        // A month on, how many days it has been says less than the day itself.
+        var ago = now - at < TimeSpan.FromDays(28) ? Capitalized(AgoInWords(at, now)) : Day(at);
+
+        if (now - at is { TotalDays: >= 14 and < 28 } weeks)
+        {
+            ago = string.Format(CultureInfo.CurrentCulture, Strings.WeeksAgo, (int)weeks.TotalDays / 7);
+        }
 
         return logged switch
         {

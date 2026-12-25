@@ -65,7 +65,7 @@
           KeyboardNavigation.TabNavigation="Cycle"
           AutomationProperties.Name="{x:Static res:Strings.NewItem}"
           ctl:FormKeys.Confirm="{Binding ConfirmAddCommand}" ctl:FormKeys.Cancel="{Binding CancelAddCommand}" ctl:FormKeys.Draft="{Binding NewItemDraft}">
-    <DockPanel Classes="item-form editing" DataContext="{Binding NewItem}" x:DataType="itemsvm:NewItemViewModel" IsEnabled="{Binding !IsSaving}">
+    <DockPanel Classes="item-form editing" DataContext="{Binding NewItem}" x:DataType="itemsvm:NewItemViewModel" Classes.saving="{Binding IsSaving}" IsEnabled="{Binding !IsSaving}">
 
       <!-- The header: the kind's tile, which switches the kind and carries what was filled in over (F-3), the title holding the keyboard on its
            edit line, the kind under it, then Cancel and Save; one line under the title says what a kind switch carried over. -->
