@@ -24,7 +24,7 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/AgentCard.axaml" />
   </Window.Styles>
 
-  <!-- An agent's request: the tool's mark and name, the question, what for, the agent's own words in a box that never grows
+  <!-- An agent's request: the tool's mark and name, the question, what for, the agent's own words in a box of two lines at most
        (THREATS.md T-2), then the answers. Always allow turns the card into its second step, the same card with what the yes
        covers as rows. Nothing starts focused, and every allow waits for the card to be in front, a key's for it to arm. -->
 

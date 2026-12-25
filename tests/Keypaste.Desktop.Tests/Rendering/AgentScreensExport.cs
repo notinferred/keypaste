@@ -126,6 +126,13 @@ public sealed class AgentScreensExport
         Screen("AA2-agent-page-change", new AgentsSample().WithClaude().WithDeeds().Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
         Screen("AA2-agent-page-exceptions", Excepted(), _ => { });
         Screen("AA2-agent-page-private-keys-except", HeldBack(), _ => { });
+        Screen("kept-blocks", KeptBlocks(), _ => { });
+        Screen("kept-blocks-reading-open", KeptBlocks(), on =>
+        {
+            on.Row("Read values into the conversation").PressCommand.Execute(null);
+            on.ScrollTo(200);
+        });
+        Screen("kept-blocks-wider-allow", KeptBlocks(withAllow: true), _ => { });
         Screen("AA2-agent-page-project-choices", Excepted(), on => on.OpenMenu("keypaste-services, all environments"));
         Screen("AA2-agent-page-reading-open", Marked(), on =>
         {
@@ -172,6 +179,26 @@ public sealed class AgentScreensExport
 
         void Say(AccessActions actions, AccessPlace at, RuledType? kind, AccessRule answer) =>
             on.Access.Keep(on.Access.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, actions, at, kind, answer)));
+    }
+
+    // An agent whose Blocks for passwords and card fields came from keypaste 1.0.2, as the conversion writes them.
+    private static AgentsSample KeptBlocks(bool withAllow = false)
+    {
+        var on = new AgentsSample().WithClaude().WithDeeds();
+        AccessPlace vault = new() { Vault = on.Access.Current.Vault };
+        Say(AccessActions.Read | AccessActions.Use, vault with { Fields = FieldGroup.Passwords }, AccessRule.Block);
+        Say(AccessActions.Read | AccessActions.Use, vault with { Fields = FieldGroup.CardFields }, AccessRule.Block);
+
+        if (withAllow)
+        {
+            var place = on.Access.Place(AgentsSample.Services, "dev");
+            Say(AccessActions.Use, vault with { Project = place.ProjectId, Names = new ProjectNames(place.Project, null) }, AccessRule.Allow);
+        }
+
+        return on;
+
+        void Say(AccessActions actions, AccessPlace at, AccessRule answer) =>
+            on.Access.Keep(on.Access.Current.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(AgentsSample.Claude), actions, at, null, answer)));
     }
 
     // Private keys without asking, but for an item set to ask.

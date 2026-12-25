@@ -57,7 +57,7 @@
   </Style>
   <!-- The agent's words take two lines whatever it says and scroll past them, so no reason moves the answers (THREATS.md T-2). -->
   <Style Selector="ScrollViewer.agent-card-said">
-    <Setter Property="Height" Value="{StaticResource KpAgentCardSaidHeight}" />
+    <Setter Property="MaxHeight" Value="{StaticResource KpAgentCardSaidMostHeight}" />
     <Setter Property="Margin" Value="{StaticResource KpAgentCardSaidMargin}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>

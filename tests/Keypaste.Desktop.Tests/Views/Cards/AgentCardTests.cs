@@ -362,8 +362,17 @@ public sealed class AgentCardTests
     public Task Names_and_reasons_that_come_from_outside_move_no_answer_and_pass_for_no_words_of_keypaste() => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
-        var plain = 0d;
-        Shown(on.Card(on.Migrate()), (window, _) => plain = Top(window, "Deny"));
+        var (lowest, line) = (0d, 0d);
+        Shown(on.Card(on.Migrate() with { Reason = "One line,\ntwo lines of it, as many as the box for what an agent says ever has." }), (window, _) => lowest = Top(window, "Deny"));
+        Shown(on.Card(on.Migrate() with { Reason = "One line." }), (window, clock) =>
+        {
+            var top = Top(window, "Deny");
+            line = lowest - top;
+            clock.Advance(PromptWindow.FrontDelay);
+            WindowInput.Drain();
+            Assert.Equal(top, Top(window, "Deny"));
+        });
+        Assert.InRange(line, 15, 22);
 
         string[] hostile =
         [
@@ -379,7 +388,7 @@ public sealed class AgentCardTests
             ask = ask with { Keys = [ask.Keys[0] with { Name = text, Title = text }] };
             Shown(on.Card(ask), (window, _) =>
             {
-                Assert.Equal(plain, Top(window, "Deny"), 1d);
+                Assert.InRange(Top(window, "Deny"), lowest - line - 1, lowest + 1);
                 Assert.True(Named<Control>(window, "Requester").Bounds.Width <= 380);
                 var shown = ShownText.Runs(window);
                 Assert.DoesNotContain(shown, run => run.Any(c => c is '\u202E' or '\u202C' or '\u2067' or '\u2069' or '\n'));
