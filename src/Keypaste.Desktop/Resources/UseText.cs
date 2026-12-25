@@ -107,6 +107,8 @@ internal static class UseText
     /// <summary>The export sheet's title: <c>Export Personal</c>.</summary>
     internal static string ExportVault(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ExportVaultValue, vault);
 
+    internal static string DeleteExportNow(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ExportDeleteValueNow, file);
+
     internal static string NoItemsIn(string place) => string.Format(CultureInfo.CurrentCulture, Strings.NoItemsInValue, place);
 
     internal static string Version(string version) => string.Format(CultureInfo.CurrentCulture, Strings.VersionValue, version);
