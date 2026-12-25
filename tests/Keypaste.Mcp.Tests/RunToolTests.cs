@@ -726,6 +726,9 @@ public sealed class RunToolTests : IDisposable
             public ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken) =>
                 inner.ListAsync(request, connectionId, cancellationToken);
 
+            public ValueTask<FindReply> FindAsync(FindRequest request, string connectionId, CancellationToken cancellationToken) =>
+                inner.FindAsync(request, connectionId, cancellationToken);
+
             public ValueTask<CredentialReply> RequestAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken) =>
                 inner.RequestAsync(request, connectionId, cancellationToken);
 

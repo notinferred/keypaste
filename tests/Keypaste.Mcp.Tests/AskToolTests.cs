@@ -179,7 +179,8 @@ public sealed class AskToolTests
 
         var sent = Assert.Single(harness.Approver.SetsReceived);
         Assert.Equal([new SetItem(_stripe, "password"), new SetItem("env/dev/STRIPE_WEBHOOK", "password")], sent.Items);
-        Assert.Equal((["env/**"], "seed the database"), (sent.Exposure, sent.Reason));
+        Assert.Equal(["env/**"], sent.Exposure);
+        Assert.Equal("seed the database", sent.Reason);
         Assert.Empty(harness.AuditLines());
     }
 

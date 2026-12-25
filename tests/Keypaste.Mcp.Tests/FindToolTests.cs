@@ -45,7 +45,7 @@ public sealed class FindToolTests
         Assert.True(tool.Annotations.IdempotentHint);
         Assert.False(tool.Annotations.DestructiveHint);
         Assert.False(tool.Annotations.OpenWorldHint);
-        Assert.Equal(["project", "text", "after"], tool.InputSchema.GetProperty("properties").EnumerateObject().Select(property => property.Name));
+        Assert.Equal(["text", "project", "after"], tool.InputSchema.GetProperty("properties").EnumerateObject().Select(property => property.Name));
         Assert.False(tool.InputSchema.TryGetProperty("required", out _));
         Assert.Null(tool.OutputSchema);
     }

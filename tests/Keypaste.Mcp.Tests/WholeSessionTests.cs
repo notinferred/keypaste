@@ -105,7 +105,7 @@ public sealed class WholeSessionTests : IDisposable
         var ran = await RunAsync(client, id, "--stdout", "STRIPE_KEY");
         Assert.False(ran.IsError, TextOf(ran));
         Assert.Equal(0, JsonOf(ran).GetProperty("exit").GetInt32());
-        Assert.Equal("[keypaste:STRIPE_KEY]", StdoutOf(ran).Trim());
+        Assert.Equal("STRIPE_KEY=[keypaste:STRIPE_KEY]", StdoutOf(ran).Trim());
 
         // A no is an answer the agent can go on from.
         _person.Answer = ApprovalAnswer.Denied;

@@ -612,7 +612,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
         await model.ConfirmCommand.PressAsync();
 
-        Assert.EndsWith(trusted, model.Message, StringComparison.Ordinal);
+        Assert.EndsWith(trusted + " Enter /mcp reload in Gemini CLI to load it.", model.Message, StringComparison.Ordinal);
     }
 
     [Fact]

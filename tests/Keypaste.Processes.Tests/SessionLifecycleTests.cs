@@ -137,7 +137,7 @@ public sealed partial class SessionLifecycleTests
     [Fact]
     public void An_agents_listing_waits_on_the_locked_apps_unlock_card_with_the_window_hidden_and_goes_on_after_the_unlock_T7()
     {
-        const string before = "the keypaste app does not have this vault open";
+        const string before = "keypaste isn't open with this vault";
         using var workspace = Seeded();
         File.WriteAllText(Path.Combine(workspace.Home, "app.toml"), "[[settings]]\nstay_in_tray = 1\nsend_crash_reports = 0\n");
         var other = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "other.kdbx");

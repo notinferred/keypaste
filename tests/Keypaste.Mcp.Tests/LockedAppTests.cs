@@ -182,7 +182,7 @@ public sealed class LockedAppTests
 
         Assert.All(results, result => Assert.True(result.IsError));
         Assert.Equal([ToolText.AppLocked, ToolText.AppLocked, ToolText.AppLocked], results.Select(TextOf));
-        Assert.Contains("ask again", ToolText.AppLocked, StringComparison.Ordinal);
+        Assert.Contains("Ask again", ToolText.AppLocked, StringComparison.Ordinal);
         // What a row says is capped as a title is, so a long program path is cut short.
         Assert.Equal(["a value", Core.EntryNameSanitizer.SanitizeAskedForPerson("run " + Reporter.Path, WaitingToUnlock.LongestAsked).Text, "item names"], rows.Select(row => row.Asked));
         Assert.All(rows, row => Assert.Equal((UnlockWaitKind.Agent, McpHarness.ClientLabel), (row.Kind, row.Requester)));
@@ -1506,7 +1506,7 @@ public sealed class LockedAppTests
         for (var i = 0; i < count; i++)
         {
             var name = tools[i];
-            await SendAsync(channels, new { jsonrpc = "2.0", id = 11 + i, method = "tools/call", @params = new { name, arguments = Arguments(name, harness) } });
+            await SendAsync(channels, new { jsonrpc = "2.0", id = 11 + i, method = "tools/call", @params = new { name = ToolFor(name), arguments = Arguments(name, harness) } });
             var expected = i + 1;
             await Eventually.HoldsAsync(() => delivered() == expected, _wait, "the request did not reach the app");
         }

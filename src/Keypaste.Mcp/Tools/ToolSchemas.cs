@@ -13,7 +13,7 @@ namespace Keypaste.Mcp.Tools;
 internal static class ToolSchemas
 {
     private const string _reason = """
-        "reason":{"type":"string","description":"Shown to the person: what it's for."}
+        "reason":{"type":"string","description":"What for, as the person reads it."}
         """;
 
     private const string _vault = """
@@ -21,19 +21,19 @@ internal static class ToolSchemas
         """;
 
     internal static JsonElement Find(bool several) => Of("""
-        "text":{"type":"string","description":"A key's name, a host, or words from an item's name."},
+        "text":{"type":"string","description":"A key, a host or an item's name."},
         "project":{"type":"string"},
-        "after":{"type":"string","description":"From a result that had more."}
+        "after":{"type":"string"}
         """, several);
 
     internal static JsonElement Run(bool several) => Of($$"""
-        "command":{"type":"array","items":{"type":"string"},"description":"The program, then each argument."},
+        "command":{"type":"array","items":{"type":"string"},"description":"Program, then arguments."},
         "directory":{"type":"string","description":"Absolute path."},
         "project":{"type":"string"},
         "environment":{"type":"string","description":"Defaults to dev."},
-        "keys":{"type":"array","items":{"type":"string"},"description":"Only these; all when left out."},
-        "env":{"type":"object","additionalProperties":{"type":"string"},"description":"Variable name to id, instead of project."},
-        "timeout":{"type":"integer","description":"Seconds, up to 600. Defaults to 120."},
+        "keys":{"type":"array","items":{"type":"string"}},
+        "env":{"type":"object","additionalProperties":{"type":"string"},"description":"Variable to id, instead of project."},
+        "timeout":{"type":"integer","description":"Seconds, 120 unless given, up to 600."},
         {{_reason}}
         """, several, "command", "directory", "reason");
 
@@ -46,7 +46,7 @@ internal static class ToolSchemas
         "project":{"type":"string"},
         "environment":{"type":"string","description":"Defaults to dev."},
         "key":{"type":"string"},
-        "item":{"type":"string","description":"Instead of project: the item's path, such as work/github."},
+        "item":{"type":"string","description":"Instead of project, such as work/github."},
         "field":{"type":"string"},
         "value":{"type":"string"},
         {{_reason}}
@@ -55,7 +55,7 @@ internal static class ToolSchemas
     internal static JsonElement Change(bool several) => Of($$"""
         "id":{"type":"string"},
         "do":{"enum":["trash","expire","delete","needs-update","clear"]},
-        "on":{"type":"string","description":"With expire: yyyy-MM-dd. Today when left out."},
+        "on":{"type":"string","description":"For expire: yyyy-MM-dd, or today."},
         {{_reason}}
         """, several, "id", "do", "reason");
 

@@ -142,9 +142,11 @@ public sealed class ServerToolsTests
         await using var harness = new McpHarness();
         var client = await harness.StartAsync("--allow-run");
 
-        var size = (await ToolsAsync(client)).Sum(tool => JsonSerializer.Serialize(tool.ProtocolTool, McpJsonUtilities.DefaultOptions).Length);
+        var tools = (await ToolsAsync(client)).Select(tool => tool.ProtocolTool).ToList();
 
-        Assert.InRange(size, 1, 3800);
+        // What reaches the model is the name, the description and the arguments; the titles and hints are for the AI tool itself.
+        Assert.InRange(tools.Sum(tool => tool.Name.Length + tool.Description!.Length + tool.InputSchema.GetRawText().Length), 1, 3300);
+        Assert.InRange(tools.Sum(tool => JsonSerializer.Serialize(tool, McpJsonUtilities.DefaultOptions).Length), 1, 4150);
     }
 
     /// <summary>Codex shows an agent the first 512 characters, and these are where it learns to look in keypaste before asking for a pasted key.</summary>
@@ -273,7 +275,7 @@ public sealed class ServerToolsTests
         var result = await CallAsync(client, ToolText.FindToolName);
 
         Assert.True(result.IsError);
-        Assert.Contains("locked", TextOf(result), StringComparison.Ordinal);
+        Assert.StartsWith("Locked.", TextOf(result), StringComparison.Ordinal);
         Assert.DoesNotContain("STRIPE_KEY", TextOf(result), StringComparison.Ordinal);
     }
 
