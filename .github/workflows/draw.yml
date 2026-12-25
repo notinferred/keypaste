@@ -1,0 +1,26 @@
+# Draws the project's screens. It lives on a throwaway branch and is never merged.
+name: draw
+on:
+  push:
+    branches: ['probe/run-**']
+permissions:
+  contents: read
+jobs:
+  draw:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      T: tests/Keypaste.Desktop.Tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: {persist-credentials: false, submodules: true}
+      - uses: ./.github/actions/setup
+        with: {native-libraries: restore}
+      - run: dotnet restore $T/Keypaste.Desktop.Tests.csproj --locked-mode
+      - run: dotnet build $T/Keypaste.Desktop.Tests.csproj --no-restore -c Release -p:TreatWarningsAsErrors=false -p:EnforceCodeStyleInBuild=false -p:RunAnalyzers=false
+      - run: |
+          KEYPASTE_AGENT_SCREENS_OUT=$PWD/drawn/agents KEYPASTE_AGENT_SCREENS_OUT=$PWD/drawn/agents KEYPASTE_WAITING_SCREENS_OUT=$PWD/drawn/dark dotnet test $T/Keypaste.Desktop.Tests.csproj --no-build -c Release -- --filter-class Keypaste.Desktop.Tests.Rendering.WaitingScreensExport || touch failed
+          test ! -e failed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: {name: drawn, path: drawn, retention-days: 3}
