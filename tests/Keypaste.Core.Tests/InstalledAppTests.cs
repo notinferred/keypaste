@@ -48,6 +48,16 @@ public sealed class InstalledAppTests
     }
 
     [Fact]
+    public void A_start_names_the_vault_after_the_flag_and_with_no_vault_yet_the_flag_alone()
+    {
+        var command = new AppStartCommand("/usr/lib/keypaste/keypaste-app", [InstalledApp.StartFlag], BreaksAwayFromJob: false);
+        var vault = Path.Combine(Path.GetTempPath(), "My vault.kdbx");
+
+        Assert.Equal([InstalledApp.StartFlag, vault], InstalledApp.Arguments(command, vault));
+        Assert.Equal([InstalledApp.StartFlag], InstalledApp.Arguments(command, null));
+    }
+
+    [Fact]
     public void An_AppImages_command_starts_the_image_itself_only_where_both_variables_agree_with_where_it_runs()
     {
         const string mount = "/tmp/.mount_keypasXYZ";
