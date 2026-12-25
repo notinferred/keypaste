@@ -18,6 +18,7 @@ internal sealed class FakeIconLibrary : HttpMessageHandler
     private readonly List<string> _asked = [];
     private readonly Queue<DateTimeOffset> _minute = new();
     private TaskCompletionSource? _held;
+    private string? _answered;
     private int _underWay;
 
     /// <summary>What it answers for a site: the lines, an empty answer for a failing server, or nothing for a site it has none for.</summary>
@@ -65,7 +66,12 @@ internal sealed class FakeIconLibrary : HttpMessageHandler
     }
 
     /// <summary>Leaves every request without its answer until <see cref="Release"/>.</summary>
-    internal void Hold() => _held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    /// <param name="except">A site answered all the same.</param>
+    internal void Hold(string? except = null)
+    {
+        _answered = except;
+        _held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
 
     internal void Release()
     {
@@ -98,7 +104,7 @@ internal sealed class FakeIconLibrary : HttpMessageHandler
 
         try
         {
-            if (_held is { } held)
+            if (_held is { } held && site != _answered)
             {
                 await held.Task.WaitAsync(cancellationToken);
             }
