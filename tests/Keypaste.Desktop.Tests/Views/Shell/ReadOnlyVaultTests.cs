@@ -238,7 +238,7 @@ public sealed class ReadOnlyVaultTests
             Assert.False(detail.ShowsReadOnlyNote);
             Assert.False(shell.Shell.EntriesInView!.HasError);
             var said = shell.Window.GetVisualDescendants().OfType<ContentControl>().Single(found => found.Name == line && found.IsEffectivelyVisible);
-            Assert.Equal($"Couldn't save: the vault file is read-only. {Desktop.Platform.ShortcutText.ReturnKeyName} tries again, Esc restores.", said.Content);
+            Assert.Equal("Couldn't save: the vault file is read-only.", said.Content);
             Assert.True(field == "Token" ? row.Value.HasValue : detail.DraftUsername == "typed");
         }
 
@@ -280,7 +280,7 @@ public sealed class ReadOnlyVaultTests
         saving.Finish();
         shell.Settle();
 
-        Assert.Equal(marked ? $"Couldn't save: the vault file is read-only. {Desktop.Platform.ShortcutText.ReturnKeyName} tries again, Esc restores."
+        Assert.Equal(marked ? "Couldn't save: the vault file is read-only."
             : "Not saved. vault.kdbx changed on disk. Review the conflicted copy first.", detail.UsernameField.SaveProblem);
         Assert.Equal(place, save.TranslatePoint(default, shell.Window));
     });

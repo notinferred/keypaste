@@ -1489,9 +1489,6 @@ internal static class UseText
     /// <summary>What stands under a field whose save another device's changes refused, while their conflicted copy waits beside the vault.</summary>
     internal static string NotSavedReviewCopy(string file) => string.Format(CultureInfo.CurrentCulture, Strings.NotSavedReviewConflictedCopy, file);
 
-    /// <summary>A refused save's reason, then what Return and Escape do with what is typed.</summary>
-    internal static string TriesAgain(string reason) => string.Format(CultureInfo.CurrentCulture, Strings.TriesAgainEscRestores, reason, Platform.ShortcutText.ReturnKeyName);
-
     /// <summary>What Delete asks before a field goes: <c>Delete API_TOKEN?</c>.</summary>
     internal static string DeleteField(string? field) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, field);
 

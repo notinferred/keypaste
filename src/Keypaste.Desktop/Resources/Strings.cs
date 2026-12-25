@@ -1562,7 +1562,6 @@ public static class Strings
     public static string TrashEmptied => Manager.GetString("TrashEmptied", CultureInfo.CurrentUICulture)!;
     public static string TrashEmptiedOne => Manager.GetString("TrashEmptiedOne", CultureInfo.CurrentUICulture)!;
     public static string TrashIsEmpty => Manager.GetString("TrashIsEmpty", CultureInfo.CurrentUICulture)!;
-    public static string TriesAgainEscRestores => Manager.GetString("TriesAgainEscRestores", CultureInfo.CurrentUICulture)!;
     public static string TrustedSignInFrames => Manager.GetString("TrustedSignInFrames", CultureInfo.CurrentUICulture)!;
     public static string TryAgain => Manager.GetString("TryAgain", CultureInfo.CurrentUICulture)!;
     public static string TurnOn => Manager.GetString("TurnOn", CultureInfo.CurrentUICulture)!;
