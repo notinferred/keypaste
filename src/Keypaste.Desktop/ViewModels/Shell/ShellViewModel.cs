@@ -293,9 +293,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>What agents did with this vault's entries, read every few seconds; null where nothing serves agents.</summary>
     internal EntryActivitySource? EntryActivity { get; }
 
-    /// <summary>Told when the person opens a place where a system dialog interrupts nothing.</summary>
-    internal Action? CalmMoment { get; init; }
-
 
     /// <summary>The preferences the app was composed from.</summary>
     /// <remarks>
@@ -824,11 +821,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(SelectedFootPlace));
             OnPropertyChanged(nameof(ShowsItemsPlace));
             BackCommand.NotifyCanExecuteChanged();
-
-            if (destination.Kind is DestinationKind.AgentActivity or DestinationKind.Settings)
-            {
-                CalmMoment?.Invoke();
-            }
 
             if (destination.Kind != DestinationKind.EnvSets)
             {

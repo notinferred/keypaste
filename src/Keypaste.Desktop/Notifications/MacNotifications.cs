@@ -10,8 +10,8 @@ namespace Keypaste.Desktop.Notifications;
 /// <remarks>
 /// <para>
 /// Only a process in an app bundle may ask for the center, which raises an Objective-C exception, ending the process,
-/// in any other; <see cref="InBundle"/> keeps a development build from asking. Only <see cref="AskPermission"/> asks the
-/// person, never a notice, so the system's dialog does not appear beside a prompt. Permission not yet given, permission
+/// in any other; <see cref="InBundle"/> keeps a development build from asking. Only <see cref="AskPermissionAsync"/> asks the
+/// person, never a post, so <see cref="PermissionAsk"/> decides when the system's dialog may appear. Permission not yet given, permission
 /// refused, alerts turned off in the system's settings and an add the system answers with an error all count as unable to post.
 /// </para>
 /// <para>
@@ -46,6 +46,7 @@ internal sealed class MacNotifications : ISystemNotifications
     // The system answers each call and every answer in a burst says the same, so one block serves them all.
     private static readonly ConcurrentQueue<TaskCompletionSource<Permission>> _reading = new();
     private static readonly ConcurrentQueue<TaskCompletionSource<bool>> _adding = new();
+    private static readonly ConcurrentQueue<TaskCompletionSource> _asking = new();
     private static readonly ConcurrentDictionary<string, Action> _live = new(StringComparer.Ordinal);
     private static readonly Lazy<nint> _delegate = new(MakeDelegate);
     private static readonly Lazy<nint> _authorizedBlock = new(AuthorizedBlock);
@@ -134,10 +135,20 @@ internal sealed class MacNotifications : ISystemNotifications
         return new Posted(id);
     }
 
-    public void AskPermission()
+    public async Task<bool> NeedsPermissionAsync()
     {
         PrepareOnce();
+        return (await ReadSettingsAsync().ConfigureAwait(false)).Authorization == _authorizationNotDetermined;
+    }
+
+    public Task AskPermissionAsync()
+    {
+        PrepareOnce();
+
+        var answered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _asking.Enqueue(answered);
         InPool(() => _ = Send(Center(), Sel("requestAuthorizationWithOptions:completionHandler:"), _alert, _authorizedBlock.Value));
+        return answered.Task;
     }
 
     public void Dispose()
@@ -297,9 +308,13 @@ internal sealed class MacNotifications : ISystemNotifications
 
     private static nint AddedBlock() => MacBlock.Of(Marshal.GetFunctionPointerForDelegate(_onAdded));
 
-    // The next post reads the settings, which hold the answer.
+    // The post that waited reads the settings, which hold the answer.
     private static void OnAuthorized(nint block, byte granted, nint error)
     {
+        if (_asking.TryDequeue(out var answered))
+        {
+            answered.TrySetResult();
+        }
     }
 
     private static void OnSettings(nint block, nint settings)

@@ -644,7 +644,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Threat.** The lock screen, notification history and programs that read them see what a system notification reveals, and a late press acts on something that has gone.
 
-**Mitigation.** A notification carries only fixed words, never an item, value, vault, agent or reason. Its one action brings the prompt forward disarmed or opens the unlock screen, and never allows. It posts only while no keypaste window has focus, at most once every 30 seconds.
+**Mitigation.** A notification carries only fixed words, never an item, value, vault, agent or reason. Its one action brings the prompt forward disarmed or opens the unlock screen, and never allows. A request's posts only while no keypaste window has focus, at most once every 30 seconds. Unreleased: keypaste asks macOS for permission to notify only when it has a notification to show other than a request's, and never while a request or unlock card is up; the notification waits for the answer.
 
 **Limit.** Anyone who sees it learns keypaste is here and something asked. A removal the system ignores leaves the words in history.
 
@@ -1014,7 +1014,7 @@ When automatic loading is off for any link, the [folder file](docs/files.md) aut
 
 **Threat.** A same-user program writes a manifest for `com.keypaste.browser` where a browser looks first, so the browser starts it and sends it the pairing key.
 
-**Mitigation.** Settings › Browser and `keypaste browser` name the program each browser starts. Settings asks before replacing another program's manifest. `keypaste browser on` replaces one only with `--replace`, and the app's own setup, at start and every 30 seconds, never does, nor over one found there when it writes. When a browser's manifest that was keypaste's becomes another program's, the running app says so once, in its window while a vault is unlocked and in a notification on macOS and Linux; `keypaste browser on --found` names it in the terminal and leaves it for the app to say.
+**Mitigation.** Settings › Browser and `keypaste browser` name the program each browser starts. Settings asks before replacing another program's manifest. `keypaste browser on` replaces one only with `--replace`, and the app's own setup, at start and every 30 seconds, never does, nor over one found there when it writes. When a browser's manifest that was keypaste's becomes another program's, the running app says so once, in its window, at the next unlock if every vault is locked (unreleased), and in a notification on macOS and Linux; `keypaste browser on --found` names it in the terminal and leaves it for the app to say.
 
 **Limit.** keypaste reads the manifests at most every 30 seconds while the app runs, so a replacement can answer the browser before keypaste says so, and while the app is not running it is said at the next start; on Windows, with every vault locked, only Settings shows it (T-50). To find keypaste's extension, the app lists the folders in each browser's profiles folder and asks only whether `Extensions/<id>` exists in a Chromium-family profile named `Default` or `Profile <n>`, and whether `prefs.js`, `extensions` and `extensions/browser@keypaste.com.xpi` exist in a Firefox or LibreWolf profile; it opens no file there. A same-user program can make those names to have keypaste set a browser up, which only names keypaste as the host. LibreWolf reads its own folder before Firefox's, which keypaste neither writes nor reads, so a manifest there answers LibreWolf while Settings shows keypaste on.
 
