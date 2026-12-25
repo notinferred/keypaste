@@ -205,6 +205,8 @@ scripts/verify-browser-fill.sh                    extension,setup
 scripts/install-real-tools.sh                     tools,setup
 scripts/verify-real-tools.sh                      tools
 scripts/real-tools/*                              tools,setup
+scripts/verify-env-readers.sh                     tools
+scripts/env-readers/*                             tools
 scripts/mcpb-cli/*                                tools,scripts
 
 # Packaging and signing.

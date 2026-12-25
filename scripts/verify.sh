@@ -61,7 +61,8 @@ test           Build the projects of the fully qualified test classes named, a c
 tools          Prepare the backend, and connect keypaste to the real AI tools installed on this machine, read each
                registration back with the tool's own command where it has one, else at the file level, and remove
                it again. It writes those tools' own configuration, so it runs only on a GitHub runner, after
-               scripts/install-real-tools.sh. Never run without being named.
+               scripts/install-real-tools.sh. Then install the programs that read a .env and have each read files
+               keypaste wrote. Never run without being named.
 aot            Publish the CLI with NativeAOT for this machine, after the libargon2 and libsodium it carries and links,
                hold the publish to the trim baseline, prove the binary is native, and run the shipped binary's own
                gates: run injection and signals, MCP over stdio, the log chain, the demo pages, what KeePassXC reads of
@@ -1002,6 +1003,7 @@ profile_compat() {
 profile_tools() {
   prepare_backend
   integration_script scripts/verify-real-tools.sh
+  integration_script scripts/verify-env-readers.sh
 }
 
 # The AOT binary, which Windows names keypaste.exe.
