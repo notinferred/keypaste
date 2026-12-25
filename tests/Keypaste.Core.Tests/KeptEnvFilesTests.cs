@@ -278,7 +278,7 @@ public sealed class KeptEnvFilesTests : IDisposable
     }
 
     [Fact]
-    public void A_save_in_place_that_ends_after_the_write_goes_back_to_the_stage_it_was_made_to()
+    public void A_save_in_place_that_ends_after_the_write_stays_beside_the_file_and_is_named()
     {
         TurnOn();
         FileStream? editor = null;
@@ -294,10 +294,16 @@ public sealed class KeptEnvFilesTests : IDisposable
         Assert.True(_files.LooksChanged());
         SomeSecondsLater();
 
-        Assert.Equal(KeptEnvStatus.ChangedByHand, Assert.Single(_files.Refresh()).Status);
-        var shown = _files.Difference(_folder.Path_, ".env")!;
-        Assert.Equal(("dev", "PORT"), (shown.Stage, Assert.Single(shown.Rows).Name));
-        Assert.Equal(_devKey, Values()["API_KEY"]);
+        var state = Assert.Single(_files.Refresh());
+        var copy = Assert.Single(state.EditedCopies);
+        Assert.Equal(KeptEnvStatus.UpToDate, state.Status);
+        Assert.Equal(_prodKey, Values()["API_KEY"]);
+        Assert.Contains("PORT=1\n", File.ReadAllText(Path.Combine(copy, "replaced")), StringComparison.Ordinal);
+        Assert.Contains(copy, KeptEnvFiles.Words(state.EditedCopies), StringComparison.Ordinal);
+        Assert.False(_files.LooksChanged());
+
+        Directory.Delete(copy, recursive: true);
+        Assert.Empty(Assert.Single(_files.Refresh()).EditedCopies);
     }
 
     [Theory]
@@ -326,30 +332,77 @@ public sealed class KeptEnvFilesTests : IDisposable
         Assert.Equal("9090", Values()["PORT"]);
     }
 
-    [Fact]
-    public void A_late_save_to_an_earlier_copy_goes_back_to_its_own_stage_once_the_newer_edit_is_settled()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Turning_off_after_a_question_clears_keypastes_copies_and_names_one_with_an_edit(bool edited)
     {
         TurnOn();
         Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
-        File.WriteAllText(Path.Combine(Assert.Single(Directory.GetDirectories(_folder.Path_)), "replaced"), $"API_KEY={_devKey}\nPORT=1\n");
+        var first = Assert.Single(Directory.GetDirectories(_folder.Path_));
+        byte[] marks = [];
+        _meanwhile = () => marks = File.ReadAllBytes(MarksPath);
         Assert.True(_files.Switch(_folder.Path_, ".env", "dev").Done);
+        _meanwhile = null;
+        File.WriteAllBytes(MarksPath, marks);
+        Directory.Delete(Assert.Single(Directory.GetDirectories(_folder.Path_), aside => aside != first), recursive: true);
+        File.AppendAllText(EnvPath, "MINE=1\n");
+
+        if (edited)
+        {
+            File.AppendAllText(Path.Combine(first, "replaced"), "LATE=1\n");
+        }
+
+        Assert.Equal(KeptEnvStatus.NotConfirmed, Assert.Single(_files.Refresh()).Status);
+        var off = _files.TurnOff(_folder.Path_, ".env", removeFile: false);
+
+        Assert.True(off.Done, off.Reason);
+        Assert.Equal(edited ? [Path.GetFileName(first)] : [], off.EditedCopies.Select(Path.GetFileName));
+        Assert.Equal(edited, Directory.Exists(first));
+        Assert.Contains("MINE=1\n", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_file_that_cannot_be_read_after_a_stop_changes_nothing_until_it_can()
+    {
+        TurnOn();
+        byte[] marks = [];
+        _meanwhile = () => marks = File.ReadAllBytes(MarksPath);
         Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
+        _meanwhile = null;
+        File.WriteAllBytes(MarksPath, marks);
         File.AppendAllText(EnvPath, "MINE=1\n");
         SomeSecondsLater();
 
-        _files.Refresh();
-        Assert.Equal("prod: MINE", Shown());
-        Assert.True(_files.PutBack(_files.Difference(_folder.Path_, ".env")!).Done);
-        _files.Refresh();
+        using (Unreadable())
+        {
+            var state = Assert.Single(_files.Refresh());
+            Assert.Equal((KeptEnvStatus.CannotWrite, null), (state.Status, state.FileStage));
+            Assert.Equal(marks, File.ReadAllBytes(MarksPath));
+            Assert.True(File.Exists(Path.Combine(Assert.Single(Directory.GetDirectories(_folder.Path_)), "replaced")));
+        }
 
-        Assert.Equal("dev: PORT", Shown());
-        Assert.True(_files.PutBack(_files.Difference(_folder.Path_, ".env")!).Done);
-        SomeSecondsLater();
-        Assert.Equal(KeptEnvStatus.UpToDate, Assert.Single(_files.Refresh()).Status);
-        Assert.Equal(_prodKey, Values()["API_KEY"]);
-        Assert.Empty(Directory.GetDirectories(_folder.Path_));
+        _files.Refresh();
+        var shown = _files.Difference(_folder.Path_, ".env")!;
+        Assert.Equal(("prod", "MINE"), (shown.Stage, Assert.Single(shown.Rows).Name));
 
-        string Shown() => _files.Difference(_folder.Path_, ".env") is { } shown ? $"{shown.Stage}: {string.Join(",", shown.Rows.Select(row => row.Name))}" : "nothing";
+        IDisposable Unreadable()
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                return new FileStream(EnvPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+
+            var mode = File.GetUnixFileMode(EnvPath);
+            File.SetUnixFileMode(EnvPath, UnixFileMode.None);
+            return new Restored(() =>
+            {
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(EnvPath, mode);
+                }
+            });
+        }
     }
 
     [Fact]
@@ -1731,5 +1784,10 @@ public sealed class KeptEnvFilesTests : IDisposable
             asked();
             return result;
         }
+    }
+
+    private sealed class Restored(Action restore) : IDisposable
+    {
+        public void Dispose() => restore();
     }
 }

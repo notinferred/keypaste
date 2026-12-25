@@ -295,6 +295,12 @@ public sealed partial class KeptEnvFiles(
             }
 
             _marks.TakeOver(choice.Folder, choice.Name);
+
+            if (look.Doubt == KeptEnvDoubt.NoRecord && StoredMark(choice.Folder, choice.Name) is { } unsure)
+            {
+                _marks.Set(choice.Folder, choice.Name, unsure with { Place = null, File = null, Values = [], Next = null, NextFrom = null });
+            }
+
             Record(choice, []);
             return Settled(choice);
         });
@@ -516,9 +522,10 @@ public sealed partial class KeptEnvFiles(
             return new KeptEnvResult(false, Words(KeptEnvDiskProblem.NotLogged), state);
         }
 
+        var copies = ClearCopies(state.Folder, state.Name, Read()?.Key);
         _marks.Set(state.Folder, state.Name, null);
         _states = [.. _states.Where(each => !ReferenceEquals(each, state))];
-        return new KeptEnvResult(true, string.Empty, null);
+        return new KeptEnvResult(true, string.Empty, null) { EditedCopies = copies };
     }
 
     private KeptEnvResult StopKeeping(string folder, string name, bool removeFile) => Change(folder, name, (current, choice) =>
@@ -572,10 +579,29 @@ public sealed partial class KeptEnvFiles(
             return new KeptEnvResult(false, saved.Reason, StateOf(choice));
         }
 
+        var copies = ClearCopies(choice.Folder, choice.Name, current.Key);
         _marks.Set(choice.Folder, choice.Name, null);
         _states = [.. _states.Where(state => !IsState(state, choice))];
-        return new KeptEnvResult(true, string.Empty, null);
+        return new KeptEnvResult(true, string.Empty, null) { EditedCopies = copies };
     });
+
+    /// <summary>Clears keypaste's own copies beside a file it stops keeping.</summary>
+    /// <returns>The folders that stay, since their copy holds an edit.</returns>
+    private IReadOnlyList<string> ClearCopies(string folder, string name, byte[]? key)
+    {
+        IReadOnlyList<string> edited = [];
+
+        if (KeptEnvDisk.Locate(folder, name, out var path) == KeptEnvDiskProblem.None)
+        {
+            var mark = StoredMark(folder, name);
+            KeptEnvDisk.ClearLeftovers(path, now: true, copy => mark is not null && IsKeypastes(key, mark, copy), out edited);
+        }
+
+        return edited;
+    }
+
+    private KeptEnvMark? StoredMark(string folder, string name) =>
+        _marks.Read().Find(each => string.Equals(each.Folder, folder, PathIdentity.Comparison) && string.Equals(each.Name, name, PathIdentity.Comparison));
 
     /// <summary>The files a project's folders hold, which unlinking a folder or deleting the project asks about first.</summary>
     /// <param name="project">The project.</param>
@@ -597,6 +623,17 @@ public sealed partial class KeptEnvFiles(
         KeptEnvDiskProblem.NotLogged => "keypaste couldn't write its log or its record of the file, so it wrote nothing else",
         _ => "the file couldn't be written; another program may have it open",
     };
+
+    /// <summary>What to tell the person of copies that hold an edit.</summary>
+    /// <param name="editedCopies">Their folders, from a state or a result.</param>
+    /// <returns>The words, or empty for none.</returns>
+    public static string Words(IReadOnlyList<string> editedCopies)
+    {
+        ArgumentNullException.ThrowIfNull(editedCopies);
+
+        return editedCopies.Count == 0 ? string.Empty
+            : $"A program saved the file as it was before keypaste replaced it. That save is kept in {string.Join(" and ", editedCopies)}; take what you need from it, then delete it";
+    }
 
     /// <summary>Why no form suits a value, in words.</summary>
     /// <param name="problem">The problem.</param>
@@ -635,6 +672,9 @@ public sealed partial class KeptEnvFiles(
         internal string? HeldProject { get; init; }
 
         internal string? HeldStage { get; init; }
+
+        /// <summary>The folders beside the file whose copy holds an edit.</summary>
+        internal IReadOnlyList<string> EditedCopies { get; init; } = [];
 
         internal KeptEnvValues? Held { get; init; }
     }
@@ -787,14 +827,14 @@ public sealed partial class KeptEnvFiles(
             // Somebody saved at that moment: what they saved is looked at now, not written over.
             if (state.Problem != KeptEnvDiskProblem.ChangedMeanwhile)
             {
-                return state;
+                return state with { EditedCopies = look.EditedCopies };
             }
 
             look = Look(current, choice);
 
             if (look.Status == KeptEnvStatus.UpToDate)
             {
-                return state;
+                return state with { EditedCopies = look.EditedCopies };
             }
         }
 
@@ -809,7 +849,8 @@ public sealed partial class KeptEnvFiles(
         {
             Problem = look.Problem,
             Doubt = look.Doubt,
-            FileStage = look.Mark?.Place is null ? null : look.HeldStage,
+            FileStage = look.Mark is { Place: not null, Next: null } ? look.HeldStage : null,
+            EditedCopies = look.EditedCopies,
             Reader = choice.Reader,
             Count = look.Text?.Values.Count ?? 0,
             NewPrivateKeys = Untold(look.Mark),
@@ -827,17 +868,23 @@ public sealed partial class KeptEnvFiles(
         var mark = _marks.Read().Find(each => choice.IsAt(each.Folder, each.Name));
         var doubt = problem == KeptEnvDiskProblem.FolderGone ? KeptEnvDoubt.None : DoubtOf(choice, mark);
         byte[]? bytes = null;
+        IReadOnlyList<string> editedCopies = [];
 
-        if (problem == KeptEnvDiskProblem.None && doubt == KeptEnvDoubt.None)
+        // A file that can't be read just now tells nothing, so neither the record nor what lies beside it changes.
+        if (problem == KeptEnvDiskProblem.None && doubt == KeptEnvDoubt.None && (problem = KeptEnvDisk.Read(path, out bytes)) == KeptEnvDiskProblem.None)
         {
-            mark = MarkOf(current, choice, mark!, path, last);
+            mark = MarkOf(current, choice, mark!, path, bytes, last, out editedCopies);
             doubt = DoubtOf(choice, mark);
-            problem = KeptEnvDisk.Read(path, out bytes);
+
+            if (bytes is null)
+            {
+                problem = KeptEnvDisk.Read(path, out bytes);
+            }
         }
 
         var place = mark?.Place ?? choice.Place;
         var names = place.Names(current.Snapshot);
-        var look = new Looked(KeptEnvStatus.UpToDate, path) { Mark = mark, HeldProject = names?.Project, HeldStage = names?.Stage };
+        var look = new Looked(KeptEnvStatus.UpToDate, path) { Mark = mark, HeldProject = names?.Project, HeldStage = names?.Stage, EditedCopies = editedCopies };
 
         if (doubt != KeptEnvDoubt.None)
         {
@@ -876,51 +923,50 @@ public sealed partial class KeptEnvFiles(
     }
 
     /// <summary>The mark of what the file holds, once what earlier writes left is settled; null where nothing tells which of two stages it holds.</summary>
-    private KeptEnvMark? MarkOf(Current current, KeptEnvChoice choice, KeptEnvMark mark, string path, bool last)
+    private KeptEnvMark? MarkOf(Current current, KeptEnvChoice choice, KeptEnvMark mark, string path, byte[]? bytes, bool last, out IReadOnlyList<string> editedCopies)
     {
         var now = mark;
+        editedCopies = [];
 
         if (mark.Next is { } next)
         {
-            KeptEnvDisk.Read(path, out var bytes);
+            var aside = mark.NextFrom ?? string.Empty;
             var written = bytes is null || IsLast(current, choice, mark.File, bytes) ? false
                 : IsLast(current, choice, next.File, bytes) ? true
-                : KeptEnvDisk.WasReplaced(path, mark.NextFrom ?? string.Empty, staged => IsLast(current, choice, next.File, staged))
+                : KeptEnvDisk.WasReplaced(path, aside, staged => IsLast(current, choice, next.File, staged))
                     ?? ((mark.Place ?? choice.Place) == next.Place ? true : null);
 
             if (written is null)
             {
-                _marks.Set(choice.Folder, choice.Name, null);
                 return null;
             }
 
-            now = written == true ? next : mark with { Next = null, NextFrom = null };
+            now = written == true ? next with { Chosen = mark.Chosen, Without = mark.Without }
+                : mark with { Next = null, NextFrom = null, Copies = new(mark.Copies, StringComparer.Ordinal) { [aside] = next.File! } };
+
+            // What lies beside the file tells which it is, so that goes only once the record holds it.
+            if (!_marks.Set(choice.Folder, choice.Name, now))
+            {
+                _waits = true;
+                return now;
+            }
         }
 
-        _waits |= !KeptEnvDisk.ClearLeftovers(
-            path,
-            last,
-            (aside, copy) => new[] { now.File, mark.Next?.File, now.Copies.GetValueOrDefault(aside)?.File }.Any(each => IsLast(current, choice, each, copy)),
-            (aside, bytes) => now.Copies.ContainsKey(aside) && IsLast(current, choice, now.File, bytes),
-            out var wentBack);
-
-        if (wentBack is not null && now.Copies[wentBack] is var back)
-        {
-            now = now with { Place = back.Place, File = back.File, Reader = back.Reader, Values = back.Values };
-        }
+        _waits |= !KeptEnvDisk.ClearLeftovers(path, last, copy => IsKeypastes(current.Key, now, copy), out editedCopies);
 
         if (now.Copies.Keys.Any(aside => !KeptEnvDisk.IsBeside(path, aside)))
         {
             now = now with { Copies = now.Copies.Where(each => KeptEnvDisk.IsBeside(path, each.Key)).ToDictionary(StringComparer.Ordinal) };
-        }
-
-        if (now != mark)
-        {
             _marks.Set(choice.Folder, choice.Name, now);
         }
 
         return now;
     }
+
+    /// <summary>Whether a copy beside a file is one keypaste wrote or replaced, with nobody's edit in it.</summary>
+    private static bool IsKeypastes(byte[]? key, KeptEnvMark mark, byte[] copy) =>
+        key is not null && KeptEnvMarks.OfFile(key, mark.Folder, mark.Name, copy) is var file
+        && (file == mark.File || mark.Copies.ContainsValue(file) || (mark.Next is { } next && IsKeypastes(key, next, copy)));
 
     private static bool IsLast(Current current, KeptEnvChoice choice, string? file, byte[] bytes) =>
         file is not null && current.Key is { } key && string.Equals(file, KeptEnvMarks.OfFile(key, choice.Folder, choice.Name, bytes), StringComparison.Ordinal);
@@ -1060,7 +1106,7 @@ public sealed partial class KeptEnvFiles(
 
         KeptEnvMark Replacing(string aside) => look.Bytes is null || current.Key is not { } key ? mark : mark with
         {
-            Copies = new(mark.Copies, StringComparer.Ordinal) { [aside] = new(last.Place, KeptEnvMarks.OfFile(key, choice.Folder, choice.Name, look.Bytes), last.Reader, last.Values) },
+            Copies = new(mark.Copies, StringComparer.Ordinal) { [aside] = KeptEnvMarks.OfFile(key, choice.Folder, choice.Name, look.Bytes) },
         };
     }
 

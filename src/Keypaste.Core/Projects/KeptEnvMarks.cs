@@ -43,21 +43,14 @@ internal sealed record KeptEnvMark(string Folder, string Name, KeptEnvPlace Chos
     /// <summary>The folder beside the file that <see cref="Next"/> is written from.</summary>
     public string? NextFrom { get; init; }
 
-    /// <summary>What each file held that a write replaced and that still lies beside this one, by its folder's name.</summary>
-    public Dictionary<string, KeptEnvCopy> Copies { get; init; } = [];
+    /// <summary>The whole mark of each copy of keypaste's that still lies beside the file, by its folder's name.</summary>
+    public Dictionary<string, string> Copies { get; init; } = [];
 
     /// <summary>Whether a mark that was read lacks nothing.</summary>
     internal static bool IsWhole(KeptEnvMark? mark) =>
         mark is { Folder: not null, Name: not null, Chosen: { ProjectId: not null, StageId: not null }, Values: not null, Without: not null, PrivateKeys: not null, Copies: not null }
-        && mark.Copies.Values.All(copy => copy is { File: not null, Values: not null }) && (mark.Next is null || IsWhole(mark.Next));
+        && (mark.Next is null || IsWhole(mark.Next));
 }
-
-/// <summary>What a file that a write replaced held, so that a save which reaches it late is judged by that and by nothing written since.</summary>
-/// <param name="Place">The stage it held, or null for a file keypaste hadn't written.</param>
-/// <param name="File">Its whole mark.</param>
-/// <param name="Reader">What read it.</param>
-/// <param name="Values">Each variable's mark by name.</param>
-internal sealed record KeptEnvCopy(KeptEnvPlace? Place, string File, KeptEnvReader Reader, Dictionary<string, string> Values);
 
 /// <summary>A private key a file has held.</summary>
 /// <param name="Stage">The stage's ID.</param>

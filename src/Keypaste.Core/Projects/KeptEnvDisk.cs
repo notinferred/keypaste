@@ -289,40 +289,36 @@ internal static class KeptEnvDisk
     }
 
     /// <summary>
-    /// Settles what earlier writes left beside the file. What one replaced goes back where a program that had it open saved it since; the
-    /// file itself goes back where a write was stopped and it is missing; and copies of keypaste's go.
+    /// Settles what earlier writes left beside the file: keypaste's own copies go, the file itself goes back where a write was stopped and
+    /// it is missing, and a copy that a program saved to since stays for the person.
     /// </summary>
     /// <param name="path">The file.</param>
     /// <param name="now">Whether to settle also what a program may still be saving, as when nobody looks again.</param>
-    /// <param name="isKeypastes">Whether a copy, by its folder's name, is one keypaste wrote or replaced; one that isn't is somebody's save, and stays while it can't go back.</param>
-    /// <param name="mayGoBack">Whether a copy may take the place of the file as it is.</param>
-    /// <param name="wentBack">The folder's name of the copy that went back in the file's place, or null.</param>
+    /// <param name="isKeypastes">Whether a copy is one keypaste wrote or replaced, with nobody's edit in it.</param>
+    /// <param name="edited">The folders whose copy isn't.</param>
     /// <returns>Whether nothing is left that a program may still be saving.</returns>
-    internal static bool ClearLeftovers(string path, bool now, Func<string, byte[], bool> isKeypastes, Func<string, byte[], bool> mayGoBack, out string? wentBack)
+    internal static bool ClearLeftovers(string path, bool now, Func<byte[], bool> isKeypastes, out IReadOnlyList<string> edited)
     {
-        wentBack = null;
+        List<string> stay = [];
+        edited = stay;
 
         try
         {
-            var asides = Directory.GetDirectories(Path.GetDirectoryName(path)!, Path.GetFileName(path) + _mark + "*").OrderByDescending(Directory.GetLastWriteTimeUtc).ToList();
-            var settled = now ? asides : asides.FindAll(aside => DateTime.UtcNow - Directory.GetLastWriteTimeUtc(aside) > _saveTime);
+            var asides = Directory.GetDirectories(Path.GetDirectoryName(path)!, Path.GetFileName(path) + _mark + "*");
+            var settled = now ? asides : Array.FindAll(asides, aside => DateTime.UtcNow - Directory.GetLastWriteTimeUtc(aside) > _saveTime);
 
             foreach (var aside in settled)
             {
-                var name = Path.GetFileName(aside);
                 PutBack(Path.Combine(aside, _before), path);
-                Clear(aside, file => Path.GetFileName(file) == _part || (Read(file, out var copy) == KeptEnvDiskProblem.None && copy is not null && isKeypastes(name, copy)));
+                Clear(aside, file => Path.GetFileName(file) == _part || (Read(file, out var copy) == KeptEnvDiskProblem.None && copy is not null && isKeypastes(copy)));
 
-                if (wentBack is null && _cameOut.Select(file => Path.Combine(aside, file)).FirstOrDefault(File.Exists) is { } theirs
-                    && Read(path, out var bytes) == KeptEnvDiskProblem.None && bytes is not null && mayGoBack(name, bytes))
+                if (_cameOut.Any(file => File.Exists(Path.Combine(aside, file))))
                 {
-                    File.Move(theirs, path, overwrite: true);
-                    wentBack = name;
-                    Clear(aside, _ => false);
+                    stay.Add(aside);
                 }
             }
 
-            return settled.Count == asides.Count;
+            return settled.Length == asides.Length;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

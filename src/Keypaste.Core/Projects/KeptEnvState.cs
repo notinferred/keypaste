@@ -139,6 +139,9 @@ public sealed record KeptEnvState(string Folder, string Name, string? Project, s
     /// <summary>How many comments went at a switch because each held a value of the stage left.</summary>
     public int CommentsRemoved { get; init; }
 
+    /// <summary>The folders beside the file that keep a save made to it as it was before keypaste replaced it; <see cref="KeptEnvFiles.Words(IReadOnlyList{string})"/> tells the person.</summary>
+    public IReadOnlyList<string> EditedCopies { get; init; } = [];
+
     /// <summary>When keypaste last wrote it or found it as it should be, or null before that.</summary>
     public DateTimeOffset? At { get; init; }
 }
@@ -292,4 +295,8 @@ public sealed class KeptEnvDifference
 /// <param name="Done">Whether it was done.</param>
 /// <param name="Reason">Why not, in words, naming no value; otherwise empty.</param>
 /// <param name="State">How the file stands now, or null when keypaste doesn't keep it.</param>
-public sealed record KeptEnvResult(bool Done, string Reason, KeptEnvState? State);
+public sealed record KeptEnvResult(bool Done, string Reason, KeptEnvState? State)
+{
+    /// <summary>The folders with a save of somebody's that stay beside a file keypaste stopped keeping, as <see cref="KeptEnvState.EditedCopies"/>.</summary>
+    public IReadOnlyList<string> EditedCopies { get; init; } = [];
+}
