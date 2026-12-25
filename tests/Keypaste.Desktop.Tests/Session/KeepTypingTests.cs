@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -322,7 +323,7 @@ public sealed class KeepTypingTests
         on.Clock.Advance(PromptWindow.StillDelay);
 
         var save = card.FindControl<Button>("SaveStep")!;
-        var place = save.TranslatePoint(new Avalonia.Point(save.Bounds.Width / 2, save.Bounds.Height / 2), card)!.Value;
+        var place = save.TranslatePoint(new Point(save.Bounds.Width / 2, save.Bounds.Height / 2), card)!.Value;
         Click(card, "SaveStep");
         Assert.True(prompt.OnSaveStep);
 
