@@ -152,6 +152,9 @@ public sealed class ValuePromptTests
             Assert.False(Assert.Single(chosen.GetVisualDescendants().OfType<RadioButton>()).IsChecked);
             Assert.False(prompt.IsAnswered);
             Click(window, "AllowOnce");
+            Assert.False(prompt.IsAnswered, "a press saved before the step had stood for a second");
+            _clock.Advance(PromptViewModel.ArmingDelay);
+            Click(window, "AllowOnce");
 
             Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.Save, "sk_test_saved", 1), await asking.WaitAsync(_wait, Token));
         });
@@ -208,6 +211,7 @@ public sealed class ValuePromptTests
             WindowInput.Drain();
             Assert.Contains("also brings STRIPE_WEBHOOK_SECRET", Text(window, "ConsequenceText"), StringComparison.Ordinal);
             Assert.EndsWith("claude-code never receives it.", Text(window, "ConsequenceText"), StringComparison.Ordinal);
+            _clock.Advance(PromptViewModel.ArmingDelay);
             Click(window, "AllowOnce");
 
             Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.Link, null, 0), await asking.WaitAsync(_wait, Token));

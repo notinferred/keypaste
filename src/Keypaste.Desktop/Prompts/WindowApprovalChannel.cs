@@ -353,7 +353,7 @@ internal sealed class WindowApprovalChannel(
                     _ = _screen.ArmAsync(request, shown, cancellationToken);
                 };
                 shown.Deactivated += (_, _) => request.Disarm();
-                _screen.Add(new Showing(request, shown, entry, cancellationToken, outlook?.Reopened is not null));
+                _screen.Add(new Showing(request, shown, entry, cancellationToken) { IsAskedFor = outlook?.Reopened is not null });
                 Shown?.Invoke(this, shown);
 
                 if (earned)
@@ -405,6 +405,10 @@ internal sealed class WindowApprovalChannel(
         }
     }
 
-    /// <summary>A card, its window, the token that withdraws it, its place in the waiting line, or null when it has none, and whether the person asked for it themselves, from the list.</summary>
-    internal sealed record Showing(PromptViewModel Request, PromptWindow Window, PromptTurns.Entry? Entry, CancellationToken Withdrawn, bool ByPerson = false);
+    /// <summary>A card, its window, the token that withdraws it, and its place in the waiting line, or null for one shown as it comes.</summary>
+    internal sealed record Showing(PromptViewModel Request, PromptWindow Window, PromptTurns.Entry? Entry, CancellationToken Withdrawn)
+    {
+        /// <summary>Whether the person asked for it themselves, from the list, and it hasn't been shown for that yet.</summary>
+        internal bool IsAskedFor { get; set; }
+    }
 }
