@@ -32,7 +32,7 @@ keypaste leaves these variables out and names them:
 
 When a value in the file changes to one it can't hold, or another stage has one, the file stays as it was, all of it, and keypaste asks: say what reads the file, give the variable another value, or go on without it.
 
-A linked field is written as the value it leads to. Only you link a variable, in keypaste: a line in a file that names another field, as `{REF:…}`, `{PASSWORD}` and `kp://` do, is never taken as a link. keypaste names the variable and leaves the line as it is. It does the same with a value holding a character the vault can't store, such as a control character.
+A linked field is written as the value it leads to. Only you link a variable, in keypaste: a line in a file that names another field, as `{REF:…}`, `{PASSWORD}` and `kp://` do, is never taken as a link. keypaste names the variable and leaves the line as it is. It does the same with a value holding a character the vault can't store, such as a control character, or a placeholder another KeePass app acts on, such as `{CMD:…}`, which runs a command there.
 
 A private key is written like any other value. keypaste says so once, when it first goes into a folder's file. An agent that asks keypaste for one is still answered by your [rules](policy.md).
 

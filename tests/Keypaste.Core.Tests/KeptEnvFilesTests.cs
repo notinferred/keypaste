@@ -252,6 +252,26 @@ public sealed class KeptEnvFilesTests : IDisposable
         Assert.Equal($"# mine\nAPI_KEY={_devKey}\nPORT=8080\n", File.ReadAllText(EnvPath));
     }
 
+    /// <summary>A setting another KeePass app would fill in from around its item is kept as written, from the vault to the file and from the file to the vault.</summary>
+    [Fact]
+    public void A_setting_with_a_percent_name_or_a_group_in_braces_goes_both_ways_as_written()
+    {
+        const string data = @"%USERPROFILE%\data", url = "https://git.example/{GROUP}/repo";
+        Save("dev", ("DATA", data), ("TEAM_URL", url));
+        TurnOn();
+        Assert.Equal((data, url), (Values()["DATA"], Values()["TEAM_URL"]));
+
+        File.WriteAllText(EnvPath, File.ReadAllText(EnvPath).Replace("data", "files", StringComparison.Ordinal).Replace("/repo", "/other", StringComparison.Ordinal));
+        var edited = File.ReadAllText(EnvPath);
+        var taken = _files.Take(_files.Difference(_folder.Path_, ".env")!);
+        _files.Refresh();
+
+        Assert.True(taken.Done, taken.Reason);
+        Assert.Equal(edited, File.ReadAllText(EnvPath));
+        var held = EnvResolution.Resolve(_vault, "app", "dev", _clock).Variables.ToDictionary(each => each.Key, each => each.Value);
+        Assert.Equal((@"%USERPROFILE%\files", "https://git.example/{GROUP}/other"), (held["DATA"], held["TEAM_URL"]));
+    }
+
     [Fact]
     public void An_edit_after_the_difference_was_shown_is_asked_about_again()
     {
@@ -1127,6 +1147,7 @@ public sealed class KeptEnvFilesTests : IDisposable
     [InlineData("LINKED={0}", KeptEnvStatus.ChangedByHand)]
     [InlineData("LINKED=kp:///Logins/Mail#password", KeptEnvStatus.Unreadable)]
     [InlineData("PORT={{PASSWORD}}", KeptEnvStatus.ChangedByHand)]
+    [InlineData("PORT={{CMD:/tool/}}", KeptEnvStatus.ChangedByHand)]
     public void Text_in_the_file_never_links_a_variable(string line, KeptEnvStatus expected)
     {
         var login = new EntryName("Logins", "Mail");
