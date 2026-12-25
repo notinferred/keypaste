@@ -1279,6 +1279,38 @@ public sealed class UpgradeMergeTests : IDisposable
         Assert.True(set.TrueForAll(values.Contains), $"lost {string.Join(' ', set.Where(value => !values.Contains(value)))}, after {string.Join("; ", steps)}");
     }
 
+    /// <summary>The .env item put in the Trash on one copy and changed on the other: each variable is gone, listed, or its item is named.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void An_env_item_put_in_the_Trash_on_one_copy_and_changed_on_the_other_is_listed_or_named(bool isUpgraded, bool intoChanged)
+    {
+        Seed(note: false);
+        Move(B, 5, toTrash: true);
+        OldKeypasteSets(A, 7, "BAR", "bar-7");
+
+        if (isUpgraded)
+        {
+            Upgrade(A, 8);
+        }
+
+        var (into, from) = intoChanged ? (A, B) : (B, A);
+        VaultMergeReport report;
+
+        using (var vault = Open(into, 40))
+        {
+            var merged = vault.MergeConflictedCopy(from, save: true);
+            Assert.True(merged.Outcome == VaultMergeSaveOutcome.Saved, merged.Reason);
+            report = merged.Report!;
+        }
+
+        Upgrade(into, 41);
+        var named = $"conflicts {report.Conflicts.Count}, kept {report.Kept.Count}, removed {report.Removed.Count}, places {string.Join(",", report.Places.Select(place => place.Item.Title + ":" + place.Outcome))}";
+        Assert.True(InUse(into, "FOO").Count == 0 || Listed(into).Contains("FOO=", StringComparison.Ordinal), $"FOO {string.Join(",", InUse(into, "FOO"))}, listed [{Listed(into)}], {named}");
+    }
+
     public static TheoryData<int> Seeds() => [.. Enumerable.Range(1, 100)];
 
     /// <summary>
