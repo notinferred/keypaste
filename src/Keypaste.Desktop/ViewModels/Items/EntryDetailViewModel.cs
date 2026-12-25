@@ -187,6 +187,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         _picker = picker;
         ReadGeneratedPasswords();
 
+        CertificatesCountedAt = Now;
         ReadTimes();
         ReadFieldsAndTags();
         ReadDotEnv();

@@ -16,9 +16,11 @@ namespace Keypaste.Desktop.Tests.Views.Items;
 [Trait("Level", "UI")]
 public sealed class CertificateRowTests
 {
-    private static void Seed(Vault vault)
+    private static void Seed(Vault vault) => Seed(vault, AppClock.Start.AddDays(20));
+
+    private static void Seed(Vault vault, DateTimeOffset expires)
     {
-        var certificate = FieldScreensExport.DemoCertificate("api.acme.dev", AppClock.Start.AddDays(20), "api.acme.dev");
+        var certificate = FieldScreensExport.DemoCertificate("api.acme.dev", expires, "api.acme.dev");
         vault.AddEntry(new VaultEntry { Title = "TLS" });
         Assert.True(vault.SetFields(new EntryName(string.Empty, "TLS"), [new FieldWrite("Chain", certificate, Type: FieldType.Certificate)]));
     }
@@ -102,6 +104,53 @@ public sealed class CertificateRowTests
         entries.Selected = entries.Rows.Single(each => each.Title == "Signing");
         shell.Settle();
         Assert.Equal(("Certificate", "Certificate"), (entries.Selected!.KindLabel, entries.Detail!.KindLabel));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task The_row_and_the_open_item_count_the_same_days_as_time_passes(bool listReadAgain) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-certificate-days-", vault =>
+        {
+            // A minute past a whole day, so the count changes before the vault locks for want of use.
+            Seed(vault, AppClock.Start.AddDays(20).AddMinutes(1));
+            vault.AddEntry(new VaultEntry { Title = "Other" });
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "TLS");
+        shell.Settle();
+        Assert.Equal("20 days", ShownText("RowExpiry"));
+        shell.SessionClock.Advance(TimeSpan.FromMinutes(2));
+
+        if (listReadAgain)
+        {
+            entries.Reload();
+        }
+        else
+        {
+            entries.Selected = entries.Rows.Single(row => row.Title == "Other");
+            shell.Settle();
+            entries.Selected = entries.Rows.Single(row => row.Title == "TLS");
+        }
+
+        shell.Settle();
+        Assert.Equal("19 days", ShownText("RowExpiry"));
+        Assert.EndsWith("in 19 days", ShownText("CertificateExpiry"), StringComparison.Ordinal);
+
+        string ShownText(string name) =>
+            Assert.Single(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Name == name && text.IsEffectivelyVisible).Text!;
+    });
+
+    [Fact]
+    public Task Sorting_by_kind_reads_in_the_order_of_the_labels_shown() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-certificate-sort-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Table.Choose(TableStates.Kind);
+
+        Assert.Contains("TLS certificate", entries.Rows.Select(row => row.KindLabel));
+        Assert.Equal(entries.Rows.Select(row => row.KindLabel).Order(Comparer<string>.Create(TableSorting.CompareText)), entries.Rows.Select(row => row.KindLabel));
     });
 
     private static string CodeSigningCertificate()

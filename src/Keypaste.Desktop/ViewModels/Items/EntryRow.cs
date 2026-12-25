@@ -153,9 +153,10 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         && string.Equals(Username, other.Username, StringComparison.Ordinal)
         && string.Equals(Url, other.Url, StringComparison.Ordinal)
         && Kind == other.Kind
+        && Certificate?.Expires == other.Certificate?.Expires
         && CertificateDaysLeft == other.CertificateDaysLeft
         && CertificateWarnDays == other.CertificateWarnDays
-        && CertificateIsForTls == other.CertificateIsForTls
+        && Certificate?.IsForTls == other.Certificate?.IsForTls
         && string.Equals(SharedNameTell, other.SharedNameTell, StringComparison.Ordinal)
         && string.Equals(Variable, other.Variable, StringComparison.Ordinal)
         && string.Equals(StageLine, other.StageLine, StringComparison.Ordinal)
@@ -424,11 +425,21 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>What sort of entry this is, read from which fields are filled in.</summary>
     internal EntryKind Kind { get; init; }
 
-    /// <summary>The days before the certificate the item is for expires, negative once it has, or null for any other item.</summary>
-    internal int? CertificateDaysLeft { get; init; }
+    /// <summary>The certificate the item is for, or null for any other item.</summary>
+    internal CertificateFacts? Certificate { get; init; }
 
-    /// <summary>Whether that certificate is for a server or client connection, or null for any other item.</summary>
-    internal bool? CertificateIsForTls { get; init; }
+    /// <summary>The days before that certificate expires as <see cref="CountCertificateDays"/> last counted them, negative once it has.</summary>
+    internal int? CertificateDaysLeft { get; private set; }
+
+    /// <summary>Counts the days again, so the row says the same number as the open item (<see cref="EntriesViewModel"/> counts both at one time).</summary>
+    internal void CountCertificateDays(DateTimeOffset now)
+    {
+        if (Certificate is { } facts && FieldFacts.DaysLeft(facts, now) is var days && days != CertificateDaysLeft)
+        {
+            CertificateDaysLeft = days;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        }
+    }
 
     /// <summary>How many days before a certificate expires its row says so; 0 for never.</summary>
     internal int CertificateWarnDays { get; init; }
@@ -443,10 +454,10 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     internal string ExpirySpoken => ExpiresSoon ? UseText.CertificateExpiresIn(CertificateDaysLeft!.Value) : string.Empty;
 
     /// <summary>The icon the row draws for its kind, or for its certificate.</summary>
-    internal string Icon => EntryKinds.Icon(IsVariable ? EntryKind.Project : Kind, !IsVariable && CertificateDaysLeft is not null);
+    internal string Icon => EntryKinds.Icon(IsVariable ? EntryKind.Project : Kind, !IsVariable && Certificate is not null);
 
     /// <summary>The kind column: login, note and so on.</summary>
-    internal string KindLabel => IsVariable ? Resources.Strings.Variable : EntryKinds.Label(Kind, CertificateIsForTls);
+    internal string KindLabel => IsVariable ? Resources.Strings.Variable : EntryKinds.Label(Kind, Certificate?.IsForTls);
 
     /// <summary>Whether a word of the search was found only inside the item, in a field, an attachment's name or the notes.</summary>
     internal bool IsFoundInside => (Fields & (MatchedFields.FieldName | MatchedFields.FieldValue | MatchedFields.Notes | MatchedFields.Attachment)) != 0;

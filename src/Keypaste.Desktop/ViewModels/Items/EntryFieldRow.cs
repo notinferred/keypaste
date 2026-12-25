@@ -179,10 +179,20 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         : string.Empty;
 
     /// <summary>Days until the certificate expires; negative once it has.</summary>
-    internal int DaysLeft => Certificate is { } facts ? FieldFacts.DaysLeft(facts, Owner.Now) : int.MaxValue;
+    internal int DaysLeft => Certificate is { } facts ? FieldFacts.DaysLeft(facts, Owner.CertificatesCountedAt) : int.MaxValue;
 
     /// <summary>Whether the certificate expires inside the warning window, which turns its expiry the warning colour.</summary>
     internal bool ExpiresSoon => Certificate is not null && Owner.CertificateWarnDays > 0 && DaysLeft <= Owner.CertificateWarnDays;
+
+    /// <summary>Says anew what follows from <see cref="DaysLeft"/>.</summary>
+    internal void CertificateDaysCounted()
+    {
+        if (HasCertificateFacts)
+        {
+            OnPropertyChanged(nameof(CertificateExpires));
+            OnPropertyChanged(nameof(ExpiresSoon));
+        }
+    }
 
     /// <summary>The window's words beside a soon expiry, such as "warns at 30 days".</summary>
     internal string WarnWindow => UseText.WarnsAt(Owner.CertificateWarnDays);
