@@ -320,7 +320,7 @@
         </Grid>
       </ctl:Note>
       <StackPanel Classes="fw-actions">
-        <Button Name="NotNow" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.NotNow}" Command="{Binding NotNowCommand}" IsEnabled="{Binding !Busy}" />
+        <Button Name="NotNow" Content="{x:Static res:Strings.NotNow}" Command="{Binding NotNowCommand}" IsEnabled="{Binding !Busy}" />
         <Button Name="UpgradeNow" Classes="primary" Classes.busy="{Binding Busy}" Command="{Binding UpgradeNowCommand}" AutomationProperties.Name="{x:Static res:Strings.UpgradeNow}">
           <StackPanel Classes="face">
             <ctl:Spinner IsVisible="{Binding Busy}" />

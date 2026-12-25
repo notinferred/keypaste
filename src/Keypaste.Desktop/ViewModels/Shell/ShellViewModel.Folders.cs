@@ -296,7 +296,7 @@ internal sealed partial class ShellViewModel
             return picture.SeeingAfterMove(from, new EntryName(renamed + entry.GroupPath[groupPath.Length..], entry.Title), open.Tags(from) ?? []).Agents;
         });
 
-        return SightNotes.Of([.. changes], several: beneath.Count > 1);
+        return SightNotes.Of([.. changes], several: beneath.Count > 1, moved: true);
     }
 
     private static string FolderRefusal(GroupOutcome outcome) => outcome switch

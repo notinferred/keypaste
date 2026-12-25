@@ -154,7 +154,7 @@ internal sealed partial class EntriesViewModel
 
         var moving = Moving(groupPath);
         var what = moving.Count == 1 ? moving[0].SentenceName : UseText.Items(moving.Count);
-        return SightNote(moving, groupPath) is { } note
+        return SightNote(moving, groupPath, moved: false) is { } note
             ? $"Move {what} to {DestinationName(groupPath)}. {note}"
             : $"Move {what} to {DestinationName(groupPath)}";
     }
@@ -165,10 +165,10 @@ internal sealed partial class EntriesViewModel
     private static string DestinationName(string groupPath) => groupPath.Length == 0 ? Strings.NoFolder : VaultFolders.NameOf(groupPath);
 
     /// <summary>
-    /// Says which attached agents a move would let see more or less of the items, since an agent's globs match group paths; null when none.
+    /// Says which attached agents a move lets see more or less of the items, since an agent's globs match group paths; null when none.
     /// Only the vault in view has a picture of its agents, so a move in another listed vault says nothing.
     /// </summary>
-    private string? SightNote(List<EntryRow> moving, string groupPath)
+    private string? SightNote(List<EntryRow> moving, string groupPath, bool moved)
     {
         using var read = _session.Read();
 
@@ -184,7 +184,7 @@ internal sealed partial class EntriesViewModel
             changes.AddRange(picture.SeeingAfterMove(row.Name, new EntryName(groupPath, row.Title), vault.Tags(row.Name) ?? []).Agents);
         }
 
-        return SightNotes.Of(changes, several: moving.Count > 1);
+        return SightNotes.Of(changes, several: moving.Count > 1, moved);
     }
 
     /// <summary>
@@ -212,7 +212,7 @@ internal sealed partial class EntriesViewModel
         }
 
         CloseOtherForms();
-        var note = SightNote(moving, groupPath);
+        var note = SightNote(moving, groupPath, moved: true);
         var about = moving.Count == 1 ? DroppedEdit.Of(session.Identity, moving[0].Name) : DroppedEdit.Of(session.Identity, UseText.Items(moving.Count));
         var write = await session.WriteAsync(
             vault =>

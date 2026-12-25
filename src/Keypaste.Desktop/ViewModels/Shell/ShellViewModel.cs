@@ -245,7 +245,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal bool HasVaultChanged => VaultChanged is not null;
 
-    /// <summary>Why keypaste did not merge the save, which the notice's tooltip holds, or null.</summary>
+    /// <summary>What a save keypaste did not merge means for agents, which the notice's tooltip holds while the notice says why, or null.</summary>
     [ObservableProperty]
     internal partial string? VaultChangedDetail { get; private set; }
 
@@ -2352,9 +2352,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (session.MergeRefusal() is { } refused)
         {
             OffersSaveOverFile = refused.Outcome == VaultMergeSaveOutcome.Unreadable;
-            VaultChangedDetail = $"keypaste could not merge it: {MergeNotice.Refused(refused)}.";
+            VaultChangedDetail = UseText.ChangedElsewhere(VaultName);
             VaultChanged = string.Concat(
-                UseText.ChangedElsewhere(VaultName),
+                MergeNotice.NotMerged(refused, VaultName),
                 state.Unwritten ? Discarded() : string.Empty,
                 _reloadFailure is { } failed ? $" Reloading failed: {failed}" : string.Empty);
             return;

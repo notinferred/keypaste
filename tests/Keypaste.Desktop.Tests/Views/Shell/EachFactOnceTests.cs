@@ -74,13 +74,13 @@ public sealed class EachFactOnceTests
         Assert.Equal("protected", ToolTip.GetTip(row));
 
         var menu = PressMenu(FieldMenu(shell, "API_TOKEN"));
-        Assert.Equal(["API_TOKEN", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type and rules…", "Remove field"], Headers(menu));
+        Assert.Equal(["API_TOKEN", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type and rules…", "Delete field"], Headers(menu));
         Assert.All(menu.Items.OfType<MenuItem>(), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
         menu.Hide();
         RenderedShell.Drain();
 
         menu = PressMenu(FieldMenu(shell, "Region"));
-        Assert.Equal(["Region", "Copy", "Reveal", "Edit", "Copy name", "-", "Type and rules…", "Remove field"], Headers(menu));
+        Assert.Equal(["Region", "Copy", "Reveal", "Edit", "Copy name", "-", "Type and rules…", "Delete field"], Headers(menu));
         menu.Hide();
     });
 
@@ -103,7 +103,7 @@ public sealed class EachFactOnceTests
         entries.Detail.TypeAndRules!.CloseCommand.Execute(null);
         shell.Settle();
 
-        Choose(PressMenu(FieldMenu(shell, "API_TOKEN")), "Remove field");
+        Choose(PressMenu(FieldMenu(shell, "API_TOKEN")), "Delete field");
         Assert.True(entries.Detail!.IsRemovingField);
         Assert.True(shell.Named<Button>("KeepField").IsFocused, "Cancel does not hold the keyboard over a removal");
     });
@@ -126,7 +126,7 @@ public sealed class EachFactOnceTests
         Assert.False(Command("Generate value…").CanRun());
         Assert.True(Command("Type and rules…").CanRun());
 
-        Command("Remove field").Run();
+        Command("Delete field").Run();
         RenderedShell.Drain();
         Assert.True(entries.Detail!.IsRemovingField);
     });

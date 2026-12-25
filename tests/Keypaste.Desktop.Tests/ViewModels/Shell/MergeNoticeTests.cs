@@ -14,6 +14,15 @@ public sealed class MergeNoticeTests
     private const string _agent = "claude-code";
     private const string _changed = """{"acaf":1,"mode":"ask"}""";
 
+    /// <summary>The strip says why another program's save wasn't merged, and for an older format the one thing to do (A19, merge-refused).</summary>
+    [Theory]
+    [InlineData(VaultMergeSaveOutcome.BelowKdbx4, "Couldn’t merge: save Personal.kdbx as KDBX 4 in KeePassXC.")]
+    [InlineData(VaultMergeSaveOutcome.AnotherVault, "Couldn’t merge: the file now holds another vault.")]
+    [InlineData(VaultMergeSaveOutcome.KeyRefused, "Couldn’t merge: the password or key you unlocked with no longer opens the file.")]
+    [InlineData(VaultMergeSaveOutcome.SaveFailed, "Couldn’t merge: the merged vault could not be saved: the disk is full.")]
+    public void A_refused_merge_says_why(VaultMergeSaveOutcome outcome, string said) =>
+        Assert.Equal(said, MergeNotice.NotMerged(new MergeResult(outcome, "the disk is full.", null, [], false, AppClock.Start), "Personal.kdbx"));
+
     [Fact]
     public void A_merge_changing_a_retired_agent_record_carries_it_and_says_nothing_of_settings()
     {
