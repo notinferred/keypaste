@@ -480,6 +480,7 @@ public sealed class UpgradeMergeTests : IDisposable
 
         // The copy a removal in the other has not reached: an older keypaste changing its .env item, still whole, is one setting the variable again.
         string? unaware = null;
+        var madeHome = false;
 
         // Short runs: a value wrongly in use is overwritten by the next edit of it.
         var length = random.Next(3, 11);
@@ -497,7 +498,7 @@ public sealed class UpgradeMergeTests : IDisposable
             {
                 case 0 or 1 when path != unaware:
                     steps.Add($"{step} old {Path.GetFileName(path)} {name}");
-                    OldKeypasteSets(path, day, name, value);
+                    madeHome |= OldKeypasteSets(path, day, name, value);
                     last[name] = value;
                     set.Add(value);
                     break;
@@ -514,7 +515,7 @@ public sealed class UpgradeMergeTests : IDisposable
                     }
 
                     break;
-                case 3 when upgraded.Count == 0 && unaware is null && last.Count == 2:
+                case 3 when upgraded.Count == 0 && set.Count == 2 && last.Count == 2:
                     steps.Add($"{step} old {Path.GetFileName(path)} removes {name}");
                     OldEdit(path, day, name, null);
                     last.Remove(name);
@@ -557,7 +558,9 @@ public sealed class UpgradeMergeTests : IDisposable
         var expected = string.Join(' ', last.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{pair.Key}={pair.Value}"));
         var values = Values(A);
         var got = Run(A);
-        Assert.True(expected == got, $"expected {expected}, got {got}, after {string.Join("; ", steps)}");
+
+        // A variable removed and set again on a .env item of its own is one the other copy may still have on the first, and the person then picks between the two.
+        Assert.True(expected == got || (madeHome && got.Contains("is on more than one item", StringComparison.Ordinal)), $"expected {expected}, got {got}, after {string.Join("; ", steps)}");
         Assert.True(set.TrueForAll(values.Contains), $"lost {string.Join(' ', set.Where(value => !values.Contains(value)))}, after {string.Join("; ", steps)}");
     }
 
@@ -654,7 +657,10 @@ public sealed class UpgradeMergeTests : IDisposable
         ForeignEdit.InFile(path, _password, database => Change(database.RootGroup.GetEntries(true).Single(IsHome), day, name, value));
 
     /// <summary>Keypaste 1.0.2 sets a variable: on the live item that has it, else on the project's .env item, made when there is none.</summary>
-    private static void OldKeypasteSets(string path, int day, string name, string value) =>
+    /// <returns>Whether it made one.</returns>
+    private static bool OldKeypasteSets(string path, int day, string name, string value)
+    {
+        var made = false;
         ForeignEdit.InFile(path, _password, database =>
         {
             var shop = database.RootGroup.Groups.Single(group => group.Name == "env").Groups.Single(group => group.Name == "shop");
@@ -663,12 +669,15 @@ public sealed class UpgradeMergeTests : IDisposable
             if (holder is null)
             {
                 AddHome(shop, day, (name, value));
+                made = true;
             }
             else
             {
                 Change(holder, day, name, value);
             }
         });
+        return made;
+    }
 
     private static void Change(PwEntry entry, int day, string name, string? value)
     {

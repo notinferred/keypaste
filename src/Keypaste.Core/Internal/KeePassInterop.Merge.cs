@@ -812,6 +812,18 @@ internal sealed partial class KeePassInterop
                 return;
             }
 
+            if (IsRemoval(_file, mine.Uuid, deleted))
+            {
+                if (Second(mine.LastModificationTime) >= Second(deleted))
+                {
+                    PwEntry later = mine.CloneDeep();
+                    Add(later, _groups[mine.ParentGroup.Uuid]);
+                    _taken.Add(later);
+                }
+
+                return;
+            }
+
             _base.Entries.TryGetValue(mine.Uuid, out BaseEntry? known);
 
             if (known is not null && !Changed(mine, known))
@@ -829,11 +841,29 @@ internal sealed partial class KeePassInterop
             Report(NameIn(_open, mine), deletedInFile: true, recycled: bin is not null || recycled);
         }
 
+        /// <summary>
+        /// Whether a deletion is the one the upgrade recorded for a variable a person had taken out of its home item (<see cref="RemovalsOf"/>),
+        /// which is of the value it had then: an item given a later one stays in use.
+        /// </summary>
+        private static bool IsRemoval(KeePassInterop copy, PwUuid id, DateTime deleted) =>
+            copy._database.RootGroup.GetEntries(true).Any(home => RemovalsOf(home, isDeleted: true)
+                .Exists(removal => SplitId(home, removal.Name).Equals(id) && Second(removal.At) == Second(deleted)));
+
         /// <summary>An entry only the file holds: kept, unless the open copy deleted it and the file had not changed it since the base, or a deletion already written outdates it.</summary>
         private void KeepTheirs(PwEntry theirs)
         {
             if (!_myDeletions.TryGetValue(theirs.Uuid, out DateTime deleted) || _theirPairs.Contains(theirs.Uuid))
             {
+                return;
+            }
+
+            if (IsRemoval(_open, theirs.Uuid, deleted))
+            {
+                if (Second(theirs.LastModificationTime) < Second(deleted))
+                {
+                    theirs.ParentGroup.Entries.Remove(theirs);
+                }
+
                 return;
             }
 

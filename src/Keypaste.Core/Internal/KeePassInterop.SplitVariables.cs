@@ -143,9 +143,8 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>
-    /// Records the deletion of each variable the person removed before the split, dated when that was, so another copy's item for it, made
-    /// from an older version of the home item, is one that was deleted: a variable only the home item's history holds, and each one of a home
-    /// item put in the Trash.
+    /// Records the deletion of each variable the person removed before the split, so another copy's item for it, made from an older version of
+    /// the home item, is one that was deleted: a variable only the home item's history holds, and each one of a home item put in the Trash.
     /// </summary>
     /// <returns>How many it recorded or applied.</returns>
     private int RecordRemovals(SplitTally tally, HashSet<PwEntry> splitBefore)
@@ -155,12 +154,7 @@ internal sealed partial class KeePassInterop
 
         foreach (PwEntry home in _database.RootGroup.GetEntries(true))
         {
-            if (splitBefore.Contains(home) || !HomeItems.IsHomeTitle(home.Strings.ReadSafe(PwDefs.TitleField)) || ProjectOf(TagsWhenStaged(home)) is null)
-            {
-                continue;
-            }
-
-            foreach (var (name, at) in RemovalsOf(home, IsRecycled(home, bin)))
+            foreach (var (name, at) in RemovalsOf(home, isDeleted: !splitBefore.Contains(home) && IsRecycled(home, bin)))
             {
                 PwUuid id = SplitId(home, name);
 
@@ -168,7 +162,7 @@ internal sealed partial class KeePassInterop
                 {
                     // Another app's merge applies no deletion, so the item it brought in from another copy goes to the Trash, not away.
                     if (RecyclesItems && !IsInBin(own.ParentGroup) && tally.Deletions.TryGetValue(id, out DateTime deleted)
-                        && Second(own.LastModificationTime) <= Second(deleted) && Second(own.LocationChanged) <= Second(deleted))
+                        && Second(own.LastModificationTime) < Second(deleted) && Second(own.LocationChanged) <= Second(home.LocationChanged))
                     {
                         Recycle(own.ParentGroup, own);
                         recorded++;
@@ -186,26 +180,27 @@ internal sealed partial class KeePassInterop
         return recorded;
     }
 
-    /// <summary>Each variable a person took out of a home item, or, with <paramref name="isRecycled"/>, put in the Trash on it, and when, never before its last value.</summary>
-    private static List<(string Name, DateTime At)> RemovalsOf(PwEntry home, bool isRecycled)
+    /// <summary>
+    /// The deletion of each variable a person took out of a home item, or, with <paramref name="isDeleted"/>, deleted with it: dated a second
+    /// after its last value was set, so it is a deletion of that value and not of one another copy set since. None for any other item.
+    /// </summary>
+    private static List<(string Name, DateTime At)> RemovalsOf(PwEntry home, bool isDeleted)
     {
-        List<PwEntry> versions = [.. VersionsByDate(home)];
         List<(string, DateTime)> removals = [];
+
+        if ((!HomeItems.IsHomeTitle(home.Strings.ReadSafe(PwDefs.TitleField)) && !HomeItems.IsRetiredTitle(home.Strings.ReadSafe(PwDefs.TitleField)))
+            || ProjectOf(TagsWhenStaged(home)) is null)
+        {
+            return removals;
+        }
+
+        List<PwEntry> versions = [.. VersionsByDate(home)];
 
         foreach (string name in versions.SelectMany(version => version.Strings).Select(field => field.Key).Distinct(StringComparer.Ordinal).Where(HomeItems.IsVariable))
         {
-            var last = versions.FindLastIndex(version => version.Strings.Exists(name));
-
-            if (last == versions.Count - 1)
+            if (home.Strings.Exists(name) ? isDeleted : !versions.Exists(version => IsSplitOff(version, name)))
             {
-                if (isRecycled)
-                {
-                    removals.Add((name, versions.Select(version => version.LastModificationTime).Append(home.LocationChanged).Max()));
-                }
-            }
-            else if (!versions.Exists(version => IsSplitOff(version, name)))
-            {
-                removals.Add((name, versions.Take(last + 2).Max(version => version.LastModificationTime)));
+                removals.Add((name, After([Dated(home, version => version.Strings.Get(name)).Last(version => version.Value is not null).Since])));
             }
         }
 
