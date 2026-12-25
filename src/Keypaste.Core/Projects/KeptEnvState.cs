@@ -121,6 +121,9 @@ public sealed record KeptEnvState(string Folder, string Name, string? Project, s
     /// <summary>The stage's variables the file doesn't hold, and why.</summary>
     public IReadOnlyList<KeptEnvLeftOut> LeftOut { get; init; } = [];
 
+    /// <summary>The variables whose value uses another of them; a line keypaste writes says it as plain text, so no program fills it in.</summary>
+    public IReadOnlyList<string> UsingOthers { get; init; } = [];
+
     /// <summary>Those of <see cref="LeftOut"/> the person wasn't told of yet, for <see cref="KeptEnvStatus.LeavesOut"/>.</summary>
     public IReadOnlyList<string> Unanswered { get; init; } = [];
 
@@ -198,6 +201,9 @@ public sealed record KeptEnvPreview(string Folder, string Name, string Project, 
     /// <summary>What to offer the person as what reads the file, when a variable is left out that it would give a form; otherwise null.</summary>
     public KeptEnvSuggestion? Suggestion { get; init; }
 
+    /// <summary>What the folder's file holds, when an import just took all of it.</summary>
+    internal byte[]? Imported { get; init; }
+
     /// <summary>Those of <see cref="LeftOut"/> that have a line in the folder's file now.</summary>
     internal IReadOnlyList<string> Losing { get; init; } = [];
 
@@ -253,6 +259,9 @@ public sealed class KeptEnvRow
     /// <summary>What the value follows, such as <c>GitHub › password</c>, which is changed there and not through this file; otherwise null.</summary>
     public string? Follows { get; internal init; }
 
+    /// <summary>Why its line can't be taken into keypaste, naming no value, or empty when it can. One such line stops all of them.</summary>
+    public string Refusal { get; internal set; } = string.Empty;
+
     /// <summary>Its name only, so a log line or a debugger never shows a value.</summary>
     public override string ToString() => Name;
 }
@@ -287,6 +296,9 @@ public sealed class KeptEnvDifference
 
     /// <summary>Why it can't be read, naming lines and never a value.</summary>
     public string Why { get; internal init; } = string.Empty;
+
+    /// <summary>Why the changes can't be taken into keypaste as they are, or empty when they can; each line's own reason is its row's.</summary>
+    public string Refusal { get; internal init; } = string.Empty;
 
     internal byte[]? Bytes { get; }
 }

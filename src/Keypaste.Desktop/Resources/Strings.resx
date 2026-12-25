@@ -1741,7 +1741,7 @@
   <data name="InTheFile" xml:space="preserve"><value>In the file</value></data>
   <data name="PutKeypastesBack" xml:space="preserve"><value>Put keypaste’s back</value></data>
   <data name="TakeIntoKeypaste" xml:space="preserve"><value>Take into keypaste</value></data>
-  <data name="NoSecretsStayInFolder" xml:space="preserve"><value>No secrets stay in the folder. keypaste gives them to your app when it starts.</value></data>
+  <data name="NoSecretsStayInFolder" xml:space="preserve"><value>No secrets stay in the folder. An app that reads .env there no longer finds them.</value></data>
   <data name="Pasted" xml:space="preserve"><value>Pasted</value></data>
   <data name="ChangedByHand" xml:space="preserve"><value>Changed by hand</value></data>
   <data name="GitDoesntIgnoreIt" xml:space="preserve"><value>Git doesn’t ignore it</value></data>
@@ -1787,8 +1787,6 @@
   <data name="EnvChangedSoItStays" xml:space="preserve"><value>.env changed since keypaste read it, so it stays. Import it again to take what’s new.</value></data>
   <data name="AgentsMayNotAskForValue" xml:space="preserve"><value>Once this is saved, agents may no longer have to ask for {0}.</value></data>
   <data name="CountMissingValue" xml:space="preserve"><value>{0} missing</value></data>
-  <data name="EnvFilesUpdatedValueOne" xml:space="preserve"><value>{0} .env file updated. Restart the app that uses it.</value></data>
-  <data name="EnvFilesUpdatedValue" xml:space="preserve"><value>{0} .env files updated. Restart the apps that use them.</value></data>
   <data name="ReplacesValue" xml:space="preserve"><value>Replaces {0}</value></data>
   <data name="SecretsStayInFileValue" xml:space="preserve"><value>{0}’s secrets stay in this file, even when keypaste is locked. AI agents in the folder can read them without asking.</value></data>
   <data name="SecretsOnThisDiskValue" xml:space="preserve"><value>{0}’s secrets are on this disk</value></data>
@@ -1821,4 +1819,52 @@
   <data name="OnThisComputerNeedsYou" xml:space="preserve"><value>On this computer, needs you</value></data>
   <data name="EnvUpdatedInValue" xml:space="preserve"><value>.env updated in {0}.</value></data>
   <data name="NotThere" xml:space="preserve"><value>Not there</value></data>
+  <data name="VaultIsLocked" xml:space="preserve"><value>The vault is locked. Unlock it, then try again.</value></data>
+  <data name="ThatWasntDoneValue" xml:space="preserve"><value>That couldn’t be done: {0}.</value></data>
+  <data name="CantReadIt" xml:space="preserve"><value>Can’t read it</value></data>
+  <data name="EnvironmentIsGone" xml:space="preserve"><value>Its environment is gone</value></data>
+  <data name="GitSavesIt" xml:space="preserve"><value>Git saves it</value></data>
+  <data name="GitDidntAnswer" xml:space="preserve"><value>Git didn’t answer</value></data>
+  <data name="WaitsForASave" xml:space="preserve"><value>Waits for a save</value></data>
+  <data name="NotConfirmed" xml:space="preserve"><value>Not confirmed</value></data>
+  <data name="SomeKeysLeftOut" xml:space="preserve"><value>Some keys left out</value></data>
+  <data name="NotKeptHere" xml:space="preserve"><value>Not kept</value></data>
+  <data name="SeeWhy" xml:space="preserve"><value>See why</value></data>
+  <data name="EnvHasOldValues" xml:space="preserve"><value>.env still has the values from before.</value></data>
+  <data name="NotKeptWhy" xml:space="preserve"><value>This vault doesn’t have it on, as an earlier copy may not. Nothing is written.</value></data>
+  <data name="EnvironmentIsGoneWhy" xml:space="preserve"><value>Nothing is written until you choose another.</value></data>
+  <data name="LeftOutValue" xml:space="preserve"><value>{0} is left out: it {1}.</value></data>
+  <data name="OverridesEnvValue" xml:space="preserve"><value>{0} gives {1} another value. Programs such as Vite read it after .env.</value></data>
+  <data name="UsesOtherKeysValue" xml:space="preserve"><value>keypaste writes {0} as plain text, so no program fills in the key named in it.</value></data>
+  <data name="PrivateKeyInItValue" xml:space="preserve"><value>It holds a private key: {0}. Agents in the folder can read it without asking.</value></data>
+  <data name="KeysLeftOutOfEnvInValue" xml:space="preserve"><value>Some keys can’t go into .env in {0}</value></data>
+  <data name="FolderUsesValue" xml:space="preserve"><value>This folder uses {0}.</value></data>
+  <data name="WriteItForThat" xml:space="preserve"><value>Write it for that</value></data>
+  <data name="WhatReadsEnvHere" xml:space="preserve"><value>What reads .env here? keypaste then writes the file for it.</value></data>
+  <data name="FolderIsCopiedByValue" xml:space="preserve"><value>{0} copies this folder, and the values in the file with it.</value></data>
+  <data name="LeaveThemOut" xml:space="preserve"><value>Leave them out</value></data>
+  <data name="GoOnWithEnvInValue" xml:space="preserve"><value>Go on with .env in {0}?</value></data>
+  <data name="NoRecordOfItValue" xml:space="preserve"><value>This vault keeps {0} in it, but nothing on this computer says you chose that. A copied, moved or restored vault does this.</value></data>
+  <data name="OtherFolderHereValue" xml:space="preserve"><value>The folder at this place isn’t the one you chose. keypaste would keep {0} in it.</value></data>
+  <data name="WhichEnvironmentInValue" xml:space="preserve"><value>Which environment goes into .env in {0}?</value></data>
+  <data name="OtherEnvironmentChosenValue" xml:space="preserve"><value>You chose {0} here, and this vault says {1}, as an earlier copy would.</value></data>
+  <data name="StopUpdatingIt" xml:space="preserve"><value>Stop updating it</value></data>
+  <data name="UseValue" xml:space="preserve"><value>Use {0}</value></data>
+  <data name="GitSavesEnvInValue" xml:space="preserve"><value>Git saves .env in {0}</value></data>
+  <data name="GitSavesItWhy" xml:space="preserve"><value>Each commit takes the values with it, whatever .gitignore says. Run git rm --cached .env in the folder, then try again.</value></data>
+  <data name="GitDidntSayInValue" xml:space="preserve"><value>Git didn’t say whether it saves .env in {0}</value></data>
+  <data name="GitDidntSayWhy" xml:space="preserve"><value>keypaste asks Git before it writes secrets in a repository. Check that Git runs, then try again.</value></data>
+  <data name="WriteItAnyway" xml:space="preserve"><value>Write it anyway</value></data>
+  <data name="CantBeTakenValue" xml:space="preserve"><value>Can’t be taken: {0}.</value></data>
+  <data name="CorrectThenTake" xml:space="preserve"><value>Correct it in the file, then take the rest.</value></data>
+  <data name="CorrectOrPutBack" xml:space="preserve"><value>Correct it in the file, or put keypaste’s back.</value></data>
+  <data name="PutBackReplacesAll" xml:space="preserve"><value>Put keypaste’s back replaces every change made by hand.</value></data>
+  <data name="TakingChangesTooValue" xml:space="preserve"><value>Taking it changes {0} too.</value></data>
+  <data name="ChangedInKeypasteToo" xml:space="preserve"><value>It changed in keypaste too.</value></data>
+  <data name="CantReadEnvValue" xml:space="preserve"><value>keypaste can’t read it: {0}.</value></data>
+  <data name="EnvWasntUpdatedInValue" xml:space="preserve"><value>.env in {0} wasn’t updated. {1}.</value></data>
+  <data name="EnvUpdatedWithoutKeys" xml:space="preserve"><value>.env updated without some keys.</value></data>
+  <data name="GitAlreadySavesIt" xml:space="preserve"><value>Git already saves this file, so each commit takes the values. Run git rm --cached .env to stop that.</value></data>
+  <data name="GitCouldntSay" xml:space="preserve"><value>Git didn’t say whether it would save this file.</value></data>
+  <data name="NoEnvGetsItValue" xml:space="preserve"><value>{0}. No .env gets it until that is settled.</value></data>
 </root>

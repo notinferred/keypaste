@@ -33,6 +33,7 @@ public sealed partial class KeptEnvFiles(
     private const string _notKept = "keypaste doesn't keep this file";
     private const string _noProject = "a project no longer in the vault";
     private const string _noStage = "a stage no longer in it";
+    private const string _heldGone = "the environment these changes belong to is no longer in the vault";
     private const string _editedSince = "the file changed again since it was shown";
 
     /// <summary>The ends of names no program reads values from.</summary>
@@ -66,10 +67,11 @@ public sealed partial class KeptEnvFiles(
                 {
                     var choices = KeptEnvChoices.Read(vault, id);
                     var unknown = _marks.Read().Where(mark => !choices.Any(choice => choice.IsAt(mark.Folder, mark.Name))).ToList();
-                    var current = choices.Count + unknown.Count > 0 ? Read() : null;
+                    var current = choices.Count + unknown.Count + KeptEnvChoices.ReadLinks(vault, id).Count > 0 ? Read() : null;
                     List<KeptEnvState> states = [];
                     ExceptionDispatchInfo? failure = null;
                     _waits = false;
+                    Follow(current);
 
                     foreach (var choice in choices)
                     {
@@ -115,7 +117,9 @@ public sealed partial class KeptEnvFiles(
     /// <param name="project">The project.</param>
     /// <param name="stage">The stage it holds.</param>
     /// <returns>What the person is shown first.</returns>
-    public KeptEnvPreview Preview(string folder, string name, string project, string stage)
+    public KeptEnvPreview Preview(string folder, string name, string project, string stage) => Preview(folder, name, project, stage, imported: null);
+
+    private KeptEnvPreview Preview(string folder, string name, string project, string stage, byte[]? imported)
     {
         ArgumentException.ThrowIfNullOrEmpty(folder);
         ArgumentNullException.ThrowIfNull(name);
@@ -136,20 +140,25 @@ public sealed partial class KeptEnvFiles(
                 return preview with { Refusal = _locked };
             }
 
-            if (!current.Snapshot.Entries.Any(entry => !entry.IsInReservedGroup && entry.IsTaggedInto(project, stage)))
+            if (!HasStage(current, project, stage))
             {
-                return preview with { Refusal = $"{project} has no stage {stage}" };
+                return preview with { Refusal = $"{project} has no environment {stage}" };
             }
 
             var here = current.Choices.Where(choice => string.Equals(choice.Folder, preview.Folder, PathIdentity.Comparison)).ToList();
 
-            if (here.Find(choice => !string.Equals(choice.Place.ProjectName(current.Snapshot), project, StringComparison.Ordinal)) is { } other)
+            if (here.Select(choice => choice.Place.ProjectName(current.Snapshot)).FirstOrDefault(held => held is not null && !string.Equals(held, project, StringComparison.Ordinal)) is { } other)
             {
-                var held = other.Place.ProjectName(current.Snapshot);
-                return preview with { HeldBy = held, Refusal = $"this folder already holds {held ?? "a project that is no longer in the vault"}" };
+                return preview with { HeldBy = other, Refusal = $"this folder already holds {other}" };
             }
 
-            if (here.Exists(choice => choice.IsAt(preview.Folder, name)))
+            if (OtherLinked(current, preview.Folder, project) is { } linked)
+            {
+                return preview with { Refusal = linked };
+            }
+
+            // A file of a project no longer in the vault is kept for nobody, so this one's takes its place.
+            if (here.Exists(choice => choice.IsAt(preview.Folder, name) && choice.Place.ProjectName(current.Snapshot) is not null))
             {
                 return preview with { Refusal = "keypaste already keeps this file" };
             }
@@ -178,13 +187,15 @@ public sealed partial class KeptEnvFiles(
                 return preview with { FileExists = true, Refusal = $"the folder's {name} can't be read: {unreadable}" };
             }
 
-            IReadOnlyList<string> toImport = [.. Compare(current, place, text!, values, mark: null, project, stage).Select(row => row.Name)];
+            var isImported = imported is not null && bytes is not null && SHA256.HashData(bytes).AsSpan().SequenceEqual(imported) && HasEveryValue(current, place, project, stage, bytes, out _);
+            IReadOnlyList<string> toImport = isImported ? [] : [.. Compare(current, place, text!, values, mark: null, project, stage).Select(row => row.Name)];
             var next = text!.With(Lines(values, KeptEnvReader.Any, mark: null), KeptEnvReader.Any, [], out var unwritten, out _);
             var leftOut = LeftOut(values, unwritten);
 
             return preview with
             {
                 FileExists = bytes is not null,
+                Imported = isImported ? bytes : null,
                 NeedsImport = toImport,
                 Refusal = toImport.Count == 0 ? string.Empty : $"the folder's {name} holds values {project}/{stage} doesn't have: {string.Join(", ", toImport)}",
                 Git = GitOf(path),
@@ -196,7 +207,7 @@ public sealed partial class KeptEnvFiles(
                 LeftOut = leftOut,
                 Losing = [.. leftOut.Select(each => each.Name).Where(text.Values.ContainsKey)],
                 Suggestion = Suggest(preview.Folder, values, leftOut),
-                UsingOthers = [.. values.Values.Where(value => UsedName().Matches(value.Value).Any(used => values.ByName.ContainsKey(used.Groups["name"].Value))).Select(value => value.Name)],
+                UsingOthers = UsingOthers(values),
                 PrivateKeys = [.. next.Names.Where(each => values.ByName.GetValueOrDefault(each)?.IsPrivateKey == true)],
                 Overrides = OverridesOf(preview.Folder, name, next),
             };
@@ -204,16 +215,17 @@ public sealed partial class KeptEnvFiles(
     }
 
     /// <summary>Turns a file on as the person was shown it, and writes it.</summary>
-    /// <param name="shown">What <see cref="Preview"/> said, which the person went on with.</param>
+    /// <param name="shown">What <see cref="Preview(string, string, string, string)"/> said, which the person went on with.</param>
     /// <param name="reader">What reads the file, where the person said.</param>
+    /// <param name="imported">The SHA-256 of the folder's file as an import just read it whole, whose lines are then keypaste's to write; or null.</param>
     /// <returns>What came of it; the file is on even when the first write has to wait.</returns>
-    public KeptEnvResult TurnOn(KeptEnvPreview shown, KeptEnvReader reader = KeptEnvReader.Any)
+    public KeptEnvResult TurnOn(KeptEnvPreview shown, KeptEnvReader reader = KeptEnvReader.Any, byte[]? imported = null)
     {
         ArgumentNullException.ThrowIfNull(shown);
 
         lock (_gate)
         {
-            var now = Preview(shown.Folder, shown.Name, shown.Project, shown.Stage);
+            var now = Preview(shown.Folder, shown.Name, shown.Project, shown.Stage, imported);
 
             if (now.Refusal.Length > 0)
             {
@@ -236,7 +248,7 @@ public sealed partial class KeptEnvFiles(
             }
 
             var on = Choose(id, now.Folder, now.Name, vault => new KeptEnvChoice(now.Folder, now.Name, KeptEnvPlace.Ensure(vault, now.Project, now.Stage), reader, shown.Git), chosen: true,
-                turnedOnWithout: [.. now.LeftOut.Select(each => each.Name).Where(each => shown.LeftOut.Any(told => string.Equals(told.Name, each, StringComparison.Ordinal))).Except(now.Losing, StringComparer.Ordinal)]);
+                turnedOnWithout: [.. now.LeftOut.Select(each => each.Name).Where(each => shown.LeftOut.Any(told => string.Equals(told.Name, each, StringComparison.Ordinal))).Except(now.Losing, StringComparer.Ordinal)], imported: now.Imported);
             LogFailure(!on.Done, person, EnvFileAct.On, Path.Combine(now.Folder, now.Name), now.Project, now.Stage, now.Names);
             return on;
         }
@@ -253,10 +265,9 @@ public sealed partial class KeptEnvFiles(
 
         return Change(folder, name, (current, choice) =>
         {
-            if (choice.Place.ProjectName(current.Snapshot) is not { } project
-                || !current.Snapshot.Entries.Any(entry => !entry.IsInReservedGroup && entry.IsTaggedInto(project, stage)))
+            if (choice.Place.ProjectName(current.Snapshot) is not { } project || !HasStage(current, project, stage))
             {
-                return new KeptEnvResult(false, $"the project has no stage {stage}", StateOf(choice));
+                return new KeptEnvResult(false, $"the project has no environment {stage}", StateOf(choice));
             }
 
             var state = Pass(current, choice, AuditClient.Itself);
@@ -382,9 +393,41 @@ public sealed partial class KeptEnvFiles(
             }
 
             return look.Status is KeptEnvStatus.ChangedByHand or KeptEnvStatus.Unreadable or KeptEnvStatus.Removed
-                ? new KeptEnvDifference(choice.Folder, choice.Name, look.Status, look.HeldStage ?? string.Empty, look.Rows, look.Bytes) { Why = look.Why }
+                ? new KeptEnvDifference(choice.Folder, choice.Name, look.Status, look.HeldStage ?? string.Empty, look.Rows, look.Bytes) { Why = look.Why, Refusal = Refused(current, look, out _) ?? string.Empty }
                 : null;
         }
+    }
+
+    /// <summary>Why the changes made by hand can't be taken, each row that stands against it given its own reason; null when they can.</summary>
+    private static string? Refused(Current current, Looked look, out List<KeyValuePair<string, string>> written)
+    {
+        written = [.. look.Rows.Where(row => row.InFile is not null).Select(row => KeyValuePair.Create(row.Name, row.InFile!))];
+
+        if (look.Rows.Count == 0)
+        {
+            return null;
+        }
+
+        if (look.HeldProject is not { } project || look.HeldStage is not { } stage)
+        {
+            return _heldGone;
+        }
+
+        // A line already refused isn't planned, so that its reason is the one that says what to do.
+        foreach (var row in look.Rows)
+        {
+            row.Refusal = row.Follows is { } follows ? $"{row.Name} follows {follows}, so its value is changed there"
+                : EnvImport.LinkRefusal(row.Name, row.InFile ?? string.Empty) ?? string.Empty;
+        }
+
+        var plan = new EnvStore(current.Vault).PlanEach(project, stage, [.. written.Where(each => !look.Rows.Any(row => row.Name == each.Key && row.Refusal.Length > 0))], types: null, out var refused);
+
+        foreach (var (name, why) in refused)
+        {
+            look.Rows.Find(row => row.Name == name)!.Refusal = why;
+        }
+
+        return look.Rows.FirstOrDefault(row => row.Refusal.Length > 0)?.Refusal ?? plan.Refusal;
     }
 
     /// <summary>Takes the changes made by hand into keypaste: changed and new values are saved, and a variable whose line is gone leaves the stage.</summary>
@@ -405,25 +448,12 @@ public sealed partial class KeptEnvFiles(
 
             if (look.HeldProject is not { } project || look.HeldStage is not { } stage)
             {
-                return new KeptEnvResult(false, "the stage these changes belong to is no longer in the vault", StateOf(choice));
+                return new KeptEnvResult(false, _heldGone, StateOf(choice));
             }
 
-            if (look.Rows.FirstOrDefault(row => row.Follows is not null) is { } link)
-            {
-                return new KeptEnvResult(false, $"{link.Name} follows {link.Follows}, so its value is changed there", StateOf(choice));
-            }
-
-            if (look.Rows.Select(row => EnvImport.LinkRefusal(row.Name, row.InFile ?? string.Empty)).FirstOrDefault(refusal => refusal is not null) is { } refusal)
+            if (Refused(current, look, out var written) is { } refusal)
             {
                 return new KeptEnvResult(false, refusal, StateOf(choice));
-            }
-
-            List<KeyValuePair<string, string>> written = [.. look.Rows.Where(row => row.InFile is not null).Select(row => KeyValuePair.Create(row.Name, row.InFile!))];
-            var plan = new EnvStore(current.Vault).PlanEach(project, stage, written, types: null, out var refused);
-
-            if (refused.Count > 0 || plan.Refusal is not null)
-            {
-                return new KeptEnvResult(false, plan.Refusal ?? string.Join("; ", refused.Select(each => each.Value)), StateOf(choice));
             }
 
             if (!Log(person, EnvFileAct.Take, true, Path.Combine(choice.Folder, choice.Name), project, stage, [.. look.Rows.Select(row => row.Name)]))
@@ -487,7 +517,7 @@ public sealed partial class KeptEnvFiles(
             return new KeptEnvResult(state.Status == KeptEnvStatus.UpToDate || state is { Status: KeptEnvStatus.LeavesOut, IsBehind: false }, state.Status switch
             {
                 KeptEnvStatus.UpToDate => string.Empty,
-                KeptEnvStatus.StageGone => "the stage is no longer in the vault",
+                KeptEnvStatus.StageGone => "the environment is no longer in the vault",
                 KeptEnvStatus.GitWouldCommit => "Git would commit the file",
                 KeptEnvStatus.LeavesOut => "a value can't be written in the file",
                 _ => Words(state.Problem),
@@ -649,7 +679,7 @@ public sealed partial class KeptEnvFiles(
     };
 
     /// <summary>One read of the vault, with this home's choices and the key of its marks.</summary>
-    private sealed record Current(Vault Vault, string Home, EnvSnapshot Snapshot, IReadOnlyList<KeptEnvChoice> Choices, byte[]? Key);
+    private sealed record Current(Vault Vault, string Home, EnvSnapshot Snapshot, IReadOnlyList<KeptEnvChoice> Choices, IReadOnlyList<KeptEnvLink> Links, byte[]? Key);
 
     /// <summary>One look at a file, judged and not touched.</summary>
     private sealed record Looked(KeptEnvStatus Status, string Path)
@@ -664,7 +694,7 @@ public sealed partial class KeptEnvFiles(
 
         internal KeptEnvMark? Mark { get; init; }
 
-        internal IReadOnlyList<KeptEnvRow> Rows { get; init; } = [];
+        internal List<KeptEnvRow> Rows { get; init; } = [];
 
         internal string Why { get; init; } = string.Empty;
 
@@ -689,8 +719,8 @@ public sealed partial class KeptEnvFiles(
             }
 
             return _home.HomeId() is { } id
-                ? new Current(vault, id, snapshot!, KeptEnvChoices.Read(vault, id), KeptEnvChoices.Key(vault, id))
-                : new Current(vault, string.Empty, snapshot!, [], null);
+                ? new Current(vault, id, snapshot!, KeptEnvChoices.Read(vault, id), KeptEnvChoices.ReadLinks(vault, id), KeptEnvChoices.Key(vault, id))
+                : new Current(vault, string.Empty, snapshot!, [], [], null);
         }
         catch (ObjectDisposedException)
         {
@@ -719,7 +749,7 @@ public sealed partial class KeptEnvFiles(
     /// Where the person chose the folder and the stage just now, this computer remembers that. A file turned on is remembered anew, with
     /// the variables they know it goes without.
     /// </remarks>
-    private KeptEnvResult Choose(string id, string folder, string name, Func<Vault, KeptEnvChoice> choose, bool chosen = false, IReadOnlyList<string>? turnedOnWithout = null)
+    private KeptEnvResult Choose(string id, string folder, string name, Func<Vault, KeptEnvChoice> choose, bool chosen = false, IReadOnlyList<string>? turnedOnWithout = null, byte[]? imported = null)
     {
         KeptEnvChoice? made = null;
         var saved = save(vault =>
@@ -727,7 +757,14 @@ public sealed partial class KeptEnvFiles(
             var before = ProjectRecords.Read(vault).Count;
             made = choose(vault);
             var choices = KeptEnvChoices.Read(vault, id);
-            return KeptEnvChoices.Write(vault, id, [.. choices.Where(each => !each.IsAt(folder, name)), made]) || ProjectRecords.Read(vault).Count != before;
+            var changed = KeptEnvChoices.Write(vault, id, [.. choices.Where(each => !each.IsAt(folder, name)), made]);
+
+            if (chosen && string.Equals(name, FileName, PathIdentity.Comparison))
+            {
+                changed |= KeptEnvChoices.WriteLinks(vault, id, With(KeptEnvChoices.ReadLinks(vault, id), new KeptEnvLink(folder, made.Place)));
+            }
+
+            return changed || ProjectRecords.Read(vault).Count != before;
         });
 
         if (!saved.Holds)
@@ -744,6 +781,13 @@ public sealed partial class KeptEnvFiles(
             }
 
             Record(made!, turnedOnWithout ?? []);
+
+            if (imported is not null && open() is { } vault && KeptEnvChoices.Key(vault, id) is { } key && StoredMark(folder, name) is { } mark)
+            {
+                _marks.Set(folder, name, mark with { Place = made!.Place, Reader = made.Reader, File = KeptEnvMarks.OfFile(key, folder, name, imported) });
+            }
+
+            Follow();
         }
 
         return Settled(made!);
@@ -1042,6 +1086,7 @@ public sealed partial class KeptEnvFiles(
             Count = next.Values.Count,
             Missing = [.. values.Missing],
             LeftOut = leftOut,
+            UsingOthers = UsingOthers(values),
             Unanswered = unanswered,
             Suggestion = Suggest(choice.Folder, values, leftOut),
             Overrides = OverridesOf(choice.Folder, choice.Name, next),
@@ -1183,6 +1228,9 @@ public sealed partial class KeptEnvFiles(
 
         return lines;
     }
+
+    private static IReadOnlyList<string> UsingOthers(KeptEnvValues values) =>
+        [.. values.Values.Where(value => UsedName().Matches(value.Value).Any(used => values.ByName.ContainsKey(used.Groups["name"].Value))).Select(value => value.Name)];
 
     /// <summary>What to offer as the reader: the one the folder's files suggest, where it gives a form to a variable left out.</summary>
     private static KeptEnvSuggestion? Suggest(string folder, KeptEnvValues values, IReadOnlyList<KeptEnvLeftOut> leftOut)

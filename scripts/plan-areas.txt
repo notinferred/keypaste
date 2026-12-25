@@ -122,6 +122,7 @@ tests/Keypaste.Core.Tests/ClaimedVault.cs         backend,desktop,extension
 tests/Keypaste.Core.Tests/PublisherMetadata.cs    backend,desktop
 tests/Keypaste.Core.Tests/CheapKeyDerivation.cs   backend,desktop,extension
 tests/Keypaste.Core.Tests/ProjectVariables.cs     backend,desktop
+tests/Keypaste.Core.Tests/GitFolder.cs            backend,desktop
 tests/Keypaste.Core.Tests/ReferenceDocuments.cs   backend,desktop
 tests/Keypaste.Core.Tests/HardwareKeys/SoftwareYubiKey.cs backend,desktop
 tests/Keypaste.Core.Tests/ManualClock.cs          backend,desktop

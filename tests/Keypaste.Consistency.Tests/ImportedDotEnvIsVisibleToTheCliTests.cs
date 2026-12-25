@@ -33,7 +33,7 @@ public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
         Assert.Equal(ExitCode.Success, fixture.RunAnswering(["the-old-value"], "project", "set", "billing", "STRIPE_KEY"));
         Assert.Equal(UnlockOutcome.Opened, fixture.Unlock());
 
-        var file = Path.Combine(_directory, ".env");
+        var file = Path.Combine(_directory, "billing.env");
         File.WriteAllText(file, $"STRIPE_KEY=\"{_first}\"\nexport DATABASE_URL={_second}\n");
 
         using var countdown = new ClipboardCountdown(new FakeClipboard(), TimeProvider.System);

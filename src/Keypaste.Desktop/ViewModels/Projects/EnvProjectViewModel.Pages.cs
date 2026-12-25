@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
@@ -24,11 +25,8 @@ internal sealed partial class EnvProjectViewModel
     internal void ShowPage(ProjectPage page)
     {
         Table.EndEdit();
+        LeaveFolders(page);
         Page = page;
-
-        if (page == ProjectPage.Here)
-        {
-        }
 
         if (page == ProjectPage.Agents)
         {
@@ -37,6 +35,14 @@ internal sealed partial class EnvProjectViewModel
 
         // A switch pressed twice must stay chosen, though it had already let go.
         OnPropertyChanged(string.Empty);
+    }
+
+    private void LeaveFolders(ProjectPage? next)
+    {
+        if (ShowsHere && next != ProjectPage.Here)
+        {
+            Files.Leave();
+        }
     }
 
     /// <summary>Whether the window has room for one environment only.</summary>
@@ -102,7 +108,9 @@ internal sealed partial class EnvProjectViewModel
 
     /// <summary>Checks a chosen or dropped .env, or the one a folder holds.</summary>
     /// <param name="path">The file or folder.</param>
-    internal async Task CheckFileAsync(string path)
+    internal Task CheckFileAsync(string path) => CheckFileAsync(path, null);
+
+    private async Task CheckFileAsync(string path, string? environment)
     {
         var file = Path.GetFullPath(path);
 
@@ -135,7 +143,7 @@ internal sealed partial class EnvProjectViewModel
                 return;
             }
 
-            await CheckAsync(text, file, SHA256.HashData(bytes)).ConfigureAwait(true);
+            await CheckAsync(text, file, SHA256.HashData(bytes), environment).ConfigureAwait(true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -151,7 +159,8 @@ internal sealed partial class EnvProjectViewModel
     /// <param name="text">What it holds.</param>
     /// <param name="file">The file it was read from, or null for text that was pasted.</param>
     /// <param name="fileRead">The hash of what the file held, by which it is known to be the same when it is removed.</param>
-    internal async Task CheckAsync(string text, string? file, byte[]? fileRead = null)
+    /// <param name="environment">The environment that gets the values at first, or null for the one the file's name says.</param>
+    internal async Task CheckAsync(string text, string? file, byte[]? fileRead = null, string? environment = null)
     {
         _ = DotEnv.TryParse(text, out var document);
 
@@ -181,7 +190,7 @@ internal sealed partial class EnvProjectViewModel
         Table.EndEdit();
         Table.CancelNewKey();
         CloseImport();
-        Import = new ImportCheckViewModel(Table, document, file, fileRead, EnvironmentOf(file), facts, Clipboard, ImportAsync, CloseImport);
+        Import = new ImportCheckViewModel(Table, document, file, fileRead, environment ?? EnvironmentOf(file), facts, Clipboard, ImportAsync, CloseImport);
     }
 
     // A file named for an environment, such as .env.staging, gives its values to that one; anything else to the first that shows.
@@ -200,7 +209,8 @@ internal sealed partial class EnvProjectViewModel
         }
 
         var changes = check.Changes(Clipboard);
-        var (count, held, folder, keeps, ignores) = (check.Count, check.Holds, check.OffersFileChoice ? Path.GetDirectoryName(check.File!) : null, check.KeepsFile, check is { ShowsIgnore: true, IgnoresFirst: true });
+        var (count, held, folder, keeps, read) = (check.Count, check.Holds, check.OffersFileChoice ? Path.GetDirectoryName(check.File!) : null, check.KeepsFile, check.FileRead);
+        var keep = new EnvFileKeep(check.Git, check is { ShowsIgnore: true, IgnoresFirst: true }) { Imported = read };
         IReadOnlyList<string> reached = check.Environments;
 
         try
@@ -215,8 +225,9 @@ internal sealed partial class EnvProjectViewModel
             CloseImport();
             Table.Reload();
             _projectsChanged();
-            var after = await FinishFileAsync().ConfigureAwait(true) ?? await Files.UpdateAsync(reached).ConfigureAwait(true);
-            Table.SayWritten(UseText.ImportedKeys(count), after, offer);
+            var finished = await FinishFileAsync().ConfigureAwait(true);
+            var updated = finished?.Settles is null ? await Files.UpdateAsync(reached).ConfigureAwait(true) : null;
+            Table.SayWritten(UseText.ImportedKeys(count), finished is null || updated?.Settles is not null ? updated : finished, offer);
         }
         finally
         {
@@ -230,13 +241,7 @@ internal sealed partial class EnvProjectViewModel
                 return null;
             }
 
-            if (!keeps && !await HoldsWhatWasReadAsync(check).ConfigureAwait(true))
-            {
-                _report(Strings.EnvChangedSoItStays);
-                return null;
-            }
-
-            var problem = keeps ? await _connections.Files.KeepAsync(Name, folder, held, ignores).ConfigureAwait(true) : await _connections.Files.RemoveImportedAsync(Name, folder, held).ConfigureAwait(true);
+            var problem = keeps ? await _connections.Files.KeepAsync(Name, folder, held, keep).ConfigureAwait(true) : await _connections.Files.RemoveImportedAsync(Name, folder, held, read ?? []).ConfigureAwait(true);
 
             if (problem is not null)
             {
@@ -244,27 +249,7 @@ internal sealed partial class EnvProjectViewModel
                 return null;
             }
 
-            return new SaveNote(keeps ? Strings.KeypasteKeepsEnvUpToDate : Strings.EnvRemoved);
-        }
-    }
-
-    // Whatever was written to the file since it was read is in no vault, so removing it would lose it.
-    private static async Task<bool> HoldsWhatWasReadAsync(ImportCheckViewModel check)
-    {
-        byte[] bytes = [];
-
-        try
-        {
-            bytes = await File.ReadAllBytesAsync(check.File!).ConfigureAwait(true);
-            return check.IsWhatWasRead(bytes);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(bytes);
+            return keeps ? Files.NoteOf(folder, Strings.KeypasteKeepsEnvUpToDate) : new SaveNote(Strings.EnvRemoved);
         }
     }
 

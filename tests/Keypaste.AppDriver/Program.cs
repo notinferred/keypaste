@@ -622,7 +622,8 @@ internal sealed class Driver(string home)
         }
 
         using var countdown = new ClipboardCountdown(NoClipboard.Instance, TimeProvider.System);
-        using var screen = new EnvSetsViewModel(session, countdown, _picker);
+        using var keeper = new EnvFileKeeper(session);
+        using var screen = new EnvSetsViewModel(session, countdown, _picker, connections: new ProjectConnections { Files = new KeptProjectFiles(keeper) });
         return act(screen);
     }
 

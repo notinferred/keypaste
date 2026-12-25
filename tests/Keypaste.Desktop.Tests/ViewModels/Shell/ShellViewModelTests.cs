@@ -5,6 +5,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
@@ -460,7 +461,7 @@ public sealed class ShellViewModelTests : IDisposable
         var file = Path.Combine(folder, ".env");
         File.WriteAllText(file, "SECOND_KEY=second\n");
         var picker = new FakeVaultFilePicker { DotEnvFolder = folder };
-        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clock: _clock, picker: picker);
+        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clock: _clock, picker: picker) { ProjectFiles = new MadeUpProjectFiles() };
         shell.SelectedSidebarRow = shell.Place(ItemPlace.Environments);
         var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
         Assert.Single(env.Projects);

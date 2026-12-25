@@ -5,6 +5,7 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
@@ -47,7 +48,7 @@ internal sealed class TableFixture : IDisposable
 
     internal FakeClipboard Clipboard { get; } = new();
 
-    internal ProjectFilesStandIn Files { get; } = new();
+    internal MadeUpProjectFiles Files { get; } = new();
 
     internal EnvProjectViewModel Project { get; }
 

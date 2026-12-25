@@ -135,7 +135,7 @@ public sealed class ProjectSheetsTests
     public Task Each_sheet_of_a_project_takes_the_keyboard_and_gives_it_back_where_it_was() => HeadlessSession.On(() =>
     {
         using var shell = Open(out var project);
-        var files = (ProjectFilesStandIn)shell.Shell.ProjectFiles;
+        var files = shell.Files;
         var folder = new ProjectFolder(Path.Combine(shell.Home, "shopfront"), "dev") { KeepsFile = true };
         var waiting = folder with { Stop = EnvFileStop.ChangedByHand };
         (string Sheet, Action Open)[] sheets =

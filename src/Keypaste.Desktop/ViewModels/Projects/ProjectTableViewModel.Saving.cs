@@ -236,6 +236,25 @@ internal sealed partial class ProjectTableViewModel
     // A project with nothing in it shows the environments it starts with, which the first save makes.
     internal List<HeldChange> Beginning() => _isUnmade ? [.. Environments.Except(_added, StringComparer.Ordinal).Select(environment => new HeldChange(new(ProjectTableChangeKind.AddEnvironment, string.Empty, environment)))] : [];
 
+    /// <summary>Saves the environments a project starts with, for something other than a value to be kept for one of them.</summary>
+    /// <returns>Whether the project is in the vault.</returns>
+    internal async Task<bool> MakeAsync()
+    {
+        if (!_isUnmade)
+        {
+            return true;
+        }
+
+        if (await WriteAsync(Beginning(), Strings.RedoSave).ConfigureAwait(true) is null)
+        {
+            return false;
+        }
+
+        Load();
+        _actions.ProjectsChanged();
+        return true;
+    }
+
     private bool CanSave => !IsSaving;
 
     [RelayCommand(CanExecute = nameof(CanSave))]

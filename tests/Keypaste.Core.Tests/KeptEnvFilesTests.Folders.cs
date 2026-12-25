@@ -1,0 +1,195 @@
+using System.Security.Cryptography;
+using System.Text;
+using Keypaste.Core.Projects;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+// Folders linked with or without a file, one that moved, and the file an import read.
+public sealed partial class KeptEnvFilesTests
+{
+    [Fact]
+    public void A_folder_is_linked_without_a_file_and_unlinked_again()
+    {
+        Assert.True(_files.Link(_folder.Path_, "app", "prod").Done);
+
+        var linked = Assert.Single(_files.Folders);
+        Assert.Equal(("app", "prod", true, null), (linked.Project, linked.Stage, linked.IsThere, linked.File));
+        Assert.False(File.Exists(EnvPath));
+
+        var after = Files();
+        Assert.Empty(after.Refresh());
+        Assert.Single(after.Folders);
+
+        Assert.True(_files.Unlink(_folder.Path_).Done);
+        Assert.Empty(_files.Folders);
+    }
+
+    [Fact]
+    public void Linking_an_environment_the_project_lacks_or_a_folder_another_project_has_is_refused()
+    {
+        Save("dev", "other", ("MINE", "made-up-1"));
+
+        Assert.False(_files.Link(_folder.Path_, "app", "nowhere").Done);
+        Assert.True(_files.Link(_folder.Path_, "app", "dev").Done);
+        Assert.Equal("this folder is already linked to app", _files.Link(_folder.Path_, "other", "dev").Reason);
+        Assert.Equal("this folder is already linked to app", _files.Preview(_folder.Path_, ".env", "other", "dev").Refusal);
+
+        Delete(_vault, stage: null);
+        _vault.Save();
+        Assert.True(_files.Link(_folder.Path_, "other", "dev").Done);
+        Assert.Equal("other", Assert.Single(_files.Folders).Project);
+    }
+
+    [Fact]
+    public void Keeping_a_file_and_stopping_leave_the_folder_linked_where_it_was_in_the_list()
+    {
+        using var second = new GitFolder();
+        Assert.True(_files.Link(_folder.Path_, "app", "prod").Done);
+        Assert.True(_files.Link(second.Path_, "app", "dev").Done);
+        string[] order = [.. _files.Folders.Select(folder => folder.Path)];
+
+        TurnOn();
+        Assert.Equal(order, _files.Folders.Select(folder => folder.Path));
+        Assert.Equal("dev", _files.Folders[0].File?.Stage);
+
+        Assert.True(_files.TurnOff(_folder.Path_, ".env", removeFile: false).Done);
+        Assert.Equal(order, _files.Folders.Select(folder => folder.Path));
+        Assert.Null(_files.Folders[0].File);
+        Assert.Equal("dev", _files.Folders[0].Stage);
+    }
+
+    [Fact]
+    public void Unlinking_a_folder_stops_its_file_and_leaves_it()
+    {
+        TurnOn();
+        var before = File.ReadAllText(EnvPath);
+
+        Assert.True(_files.Unlink(_folder.Path_).Done);
+
+        Save("dev", ("PORT", "9090"));
+        Assert.Empty(_files.Refresh());
+        Assert.Empty(_files.Folders);
+        Assert.Equal(before, File.ReadAllText(EnvPath));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_folder_that_moved_is_followed_with_a_change_made_by_hand_still_one(bool edited)
+    {
+        TurnOn();
+        var place = Directory.CreateTempSubdirectory("keypaste-moved-env-").FullName;
+        var moved = Path.Combine(place, "app");
+
+        try
+        {
+            Assert.Equal("the folder is still where it was", _files.Move(_folder.Path_, place).Reason);
+
+            Directory.CreateDirectory(moved);
+            File.Move(EnvPath, Path.Combine(moved, ".env"));
+            Directory.Move(_folder.Path_, Path.Combine(place, "was"));
+
+            if (edited)
+            {
+                File.AppendAllText(Path.Combine(moved, ".env"), "MINE=made-up\n");
+            }
+
+            Save("dev", ("PORT", "9090"));
+            Assert.Equal(KeptEnvDiskProblem.FolderGone, Assert.Single(_files.Refresh()).Problem);
+            Assert.False(Assert.Single(_files.Folders).IsThere);
+
+            var done = _files.Move(_folder.Path_, moved);
+
+            Assert.True(done.Done, done.Reason);
+            Assert.Equal(edited ? KeptEnvStatus.ChangedByHand : KeptEnvStatus.UpToDate, Assert.Single(_files.Folders).File?.Status);
+            Assert.Equal(!edited, File.ReadAllText(Path.Combine(moved, ".env")).Contains("PORT=9090", StringComparison.Ordinal));
+
+            if (edited)
+            {
+                Assert.Equal(["MINE"], _files.Difference(moved, ".env")!.Rows.Select(row => row.Name));
+            }
+        }
+        finally
+        {
+            Directory.Move(Path.Combine(place, "was"), _folder.Path_);
+            Directory.Delete(place, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void The_file_an_import_read_goes_only_while_it_is_that_file_and_the_environment_has_all_of_it()
+    {
+        var read = Written($"API_KEY={_devKey}\nPORT=8080\nNEW=made-up\n");
+        Assert.Contains("NEW in the file isn't in app/dev", _files.RemoveImported(_folder.Path_, "app", "dev", read).Reason, StringComparison.Ordinal);
+        Assert.True(File.Exists(EnvPath));
+
+        Save("dev", ("NEW", "made-up"));
+        File.AppendAllText(EnvPath, "SINCE=made-up\n");
+        Assert.Equal(KeptEnvFiles.ChangedSinceRead, _files.RemoveImported(_folder.Path_, "app", "dev", read).Reason);
+        Assert.True(File.Exists(EnvPath));
+
+        Written($"API_KEY={_devKey}\nPORT=8080\nNEW=made-up\n");
+        Assert.True(_files.RemoveImported(_folder.Path_, "app", "dev", read).Done);
+        Assert.False(File.Exists(EnvPath));
+        Assert.Null(Assert.Single(_files.Folders).File);
+    }
+
+    [Fact]
+    public void A_file_with_a_line_that_was_not_taken_is_never_removed()
+    {
+        var read = Written("PORT=8080\nBROKEN=\"made-up\n");
+
+        Assert.False(_files.RemoveImported(_folder.Path_, "app", "dev", read).Done);
+        Assert.True(File.Exists(EnvPath));
+    }
+
+    [Fact]
+    public void A_value_an_import_took_whole_is_written_whole()
+    {
+        var read = Written("PORT=8080 # and more\n");
+        Save("dev", ("PORT", "8080 # and more"));
+        Assert.Equal(["PORT"], Preview().NeedsImport);
+
+        Assert.True(_files.TurnOn(Preview(), imported: SHA256.HashData("another"u8)) is { Done: false });
+        var on = _files.TurnOn(Preview(), imported: read);
+
+        Assert.True(on.Done, on.Reason);
+        Assert.Equal(KeptEnvStatus.UpToDate, on.State!.Status);
+        Assert.Equal("8080 # and more", Values()["PORT"]);
+    }
+
+    [Fact]
+    public void Each_line_that_cannot_be_taken_says_so_before_anything_is_taken()
+    {
+        TurnOn();
+        File.WriteAllText(EnvPath, File.ReadAllText(EnvPath).Replace("PORT=8080", "PORT=9090", StringComparison.Ordinal) + "LINKED={PASSWORD}\n");
+        _files.Refresh();
+
+        var shown = _files.Difference(_folder.Path_, ".env")!;
+
+        Assert.Equal([("LINKED", true), ("PORT", false)], shown.Rows.OrderBy(row => row.Name, StringComparer.Ordinal).Select(row => (row.Name, row.Refusal.Length > 0)));
+        Assert.Equal(shown.Rows.Single(row => row.Name == "LINKED").Refusal, shown.Refusal);
+        Assert.False(_files.Take(shown).Done);
+
+        File.WriteAllText(EnvPath, File.ReadAllText(EnvPath).Replace("LINKED={PASSWORD}\n", string.Empty, StringComparison.Ordinal));
+        var corrected = _files.Difference(_folder.Path_, ".env")!;
+        Assert.Empty(corrected.Refusal);
+        Assert.True(_files.Take(corrected).Done);
+    }
+
+    [Fact]
+    public void A_kept_file_names_the_values_that_use_another()
+    {
+        Save("dev", ("PORT", "8080"), ("ADDRESS", "http://localhost:${PORT}"));
+        TurnOn();
+
+        Assert.Equal(["ADDRESS"], Assert.Single(_files.States).UsingOthers);
+    }
+
+    private byte[] Written(string text)
+    {
+        File.WriteAllText(EnvPath, text);
+        return SHA256.HashData(Encoding.UTF8.GetBytes(text));
+    }
+}
