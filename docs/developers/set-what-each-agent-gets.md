@@ -5,7 +5,7 @@ You'll have an agent that never gets your notes, may ask to run commands, and ge
 ## Prerequisites
 
 - An AI tool [connected](../mcp-setup.md), such as Claude Code, whose agent is named `claude-code`.
-- The vault unlocked in the keypaste app. With the vault open in no app, turning run on is refused, and a change that gives less leaves every agent at the defaults until you [start the rules over](../cli/agents.md) in the app.
+- The vault unlocked in the keypaste app. With the vault open in no app, turning run on is refused, and a change that gives less makes keypaste ask about every value until you [start the rules over](../cli/agents.md) in the app.
 
 ## 1. See the current rules
 

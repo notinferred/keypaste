@@ -807,6 +807,19 @@ public sealed record AgentRules
         return Defaults.WithRecordsFull() with { Agents = [.. agents], Rules = rules, Answers = answers };
     }
 
+    /// <summary>These rules asking about each type an agent would get unasked by default, while the rules a person set can't be followed; what they block stays blocked.</summary>
+    internal AgentRules AskingByDefault() => Rules.Any(rule => rule.Specificity == 0)
+        ? this
+        : this with
+        {
+            Rules =
+            [
+                .. Rules,
+                .. RuledType.All.Where(type => Defaults.ForTarget(type).Rule == AccessRule.Allow && !Rules.Any(rule => rule.Specificity == 1 && rule.Type == type))
+                    .Select(type => new TypeRule(type, Agent: null, ThisVault: false, Project: null, AccessRule.Ask)),
+            ],
+        };
+
     private static bool Same(string left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
 
     private static bool SameItem(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);

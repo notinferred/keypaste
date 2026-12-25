@@ -140,7 +140,7 @@ public sealed class SealedAgentRules(
             string? reason = null;
 
             // A file whose seal does not hold may have dropped records to loosen a type, so every field it does not record counts as at least a Secret.
-            rules = (holds ? read!.Rules : Blocks(open, read, out reason)) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
+            rules = (holds ? read!.Rules : Blocks(open, read, out reason).AskingByDefault()) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
             rules = WithSeen(open, rules);
             _ignored = reason;
             return true;
@@ -370,9 +370,9 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        current ??= WithSeen(open, Blocks(open, own: null, out _) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) });
+        var fresh = WithSeen(open, Blocks(open, _file.TryReadFile(out var own, out _) ? own : null, out _) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) });
 
-        if (current.Rules.Count > AgentRules.MaximumRules || current.Answers.Count > AgentRules.MaximumRemembered)
+        if (fresh.Rules.Count > AgentRules.MaximumRules || fresh.Answers.Count > AgentRules.MaximumRemembered)
         {
             problem = "this vault's earlier agent rules block more than one file holds; remove one of its copies' rules, then try again";
             return false;
@@ -391,7 +391,7 @@ public sealed class SealedAgentRules(
 
         _file.DropNext();
 
-        if (!TrySave(current, rules => rules, startsOver: true, out problem))
+        if (!TrySave(current ?? fresh, _ => fresh, startsOver: true, out problem))
         {
             if (aside is not null)
             {

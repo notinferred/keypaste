@@ -686,7 +686,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 SealedAgentRules.MayBeCopyText =>
                 [
                     "this vault gets agent rules of its own",
-                    "what its earlier rules block stays blocked; nothing they allow holds",
+                    "what its earlier rules block stays blocked; everything else starts at its default",
                     "a rules file already in their place is kept in keypaste's folder and isn't used",
                 ],
                 SealedAgentRules.MissingText =>
@@ -697,7 +697,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 SealedAgentRules.NewerText =>
                 [
                     "this vault's agent rules start over; the ones it has belong to a newer copy of this vault",
-                    "what they block stays blocked; nothing they allow holds",
+                    "what they block stays blocked; everything else starts at its default",
                     "the newer copy then asks about everything; open it instead to keep using its rules",
                     "the old rules file is kept in keypaste's folder and isn't used",
                 ],

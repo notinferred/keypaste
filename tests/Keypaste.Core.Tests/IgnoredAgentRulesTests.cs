@@ -67,6 +67,36 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal(kept, File.ReadAllText(RulesOf(_first).Path));
     }
 
+    /// <summary>
+    /// While the rules can't be followed, a type an agent gets unasked by default is asked about, and once they start over it is back at its
+    /// default; a block over every type stays over all of them.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_type_given_by_default_is_asked_about_while_the_rules_are_ignored(bool blocksEvery)
+    {
+        if (blocksEvery)
+        {
+            Change(rules => rules.Setting(new TypeRule(Type: null, Agent: null, ThisVault: false, Project: null, AccessRule.Block), AccessRule.Block, confirmed: true));
+        }
+
+        Assert.Equal(blocksEvery ? AccessRule.Block : AccessRule.Allow, Url());
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+
+        Assert.Equal(blocksEvery ? AccessRule.Block : AccessRule.Ask, Url());
+
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out var problem), problem);
+        Assert.Equal(blocksEvery ? AccessRule.Block : AccessRule.Allow, Url());
+
+        AccessRule Url()
+        {
+            Assert.True(_rules.TryRead(out var held, out var why), why);
+            return held.ForTarget(new RuledType(FieldType.Url)).Rule;
+        }
+    }
+
     /// <summary>With several files that fit, what each of them blocks holds, and nothing either allows.</summary>
     [Fact]
     public void Several_files_that_fit_each_keep_their_blocks()
