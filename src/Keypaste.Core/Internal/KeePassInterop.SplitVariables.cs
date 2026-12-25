@@ -330,6 +330,7 @@ internal sealed partial class KeePassInterop
         PwEntry? own = split is not null && !IsInBin(split.ParentGroup)
             ? split
             : (folder is null || project is null ? null : OwnItemOf(folder, home, name, [.. StagesOf(home, project)])) ?? split;
+
         if (own is not null)
         {
             var field = FieldHolding(own, name);

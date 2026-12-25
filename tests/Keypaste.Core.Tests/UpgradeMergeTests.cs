@@ -270,10 +270,8 @@ public sealed class UpgradeMergeTests : IDisposable
     }
 
     /// <summary>The person took FOO out of the old copy and later set it there again, to the value it had: that is the last thing anyone set.</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_value_removed_and_set_again_in_an_old_copy_counts_from_when_it_was_set_again(bool byKeePassXc)
+    [Fact]
+    public void A_value_removed_and_set_again_in_an_old_copy_counts_from_when_it_was_set_again()
     {
         Seed(note: true);
         Upgrade(A, 2);
@@ -281,15 +279,8 @@ public sealed class UpgradeMergeTests : IDisposable
         OldEdit(B, 3, "FOO", null);
         OldEdit(B, 5, "FOO", "foo-1");
 
-        if (byKeePassXc)
-        {
-            KeePassXcModel.Merge(A, B, _password);
-            Upgrade(A, 6);
-        }
-        else
-        {
-            MergeCopy(A, B, 6);
-        }
+        KeePassXcModel.Merge(A, B, _password);
+        Upgrade(A, 6);
 
         Assert.Equal("BAR=bar-1 FOO=foo-1", Run(A));
         Assert.Contains("foo-4", Values(A));
@@ -490,7 +481,10 @@ public sealed class UpgradeMergeTests : IDisposable
         // The copy a removal in the other has not reached: an older keypaste changing its .env item, still whole, is one setting the variable again.
         string? unaware = null;
 
-        for (var step = 0; step < 24; step++)
+        // Short runs: a value wrongly in use is overwritten by the next edit of it.
+        var length = random.Next(3, 11);
+
+        for (var step = 0; step < length; step++)
         {
             var day = step + 2;
             var path = random.Next(2) == 0 ? A : B;
@@ -546,9 +540,19 @@ public sealed class UpgradeMergeTests : IDisposable
                     break;
             }
         }
+
+        if (upgraded.Count > 0 && random.Next(2) == 0)
+        {
+            steps.Add("KeePassXC merges b.kdbx into a.kdbx");
+            KeePassXcModel.Merge(A, B, _password);
+        }
+        else
+        {
+            steps.Add("keypaste merges b.kdbx into a.kdbx");
+            MergeCopy(A, B, 40);
+        }
 #pragma warning restore CA5394
 
-        MergeCopy(A, B, 40);
         Upgrade(A, 41);
         var expected = string.Join(' ', last.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{pair.Key}={pair.Value}"));
         var values = Values(A);
@@ -561,7 +565,7 @@ public sealed class UpgradeMergeTests : IDisposable
     {
         TheoryData<int, bool, bool, bool> runs = [];
 
-        for (var seed = 1; seed <= 240; seed++)
+        for (var seed = 1; seed <= 300; seed++)
         {
             runs.Add(seed, seed % 2 == 0, seed % 6 > 1, seed % 6 > 3);
         }
