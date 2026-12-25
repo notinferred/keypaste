@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -130,6 +131,139 @@ public sealed class WindowSheetTests
         Assert.True(shown.Confirm.IsFocused);
     });
 
+    /// <summary>A card in front, opened before the sheet waits, during the wait or before a sheet opens or closes, keeps what is typed into it, and the sheet has the keyboard once its window is in front again.</summary>
+    [Theory]
+    [InlineData("before the wait", true)]
+    [InlineData("before the wait", false)]
+    [InlineData("during the wait", true)]
+    [InlineData("during the wait", false)]
+    [InlineData("before it opens", true)]
+    [InlineData("before it closes", true)]
+    [InlineData("before its button goes", false)]
+    public Task A_card_in_front_keeps_the_keyboard(string opens, bool boxFocused) => HeadlessSession.On(() =>
+    {
+        using var shown = new Waiting();
+        var pressed = 0;
+        shown.Confirm.Click += (_, _) => pressed++;
+        shown.Cancel.Click += (_, _) => pressed++;
+        var typedInCard = new TextBox();
+        var card = new Window { Width = 200, Height = 100, Content = typedInCard };
+        Control back = shown.Confirm;
+        shown.Confirm.Focus(NavigationMethod.Tab);
+
+        try
+        {
+            switch (opens)
+            {
+                case "before the wait":
+                    OpenCard();
+                    shown.Sheet.IsWaiting = true;
+                    TypeInCard();
+                    shown.Sheet.IsWaiting = false;
+                    break;
+                case "during the wait":
+                    shown.Sheet.IsWaiting = true;
+                    OpenCard();
+                    TypeInCard();
+                    shown.Sheet.IsWaiting = false;
+                    break;
+                case "before it opens":
+                    shown.Sheet.IsOpen = false;
+                    WindowInput.Drain();
+                    OpenCard();
+                    shown.Sheet.IsOpen = true;
+                    back = shown.Box;
+                    break;
+                case "before it closes":
+                    OpenCard();
+                    shown.Sheet.IsOpen = false;
+                    back = shown.Behind;
+                    break;
+                default:
+                    OpenCard();
+                    shown.Confirm.IsEnabled = false;
+                    back = shown.Cancel;
+                    break;
+            }
+
+            TypeInCard();
+            Assert.Equal(0, pressed);
+            Assert.Equal("typed", shown.Box.Text);
+            Assert.DoesNotContain(shown.Window.GetVisualDescendants().OfType<Control>(), control => control.IsFocused);
+        }
+        finally
+        {
+            card.Close();
+        }
+
+        WindowInput.ActivateFromAnotherApp(shown.Window);
+        WindowInput.Drain();
+        Assert.True(back.IsFocused, $"the keyboard is on {shown.Window.FocusManager!.GetFocusedElement()}");
+
+        void OpenCard()
+        {
+            card.Show();
+
+            // Some systems still call the window behind active, and a request's card opens with nothing focused: either alone says whose the keyboard is.
+            if (boxFocused)
+            {
+                typedInCard.Focus();
+            }
+            else
+            {
+                WindowInput.PutInFront(card, shown.Window);
+                card.FocusManager!.Focus(null);
+            }
+
+            WindowInput.Drain();
+        }
+
+        void TypeInCard()
+        {
+            WindowInput.Drain();
+            typedInCard.Clear();
+            Assert.Equal(boxFocused ? typedInCard : null, card.FocusManager!.GetFocusedElement());
+            typedInCard.Focus();
+            WindowInput.Type(card, "for the card");
+            card.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            card.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            card.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            card.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            Assert.Equal("for the card", typedInCard.Text);
+
+            if (!boxFocused)
+            {
+                card.FocusManager!.Focus(null);
+            }
+        }
+    });
+
+    /// <summary>A key pressed here and let go in a card sends no release here, and its next press here works at once.</summary>
+    [Fact]
+    public Task A_key_let_go_in_a_card_is_not_held_here() => HeadlessSession.On(() =>
+    {
+        using var shown = new Waiting();
+        var pressed = 0;
+        shown.Confirm.Click += (_, _) => pressed++;
+        shown.Confirm.Focus(NavigationMethod.Tab);
+        shown.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shown.Sheet.IsWaiting = true;
+        WindowInput.Drain();
+        var typedInCard = new TextBox();
+        var card = new Window { Width = 200, Height = 100, Content = typedInCard };
+        card.Show();
+        typedInCard.Focus();
+        card.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        card.Close();
+        shown.Sheet.IsWaiting = false;
+        WindowInput.ActivateFromAnotherApp(shown.Window);
+        Assert.True(shown.Confirm.IsFocused);
+
+        shown.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shown.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.Equal(2, pressed);
+    });
+
     /// <summary>The first button of the foot has it only when what had it is gone or off.</summary>
     [Theory]
     [InlineData(true, true)]
@@ -206,11 +340,14 @@ public sealed class WindowSheetTests
         {
             var foot = new StackPanel { Children = { Cancel, Confirm } };
             Sheet = new WindowSheet { TakesKeyboard = true, Foot = foot, Sheet = new StackPanel { Children = { Box, foot } } };
-            Window = new Window { Width = 400, Height = 300, Content = new Panel { Children = { new Button { Content = "Behind" }, Sheet } } };
+            Window = new Window { Width = 400, Height = 300, Content = new Panel { Children = { Behind, Sheet } } };
             Window.Show();
+            Behind.Focus(NavigationMethod.Tab);
             Sheet.IsOpen = true;
             WindowInput.Drain();
         }
+
+        internal Button Behind { get; } = new() { Content = "Behind" };
 
         internal TextBox Box { get; } = new() { Text = "typed" };
 

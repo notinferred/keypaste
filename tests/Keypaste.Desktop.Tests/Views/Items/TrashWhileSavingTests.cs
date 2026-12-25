@@ -1,16 +1,21 @@
 using System.Reflection;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Avalonia;
 using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Session;
+using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Cards;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -343,6 +348,107 @@ public sealed class TrashWhileSavingTests
         void Touch(bool waits)
         {
             typeof(ShellViewModel).GetProperty(nameof(ShellViewModel.IsWaitingForTouch), BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(shell.Shell, waits);
+            Dispatcher.UIThread.RunJobs();
+        }
+    });
+
+    /// <summary>An agent's card over the window, asking for a value, while a delete waits and is refused: what is typed goes to the card alone.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task An_agents_card_keeps_what_is_typed(bool opensFirst) => HeadlessSession.On(() =>
+    {
+        using var shell = WithTrash();
+        var trash = Ask(shell, empties: false);
+        var confirm = shell.Named<Button>("ConfirmTrashConfirmation");
+        var file = new FileInfo(shell.Session.VaultPath!) { IsReadOnly = true };
+        using var prompt = new ValuePromptViewModel(ValuePromptTests.AgentPrompt(), NoClipboard.Instance, new ManualClock(AppClock.Start));
+        var card = new ValuePromptWindow(prompt);
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var holding = shell.Session.WritingAsync(() =>
+        {
+            held.Set();
+            release.Wait(_timeout, TestContext.Current.CancellationToken);
+            return false;
+        });
+        Assert.True(held.Wait(_timeout, TestContext.Current.CancellationToken));
+        var saves = 0;
+        trash.PropertyChanged += (_, e) => saves += e.PropertyName == nameof(TrashViewModel.IsErasing) && trash.IsErasing ? 1 : 0;
+
+        try
+        {
+            confirm.Focus(NavigationMethod.Tab);
+
+            if (opensFirst)
+            {
+                Open();
+                trash.ConfirmCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+            }
+            else
+            {
+                Press(shell, PhysicalKey.Enter);
+                Open();
+            }
+
+            Assert.True(trash.IsErasing);
+            saves = 0;
+            var value = card.FindControl<MaskedInput>("ValueInput")!;
+            Assert.Null(card.FocusManager!.GetFocusedElement());
+            PressCard(PhysicalKey.Tab);
+            Assert.True(value.IsKeyboardFocusWithin);
+            Type("one");
+            Assert.Equal(3, value.MaskedLength);
+
+            // A refused save waits between its attempts.
+            using (new Timer(_ => shell.SessionClock.Advance(TimeSpan.FromMilliseconds(100)), null, 0, 5))
+            {
+                release.Set();
+                holding.Finish();
+                shell.Settle();
+            }
+
+            Assert.True(trash.HasError);
+            Assert.True(value.IsKeyboardFocusWithin, "the question took the keyboard from the card");
+            Type("two");
+            Assert.Equal(6, value.MaskedLength);
+            PressCard(PhysicalKey.Enter);
+            Assert.Equal(0, saves);
+            Assert.True(trash.IsConfirming);
+        }
+        finally
+        {
+            release.Set();
+            file.IsReadOnly = false;
+            card.Close();
+        }
+
+        WindowInput.ActivateFromAnotherApp(shell.Window);
+        shell.Settle();
+        Assert.True(confirm.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+
+        void Open()
+        {
+            card.Show();
+            WindowInput.PutInFront(card, shell.Window);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        void Type(string text)
+        {
+            foreach (var typed in text)
+            {
+                card.KeyTextInput(typed.ToString());
+            }
+
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        void PressCard(PhysicalKey key)
+        {
+            card.KeyPressQwerty(key, RawInputModifiers.None);
+            card.KeyReleaseQwerty(key, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
         }
     });

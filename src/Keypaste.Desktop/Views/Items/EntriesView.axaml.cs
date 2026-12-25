@@ -36,11 +36,13 @@ internal sealed partial class EntriesView : UserControl
     // The field Type and rules last opened for, which a question about its type gives the keyboard back to.
     private string? _typedField;
     private HeldKeyboard? _heldBeforeLoosening;
+    private readonly KeyboardTurn _looseningTurn;
 
     public EntriesView()
     {
         AvaloniaXamlLoader.Load(this);
 
+        _looseningTurn = new KeyboardTurn(this);
         _split = this.FindControl<ListDetail>("Split")!;
         _split.HidKeyboardPane += OnKeyboardPaneHid;
 
@@ -886,8 +888,8 @@ internal sealed partial class EntriesView : UserControl
         if (sender is Popup { Child: { } question })
         {
             _heldBeforeLoosening = HeldKeyboard.In(this.FindControl<ContentControl>("EntryPane")!);
-            question.GetVisualDescendants().OfType<Button>().First(button => button.Name == "CancelLoosening")
-                .Focus(_heldBeforeLoosening is { IsShown: false } ? NavigationMethod.Pointer : NavigationMethod.Tab);
+            var how = _heldBeforeLoosening is { IsShown: false } ? NavigationMethod.Pointer : NavigationMethod.Tab;
+            _looseningTurn.Take(() => question.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "CancelLoosening")?.Focus(how));
         }
     }
 
@@ -896,7 +898,11 @@ internal sealed partial class EntriesView : UserControl
     {
         var held = _heldBeforeLoosening;
         _heldBeforeLoosening = null;
+        _looseningTurn.Take(() => ReturnFromLoosening(held));
+    }
 
+    private void ReturnFromLoosening(HeldKeyboard? held)
+    {
         if (_detail is null || held?.GiveTo(held.Control) == true)
         {
             return;

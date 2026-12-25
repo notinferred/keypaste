@@ -22,11 +22,8 @@ internal sealed class HeldKeys : AvaloniaObject
         InputElement.KeyDownEvent.AddClassHandler<InputElement>(NoteDown, RoutingStrategies.Tunnel, handledEventsToo: true);
         InputElement.KeyUpEvent.AddClassHandler<InputElement>(NoteUp, RoutingStrategies.Tunnel, handledEventsToo: true);
         // A key let go in another window sends its release there.
-        WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>((window, _) =>
-        {
-            window.ClearValue(_downProperty);
-            window.ClearValue(_answeredProperty);
-        });
+        WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>((window, _) => Forget(window));
+        InputElement.LostFocusEvent.AddClassHandler<InputElement>(NoteLeft, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     private HeldKeys()
@@ -37,7 +34,7 @@ internal sealed class HeldKeys : AvaloniaObject
     internal static void Track() => RuntimeHelpers.RunClassConstructor(typeof(HeldKeys).TypeHandle);
 
     /// <summary>The keys down in the window of <paramref name="part"/>, wherever they were pressed.</summary>
-    internal static IReadOnlyCollection<Key> In(Visual part) => Holder(part)?.GetValue(_downProperty)?.ToArray() ?? [];
+    internal static IReadOnlyCollection<Key> In(Visual part) => WindowOf(part)?.GetValue(_downProperty)?.ToArray() ?? [];
 
     /// <summary>Has each key down in the window of <paramref name="part"/> do nothing more there until it is let go.</summary>
     internal static void HaveAnswered(Visual part)
@@ -50,7 +47,7 @@ internal sealed class HeldKeys : AvaloniaObject
 
     private static void NoteDown(InputElement element, KeyEventArgs e)
     {
-        if (e.Key is not (Key.Enter or Key.Space or Key.Delete or Key.Back or Key.Escape) || Holder(element) is not { } window)
+        if (e.Key is not (Key.Enter or Key.Space or Key.Delete or Key.Back or Key.Escape) || WindowOf(element) is not { } window)
         {
             return;
         }
@@ -71,17 +68,31 @@ internal sealed class HeldKeys : AvaloniaObject
         }
     }
 
+    private static void NoteLeft(InputElement element, FocusChangedEventArgs e)
+    {
+        if (ReferenceEquals(element, e.Source) && WindowOf(element) is { } window && e.NewFocusedElement is Visual taker && WindowOf(taker) != window)
+        {
+            Forget(window);
+        }
+    }
+
+    private static void Forget(Window window)
+    {
+        window.ClearValue(_downProperty);
+        window.ClearValue(_answeredProperty);
+    }
+
     private static void NoteUp(InputElement element, KeyEventArgs e)
     {
-        if (ReferenceEquals(element, e.Source) && Holder(element) is { } window)
+        if (ReferenceEquals(element, e.Source) && WindowOf(element) is { } window)
         {
             window.GetValue(_downProperty)?.Remove(e.Key);
             window.GetValue(_answeredProperty)?.Remove(e.Key);
         }
     }
 
-    // A menu or picker drawn in a popup of its own belongs to the window it opened over.
-    private static Window? Holder(Visual element)
+    /// <summary>The window a part belongs to; a menu or picker drawn in a popup of its own, to the window it opened over.</summary>
+    internal static Window? WindowOf(Visual element)
     {
         var top = TopLevel.GetTopLevel(element);
 
