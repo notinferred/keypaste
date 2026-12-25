@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Globalization;
 
 namespace Keypaste.Core.Agents;
 
@@ -23,6 +24,10 @@ public static class ShownName
     public const int MaximumLength = 32;
 
     private const int _mostWords = 4;
+    private const string _own = "keypaste";
+    private const string _alike = "аеорсухкіјѕԁһɡӏαερικνοτυχγ";
+    private const string _latin = "aeopcyxkijsdhglaepikvotuxy";
+    private static readonly string[] _ownWords = ["all agents", "an agent", "all projects", "everything it can see"];
 
     private static readonly SearchValues<char> _marks = SearchValues.Create("?!:;,“”\"");
 
@@ -42,7 +47,23 @@ public static class ShownName
         }
 
         var cut = Cut(line, maximumLength);
-        return ReadsAsWords(line) ? $"“{cut.Replace('“', '\'').Replace('”', '\'').Replace('"', '\'')}”" : cut;
+        return ReadsAsWords(line) ? Quoted(cut) : cut;
+    }
+
+    /// <summary>What an agent calls itself, which has no reason to hold keypaste's name, so any that does is in quotation marks.</summary>
+    internal static string OfAgent(string name, int maximumLength)
+    {
+        var shown = Of(name, maximumLength);
+        return shown[0] != '“' && Plain(name).Contains(_own, StringComparison.Ordinal) ? Quoted(shown) : shown;
+    }
+
+    private static string Quoted(string text) => $"“{text.Replace('“', '\'').Replace('”', '\'').Replace('"', '\'')}”";
+
+    // Lower case, without marks and with the letters of other alphabets that look Latin as those they look like.
+    private static string Plain(string text)
+    {
+        var letters = string.Concat(text.EnumerateRunes()).Normalize(NormalizationForm.FormKD).Where(letter => CharUnicodeInfo.GetUnicodeCategory(letter) is not (UnicodeCategory.NonSpacingMark or UnicodeCategory.Format)).Select(char.ToLowerInvariant);
+        return string.Concat(letters.Select(letter => _alike.IndexOf(letter, StringComparison.Ordinal) is >= 0 and var at ? _latin[at] : letter));
     }
 
     /// <summary>Text cut to a length, never through a character, with an ellipsis where it was cut.</summary>
@@ -63,7 +84,8 @@ public static class ShownName
     }
 
     private static bool ReadsAsWords(string line) =>
-        line.Contains("keypaste ", StringComparison.OrdinalIgnoreCase) || line.Equals("keypaste", StringComparison.OrdinalIgnoreCase)
+        Plain(line).Split(' ').Contains(_own, StringComparer.Ordinal) || (!line.Contains(_own, StringComparison.OrdinalIgnoreCase) && Plain(line).Contains(_own, StringComparison.Ordinal))
+        || _ownWords.Contains(Plain(line), StringComparer.Ordinal)
         || line.AsSpan().ContainsAny(_marks)
         || line[^1] == '.'
         || line.Count(character => character == ' ') >= _mostWords;

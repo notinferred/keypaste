@@ -195,4 +195,169 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal(AccessRule.Block, cursor.CanUse()[0].Answer);
         Assert.Equal("Development: Without asking until you remove it", Line(all.CanUse()[0]));
     }
+
+    public static TheoryData<string, bool> Vaults()
+    {
+        TheoryData<string, bool> all = [];
+
+        foreach (var name in new[] { "nothing", "never on use and reading", "never on edit and delete", "never on secrets", "never on everything", "never on private keys", "project yes with production never", "without asking", "one item" })
+        {
+            all.Add(name, true);
+            all.Add(name, false);
+        }
+
+        return all;
+    }
+
+    /// <summary>Whatever is set, an answer chosen on a row changes what the engine answers for what the row names and for nothing else, and the row then says that answer or what gets another.</summary>
+    [Theory]
+    [MemberData(nameof(Vaults))]
+    public void An_answer_changes_only_what_its_row_names_and_every_row_says_what_the_engine_answers(string vault, bool isAlone)
+    {
+        _vault.Keep(Page(isAlone: isAlone).See(SeenChoice.Everything)(_vault.Current));
+        Set(vault);
+        var start = _vault.Current.Sentences;
+        var before = Decisions();
+        List<string> wrong = [.. Rows(isAlone).SelectMany(row => Untrue(row, isAlone))];
+
+        foreach (var row in Rows(isAlone))
+        {
+            foreach (var answer in new[] { AccessRule.Allow, AccessRule.Ask, AccessRule.Block })
+            {
+                foreach (var end in new[] { null, AccessEnd.AtLock })
+                {
+                    _vault.Keep(start);
+                    _vault.Keep(Page(isAlone: isAlone).Answer(row, answer, end)(_vault.Current));
+                    var after = Decisions();
+                    wrong.AddRange(after.Where(one => one.Value != before[one.Key] && !Names(row, one.Key, withMaking: true)).Select(one => $"{Line(row)} to {answer} until {end} changed {one.Key} from {before[one.Key]} to {one.Value}"));
+                    wrong.AddRange(Rows(isAlone).SelectMany(one => Untrue(one, isAlone)).Select(one => $"after {Line(row)} to {answer} until {end}: {one}"));
+                }
+            }
+        }
+
+        Assert.True(wrong.Count == 0, $"{wrong.Count}:\n{string.Join('\n', wrong.Take(25))}");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_projects_row_says_which_environment_gets_another_answer(bool isAlone)
+    {
+        Set("project yes with production never");
+        var row = Page(isAlone: isAlone).CanUse()[0];
+        Assert.Equal((AccessRule.Allow, "except keypaste-services production"), (row.Answer, row.Except));
+    }
+
+    [Fact]
+    public void Private_keys_say_where_the_engine_refuses_them()
+    {
+        Set("without asking");
+        _vault.Keep(Page().Answer(Page().CanUse()[^1], AccessRule.Allow, null)(_vault.Current));
+        Say(_claude, AccessActions.Use, new AccessPlace { Vault = _vault.Current.Vault, Stages = StageKind.Production }, new RuledType(FieldType.PrivateKey), AccessRule.Block);
+        var row = Page().CanUse()[^1];
+        Assert.Equal((AccessRule.Allow, "except production"), (row.Answer, row.Except));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_never_for_a_kind_of_value_has_a_row_and_is_lifted_there(bool isAlone)
+    {
+        Set("never on secrets", isAlone ? Who.AllAgents : _claude);
+        var page = Page(isAlone: isAlone);
+        var row = page.CanUse()[0];
+        Assert.Equal("Secrets: Never", Line(row));
+        Assert.Contains(page.Doing(AccessActions.Read), one => Line(one) == "Secrets: Never");
+        Assert.All(page.CanUse().Where(one => one.Kinds.Count == 0), one => Assert.Equal("except secrets", one.Except));
+        _vault.Keep(page.Answer(row, AccessRule.Allow, null)(_vault.Current));
+        Assert.Equal(AccessRule.Allow, Decisions()[new Probe("dev", AccessActions.Commands, FieldType.Secret)]);
+        Assert.Equal(AccessRule.Block, Decisions()[new Probe("dev", AccessActions.Read, FieldType.Secret)]);
+        _vault.Keep(AgentAccessPage.Remove(Page(isAlone: isAlone).CanUse()[0])(_vault.Current));
+        Assert.Equal(AccessRule.Ask, Decisions()[new Probe("dev", AccessActions.Commands, FieldType.Secret)]);
+    }
+
+    private sealed record Probe(string At, AccessActions Action, FieldType Kind);
+
+    private AccessPlace In(string environment, bool isWhole = false)
+    {
+        var place = _vault.Place("keypaste-services", environment);
+        return new AccessPlace { Vault = _vault.Current.Vault, Project = place.ProjectId, Stage = isWhole ? null : place.EnvironmentId, Names = new ProjectNames(place.Project, isWhole ? null : place.Environment) };
+    }
+
+    private void Say(Who by, AccessActions actions, AccessPlace place, RuledType? kind, AccessRule answer) =>
+        _vault.Keep(_vault.Current.With(new AccessSentence(AccessStatement.NewId(), by, actions, place, kind, answer)));
+
+    private void Set(string name, Who? by = null)
+    {
+        const AccessActions ruled = AccessActions.Read | AccessActions.Use;
+        AccessPlace all = new() { Vault = _vault.Current.Vault };
+        var mine = by ?? _claude;
+
+        switch (name)
+        {
+            case "never on use and reading":
+                Say(mine, ruled, In("dev"), null, AccessRule.Block);
+                break;
+            case "never on edit and delete":
+                Say(mine, AccessActions.Edit | AccessActions.DeleteForever, In("dev"), null, AccessRule.Block);
+                break;
+            case "never on secrets":
+                Say(mine, ruled, all, new RuledType(FieldType.Secret), AccessRule.Block);
+                break;
+            case "never on everything":
+                Say(mine, ruled, all, null, AccessRule.Block);
+                break;
+            case "never on private keys":
+                Say(mine, ruled, all, new RuledType(FieldType.PrivateKey), AccessRule.Block);
+                break;
+            case "project yes with production never":
+                Say(Who.AllAgents, AccessActions.Use, all with { Stages = StageKind.Production }, null, AccessRule.Block);
+                Say(mine, AccessActions.Use | AccessActions.Make, In("dev", isWhole: true), null, AccessRule.Allow);
+                break;
+            case "without asking":
+                Say(mine, AccessActions.Use | AccessActions.Make, all with { InSight = true }, null, AccessRule.Allow);
+                break;
+            case "one item":
+                Say(mine, ruled, all with { Item = _production.Item }, null, AccessRule.Allow);
+                break;
+        }
+    }
+
+    private Dictionary<Probe, AccessRule> Decisions() => (
+        from at in new (string Name, AskedKey Key, string? Environment)[] { ("dev", _database, "dev"), ("production", _production, "production"), ("login", _login, null) }
+        from action in new[] { AccessActions.Commands, AccessActions.WebRequests, AccessActions.Read }.Concat(AgentAccessPage.Changes)
+        from kind in new[] { FieldType.Secret, FieldType.Text, FieldType.PrivateKey, FieldType.Passkey }
+        select (Probe: new Probe(at.Name, action, kind), _vault.Current.Request(_claude, action, at.Key.Item!, at.Key.Field, new RuledType(kind))!.Decide(_now).Answer))
+        .ToDictionary(one => one.Probe, one => one.Answer);
+
+    private List<AccessRow> Rows(bool isAlone) =>
+    [
+        .. Page(isAlone: isAlone).CanUse(),
+        .. AgentAccessPage.Changes.Prepend(AccessActions.Read).SelectMany(action => Page(isAlone: isAlone).Doing(action)),
+        .. Page(isAlone: isAlone).Overrides(),
+    ];
+
+    // Making goes with using, so a change of the one may move the other.
+    private bool Names(AccessRow row, Probe probe, bool withMaking)
+    {
+        var place = row.Place;
+        return ((row.Actions & probe.Action) != 0 || (withMaking && probe.Action == AccessActions.Make && row.Actions == AccessActions.Use))
+            && (row.Kinds.Count == 0 || row.Kinds.Any(kind => kind.Type == probe.Kind))
+            && (place.Item is null || (place.Item == _production.Item && probe.At == "production"))
+            && (place.Project is null || (probe.At != "login" && place.Project == _vault.Place("keypaste-services", "dev").ProjectId))
+            && (place.Stage is null || place.Stage == (probe.At == "login" ? null : _vault.Place("keypaste-services", probe.At).EnvironmentId))
+            && (place.Stages is null || probe.At == (place.Stages == StageKind.Production ? "production" : "dev"))
+            && (!place.InSight || row.Actions != AccessActions.Use || row.Kinds.Count > 0 || probe.At == "login");
+    }
+
+    // A row is untrue where the engine gives something it names another answer, and neither it nor a more exact row says so.
+    private IEnumerable<string> Untrue(AccessRow row, bool isAlone)
+    {
+        var rows = Rows(isAlone);
+        return row.FollowsUse || row.Except.Length > 0 ? [] : Decisions()
+            .Where(one => Names(row, one.Key, withMaking: false) && one.Value != row.Answer)
+            .Where(one => row.Kinds.Count > 0 || one.Key.Kind is not (FieldType.PrivateKey or FieldType.Passkey))
+            .Where(one => !rows.Exists(other => (other.Place != row.Place || !other.Kinds.SequenceEqual(row.Kinds)) && Names(other, one.Key, withMaking: false) && other.Answer == one.Value))
+            .Select(one => $"{Line(row)}, but {one.Key} gets {one.Value}");
+    }
 }
