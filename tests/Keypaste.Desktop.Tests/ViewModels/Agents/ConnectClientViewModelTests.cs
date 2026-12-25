@@ -707,7 +707,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
         Assert.Equal("""{"mcpServers": {"other": {"command": "other"}}}""", File.ReadAllText(file));
         Assert.Equal(seed, File.ReadAllText(backup));
         Assert.Equal(
-            "Disconnected. Cursor can no longer start keypaste for this vault. Restart Cursor to load it.",
+            "Disconnected. Cursor can no longer start keypaste for this vault. Restart Cursor to finish.",
             model.Message);
     }
 

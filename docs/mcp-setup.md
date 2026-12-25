@@ -35,11 +35,11 @@ keypaste setup
 
 ```
 Connect keypaste to these 2 tools? [y/N] y
-  claude-code      configured
+  claude-code      configured; start a new Claude Code session to load it
   cursor           configured; the original is kept as /home/you/.cursor/mcp.json.keypaste-backup; restart Cursor to load it
 ```
 
-Restart any tool the output names. Running `setup` again is safe.
+A tool that was already open loads keypaste after the step its line names, such as a new session. Running `setup` again is safe.
 
 ## 3. Open the vault in the app
 

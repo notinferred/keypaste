@@ -26,6 +26,7 @@
     <Compile Include="../Keypaste.Core.Tests/FakeAgentRules.cs" Link="FakeAgentRules.cs" />
     <!-- The identities the fake owners' items carry. -->
     <Compile Include="../Keypaste.Core.Tests/TestItems.cs" Link="TestItems.cs" />
+    <Compile Include="../Keypaste.Core.Tests/OwnersWrite.cs" Link="OwnersWrite.cs" />
     <Compile Include="../Keypaste.Core.Tests/ManualClock.cs" Link="ManualClock.cs" />
     <Compile Include="../Keypaste.Core.Tests/FakeAppStarter.cs" Link="FakeAppStarter.cs" />
     <!-- The core's owner on a real pipe, for the owners these tests start. -->

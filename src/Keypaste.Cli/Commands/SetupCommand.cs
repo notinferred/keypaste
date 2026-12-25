@@ -406,9 +406,9 @@ internal static class SetupCommand
             notes += $"; {client.DisplayName} starts keypaste only in folders you have trusted";
         }
 
-        if (client.ReadsAtLaunch)
+        if (client.LoadStep is { } step)
         {
-            notes += $"; restart {client.DisplayName} to load it";
+            notes += $"; {step} to {(removing ? "finish" : "load it")}";
         }
 
         return notes;

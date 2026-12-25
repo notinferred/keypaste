@@ -141,6 +141,21 @@ public sealed class SetupVerbTests
         Assert.Contains("rather than through dotnet", harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>A tool that is already open doesn't have keypaste until it loads it, so each one's line says how.</summary>
+    [Theory]
+    [InlineData("claude", "claude-code", "start a new Claude Code session")]
+    [InlineData("codex", "codex", "start a new Codex session")]
+    [InlineData("gemini", "gemini-cli", "enter /mcp reload in Gemini CLI")]
+    [InlineData("devin", "devin", "start a new Devin session")]
+    public void A_connected_tools_line_says_what_loads_keypaste_in_it(string command, string id, string step)
+    {
+        using var harness = Wired(command);
+
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", id));
+
+        Assert.Contains($"; {step} to load it", harness.Out, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Gemini_cli_is_given_the_program_before_the_separator_and_the_person_is_told_about_trusted_folders()
     {

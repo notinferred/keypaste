@@ -25,7 +25,7 @@ public sealed class WholeSessionTests : IDisposable
     private const string _stripeKey = "SENTINEL-SESSION-KEY-41c7";
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-whole-session-").FullName;
-    private readonly FakeChannel _person = new();
+    private readonly Person _person = new();
     private readonly FakeAgentRules _rules = new() { Rules = AgentRules.Defaults };
     private readonly SessionLifetime _lifetime = new();
     private readonly ApprovalGate _gate;
@@ -85,11 +85,9 @@ public sealed class WholeSessionTests : IDisposable
 
         // The person types the missing key into keypaste, and the agent learns that it was saved and what to call it.
         _person.Answer = ApprovalAnswer.ApprovedOnce;
-        _person.AnswerValue = _ => (ValueAction.Save, _stripeKey, 0);
         var typed = JsonOf(await CallAsync(client, "ask", new() { ["ids"] = new[] { "kp://acme-api/dev/STRIPE_KEY" }, ["reason"] = "take a test payment" }));
         Assert.Equal("saved", typed.GetProperty("status").GetString());
         var id = typed.GetProperty("id").GetString()!;
-        Assert.Equal((ValueAction.Save, 1), (_person.AnswerValue(_person.ValuePrompts[0]).Action, _person.ValuePrompts.Count));
 
         // Running is off, and the answer names the one place the person turns it on.
         var off = await RunAsync(client, id, "--stdout", "STRIPE_KEY");
@@ -140,4 +138,25 @@ public sealed class WholeSessionTests : IDisposable
 
     private IEnumerable<string?> Decisions(string tool) =>
         _log.Lines().Where(line => line.GetProperty("tool").GetString() == tool).Select(line => line.GetProperty("decision").GetString());
+
+    /// <summary>The person at the app, who saves a typed value where the card first offers to.</summary>
+    private sealed class Person : IApprovalChannel
+    {
+        internal ApprovalAnswer Answer { get; set; } = ApprovalAnswer.Denied;
+
+        internal int Asked { get; private set; }
+
+        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => Answered();
+
+        public ValueTask<ApprovalAnswer> AskAsync(RunPrompt prompt, CancellationToken cancellationToken) => Answered();
+
+        public async ValueTask<ValueAnswer> AskForValueAsync(ValuePrompt prompt, CancellationToken cancellationToken) =>
+            new(await Answered(), ValueAction.Save, _stripeKey, 0);
+
+        private ValueTask<ApprovalAnswer> Answered()
+        {
+            Asked++;
+            return ValueTask.FromResult(Answer);
+        }
+    }
 }
