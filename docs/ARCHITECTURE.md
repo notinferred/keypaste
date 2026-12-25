@@ -122,9 +122,7 @@ A shell hook's load (`Core/Ipc/ShellMessages.cs`, `ApproverProtocol.Shell.cs`) i
 
 A run's or the hook's folder file arrives as its folder and its exact bytes (`EnvRequest.SealedFile`, `ShellLoadRequest.SealedFile`, at most `ApproverWire.MaximumSealedFileBytes`). `Ownership/SessionAuthority.Folders.cs` finds the one unlocked vault holding the file's project ID (`SessionEnvironments.OtherVaults`, which the app fills from its other open vaults), verifies them there (`Projects/SealedEnvFile.cs`), asks `Approval/FileSealPrompt.cs` for a changed or unsealed file and seals it again only at the person's word (`Projects/FolderSeal.cs`), asks `Approval/FolderAllowPrompt.cs` the first time a folder is used and keeps the answer (`Projects/FolderAllowances.cs`), then resolves the verified file under the usual release or shell prompt (`SessionEnvResolver.ResolveSealedAsync`).
 
-A run is released unasked only under the person's own Always allow. `Approval/OwnRun.cs` reads the app it came from out of `PeerLineage`, with none for a connection that isn't keypaste's own, a chain not read up to an app, or one holding a tool `Agents/AgentTools.cs` lists. `Projects/FolderAllowances.cs` keeps each `RunAllowance` (folder, project ID, stage, app) beside the folder's own Yes.
-
-`project ls`, `show`, `diff` and `use` ask the app as a run does (`Cli/Commands/OwnerProjects.cs`, `Ipc/ApproverProtocol.Projects.cs`, `Ownership/SessionAuthority.Projects.cs`). Names, and which values two stages share, leave it unasked only under the rule above; `Core/Projects/ProjectNames.cs` reads them the same way in the app and in a vault opened by the command.
+`project ls`, `show`, `diff` and `use` ask the app as a run does (`Cli/Commands/OwnerProjects.cs`, `Ipc/ApproverProtocol.Projects.cs`, `Ownership/SessionAuthority.Projects.cs`). Names, and which values two stages share, leave it unasked only to a terminal `Approval/OwnTerminal.cs` can tell is the person's, with no tool `Agents/AgentTools.cs` lists above it; `Core/Projects/ProjectReader.cs` reads them the same way in the app and in a vault opened by the command.
 
 ### The shell hook
 

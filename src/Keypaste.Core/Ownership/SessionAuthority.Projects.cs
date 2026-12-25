@@ -27,7 +27,7 @@ public sealed partial class SessionAuthority
 
         var reply = !TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal)
             ? new ProjectNamesReply(null, refusal.Method, refusal.Reason)
-            : OwnRun.AppOf(Peer(), request.UnderAgent) is null
+            : !OwnTerminal.Asks(Peer(), request.UnderAgent)
                 ? new ProjectNamesReply(null, AuditMethod.OutOfScope, _namesNeedTheirApp)
                 : await JudgedAsync(
                     Requester.Terminal,
@@ -77,7 +77,7 @@ public sealed partial class SessionAuthority
             question = question with { Project = project };
         }
 
-        return new ProjectNamesReply(ProjectNames.Read(vault, question, environments.Clock), AuditMethod.LookedUp, string.Empty);
+        return new ProjectNamesReply(ProjectReader.Read(vault, question, environments.Clock), AuditMethod.LookedUp, string.Empty);
     }
 
     /// <inheritdoc/>

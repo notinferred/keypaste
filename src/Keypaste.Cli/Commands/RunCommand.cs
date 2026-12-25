@@ -44,7 +44,7 @@ internal sealed record SealedFolder(DiscoveredEnvFile Found, byte[] Bytes, Seale
 /// <para>
 /// While the app has the vault unlocked, the first phase is a question
 /// instead: the set comes from that process, over its endpoint, after the person there approves this
-/// command or under their Always allow for runs like it, and that process records it; nothing here opens the vault or reads a
+/// command, and that process records it; nothing here opens the vault or reads a
 /// password, whatever standard input is. Only when no app has the vault, or with <c>--no-session</c>,
 /// is the vault opened here. With <c>--session</c> nothing here opens it, then or as a fallback. A
 /// run that Terminal starts for the app's own Run on macOS carries that Run in <c>KEYPASTE_LAUNCH</c>,
@@ -76,8 +76,7 @@ internal static class RunCommand
             + "allowed that folder, which the first run asks. a changed or unsealed file is never used.\n\n"
             + "while the keypaste app has the vault unlocked, the app is asked "
             + "instead and no password is typed here: it shows you the project, its variable names, the command and this directory, "
-            + "and logs the run. Always allow there lets later runs of that stage from the same app in the same folder start unasked, until "
-            + "you remove it in the app's Settings. an AI tool keypaste knows is asked about every time. "
+            + "and logs the run. it asks every time. "
             + "what the stage lacks is said and the command starts without it, and nothing another stage loaded into this terminal reaches it. "
             + "with keypaste closed and standard input piped, the vault is opened here with the password it reads from it. "
             + "--session asks only it, and --no-session always opens the vault here. everything after the -- "
@@ -801,7 +800,7 @@ internal static class RunCommand
     private static bool TryRequest(
         RunSet set, IReadOnlyList<string> command, string vaultPath, string? launch, CliContext context, out EnvRequest request, out string unaskable)
     {
-        request = new EnvRequest(set.Project, command, context.WorkingDirectory) { Vault = vaultPath, Profile = set.Profile, Launch = launch, UnderAgent = AgentTools.MarkerIn(context.Environment.Get) is not null };
+        request = new EnvRequest(set.Project, command, context.WorkingDirectory) { Vault = vaultPath, Profile = set.Profile, Launch = launch };
         unaskable = string.Empty;
 
         if (set.Named is not null)
@@ -864,7 +863,6 @@ internal static class RunCommand
             Ids = [.. keys.Select(key => key.First().Id)],
             FileLines = lines,
             Launch = launch,
-            UnderAgent = request.UnderAgent,
         };
 
         // Measured with a session of the length every owner issues, so a request the framer would

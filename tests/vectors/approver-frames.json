@@ -82,7 +82,7 @@
     },
     {
       "name": "EnvRequestFrame",
-      "frame": "{\"v\":3,\"kind\":\"env-profile\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"command\":[\"npm\",\"test\"],\"directory\":\"/home/dev/api\",\"profile\":\"dev\",\"keys\":[\"API_KEY\",\"DATABASE_URL\"],\"ids\":[\"k1\",\"\"],\"file_lines\":[\"API_KEY=\",\"DATABASE_URL=\"],\"launch\":\"npm test\",\"under_agent\":true,\"folder\":\"/home/dev/api\",\"sealed_file\":\"\\u002B\\u002B//PgB/\"}"
+      "frame": "{\"v\":3,\"kind\":\"env-profile\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"command\":[\"npm\",\"test\"],\"directory\":\"/home/dev/api\",\"profile\":\"dev\",\"keys\":[\"API_KEY\",\"DATABASE_URL\"],\"ids\":[\"k1\",\"\"],\"file_lines\":[\"API_KEY=\",\"DATABASE_URL=\"],\"launch\":\"npm test\",\"folder\":\"/home/dev/api\",\"sealed_file\":\"\\u002B\\u002B//PgB/\"}"
     },
     {
       "name": "EnvReplyFrame.released",

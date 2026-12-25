@@ -1110,7 +1110,6 @@ public sealed class AuditLog : IDisposable
         AuditMethod.UntilLockedEnded => "until-locked-ended",
         AuditMethod.NameDenied => "name-denied",
         AuditMethod.Continued => "continued",
-        AuditMethod.OwnRun => "own-run",
         _ => "unknown",
     };
 

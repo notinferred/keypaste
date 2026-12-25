@@ -92,7 +92,6 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `picked` | A login filled at your pick in keypaste's list in the page |
 | `continued` | The part left of a login you picked, its password or one-time code, filled by your next click on keypaste's key icon or its fill shortcut, on the same site, within two minutes |
 | `pressed` | A run started with the app's own Run or Open terminal, read in logs written while the app had them; the app no longer writes it |
-| `own-run` | Your own `keypaste run` started without asking, under an Always allow you gave that stage, folder and app ([runs](approvals.md#runs-that-ask-for-a-projects-variables)) |
 | `shell-grant` | A stage loaded again into a terminal you allowed, unasked ([shell loads](approvals.md#shell-loads)) |
 | `protected` / `unbound` | A shell load refused unasked: a protected stage, or not from the interactive shell it named |
 | `allowed` / `blocked` | Released or refused without asking by a setting, an Always allow or an Always block |

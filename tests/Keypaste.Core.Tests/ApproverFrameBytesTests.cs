@@ -155,7 +155,6 @@ public sealed class ApproverFrameBytesTests
                 Ids = ["k1", null],
                 FileLines = ["API_KEY=", "DATABASE_URL="],
                 Launch = "npm test",
-                UnderAgent = true,
                 Folder = "/home/dev/api",
                 SealedFile = _sealed,
             })),

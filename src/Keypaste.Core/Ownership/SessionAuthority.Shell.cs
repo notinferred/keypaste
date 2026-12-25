@@ -23,15 +23,12 @@ public sealed partial class SessionAuthority
     /// <summary>How many shells hold a grant under the live unlock.</summary>
     internal int ShellGrantCount => _shellGrants.Count;
 
-    /// <summary>Ends every terminal's grant to load a stage just renamed or removed, or any stage of a project just renamed or deleted, and the person's Yeses to its runs, so each asks again.</summary>
+    /// <summary>Ends every terminal's grant to load a stage just renamed or removed, or any stage of a project just renamed or deleted, so a terminal asks again.</summary>
     /// <param name="gone">The stage or the project, by its old name, of this vault or of another unlocked one a terminal attached here loaded from.</param>
     /// <returns>How many grants ended.</returns>
     public int EndShellGrants(ShellGrantScope gone)
     {
         ArgumentNullException.ThrowIfNull(gone);
-
-        // A stage made later under the same name is another stage, so a Yes to the old one's runs goes too.
-        _environments?.Folders?.TryForgetRuns(run => gone.Covers(_vault.Key, run.ProjectId, run.Stage), out _);
 
         return _shellGrants.End(gone);
     }

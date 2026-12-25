@@ -29,16 +29,6 @@ public sealed record FolderAllowance(string Folder, string ProjectId, string Ver
 }
 
 /// <summary>
-/// One Yes to the person's own runs, kept until they remove it: runs of one stage of one project, in one folder, from one app. It
-/// names no value and no variable.
-/// </summary>
-/// <param name="Folder">The folder, in canonical form: the one holding the run's <c>.env.keypaste</c>, or the one a run naming its project started in.</param>
-/// <param name="ProjectId">The project, by the ID its record had when the person answered, or empty for one with none yet, which no Yes covers; the one place the Yes names a project.</param>
-/// <param name="Stage">The stage, so a Yes to dev is none to prod.</param>
-/// <param name="App">The app the run came from, as <c>OwnRun</c> reads it.</param>
-public sealed record RunAllowance(string Folder, string ProjectId, string Stage, string App);
-
-/// <summary>
 /// The one Yes per folder: which folders this computer allowed to use which project, each with the copy of its file last verified
 /// here, in a file under the keypaste home sealed with the vault's key and bound to this home as agent rules are (THREATS.md T-15).
 /// </summary>
@@ -47,10 +37,6 @@ public sealed record RunAllowance(string Folder, string ProjectId, string Stage,
 /// A sealed <c>.env.keypaste</c> proves who wrote it, not where it is: copied into another folder it still verifies. So a folder
 /// uses its project only once the person said Yes to that folder on this computer, and a folder moved, renamed or copied asks again.
 /// The Yes releases nothing by itself; every run and the hook still ask as their rules say.
-/// </para>
-/// <para>
-/// A Yes to the person's own runs (<see cref="RunAllowance"/>) is kept beside them, under the same seal and the same count, so it too
-/// stops working when the file is edited, copied to another computer or put back, and goes when its folder's link does.
 /// </para>
 /// <para>
 /// Any program the person runs can write the file, so it counts only while its seal holds: an HMAC-SHA256 under the vault's key over
@@ -78,7 +64,6 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
     // Older readers must reject the file when a link carries a choice they cannot enforce.
     private const int _automatic = 1;
     private const int _perFolder = 2;
-    private const int _ownRuns = 3;
     private static readonly JsonDocumentOptions _strict = new() { AllowDuplicateProperties = false };
 
     // A switch change and the owner's update of a verified copy can use different instances for the same open vault.
@@ -107,72 +92,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
     /// <summary>Every allowed folder, while the file's seal holds; none otherwise.</summary>
     /// <returns>The folders.</returns>
-    public IReadOnlyList<FolderAllowance> All() => TryReadSealed(out var read, out _) ? read.Holds.Folders : [];
-
-    /// <summary>Every Yes to the person's own runs, while the file's seal holds; none otherwise.</summary>
-    /// <returns>The Yeses.</returns>
-    public IReadOnlyList<RunAllowance> Runs() => TryReadSealed(out var read, out _) ? read.Holds.Runs : [];
-
-    /// <summary>Whether the person chose to be asked at every run, so no Yes is kept or used; false until they choose it.</summary>
-    /// <returns>The choice, and false while the file cannot be verified, when it holds no Yes either.</returns>
-    public bool AsksEveryRun() => TryReadSealed(out var read, out _) && read.Holds.AsksEveryRun;
-
-    /// <summary>Whether a Yes the person gave covers a run.</summary>
-    /// <param name="run">The run's folder, project, stage and app, the folder in any spelling.</param>
-    /// <returns>True only for a sealed Yes naming all four, while the person has not chosen to be asked at every run.</returns>
-    public bool AllowsRun(RunAllowance run)
-    {
-        ArgumentNullException.ThrowIfNull(run);
-
-        return TryReadSealed(out var read, out _) && !read.Holds.AsksEveryRun && read.Holds.Runs.Any(held => Covers(held, run));
-    }
-
-    /// <summary>Keeps the person's Yes to runs like this one.</summary>
-    /// <param name="run">The run's folder, project, stage and app.</param>
-    /// <param name="problem">Why it was not kept, otherwise empty.</param>
-    /// <returns>Whether it is kept.</returns>
-    public bool TryAllowRun(RunAllowance run, out string problem)
-    {
-        ArgumentNullException.ThrowIfNull(run);
-
-        var kept = run with { Folder = PathIdentity.Canonical(run.Folder) };
-        return TryChange(
-            (holds, _) => holds.AsksEveryRun ? null
-                : holds.Runs.Any(held => Covers(held, kept)) ? holds
-                : holds with { Runs = [.. holds.Runs, kept] },
-            counts: true,
-            out problem);
-    }
-
-    /// <summary>Removes Yeses to the person's own runs, so those runs ask again.</summary>
-    /// <param name="chosen">Which.</param>
-    /// <param name="problem">Why they were not removed, otherwise empty.</param>
-    /// <returns>Whether none of them is left.</returns>
-    public bool TryForgetRuns(Func<RunAllowance, bool> chosen, out string problem)
-    {
-        ArgumentNullException.ThrowIfNull(chosen);
-
-        return TryChange(
-            (holds, _) => holds.Runs.Any(chosen) ? holds with { Runs = [.. holds.Runs.Where(held => !chosen(held))] } : holds,
-            counts: true,
-            out problem);
-    }
-
-    /// <summary>Chooses whether every run asks. Choosing it forgets each Yes, so turning it off again brings none back.</summary>
-    /// <param name="always">Whether to ask at every run.</param>
-    /// <param name="problem">Why the choice was not kept, otherwise empty.</param>
-    /// <returns>Whether the choice holds.</returns>
-    public bool TrySetAsksEveryRun(bool always, out string problem) =>
-        TryChange(
-            (holds, _) => holds.AsksEveryRun == always ? holds : holds with { AsksEveryRun = always, Runs = always ? [] : holds.Runs },
-            counts: true,
-            out problem);
-
-    private bool Covers(RunAllowance held, RunAllowance run) =>
-        string.Equals(held.Folder, PathIdentity.Canonical(run.Folder), PathIdentity.Comparison)
-        && SameProject(held.ProjectId, run.ProjectId)
-        && string.Equals(held.Stage, run.Stage, StringComparison.Ordinal)
-        && string.Equals(held.App, run.App, StringComparison.Ordinal);
+    public IReadOnlyList<FolderAllowance> All() => TryReadSealed(out var read, out _) ? read.Folders : [];
 
     /// <summary>The folder's allow, while the file's seal holds.</summary>
     /// <param name="folder">The folder holding the <c>.env.keypaste</c>.</param>
@@ -213,7 +133,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
         }
 
         var canonical = PathIdentity.Canonical(folder);
-        foreach (var allow in read.Holds.Folders)
+        foreach (var allow in read.Folders)
         {
             if (string.Equals(allow.Folder, canonical, PathIdentity.Comparison) && SameProject(allow.ProjectId, projectId))
             {
@@ -258,9 +178,8 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
         var canonical = PathIdentity.Canonical(folder);
         return TryChange(
-            (holds, intact) =>
+            (folders, intact) =>
             {
-                var folders = holds.Folders;
                 var previous = folders.FirstOrDefault(allow => string.Equals(allow.Folder, canonical, PathIdentity.Comparison));
                 if (automaticLoading.HasValue && (previous is not null || !intact))
                 {
@@ -270,13 +189,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
                 var automatic = previous is not null && SameProject(previous.ProjectId, projectId)
                     ? previous.AutomaticLoading : automaticLoading ?? intact;
                 var next = new FolderAllowance(canonical, projectId, verifiedCopy, verifiedAt) { AutomaticLoading = automatic };
-
-                // A folder turned to another project drops its Yeses, so linking it back asks its runs again.
-                return holds with
-                {
-                    Folders = [.. folders.Where(allow => allow != previous), next],
-                    Runs = previous is null || SameProject(previous.ProjectId, projectId) ? holds.Runs : [.. holds.Runs.Where(run => !IsUnder(run, previous))],
-                };
+                return [.. folders.Where(allow => allow != previous), next];
             },
             counts: true,
             out problem);
@@ -295,9 +208,8 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
         var canonical = PathIdentity.Canonical(folder);
         return TryChange(
-            (holds, _) =>
+            (folders, _) =>
             {
-                var folders = holds.Folders;
                 var held = folders.FirstOrDefault(allow => string.Equals(allow.Folder, canonical, PathIdentity.Comparison));
 
                 if (held is null || !SameProject(held.ProjectId, projectId))
@@ -305,8 +217,8 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
                     return null;
                 }
 
-                return held.AutomaticLoading == enabled ? holds
-                    : holds with { Folders = [.. folders.Select(allow => allow == held ? allow with { AutomaticLoading = enabled } : allow)] };
+                return held.AutomaticLoading == enabled ? folders
+                    : [.. folders.Select(allow => allow == held ? allow with { AutomaticLoading = enabled } : allow)];
             },
             counts: true,
             out problem);
@@ -326,9 +238,8 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
         var canonical = PathIdentity.Canonical(folder);
 
         return TryChange(
-            (holds, _) =>
+            (folders, _) =>
             {
-                var folders = holds.Folders;
                 var held = folders.FirstOrDefault(allow => string.Equals(allow.Folder, canonical, PathIdentity.Comparison));
 
                 if (held is null)
@@ -336,8 +247,8 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
                     return null;
                 }
 
-                return string.Equals(held.VerifiedCopy, verifiedCopy, StringComparison.Ordinal) ? holds
-                    : holds with { Folders = [.. folders.Select(allow => allow == held ? allow with { VerifiedCopy = verifiedCopy, VerifiedAt = verifiedAt } : allow)] };
+                return string.Equals(held.VerifiedCopy, verifiedCopy, StringComparison.Ordinal) ? folders
+                    : [.. folders.Select(allow => allow == held ? allow with { VerifiedCopy = verifiedCopy, VerifiedAt = verifiedAt } : allow)];
             },
             counts: false,
             out problem);
@@ -353,7 +264,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
         var canonical = PathIdentity.Canonical(folder);
         return TryChange(
-            (holds, intact) => intact ? Without(holds, allow => string.Equals(allow.Folder, canonical, PathIdentity.Comparison)) : null,
+            (folders, intact) => intact ? [.. folders.Where(allow => !string.Equals(allow.Folder, canonical, PathIdentity.Comparison))] : null,
             counts: true,
             out problem);
     }
@@ -370,28 +281,17 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
             && string.Equals(link.ProjectId, selected.ProjectId, StringComparison.Ordinal);
 
         return TryChange(
-            (holds, intact) => intact && holds.Folders.Any(Matches) ? Without(holds, Matches) : null,
+            (folders, intact) => intact && folders.Any(Matches) ? [.. folders.Where(link => !Matches(link))] : null,
             counts: true,
             out problem);
     }
-
-    /// <summary>What the file holds without some links and the Yeses to runs under them.</summary>
-    private Held Without(Held holds, Func<FolderAllowance, bool> gone) =>
-        holds with
-        {
-            Folders = [.. holds.Folders.Where(link => !gone(link))],
-            Runs = [.. holds.Runs.Where(run => !holds.Folders.Any(link => gone(link) && IsUnder(run, link)))],
-        };
-
-    private bool IsUnder(RunAllowance run, FolderAllowance link) =>
-        string.Equals(run.Folder, link.Folder, PathIdentity.Comparison) && SameProject(link.ProjectId, run.ProjectId);
 
     private bool SameProject(string allowed, string named) =>
         string.Equals(allowed, named, StringComparison.Ordinal)
         || (_vault() is { } open && ProjectRecords.FindById(open, allowed) is { } left && ProjectRecords.FindById(open, named) is { } right
             && string.Equals(left.Id, right.Id, StringComparison.Ordinal));
 
-    private bool TryChange(Func<Held, bool, Held?> change, bool counts, out string problem)
+    private bool TryChange(Func<IReadOnlyList<FolderAllowance>, bool, IReadOnlyList<FolderAllowance>?> change, bool counts, out string problem)
     {
         if (TryWrite(change, counts, out problem))
         {
@@ -406,7 +306,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
         return false;
     }
 
-    private bool TryWrite(Func<Held, bool, Held?> change, bool counts, out string problem)
+    private bool TryWrite(Func<IReadOnlyList<FolderAllowance>, bool, IReadOnlyList<FolderAllowance>?> change, bool counts, out string problem)
     {
         if (_vault() is not { } open)
         {
@@ -416,26 +316,26 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
         lock (_writes.GetOrCreateValue(open))
         {
-            var current = TryReadSealed(out var read, out var intact) ? read.Holds : Held.Nothing;
-            var holds = change(current, intact);
+            var current = TryReadSealed(out var read, out var intact) ? read.Folders : [];
+            var folders = change(current, intact);
 
-            if (holds is null)
+            if (folders is null)
             {
                 problem = "the folder permission changed. Check the folder and try again";
                 return false;
             }
 
-            if (ReferenceEquals(current, holds))
+            if (ReferenceEquals(current, folders))
             {
                 problem = string.Empty;
                 return true;
             }
 
-            return TrySave(holds, counts ? null : read?.Count, out problem);
+            return TrySave(folders, counts ? null : read?.Count, out problem);
         }
     }
 
-    private bool TrySave(Held holds, ulong? keptCount, out string problem)
+    private bool TrySave(IReadOnlyList<FolderAllowance> folders, ulong? keptCount, out string problem)
     {
         if (!TryKey(out var key, out problem) || !_home.TryEnsureHomeId(out var home, out problem))
         {
@@ -451,15 +351,14 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
         // Only keeping a newer verified copy can reuse a count.
         var next = keptCount ?? count + 1;
 
-        var version = holds.AsksEveryRun || holds.Runs.Count > 0 ? _ownRuns
-            : holds.Folders.All(allow => allow.AutomaticLoading) ? _automatic : _perFolder;
+        var version = folders.All(allow => allow.AutomaticLoading) ? _automatic : _perFolder;
         var advanced = false;
 
         try
         {
             var buffer = new ArrayBufferWriter<byte>();
             using var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true });
-            WriteHeld(writer, holds, next, version);
+            WriteFolders(writer, folders, next, version);
             writer.Flush();
 
             // A local write failure must leave the previous permissions usable while the vault still holds their count.
@@ -482,7 +381,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
             }
 
             // A signed file for a count the vault failed to save could be replayed when the next change uses that count.
-            writer.WriteString("seal", Seal(key, home, next, version, holds));
+            writer.WriteString("seal", Seal(key, home, next, version, folders));
             writer.WriteEndObject();
             writer.Flush();
             staged.Append(buffer.WrittenSpan[prefix..]);
@@ -505,13 +404,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
         return true;
     }
 
-    /// <summary>What the file holds, its count and seal apart.</summary>
-    private sealed record Held(IReadOnlyList<FolderAllowance> Folders, IReadOnlyList<RunAllowance> Runs, bool AsksEveryRun)
-    {
-        internal static Held Nothing { get; } = new([], [], false);
-    }
-
-    private sealed record SealedRead(Held Holds, ulong Count);
+    private sealed record SealedRead(IReadOnlyList<FolderAllowance> Folders, ulong Count);
 
     /// <summary>The file's folders when its seal holds under this vault's key, this home and the vault's count of its changes.</summary>
     private bool TryReadSealed([NotNullWhen(true)] out SealedRead? read, out bool intact)
@@ -550,12 +443,12 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
         var open = _vault();
 
-        if (!TryDecode(bytes, out var holds, out var count, out var version, out var seal)
+        if (!TryDecode(bytes, out var folders, out var count, out var version, out var seal)
             || SealedAgentRules.KeyOf(open) is not { } key
             || _home.HomeId() is not { } home
             || Count(open, home) is not { } counted
             || counted != count
-            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Seal(key, home, count, version, holds)), Encoding.ASCII.GetBytes(seal)))
+            || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Seal(key, home, count, version, folders)), Encoding.ASCII.GetBytes(seal)))
         {
             Ignored = IgnoredText;
             return false;
@@ -563,7 +456,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
         Ignored = null;
         intact = true;
-        read = new SealedRead(holds, count);
+        read = new SealedRead(folders, count);
         return true;
     }
 
@@ -611,35 +504,20 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
     }
 
     /// <summary>The seal over a home, a count and every folder, in order of folder, each part length-prefixed so no two lists cover alike.</summary>
-    private static string Seal(byte[] key, string home, ulong count, int version, Held holds)
+    private static string Seal(byte[] key, string home, ulong count, int version, IReadOnlyList<FolderAllowance> folders)
     {
         var text = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"keypaste folders {version}\n{home}\n{count}\n"));
 
-        foreach (var allow in holds.Folders.OrderBy(allow => allow.Folder, StringComparer.Ordinal))
+        foreach (var allow in folders.OrderBy(allow => allow.Folder, StringComparer.Ordinal))
         {
-            Append(allow.Folder, allow.ProjectId, allow.VerifiedCopy, Stamp(allow.VerifiedAt));
-
-            if (version != _automatic)
-            {
-                Append(allow.AutomaticLoading ? "1" : "0");
-            }
-        }
-
-        if (version == _ownRuns)
-        {
-            Append("runs", holds.AsksEveryRun ? "1" : "0");
-
-            foreach (var run in holds.Runs)
-            {
-                Append(run.Folder, run.ProjectId, run.Stage, run.App);
-            }
-        }
-
-        void Append(params ReadOnlySpan<string> parts)
-        {
-            foreach (var part in parts)
+            foreach (var part in new[] { allow.Folder, allow.ProjectId, allow.VerifiedCopy, Stamp(allow.VerifiedAt) })
             {
                 text.Append(part.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(part).Append('\n');
+            }
+
+            if (version == _perFolder)
+            {
+                text.Append(allow.AutomaticLoading ? "1:1\n" : "1:0\n");
             }
         }
 
@@ -648,14 +526,14 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
     private static string Stamp(DateTimeOffset at) => at.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 
-    private static void WriteHeld(Utf8JsonWriter writer, Held holds, ulong count, int version)
+    private static void WriteFolders(Utf8JsonWriter writer, IReadOnlyList<FolderAllowance> folders, ulong count, int version)
     {
         writer.WriteStartObject();
         writer.WriteNumber("v", version);
         writer.WriteNumber("count", count);
         writer.WriteStartArray("folders");
 
-        foreach (var allow in holds.Folders)
+        foreach (var allow in folders)
         {
             writer.WriteStartObject();
             writer.WriteString("folder", allow.Folder);
@@ -663,7 +541,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
             writer.WriteString("copy", allow.VerifiedCopy);
             writer.WriteString("verified", Stamp(allow.VerifiedAt));
 
-            if (version != _automatic)
+            if (version == _perFolder)
             {
                 writer.WriteBoolean("automatic", allow.AutomaticLoading);
             }
@@ -672,31 +550,11 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
         }
 
         writer.WriteEndArray();
-
-        if (version != _ownRuns)
-        {
-            return;
-        }
-
-        writer.WriteBoolean("ask_every_run", holds.AsksEveryRun);
-        writer.WriteStartArray("runs");
-
-        foreach (var run in holds.Runs)
-        {
-            writer.WriteStartObject();
-            writer.WriteString("folder", run.Folder);
-            writer.WriteString("project", run.ProjectId);
-            writer.WriteString("stage", run.Stage);
-            writer.WriteString("app", run.App);
-            writer.WriteEndObject();
-        }
-
-        writer.WriteEndArray();
     }
 
-    private static bool TryDecode(byte[] bytes, out Held holds, out ulong count, out int version, out string seal)
+    private static bool TryDecode(byte[] bytes, out IReadOnlyList<FolderAllowance> folders, out ulong count, out int version, out string seal)
     {
-        holds = Held.Nothing;
+        folders = [];
         count = 0;
         version = 0;
         seal = string.Empty;
@@ -706,9 +564,8 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
             using var document = JsonDocument.Parse(bytes, _strict);
             var root = document.RootElement;
 
-            if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("v", out var format) || !format.TryGetInt32(out version) || version is not (_automatic or _perFolder or _ownRuns)
-                || root.GetPropertyCount() != (version == _ownRuns ? 6 : 4)
+            if (root.ValueKind != JsonValueKind.Object || root.GetPropertyCount() != 4
+                || !root.TryGetProperty("v", out var format) || !format.TryGetInt32(out version) || version is not (_automatic or _perFolder)
                 || !root.TryGetProperty("count", out var counted) || counted.ValueKind != JsonValueKind.Number || !counted.TryGetUInt64(out count)
                 || !root.TryGetProperty("seal", out var sealText) || sealText.ValueKind != JsonValueKind.String
                 || !root.TryGetProperty("folders", out var list) || list.ValueKind != JsonValueKind.Array)
@@ -720,7 +577,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
             foreach (var item in list.EnumerateArray())
             {
-                if (item.ValueKind != JsonValueKind.Object || item.GetPropertyCount() != (version == _automatic ? 4 : 5)
+                if (item.ValueKind != JsonValueKind.Object || item.GetPropertyCount() != (version == _perFolder ? 5 : 4)
                     || !item.TryGetProperty("folder", out var folder) || folder.ValueKind != JsonValueKind.String
                     || !item.TryGetProperty("project", out var project) || project.ValueKind != JsonValueKind.String
                     || !item.TryGetProperty("copy", out var copy) || copy.ValueKind != JsonValueKind.String
@@ -732,7 +589,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
 
                 var hasMode = item.TryGetProperty("automatic", out var mode);
 
-                if (hasMode != (version != _automatic) || (hasMode && mode.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
+                if (hasMode != (version == _perFolder) || (hasMode && mode.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
                 {
                     return false;
                 }
@@ -743,15 +600,7 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
                 });
             }
 
-            List<RunAllowance> runs = [];
-            var asksEveryRun = false;
-
-            if (version == _ownRuns && !TryDecodeRuns(root, runs, out asksEveryRun))
-            {
-                return false;
-            }
-
-            holds = new Held(read, runs, asksEveryRun);
+            folders = read;
             seal = sealText.GetString()!;
             return true;
         }
@@ -759,34 +608,5 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
         {
             return false;
         }
-    }
-
-    private static bool TryDecodeRuns(JsonElement root, List<RunAllowance> runs, out bool asksEveryRun)
-    {
-        asksEveryRun = false;
-
-        if (!root.TryGetProperty("ask_every_run", out var asks) || asks.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
-            || !root.TryGetProperty("runs", out var list) || list.ValueKind != JsonValueKind.Array)
-        {
-            return false;
-        }
-
-        foreach (var item in list.EnumerateArray())
-        {
-            if (item.ValueKind != JsonValueKind.Object || item.GetPropertyCount() != 4
-                || Text(item, "folder") is not { } folder || Text(item, "project") is not { } project
-                || Text(item, "stage") is not { } stage || Text(item, "app") is not { } app)
-            {
-                return false;
-            }
-
-            runs.Add(new RunAllowance(folder, project, stage, app));
-        }
-
-        asksEveryRun = asks.GetBoolean();
-        return true;
-
-        static string? Text(JsonElement item, string name) =>
-            item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
     }
 }

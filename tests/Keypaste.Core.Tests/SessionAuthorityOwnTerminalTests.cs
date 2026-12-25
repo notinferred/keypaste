@@ -12,12 +12,11 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// What a person's own terminal does with a project while the app has its vault open, over a real pipe: a run asks once per app, folder,
-/// project and stage and is then remembered until any of them changes (T-30), goes without what its stage lacks, and gets a private key; the
-/// project's names are read without asking and a folder is linked (T-76). Nothing a known AI tool started passes for the person's own.
+/// What a person's own terminal does with a project while the app has its vault open, over a real pipe: a run goes without what its
+/// stage lacks and gets a private key (T-30); the project's names are read without asking and a folder is linked (T-76). Nothing a known AI tool started passes for the person's own.
 /// </summary>
 [Trait("Level", "Integration")]
-public sealed class SessionAuthorityOwnRunTests : IDisposable
+public sealed class SessionAuthorityOwnTerminalTests : IDisposable
 {
     private const string _url = "postgres://sentinel@db/own";
     private const string _privateKey = "-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----";
@@ -35,7 +34,7 @@ public sealed class SessionAuthorityOwnRunTests : IDisposable
     private readonly SessionLifetime _lifetime = new("session-one");
     private PeerLineage? _peer = From("/bin/zsh", _iterm);
 
-    public SessionAuthorityOwnRunTests()
+    public SessionAuthorityOwnTerminalTests()
     {
         using (var created = ClaimedVault.Create(VaultPath, EnvStoreTests.MasterPassword))
         {
@@ -72,115 +71,6 @@ public sealed class SessionAuthorityOwnRunTests : IDisposable
         _audit.Dispose();
         _fixture.Dispose();
         Directory.Delete(_directory, recursive: true);
-    }
-
-    [Fact]
-    public async Task An_always_allowed_run_is_asked_once_and_each_later_one_is_recorded_before_it_leaves()
-    {
-        await using var owner = StartOwner();
-        _fixture.Channel.Answer = ApprovalAnswer.AlwaysAllowed;
-
-        Assert.Equal(EnvOutcome.Resolved, (await RunAsync(owner, Run())).Set.Outcome);
-        Assert.Equal("iTerm", _fixture.Channel.LastEnvPrompt!.RemembersApp);
-
-        _fixture.Channel.Answer = ApprovalAnswer.Denied;
-        var again = await RunAsync(owner, Run("node", "other.js"));
-
-        Assert.Equal(EnvOutcome.Resolved, again.Set.Outcome);
-        Assert.Equal(1, _fixture.Channel.Asked);
-        Assert.Equal(["prompt", "own-run"], Lines(AuditTools.Run).Select(line => line.Method));
-        Assert.Equal(new RunAllowance(PathIdentity.Canonical(Folder), ProjectId(), "dev", "iTerm"), Assert.Single(_allows.Runs()));
-        Assert.DoesNotContain(_url, File.ReadAllText(_allows.Path), StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_run_allowed_once_is_asked_about_again()
-    {
-        await using var owner = StartOwner();
-        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-
-        await RunAsync(owner, Run());
-        await RunAsync(owner, Run());
-
-        Assert.Equal(2, _fixture.Channel.Asked);
-        Assert.Empty(_allows.Runs());
-    }
-
-    [Theory]
-    [InlineData("another stage")]
-    [InlineData("another folder")]
-    [InlineData("another app")]
-    [InlineData("an AI tool above it")]
-    [InlineData("an AI tool's marker")]
-    [InlineData("no app above it")]
-    [InlineData("a program that is not keypaste")]
-    [InlineData("a process that was not read")]
-    [InlineData("a file the command line named")]
-    [InlineData("chosen variables")]
-    public async Task A_remembered_yes_covers_nothing_but_the_run_it_was_given_to(string difference)
-    {
-        await using var owner = StartOwner();
-        _fixture.Channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        await RunAsync(owner, Run());
-        _fixture.Channel.Answer = ApprovalAnswer.Denied;
-
-        _peer = difference switch
-        {
-            "another app" => From("/bin/zsh", "/Applications/Visual Studio Code.app/Contents/MacOS/Electron"),
-            "an AI tool above it" => From("/bin/zsh", _claude, "/bin/zsh", _iterm),
-            "no app above it" => From("/bin/bash", "/usr/sbin/sshd"),
-            "a program that is not keypaste" => PeerLineage.Read(500, "/usr/bin/python3", new FakeTree([new(500, "/usr/bin/python3", 400, 300), new(400, _iterm, 1, 50)]), path => path == _keypaste),
-            "a process that was not read" => null,
-            _ => _peer,
-        };
-
-        var reply = await RunAsync(owner, difference switch
-        {
-            "another stage" => Run() with { Profile = "prod" },
-            "another folder" => RunIn(Other),
-            "an AI tool's marker" => Run() with { UnderAgent = true },
-            "a file the command line named" => Run() with { Keys = ["DATABASE_URL"], FileLines = ["DATABASE_URL"] },
-            "chosen variables" => Run() with { Keys = ["DATABASE_URL"] },
-            _ => Run(),
-        });
-
-        Assert.Equal(EnvOutcome.Declined, reply.Set.Outcome);
-        Assert.Equal(2, _fixture.Channel.Asked);
-        Assert.Empty(reply.Set.Variables);
-    }
-
-    [Fact]
-    public async Task Removing_the_yes_or_choosing_to_be_asked_every_time_makes_the_next_run_ask()
-    {
-        await using var owner = StartOwner();
-        _fixture.Channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        await RunAsync(owner, Run());
-
-        Assert.True(_allows.TryForgetRuns(run => run.App == "iTerm", out var problem), problem);
-        await RunAsync(owner, Run());
-        Assert.Equal(2, _fixture.Channel.Asked);
-
-        Assert.True(_allows.TrySetAsksEveryRun(true, out problem), problem);
-        Assert.Empty(_allows.Runs());
-        await RunAsync(owner, Run());
-        await RunAsync(owner, Run());
-
-        Assert.Equal(4, _fixture.Channel.Asked);
-        Assert.Null(_fixture.Channel.LastEnvPrompt!.RemembersApp);
-        Assert.Empty(_allows.Runs());
-    }
-
-    [Fact]
-    public async Task A_yes_whose_file_was_edited_by_another_program_covers_nothing()
-    {
-        await using var owner = StartOwner();
-        _fixture.Channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        await RunAsync(owner, Run());
-        File.WriteAllText(_allows.Path, File.ReadAllText(_allows.Path).Replace("\"dev\"", "\"prod\"", StringComparison.Ordinal));
-        _fixture.Channel.Answer = ApprovalAnswer.Denied;
-
-        Assert.Equal(EnvOutcome.Declined, (await RunAsync(owner, Run() with { Profile = "prod" })).Set.Outcome);
-        Assert.Equal(2, _fixture.Channel.Asked);
     }
 
     [Fact]
@@ -234,7 +124,7 @@ public sealed class SessionAuthorityOwnRunTests : IDisposable
     }
 
     [Fact]
-    public async Task An_AI_tools_terminal_is_not_given_the_projects_names()
+    public async Task A_terminal_that_is_not_known_to_be_the_persons_is_not_given_the_projects_names()
     {
         await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
@@ -242,9 +132,13 @@ public sealed class SessionAuthorityOwnRunTests : IDisposable
         var marked = await client.ReadProjectsAsync(Names(new ProjectQuestion(null)) with { UnderAgent = true }, Token);
         _peer = From("/bin/zsh", _claude, _iterm);
         var started = await client.ReadProjectsAsync(Names(new ProjectQuestion(null)), Token);
+        _peer = From("/bin/bash", "/usr/sbin/sshd");
+        var remote = await client.ReadProjectsAsync(Names(new ProjectQuestion(null)), Token);
+        _peer = null;
+        var unread = await client.ReadProjectsAsync(Names(new ProjectQuestion(null)), Token);
 
-        Assert.All([marked, started], reply => Assert.Null(reply!.Reading));
-        Assert.All([marked, started], reply => Assert.Equal(AuditMethod.OutOfScope, reply!.Method));
+        Assert.All([marked, started, remote, unread], reply => Assert.Null(reply!.Reading));
+        Assert.All([marked, started, remote, unread], reply => Assert.Equal(AuditMethod.OutOfScope, reply!.Method));
         Assert.All(Lines(AuditTools.List), line => Assert.False(line.Granted));
     }
 

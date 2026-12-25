@@ -316,7 +316,6 @@ internal sealed class EnvRequestFrame(EnvRequest request)
     public IEnumerable<string>? Ids => request.Ids?.Select(id => id ?? string.Empty);
     public IReadOnlyList<string>? FileLines => request.FileLines;
     public string? Launch => request.Launch;
-    public bool? UnderAgent => request.UnderAgent ? true : null;
     public string? Folder => request.Folder;
     public string? SealedFile => request.SealedFile is { } bytes ? Convert.ToBase64String(bytes) : null;
 }

@@ -31,7 +31,7 @@ backups, the old contents can outlive the file. If these values may have leaked,
 Delete '/repo/shop/.env'? [y/N] y
 ```
 
-`shop` names the project, the vault's set of this codebase's variables, and `dev` is its stage. keypaste lists names, never values, and writes nothing if a line is malformed. It keeps `${NAME}` inside a value as written, so your program gets those characters, and names each variable that has one: write the whole value in its place. Each variable becomes an item of its own, titled with its name, with the type keypaste guesses from its name and value; `keypaste project set --type` changes it. Deleting doesn't remove the file from git history either: if `git log -- .env` prints anything, treat those values as leaked.
+`shop` names the project, the vault's set of this codebase's variables, and `dev` is its stage. keypaste lists names, never values, and writes nothing if a line is malformed. Each variable becomes an item of its own, titled with its name, with the type keypaste guesses from its name and value; `keypaste project set --type` changes it. Deleting doesn't remove the file from git history either: if `git log -- .env` prints anything, treat those values as leaked.
 
 ## 2. Link the folder
 
@@ -55,9 +55,7 @@ keypaste run -- npm start
 keypaste run: resolving .env.keypaste in /repo/shop → project shop stage dev
 ```
 
-Everything after `--` is your command. It gets the variables in its environment, and no file holds them. While the desktop app has the vault open, it asks there instead of for your master password. Always allow there stops the question for this stage, folder and terminal app until you remove it in Settings.
-
-If the stage lacks a variable the file names, keypaste says which and starts your command without it. If your program still reads other values, something sets them over keypaste's: `launchSettings.json` or `load_dotenv(override=True)` ([keypaste run](cli/run.md#what-the-command-receives)).
+Everything after `--` is your command. It gets the variables in its environment, and no file holds them. While the desktop app has the vault open, it asks there instead of for your master password, every time.
 
 ## 4. Add a variable
 

@@ -865,7 +865,6 @@ public static partial class ApproverProtocol
                 Ids = ids?.Select(id => id.Length > 0 ? id : null).ToList(),
                 FileLines = lines,
                 Launch = launch,
-                UnderAgent = TrueOnly(root, "under_agent"),
                 Folder = folder,
                 SealedFile = sealedFile,
             };

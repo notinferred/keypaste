@@ -59,7 +59,7 @@ internal static class OwnerProjects
                 asked = question with { Project = project };
             }
 
-            return Shown(ProjectNames.Read(vault, asked, context.Clock), context, show);
+            return Shown(ProjectReader.Read(vault, asked, context.Clock), context, show);
         });
     }
 

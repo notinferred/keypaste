@@ -48,7 +48,7 @@ New in 1.0.1.
 
 ### Protected stages
 
-A stage named `prod`, `production`, `prod-…` or `production-…` is asked every time an agent wants it, whatever the rules say, never load into a shell, and never share values with another stage.
+A stage named `prod`, `production`, `prod-…` or `production-…` is asked every time, whatever the rules say, never load into a shell, and never share values with another stage.
 
 **Limits →** A stage is protected only by its name: [T-38](../THREATS.md#t-38--one-secret-shared-by-two-stages), [T-66](../THREATS.md#t-66--copy-as-env-puts-a-whole-stage-on-the-clipboard), [T-78](../THREATS.md#t-78--a-value-reused-across-stages).
 
@@ -68,7 +68,7 @@ New in 1.0.1.
 
 ### Runs asked every time
 
-An agent's run puts values into one command's environment after you allow it, every time, and scrubs them from its output. Your own `keypaste run` asks until you choose Always allow for that stage, folder and app, and the shell hook loads a stage only into a terminal you allowed, until the vault locks.
+`keypaste run` and an agent's run put values into one command's environment after you allow it and scrub them from its output, and the shell hook loads a stage only into a terminal you allowed, until the vault locks.
 
 **Limits →** An approved command can still leak a value its scrubber misses: [T-30](../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-stages-values), [T-34](../THREATS.md#t-34--a-runs-request-is-the-runners-claim), [T-35](../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach), [T-42](../THREATS.md#t-42--a-launch-pass-is-a-bearer-for-one-run), [T-65](../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it).
 

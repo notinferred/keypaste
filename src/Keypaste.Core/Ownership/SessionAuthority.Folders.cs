@@ -16,11 +16,7 @@ public sealed partial class SessionAuthority
     /// What admitting a folder's file came to: the verified file and the vault it resolves in, or how it was refused, and the vault it is
     /// released from when that is not the vault the request named.
     /// </summary>
-    private sealed record FolderAdmission(VerifiedEnvFile? File, Func<SessionLifetime, Vault?>? Source, string Project, AuditMethod Method, EnvOutcome Outcome, string Refusal, ReleasingVault? ReleasedFrom = null, SealedEnvFile? Frame = null)
-    {
-        /// <summary>The Yeses of the vault the set is released from.</summary>
-        internal FolderAllowances? Folders { get; init; }
-    }
+    private sealed record FolderAdmission(VerifiedEnvFile? File, Func<SessionLifetime, Vault?>? Source, string Project, AuditMethod Method, EnvOutcome Outcome, string Refusal, ReleasingVault? ReleasedFrom = null, SealedEnvFile? Frame = null);
 
     /// <summary>A vault unlocked here that holds a folder's project ID: its name, its identity key as an audit line names a vault, and what reads it, keeps its folders' allows and saves it.</summary>
     private sealed record FolderVault(string Name, string Key, string UnlockId, Func<Vault?> Read, FolderAllowances Folders, Func<Func<Vault, bool>, Agents.AgentSave>? Save);
@@ -151,7 +147,7 @@ public sealed partial class SessionAuthority
             return Refuse(AuditMethod.OutOfScope, EnvOutcome.Unauthorized, _manualFolder);
         }
 
-        return new FolderAdmission(verified, _ => holder.Read(), project, AuditMethod.Prompt, EnvOutcome.Resolved, string.Empty, releasedFrom, file) { Folders = holder.Folders };
+        return new FolderAdmission(verified, _ => holder.Read(), project, AuditMethod.Prompt, EnvOutcome.Resolved, string.Empty, releasedFrom, file);
     }
 
     private List<FolderVault> Holders(SessionEnvironments environments, SessionLifetime admitted, Vault asked, FolderAllowances folders, string projectId)
