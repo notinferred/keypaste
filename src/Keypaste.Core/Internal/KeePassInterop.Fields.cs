@@ -321,7 +321,7 @@ internal sealed partial class KeePassInterop
 
         KeepRevision(entry);
         List<EntryField> before = FieldsOf(entry);
-        Dictionary<string, (FieldType Type, bool Protect)> decided = new(StringComparer.Ordinal);
+        Dictionary<string, (FieldType Type, bool Protect, bool Guessed)> decided = new(StringComparer.Ordinal);
 
         foreach (FieldWrite write in writes)
         {
@@ -341,7 +341,7 @@ internal sealed partial class KeePassInterop
 
         if (added.Count > 0 || before.Exists(field => field.Type is not null))
         {
-            StoreLayout(entry, [.. before.Select(field => decided.TryGetValue(field.Name, out var anew) ? new LayoutField(field.Name, anew.Type, true) : LayoutOf(field)), .. added]);
+            StoreLayout(entry, [.. before.Select(field => decided.TryGetValue(field.Name, out var anew) ? new LayoutField(field.Name, anew.Type, anew.Guessed) : LayoutOf(field)), .. added]);
         }
 
         MarkEdited(entry);

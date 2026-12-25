@@ -158,14 +158,15 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// The type and protection of a field whose type was a guess, once keypaste writes it another value or name: a new value is decided anew,
-    /// and a new name alone only ever hides. Null when the field keeps both.
+    /// and a new name alone only ever hides. A field somebody hid becomes a Secret that is no guess, so no later value shows it. Null when the
+    /// field keeps all of it.
     /// </summary>
     /// <param name="entry">The entry before the write.</param>
     /// <param name="field">The field as it is.</param>
     /// <param name="name">The name it is given.</param>
     /// <param name="value">The value it is given, or null to keep its own.</param>
     /// <param name="protect">The protection the write asks for, or null for none.</param>
-    private (FieldType Type, bool Protect)? Redecide(PwEntry entry, EntryField field, string name, string? value, bool? protect)
+    private (FieldType Type, bool Protect, bool Guessed)? Redecide(PwEntry entry, EntryField field, string name, string? value, bool? protect)
     {
         if (field.Type is not { } was || !field.IsTypeGuessed)
         {
@@ -183,22 +184,28 @@ internal sealed partial class KeePassInterop
 
         var wasShown = IsShownType(was);
 
+        FieldType ofBefore = FieldTypes.KeepingLines(FieldTypeGuesser.Guess(field.Name, before, isProtected: false, showsKnownValues: true), before);
+
         // A looser type named in the terminal is marked as a guess until the app confirms it, and is one keypaste would not have guessed.
-        if (wasShown && FieldTypes.KeepingLines(FieldTypeGuesser.Guess(field.Name, before, isProtected: false, showsKnownValues: true), before) != was)
+        if (wasShown && ofBefore != was)
         {
             return null;
         }
 
-        // Protecting a field shown in the clear is someone's own choice to hide it.
-        var hides = protect == true || (held.IsProtected && wasShown);
-        FieldType type = FieldTypes.KeepingLines(FieldTypeGuesser.Guess(name, value ?? before, hides, ShowsKnownValues), value ?? before);
+        // keypaste protects no value it would show, so one that is protected was hidden by somebody, in another program or under an earlier type.
+        if (held.IsProtected && IsShownType(ofBefore) && (wasShown || (was == FieldType.Secret && written && ShowsKnownValues)))
+        {
+            return (FieldType.Secret, true, false);
+        }
+
+        FieldType type = FieldTypes.KeepingLines(FieldTypeGuesser.Guess(name, value ?? before, protect == true, ShowsKnownValues), value ?? before);
 
         if (type == was || (!wasShown && (!written || (!ShowsKnownValues && IsShownType(type)))))
         {
             return null;
         }
 
-        return (type, !IsShownType(type) && (protect ?? (held.IsProtected || wasShown)));
+        return (type, !IsShownType(type) && (protect ?? (held.IsProtected || wasShown)), true);
     }
 
     private static bool IsShownType(FieldType type) => FieldTypes.Of(type).Group == FieldMenuGroup.CanBeShown;
@@ -210,7 +217,7 @@ internal sealed partial class KeePassInterop
             change is { From: { } from, To: { } to, Type: null }
             && before.Find(field => string.Equals(field.Name, from, StringComparison.Ordinal)) is { } field
             && Redecide(entry, field, to, change.Value, change.Protect) is { } decided
-                ? change with { Type = decided.Type, TypeGuessed = true, Protect = decided.Protect }
+                ? change with { Type = decided.Type, TypeGuessed = decided.Guessed, Protect = decided.Protect }
                 : change)];
 
         return fields.SequenceEqual(edit.Fields) ? edit : edit with { Fields = fields };
@@ -236,7 +243,7 @@ internal sealed partial class KeePassInterop
 
         foreach (var (change, given) in edit.Fields.Zip(asked.Fields))
         {
-            if (change is { To: { } to, Value: not null, Type: { } type, TypeGuessed: true } && (given.Type is null || ShowsKnownValues))
+            if (change is { To: { } to, Value: not null, Type: { } type } && (given.Type is null || (change.TypeGuessed && ShowsKnownValues)))
             {
                 ledger.Redecided(item, to, type);
             }

@@ -683,9 +683,15 @@ internal sealed partial class KeePassInterop
 
             List<StoredField> types = TypesOnlyTheOlderChanged(older, newer, shared, strings);
 
-            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon && !qualityCheck && !browserHide && !hiddenNotes && types.Count == 0
+            List<string> hidden = [.. newer.Strings.Select(field => field.Key).Where(name => !PwDefs.IsStandardField(name) && (Protected(older, shared, name) || Protected(newer, shared, name)))];
+            bool hides = hidden.Exists(name => !newer.Strings.Get(name)!.IsProtected);
+
+            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon && !qualityCheck && !browserHide && !hiddenNotes && types.Count == 0 && !hides
                 ? null
-                : new FieldsToKeep(older, strings, attachments, tags, kind, icon) { QualityCheck = qualityCheck, BrowserHide = browserHide, Types = types };
+                : new FieldsToKeep(older, strings, attachments, tags, kind, icon) { QualityCheck = qualityCheck, BrowserHide = browserHide, Types = types, Hidden = hidden };
+
+            static bool Protected(PwEntry copy, PwEntry shared, string name) =>
+                copy.Strings.Get(name) is { IsProtected: true } && shared.Strings.Get(name) is { IsProtected: false };
         }
 
         /// <summary>
@@ -790,6 +796,9 @@ internal sealed partial class KeePassInterop
             /// <summary>The field types of the older version's that join, as it stores them.</summary>
             internal List<StoredField> Types { get; init; } = [];
 
+            /// <summary>The fields either copy protected since the version both share, which stay protected whatever type joins.</summary>
+            internal IReadOnlyList<string> Hidden { get; init; } = [];
+
             internal void ApplyTo(PwEntry entry)
             {
                 if (QualityCheck)
@@ -846,6 +855,14 @@ internal sealed partial class KeePassInterop
                             // A value the newer version changed keeps its own protection at least, since the type was given to another.
                             entry.Strings.Set(field.Name, value.WithProtection(typed.IsProtected || (value.IsProtected && !SameString(entry, Older, field.Name))));
                         }
+                    }
+                }
+
+                foreach (string name in Hidden)
+                {
+                    if (entry.Strings.Get(name) is { IsProtected: false } value)
+                    {
+                        entry.Strings.Set(name, value.WithProtection(true));
                     }
                 }
 
