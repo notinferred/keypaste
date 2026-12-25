@@ -37,12 +37,16 @@ internal sealed partial class EntriesView : UserControl
     private HeldKeyboard? _heldBeforeLoosening;
     private readonly KeyboardTurn _looseningTurn;
 
+    private HeldKeyboard? _heldBeforeRules;
+    private readonly KeyboardTurn _rulesTurn;
+
     public EntriesView()
     {
         AvaloniaXamlLoader.Load(this);
 
         _turn = new KeyboardTurn(this);
         _looseningTurn = new KeyboardTurn(this);
+        _rulesTurn = new KeyboardTurn(this);
         _split = this.FindControl<ListDetail>("Split")!;
         _split.HidKeyboardPane += OnKeyboardPaneHid;
 
@@ -874,6 +878,11 @@ internal sealed partial class EntriesView : UserControl
                 _typedField = (anchor as EntryFieldRow)?.Name;
             }
 
+            if (_detail?.TypeAndRules is null)
+            {
+                ReturnFromRules();
+            }
+
             OpenUnder("TypeAndRulesPopup", _detail?.TypeAndRules?.Anchor);
         }
 
@@ -987,9 +996,47 @@ internal sealed partial class EntriesView : UserControl
         row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault()?.CopyButton
             ?? (Control?)row.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault();
 
-    /// <summary>Type and rules dismissed by a click outside it or Esc closes in the pane too, so it opens again from the field's menu.</summary>
+    /// <summary>Type and rules lies over the rows, so its first control takes the keyboard.</summary>
+    private void OnTypeAndRulesOpened(object? sender, EventArgs e)
+    {
+        if (sender is not Popup { Child: { } card } popup)
+        {
+            return;
+        }
+
+        // Now, while the menu it was chosen from still has the keyboard, since how the row was chosen isn't known once it has faded.
+        _heldBeforeRules = HeldKeyboard.In(this.FindControl<ContentControl>("EntryPane")!);
+        RowKeys.WaitForHeld(card);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (popup.IsOpen)
+                {
+                    var how = _heldBeforeRules is { IsShown: false } ? NavigationMethod.Pointer : NavigationMethod.Tab;
+                    _rulesTurn.Take(() => card.GetVisualDescendants().OfType<InputElement>()
+                        .FirstOrDefault(control => control is { Focusable: true, IsTabStop: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true })?.Focus(how));
+                }
+            },
+            DispatcherPriority.Input);
+    }
+
+    /// <summary>Gives the field the keyboard back, before the card is gone where that can be, since Avalonia then gives it back without its ring.</summary>
+    private void ReturnFromRules()
+    {
+        var held = _heldBeforeRules;
+        _heldBeforeRules = null;
+
+        if (held is { } before)
+        {
+            _rulesTurn.Take(() => before.Control.Focus(before.IsShown ? NavigationMethod.Tab : NavigationMethod.Pointer));
+        }
+    }
+
+    /// <summary>Type and rules dismissed by a click outside it or Esc closes in the pane too, so it opens again from the field's menu, and the field has the keyboard again.</summary>
     private void OnTypeAndRulesClosed(object? sender, EventArgs e)
     {
+        ReturnFromRules();
+
         if (sender is Popup { DataContext: EntryDetailViewModel { TypeAndRules: { } open } })
         {
             open.CloseCommand.Execute(null);

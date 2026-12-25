@@ -8,7 +8,7 @@ namespace Keypaste.Desktop.Controls;
 
 /// <summary>The control that held the keyboard in a part of the window about to be turned off or drawn again, either of which leaves the keyboard on nothing.</summary>
 /// <param name="Control">The control in the part; the one a menu or list opened from while the keyboard was in that.</param>
-/// <param name="IsShown">Whether its focus was drawn, as it is once a key moved it there.</param>
+/// <param name="IsShown">Whether its focus was drawn, as it is once a key moved it there, or a key chose the menu row that is taking it away.</param>
 internal sealed record HeldKeyboard(Control Control, bool IsShown)
 {
     /// <summary>What holds the keyboard in <paramref name="part"/> now, or null while something outside it does.</summary>
@@ -20,7 +20,8 @@ internal sealed record HeldKeyboard(Control Control, bool IsShown)
         {
             if (at is Control { Focusable: true } control && part.IsVisualAncestorOf(control))
             {
-                return new HeldKeyboard(control, focused!.Classes.Contains(":focus-visible"));
+                // A menu's row takes the keyboard without its focus drawn, however it was reached.
+                return new HeldKeyboard(control, focused!.Classes.Contains(":focus-visible") || (focused is MenuItem && HeldKeys.In(part).Count > 0));
             }
         }
 
