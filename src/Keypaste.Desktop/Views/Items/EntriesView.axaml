@@ -1494,7 +1494,7 @@
               <Popup x:Name="DeleteFieldPopup"
                      PlacementTarget="{Binding #ItemFields}"
                      Placement="Bottom"
-                     IsLightDismissEnabled="True"
+                     IsLightDismissEnabled="{Binding !IsDeletingField}"
                      ShouldUseOverlayLayer="True"
                      Opened="OnDeleteFieldOpened"
                      Closed="OnDeleteFieldClosed">
@@ -1507,7 +1507,13 @@
                     <TextBlock x:Name="DeleteFieldReadBy" Classes="caption" Text="{Binding RemovedFieldReadBy}" IsVisible="{Binding RemovedFieldReadBy, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
                     <StackPanel Classes="form-buttons end">
                       <Button x:Name="KeepField" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveFieldCommand}" />
-                      <Button x:Name="ConfirmDeleteField" Classes="danger" Content="{x:Static res:Strings.Delete}" Command="{Binding ConfirmRemoveFieldCommand}" />
+                      <Button x:Name="ConfirmDeleteField" Classes="danger" Classes.busy="{Binding IsDeletingField}" Command="{Binding ConfirmRemoveFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.Delete}">
+                        <ctl:BusyFace Classes="face">
+                          <ctl:Spinner IsVisible="{Binding IsDeletingField}" />
+                          <TextBlock Text="{x:Static res:Strings.Delete}" IsVisible="{Binding !IsDeletingField}" />
+                          <TextBlock Text="{x:Static res:Strings.Deleting}" IsVisible="{Binding IsDeletingField}" ctl:Announcer.Says="{x:Static res:Strings.Deleting}" />
+                        </ctl:BusyFace>
+                      </Button>
                     </StackPanel>
                   </StackPanel>
                 </Border>
