@@ -60,9 +60,8 @@ internal sealed partial class EntriesView : UserControl
         AddHandler(PointerPressedEvent, OnEditTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         // The one-time code's sheet is drawn over the window, out of this view, so its keys and clicks are heard on it.
-        var setup = this.FindControl<SheetBox>("TotpSetupBox")!;
-        setup.AddHandler(KeyDownEvent, OnSetupTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
-        setup.AddHandler(PointerPressedEvent, OnSetupTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
+        TotpSetup.AddHandler(KeyDownEvent, OnSetupTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
+        TotpSetup.AddHandler(PointerPressedEvent, OnSetupTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         // Return held since the menu that opened the sheet is no press on its key's box, which would save.
         var key = this.FindControl<MaskedInput>("NewTotp")!;
@@ -860,9 +859,12 @@ internal sealed partial class EntriesView : UserControl
         }
     }
 
+    // Over the window, outside this view's own tree.
+    private SheetBox TotpSetup => this.FindControl<SheetBox>("TotpSetupBox")!;
+
     private void HoldKeyboard()
     {
-        if (_held is not null || HeldKeyboard.In(this.FindControl<ContentControl>("EntryPane")!) is not { } keyboard)
+        if (_held is not null || (HeldKeyboard.In(this.FindControl<ContentControl>("EntryPane")!) ?? HeldKeyboard.In(TotpSetup)) is not { } keyboard)
         {
             return;
         }
@@ -883,7 +885,8 @@ internal sealed partial class EntriesView : UserControl
 
         _held = null;
 
-        if (held.Keyboard.GiveTo(held.Keyboard.Control))
+        // The sheet that closed gives the keyboard back itself, to where it was before.
+        if (held.Keyboard.GiveTo(held.Keyboard.Control) || TotpSetup.IsVisualAncestorOf(held.Keyboard.Control))
         {
             return;
         }

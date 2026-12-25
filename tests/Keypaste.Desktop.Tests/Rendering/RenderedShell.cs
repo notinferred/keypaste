@@ -325,9 +325,15 @@ internal sealed class RenderedShell : IDisposable
 
     internal void PressLock()
     {
-        Window.KeyPressQwerty(PhysicalKey.L, _command);
-        Window.KeyReleaseQwerty(PhysicalKey.L, _command);
+        PressCommand(PhysicalKey.L);
         UntilLocked();
+    }
+
+    /// <summary>Presses <paramref name="key"/> with this system's command key, ⌘ or Ctrl.</summary>
+    internal void PressCommand(PhysicalKey key)
+    {
+        Window.KeyPressQwerty(key, _command);
+        Window.KeyReleaseQwerty(key, _command);
     }
 
     /// <summary>Runs the window's work until a person's lock, which runs off the UI thread, has put the unlock screen up.</summary>

@@ -147,7 +147,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         AddTagCommand = new RelayCommand(() => AddDraftTag(DraftTag.Trim()), () => DraftTag.Trim().Length > 0);
         BeginSetTotpCommand = new RelayCommand(() => LeavingFieldForm(OpenSetTotp), () => !IsSettingTotp && !IsEditing);
         ConfirmSetTotpCommand = new AsyncRelayCommand(ConfirmSetTotpAsync, () => IsSettingTotp);
-        CancelSetTotpCommand = new RelayCommand(CancelSetTotp, () => IsSettingTotp);
+        CancelSetTotpCommand = new RelayCommand(CancelSetTotp, () => IsSettingTotp && !IsSaving);
         BeginRemoveTotpCommand = new RelayCommand(() => LeavingFieldForm(OpenRemoveTotp), () => !IsRemovingTotp && CanRemoveTotp);
         ConfirmRemoveTotpCommand = new AsyncRelayCommand(ConfirmRemoveTotpAsync, () => IsRemovingTotp);
         CancelRemoveTotpCommand = new RelayCommand(() => IsRemovingTotp = false, () => IsRemovingTotp);
@@ -2170,7 +2170,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Whether a change made here is being saved, while the edit takes no more input and Cancel waits for it.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(SaveCommand), nameof(CancelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(SaveCommand), nameof(CancelCommand), nameof(CancelSetTotpCommand))]
     internal partial bool IsSaving { get; private set; }
 
     /// <summary>Raised before a save turns the pane off and before its fields are drawn again, either of which would leave the keyboard on nothing.</summary>
