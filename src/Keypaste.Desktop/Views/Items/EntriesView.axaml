@@ -1528,7 +1528,7 @@
                      ShouldUseOverlayLayer="True"
                      Opened="OnTypeAndRulesOpened"
                      Closed="OnTypeAndRulesClosed">
-                <Border x:Name="TypeAndRules" Classes="popover type-and-rules" KeyboardNavigation.TabNavigation="Cycle"
+                <Border x:Name="TypeAndRules" Classes="popover type-and-rules" KeyboardNavigation.TabNavigation="Cycle" LostFocus="OnTypeAndRulesFocusLost"
                         DataContext="{Binding TypeAndRules}" x:DataType="itemsvm:TypeAndRulesViewModel"
                         AutomationProperties.Name="{x:Static res:Strings.TypeAndRules}"
                         ctl:FormKeys.Cancel="{Binding CloseCommand}">
