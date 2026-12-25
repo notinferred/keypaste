@@ -1134,9 +1134,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         return open.Select(AuthorityOf).Any(authority => authority?.LetAskAgain(line.Session, line.Requester, line.RequesterLabel, line.Entry, line.Field) == true);
     }
 
-    /// <summary>Builds the current destination's content.</summary>
+    /// <summary>Builds the current destination's content; nothing once disposed, which a save that ends after the lock still gets to.</summary>
     private void Show(Destination destination)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         // A lock can replace the screen while the question about what was typed on it is still open.
         KeepDraft();
 
@@ -1179,7 +1184,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
                     TerminalGrantsOf = (project, stage) => ShellGrantsOf(itemsVault, project, stage),
                     AskDiscard = AskDiscard,
-                    OfferUndo = (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
+                    OfferUndo = (said, undo) => ShowToast(said, ToastTone.Success, undo),
                     ChangedElsewhere = ShowChangeInView,
                 }),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
@@ -1837,7 +1842,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             opener,
             Clipboard,
             () => Account.Vaults.Where(vault => vault.Session.IsUnlocked).Select(vault => new SaveInChoice(vault.Session, vault.Title)).FirstOrDefault(),
-            (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
+            (said, undo) => ShowToast(said, ToastTone.Success, undo),
             CloseReceived,
             _clock,
             AccountSignIn(),
@@ -2181,7 +2186,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>A vault's watch saw its file change or a merge start or finish: the title bar reads the vault in view again, and the sidebar its marks.</summary>
     private void OnWatchChanged(object? sender, EventArgs e) => Post(() =>
     {
-        if (_disposed || sender is not VaultFileWatch watch)
+        if (sender is not VaultFileWatch watch)
         {
             return;
         }
@@ -2356,11 +2361,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// </summary>
     private void ShowMerged(AppVaultSession session, MergeResult merged)
     {
-        if (_disposed)
-        {
-            return;
-        }
-
         if (merged.Merged)
         {
             var shown = ReadsVault(session);
@@ -2625,7 +2625,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void OnSaved(object? sender, EventArgs e) => Post(() =>
     {
-        if (!_disposed && sender is AppVaultSession session)
+        if (sender is AppVaultSession session)
         {
             // Whoever made the change, and whether or not the screen reads again: a form open on it holds that off.
             if (Content is EnvSetsViewModel { OpenProject.ShowsAnItemThatNoLongerAnswers: true })
@@ -2658,13 +2658,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         AccessStrip.Refresh();
     });
 
-    private void OnUntilLockedChanged(object? sender, EventArgs e) => Post(() =>
-    {
-        if (!_disposed)
-        {
-            AccessStrip.Refresh();
-        }
-    });
+    private void OnUntilLockedChanged(object? sender, EventArgs e) => Post(AccessStrip.Refresh);
 
     // Agents carries the agent mark while the strip says an agent holds access.
     private void OnAccessStripChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -2699,11 +2693,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void OnTerminalEdited(object? sender, EditDone done) => Post(() =>
     {
-        if (_disposed)
-        {
-            return;
-        }
-
         ShowDone($"Saved keypaste {TerminalEdit.VerbOf(done.Action)} for {EntryNameSanitizer.SanitizePath(done.Item).Text}");
         ShowChangeInView();
     });
@@ -2725,7 +2714,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void OnEdited(object? sender, VaultEdit edit) => Post(() =>
     {
-        if (_disposed || sender is not AppVaultSession session)
+        if (sender is not AppVaultSession session)
         {
             return;
         }
@@ -2735,7 +2724,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         ReadVaultStatus();
     });
 
-    private void Post(Action action)
+    /// <summary>Runs <paramref name="action"/> on the window's thread, unless the shell is disposed by then: what it built would outlive the lock.</summary>
+    private void Post(Action action) => PostEvenDisposed(() =>
+    {
+        if (!_disposed)
+        {
+            action();
+        }
+    });
+
+    private void PostEvenDisposed(Action action)
     {
         if (_post is { } post)
         {
@@ -2764,13 +2762,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             TaskScheduler.Default);
     }
 
-    private void OnWaitingForTouch(object? sender, bool waiting) => Post(() =>
-    {
-        if (!_disposed)
-        {
-            IsWaitingForTouch = waiting;
-        }
-    });
+    private void OnWaitingForTouch(object? sender, bool waiting) => Post(() => IsWaitingForTouch = waiting);
 
     /// <summary>Keeps the lock's deadline from the warning and counts down to it each second.</summary>
     private void OnLockingSoon(object? sender, TimeSpan remaining)
@@ -2780,11 +2772,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         Post(() =>
         {
-            if (_disposed)
-            {
-                return;
-            }
-
             _countdownTimer?.Dispose();
             _lockWindow = remaining;
             _warnedWall = wall;
@@ -2801,7 +2788,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// </summary>
     private void ShowCountdown()
     {
-        if (_disposed || _countdownTimer is null)
+        if (_countdownTimer is null)
         {
             return;
         }
@@ -2827,6 +2814,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
+        _looking.Cancel();
+        _looking.Dispose();
         Removal?.Dispose();
         _session.Locked -= ForgetRecentSearches;
         _session.LockingSoon -= OnLockingSoon;
