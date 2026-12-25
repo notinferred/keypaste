@@ -171,7 +171,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
         return true;
     }
 
-    public bool TryList(EntryExposure exposure, [NotNullWhen(true)] out IReadOnlyList<ListedEntry>? names, out CredentialFailure failure)
+    public bool TryList(IAgentSight sight, [NotNullWhen(true)] out IReadOnlyList<ListedEntry>? names, out CredentialFailure failure)
     {
         names = null;
 
@@ -186,7 +186,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
         [
             .. _entries
                 .Select(name => new ListedEntry(name, ["password", "STRIPE_SECRET_KEY"], Tags(name)))
-                .Select(entry => (Entry: entry, Reach: exposure.Reach(entry.Name, entry.Tags)))
+                .Select(entry => (Entry: entry, Reach: sight.Reach(entry.Name, entry.Tags)))
                 .Where(listed => listed.Reach != ExposureReach.None)
                 .Select(listed => listed.Entry.Within(listed.Reach)),
         ];
@@ -201,7 +201,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
     internal bool? IndexedWithLinkedHosts { get; private set; }
 
     /// <summary>Both entries are on stripe.com's site, so each links to the other wherever both are exposed.</summary>
-    public bool TryIndex(EntryExposure exposure, bool showsUsername, bool showsLinkedHosts, [NotNullWhen(true)] out IReadOnlyList<IndexedEntry>? index, out CredentialFailure failure)
+    public bool TryIndex(IAgentSight sight, bool showsUsername, bool showsLinkedHosts, [NotNullWhen(true)] out IReadOnlyList<IndexedEntry>? index, out CredentialFailure failure)
     {
         index = null;
         IndexedWithLinkedHosts = showsLinkedHosts;
@@ -226,7 +226,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
                     References = showsLinkedHosts ? added.References : [],
                 }),
             ],
-            exposure);
+            sight);
         failure = CredentialFailure.None;
         return true;
     }

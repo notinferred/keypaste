@@ -148,10 +148,10 @@ public sealed partial class SessionValues
     /// <param name="stage">The stage.</param>
     /// <param name="variable">The variable.</param>
     /// <param name="variableId">The variable's ID from its reference, or empty.</param>
-    /// <param name="exposure">What the asking agent may see, or null for a run or the hook.</param>
+    /// <param name="sight">What the asking agent may see, or null for a run or the hook.</param>
     /// <param name="writes">Whether this vault may be written for the request, false when its set comes from another vault.</param>
     /// <returns>The survey.</returns>
-    public static ValueSurvey SurveyVariable(Vault vault, string project, string stage, string variable, string variableId, EntryExposure? exposure, bool writes = true)
+    public static ValueSurvey SurveyVariable(Vault vault, string project, string stage, string variable, string variableId, IAgentSight? sight, bool writes = true)
     {
         if (variableId.Length > 0)
         {
@@ -171,7 +171,7 @@ public sealed partial class SessionValues
         var shared = SharedNames(vault);
 
         // A shared name says no one item's tags, so only its path can put it within reach.
-        bool Sees(EntryName item, string field) => exposure is null || EntryExposure.Permits(exposure.Reach(item, shared.Contains(item) ? [] : vault.Tags(item) ?? []), field);
+        bool Sees(EntryName item, string field) => sight is null || sight.Permits(item, shared.Contains(item) ? [] : vault.Tags(item) ?? [], field);
 
         var survey = new ValueSurvey(ValueHolding.Missing) { Project = project, Stage = stage, Variable = variable };
         var held = Holder(vault, project, stage, variable);
@@ -212,7 +212,7 @@ public sealed partial class SessionValues
         var home = new EnvStore(vault).NewItemFor(project, variable);
         List<ValueSaveTarget> saves = [];
 
-        if (exposure is null || EntryExposure.Permits(exposure.Reach(home, vault.Tags(home) ?? [tag]), variable))
+        if (sight is null || sight.Permits(home, vault.Tags(home) ?? [tag], variable))
         {
             saves.Add(new ValueSaveTarget(string.Empty, EntryNameSanitizer.Sanitize(home.Title).Text, home.ShownFolder()));
         }
@@ -235,9 +235,9 @@ public sealed partial class SessionValues
     /// <param name="vault">The open vault.</param>
     /// <param name="item">The item's path.</param>
     /// <param name="field">The field.</param>
-    /// <param name="exposure">What the asking agent may see.</param>
+    /// <param name="sight">What the asking agent may see.</param>
     /// <returns>The survey.</returns>
-    internal static ValueSurvey SurveyField(Vault vault, string item, string field, EntryExposure exposure)
+    internal static ValueSurvey SurveyField(Vault vault, string item, string field, IAgentSight sight)
     {
         var name = EntryName.Parse(item);
 
@@ -248,7 +248,7 @@ public sealed partial class SessionValues
 
         var entry = vault.Find(name);
 
-        if (!EntryExposure.Permits(exposure.Reach(name, entry is null ? [] : vault.Tags(name) ?? []), field))
+        if (!sight.Permits(name, entry is null ? [] : vault.Tags(name) ?? [], field))
         {
             return ValueSurvey.Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see through this bridge");
         }

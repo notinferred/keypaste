@@ -53,7 +53,7 @@ public enum ExposureReach
 /// inherited rather than re-argued.
 /// </para>
 /// </remarks>
-public sealed class EntryExposure
+public sealed class EntryExposure : Approval.IAgentSight
 {
     /// <summary>The most globs one server may be given.</summary>
     public const int MaximumGlobs = 16;

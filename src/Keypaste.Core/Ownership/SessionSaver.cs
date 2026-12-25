@@ -59,7 +59,7 @@ public sealed partial class SessionSaver
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out _))
+        if (!AgentSight.TryRead(request.Exposure, out var sight, out _))
         {
             return Refused(AuditMethod.Failed, "this bridge's --expose is not usable");
         }
@@ -103,7 +103,7 @@ public sealed partial class SessionSaver
 
         // The same check a request for the value would meet, on the item that will hold it, so an agent cannot plant a value
         // where it could not see one, nor learn by asking that a place it cannot see exists.
-        if (check.Holder is not { } holder || !EntryExposure.Permits(exposure.Reach(holder, check.HolderTags), request.Named))
+        if (check.Holder is not { } holder || !sight.Permits(holder, check.HolderTags, request.Named))
         {
             return Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see through this bridge");
         }
@@ -117,7 +117,7 @@ public sealed partial class SessionSaver
 
         if (request.Supplied)
         {
-            return await DecideSuppliedAsync(request, connectionId, lifetime, record, vault, check, holder, exposure, scene, waiting, cancellationToken).ConfigureAwait(false);
+            return await DecideSuppliedAsync(request, connectionId, lifetime, record, vault, check, holder, sight, scene, waiting, cancellationToken).ConfigureAwait(false);
         }
         var prompt = SavePrompt.For(request.ClientName, request.ClientLabel, where, request.Named, request.Reason) with
         {

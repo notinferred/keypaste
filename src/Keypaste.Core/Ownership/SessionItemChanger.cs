@@ -65,7 +65,7 @@ public sealed class SessionItemChanger
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out _))
+        if (!AgentSight.TryRead(request.Exposure, out var sight, out _))
         {
             return Refused(AuditMethod.Failed, "this bridge's --expose is not usable");
         }
@@ -94,7 +94,7 @@ public sealed class SessionItemChanger
 
         if (!source.TryResolve(request.Entry, out var name, out var failure))
         {
-            IReadOnlyList<EntryName> seen = failure == CredentialFailure.Ambiguous ? ((ICredentialSource)source).Seen(request.Entry, exposure) : [];
+            IReadOnlyList<EntryName> seen = failure == CredentialFailure.Ambiguous ? ((ICredentialSource)source).Seen(request.Entry, sight) : [];
 
             if (seen is [var only])
             {
@@ -115,7 +115,7 @@ public sealed class SessionItemChanger
 
         // The re-check that makes a handle safe, and stricter than a request for a value: a reach through a project tag
         // shows only an item's project variables, which is not the item, so it changes nothing.
-        switch (exposure.Reach(name, vault.Tags(name) ?? []))
+        switch (sight.Reach(name, vault.Tags(name) ?? []))
         {
             case ExposureReach.None:
                 return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge");

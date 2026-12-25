@@ -1,3 +1,5 @@
+using Keypaste.Core.Approval;
+
 namespace Keypaste.Core;
 
 /// <summary>What an agent searches for: any of text, a host, a kind, an item it is related to and a project, all of which must match.</summary>
@@ -108,17 +110,17 @@ public static class AccessIndex
 
     /// <summary>The entries an exposure reaches, each as its reach shows it.</summary>
     /// <param name="index">Every entry, as <see cref="Vault.ReadSavedIndex"/> reads them.</param>
-    /// <param name="exposure">What may be named.</param>
+    /// <param name="sight">What may be named.</param>
     /// <returns>The admitted entries, in the vault's order.</returns>
-    public static IReadOnlyList<IndexedEntry> Admitted(IEnumerable<IndexedEntry> index, EntryExposure exposure)
+    public static IReadOnlyList<IndexedEntry> Admitted(IEnumerable<IndexedEntry> index, IAgentSight sight)
     {
         ArgumentNullException.ThrowIfNull(index);
-        ArgumentNullException.ThrowIfNull(exposure);
+        ArgumentNullException.ThrowIfNull(sight);
 
         return
         [
             .. index
-                .Select(entry => (Entry: entry, Reach: exposure.Reach(entry.Listing.Name, entry.Listing.Tags)))
+                .Select(entry => (Entry: entry, Reach: sight.Reach(entry.Listing.Name, entry.Listing.Tags)))
                 .Where(admitted => admitted.Reach != ExposureReach.None)
                 .Select(admitted => admitted.Entry.Within(admitted.Reach)),
         ];

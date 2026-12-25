@@ -121,14 +121,14 @@ public interface ICredentialSource
 
     /// <summary>The items an ambiguous path names that an agent sees at all, so what it is told never shows that another is there.</summary>
     /// <param name="entryArgument">The argument <see cref="TryResolve"/> found ambiguous.</param>
-    /// <param name="exposure">What the agent's bridge exposes.</param>
+    /// <param name="sight">What the agent's bridge exposes.</param>
     /// <returns>The items' names, each carrying its UUID; empty when the agent sees none or the argument is no path.</returns>
-    IReadOnlyList<EntryName> Seen(string entryArgument, EntryExposure exposure)
+    IReadOnlyList<EntryName> Seen(string entryArgument, IAgentSight sight)
     {
-        ArgumentNullException.ThrowIfNull(exposure);
+        ArgumentNullException.ThrowIfNull(sight);
 
         return TryChoose(entryArgument, out var items, out _)
-            ? [.. items.Select(item => item.Name).Where(name => exposure.Reach(name, Tags(name)) != ExposureReach.None)]
+            ? [.. items.Select(item => item.Name).Where(name => sight.Reach(name, Tags(name)) != ExposureReach.None)]
             : [];
     }
 

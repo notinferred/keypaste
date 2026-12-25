@@ -119,7 +119,7 @@ public sealed partial class SessionAuthority
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out _))
+        if (!AgentSight.TryRead(request.Exposure, out var sight, out _))
         {
             return Refused(AuditMethod.Failed, "this bridge's --expose is not usable");
         }
@@ -143,7 +143,7 @@ public sealed partial class SessionAuthority
         {
             var tags = vault.Tags(item) ?? [];
             return !EnvProfileNames.RequiresLiveApproval(tags)
-                && EntryExposure.Permits(exposure.Reach(item, tags), field)
+                && sight.Permits(item, tags, field)
                 && _inner.Decide(rules, request.ClientLabel, item, field) is { Rule: not AccessRule.Block, Release: ReleaseForm.Value } decided
                 && FieldRelease.Reaches(decided.Type);
         }
@@ -151,8 +151,8 @@ public sealed partial class SessionAuthority
         try
         {
             survey = request.ForProject
-                ? SessionValues.SurveyVariable(vault, request.Project, request.Stage, request.Variable, request.VariableId, exposure)
-                : SessionValues.SurveyField(vault, request.Item, request.Field, exposure);
+                ? SessionValues.SurveyVariable(vault, request.Project, request.Stage, request.Variable, request.VariableId, sight)
+                : SessionValues.SurveyField(vault, request.Item, request.Field, sight);
             suggestions = survey.Holding == ValueHolding.Held || (request.ForProject && EnvProfileNames.IsProtected(survey.Stage))
                 ? []
                 : ExistingValues.Matching(vault, survey.Variable, MayOffer);
@@ -215,14 +215,13 @@ public sealed partial class SessionAuthority
         var label = request.ClientLabel;
         var asker = ApprovalGate.Asker(label, connectionId);
         var deniedKey = ValueRequestRules.DeniedKey(asker, request.ForProject ? $"{survey.Project}/{survey.Stage}" : survey.Item, survey.Variable);
-        // A value the vault does not hold has no type yet, so it is decided as a Secret, never looser.
-        var ruled = rules.Decide(label, null, survey.Variable, FieldType.Secret, request.ForProject ? [survey.Project] : []);
+        var ruled = ApproverHandler.DecideMissing(rules, label, survey.Variable, request.ForProject ? [survey.Project] : []);
         var plan = ValueRequestRules.Plan(
             !request.ForProject,
             survey.Stage,
             survey.Holding,
             ruled.Rule,
-            runs: request.AllowRun && AgentNames.IsNamed(label) && rules.Runs(label),
+            runs: request.AllowRun && AgentNames.IsNamed(label) && ApproverHandler.MayRun(rules, label, out _),
             values.DeniedAt(deniedKey, lifetime.Id));
 
         if (plan.Step == ValueStep.Refuse)

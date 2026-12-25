@@ -25,13 +25,13 @@ public sealed partial class SessionSaver
         Vault vault,
         SaveCheck check,
         EntryName holder,
-        EntryExposure exposure,
+        IAgentSight sight,
         EditScene scene,
         CancellationToken waiting,
         CancellationToken cancellationToken)
     {
         var value = request.Value!;
-        var targets = Targets(request, vault, check, holder, exposure);
+        var targets = Targets(request, vault, check, holder, sight);
         var prompt = SuppliedValuePrompt.For(request.ClientName, request.ClientLabel, request.Named, request.Project, request.Environment, request.Reason, value, [.. targets.Select(target => target.Shown)]);
         var where = request.ForProject ? request.Where : TerminalEdit.PathOf(holder);
         var said = await _gate.AskAsync($"save\0{where}\0{request.Named}", prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
@@ -128,7 +128,7 @@ public sealed partial class SessionSaver
     /// Where the value may go: the place the request names first, as a save there is checked, then, for a project's variable the stage
     /// holds nowhere yet, the stage's other items the agent can see that have no field of that name.
     /// </summary>
-    private static List<(SuppliedTarget Shown, EntryName? Member)> Targets(SaveRequest request, Vault vault, SaveCheck check, EntryName holder, EntryExposure exposure)
+    private static List<(SuppliedTarget Shown, EntryName? Member)> Targets(SaveRequest request, Vault vault, SaveCheck check, EntryName holder, IAgentSight sight)
     {
         List<(SuppliedTarget Shown, EntryName? Member)> targets =
         [
@@ -156,7 +156,7 @@ public sealed partial class SessionSaver
                 || shared.Contains(member)
                 || ReservedGroups.IsReserved(member.GroupPath)
                 || vault.Fields(member)?.Any(field => string.Equals(field.Name, request.Key, StringComparison.Ordinal)) != false
-                || !EntryExposure.Permits(exposure.Reach(member, vault.Tags(member) ?? []), request.Key))
+                || !sight.Permits(member, vault.Tags(member) ?? [], request.Key))
             {
                 continue;
             }

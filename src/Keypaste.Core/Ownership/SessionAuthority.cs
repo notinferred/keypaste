@@ -1292,7 +1292,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             return Refuse(EnvOutcome.Invalid, AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out var globError))
+        if (!AgentSight.TryRead(request.Exposure, out var sight, out var globError))
         {
             return Refuse(EnvOutcome.Invalid, AuditMethod.Failed, $"this bridge's --expose is not usable: {globError}");
         }
@@ -1304,12 +1304,12 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         // Before anything is resolved, so an agent that may not run commands learns nothing of the vault from a run.
-        if (!rules.Runs(request.ClientLabel))
+        if (!ApproverHandler.MayRun(rules, request.ClientLabel, out var runOff))
         {
             environments.Narrate?.Invoke($"refused a run for {ConnectedClient.Named(request.ClientLabel, request.ClientName)}: run is off for it on this computer");
             return Refuse(EnvOutcome.Unauthorized, AuditMethod.RunOff, "run is off for this agent; a person turns it on in the app's Agents, or with keypaste agents set") with
             {
-                Decided = request.ClientLabel is { } label && rules.RunFor(label) is false ? AuditDecider.OfNamedRule($"runs for {label}") : AuditDecider.Default,
+                Decided = runOff,
             };
         }
 
@@ -1372,7 +1372,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             // What the agent can see first, so a set outside it is refused as out of scope whatever its size (T-4).
             // A File variable is reached as its project's variable is, by its own name.
-            if (entries.Any(entry => !EntryExposure.Permits(exposure.Reach(entry.Name, _inner.Tags(entry.Name)), RequestSubject.Parse(entry.Field).Name)))
+            if (entries.Any(entry => !sight.Permits(entry.Name, _inner.Tags(entry.Name), RequestSubject.Parse(entry.Field).Name)))
             {
                 (refused, refusedMethod) = ("a variable's item or field is outside what this agent can see through this bridge", AuditMethod.OutOfScope);
                 return false;
@@ -1413,7 +1413,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                     return false;
                 }
 
-                if (source is not null && !EntryExposure.Permits(exposure.Reach(source.Item, _inner.Tags(source.Item)), source.Field))
+                if (source is not null && !sight.Permits(source.Item, _inner.Tags(source.Item), source.Field))
                 {
                     (refused, refusedMethod) = ($"{EntryNameSanitizer.Sanitize(field).Text} is a reference to {source.Shown}, which this agent can't reach through this bridge", AuditMethod.OutOfScope);
                     return false;
@@ -1498,7 +1498,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         bool IsInView(EnvSource variable) =>
-            EntryExposure.Permits(exposure.Reach(variable.Entry, _inner.Tags(variable.Entry)), RequestSubject.Parse(variable.Field).Name);
+            sight.Permits(variable.Entry, _inner.Tags(variable.Entry), RequestSubject.Parse(variable.Field).Name);
 
         // A variable the bridge doesn't reach is left in, so the run is refused as out of scope and names nothing to the agent (T-4).
         bool IsWithheld(EnvSource variable)

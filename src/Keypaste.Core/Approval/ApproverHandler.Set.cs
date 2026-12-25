@@ -39,7 +39,7 @@ public sealed partial class ApproverHandler
             return SetRefused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}", []);
         }
 
-        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out var globError))
+        if (!AgentSight.TryRead(request.Exposure, out var sight, out var globError))
         {
             return SetRefused(AuditMethod.Failed, $"this bridge's --expose is not usable: {globError}", []);
         }
@@ -62,7 +62,7 @@ public sealed partial class ApproverHandler
                     return ForSet(Unresolved(failure), shown);
                 }
 
-                switch (_source.Seen(item.Entry, exposure))
+                switch (_source.Seen(item.Entry, sight))
                 {
                     case [var only]:
                         name = only;
@@ -84,7 +84,7 @@ public sealed partial class ApproverHandler
                 items.Add(id);
             }
 
-            if (Within(exposure, name, item.Field) is { } outside)
+            if (Within(sight, name, item.Field) is { } outside)
             {
                 return SetRefused(AuditMethod.OutOfScope, outside, shown);
             }
@@ -97,7 +97,7 @@ public sealed partial class ApproverHandler
             return SetRefused(AuditMethod.InvalidRequest, "the request's items must name each field once", shown);
         }
 
-        if (Unlinked(exposure, rules, asked, shown) is { } unlinked)
+        if (Unlinked(sight, rules, asked, shown) is { } unlinked)
         {
             return unlinked;
         }
@@ -116,7 +116,7 @@ public sealed partial class ApproverHandler
                 return SetRefused(AuditMethod.Blocked, blocked, shown) with { Decided = AuditDecider.Of(decided) };
             }
 
-            if (Lacking(exposure, [entry], field) is { } lacking)
+            if (Lacking(sight, [entry], field) is { } lacking)
             {
                 return SetRefused(AuditMethod.InvalidRequest, $"{EntryName.Shown(entry)}: {lacking}", shown);
             }
@@ -151,12 +151,12 @@ public sealed partial class ApproverHandler
     }
 
     /// <summary>Why the bridge does not let the agent name this field of this item, or null when it does.</summary>
-    private string? Within(EntryExposure exposure, EntryName name, string field)
+    private string? Within(IAgentSight sight, EntryName name, string field)
     {
-        var reach = exposure.Reach(name, _source.Tags(name));
+        var reach = sight.Reach(name, _source.Tags(name));
 
         return reach == ExposureReach.None ? _outside
-            : !EntryExposure.Permits(reach, field) ? "this agent reaches the item through an environment tag, which lets it see only the item's environment variables"
+            : !sight.Permits(name, _source.Tags(name), field) ? "this agent reaches the item through an environment tag, which lets it see only the item's environment variables"
             : null;
     }
 
@@ -164,9 +164,9 @@ public sealed partial class ApproverHandler
     /// Refuses a set naming an item that is neither its anchor nor one a search that found the anchor links to it, among the items the
     /// exposure admits and under the Settings that decide what a search shows; null when every item is one of those.
     /// </summary>
-    private SetReply? Unlinked(EntryExposure exposure, AgentRules rules, List<(EntryName Entry, string Field)> asked, List<string> shown)
+    private SetReply? Unlinked(IAgentSight sight, AgentRules rules, List<(EntryName Entry, string Field)> asked, List<string> shown)
     {
-        if (!_lister.TryIndex(exposure, rules.Shows(null, FieldType.Text), rules.ShowsLinkedHosts, out var index, out var failure))
+        if (!_lister.TryIndex(sight, rules.Shows(null, FieldType.Text), rules.ShowsLinkedHosts, out var index, out var failure))
         {
             return IsStale(failure)
                 ? SetRefused(AuditMethod.VaultChanged, Stale(failure, "a set"), shown)
@@ -174,7 +174,7 @@ public sealed partial class ApproverHandler
         }
 
         var anchor = asked[0].Entry;
-        var admitted = AccessIndex.Admitted(index, exposure);
+        var admitted = AccessIndex.Admitted(index, sight);
 
         if (admitted.FirstOrDefault(entry => entry.Listing.Name.IsSameItem(anchor)) is not { } indexed)
         {

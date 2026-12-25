@@ -293,6 +293,33 @@ public sealed partial class ApproverHandler
         return _source.IsNotSecret(name, field) ? decided.ForNotSecret() : decided;
     }
 
+    /// <summary>How the rules decide a value the vault does not hold: as a Secret, never looser, since it has no type yet.</summary>
+    /// <param name="rules">The rules now.</param>
+    /// <param name="agent">The agent's name, or null for an unnamed one.</param>
+    /// <param name="field">The field it is to be kept in.</param>
+    /// <param name="projects">The projects it is for.</param>
+    /// <returns>The decision.</returns>
+    public static DecidedRule DecideMissing(AgentRules rules, string? agent, RequestSubject field, IReadOnlyList<string> projects)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+
+        return rules.Decide(agent, null, field, FieldType.Secret, projects);
+    }
+
+    /// <summary>Whether an agent may ask to run a command at all, and what says it may not.</summary>
+    /// <param name="rules">The rules now.</param>
+    /// <param name="agent">The agent's name, or null for an unnamed one.</param>
+    /// <param name="decider">What decided a refusal, otherwise null.</param>
+    /// <returns><see langword="true"/> when it may; each command is still asked about.</returns>
+    public static bool MayRun(AgentRules rules, string? agent, [NotNullWhen(false)] out AuditDecider? decider)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+
+        decider = rules.Runs(agent) ? null
+            : agent is not null && rules.RunFor(agent) is false ? AuditDecider.OfNamedRule($"runs for {agent}") : AuditDecider.Default;
+        return decider is null;
+    }
+
     /// <summary>Where a field whose whole value is a reference leads, as a run's set decides it: the source, or why it leads nowhere.</summary>
     /// <param name="name">The entry holding the field.</param>
     /// <param name="field">The field as a request names it.</param>
@@ -322,7 +349,7 @@ public sealed partial class ApproverHandler
         // Complete on all three paths: this handler hands on every name the lister gave it, and a
         // refusal that names nothing has left nothing out. What one frame can carry is decided in
         // ApproverProtocol, which is the only place that knows what a name costs to encode.
-        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out _))
+        if (!AgentSight.TryRead(request.Exposure, out var sight, out _))
         {
             return ValueTask.FromResult(
                 new NamesReply(false, [], "this bridge's --expose is not usable", true) { Refusal = AuditMethod.Failed });
@@ -334,7 +361,7 @@ public sealed partial class ApproverHandler
             return ValueTask.FromResult(new NamesReply(false, [], Unusable(problem), true) { Refusal = AuditMethod.Failed });
         }
 
-        if (!_lister.TryList(exposure, out var names, out var failure))
+        if (!_lister.TryList(sight, out var names, out var failure))
         {
             return ValueTask.FromResult(
                 IsStale(failure)
@@ -345,7 +372,7 @@ public sealed partial class ApproverHandler
         List<ListedEntry> seen =
         [
             .. names
-                .Select(entry => (Entry: entry, Reach: exposure.Reach(entry.Name, entry.Tags)))
+                .Select(entry => (Entry: entry, Reach: sight.Reach(entry.Name, entry.Tags)))
                 .Where(listed => listed.Reach != ExposureReach.None)
                 .Select(listed => listed.Entry.Within(listed.Reach)),
         ];
@@ -362,7 +389,7 @@ public sealed partial class ApproverHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out _))
+        if (!AgentSight.TryRead(request.Exposure, out var sight, out _))
         {
             return ValueTask.FromResult(
                 new FindReply(false, [], "this bridge's --expose is not usable", true) { Refusal = AuditMethod.Failed });
@@ -382,7 +409,7 @@ public sealed partial class ApproverHandler
                 new FindReply(false, [], "a search names text, a host, a kind, a related item or a project", true) { Refusal = AuditMethod.InvalidRequest });
         }
 
-        if (!_lister.TryIndex(exposure, rules.Shows(Named(request.ClientLabel), FieldType.Text), rules.ShowsLinkedHosts, out var index, out var failure))
+        if (!_lister.TryIndex(sight, rules.Shows(Named(request.ClientLabel), FieldType.Text), rules.ShowsLinkedHosts, out var index, out var failure))
         {
             return ValueTask.FromResult(
                 IsStale(failure)
@@ -390,7 +417,7 @@ public sealed partial class ApproverHandler
                     : new FindReply(false, [], Explain(failure), true));
         }
 
-        var admitted = AccessIndex.Admitted(index, exposure);
+        var admitted = AccessIndex.Admitted(index, sight);
 
         var page = AccessIndex.Find(admitted, query, request.Limit);
 
@@ -420,7 +447,7 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out var globError))
+        if (!AgentSight.TryRead(request.Exposure, out var sight, out var globError))
         {
             return Refused(AuditMethod.Failed, $"this bridge's --expose is not usable: {globError}");
         }
@@ -435,13 +462,13 @@ public sealed partial class ApproverHandler
         {
             if (failure == CredentialFailure.Ambiguous && _source.TryChoose(request.Entry, out var items, out failure))
             {
-                return await PickAsync(request, rules, exposure, items, connectionId, cancellationToken).ConfigureAwait(false);
+                return await PickAsync(request, rules, sight, items, connectionId, cancellationToken).ConfigureAwait(false);
             }
 
             return Unresolved(failure);
         }
 
-        return await DecideAsync(request, rules, exposure, name, connectionId, cancellationToken).ConfigureAwait(false);
+        return await DecideAsync(request, rules, sight, name, connectionId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -466,7 +493,7 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.InvalidRequest, "that field is never given to an agent or a command");
         }
 
-        if (!EntryExposure.TryCreate(request.Exposure, out var exposure, out var globError))
+        if (!AgentSight.TryRead(request.Exposure, out var sight, out var globError))
         {
             return Refused(AuditMethod.Failed, $"this bridge's --expose is not usable: {globError}");
         }
@@ -498,7 +525,7 @@ public sealed partial class ApproverHandler
 
         if (forAgent)
         {
-            if (!Reaches(exposure, name, request.Field))
+            if (!Reaches(sight, name, request.Field))
             {
                 return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge") with { Item = item };
             }
@@ -547,11 +574,11 @@ public sealed partial class ApproverHandler
     private static string PathKey(EntryName name) => TerminalEdit.PathOf(name).Replace('|', '/');
 
     /// <summary>Whether the bridge lets the agent name this field of this item.</summary>
-    private bool Reaches(EntryExposure exposure, EntryName name, string field) =>
-        EntryExposure.Permits(exposure.Reach(name, _source.Tags(name)), field);
+    private bool Reaches(IAgentSight sight, EntryName name, string field) =>
+        sight.Permits(name, _source.Tags(name), field);
 
     /// <summary>Why a request for a field none of these items holds is refused before a person is asked, naming the fields the agent may ask for instead; null when one holds it.</summary>
-    private string? Lacking(EntryExposure exposure, IReadOnlyList<EntryName> names, string field)
+    private string? Lacking(IAgentSight sight, IReadOnlyList<EntryName> names, string field)
     {
         List<string> others = [];
 
@@ -562,8 +589,8 @@ public sealed partial class ApproverHandler
                 return null;
             }
 
-            var reach = exposure.Reach(name, _source.Tags(name));
-            others.AddRange(fields.Where(other => EntryExposure.Permits(reach, other)));
+            var tags = _source.Tags(name);
+            others.AddRange(fields.Where(other => sight.Permits(name, tags, other)));
         }
 
         List<string> named = [.. others.Distinct(StringComparer.Ordinal).Select(other => EntryNameSanitizer.Sanitize(other, CredentialFields.MaximumFieldLength).Text)];
@@ -583,7 +610,7 @@ public sealed partial class ApproverHandler
     private async ValueTask<CredentialReply> DecideAsync(
         CredentialRequest request,
         AgentRules rules,
-        EntryExposure exposure,
+        IAgentSight sight,
         EntryName name,
         string connectionId,
         CancellationToken cancellationToken,
@@ -592,14 +619,14 @@ public sealed partial class ApproverHandler
         // The re-check that makes handles safe. The bridge can test a path against its globs
         // before forwarding, but it cannot resolve a handle or read a tag without the vault, so
         // without this a handle would be the way around what the agent may see.
-        var reach = exposure.Reach(name, _source.Tags(name));
+        var reach = sight.Reach(name, _source.Tags(name));
 
         if (reach == ExposureReach.None)
         {
             return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge");
         }
 
-        if (!EntryExposure.Permits(reach, request.Field))
+        if (!sight.Permits(name, _source.Tags(name), request.Field))
         {
             return Refused(AuditMethod.OutOfScope, "this agent reaches the item through an environment tag, which lets it see only the item's environment variables");
         }
@@ -628,14 +655,13 @@ public sealed partial class ApproverHandler
             if (source is not null)
             {
                 var through = new Referred(name, request.Field, source.Shown, RequiresLiveApproval(name));
-                var sourceReach = exposure.Reach(source.Item, _source.Tags(source.Item));
 
-                if (sourceReach == ExposureReach.None || !EntryExposure.Permits(sourceReach, source.Field))
+                if (!sight.Permits(source.Item, _source.Tags(source.Item), source.Field))
                 {
                     return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach through this bridge", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
                 }
 
-                var reply = await DecideAsync(request with { Field = source.Field }, rules, exposure, source.Item, connectionId, cancellationToken, through).ConfigureAwait(false);
+                var reply = await DecideAsync(request with { Field = source.Field }, rules, sight, source.Item, connectionId, cancellationToken, through).ConfigureAwait(false);
 
                 // The line names the field asked for, and in its reason the source that decided it.
                 return reply with { Entry = EntryName.Shown(name), Item = _source.ItemId(name), Typed = through.Naming(reply.Typed) };
@@ -662,7 +688,7 @@ public sealed partial class ApproverHandler
         }
 
         // After a Block, whose refusal says nothing about whether the field is there.
-        if (referred is null && request.Attachment is null && Lacking(exposure, [name], request.Field) is { } lacking)
+        if (referred is null && request.Attachment is null && Lacking(sight, [name], request.Field) is { } lacking)
         {
             return Refused(AuditMethod.InvalidRequest, lacking, display) with { Item = itemId };
         }
@@ -816,7 +842,7 @@ public sealed partial class ApproverHandler
     private async ValueTask<CredentialReply> PickAsync(
         CredentialRequest request,
         AgentRules rules,
-        EntryExposure exposure,
+        IAgentSight sight,
         IReadOnlyList<AnsweringItem> items,
         string connectionId,
         CancellationToken cancellationToken)
@@ -824,7 +850,7 @@ public sealed partial class ApproverHandler
         var agent = Named(request);
         var subject = Subject(request);
 
-        List<AnsweringItem> seen = [.. items.Where(item => Reaches(exposure, item.Name, request.Field))];
+        List<AnsweringItem> seen = [.. items.Where(item => Reaches(sight, item.Name, request.Field))];
 
         List<AnsweringItem> offered = [.. seen.Where(item => Decide(rules, agent, item.Name, subject).Rule != AccessRule.Block)];
 
@@ -835,12 +861,12 @@ public sealed partial class ApproverHandler
             case 0:
                 return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge");
             case 1:
-                return await DecideAsync(request, rules, exposure, offered[0].Name, connectionId, cancellationToken).ConfigureAwait(false);
+                return await DecideAsync(request, rules, sight, offered[0].Name, connectionId, cancellationToken).ConfigureAwait(false);
         }
 
         if (request.Attachment is null)
         {
-            if (Lacking(exposure, [.. offered.Select(item => item.Name)], request.Field) is { } lacking)
+            if (Lacking(sight, [.. offered.Select(item => item.Name)], request.Field) is { } lacking)
             {
                 return Refused(AuditMethod.InvalidRequest, lacking, EntryName.Shown(offered[0].Name));
             }
