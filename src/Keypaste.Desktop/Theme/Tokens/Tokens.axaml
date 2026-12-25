@@ -1298,7 +1298,7 @@
   <Thickness x:Key="KpImportTargetMargin">0,0,0,8</Thickness>
   <Thickness x:Key="KpImportLinePad">14,9,14,10</Thickness>
   <Thickness x:Key="KpImportSameMargin">24,0,0,0</Thickness>
-  <Thickness x:Key="KpHandHeadPad">14,8,12,8</Thickness>
+  <Thickness x:Key="KpHandHeadPad">14,8</Thickness>
   <x:Double x:Key="KpAgentsHeadHeight">38</x:Double>
   <x:Double x:Key="KpAgentsRowHeight">46</x:Double>
   <x:Double x:Key="KpAgentsDash">2</x:Double>

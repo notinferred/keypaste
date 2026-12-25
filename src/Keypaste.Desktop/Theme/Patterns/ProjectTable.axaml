@@ -824,6 +824,7 @@
     <Setter Property="BorderThickness" Value="{StaticResource KpTableHeadLine}" />
   </Style>
   <Style Selector="Border.hand-head > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpTableNameGap}" />
     <Setter Property="Margin" Value="{StaticResource KpImportSameMargin}" />
   </Style>
   <Style Selector="Border.hand-head TextBlock">

@@ -316,21 +316,14 @@ internal sealed class TableCellView : Border
             Opened = null;
             ShowActions();
 
-            if (this.IsAttachedToVisualTree())
+            // It also closes as its rows are built again under it, which can't be laid out until that ends.
+            Dispatcher.UIThread.Post(() =>
             {
-                _grid.FocusSpot();
-            }
-            else
-            {
-                // The rows are being built again under the popover, and can't be laid out until that ends.
-                Dispatcher.UIThread.Post(() =>
+                if (_grid.IsAttachedToVisualTree() && Table?.Editing is null)
                 {
-                    if (_grid.IsAttachedToVisualTree())
-                    {
-                        _grid.FocusSpot();
-                    }
-                });
-            }
+                    _grid.FocusSpot();
+                }
+            });
         };
         Opened = popover;
         Classes.Add("open");
