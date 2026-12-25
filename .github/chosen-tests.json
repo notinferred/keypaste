@@ -1,0 +1,19 @@
+{
+ "candidate": "61c582a215f10235bb784c9b62d6fcd4c8adc144",
+ "old": "61c582a215f10235bb784c9b62d6fcd4c8adc144",
+ "old_tests": [],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "old",
+   "old": "0e04750c04d3ba2cb16f57a2221a257d6ee7cb84",
+   "classes": [
+    "Keypaste.Core.Tests.HiddenBySomebodyTests",
+    "Keypaste.Core.Tests.SealedAgentRulesTests",
+    "Keypaste.Core.Tests.TypeRulesTests"
+   ],
+   "trait": "",
+   "name": "broken-c"
+  }
+ ]
+}
