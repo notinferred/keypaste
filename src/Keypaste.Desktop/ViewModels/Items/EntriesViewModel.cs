@@ -1224,6 +1224,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         detail.FormClosed = ShowHeldChange;
         detail.ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null;
         detail.OpenStage = stage => OpenStage?.Invoke(stage, session);
+        detail.OpenAgents = () => OpenAgents?.Invoke(session);
         detail.OfferUndo = (notice, field, reverse) => Offer(reverse is null ? null : new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice, field);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
     }
@@ -1498,6 +1499,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Opens a project's stage of a vault in Projects, as a variable's page and Details' Projects row do; the shell's.</summary>
     internal Action<ProjectMembership, AppVaultSession>? OpenStage { get; init; }
+
+    /// <summary>Opens Agents on a vault's rules, as Type and rules' link does; the shell's.</summary>
+    internal Action<AppVaultSession>? OpenAgents { get; init; }
 
     /// <summary>Opens New item in the vault in view, as the template's form.</summary>
     private void Open(ItemTemplate template)

@@ -50,7 +50,7 @@ internal sealed partial class ShellView : UserControl
 
     private ShellViewModel? _shell;
     private Control? _focusBeforeImport;
-    private Control? _focusBeforeDiscardPrompt;
+    private HeldKeyboard? _heldBeforeDiscardPrompt;
     private Control? _focusBeforeHandedPrompt;
 
     // Kept past the moment a control leaves the screen and takes the focus with it.
@@ -569,7 +569,7 @@ internal sealed partial class ShellView : UserControl
     {
         if (asking)
         {
-            _focusBeforeDiscardPrompt = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+            _heldBeforeDiscardPrompt = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused ? new HeldKeyboard(focused, focused.Classes.Contains(":focus-visible")) : null;
         }
 
         Dispatcher.UIThread.Post(
@@ -587,10 +587,18 @@ internal sealed partial class ShellView : UserControl
                     this.FindControl<ListBox>("FootNav")!.SelectedItem = _shell?.SelectedFootPlace;
                     this.FindControl<ListBox>("RailFoot")!.SelectedItem = _shell?.SelectedFootPlace;
 
-                    if (_focusBeforeDiscardPrompt is { IsEffectivelyVisible: true } before)
+                    if (_heldBeforeDiscardPrompt is not { } before)
                     {
-                        before.Focus();
+                        return;
                     }
+
+                    if (before.Control.IsEffectivelyVisible)
+                    {
+                        before.Control.Focus();
+                    }
+
+                    // What was typed in went with its page, and the page now open may take the keyboard for itself.
+                    Dispatcher.UIThread.Post(() => before.GiveTo(ChosenRow()), DispatcherPriority.Background);
                 }
             },
             DispatcherPriority.Loaded);

@@ -352,7 +352,6 @@ public sealed class FieldMenuTests
     [InlineData("a type", "Region")]
     [InlineData("a type, then Cancel", "RESEND_API_KEY")]
     [InlineData("Starts hidden", "Runbook")]
-    [InlineData("Change in Agents", "RESEND_API_KEY")]
     [InlineData("a click outside", "RESEND_API_KEY")]
     public Task Type_and_rules_opened_with_keys_leaves_the_ring_on_its_field(string closing, string label) => HeadlessSession.On(() =>
     {
@@ -368,9 +367,6 @@ public sealed class FieldMenuTests
         {
             case "Starts hidden":
                 PressOn(shell.Named<ToggleSwitch>("TypeAndRulesHidden"), PhysicalKey.Space);
-                break;
-            case "Change in Agents":
-                PressOn(shell.Named<Button>("TypeAndRulesLimits"), PhysicalKey.Enter);
                 break;
             case "a click outside":
                 shell.Window.MouseDown(new Point(shell.Window.Width / 2, 4), MouseButton.Left);
