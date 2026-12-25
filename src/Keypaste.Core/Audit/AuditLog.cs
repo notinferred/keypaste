@@ -858,6 +858,14 @@ public sealed class AuditLog : IDisposable
                 writer.WriteEndObject();
             }
 
+            if (args.Place is { ProjectId: { } project } place)
+            {
+                writer.WriteStartObject("project");
+                writer.WriteString("id", project);
+                WriteOptional(writer, "stage", place.StageId);
+                writer.WriteEndObject();
+            }
+
             if (args.Set is { } set)
             {
                 writer.WriteStartObject("set");

@@ -383,6 +383,9 @@ public sealed record AuditArgs
     /// <summary>What a search asked for, each part sanitized and capped, or null for any other request.</summary>
     public AuditQuery? Query { get; init; }
 
+    /// <summary>The project the request was about, and its stage, which <see cref="Entry"/> names as they were called; null for any other request.</summary>
+    public AuditPlace? Place { get; init; }
+
     /// <summary>Which linked set the line belongs to, and the field's place in it, or null for any other request.</summary>
     public AuditSet? Set { get; init; }
 
@@ -403,6 +406,7 @@ public sealed record AuditArgs
                 query.Kind is { } kind ? JsonNamingPolicy.SnakeCaseLower.ConvertName(kind.ToString()) : null,
                 string.IsNullOrWhiteSpace(query.RelatedTo) ? null : EntryNameSanitizer.Sanitize(query.RelatedTo, EntryLength).Text,
                 string.IsNullOrWhiteSpace(query.Project) ? null : EntryNameSanitizer.Sanitize(query.Project, EntryLength).Text),
+            Place = string.IsNullOrWhiteSpace(query.Project) ? null : new AuditPlace(query.Project.Trim(), null),
         };
     }
 
@@ -452,6 +456,41 @@ public sealed record AuditArgs
             ReasonLength = reason.Length,
             ReasonSha256 = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(reason))),
         };
+    }
+}
+
+/// <summary>A project and stage a request names. The line keeps their IDs alone, beside the names it already has as text.</summary>
+/// <param name="Project">The project's name.</param>
+/// <param name="Stage">The stage's name, or null for the whole project.</param>
+public sealed record AuditPlace(string Project, string? Stage)
+{
+    /// <summary>The project's ID, or null while no one project of the open vault has the name.</summary>
+    public string? ProjectId { get; init; }
+
+    /// <summary>The stage's ID, or null.</summary>
+    public string? StageId { get; init; }
+
+    /// <summary>The place with the IDs a vault's project and stage of these names have now.</summary>
+    internal AuditPlace IdentifiedIn(Vault vault)
+    {
+        var memberships = vault.ReadMemberships();
+        return memberships.IdsOf(Project) is [var project]
+            ? this with { ProjectId = project, StageId = Stage is not null && memberships.StageIdsOf(project, Stage) is [var stage] ? stage : null }
+            : this;
+    }
+
+    /// <summary>The same place by the names it has now, or null when it is gone from the vault.</summary>
+    internal AuditPlace? NamedIn(Vault vault)
+    {
+        var places = vault.ReadMemberships().Places;
+
+        if (ProjectId is null || places.Find(places.KeyOf(ProjectId)) is not { IsLive: true } project)
+        {
+            return null;
+        }
+
+        var stage = StageId is null ? null : project.Stages.FirstOrDefault(held => string.Equals(held.Key, places.KeyOf(StageId), StringComparison.Ordinal));
+        return StageId is not null && stage is not { IsLive: true } ? null : this with { Project = project.Names[0], Stage = stage?.Names[0] };
     }
 }
 

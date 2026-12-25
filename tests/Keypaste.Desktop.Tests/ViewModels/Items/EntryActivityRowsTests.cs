@@ -186,6 +186,32 @@ public sealed class EntryActivityRowsTests
         Assert.Empty(screen.Entries.Detail!.AgentAccess!.Clients);
     }
 
+    /// <summary>What was recorded for an item goes with it when it is renamed, and an item that takes the name starts with none of it.</summary>
+    [Fact]
+    public async Task ARenamedItem_KeepsWhatIsRecordedForIt_AndTheNextOfItsNameHasNone()
+    {
+        await using var app = await App.StartAsync();
+        string item;
+        using (var before = app.Screen())
+        {
+            item = before.Entries.Rows.Single(entry => entry.Path == "example").Uuid;
+        }
+
+        app.Audit("example", app.Authority.Session.Identity!.Key, ago: TimeSpan.FromMinutes(30), item: item);
+        Assert.True(app.Authority.Session.Write(
+            vault =>
+            {
+                Assert.Equal(OrganizeOutcome.Renamed, vault.RenameEntry(new EntryName(string.Empty, "example"), "renamed", out _));
+                vault.AddEntry(new VaultEntry { Title = "example" });
+                return true;
+            },
+            _ => true).Problem("rename it") is null);
+
+        using var screen = app.Screen();
+        Assert.Equal("30m ago", screen.Entries.Rows.Single(entry => entry.Path == "renamed").LastUsedText);
+        Assert.Equal("never", screen.Entries.Rows.Single(entry => entry.Path == "example").LastUsedText);
+    }
+
     /// <summary>A field an agent was released lately carries the agent mark, the item's own password row too, and says so; other rows don't.</summary>
     [Fact]
     public async Task A_field_an_agent_was_released_lately_is_marked_the_password_row_too()

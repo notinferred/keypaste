@@ -1,7 +1,7 @@
+using KeePassLib;
 using Keypaste.Core.Editing;
 using Keypaste.Core.Import;
 using Keypaste.Core.Requests;
-using KeePassLib;
 using Xunit;
 
 namespace Keypaste.Core.Tests;

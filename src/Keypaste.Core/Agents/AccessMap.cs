@@ -1,3 +1,4 @@
+using System.Globalization;
 using Keypaste.Core.Projects;
 
 namespace Keypaste.Core.Agents;
@@ -52,7 +53,7 @@ internal sealed class AccessMap(string vault, string root, ProjectMemberships me
         var projects = memberships.IdsOf(named.Project);
         return projects.Count == 0
             ? [new ItemPlace(named, null, null, StageMembership.Member)]
-            : projects.Select(project => new ItemPlace(named, KeyOf(project), KeyOf(memberships.StageIdsOf(project, named.Stage).FirstOrDefault()), projects.Count == 1 ? StageMembership.Member : StageMembership.Asks));
+            : projects.Select(project => new ItemPlace(named, KeyOf(project), KeyOf(memberships.StageIdsOf(project, named.Stage) is [var stage, ..] ? stage : null), projects.Count == 1 ? StageMembership.Member : StageMembership.Asks));
     }
 
     /// <summary>What every ID of one project or stage leads to.</summary>
@@ -225,7 +226,7 @@ internal sealed class AccessMap(string vault, string root, ProjectMemberships me
                 .. found.Select((at, index) => InProject(
                     sentence with
                     {
-                        Id = index == 0 ? sentence.Id : $"{sentence.Id}-{index + 1}",
+                        Id = index == 0 ? sentence.Id : string.Create(CultureInfo.InvariantCulture, $"{sentence.Id}-{index + 1}"),
                         Place = sentence.Place with { Project = at.Project, Stage = at.Stage, Names = names with { IsExpected = false } },
                     },
                     isYes)),

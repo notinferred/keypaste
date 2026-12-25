@@ -59,6 +59,9 @@ public sealed record AuditEntry
     /// <summary>The UUID, as hex, of the item the line is about, or empty where the line names none, as every line before items were named.</summary>
     public string Item { get; init; } = string.Empty;
 
+    /// <summary>The IDs of the project and stage the line is about, whose names are empty since <see cref="Entry"/> has them; null when it names none.</summary>
+    public AuditPlace? Place { get; init; }
+
     /// <summary>The field the agent asked for, or empty.</summary>
     public string Field { get; init; } = string.Empty;
 
@@ -575,6 +578,7 @@ public static class AuditReader
             Tool = tool,
             Entry = EntryPath(args, "entry"),
             Item = Text(args, "item"),
+            Place = PlaceOf(args, sanitized),
             Field = Text(args, "field"),
             Decision = Repeated(root, "decision", sanitized),
             Method = Repeated(root, "method", sanitized),
@@ -603,6 +607,11 @@ public static class AuditReader
             Removal = RemovalOf(root),
         };
     }
+
+    private static AuditPlace? PlaceOf(JsonElement args, Dictionary<string, string> sanitized) =>
+        args.ValueKind == JsonValueKind.Object && args.TryGetProperty("project", out var place) && Repeated(place, "id", sanitized) is { Length: > 0 } project
+            ? new AuditPlace(string.Empty, null) { ProjectId = project, StageId = Repeated(place, "stage", sanitized) is { Length: > 0 } stage ? stage : null }
+            : null;
 
     private static AuditDecider? DeciderOf(JsonElement root, Dictionary<string, string> sanitized)
     {

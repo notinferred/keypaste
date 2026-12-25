@@ -65,7 +65,7 @@ public sealed partial class SessionAuthority
 
         foreach (var clash in clashes.DistinctBy(clash => (clash.Project, clash.Stage, clash.Key)))
         {
-            var where = $"{clash.Project}/{clash.Stage}";
+            AuditPlace where = new(clash.Project, clash.Stage);
 
             if (SessionValues.OptionsOf(vault, clash) is not { } options)
             {

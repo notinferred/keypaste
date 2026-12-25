@@ -197,6 +197,9 @@ internal sealed class AppAuthority : IDisposable
     /// <remarks>An answer held until the vault locks keeps its item's ID in lower case, and the vault names an item only by its upper-case ID.</remarks>
     internal string? ItemShown(string item) => _host.ItemShown(item.ToUpperInvariant());
 
+    /// <inheritdoc cref="SessionHost.NamesNow"/>
+    internal Core.Audit.AuditNames NamesNow(IEnumerable<Core.Audit.AuditEntry> lines) => _host.NamesNow(lines);
+
     /// <summary>The Always allows one agent holds until the vault locks, kept in memory only.</summary>
     /// <param name="agent">The agent's name.</param>
     /// <returns>Its answers, none while the vault is locked.</returns>

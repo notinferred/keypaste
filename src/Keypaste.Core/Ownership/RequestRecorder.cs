@@ -13,7 +13,8 @@ namespace Keypaste.Core.Ownership;
 /// A line written while answering a connection names the program on it (<see cref="PipeCaller"/>) and the request it answers (<see cref="AuditRequest"/>).
 /// </remarks>
 /// <param name="audit">Opens the owner's log, asked before each request is decided and again when it is answered; a null answer refuses the request.</param>
-internal sealed class RequestRecorder(Func<AuditLog?> audit)
+/// <param name="vault">The open vault, whose IDs a line gives the project it names; null for an owner whose lines name none.</param>
+internal sealed class RequestRecorder(Func<AuditLog?> audit, Func<Vault?>? vault = null)
 {
     /// <summary>Why a request is refused, before anybody is asked, while the owner's log will not open.</summary>
     internal const string Unopened = "the audit log could not be opened";
@@ -161,8 +162,12 @@ internal sealed class RequestRecorder(Func<AuditLog?> audit)
     /// <returns>Whether it was written.</returns>
     internal bool Recorded(AuditRecord record) => TryAppend(record);
 
-    private static AuditRecord Attributed(AuditRecord record) =>
-        record with { Caller = record.Caller ?? PipeCaller.Current, Request = record.Request ?? AuditRequest.Current };
+    private AuditRecord Attributed(AuditRecord record) => record with
+    {
+        Caller = record.Caller ?? PipeCaller.Current,
+        Request = record.Request ?? AuditRequest.Current,
+        Args = record.Args.Place is { } place && vault?.Invoke() is { } open ? record.Args with { Place = place.IdentifiedIn(open) } : record.Args,
+    };
 
     private bool TryAppendAll(IReadOnlyList<AuditRecord> records)
     {

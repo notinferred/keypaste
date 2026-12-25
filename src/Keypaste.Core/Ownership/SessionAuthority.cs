@@ -145,7 +145,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         _vault = vault;
         _lifetime = lifetime;
         _inner = inner;
-        _recorder = new RequestRecorder(audit);
+        _recorder = new RequestRecorder(audit, OpenVault);
         _environments = environments;
         _editor = editor;
         _saver = saver;
@@ -866,6 +866,15 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <param name="item">The UUID as hex.</param>
     /// <returns>The item's name now.</returns>
     public string? ItemShown(string item) => _inner.ItemShown(item);
+
+    /// <summary>What the items and projects that activity lines hold by ID are called in this vault now.</summary>
+    /// <param name="lines">The lines.</param>
+    /// <returns>The names; none while the vault is locked.</returns>
+    /// <remarks>The vault names an item only by its upper-case ID.</remarks>
+    public AuditNames NamesNow(IEnumerable<AuditEntry> lines) =>
+        OpenVault() is { } vault ? AuditNames.Read(lines, _vault.Key, item => _inner.ItemShown(item.ToUpperInvariant()), place => place.NamedIn(vault)) : AuditNames.None;
+
+    private Vault? OpenVault() => Live() is { } live ? _environments?.VaultFor(live) : null;
 
     /// <summary>The rules this owner decides by now, and why the file's are ignored when they are.</summary>
     /// <param name="rules">The rules, when they could be read.</param>
