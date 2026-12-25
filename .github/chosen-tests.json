@@ -1,0 +1,17 @@
+{
+ "candidate": "cd1c53ff25796a202a42dcae27ff1ce86c429f91",
+ "old": "77582ab5a603ea7825db51ce2ddce594b35e2cc3",
+ "old_tests": [],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Views.Items.DeleteFieldTests",
+    "Keypaste.Desktop.Tests.Controls.FormFieldTests"
+   ],
+   "trait": "",
+   "name": "1-desktop"
+  }
+ ]
+}
