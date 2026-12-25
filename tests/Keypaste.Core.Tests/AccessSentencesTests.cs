@@ -536,7 +536,7 @@ public sealed class AccessSentencesTests
             foreach (var (who, action, item, kind, asked) in requests)
             {
                 var request = Request(access, who, action, item, kind, asked);
-                var decided = request.Decide(_now);
+                var decided = access.Decide(request, _now);
                 Assert.Equal(decided, Ask(reversed, who, action, item, kind, asked));
                 answers.Add((action, decided.Answer));
 
@@ -586,7 +586,7 @@ public sealed class AccessSentencesTests
         access.Request(who, action, item, RequestSubject.OfField(_key), kind, asked)!;
 
     private static AccessDecision Ask(LinkedAccess access, Who who, AccessActions action, string item, RuledType kind, KeyStage? asked = null) =>
-        Request(access, who, action, item, kind, asked).Decide(_now);
+        access.Decide(Request(access, who, action, item, kind, asked), _now);
 
     private static (Sight Sight, string? By) See(LinkedAccess access, Who who, AccessActions action, string item, RuledType kind) =>
         Request(access, who, action, item, kind).Sees(_now);

@@ -124,6 +124,12 @@ internal sealed class AccessRows
     /// <summary>Whether one answer gives more than another.</summary>
     internal static bool IsLooser(AccessRule one, AccessRule other) => one != other && LinkedAccess.Strictest([new AccessDecision(one, null), new AccessDecision(other, null)]).Answer == other;
 
+    /// <summary>Private keys and passkeys.</summary>
+    internal static IReadOnlyList<RuledType> PrivateKeys => _privateKeys;
+
+    /// <summary>The kinds only a never covers without naming them.</summary>
+    internal static IReadOnlyList<RuledType> NamedKinds => _named;
+
     /// <summary>The name of an action, as its row is headed.</summary>
     internal static string NameOf(AccessActions action) => action == AccessActions.Read ? "Read values into the conversation" : SettingWords.Action(action);
 
@@ -317,8 +323,9 @@ internal sealed class AccessRows
     {
         // Adding and changing has no row for what has to be named, so a yes says it leaves that out.
         var namesAll = row.Answer == AccessRule.Block || (row.Answer == AccessRule.Allow && row.Kinds.Count == 0 && (row.Actions & (AccessActions.Use | AccessActions.Read)) == 0);
-        // A row for one way of using keys isn't answered by one for both, which says nothing of that way.
-        List<AccessRow> alike = [.. rows.Where(other => other.Actions == row.Actions || !other.Actions.HasFlag(row.Actions))];
+        // A row for one way of using keys isn't answered by one for both, which says nothing of that way, and one that says all environments names each that differs.
+        var isProject = row.Place is { Stage: null, Item: null, Folder: null } && (row.Place.Project ?? row.Place.Names?.Project) is not null;
+        List<AccessRow> alike = [.. rows.Where(other => (other.Actions == row.Actions || !other.Actions.HasFlag(row.Actions)) && !(isProject && other.Place.Stage is not null))];
         List<AccessProbe> its = [.. probes.Where(probe => IsOf(row, alike, probe, namesAll) && !IsSaid(probe))];
         var others = its.Where(probe => AnswerOf(row, probe) != row.Answer).ToHashSet();
         List<string> names = [];
@@ -354,8 +361,8 @@ internal sealed class AccessRows
 
         string NameOfSpot(AccessSpot spot) => spot.Project is { } project && row.IsWide ? $"{ShownName.Of(project)} {spot.Name}" : spot.Name;
 
-        // A row about something narrower says it already, but where this one says all environments.
-        bool IsSaid(AccessProbe probe) => alike.Exists(other => !(row.Place is { Stage: null } && (row.Place.Project ?? row.Place.Names?.Project) is not null && other.Place.Stage is not null) && other.Key != row.Key && Rank(other.Place) > Rank(row.Place) && (row.Kinds.Count == 0 || other.Kinds.Count > 0)
+        // A row about something narrower says it already.
+        bool IsSaid(AccessProbe probe) => alike.Exists(other => other.Key != row.Key && Rank(other.Place) > Rank(row.Place) && (row.Kinds.Count == 0 || other.Kinds.Count > 0)
             && other.Actions.HasFlag(probe.Action) && IsOf(other, rows, probe, other.Answer == AccessRule.Block) && other.Answer == AnswerOf(row, probe));
     }
 

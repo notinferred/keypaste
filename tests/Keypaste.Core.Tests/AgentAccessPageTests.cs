@@ -314,6 +314,36 @@ public sealed class AgentAccessPageTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void A_place_set_to_ask_holds_back_private_keys_there_and_their_row_says_so(bool isAlone)
+    {
+        _vault.Keep(Page(isAlone: isAlone).Answer(Page(isAlone: isAlone).CanUse()[^1], AccessRule.Allow, null)(_vault.Current));
+        Assert.Equal(AccessRule.Allow, Decisions()[new Probe("login", AccessActions.Commands, FieldType.PrivateKey)]);
+        _vault.Keep(Page(isAlone: isAlone).Add(new AccessPlace { Vault = _vault.Current.Vault, Item = _login.Item }, AccessRule.Ask, null)(_vault.Current));
+        Assert.Equal(AccessRule.Ask, Decisions()[new Probe("login", AccessActions.Commands, FieldType.PrivateKey)]);
+        Assert.Equal(AccessRule.Allow, Decisions()[new Probe("dev", AccessActions.Commands, FieldType.PrivateKey)]);
+        Assert.Equal((AccessRule.Allow, "except Northwind"), (Page(isAlone: isAlone).CanUse()[^1].Answer, Page(isAlone: isAlone).CanUse()[^1].Except));
+    }
+
+    /// <summary>When it asks says nothing of private keys, so a never on everything goes on refusing them.</summary>
+    [Theory]
+    [InlineData(true, WhenItAsks.EveryTime)]
+    [InlineData(true, WhenItAsks.PerProject)]
+    [InlineData(true, WhenItAsks.Never)]
+    [InlineData(false, WhenItAsks.EveryTime)]
+    [InlineData(false, WhenItAsks.PerProject)]
+    [InlineData(false, WhenItAsks.Never)]
+    public void When_it_asks_lifts_no_never_on_private_keys(bool isAlone, WhenItAsks when)
+    {
+        _vault.Keep(Page(isAlone: isAlone).See(SeenChoice.Everything)(_vault.Current));
+        Set("never on everything", isAlone ? Who.AllAgents : _claude);
+        _vault.Keep(Page(isAlone: isAlone).Ask(when)(_vault.Current));
+        Assert.Equal(when, Page(isAlone: isAlone).When());
+        Assert.All(Spots, at => Assert.Equal(AccessRule.Block, Decisions()[new Probe(at.Name, AccessActions.Commands, FieldType.PrivateKey)]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void A_never_for_a_kind_of_value_has_a_row_and_is_lifted_there(bool isAlone)
     {
         Set("never on secrets", isAlone ? Who.AllAgents : _claude);
@@ -357,6 +387,12 @@ public sealed class AgentAccessPageTests : IDisposable
     {
         // What a row for a narrower place says, which a wider one for a kind of value may tighten and never loosen.
         internal Func<Probe, AccessRule, bool> IsHeld { get; init; } = (_, _) => false;
+
+        // Where a place is set to ask, private keys and passkeys that went unasked there ask too, and nothing else about them moves.
+        internal Func<Probe, bool> IsPlaced { get; init; } = _ => false;
+
+        internal bool HoldsBack(Probe probe, AccessRule was, AccessRule now) => (Answer, was, now) == (AccessRule.Ask, AccessRule.Allow, AccessRule.Ask)
+            && (probe.Kind is FieldType.PrivateKey or FieldType.Passkey) && IsPlaced(probe);
     }
 
     private List<Change> Changes(bool isAlone)
@@ -370,14 +406,14 @@ public sealed class AgentAccessPageTests : IDisposable
         [
             .. from row in rows
                from one in answers
-               select new Change($"{Line(row)} to {one.Answer} {(one.End is null ? "lasting" : "until lock")}", page => page.Answer(row, one.Answer, one.End), Its(row, one.Answer), ForOthers(row), one.Answer, row.Key) { IsHeld = Held(row) },
+               select new Change($"{Line(row)} to {one.Answer} {(one.End is null ? "lasting" : "until lock")}", page => page.Answer(row, one.Answer, one.End), Its(row, one.Answer), ForOthers(row), one.Answer, row.Key) { IsHeld = Held(row), IsPlaced = probe => row.Kinds.Count == 0 && Names(row, probe) },
             .. from place in added
                from one in answers
                let row = new AccessRow([], AccessActions.Use, place.Place, [], _claude, one.Answer)
-               select new Change($"added {place.Name} as {one.Answer}", page => page.Add(place.Place, one.Answer, one.End), Its(row with { Answer = AccessRule.Block }, one.Answer, isAdded: true), ForOthers(row), one.Answer, row.Key),
+               select new Change($"added {place.Name} as {one.Answer}", page => page.Add(place.Place, one.Answer, one.End), Its(row with { Answer = AccessRule.Block }, one.Answer, isAdded: true), ForOthers(row), one.Answer, row.Key) { IsPlaced = probe => Names(row, probe) },
             .. from when in new[] { WhenItAsks.EveryTime, WhenItAsks.PerProject, WhenItAsks.Never }
                let answer = when == WhenItAsks.Never ? AccessRule.Allow : AccessRule.Ask
-               select new Change($"asking {when}", page => page.Ask(when), probe => every.Exists(row => Its(row, answer)(probe)), probe => every.Exists(row => ForOthers(row)(probe)), answer, null),
+               select new Change($"asking {when}", page => page.Ask(when), probe => every.Exists(row => Its(row, answer)(probe)), probe => every.Exists(row => ForOthers(row)(probe)), answer, null) { IsPlaced = probe => every.Exists(row => Names(row, probe)) },
         ];
 
         Func<Probe, AccessRule, bool> Held(AccessRow row) => (probe, next) => rows.Exists(other => other.IsOwn && Strictness(next) < Strictness(other.Answer) && Rank(other.Place) > Rank(row.Place) && Covers(other, probe));
@@ -405,7 +441,7 @@ public sealed class AgentAccessPageTests : IDisposable
         var row = rows.Find(one => one.Key == change.Key);
         return
         [
-            .. after.Where(one => one.Value != before[one.Key] && !change.Names(one.Key)).Select(one => $"{change.Name} moved {one.Key} from {before[one.Key]} to {one.Value}"),
+            .. after.Where(one => one.Value != before[one.Key] && !change.Names(one.Key) && !change.HoldsBack(one.Key, before[one.Key], one.Value)).Select(one => $"{change.Name} moved {one.Key} from {before[one.Key]} to {one.Value}"),
             .. after.Where(one => Strictness(one.Value) < Strictness(before[one.Key]) && change.IsHeld(one.Key, one.Value)).Select(one => $"{change.Name} loosened {one.Key}, which has a row of its own, from {before[one.Key]} to {one.Value}"),
             .. others.Where(one => one.Value != other[one.Key] && (!isAlone || !change.NamesForOthers(one.Key))).Select(one => $"{change.Name} moved another agent's {one.Key} from {other[one.Key]} to {one.Value}"),
             .. after.Where(one => one.Value != change.Answer && change.Names(one.Key) && !(row?.Answer == change.Answer && Tells(row, one.Key)) && !IsSaid(rows, row, one.Key, one.Value))
