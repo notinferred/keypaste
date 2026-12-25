@@ -220,7 +220,7 @@ public static class ProjectTableEdit
             {
                 Detach(vault, member, project, environment);
             }
-            else if (new EnvStore(vault).LeavesNothing(snapshot, member.Entry, member.Field))
+            else if (new EnvStore(vault).LeavesNothing(snapshot, member.Entry, item, member.Field))
             {
                 vault.RemoveEntry(item);
             }
