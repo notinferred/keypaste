@@ -80,8 +80,7 @@ public sealed class OtherValuesTests
         Assert.Contains(on.Table.EarlierOf(on.Cell("SESSION_SECRET", "dev")), earlier => earlier.Value == _inUse);
         Assert.Equal("Saved 1 change", on.Said[^1].Words);
 
-        await on.UndoAsync(() => on.Cell("SESSION_SECRET", "dev").Read() == _inUse);
-        Assert.Equal(_inUse, on.Saved("SESSION_SECRET", "dev"));
+        await on.UndoAsync(() => on.Saved("SESSION_SECRET", "dev") == _inUse);
         Assert.False(on.Table.HasOthers);
     }
 

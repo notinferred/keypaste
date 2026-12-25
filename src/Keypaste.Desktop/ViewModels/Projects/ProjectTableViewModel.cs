@@ -343,7 +343,14 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         ReadLoosening();
         var query = Query.Trim();
         Rows = [.. _keys.Where(key => Matches(key, query) && Fits(key))];
-        OtherRows = [.. _others.Where(row => row.Key.Key.Contains(query, StringComparison.OrdinalIgnoreCase))];
+        List<OtherValueRow> others = [.. _others.Where(row => row.Key.Key.Contains(query, StringComparison.OrdinalIgnoreCase))];
+
+        // The same list stays the same, so choosing in it keeps its rows and the focus in them.
+        if (!others.SequenceEqual(OtherRows))
+        {
+            OtherRows = others;
+        }
+
         OnPropertyChanged(string.Empty);
         LayoutChanged?.Invoke(this, EventArgs.Empty);
     }

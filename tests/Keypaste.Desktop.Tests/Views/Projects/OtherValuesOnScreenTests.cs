@@ -49,7 +49,7 @@ public sealed class OtherValuesOnScreenTests
 
         Choices(box)[1].Command!.Execute(null);
         shell.Settle();
-        Assert.False(cell.Opened!.IsOpen);
+        Assert.Null(cell.Opened);
         Assert.All(project.Table.OtherRows[0].Sides, side => Assert.True(side.Value.IsMasked));
         Assert.Contains(Words(cell), run => run == Strings.OtherCopy);
         AutomationSurface.AssertNothingExposes(shell.Window, _older);
@@ -161,10 +161,18 @@ public sealed class OtherValuesOnScreenTests
         Assert.Equal([ProjectTableSample.Shopfront], Waiting(shell));
         Assert.Contains(Strings.NotHere, Words(shell.Named<OtherValuesView>("OtherValues")));
 
-        projects.OpenProject!.Table.KeepAll();
-        projects.OpenProject.Table.SaveAllAsync().Finish();
+        var table = projects.OpenProject!.Table;
+        table.KeepAll();
+        Assert.Equal(1, table.ChangeCount);
+        table.SaveAllAsync().Finish();
         shell.Settle();
+        Assert.Null(projects.Error);
+        Assert.False(table.HasOthers);
+        Assert.Empty(shell.Session.Read(OtherValues.Read, []));
+        Assert.Empty(Waiting(shell));
 
+        projects.OpenCommand.Press(ProjectTableSample.Billing);
+        shell.Settle();
         Assert.DoesNotContain(shell.Shell.SidebarRows.OfType<ProjectRow>(), row => row.Name == ProjectTableSample.Shopfront);
     });
 

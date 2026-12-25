@@ -356,7 +356,14 @@ internal sealed partial class ProjectTableViewModel
             change.Dispose();
         }
 
-        _actions.Report(EntryNameSanitizer.SanitizeProse(write.Outcome == WriteOutcome.NothingToSave ? Strings.OtherValuesChanged : write.Problem(redo) ?? Strings.NotSaved, 1024).Text);
+        if (write.Outcome == WriteOutcome.NothingToSave)
+        {
+            Reload();
+            _actions.Report(Strings.OtherValuesChanged);
+            return null;
+        }
+
+        _actions.Report(EntryNameSanitizer.SanitizeProse(write.Problem(redo) ?? Strings.NotSaved, 1024).Text);
         return null;
     }
 
