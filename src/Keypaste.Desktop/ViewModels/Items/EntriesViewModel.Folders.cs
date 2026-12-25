@@ -34,6 +34,9 @@ internal sealed partial class EntriesViewModel
     internal AppVaultSession? ChosenVault =>
         Chosen is [var first, ..] && Chosen.All(row => ReferenceEquals(SessionOf(row), SessionOf(first))) ? SessionOf(first) : null;
 
+    /// <summary>Whether the vault of every chosen row can be changed.</summary>
+    private bool ChosenCanChange => Chosen.All(row => SessionOf(row).Changes.Allowed);
+
     /// <summary>
     /// Move to folder's menu, in the item's ⋯ menu and its context menu: the folders of the chosen items' vault, No folder, and New folder…, which moves
     /// them into the folder it makes. Only a heading while nothing, or items of two vaults, are chosen.
@@ -70,7 +73,7 @@ internal sealed partial class EntriesViewModel
     }
 
     /// <summary>One of Move to folder's folders, by its group path, or No folder for an empty path.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(ChosenCanChange))]
     private async Task MoveToAsync(string? groupPath)
     {
         IsChoosingMove = false;
@@ -84,7 +87,7 @@ internal sealed partial class EntriesViewModel
     /// <summary>Move to folder's New folder…; the shell asks for the name.</summary>
     internal Action? NewFolderForChosen { get; init; }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(ChosenCanChange))]
     private void NewFolderForChosenItems()
     {
         IsChoosingMove = false;
@@ -122,7 +125,7 @@ internal sealed partial class EntriesViewModel
     private string? ChosenFolder => Chosen.Select(row => row.GroupPath).Distinct(StringComparer.Ordinal).ToList() is [var one] ? one : null;
 
     /// <summary>The item's ⋯ › Move to…: the popover with an empty query.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(ChosenCanChange))]
     private void BeginMove()
     {
         MoveQuery = string.Empty;
@@ -144,7 +147,7 @@ internal sealed partial class EntriesViewModel
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(groupPath);
 
-        if (!ReferenceEquals(ChosenVault, vault) || Moving(groupPath).Count == 0)
+        if (!vault.Changes.Allowed || !ReferenceEquals(ChosenVault, vault) || Moving(groupPath).Count == 0)
         {
             return null;
         }

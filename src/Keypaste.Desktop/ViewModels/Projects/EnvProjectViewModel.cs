@@ -54,6 +54,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         CancelRenameEnvironmentCommand = SheetCancel.Of(CancelRenameEnvironment, ConfirmRenameEnvironmentCommand);
         CancelRemovalCommand = SheetCancel.Of(() => Removal = null, ConfirmRemovalCommand);
 
+        Changes.Follow(BeginDeleteCommand);
+        Changes.Follow(BeginRenameCommand);
+
         var actions = Actions();
         Table = new ProjectTableViewModel(session, clipboard, name, actions) { EnvironmentMenu = EnvironmentMenu };
         Files = new ProjectFilesViewModel(_connections.Files, Table, picker, actions) { CheckFile = CheckFileAsync };
@@ -95,6 +98,11 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     [RelayCommand]
     private void DismissRecordNotice() => RecordNotice = null;
+
+    /// <summary>Whether the project's vault can be changed, and the commands here that change it.</summary>
+    internal VaultChanges Changes => _session.Changes;
+
+    private bool CanChange => Changes.Allowed;
 
     /// <summary>Whether its vault locked under it.</summary>
     internal bool IsLockedOut => !_session.IsUnlocked;

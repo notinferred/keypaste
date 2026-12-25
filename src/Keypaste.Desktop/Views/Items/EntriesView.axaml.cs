@@ -30,19 +30,23 @@ internal sealed partial class EntriesView : UserControl
     private EntryRow? _opened;
     private (HeldKeyboard Keyboard, int Row, string? Field)? _held;
 
-    // The row the open question before a deletion is about.
-    private Control? _askedRow;
+    private readonly KeyboardTurn _turn;
 
     // The field Type and rules last opened for, which a question about its type gives the keyboard back to.
     private string? _typedField;
     private HeldKeyboard? _heldBeforeLoosening;
     private readonly KeyboardTurn _looseningTurn;
 
+    private HeldKeyboard? _heldBeforeRules;
+    private readonly KeyboardTurn _rulesTurn;
+
     public EntriesView()
     {
         AvaloniaXamlLoader.Load(this);
 
+        _turn = new KeyboardTurn(this);
         _looseningTurn = new KeyboardTurn(this);
+        _rulesTurn = new KeyboardTurn(this);
         _split = this.FindControl<ListDetail>("Split")!;
         _split.HidKeyboardPane += OnKeyboardPaneHid;
 
@@ -864,7 +868,7 @@ internal sealed partial class EntriesView : UserControl
 
         if (e.PropertyName is nameof(EntryDetailViewModel.IsSaving) or nameof(EntryDetailViewModel.Fields) && _detail is { IsSaving: false } && _held is not null)
         {
-            Dispatcher.UIThread.Post(ReturnKeyboard, DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => _turn.Take(ReturnKeyboard), DispatcherPriority.Loaded);
         }
 
         if (e.PropertyName == nameof(EntryDetailViewModel.TypeAndRules))
@@ -880,6 +884,11 @@ internal sealed partial class EntriesView : UserControl
         if (e.PropertyName == nameof(EntryDetailViewModel.RemovingField))
         {
             OpenUnder("DeleteFieldPopup", _detail?.RemovingField);
+        }
+
+        if (e.PropertyName == nameof(EntryDetailViewModel.IsDeletingField))
+        {
+            WaitForDeletion();
         }
     }
 
@@ -951,7 +960,8 @@ internal sealed partial class EntriesView : UserControl
     /// <summary>Gives the keyboard back to the control that had it, else to its field drawn again, else to the field now in that place, else to Edit.</summary>
     private void ReturnKeyboard()
     {
-        if (_held is not { } held)
+        // A question still open keeps the keyboard until it closes.
+        if (_held is not { } held || _question is not null)
         {
             return;
         }
@@ -981,58 +991,71 @@ internal sealed partial class EntriesView : UserControl
         row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault()?.CopyButton
             ?? (Control?)row.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault();
 
-    // Cancel holds the keyboard, so a second press of Return deletes nothing.
-    private void OnDeleteFieldOpened(object? sender, EventArgs e)
+    /// <summary>Type and rules lies over the rows, so its first control takes the keyboard.</summary>
+    private void OnTypeAndRulesOpened(object? sender, EventArgs e)
     {
-        if (sender is Popup { Child: { } ask, PlacementTarget: { } row } popup)
-        {
-            _askedRow = row;
-            row.Classes.Add("asked");
-            Popover.FollowResize(popup, this);
-            RowKeys.WaitForHeld(ask);
-            var drawn = row.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Pointer;
-
-            // The keyboard's move would otherwise scroll the pane, and its row away from the question.
-            ask.AddHandler(RequestBringIntoViewEvent, StayInPlace);
-
-            // Its command turns on only after the popup opened.
-            Dispatcher.UIThread.Post(() => ask.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "KeepField")?.Focus(drawn), DispatcherPriority.Loaded);
-        }
-    }
-
-    private static void StayInPlace(object? sender, RequestBringIntoViewEventArgs e) => e.Handled = true;
-
-    private void OnDeleteFieldClosed(object? sender, EventArgs e)
-    {
-        if (sender is not Popup popup || _askedRow is not { } row)
+        if (sender is not Popup { Child: { } card } popup)
         {
             return;
         }
 
-        _askedRow = null;
-        row.Classes.Remove("asked");
-        popup.Child?.RemoveHandler(RequestBringIntoViewEvent, StayInPlace);
+        // Now, while the menu it was chosen from still has the keyboard, since how the row was chosen isn't known once it has faded.
+        _heldBeforeRules = HeldKeyboard.In(this.FindControl<ContentControl>("EntryPane")!);
+        RowKeys.WaitForHeld(card);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (popup.IsOpen)
+                {
+                    var how = _heldBeforeRules is { IsShown: false } ? NavigationMethod.Pointer : NavigationMethod.Tab;
+                    _rulesTurn.Take(() => StopsIn(card).FirstOrDefault(stop => stop.IsEffectivelyEnabled)?.Focus(how));
+                }
+            },
+            DispatcherPriority.Input);
+    }
 
-        if (_detail is not { } detail)
+    /// <summary>
+    /// A control of the open card that turns off, as Starts hidden does once the vault's file can't be written, hands the keyboard to the next one that is on.
+    /// Avalonia would leave it on the row behind the card.
+    /// </summary>
+    private void OnTypeAndRulesFocusLost(object? sender, FocusChangedEventArgs e)
+    {
+        if (sender is not Border card || e.Source is not InputElement { IsEffectivelyEnabled: false } off)
         {
             return;
         }
 
-        detail.CancelRemoveFieldCommand.Execute(null);
-
-        if (row.DataContext is { } field)
-        {
-            ReturnToField(row, field, detail);
-        }
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (card is { Parent: Popup { IsOpen: true }, IsKeyboardFocusWithin: false })
+                {
+                    var stops = StopsIn(card);
+                    _rulesTurn.Take(() => stops.SkipWhile(stop => stop != off).Concat(stops).FirstOrDefault(stop => stop.IsEffectivelyEnabled)?.Focus(NavigationMethod.Tab));
+                }
+            },
+            DispatcherPriority.Input);
     }
 
-    /// <summary>Type and rules dismissed by a click outside it or Esc closes in the pane too, so it opens again from the field's menu.</summary>
+    private static List<InputElement> StopsIn(Control card) =>
+        [.. card.GetVisualDescendants().OfType<InputElement>().Where(control => control is { Focusable: true, IsTabStop: true, IsEffectivelyVisible: true })];
+
+    /// <summary>
+    /// The field has the keyboard again, with its ring when a key opened the card. A click outside leaves no ring, and closes Type and rules in the pane too,
+    /// so it opens again from the field's menu.
+    /// </summary>
     private void OnTypeAndRulesClosed(object? sender, EventArgs e)
     {
-        if (sender is Popup { DataContext: EntryDetailViewModel { TypeAndRules: { } open } })
+        var held = _heldBeforeRules;
+        _heldBeforeRules = null;
+        var clickedAway = (sender as Popup)?.DataContext is EntryDetailViewModel { TypeAndRules: { } open } ? open : null;
+
+        if (held is not null)
         {
-            open.CloseCommand.Execute(null);
+            _rulesTurn.Take(() => (held with { IsShown = held.IsShown && clickedAway is null }).GiveTo(held.Control));
         }
+
+        clickedAway?.CloseCommand.Execute(null);
     }
 
     // The Move popover opens with its query holding the keyboard, shown by its edit line; no Tab brought it there, so it takes no ring.

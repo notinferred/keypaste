@@ -162,6 +162,11 @@ internal static partial class ScreenDrawing
 #pragma warning restore CA2000
             var session = unlocked = authority.Session;
 
+            if (touchId is not null)
+            {
+                session.TurnedOnEarlier(path);
+            }
+
             using (var master = TempVault.Secret(_master))
             {
                 Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));

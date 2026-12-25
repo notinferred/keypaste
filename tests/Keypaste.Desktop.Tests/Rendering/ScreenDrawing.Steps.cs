@@ -670,25 +670,11 @@ internal static partial class ScreenDrawing
         WindowInput.Drain();
     }
 
-    // A vault's save lands beside it and replaces it, so its folder refuses both where a folder can. Gives what lets saves through again.
+    // The file is marked read-only while the item is being edited. Gives what lets saves through again.
     private static Action RefuseSaves(string vault)
     {
-        if (OperatingSystem.IsWindows())
-        {
-            File.SetAttributes(vault, FileAttributes.ReadOnly);
-            return () => File.SetAttributes(vault, FileAttributes.Normal);
-        }
-
-        var directory = Path.GetDirectoryName(vault)!;
-        var usual = File.GetUnixFileMode(directory);
-        File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        return () =>
-        {
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(directory, usual);
-            }
-        };
+        File.SetAttributes(vault, FileAttributes.ReadOnly);
+        return () => File.SetAttributes(vault, FileAttributes.Normal);
     }
 
     // While the item is being edited, a sync tool leaves another device's copy beside the vault and leaves half a file in the vault's place, the change

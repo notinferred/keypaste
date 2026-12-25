@@ -23,15 +23,16 @@ public sealed class ReadOnlyVaultSessionTests
         using var fixture = new TempVault();
         using var session = Unlocked(fixture.Path_, TempVault.Password, fixture.Home);
         var before = File.ReadAllBytes(fixture.Path_);
-        Assert.Null(session.ReadOnlyNote);
+        Assert.True(session.Changes.Allowed);
 
         using (ReadOnlyMark.Put(kind, fixture.Path_))
         {
-            Assert.Equal(note, session.ReadOnlyNote);
+            Assert.Null(session.Changes.ReadOnlyNote);
 
             var write = session.Write(Star, starred => starred);
 
             Assert.Equal(WriteOutcome.Failed, write.Outcome);
+            Assert.Equal(note, session.Changes.ReadOnlyNote);
             Assert.Equal($"Couldn't save: {ReadOnlyMark.Why(kind)}.", write.Problem("star it again"));
             Assert.Equal(ReadOnlyMark.Why(kind), write.Why);
             Assert.False(session.HasUnsaved);
@@ -39,8 +40,8 @@ public sealed class ReadOnlyVaultSessionTests
             Assert.Equal(before, File.ReadAllBytes(fixture.Path_));
         }
 
-        Assert.Null(session.ReadOnlyNote);
         Assert.Equal(WriteOutcome.Saved, session.Write(Star, starred => starred).Outcome);
+        Assert.True(session.Changes.Allowed);
     }
 
     [Fact]
@@ -73,7 +74,7 @@ public sealed class ReadOnlyVaultSessionTests
 
         using (var session = Unlocked(path, UpgradeFixture.Password, fixture.Home))
         {
-            Assert.Equal("Read-only: this vault's file can't be written.", session.ReadOnlyNote);
+            Assert.Equal("Read-only: this vault's file can't be written.", session.Changes.ReadOnlyNote);
             Assert.NotNull(session.Unlocked!.Find(new EntryName("env/shop", "API_KEY")));
             Assert.Equal(SavedRead.Current, session.Unlocked.ReadSaved(out _));
             Assert.Equal(WriteOutcome.Failed, session.Write(vault => vault.AddTag(new EntryName("env/shop", "API_KEY"), Favorites.Tag), added => added).Outcome);

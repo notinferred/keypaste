@@ -39,6 +39,7 @@ public sealed class TypingLookTests
         var input = Field(field);
         var window = Show(input);
 
+        WindowInput.HoldCaret(input);
         input.Focus(NavigationMethod.Pointer);
         if (input is TextBox box)
         {
@@ -74,6 +75,7 @@ public sealed class TypingLookTests
         var input = (MaskedInput)Field("MaskedInput.field");
         var window = Show(input);
         input.Sink = new FormSecret(() => typed, edit => edit(), _ => Task.CompletedTask);
+        WindowInput.HoldCaret(input);
         input.Focus(NavigationMethod.Pointer);
         WindowInput.Drain();
         var frame = Pixels.Capture(window);
@@ -92,6 +94,7 @@ public sealed class TypingLookTests
         var bounds = Bounds(input, window);
         var middle = bounds.Y + (bounds.Height / 2);
         var rest = Pixels.Capture(window);
+        WindowInput.HoldCaret(input);
         input.Focus(NavigationMethod.Pointer);
         WindowInput.Drain();
         Assert.Equal(1, Pixels.Capture(window).Differs(rest, bounds.X - 2, middle, 12, 1));

@@ -153,6 +153,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         await detail.SaveCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
+        Assert.False(detail.IsEditing, "the save was refused");
 
         // The password the GUI did not touch is the one the CLI still hands back.
         Assert.Equal(ExitCode.Success, fixture.Run("get", "github", "--reveal"));
@@ -325,7 +326,9 @@ public sealed class GuiEditIsVisibleToTheCliTests
         detail.DraftUsername = "someone-else";
         await detail.SaveCommand.ExecuteAsync(null);
 
-        Assert.NotNull(screen.Model.Error);
+        // Said under the field that was changed, which keeps what was typed.
+        Assert.Contains("changed this vault", detail.UsernameField.SaveProblem, StringComparison.Ordinal);
+        Assert.Equal((true, "someone-else"), (detail.IsEditing, detail.DraftUsername));
 
         // The terminal's write is still there, which is the whole point.
         Assert.Equal(ExitCode.Success, fixture.Run("get", "from-the-terminal", "--reveal"));

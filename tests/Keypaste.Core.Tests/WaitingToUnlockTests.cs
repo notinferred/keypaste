@@ -391,6 +391,41 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
     }
 
+    /// <summary>A try that throws is a line not written, so it is tried again, whichever try it was.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task A_try_that_throws_leaves_the_line_owed_and_it_is_written_once(int throws)
+    {
+        using var log = new OwnerLog(_home);
+        var tries = 0;
+        var waiting = new WaitingToUnlock(_clock, () =>
+        {
+            var now = Interlocked.Increment(ref tries);
+            return now == throws ? throw new InvalidOperationException("the log failed in a way nobody expected") : now < throws ? null : log.Log;
+        });
+        var held = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _)!;
+
+        waiting.Refuse(held.Token);
+
+        await Eventually.HoldsAsync(() => log.Lines().Count > 0, TimeSpan.FromSeconds(30), "the line was never written");
+        waiting.Close();
+        Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
+    }
+
+    /// <summary>An agent's bridge is still asking, so a try that throws hands it the line at once.</summary>
+    [Fact]
+    public void A_try_that_throws_hands_an_agents_line_to_its_bridge()
+    {
+        var waiting = new WaitingToUnlock(_clock, () => throw new InvalidOperationException("the log failed in a way nobody expected"));
+        var held = waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _)!;
+
+        waiting.Refuse(held.Token);
+
+        Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(held.Token));
+        Assert.False(waiting.AgentRecord(held.Token, _vault.Key));
+    }
+
     /// <summary>The quit writes a line it owes itself once the log is free, since on a busy computer no other thread may come free within its one second.</summary>
     [Fact]
     public void Closing_writes_a_terminals_owed_line_once_the_log_is_free()

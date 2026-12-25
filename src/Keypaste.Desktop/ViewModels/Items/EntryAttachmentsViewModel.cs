@@ -52,6 +52,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
         _changed = changed;
 
         CancelRemoveCommand = new RelayCommand(() => Removing = null, () => IsRemoving);
+        Changes.Follow(AddCommand);
 
         Read();
     }
@@ -65,6 +66,11 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
 
     /// <summary>Whether a file can be chosen here, which adding, replacing and saving all need.</summary>
     internal bool CanPick => _picker is not null;
+
+    /// <summary>Whether the vault can be changed, and the commands here that change it.</summary>
+    internal VaultChanges Changes => _session.Changes;
+
+    private bool CanAdd => CanPick && Changes.Allowed;
 
     /// <summary>The attachment the remove confirmation is for, or null.</summary>
     [ObservableProperty]
@@ -207,6 +213,11 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     {
         ArgumentNullException.ThrowIfNull(path);
 
+        if (Changes.ReadOnlyNote is { } readOnly)
+        {
+            return readOnly;
+        }
+
         var name = Path.GetFileName(path);
 
 #pragma warning disable RS0030 // The size limit, checked before the dropped file is read.
@@ -242,7 +253,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
     }
 
     /// <summary>Asks for a file and attaches it under its own name.</summary>
-    [RelayCommand(CanExecute = nameof(CanPick))]
+    [RelayCommand(CanExecute = nameof(CanAdd))]
     private async Task AddAsync()
     {
         if (await PickAsync(picker => picker.PickAttachmentAsync()).ConfigureAwait(true) is { } path)

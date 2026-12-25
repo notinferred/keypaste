@@ -18,6 +18,7 @@ namespace Keypaste.Desktop.Controls;
 /// is chosen nor is sure to receive the click that brings it back; these two signals are watched here for every popup that light-dismisses.
 /// A third is watched for a combo box's list: the keyboard moving to anything else in its window, as a form's own focus does, which would
 /// otherwise leave the keyboard behind a list still open over it, where its focus can't be seen.
+/// A popup that stops light-dismissing while it is open, as a question does while its answer is saved, stays open through all of them.
 /// </remarks>
 internal static class LightDismiss
 {
@@ -65,7 +66,7 @@ internal static class LightDismiss
     /// <summary>Closes every menu and popover open now, as keypaste going to the background does.</summary>
     internal static void CloseAll()
     {
-        foreach (var popup in _open.Keys.ToList())
+        foreach (var popup in _open.Keys.Where(popup => popup.IsLightDismissEnabled).ToList())
         {
             popup.Close();
         }
@@ -134,7 +135,7 @@ internal static class LightDismiss
     {
         foreach (var (popup, window) in _open.ToList())
         {
-            if (ReferenceEquals(window, sender))
+            if (ReferenceEquals(window, sender) && popup.IsLightDismissEnabled)
             {
                 popup.Close();
             }

@@ -58,7 +58,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         Table = table ?? TableStates.NewTrash();
         Table.OrderChanged += OnOrderChanged;
 
-        RestoreCommand = new AsyncRelayCommand(RestoreAsync, () => _selected is not null && !IsConfirming);
+        RestoreCommand = session.Changes.Command(RestoreAsync, () => _selected is not null && !IsConfirming);
         SelectedRows.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(HasSeveralSelected));
@@ -72,10 +72,10 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
                 IsConfirmingPurge = false;
             }
         };
-        PurgeCommand = new RelayCommand(AskPurge, () => _selected is not null && !IsConfirming);
+        PurgeCommand = session.Changes.Command(AskPurge, () => _selected is not null && !IsConfirming);
         ConfirmPurgeCommand = new AsyncRelayCommand(PurgeAsync, () => IsConfirmingPurge);
         CancelPurgeCommand = new RelayCommand(() => IsConfirmingPurge = false, () => IsConfirmingPurge && !IsErasing);
-        EmptyCommand = new RelayCommand(() => IsConfirmingEmpty = true, () => Rows.Count > 0 && !IsConfirming);
+        EmptyCommand = session.Changes.Command(() => IsConfirmingEmpty = true, () => Rows.Count > 0 && !IsConfirming);
         ConfirmEmptyCommand = new AsyncRelayCommand(EmptyAsync, () => IsConfirmingEmpty);
         CancelEmptyCommand = new RelayCommand(() => IsConfirmingEmpty = false, () => IsConfirmingEmpty && !IsErasing);
         ConfirmPurgeCommand.PropertyChanged += OnConfirmChanged;

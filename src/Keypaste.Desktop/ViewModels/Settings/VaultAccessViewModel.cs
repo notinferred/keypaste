@@ -48,6 +48,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         _picker = picker;
         _paste = paste;
 
+        session.Changes.Follow(ChangeMethodCommand);
         ConfirmCommand = new AsyncRelayCommand(ChangeAsync, () => IsConfirming && !Busy);
         CancelCommand = new RelayCommand(BackToForm, () => IsConfirming && !Busy);
         ChooseKeyfileCommand = new AsyncRelayCommand(ChooseKeyfileAsync, () => IsEditing && _picker is not null);
@@ -190,11 +191,11 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     /// <summary>The quick unlock's name, its row's label: Windows Hello or Touch ID.</summary>
     internal string QuickUnlockName => _session.QuickUnlock?.Name ?? string.Empty;
 
-    /// <summary>The quick unlock's state in its row: on when it opens this vault after a lock, otherwise off.</summary>
-    internal string QuickUnlockState => _session.KeepsQuickUnlock ? Strings.On : Strings.Off;
+    /// <summary>The quick unlock's state in its row: on or off for this vault on this computer.</summary>
+    internal string QuickUnlockState => QuickUnlockOn ? Strings.On : Strings.Off;
 
     /// <summary>Whether this computer unlocks the vault with Touch ID or Windows Hello: the row's switch.</summary>
-    internal bool QuickUnlockOn => _session.KeepsQuickUnlock;
+    internal bool QuickUnlockOn => _session.UsesQuickUnlock;
 
     /// <summary>Turns the quick unlock off for this vault, or on once the person answers it.</summary>
     [RelayCommand]
@@ -205,9 +206,12 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
             return;
         }
 
-        if (_session.KeepsQuickUnlock)
+        if (_session.UsesQuickUnlock)
         {
-            _session.StopQuickUnlock();
+            if (!_session.StopQuickUnlock())
+            {
+                Toast?.Invoke(UseText.NotTurnedOff(QuickUnlockName), ToastTone.Warning);
+            }
         }
         else
         {
@@ -215,7 +219,10 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
             try
             {
-                await Task.Run(_session.TurnOnQuickUnlock).ConfigureAwait(true);
+                if (await Task.Run(_session.TurnOnQuickUnlock).ConfigureAwait(true) is not (QuickUnlockOutcome.Done or QuickUnlockOutcome.Cancelled))
+                {
+                    Toast?.Invoke(UseText.NotTurnedOn(QuickUnlockName), ToastTone.Warning);
+                }
             }
             finally
             {
@@ -227,8 +234,10 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(QuickUnlockOn));
     }
 
+    private bool CanChange => _session.Changes.Allowed;
+
     /// <summary>Opens one method's form in place, the change it starts already chosen: a new password, or a key file or YubiKey added where none is.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private void ChangeMethod(UnlockMethod method)
     {
         if (Busy || IsConfirming)

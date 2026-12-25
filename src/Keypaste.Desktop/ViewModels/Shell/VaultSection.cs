@@ -37,6 +37,9 @@ internal sealed class VaultSection
 
     internal bool IsLocked => !Session.IsUnlocked;
 
+    /// <summary>Whether its file can be written, as it last answered; a locked vault has not been asked.</summary>
+    internal bool CanChange => Session.Changes.Allowed;
+
     /// <summary>Whether its places show under it.</summary>
     internal bool IsExpanded { get; set; } = true;
 

@@ -50,7 +50,8 @@ internal sealed partial class ShellView : UserControl
 
     private ShellViewModel? _shell;
     private Control? _focusBeforeImport;
-    private Control? _focusBeforeDiscardPrompt;
+    private readonly KeyboardTurn _turn;
+    private HeldKeyboard? _heldBeforeDiscardPrompt;
     private Control? _focusBeforeHandedPrompt;
 
     // Kept past the moment a control leaves the screen and takes the focus with it.
@@ -62,6 +63,7 @@ internal sealed partial class ShellView : UserControl
     public ShellView()
     {
         AvaloniaXamlLoader.Load(this);
+        _turn = new KeyboardTurn(this);
         Cue = this.FindControl<DropCue>(nameof(Cue))!;
 
         var nav = this.FindControl<ListBox>("Nav")!;
@@ -569,7 +571,7 @@ internal sealed partial class ShellView : UserControl
     {
         if (asking)
         {
-            _focusBeforeDiscardPrompt = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+            _heldBeforeDiscardPrompt = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused ? new HeldKeyboard(focused, focused.Classes.Contains(":focus-visible")) : null;
         }
 
         Dispatcher.UIThread.Post(
@@ -577,7 +579,7 @@ internal sealed partial class ShellView : UserControl
             {
                 if (asking)
                 {
-                    this.FindControl<Button>(_shell is { OffersSave: true } ? "KeepEditing" : "KeepDraft")?.Focus();
+                    _turn.Take(() => this.FindControl<Button>(_shell is { OffersSave: true } ? "KeepEditing" : "KeepDraft")?.Focus());
                 }
                 else
                 {
@@ -587,13 +589,22 @@ internal sealed partial class ShellView : UserControl
                     this.FindControl<ListBox>("FootNav")!.SelectedItem = _shell?.SelectedFootPlace;
                     this.FindControl<ListBox>("RailFoot")!.SelectedItem = _shell?.SelectedFootPlace;
 
-                    if (_focusBeforeDiscardPrompt is { IsEffectivelyVisible: true } before)
+                    if (_heldBeforeDiscardPrompt is { } before)
                     {
-                        before.Focus();
+                        _turn.Take(() => ReturnFromDiscardPrompt(before));
                     }
                 }
             },
             DispatcherPriority.Loaded);
+    }
+
+    private void ReturnFromDiscardPrompt(HeldKeyboard before)
+    {
+        if (!before.GiveTo(before.Control))
+        {
+            // What was typed in went with its page, and the page now open may take the keyboard for itself.
+            Dispatcher.UIThread.Post(() => _turn.Take(() => before.GiveTo(ChosenRow())), DispatcherPriority.Background);
+        }
     }
 
     /// <summary>A folder's dialog or the smart group editor takes the keyboard to its first field, or to Cancel when it asks before deleting, and gives it back as it closes.</summary>
@@ -648,7 +659,7 @@ internal sealed partial class ShellView : UserControl
         if (HeldKeyboard.In(this.FindControl<Border>("ContentArea")!) is { } held)
         {
             // After what the new page, or a sheet over it, takes the keyboard for itself.
-            Dispatcher.UIThread.Post(() => _ = held.GiveTo(held.Control) || held.GiveTo(ChosenRow()), DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(() => _turn.Take(() => _ = held.GiveTo(held.Control) || held.GiveTo(ChosenRow())), DispatcherPriority.Background);
         }
     }
 

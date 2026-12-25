@@ -744,6 +744,7 @@ public sealed class UnlockAfterPromptTests : IDisposable
 
     private UnlockOutcome Open(AppVaultSession session, string? path = null, int? slot = null)
     {
+        session.TurnedOnEarlier(path ?? _fixture.Path_);
         using var master = TempVault.Secret(TempVault.Password);
         return session.TryUnlock(path ?? _fixture.Path_, master.Value, null, slot);
     }
@@ -775,6 +776,7 @@ public sealed class UnlockAfterPromptTests : IDisposable
 
     private UnlockViewModel Form(AppVaultSession session, Action? unlocked = null, string? path = null)
     {
+        session.TurnedOnEarlier(path ?? _fixture.Path_);
         var form = new UnlockViewModel(session, _fixture.Home, new FakeVaultFilePicker(), unlocked ?? (() => { }));
         Assert.True(form.Offer(path ?? _fixture.Path_));
         return form;

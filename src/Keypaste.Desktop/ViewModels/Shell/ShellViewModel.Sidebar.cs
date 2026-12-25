@@ -648,11 +648,32 @@ internal sealed partial class ShellViewModel
     internal void OpenNewMenu() => NewMenuRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>One of New's templates: its form, saving in the vault its menu names.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAdd))]
     private void NewItemOfKind(ItemTemplate kind) => OnItemsPlace()?.BeginAddOfKindCommand.Press(kind);
 
     /// <summary>The heading of New's menu, naming the vault it adds to.</summary>
     internal string NewItemHeading => $"New in {VaultForItems.Title}";
+
+    /// <summary>Whether the vault New adds to can be changed.</summary>
+    internal bool CanAdd => VaultForItems.CanChange;
+
+    /// <summary>What New's tooltip says: the vault it adds to, or why nothing can be added to it.</summary>
+    internal string NewTip => VaultForItems.Session.Changes.ReadOnlyNote ?? NewItemHeading;
+
+    private bool CanImport => VaultForScreens.CanChange;
+
+    /// <summary>What New and the other commands that add to the vault in view say, once that vault or what its file allows changed.</summary>
+    private void NotifyNew()
+    {
+        OnPropertyChanged(nameof(NewItemHeading));
+        OnPropertyChanged(nameof(CanAdd));
+        OnPropertyChanged(nameof(NewTip));
+
+        foreach (var command in (IRelayCommand[])[NewItemOfKindCommand, NewProjectCommand, NewFolderCommand, NewSmartGroupCommand, ImportCommand, ImportEnvCommand, ShareCommand])
+        {
+            command.NotifyCanExecuteChanged();
+        }
+    }
 
     /// <summary>Whether New adds to one of several unlocked vaults, so its menu names the one.</summary>
     internal bool AddsToOneOfSeveralVaults => UnlockedSections.Count > 1;
@@ -732,7 +753,7 @@ internal sealed partial class ShellViewModel
         RebuildSidebar();
         OnPropertyChanged(nameof(SelectedSidebarRow));
         OnPropertyChanged(nameof(SearchPlaceholder));
-        OnPropertyChanged(nameof(NewItemHeading));
+        NotifyNew();
         OnPropertyChanged(nameof(VaultHeading));
         OnPropertyChanged(nameof(VaultMenuRows));
     });
@@ -1033,7 +1054,7 @@ internal sealed partial class ShellViewModel
 
         Count();
         OnPropertyChanged(nameof(SearchPlaceholder));
-        OnPropertyChanged(nameof(NewItemHeading));
+        NotifyNew();
         OnPropertyChanged(nameof(SelectedSidebarRow));
         ShowDroppedEdits();
     }

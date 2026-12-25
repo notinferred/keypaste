@@ -155,7 +155,7 @@ internal sealed partial class ShellViewModel
             : null;
 
     private Suggestion? ImportSuggestion() =>
-        _picker is not null && VaultForScreens is { IsLocked: false } vault && vault.SearchableCount < FewItems
+        _picker is not null && VaultForScreens is { IsLocked: false, CanChange: true } vault && vault.SearchableCount < FewItems
             ? new Suggestion(
                 SetUpKind.Import,
                 "download",

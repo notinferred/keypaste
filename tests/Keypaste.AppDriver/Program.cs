@@ -372,7 +372,7 @@ internal sealed class Driver(string home)
                     }
                 }))
             {
-                return Refused(entries.Error);
+                return Refused(NotSaved(entries, detail));
             }
 
             return Did($"saved {entry}");
@@ -453,7 +453,7 @@ internal sealed class Driver(string home)
             detail.DraftTag = tag;
             Press(detail.AddTagCommand, "Add tag");
             Press(detail.SaveCommand, "Save");
-            return Answer(entries, detail, decline) ?? (entries.Error is not null ? Refused(entries.Error) : Did($"tagged {entry} {tag}"));
+            return Answer(entries, detail, decline) ?? (NotSaved(entries, detail) is { } why ? Refused(why) : Did($"tagged {entry} {tag}"));
         });
 
     internal Task<int> RemoveTagAsync(string vault, string entry, string tag, bool decline) =>
@@ -466,7 +466,7 @@ internal sealed class Driver(string home)
 
             Press(chip.RemoveCommand!, "Remove tag");
             Press(detail.SaveCommand, "Save");
-            return Answer(entries, detail, decline) ?? (entries.Error is not null ? Refused(entries.Error) : Did($"untagged {entry} {tag}"));
+            return Answer(entries, detail, decline) ?? (NotSaved(entries, detail) is { } why ? Refused(why) : Did($"untagged {entry} {tag}"));
         });
 
     /// <summary>Prints what a project tag change says it reaches, then confirms or cancels it; null when nothing was asked.</summary>
@@ -489,7 +489,7 @@ internal sealed class Driver(string home)
         }
 
         Press(detail.SaveCommand, "Save");
-        return entries.Error is not null ? Refused(entries.Error) : null;
+        return NotSaved(entries, detail) is { } why ? Refused(why) : null;
     }
 
     internal Task<int> AddEnvKeyAsync(string vault, string project, string environment, string key) =>
@@ -654,8 +654,20 @@ internal sealed class Driver(string home)
 
         return Edit(entries, detail, () => TypeOver(detail.NewPassword, password ?? _newPassword))
             ? Did($"saved {entry}")
-            : Refused(entries.Error);
+            : Refused(NotSaved(entries, detail));
     }
+
+    /// <summary>Why the item's last save was refused, which stands under the field that was changed where there is one, or null.</summary>
+    private static string? NotSaved(EntriesViewModel entries, EntryDetailViewModel detail) =>
+        entries.Error
+        ?? detail.TitleSaveProblem
+        ?? detail.UsernameField.SaveProblem
+        ?? detail.PasswordField.SaveProblem
+        ?? detail.UrlField.SaveProblem
+        ?? detail.NotesField.SaveProblem
+        ?? detail.ExpiresSaveProblem
+        ?? detail.TagsSaveProblem
+        ?? detail.AllEditedFields.Select(row => row.SaveProblem).FirstOrDefault(said => said is not null);
 
     /// <summary>Opens the item's Edit, as its header's button does, changes it, and saves it as Save does.</summary>
     /// <returns>Whether the edit was saved with nothing refused.</returns>

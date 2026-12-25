@@ -829,7 +829,7 @@ internal static partial class ScreenDrawing
         }
 
         WindowInput.Drain();
-        Assert.NotNull(entries.Error);
+        Assert.True(entries.Detail.HasSaveProblem);
         Assert.True(entries.Detail.IsEditing);
         Save(window, output, "61-save-refused");
         entries.Detail.CancelCommand.Press();
@@ -2751,13 +2751,14 @@ internal static partial class ScreenDrawing
     private static void DrawUnlockWithTouchId(DemoVault demo, string output)
     {
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: demo.Home, quickUnlock: new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName));
+        session.TurnedOnEarlier(demo.Path);
 
         using (var master = TempVault.Secret(_master))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(demo.Path, master.Value));
         }
 
-        Assert.True(session.KeepsQuickUnlock);
+        Assert.True(session.CanResume(session.VaultPath));
         session.Lock(VaultLockReason.Manual);
         using var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
         var window = new MainWindow { Width = _width, Height = _height };
@@ -2830,13 +2831,14 @@ internal static partial class ScreenDrawing
         using var recents = new UnlockViewModel(session, withRecents.Home, new FakeVaultFilePicker(), () => { });
 
         using var helloSession = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: withRecents.Home, hardwareKeys: new SoftwareYubiKey(new byte[20]), quickUnlock: new FakeQuickUnlockKeys());
+        helloSession.TurnedOnEarlier(withRecents.Path_);
 
         using (var master = TempVault.Secret(TempVault.Password))
         {
             Assert.Equal(UnlockOutcome.Opened, helloSession.TryUnlock(withRecents.Path_, master.Value));
         }
 
-        Assert.True(helloSession.KeepsQuickUnlock);
+        Assert.True(helloSession.CanResume(helloSession.VaultPath));
         helloSession.Lock(VaultLockReason.Manual);
         using var hello = new UnlockViewModel(helloSession, withRecents.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
 

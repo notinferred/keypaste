@@ -20,7 +20,7 @@ internal sealed class ReminderRow : IRecommendationRow
 
         OpenCommand = new RelayCommand(() => owner.Open(this));
         OpenPageCommand = new AsyncRelayCommand(() => owner.OpenPageAsync(this), () => HasPage);
-        DismissCommand = new AsyncRelayCommand(() => owner.DismissAsync(this));
+        DismissCommand = owner.Dismisses(() => owner.DismissAsync(this));
         ReviewAgainCommand = new RelayCommand(() => owner.ReviewAgain(this));
     }
 

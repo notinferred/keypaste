@@ -734,9 +734,19 @@ internal sealed class Relay : IAsyncDisposable
         return true;
     }
 
-    /// <summary>Asks the owner to bring keypaste forward for what the person pressed in a page's list, under the pairing the last check proved.</summary>
+    /// <summary>
+    /// Asks the owner to bring keypaste forward for what the person pressed in a page's list, under the pairing the last check proved; or,
+    /// for <c>start</c>, which a browser not paired yet sends, starts the app.
+    /// </summary>
     private async Task<byte[]> OpenKeypasteAsync(Dictionary<string, string> inner, byte[] replyNonce, CancellationToken stop)
     {
+        if (inner.GetValueOrDefault("what") == "start")
+        {
+            return await StartAppAsync().ConfigureAwait(false)
+                ? Sealed(OpenKeypaste, replyNonce)
+                : Error(OpenKeypaste, ExtensionError.ActionCancelledOrDenied);
+        }
+
         BrowserShow? what = inner.GetValueOrDefault("what") switch
         {
             "open" => BrowserShow.Open,
@@ -769,6 +779,38 @@ internal sealed class Relay : IAsyncDisposable
         return reply is { Outcome: BrowserOutcome.Done }
             ? Sealed(OpenKeypaste, replyNonce)
             : Error(OpenKeypaste, ExtensionError.ActionCancelledOrDenied, words: reply?.Reason);
+    }
+
+    /// <summary>
+    /// Starts the app installed with the relay, without waiting for it to open, so the extension's checks go on meanwhile. Nothing the
+    /// extension sent reaches the start, and it is told neither why nothing started nor whether there is a vault (THREATS.md T-81).
+    /// </summary>
+    /// <returns>Whether keypaste runs, or a start is under way.</returns>
+    private async Task<bool> StartAppAsync()
+    {
+        if (_options.ClosedApp is not { } closed)
+        {
+            return false;
+        }
+
+        var vaults = _options.Vaults();
+        var (outcome, reason) = closed.StartWithoutWaiting(StartLimit(vaults), vaults is [var first, ..] ? first.Path : null);
+        await LogAsync(reason).ConfigureAwait(false);
+
+        // Not started for no reason is an app that already runs.
+        return outcome == ClosedAppOutcome.Started || (outcome == ClosedAppOutcome.NotStarted && reason.Length == 0);
+    }
+
+    /// <summary>What a browser's starts are limited for: the first vault, whichever request starts the app, or keypaste with no vault yet.</summary>
+    private static string StartLimit(IReadOnlyList<RelayVault> vaults) => $"{UnlockWaitKind.Browser}:{(vaults is [var first, ..] ? first.UnlockName : string.Empty)}";
+
+    /// <summary>Writes why the app did not start to the browser's log of the relay, which the extension never sees.</summary>
+    private static async Task LogAsync(string reason)
+    {
+        if (reason.Length > 0)
+        {
+            await Console.Error.WriteLineAsync($"keypaste: {reason}", CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -865,13 +907,10 @@ internal sealed class Relay : IAsyncDisposable
 
         if (held is null && !answered && _options.ClosedApp is { } closed && _options.Vaults() is { Count: > 0 } vaults)
         {
-            var (started, reason) = await closed.StartAsync([.. vaults.Select(vault => vault.UnlockName)], $"{UnlockWaitKind.Browser}:{vaults[0].UnlockName}", vaults[0].Path, stop).ConfigureAwait(false);
+            var (started, reason) = await closed.StartAsync([.. vaults.Select(vault => vault.UnlockName)], StartLimit(vaults), vaults[0].Path, stop).ConfigureAwait(false);
 
-            // The extension is told the vault is not open, as with no app; why goes to the browser's log of the relay.
-            if (reason.Length > 0)
-            {
-                await Console.Error.WriteLineAsync($"keypaste: {reason}", CancellationToken.None).ConfigureAwait(false);
-            }
+            // The extension is told the vault is not open, as with no app.
+            await LogAsync(reason).ConfigureAwait(false);
 
             if (started == ClosedAppOutcome.Failed)
             {

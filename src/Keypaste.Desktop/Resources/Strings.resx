@@ -1319,6 +1319,7 @@
   <data name="FirstCloseSettingsNote" xml:space="preserve"><value>You can change this in Settings › General.</value></data>
   <data name="NewLabel" xml:space="preserve"><value>New</value></data>
   <data name="ChangesToItemNotSavedAtLock" xml:space="preserve"><value>Changes to {0} weren’t saved: the vault locked.</value></data>
+  <data name="NotSavedReviewConflictedCopy" xml:space="preserve"><value>Not saved. {0} changed on disk. Review the conflicted copy first.</value></data>
   <data name="AgentRules" xml:space="preserve"><value>agent rules</value></data>
   <data name="BrowserPairings" xml:space="preserve"><value>paired browsers</value></data>
   <data name="SharedLinksChanged" xml:space="preserve"><value>shared links</value></data>
@@ -1641,6 +1642,7 @@
   <data name="OpenThisVaultWithWindowsHelloAfterItLocks" xml:space="preserve"><value>Open this vault with Windows Hello after it locks</value></data>
   <data name="OpenThisVaultWithYourFingerprintAfterItLocks" xml:space="preserve"><value>Open this vault with your fingerprint after it locks</value></data>
   <data name="TurnOn" xml:space="preserve"><value>Turn on</value></data>
+  <data name="ValueIsStillOnForYourNextPasswordUnlock" xml:space="preserve"><value>keypaste couldn't save that {0} is off, so it asks again after your next password. Check that keypaste's folder can be written, then turn it off again.</value></data>
   <data name="ValueWasntTurnedOn" xml:space="preserve"><value>{0} wasn't turned on</value></data>
   <data name="WorthALookWheneverYouLike" xml:space="preserve"><value>Worth a look, whenever you like</value></data>
   <data name="TheCopiedValueIsStillThere" xml:space="preserve"><value>Another app is using the clipboard, so the copied value is still on it. keypaste keeps trying to clear it.</value></data>

@@ -1703,6 +1703,52 @@ public sealed class LockedAppTests
         }
     }
 
+    /// <summary>A quit whose log stays busy past its second writes no agent's line, so each bridge writes its own request's.</summary>
+    [Fact]
+    public async Task AQuitWithAFullListWhileTheAuditFileIsBusy_LeavesEachLineToItsBridge()
+    {
+        var home = Directory.CreateTempSubdirectory("keypaste-full-quit-").FullName;
+        var vaultPath = Path.Combine(home, "vault.kdbx");
+        var noOwner = "keypaste-unheld-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        List<McpHarness> bridges = [];
+        using var log = new OwnerLog(Path.Combine(home, "owner"));
+        var waiting = new WaitingToUnlock(new ManualClock(), () => log.Log);
+        var vault = VaultIdentity.Of(home, vaultPath);
+        using var app = LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, _ => { }, _ => { });
+
+        try
+        {
+            List<Task<CallToolResult>> asking = [];
+            for (var i = 0; i < WaitingToUnlock.MostWaiting; i++)
+            {
+                bridges.Add(new McpHarness(noOwner, vaultPath) { SharedHome = home, Label = $"agent {i / WaitingToUnlock.MostPerRequester}" });
+                var client = await bridges[i].StartAsync();
+                asking.Add(client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask());
+                await Eventually.HoldsAsync(() => waiting.Waiting.Count == i + 1, _wait, $"request {i} was never held");
+            }
+
+            using (var locked = AuditLog.AcquireWriteLock(log.Path))
+            {
+                Assert.NotNull(locked);
+                await Task.Run(waiting.Close, Token).WaitAsync(_wait, Token);
+                app.Dispose();
+                Assert.All(await Task.WhenAll(asking).WaitAsync(_wait, Token), result => Assert.True(result.IsError));
+            }
+
+            Assert.Empty(log.Lines());
+            Assert.All(bridges, bridge => Assert.Equal("denied", Text(Line(Assert.Single(bridge.AuditLines())), "decision")));
+        }
+        finally
+        {
+            foreach (var bridge in bridges)
+            {
+                await bridge.DisposeAsync();
+            }
+
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
     /// <summary>The file stays busy until every write has failed and every bridge has stopped asking, so only the app is left to write the lines.</summary>
     [Fact]
     public async Task ConcurrentWithdrawals_WhenTheAuditFileIsBusy_AreEachRecordedOnceItIsFree()

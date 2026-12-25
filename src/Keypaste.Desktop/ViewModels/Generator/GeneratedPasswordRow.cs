@@ -95,6 +95,5 @@ internal sealed partial class GeneratedPasswordRow : ObservableObject, IRevealSo
     [RelayCommand]
     private Task CopyAsync() => Reveal() is { } value ? _clipboard.CopyAsync(value, Strings.GeneratedValueName) : Task.CompletedTask;
 
-    [RelayCommand]
-    private Task ForgetAsync() => _forget?.Invoke(this) ?? Task.CompletedTask;
+    internal IAsyncRelayCommand ForgetCommand => field ??= _session.Changes.Command(() => _forget?.Invoke(this) ?? Task.CompletedTask);
 }

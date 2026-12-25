@@ -162,7 +162,6 @@ internal sealed record DrawnSheet(
     string? Note = null,
     IReadOnlyList<string>? Actions = null,
     bool Busy = false,
-    string? NoteText = null,
     IReadOnlyList<DrawnChoice>? Radios = null,
     IReadOnlyList<DrawnChoice>? Checks = null);
 

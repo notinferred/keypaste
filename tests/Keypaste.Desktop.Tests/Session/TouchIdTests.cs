@@ -95,6 +95,7 @@ public sealed class TouchIdTests : IDisposable
 
         _fixture.RememberSelf();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home, quickUnlock: touchId);
+        session.TurnedOnEarlier(_fixture.Path_);
         var landed = 0;
 
         using (var unlock = new UnlockViewModel(session, _fixture.Home, new FakeVaultFilePicker(), () => landed++))

@@ -320,6 +320,7 @@ public sealed class UnlockAfterPromptInTheAppTests
 
         internal Task UnlockAsync(UnlockViewModel form, string? path = null)
         {
+            Session.TurnedOnEarlier(path ?? Vault);
             Assert.True(form.Offer(path ?? Vault));
 
             foreach (var c in TempVault.Password)

@@ -140,6 +140,44 @@ public sealed class ItemPaneKeyboardTests
         }
     });
 
+    /// <summary>A card that comes in front while an item saves keeps the keyboard as the save ends, whether or not anything in it has the focus, and the item has it again once its window is back.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_card_in_front_keeps_the_keyboard_as_a_save_ends(bool typing) => HeadlessSession.On(() =>
+    {
+        using var shell = Open();
+        var detail = Detail(shell);
+        var typedInCard = new TextBox();
+        var card = new Window { Width = 200, Height = 100, Content = typedInCard };
+        var star = shell.Named<Button>("FavoriteItem");
+        var was = detail.IsFavorite;
+
+        using (new HeldSave(shell))
+        {
+            star.Focus(NavigationMethod.Tab);
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Assert.True(detail.IsSaving);
+            card.Show();
+            WindowInput.PutInFront(card, shell.Window);
+
+            if (typing)
+            {
+                typedInCard.Focus();
+            }
+        }
+
+        shell.Settle();
+        Assert.Equal(!was, detail.IsFavorite);
+        Assert.Equal(typing, typedInCard.IsFocused);
+        Assert.False(shell.Window.FocusManager!.GetFocusedElement() is Visual taken && TopLevel.GetTopLevel(taken) == shell.Window, "the item took the keyboard from the card");
+        card.Close();
+        WindowInput.ActivateFromAnotherApp(shell.Window);
+        shell.Settle();
+        Assert.True(shell.Window.FocusManager!.GetFocusedElement() is Control back && shell.Named<ContentControl>("EntryPane").IsVisualAncestorOf(back), $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+    });
+
     private static RenderedShell Open()
     {
         var shell = new RenderedShell("keypaste-pane-keyboard-");

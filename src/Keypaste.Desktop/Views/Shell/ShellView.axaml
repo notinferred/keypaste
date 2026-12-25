@@ -166,7 +166,7 @@
             <!-- New and Lock: the first column on Windows and Linux, the last on macOS (WindowChrome.ActionsAtStart). -->
             <StackPanel Grid.Column="0" Name="TitleActions" Classes="title-actions" IsVisible="{Binding ShowsVaultActions}">
               <Button Name="NewButton" Classes="primary" WindowDecorationProperties.ElementRole="User"
-                      ToolTip.Tip="{Binding NewItemHeading}" AutomationProperties.Name="{x:Static res:Strings.NewLabel}">
+                      IsEnabled="{Binding CanAdd}" ToolTip.Tip="{Binding NewTip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="{x:Static res:Strings.NewLabel}">
                 <StackPanel Classes="icon-words">
                   <ctl:KpIcon Icon="plus" />
                   <TextBlock Text="{x:Static res:Strings.NewLabel}" />

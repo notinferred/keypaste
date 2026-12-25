@@ -9,10 +9,12 @@ internal interface ISystemNotifications : IDisposable
     /// <returns>What takes it down, or null when the system cannot or may not post it.</returns>
     Task<IPostedNotice?> PostAsync(SystemNotice notice, Action pressed);
 
-    /// <summary>Asks the person's permission where the system wants it, at a moment when nothing waits on the answer.</summary>
-    void AskPermission()
-    {
-    }
+    /// <summary>Whether the system wants the person's permission first and they have not answered yet, asking them nothing.</summary>
+    /// <remarks>Only macOS answers true.</remarks>
+    Task<bool> NeedsPermissionAsync() => Task.FromResult(false);
+
+    /// <summary>Asks the person's permission, and completes once they have answered. Only <see cref="PermissionAsk"/> calls it.</summary>
+    Task AskPermissionAsync() => Task.CompletedTask;
 }
 
 /// <summary>A notice the system accepted.</summary>

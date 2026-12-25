@@ -396,15 +396,15 @@ internal sealed partial class EntryDetailViewModel
             custom?.IsTypeGuessed ?? false,
             rules,
             projects,
-            custom is { IsWritable: true } && !IsEditing,
+            custom is { IsWritable: true } && !IsEditing && CanChange,
             type => _ = RetypeFieldAsync(custom!, type),
             () => TypeAndRules = null,
-            () => LimitsRequested?.Invoke())
+            () => OpenAgents?.Invoke())
         {
             Anchor = row,
             StartsHidden = row.StartsHidden,
             HideKeptByNewer = row.HideKeptByNewer,
-            HideCommand = row.Type == FieldType.Note && !row.HideKeptByNewer && custom?.IsWritable != false && !IsReadOnlyVault && !IsEditing ? new RelayCommand(() => _ = HideNoteAsync(row)) : null,
+            HideCommand = row.Type == FieldType.Note && !row.HideKeptByNewer && custom?.IsWritable != false && !IsEditing && CanChange ? Changes.Command(() => { _ = HideNoteAsync(row); }) : null,
         };
     }
 
@@ -426,8 +426,8 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    /// <summary>Raised when Type and rules' link asks for the agents' rules.</summary>
-    internal event Action? LimitsRequested;
+    /// <summary>Opens Agents, whose rules Type and rules links to; the shell's.</summary>
+    internal Action? OpenAgents { get; set; }
 
     /// <summary>The confirmation a type change that gives agents more waits on, or null while none does.</summary>
     [ObservableProperty]

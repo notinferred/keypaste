@@ -40,17 +40,26 @@ internal static partial class ShortcutText
     public static string Menu(KeyGesture? keys) =>
         keys is null ? string.Empty : DrawnSystem.IsMac ? Marks(keys) : NameJoin().Replace(keys.ToString("p", null), " ");
 
-    private static string Marks(KeyGesture keys)
+    private static string Marks(KeyGesture keys) => ModifierMarks(keys) + keys.Key switch
+    {
+        Key.Back => "⌫",
+        Key.Enter => ReturnKey,
+        _ => new KeyGesture(keys.Key).ToString("p", null),
+    };
+
+    private static string ModifierMarks(KeyGesture keys)
     {
         string? Mark(KeyModifiers modifier, string mark) => keys.KeyModifiers.HasFlag(modifier) ? mark : null;
-        var key = keys.Key switch
-        {
-            Key.Back => "⌫",
-            Key.Enter => ReturnKey,
-            _ => new KeyGesture(keys.Key).ToString("p", null),
-        };
-        return string.Concat(Mark(KeyModifiers.Control, "⌃"), Mark(KeyModifiers.Alt, "⌥"), Mark(KeyModifiers.Shift, "⇧"), Mark(KeyModifiers.Meta, "⌘")) + key;
+        return string.Concat(Mark(KeyModifiers.Control, "⌃"), Mark(KeyModifiers.Alt, "⌥"), Mark(KeyModifiers.Shift, "⇧"), Mark(KeyModifiers.Meta, "⌘"));
     }
+
+    /// <summary>A menu row's keys as it draws them when the last is a library icon: the marks before it and the icon; null when they are all text.</summary>
+    internal static (string Marks, string Icon)? MenuIcon(KeyGesture? keys) => keys switch
+    {
+        { Key: Key.Enter, KeyModifiers: KeyModifiers.None } => (string.Empty, ReturnIcon),
+        { Key: Key.Back } when DrawnSystem.IsMac => (ModifierMarks(keys), BackspaceIcon),
+        _ => null,
+    };
 
     [GeneratedRegex(@"(?<=\w)\+(?=.)")]
     private static partial Regex NameJoin();
@@ -60,6 +69,9 @@ internal static partial class ShortcutText
 
     /// <summary>The library icon every button and menu row shows for Return on every system, since neither bundled typeface has the character.</summary>
     public const string ReturnIcon = "return";
+
+    /// <summary>The library icon a Mac's menu row shows for ⌫, whose character in the bundled monospace is wider than its cell and lies over the mark before it.</summary>
+    internal const string BackspaceIcon = "backspace";
 
     /// <summary>How a field that holds the keyboard is edited, after its Reveal and Copy hints.</summary>
     public static string EditHint => $"{Strings.Edit} {Chord("E")}";

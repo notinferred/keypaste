@@ -53,7 +53,8 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         _owner = owner;
         _restored = restored;
 
-        RestoreCommand = new AsyncRelayCommand(() => RestoreAsync(_selected, confirmed: null), () => _selected is not null);
+        RestoreRowCommand = session.Changes.Command<EntryRevisionRow>(RestoreRowAsync);
+        RestoreCommand = session.Changes.Command(() => RestoreAsync(_selected, confirmed: null), () => _selected is not null);
         ConfirmRestoreCommand = new AsyncRelayCommand(ConfirmRestoreAsync, () => Asking is not null);
         CancelRestoreCommand = new RelayCommand(() => Asking = null, () => Asking is not null);
     }
@@ -86,7 +87,8 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
     internal bool ShowsCurrent => CurrentVersion is not null && Rows.Count > 0;
 
     /// <summary>A row's own Restore: chooses that revision, then restores it as Restore does, asking first where it changes the item's projects.</summary>
-    [RelayCommand]
+    internal AsyncRelayCommand<EntryRevisionRow> RestoreRowCommand { get; }
+
     private Task RestoreRowAsync(EntryRevisionRow? row)
     {
         if (row is null)

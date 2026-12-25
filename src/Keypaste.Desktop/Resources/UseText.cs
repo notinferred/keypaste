@@ -286,6 +286,9 @@ internal static class UseText
     /// <summary>What a suggestion offers of an AI tool, by its own name: "Let Claude Code ask for secrets".</summary>
     internal static string LetAsk(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.LetValueAskForSecrets, tool);
 
+    /// <summary>"keypaste couldn't save that Touch ID is off, so it asks again after your next password", and what to do.</summary>
+    internal static string NotTurnedOff(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ValueIsStillOnForYourNextPasswordUnlock, name);
+
     /// <summary>"Touch ID wasn't turned on".</summary>
     internal static string NotTurnedOn(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ValueWasntTurnedOn, name);
 
@@ -1295,6 +1298,9 @@ internal static class UseText
 
     /// <summary>What the notice after the unlock says of a merge a lock lost, naming the conflicted copy it took from.</summary>
     internal static string MergeNotSavedAtLock(string file) => string.Format(CultureInfo.CurrentCulture, Strings.MergeNotSavedAtLock, file);
+
+    /// <summary>What stands under a field whose save another device's changes refused, while their conflicted copy waits beside the vault.</summary>
+    internal static string NotSavedReviewCopy(string file) => string.Format(CultureInfo.CurrentCulture, Strings.NotSavedReviewConflictedCopy, file);
 
     /// <summary>What Delete asks before a field goes: <c>Delete API_TOKEN?</c>.</summary>
     internal static string DeleteField(string? field) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, field);

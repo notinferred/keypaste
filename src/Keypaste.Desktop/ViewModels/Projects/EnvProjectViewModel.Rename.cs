@@ -45,7 +45,7 @@ internal sealed partial class EnvProjectViewModel
 
     private string? RenameDraft => IsRenaming && RenameTo.Trim() is { Length: > 0 } typed && !string.Equals(typed, Name, StringComparison.Ordinal) ? "this new name" : null;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private void BeginRename()
     {
         CloseForms();
