@@ -50,6 +50,12 @@ public interface ICredentialSource
     /// <returns>False when it has no mark, no mark shows it, or it cannot be read.</returns>
     bool IsNotSecret(EntryName name, string field) => false;
 
+    /// <summary>The strictest type among the fields of the same entry a field's value fills in, so an address built from a hidden value is decided as that value is.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field as a request names it, or a custom field's name.</param>
+    /// <returns>Null when it fills in none.</returns>
+    FieldType? FilledType(EntryName name, string field) => null;
+
     /// <summary>The type that decides a custom field on a path no agent rule decides: never looser than this computer recorded for it.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The custom field's name.</param>

@@ -172,6 +172,34 @@ public sealed class NotSecretKeyTests : IDisposable
         AccessRule Decided(string key) => AgentRules.Defaults.Decide("claude-code", null, key, vault.TypeOfCustom(EnvStore.VariableItem(_project, key), key), []).Rule;
     }
 
+    /// <summary>An address built from a hidden value is decided as that value is, though its own key is marked or its type is one agents get.</summary>
+    [Theory]
+    [InlineData(null, AccessRule.Ask)]
+    [InlineData(AccessRule.Block, AccessRule.Block)]
+    public void An_address_built_from_a_hidden_value_is_decided_as_that_value_is(AccessRule? secrets, AccessRule given)
+    {
+        using var fixture = new ApproverFixture();
+        using var vault = ClaimedVault.Create(VaultPath, _master);
+        AddLogin(vault);
+        vault.SetFields(_login, [new FieldWrite("API_TOKEN", "made-up", Protect: true), new FieldWrite("Link", "x/{S:API_TOKEN}", Protect: false, FieldType.Text), new FieldWrite("Mail", "x/{USERNAME}", Protect: false, FieldType.Text)]);
+        Apply(vault, Set("PORT", "dev", "3000"), Set("HOST", "dev", "x"));
+        NotSecretKeys.Mark(vault, _project, "HOST");
+        NotSecretKeys.Mark(vault, _project, "PORT");
+        var host = EnvStore.VariableItem(_project, "HOST");
+        vault.EditItem(host, new ItemEdit { Password = "made-up" });
+        vault.SetFields(host, [new FieldWrite("HOST", "x/{PASSWORD}")]);
+        var handler = new ApproverHandler(new VaultCredentialSource(() => vault), new VaultEntryNameLister(() => vault), fixture.Gate, fixture.Rules);
+        var rules = secrets is { } rule ? AgentRules.Defaults.Setting(new TypeRule(new RuledType(FieldType.Secret), "claude-code", false, null, rule), rule, confirmed: true) : AgentRules.Defaults;
+
+        Assert.Equal(given, handler.DecideVariable(rules, "claude-code", host, "HOST").Rule);
+        Assert.Equal(given, handler.Decide(rules, "claude-code", _login, RequestSubject.OfField("Link")).Rule);
+        Assert.Equal(AccessRule.Allow, handler.Decide(rules, "claude-code", _login, RequestSubject.OfField("Mail")).Rule);
+        Assert.Equal(AccessRule.Allow, handler.DecideVariable(rules, "claude-code", EnvStore.VariableItem(_project, "PORT"), "PORT").Rule);
+
+        vault.EditItem(_login, new ItemEdit { Url = "https://acme.test/{S:API_TOKEN}" });
+        Assert.Equal(given, handler.Decide(rules, "claude-code", _login, "url").Rule);
+    }
+
     /// <summary>A mark synced from another computer doesn't open what this one knew as a secret until the person confirms it here; a key new here counts at once.</summary>
     [Theory]
     [InlineData(true, AccessRule.Ask)]

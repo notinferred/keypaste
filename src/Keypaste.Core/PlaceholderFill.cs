@@ -53,7 +53,7 @@ internal sealed record PlaceholderRefusal(string Placeholder, string Ending)
 /// <param name="Refused">The first one that refuses the value wherever it would leave, or null when none does.</param>
 internal sealed record PlantedPlaceholders(IReadOnlyList<string> Fills, PlaceholderRefusal? Refused);
 
-/// <summary>What a placeholder in one item's value may fill in from: its standard fields, its custom fields keypaste releases by name, and its unprotected known plain fields.</summary>
+/// <summary>What a placeholder in one item's value may fill in from: its standard fields, its custom fields keypaste releases by name, and its known plain fields.</summary>
 /// <remarks>Every custom field's name is kept, so a refusal can tell a field keypaste never releases from one the item lacks.</remarks>
 internal sealed class PlaceholderFields
 {
@@ -73,8 +73,8 @@ internal sealed class PlaceholderFields
     /// <param name="fields">Custom fields with their values; only those <see cref="CredentialFields.IsCustom"/> accepts are kept.</param>
     /// <param name="names">The name of each of its custom fields, whatever keypaste does with it.</param>
     /// <param name="plainFields">
-    /// Its unprotected custom fields with their values, which only the caller can tell; only those <see cref="KnownPlainFields"/>
-    /// names are kept, so a field whose protection is not known never fills in as a plain one.
+    /// The custom fields <see cref="KnownPlainFields.FillsIn"/> accepts with their values, which only the caller can tell; only those
+    /// <see cref="KnownPlainFields"/> names are kept, so a field whose protection is not known never fills in as a plain one.
     /// </param>
     /// <param name="types">
     /// The type that decides each custom field, a field it does not name counting as Secret; a field released as anything but its value,
@@ -84,6 +84,7 @@ internal sealed class PlaceholderFields
     /// Each field whose whole value is a reference, by the name a placeholder gives it, followed to its source; a reference it does not
     /// hold fills in nothing.
     /// </param>
+    /// <param name="hidden">Those of <paramref name="plainFields"/> that are hidden, whose value is a secret once filled in; null for none.</param>
     /// <returns>The fields.</returns>
     internal static PlaceholderFields Of(
         VaultEntry entry,
@@ -91,7 +92,8 @@ internal sealed class PlaceholderFields
         IEnumerable<string> names,
         IReadOnlyDictionary<string, FieldType> types,
         IEnumerable<KeyValuePair<string, string>>? plainFields = null,
-        IReadOnlyDictionary<string, FollowedReference>? references = null)
+        IReadOnlyDictionary<string, FollowedReference>? references = null,
+        IReadOnlySet<string>? hidden = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(fields);
@@ -121,7 +123,11 @@ internal sealed class PlaceholderFields
         foreach (var (name, value) in (plainFields ?? []).Where(field => KnownPlainFields.IsPlain(field.Key, isProtected: false, entry.Kind) && GivesValue(field.Key)))
         {
             values[name] = value;
-            plain.Add(name);
+
+            if (hidden?.Contains(name) != true)
+            {
+                plain.Add(name);
+            }
         }
 
         // A field whose whole value is a reference fills in its source's value, only where the source's type gives it as stored and it holds
@@ -162,12 +168,12 @@ internal sealed class PlaceholderFields
             known.Select(field => KeyValuePair.Create(field.Name, string.Empty)),
             known.Select(field => field.Name),
             known.DistinctBy(field => field.Name, StringComparer.Ordinal).ToDictionary(field => field.Name, field => field.Type ?? FieldType.Secret, StringComparer.Ordinal),
-            known.Where(field => !field.IsProtected).Select(field => KeyValuePair.Create(field.Name, string.Empty)));
+            known.Where(field => KnownPlainFields.FillsIn(field.Name, field.IsProtected, field.IsProjectValue, ItemKind.None)).Select(field => KeyValuePair.Create(field.Name, string.Empty)));
     }
 
     /// <summary>Whether a placeholder fills in from this field as a known plain field, whose value is no secret.</summary>
     /// <param name="field">The field's name.</param>
-    /// <returns><see langword="true"/> for an unprotected field <see cref="KnownPlainFields"/> names.</returns>
+    /// <returns><see langword="true"/> for a field <see cref="KnownPlainFields"/> names that is not hidden.</returns>
     internal bool IsPlain(string field) => _plain.Contains(field);
 
     /// <summary>Whether the item has a field of this name, a standard one or any custom one, matched exactly.</summary>

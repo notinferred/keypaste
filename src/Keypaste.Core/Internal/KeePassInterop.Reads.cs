@@ -607,6 +607,7 @@ internal sealed partial class KeePassInterop
             List<string> tags = TagsOf(entry);
             List<KeyValuePair<string, string>> fields = [];
             List<KeyValuePair<string, string>> plain = [];
+            IReadOnlySet<string> hidden = new HashSet<string>(StringComparer.Ordinal);
             List<string> names = [];
             List<string> laidOut = [];
             List<EnvAttachment> files = [];
@@ -625,9 +626,7 @@ internal sealed partial class KeePassInterop
                     .Select(field => field.Key)
                     .Where(key => !PwDefs.IsStandardField(key))
                     .Order(StringComparer.Ordinal));
-                plain.AddRange(entry.Strings
-                    .Where(field => !PwDefs.IsStandardField(field.Key) && KnownPlainFields.IsPlain(field.Key, field.Value.IsProtected, KindOf(entry)))
-                    .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
+                (plain, hidden) = PlainFieldsOf(entry, entry);
                 laidOut.AddRange((ReadStored(entry) ?? []).Select(field => field.Name));
                 files.AddRange(VariableFilesOf(entry, title)
                     .OrderBy(file => file.Key, StringComparer.Ordinal)
@@ -639,6 +638,7 @@ internal sealed partial class KeePassInterop
                 GroupNames = NamesOf(group),
                 FieldNames = names,
                 PlainFields = plain,
+                HiddenPlainFields = hidden,
                 LaidOutFields = laidOut,
                 FieldTypes = TypesOf(entry, groupPath),
                 References = members.Count > 0 ? FollowedOf(entry) : new Dictionary<string, FollowedReference>(StringComparer.Ordinal),

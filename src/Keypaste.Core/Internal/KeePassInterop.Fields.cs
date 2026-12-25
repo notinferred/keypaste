@@ -262,7 +262,7 @@ internal sealed partial class KeePassInterop
         uint[] order = HistoryNewestFirst(found.Entry);
 
         return revision >= 0 && revision < order.Length
-            ? PlaceholderFieldsOf(found.Entry.History.GetAt(order[revision]), PathOf(found.Group)!)
+            ? PlaceholderFieldsOf(found.Entry.History.GetAt(order[revision]), PathOf(found.Group)!, item: found.Entry)
             : null;
     }
 
@@ -673,17 +673,29 @@ internal sealed partial class KeePassInterop
     }
 
     // A field keypaste never releases is named, never read; a reference fills in its source's value only when asked to follow, so a chain never recurses.
-    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false, string? draftField = null)
+    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false, string? draftField = null, PwEntry? item = null)
     {
         List<string> names = [.. entry.Strings.Select(field => field.Key).Where(key => !PwDefs.IsStandardField(key))];
-        var kind = KindOf(entry);
+        var (plain, hidden) = PlainFieldsOf(entry, item ?? entry);
 
         return PlaceholderFields.Of(
             Read(entry, groupPath),
             names.Where(CredentialFields.IsCustom).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
             names,
             TypesOf(entry, groupPath),
-            names.Where(name => KnownPlainFields.IsPlain(name, entry.Strings.Get(name)?.IsProtected ?? true, kind)).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
-            follow ? FollowedOf(entry, draftField) : null);
+            plain,
+            follow ? FollowedOf(entry, draftField) : null,
+            hidden);
+    }
+
+    /// <summary>The fields a placeholder of the same item may fill in though no request may name them, and those of them that are hidden.</summary>
+    /// <param name="entry">The item or one of its revisions.</param>
+    /// <param name="item">The item, whose place in a project decides for each of its revisions.</param>
+    private (List<KeyValuePair<string, string>> Fields, IReadOnlySet<string> Hidden) PlainFieldsOf(PwEntry entry, PwEntry item)
+    {
+        var kind = KindOf(entry);
+        List<EntryField> plain = [.. ShownFieldsOf(entry, item).Where(field => KnownPlainFields.FillsIn(field.Name, field.IsProtected, field.IsProjectValue, kind))];
+
+        return ([.. plain.Select(field => KeyValuePair.Create(field.Name, ReadField(entry, field.Name)))], plain.Where(field => field.IsProtected).Select(field => field.Name).ToHashSet(StringComparer.Ordinal));
     }
 }
