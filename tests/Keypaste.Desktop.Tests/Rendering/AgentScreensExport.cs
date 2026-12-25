@@ -51,8 +51,14 @@ public sealed class AgentScreensExport
         Cards("AA4-cards-expiry", on => [("Expires soon", on.Card(on.SeedExpiring(5))), ("Has expired", on.Card(on.SeedExpiring(-3))), ("Not near its date", on.Card(on.SeedExpiring(60)))]);
         Cards("AA7-add-and-change-cards", on => [("Making a secret", on.Card(on.Make())), ("A key a service issues", Typed(on.Card(on.AddStripe())))]);
         Cards("AA7-add-and-change-cards-saving", on => [("keypaste makes it", on.Card(on.Make())), ("You type it", Typed(on.Card(on.AddCron()))), ("The agent sends it", on.Card(on.Save()))]);
-        Cards("AA7-add-and-change-cards-more", on => [("Replacing a secret", on.Card(on.Switch())), ("Always allow, after moving to Trash", Step(on.Card(on.Trash()))), ("A key that isn’t saved", on.Card(on.AddCronAlsoInDev(), () => "made up"))]);
+        Cards("AA7-add-and-change-cards-more", on => [("Replacing a secret", on.Card(on.Switch())), ("A key that isn’t saved", on.Card(on.AddCronAlsoInDev(), () => "made up"))]);
         Cards("more", on => [("A key that has a value", on.Card(on.SaveOver())), ("Long names", Step(on.Card(on.LongNames()))), ("Long names, the whole project", Step(on.Card(on.LongNames()), 2))]);
+        Cards("M9-M10-cards", on => [("Move to Trash", on.Card(on.Trash())), ("Replace", on.Card(on.SaveOver())), ("Delete forever", on.Card(on.DeleteForever()))]);
+        Cards("M12-cards", on => [("Use a file", on.Card(on.UseFile())), ("Two projects", on.Card(on.Digest())), ("Mark as expired", on.Card(on.Expire()))]);
+        Cards("M14-card-details", on => [("Changes how programs start", on.Card(on.Build())), ("Details", Detailed(on.Card(on.Build()))), ("One key found twice", on.Card(on.PickOne()))]);
+        Cards("M16-more-cards-shown", on => [("Several values", on.Card(on.ReadThree())), ("A file", on.Card(on.ReadFile())), ("Expired on a date", on.Card(on.ExpireOn()))]);
+        Cards("M16-more-cards-projects", on => [("Two environments", on.Card(on.DigestBoth())), ("Three projects", on.Card(on.Report())), ("Always allow for two", Step(on.Card(on.Digest())))]);
+        Cards("M16-more-cards-long", on => [("Two long names", on.Card(on.DigestLong())), ("Always allow", Step(on.Card(on.DigestLong()))), ("One long name", Step(on.Card(on.LongNames())))]);
         Cards("details", on => [("Details", Detailed(on.Card(on.Deploy()))), ("Picked", Chosen(on.Card(on.Pick()))), ("Wide yes", Step(on.Card(on.Deploy()), 3))]);
     });
 

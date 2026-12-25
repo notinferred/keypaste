@@ -129,7 +129,7 @@
                         <Grid ColumnDefinitions="Auto,*,Auto">
                           <TextBlock Classes="may-name" Text="{Binding Label}" />
                           <WrapPanel Grid.Column="1" Classes="may-values">
-                            <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Shown}" />
+                            <ctl:WordsText Classes="may-value" SetsNamesApart="{Binding SetsNamesApart}" Words="{Binding Value}" />
                             <TextBlock Classes="may-small" Text="{Binding Except}" IsVisible="{Binding HasExcept}" />
                           </WrapPanel>
                           <ctl:KpIcon Grid.Column="2" Icon="chevron-down" />
@@ -138,15 +138,18 @@
                           <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" Gap="{StaticResource KpAccessMenuGap}" FlyoutPresenterClasses="covers" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource WordsChoiceItem}" />
                         </Button.Flyout>
                       </Button>
-                      <DockPanel Classes="may-fact" AutomationProperties.Name="{Binding Spoken}" IsVisible="{Binding IsFact}">
-                        <StackPanel DockPanel.Dock="Right" Classes="may-answer">
+                      <Grid Classes="may-fact" Classes.alone="{Binding !HasSigns}" ColumnDefinitions="Auto,*" AutomationProperties.Name="{Binding Spoken}" IsVisible="{Binding IsFact}">
+                        <TextBlock Classes="may-name" Text="{Binding Label}" />
+                        <StackPanel Grid.Column="1" Classes="may-answer may-values" IsVisible="{Binding HasSigns}">
                           <TextBlock Classes="may-value was" Text="{Binding Was}" IsVisible="{Binding HasWas}" />
                           <TextBlock Classes="may-value was" Text="→" IsVisible="{Binding HasWas}" />
                           <ContentControl Classes="answer-signs" Content="{Binding Signs}" ContentTemplate="{StaticResource AnswerSigns}" />
-                          <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Shown}" />
+                          <ctl:WordsText Classes="may-value" Words="{Binding Value}" />
                         </StackPanel>
-                        <TextBlock Classes="may-name" Text="{Binding Label}" />
-                      </DockPanel>
+                        <WrapPanel Grid.Column="1" Classes="may-values" IsVisible="{Binding !HasSigns}">
+                          <ctl:WordsText Classes="may-value" SetsNamesApart="{Binding SetsNamesApart}" Words="{Binding Value}" />
+                        </WrapPanel>
+                      </Grid>
                       <Grid Classes="may-fact" ColumnDefinitions="*,Auto" IsVisible="{Binding IsSwitch}">
                         <TextBlock Classes="may-name" Text="{Binding Label}" />
                         <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Spoken}" />
@@ -159,20 +162,30 @@
           </ctl:BoxedTable>
         </StackPanel>
 
-        <ScrollViewer Name="Details" Classes="agent-card-details" IsVisible="{Binding ShowsDetails}" AutomationProperties.Name="Details">
-          <ItemsControl ItemsSource="{Binding Words.Facts}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="core:AskFact">
-                <Grid Classes="agent-card-fact" ColumnDefinitions="Auto,*">
-                  <TextBlock Classes="fact" Text="{Binding Label}" />
-                  <SelectableTextBlock Grid.Column="1" Classes.name="{Binding IsName}" Text="{Binding Text}" AutomationProperties.Name="{Binding Label}" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+        <ScrollViewer Name="Details" Classes="agent-card-details" IsVisible="{Binding ShowsDetails}" Focusable="True" AutomationProperties.Name="Details">
+          <ctl:BoxedTable Classes="may-table">
+            <ItemsControl ItemsSource="{Binding Words.Facts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="core:AskFact">
+                  <Border Classes="may-line">
+                    <Grid Classes="may-fact alone" ColumnDefinitions="Auto,*">
+                      <TextBlock Classes="may-name" Classes.mono="{Binding IsKey}" Text="{Binding Label}" />
+                      <WrapPanel Grid.Column="1" Classes="may-values">
+                        <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Text}" />
+                      </WrapPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ctl:BoxedTable>
         </ScrollViewer>
 
         <StackPanel IsVisible="{Binding IsAsking}">
+          <StackPanel Name="Warning" Classes="claim-note warn" IsVisible="{Binding HasWarning}">
+            <ctl:KpIcon Icon="alert-triangle" />
+            <ctl:WordsText x:Name="WarningText" Classes="claim-line" Words="{Binding Words.Warning}" />
+          </StackPanel>
           <StackPanel Name="Expiry" Classes="claim-note" Classes.warn="{Binding HasExpired}" IsVisible="{Binding HasExpiry}" ctl:Announcer.Says="{Binding ExpirySaid}">
             <ctl:KpIcon Classes="claim-muted" Icon="clock" />
             <ctl:WordsText x:Name="ExpiryText" Classes="claim-line" Words="{Binding ExpiryWords}" />

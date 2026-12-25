@@ -44,6 +44,9 @@ public enum AskedFor
 
     /// <summary>Change a setting, which only the person does (<see cref="AgentSuggestion"/>).</summary>
     Setting = 13,
+
+    /// <summary>Mark an item as expired, which takes nothing away and says that its value is no longer good.</summary>
+    Expire = 14,
 }
 
 /// <summary>An environment of a project, as a card names it and as a sentence does.</summary>
@@ -71,7 +74,10 @@ public sealed record AskedKey(string Name, string Title, string? Item, RequestSu
     /// <summary>Where the person keeps it, such as its folder, to tell two of one title apart.</summary>
     public string Where { get; init; } = string.Empty;
 
-    /// <summary>When it was last used, for the two values of a key that is being switched.</summary>
+    /// <summary>The environment it is in, where a request is about keys from more than one; null for the request's own (<see cref="AgentAsk.In"/>).</summary>
+    public AskedPlace? In { get; init; }
+
+    /// <summary>When it was last used, for the values of one key that the person switches or picks between.</summary>
     public DateTimeOffset? LastUsed { get; init; }
 
     /// <summary>When its item expires or expired, or null for one with no such date.</summary>
@@ -103,6 +109,12 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>The command, the web address with its method, or an item's new name.</summary>
     public string What { get; init; } = string.Empty;
 
+    /// <summary>The folder a command runs in, as the person reads it, such as <c>~/code/shopfront</c>.</summary>
+    public string Folder { get; init; } = string.Empty;
+
+    /// <summary>The day an item is to be marked as expired on, or null for now.</summary>
+    public DateOnly? Expires { get; init; }
+
     /// <summary>The agent's own words for why, which nothing checks.</summary>
     public string Reason { get; init; } = string.Empty;
 
@@ -128,10 +140,8 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     public AccessActions Lasting => For switch
     {
         AskedFor.Command or AskedFor.WebCall or AskedFor.Pick or AskedFor.Setting => AccessActions.Use,
-        AskedFor.Read => AccessActions.Read,
+        AskedFor.Read when Keys.Count == 1 => AccessActions.Read,
         AskedFor.Save when !IsOverAKey => AccessActions.Save,
-        AskedFor.Trash => AccessActions.Edit,
-        AskedFor.DeleteForever => AccessActions.DeleteForever,
         _ => AccessActions.None,
     };
 
@@ -141,7 +151,9 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
         AskedFor.Command or AskedFor.Pick or AskedFor.Setting => AccessActions.Commands,
         AskedFor.WebCall => AccessActions.WebRequests,
         AskedFor.Make or AskedFor.Add => AccessActions.Make,
-        AskedFor.Rename or AskedFor.Edit or AskedFor.MoveIn => AccessActions.Edit,
+        AskedFor.Rename or AskedFor.Edit or AskedFor.MoveIn or AskedFor.Trash or AskedFor.Expire => AccessActions.Edit,
+        AskedFor.DeleteForever => AccessActions.DeleteForever,
+        AskedFor.Read => AccessActions.Read,
         AskedFor.Replace => AccessActions.Replace,
         AskedFor.Save when IsOverAKey => AccessActions.Replace,
         _ => Lasting,
@@ -153,7 +165,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     public AgentAsk Picked(AskedKey key) => this with { Keys = [key] };
 
     /// <summary>
-    /// The answer to it. Renaming, editing and moving an item ask at most, for no setting says that a yes would cover them. A save over a
+    /// The answer to it. Renaming, editing, moving and marking an item as expired ask at most, for no setting says that a yes would cover them. A save over a
     /// key that is there both saves and replaces, so the stricter of the two holds.
     /// </summary>
     /// <param name="access">What decides.</param>
@@ -164,25 +176,34 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
         ArgumentNullException.ThrowIfNull(access);
         AccessActions[] parts = IsOverAKey ? [AccessActions.Save, Doing] : [Doing];
         var decided = AccessRequest.DecideAll(parts.SelectMany(part => Requests(access, part)), now);
-        return decided.Answer == AccessRule.Allow && (For is AskedFor.Rename or AskedFor.Edit or AskedFor.MoveIn) ? decided with { Answer = AccessRule.Ask } : decided;
+        return decided.Answer == AccessRule.Allow && (For is AskedFor.Rename or AskedFor.Edit or AskedFor.MoveIn or AskedFor.Expire) ? decided with { Answer = AccessRule.Ask } : decided;
     }
 
     /// <summary>The answer for doing something else with the same keys.</summary>
     internal AccessDecision Decide(LinkedAccess access, AccessActions action, DateTimeOffset now) =>
         AccessRequest.DecideAll(Requests(access, action), now);
 
+    /// <summary>The environments its keys are in, each once.</summary>
+    internal IReadOnlyList<AskedPlace> Places => [.. Keys.Select(PlaceOf).DefaultIfEmpty(In).OfType<AskedPlace>().Distinct()];
+
+    /// <summary>Whether its keys are from more places than a card's line can name, two environments, so Details says of each where it is.</summary>
+    internal bool IsMixed => Keys.Select(PlaceOf).Distinct().Count() is var places && places > (Keys.Any(key => PlaceOf(key) is null) ? 1 : 2);
+
+    /// <summary>The environment a key is in, or null for one in no project.</summary>
+    internal AskedPlace? PlaceOf(AskedKey key) => key.In ?? In;
+
     internal bool IsOverAKey => For == AskedFor.Save && KeyHasValue != false;
 
-    private static ArgumentException Several => new("Only a command, a web request and a pick are about several keys, and a new value is for one.", nameof(Keys));
+    private static ArgumentException Several => new("Only a command, a web request, a read and a pick are about several keys, and a new value is for one.", nameof(Keys));
 
     private static bool Carries(AskedFor asked, IReadOnlyList<AskedKey>? keys) =>
-        keys is null or { Count: < 2 } || asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Pick
+        keys is null or { Count: < 2 } || asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Read or AskedFor.Pick
         || (asked == AskedFor.Replace && keys is [var now, var next] && (now.Name, now.Title, now.Item, now.Field) == (next.Name, next.Title, next.Item, next.Field));
 
     private IEnumerable<AccessRequest> Requests(LinkedAccess access, AccessActions action) => Keys.Select(key => Request(access, key, action)).OfType<AccessRequest>();
 
     private AccessRequest? Request(LinkedAccess access, AskedKey key, AccessActions action) =>
         key.Item is { } item && action != AccessActions.Make
-            ? access.Request(Who, action, item, key.Field, key.Kind, In?.Stage)
-            : access.RequestForNewItem(Who, action, key.Field, key.Kind, In?.Tags ?? [], []);
+            ? access.Request(Who, action, item, key.Field, key.Kind, PlaceOf(key)?.Stage)
+            : access.RequestForNewItem(Who, action, key.Field, key.Kind, PlaceOf(key)?.Tags ?? [], []);
 }

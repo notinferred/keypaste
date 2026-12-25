@@ -81,8 +81,8 @@ public static class SettingWords
         {
             { Fields: { } fields } => [new Word(Fields(fields))],
             { Item: { } item } => [new Word(ShownName.Of(itemName?.Invoke(item) ?? "an item that is gone"), IsName: true)],
-            { Names: { Stage: { } environment } names } => [new Word(ShownName.Of(names.Project), IsName: true), new Word($" {ShownName.Of(environment)}")],
-            { Names: { } names } => [new Word(ShownName.Of(names.Project), IsName: true), new Word(", all environments")],
+            { Names: { Stage: { } environment } names } => [new Word(ShownName.Of(names.Project, ShownName.WholeLength), IsName: true), new Word($" {ShownName.Of(environment, ShownName.WholeLength)}")],
+            { Names: { } names } => [new Word(ShownName.Of(names.Project, ShownName.WholeLength), IsName: true), new Word(", all environments")],
             { Stages: StageKind.Production } => [new Word("Production keys, all projects")],
             { Stages: StageKind.Development } => [new Word("Development keys, all projects")],
             { Stages: StageKind.Any } => [new Word("All projects")],

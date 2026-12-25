@@ -108,23 +108,6 @@
     <Setter Property="MaxHeight" Value="{StaticResource KpAgentCardDetailsMostHeight}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
-  <Style Selector="Grid.agent-card-fact">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpCardFactGap}" />
-    <Setter Property="Margin" Value="{StaticResource KpAgentCardFactPad}" />
-  </Style>
-  <Style Selector="Grid.agent-card-fact > TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-  <Style Selector="Grid.agent-card-fact > TextBlock.fact">
-    <Setter Property="Width" Value="{StaticResource KpCardFactLabelWidth}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="Grid.agent-card-fact > SelectableTextBlock.name">
-    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
-  </Style>
   <Style Selector="UniformGrid.agent-card-answers">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardAnswersMargin}" />
   </Style>

@@ -6,8 +6,6 @@ namespace Keypaste.Desktop.ViewModels.Cards;
 /// <summary>One row of the card's second step: a value with a menu, or a switch. It stays the same row as its words change, so the keyboard stays on it.</summary>
 internal sealed partial class AgentCardRow : ObservableObject
 {
-    private const int _room = 35;
-
     private readonly Action<bool>? _turn;
 
     /// <param name="row">What it says.</param>
@@ -20,7 +18,7 @@ internal sealed partial class AgentCardRow : ObservableObject
 
     /// <summary>What it says.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Value), nameof(Shown), nameof(Except), nameof(HasExcept), nameof(Was), nameof(HasWas), nameof(IsOn), nameof(Spoken), nameof(Label))]
+    [NotifyPropertyChangedFor(nameof(Value), nameof(SetsNamesApart), nameof(Except), nameof(HasExcept), nameof(Was), nameof(HasWas), nameof(IsOn), nameof(Spoken), nameof(Label))]
     internal partial YesRow Row { get; private set; }
 
     /// <summary>What its menu offers.</summary>
@@ -34,8 +32,8 @@ internal sealed partial class AgentCardRow : ObservableObject
     /// <summary>Its value.</summary>
     internal IReadOnlyList<Word> Value => Row.Value;
 
-    /// <summary>Its value as a row of the card has room for it, with the environment in sight.</summary>
-    internal IReadOnlyList<Word> Shown => ShownName.Fitted(Value, _room);
+    /// <summary>Whether its value is one place, whose environment stands apart from its project, and not a line that names several things.</summary>
+    internal bool SetsNamesApart => Value.Count(word => word.IsName) == 1;
 
     /// <summary>What it leaves out, after the value.</summary>
     internal string Except => Row.Except;
@@ -51,6 +49,9 @@ internal sealed partial class AgentCardRow : ObservableObject
 
     /// <summary>The sign of the answer it changes to; nothing for a row about something else.</summary>
     internal AnswerSigns Signs => Row.Answer is { } answer ? AnswerSigns.Of([answer]) : AnswerSigns.None;
+
+    /// <summary>Whether it is about an answer.</summary>
+    internal bool HasSigns => Signs.IsShown;
 
     /// <summary>Whether it only says something.</summary>
     internal bool IsFact => !IsSwitch && !HasMenu;
@@ -78,7 +79,7 @@ internal sealed partial class AgentCardRow : ObservableObject
     internal string Spoken => IsSwitch ? Label : HasWas ? $"{Label}: {Word.Join(Value)}, was {Was}" : HasExcept ? $"{Label}: {Word.Join(Value)}, {Except}" : $"{Label}: {Word.Join(Value)}";
 
     /// <summary>Whether it is the same row as another, whatever each says.</summary>
-    internal bool IsSame(AgentCardRow other) => Row.Part == other.Row.Part && Row.Action == other.Row.Action;
+    internal bool IsSame(AgentCardRow other) => Row.Part == other.Row.Part;
 
     /// <summary>Says what another says.</summary>
     internal void Take(AgentCardRow other) => (Choices, Row) = (other.Choices, other.Row);

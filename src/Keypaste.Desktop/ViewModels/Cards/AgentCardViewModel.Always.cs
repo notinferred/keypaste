@@ -183,7 +183,6 @@ internal sealed partial class AgentCardViewModel
             .. YesWords.Rows(terms, now).Select(row => row.Part switch
             {
                 YesPart.Covers => new AgentCardRow(row, [.. _sizes.Select(size => Sized(yes with { Size = size }, size == yes.Size))], null),
-                YesPart.Also => new AgentCardRow(row, [], isOn => Change(yes with { With = isOn ? yes.With | row.Action : yes.With & ~row.Action })),
                 YesPart.Answer => new AgentCardRow(row, [], null),
                 YesPart.PrivateKeys => new AgentCardRow(row, [], isOn => Change(yes with { WithPrivateKeys = isOn })),
                 YesPart.For => new AgentCardRow(

@@ -23,8 +23,10 @@ public static class ShownName
     /// <summary>The longest name on a card's line; more is on its Details.</summary>
     public const int MaximumLength = 32;
 
+    /// <summary>The longest name where a person chooses what to allow. It wraps there, so two that start alike are told apart.</summary>
+    internal const int WholeLength = 128;
+
     private const int _mostWords = 4;
-    private const int _shortest = 12;
     private const string _own = "keypaste";
     private const string _alike = "аеорсухкіјѕԁһɡӏαερικνοτυχγ";
     private const string _latin = "aeopcyxkijsdhglaepikvotuxy";
@@ -49,24 +51,6 @@ public static class ShownName
 
         var cut = Cut(line, maximumLength);
         return ReadsAsWords(line) ? Quoted(cut) : cut;
-    }
-
-    /// <summary>Words that start with a name, with the name cut so that what follows it, such as the environment, stays in sight.</summary>
-    /// <param name="words">The words.</param>
-    /// <param name="room">The most characters of them all.</param>
-    /// <returns>The words.</returns>
-    public static IReadOnlyList<Word> Fitted(IReadOnlyList<Word> words, int room)
-    {
-        ArgumentNullException.ThrowIfNull(words);
-
-        if (words is not [{ IsName: true } name, _, ..])
-        {
-            return words;
-        }
-
-        var most = Math.Max(_shortest, room - words.Skip(1).Sum(word => word.Text.Length));
-        var cut = name.Text is ['“', .. var inner, '”'] ? $"“{Cut(inner, most - 2)}”" : Cut(name.Text, most);
-        return [name with { Text = cut }, .. words.Skip(1)];
     }
 
     /// <summary>What an agent calls itself, which has no reason to hold keypaste's name, so any that does is in quotation marks.</summary>
