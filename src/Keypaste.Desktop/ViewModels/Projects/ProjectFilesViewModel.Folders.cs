@@ -51,8 +51,18 @@ internal sealed partial class ProjectFilesViewModel
     /// <summary>What else there is to know of a kept file, a line each.</summary>
     private static IEnumerable<string> NotesOf(ProjectFolder folder)
     {
+        if (folder.IsBack)
+        {
+            yield return Strings.EnvIsStillThere;
+        }
+
         if (folder.File is not { } file)
         {
+            if (folder.Copies.Count > 0)
+            {
+                yield return CopiesOf(folder.Copies);
+            }
+
             yield break;
         }
 
@@ -104,6 +114,9 @@ internal sealed partial class ProjectFilesViewModel
         }
     }
 
+    private static IEnumerable<string> NamesOf(KeptEnvState? file) => file is null ? []
+        : [.. file.LeftOut.Select(left => left.Name), .. file.Overrides.SelectMany(other => other.Names.Append(other.File)), .. file.UsingOthers, .. file.NewPrivateKeys];
+
     private static string LeftOut(KeptEnvLeftOut left) => UseText.LeftOut(Shown(left.Name), EntryNameSanitizer.SanitizeProse(left.Reason.TrimEnd('.'), 512).Text);
 
     private static string CopiesOf(IReadOnlyList<string> copies) => KeptEnvFiles.Words([.. copies.Select(ShownPath.Of)]) + ".";
@@ -131,7 +144,7 @@ internal sealed partial class ProjectFilesViewModel
             Environment = folder.Environment.Length > 0 ? Shown(folder.Environment) : Strings.Choose,
             Lacks = kept && !stopped && _table.NotIn(folder.Environment) is { Count: > 0 } lacks ? UseText.NotInIt(Named(lacks)) : null,
             OnDisk = kept && HoldsValues(folder) && IsProduction(folder.Environment) ? UseText.SecretsOnThisDisk(Shown(folder.Environment)) : null,
-            Notes = [.. NotesOf(folder).Select(note => new ProjectFolderNote(note, WordsWith([.. folder.File!.LeftOut.Select(left => left.Name), .. folder.File.Overrides.SelectMany(other => other.Names.Append(other.File)), .. folder.File.UsingOthers, .. folder.File.NewPrivateKeys])))],
+            Notes = [.. NotesOf(folder).Select(note => new ProjectFolderNote(note, WordsWith(NamesOf(folder.File))))],
             MachineWords = WordsWith([.. _table.Environments, .. _table.NotIn(folder.Environment)]),
             State = stopped ? WordsOf(folder.Stop) : kept ? Strings.UpToDate : gone ? Strings.FolderNotFound : Strings.EnvIsntKept,
             IsUpToDate = kept && !stopped,

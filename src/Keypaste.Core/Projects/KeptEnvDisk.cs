@@ -34,6 +34,9 @@ public enum KeptEnvDiskProblem
 
     /// <summary>Anything else, such as a program holding the file open; the next try may work.</summary>
     Failed = 8,
+
+    /// <summary>The file was to go and couldn't, such as one a program holds open.</summary>
+    NotRemoved = 9,
 }
 
 /// <summary>
@@ -242,8 +245,12 @@ internal static class KeptEnvDisk
         return KeptEnvDiskProblem.ChangedMeanwhile;
     }
 
-    /// <summary>Removes the file if it still holds <paramref name="expected"/>.</summary>
-    internal static KeptEnvDiskProblem Remove(string path, byte[] expected, Func<KeptEnvDiskProblem> ready)
+    /// <summary>Removes the file if it still holds <paramref name="expected"/>. One that is set aside and can't be deleted goes back.</summary>
+    /// <param name="path">The file <see cref="Locate"/> found.</param>
+    /// <param name="expected">What the file held when it was judged.</param>
+    /// <param name="ready">Called once everything is ready, just before the file is set aside; a problem stops the removal.</param>
+    /// <param name="delete">Deletes the file at its set-aside path.</param>
+    internal static KeptEnvDiskProblem Remove(string path, byte[] expected, Func<KeptEnvDiskProblem> ready, Action<string> delete)
     {
         var aside = Aside(path);
         var before = Path.Combine(aside, _before);
@@ -275,17 +282,66 @@ internal static class KeptEnvDisk
                 return KeptEnvDiskProblem.ChangedMeanwhile;
             }
 
-            File.Delete(before);
+            delete(before);
             return KeptEnvDiskProblem.None;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return ProblemOf(ex);
+            PutBack(before, path);
+            return ProblemOf(ex) is not KeptEnvDiskProblem.Failed and var problem ? problem : KeptEnvDiskProblem.NotRemoved;
         }
         finally
         {
             Clear(aside, _ => false);
         }
+    }
+
+    /// <summary>Puts a file back that was set aside to be removed and never was, unless another is in its place by now.</summary>
+    /// <param name="folder">The folder's canonical path.</param>
+    /// <param name="name">The file's name.</param>
+    /// <param name="copies">The folders beside the file that still hold one that came out of its place.</param>
+    /// <returns>Whether the file came back.</returns>
+    internal static bool PutBackRemoved(string folder, string name, out IReadOnlyList<string> copies)
+    {
+        List<string> stay = [];
+        copies = stay;
+        var cameBack = false;
+
+        try
+        {
+            var path = Path.Combine(folder, name);
+
+            // While its file is set aside a link leads nowhere, which Locate refuses.
+            if (Directory.Exists(folder) && new FileInfo(path) is { LinkTarget: not null } link && link.ResolveLinkTarget(returnFinalTarget: true) is { } target)
+            {
+                path = Path.Combine(PathIdentity.Canonical(Path.GetDirectoryName(target.FullName)!), target.Name);
+            }
+
+            if (!path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, PathIdentity.Comparison) || !Directory.Exists(Path.GetDirectoryName(path)))
+            {
+                return false;
+            }
+
+            foreach (var aside in Directory.GetDirectories(Path.GetDirectoryName(path)!, Path.GetFileName(path) + _mark + "*"))
+            {
+                var before = Path.Combine(aside, _before);
+                var wasAside = File.Exists(before);
+                PutBack(before, path);
+                cameBack |= wasAside && !File.Exists(before);
+                Clear(aside, _ => false);
+
+                if (_cameOut.Any(file => File.Exists(Path.Combine(aside, file))))
+                {
+                    stay.Add(aside);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The next look tries again.
+        }
+
+        return cameBack;
     }
 
     /// <summary>
@@ -310,7 +366,10 @@ internal static class KeptEnvDisk
             foreach (var aside in settled)
             {
                 PutBack(Path.Combine(aside, _before), path);
-                Clear(aside, file => Path.GetFileName(file) == _part || (Read(file, out var copy) == KeptEnvDiskProblem.None && copy is not null && isKeypastes(copy)));
+
+                // One that couldn't go back to its empty place is the only copy.
+                var isOnlyCopy = !File.Exists(path);
+                Clear(aside, file => Path.GetFileName(file) == _part || !(isOnlyCopy && Path.GetFileName(file) == _before) && (Read(file, out var copy) == KeptEnvDiskProblem.None && copy is not null && isKeypastes(copy)));
 
                 if (_cameOut.Any(file => File.Exists(Path.Combine(aside, file))))
                 {

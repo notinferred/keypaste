@@ -219,6 +219,26 @@ public sealed class ProjectFilesViewModelTests : IDisposable
 
     private string Holds => Files.Rows[0].Environment;
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_file_that_came_back_says_so_in_its_line(bool wasKept)
+    {
+        var folder = new ProjectFolder(_folder, "dev") { IsBack = true, Copies = wasKept ? [] : [Path.Combine(_folder, ".env.keypaste-0011")] };
+        _on.Files.Set("shopfront", !wasKept ? folder : folder with { KeepsFile = true, Stop = EnvFileStop.NotKept, File = new KeptEnvState(_folder, ".env", "shopfront", "dev", KeptEnvStatus.NotKept) });
+
+        var notes = Assert.Single(Files.Rows).Notes;
+
+        Assert.Equal(Desktop.Resources.Strings.EnvIsStillThere, notes[0].Text);
+        Assert.Equal(!wasKept, notes.Any(note => note.Text.Contains(".env.keypaste-0011", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData(true, false, "That couldn’t be done: it could not be removed. .env is still there.")]
+    [InlineData(true, true, "That couldn’t be done: it could not be removed. .env is still there. Stopped updating .env.")]
+    public void A_removal_that_failed_says_how_the_file_was_left(bool isStillThere, bool stopped, string said) =>
+        Assert.Equal(said, KeptProjectFiles.Said(new KeptEnvResult(false, KeptEnvFiles.Words(KeptEnvDiskProblem.NotRemoved), null) { IsStillThere = isStillThere, StoppedUpdating = stopped }));
+
     private ProjectFolder Folder(EnvFileStop stop) => new(_folder, "dev") { KeepsFile = true, Stop = stop };
 
     private void Keep(EnvFileStop stop) => _on.Files.Set("shopfront", Folder(stop));

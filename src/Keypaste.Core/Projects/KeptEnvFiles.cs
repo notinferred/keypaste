@@ -46,6 +46,9 @@ public sealed partial class KeptEnvFiles(
     private volatile IReadOnlyList<KeptEnvState> _states = [];
     private bool _waits;
 
+    /// <summary>What deletes a file that is to go, which a test has fail.</summary>
+    internal Action<string> Delete { get; init; } = File.Delete;
+
     /// <summary>How each folder's file stood when last looked at.</summary>
     public IReadOnlyList<KeptEnvState> States => _states;
 
@@ -67,10 +70,11 @@ public sealed partial class KeptEnvFiles(
                 {
                     var choices = KeptEnvChoices.Read(vault, id);
                     var unknown = _marks.Read().Where(mark => !choices.Any(choice => choice.IsAt(mark.Folder, mark.Name))).ToList();
-                    var current = choices.Count + unknown.Count + KeptEnvChoices.ReadLinks(vault, id).Count > 0 ? Read() : null;
+                    var hasFolders = choices.Count + unknown.Count + KeptEnvChoices.ReadLinks(vault, id).Count > 0;
+                    var current = hasFolders ? Read() : null;
                     List<KeptEnvState> states = [];
                     ExceptionDispatchInfo? failure = null;
-                    _waits = false;
+                    _waits = hasFolders && current is null;
                     Follow(current);
 
                     foreach (var choice in choices)
@@ -87,7 +91,7 @@ public sealed partial class KeptEnvFiles(
                         }
                     }
 
-                    states.AddRange(unknown.Select(mark => NotKept(mark, current)));
+                    states.AddRange(unknown.Select(mark => NotKept(mark, current) with { EditedCopies = PutBackRemoved(mark.Folder, mark.Name) }));
                     _states = states;
                     failure?.Throw();
                 }
@@ -591,7 +595,12 @@ public sealed partial class KeptEnvFiles(
             return new KeptEnvResult(false, Words(KeptEnvDiskProblem.NotLogged), StateOf(choice));
         }
 
-        var saved = save(vault => KeptEnvChoices.Write(vault, current.Home, [.. KeptEnvChoices.Read(vault, current.Home).Where(each => !each.IsAt(choice.Folder, choice.Name))]));
+        IReadOnlyList<KeptEnvChoice> before = [];
+        var saved = save(vault =>
+        {
+            before = KeptEnvChoices.Read(vault, current.Home);
+            return KeptEnvChoices.Write(vault, current.Home, [.. before.Where(each => !each.IsAt(choice.Folder, choice.Name))]);
+        });
 
         if (!saved.Holds)
         {
@@ -604,14 +613,12 @@ public sealed partial class KeptEnvFiles(
         {
             List<string> names = [.. look.Text!.Names];
             var logged = false;
-            var removed = KeptEnvDisk.Remove(look.Path, bytes, () => Ready(choice, look, () => logged = Log(person, EnvFileAct.Remove, true, path, project, stage, names)));
+            var removed = KeptEnvDisk.Remove(look.Path, bytes, () => Ready(choice, look, () => logged = Log(person, EnvFileAct.Remove, true, path, project, stage, names)), Delete);
 
             if (removed != KeptEnvDiskProblem.None)
             {
                 LogFailure(logged, person, EnvFileAct.Remove, path, project, stage, names);
-                LogFailure(true, person, EnvFileAct.Off, path, project, stage, []);
-                save(vault => KeptEnvChoices.Write(vault, current.Home, [.. KeptEnvChoices.Read(vault, current.Home), choice]));
-                return new KeptEnvResult(false, Words(removed), StateOf(choice));
+                return NotRemoved(choice, look.Path, removed, Words(removed), project, stage, vault => KeptEnvChoices.Write(vault, current.Home, before));
             }
         }
 
@@ -620,6 +627,32 @@ public sealed partial class KeptEnvFiles(
         _states = [.. _states.Where(state => !IsState(state, choice))];
         return new KeptEnvResult(true, string.Empty, null) { EditedCopies = copies };
     });
+
+    /// <summary>Has the vault keep a file again that stays because it couldn't be removed, and says so where that fails too.</summary>
+    /// <param name="choice">The file, which this computer still remembers.</param>
+    /// <param name="path">The file <see cref="KeptEnvDisk.Locate"/> found.</param>
+    /// <param name="problem">Why it stays.</param>
+    /// <param name="reason">Why, in words.</param>
+    /// <param name="project">The project it was logged under.</param>
+    /// <param name="stage">The stage.</param>
+    /// <param name="restore">Puts what the vault held back.</param>
+    private KeptEnvResult NotRemoved(KeptEnvChoice choice, string path, KeptEnvDiskProblem problem, string reason, string project, string stage, Func<Vault, bool> restore)
+    {
+        var restored = save(restore).Holds;
+
+        // The line that updating ended stays true where the vault couldn't take it back.
+        LogFailure(restored, person, EnvFileAct.Off, Path.Combine(choice.Folder, choice.Name), project, stage, []);
+
+        if (!restored && StoredMark(choice.Folder, choice.Name) is { } mark)
+        {
+            Remember(NotKept(mark, Read()));
+        }
+
+        Follow();
+        return new KeptEnvResult(false, reason, StateOf(choice)) { StoppedUpdating = !restored, IsStillThere = IsStillThere(problem, path) };
+    }
+
+    private static bool IsStillThere(KeptEnvDiskProblem problem, string path) => problem is KeptEnvDiskProblem.NotRemoved or KeptEnvDiskProblem.Denied && File.Exists(path);
 
     /// <summary>Clears keypaste's own copies beside a file it stops keeping.</summary>
     /// <returns>The folders that stay, since their copy holds an edit.</returns>
@@ -657,6 +690,7 @@ public sealed partial class KeptEnvFiles(
         KeptEnvDiskProblem.Full => "the disk is full",
         KeptEnvDiskProblem.ChangedMeanwhile => "another program changed the file at that moment",
         KeptEnvDiskProblem.NotLogged => "keypaste couldn't write its log or its record of the file, so it wrote nothing else",
+        KeptEnvDiskProblem.NotRemoved => "it could not be removed",
         _ => "the file couldn't be written; another program may have it open",
     };
 

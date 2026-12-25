@@ -311,4 +311,10 @@ public sealed record KeptEnvResult(bool Done, string Reason, KeptEnvState? State
 {
     /// <summary>The folders with a save of somebody's that stay beside a file keypaste stopped keeping, as <see cref="KeptEnvState.EditedCopies"/>.</summary>
     public IReadOnlyList<string> EditedCopies { get; init; } = [];
+
+    /// <summary>Whether a file that was to go couldn't, and is in its place.</summary>
+    public bool IsStillThere { get; init; }
+
+    /// <summary>Whether keypaste stopped updating the file though what was asked wasn't done.</summary>
+    public bool StoppedUpdating { get; init; }
 }

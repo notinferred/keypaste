@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Projects;
 using Xunit;
 
@@ -215,6 +216,180 @@ public sealed partial class KeptEnvFilesTests
 
         Assert.Null(_files.Unsaveable);
     }
+
+    [Fact]
+    public void A_file_that_could_not_be_deleted_is_back_in_its_place_and_kept()
+    {
+        TurnOn();
+        var before = File.ReadAllBytes(EnvPath);
+        _delete = _ => throw new IOException("in use");
+
+        var stopped = _files.TurnOff(_folder.Path_, ".env", removeFile: true);
+
+        Assert.Equal((false, "it could not be removed", true, false), (stopped.Done, stopped.Reason, stopped.IsStillThere, stopped.StoppedUpdating));
+        Assert.Equal(before, File.ReadAllBytes(EnvPath));
+        Assert.Empty(Asides());
+        Save("dev", ("PORT", "9090"));
+        Assert.Equal(KeptEnvStatus.UpToDate, Assert.Single(_files.Refresh()).Status);
+        Assert.Contains("PORT=9090", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+    }
+
+    /// <summary>What an import read goes the same way, and a file that was kept is known as before it, somebody's late save beside it included.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_imported_file_that_could_not_be_deleted_is_back_and_its_record_is_as_it_was(bool kept)
+    {
+        var theirs = string.Empty;
+
+        if (kept)
+        {
+            TurnOn();
+            theirs = PathIdentity.Canonical(Leftover("8899aabbccddeeff", ("next", "A=mine\n")));
+            Assert.Equal([theirs], Assert.Single(_files.Refresh()).EditedCopies);
+        }
+        else
+        {
+            Written($"API_KEY={_devKey}\nPORT=8080\n");
+        }
+
+        var before = File.ReadAllBytes(EnvPath);
+        _delete = _ => throw new IOException("in use");
+
+        var removed = _files.RemoveImported(_folder.Path_, "app", "dev", SHA256.HashData(before));
+
+        Assert.Equal((false, "it could not be removed", true, false), (removed.Done, removed.Reason, removed.IsStillThere, removed.StoppedUpdating));
+        Assert.Equal(before, File.ReadAllBytes(EnvPath));
+
+        if (!kept)
+        {
+            Assert.Empty(_files.Folders);
+            Assert.Empty(Asides());
+            return;
+        }
+
+        Save("dev", ("PORT", "9090"));
+        var state = Assert.Single(_files.Refresh());
+        Assert.Equal(KeptEnvStatus.UpToDate, state.Status);
+        Assert.Equal([theirs], state.EditedCopies);
+        Assert.Contains("PORT=9090", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_file_the_vault_could_not_go_on_keeping_is_said_to_be_updated_no_more(bool imported)
+    {
+        TurnOn();
+        var before = File.ReadAllBytes(EnvPath);
+        _delete = _ =>
+        {
+            _saves = false;
+            throw new IOException("in use");
+        };
+
+        var done = imported ? _files.RemoveImported(_folder.Path_, "app", "dev", SHA256.HashData(before)) : _files.TurnOff(_folder.Path_, ".env", removeFile: true);
+
+        Assert.Equal((false, true, true), (done.Done, done.IsStillThere, done.StoppedUpdating));
+        Assert.Equal(before, File.ReadAllBytes(EnvPath));
+        Assert.Equal(KeptEnvStatus.NotKept, Assert.Single(_files.Folders).File?.Status);
+        Assert.DoesNotContain(_log, line => line.Args.Field == "off" && line.Decision == AuditDecision.Denied);
+        _saves = true;
+        Assert.Equal(KeptEnvStatus.NotKept, Assert.Single(_files.Refresh()).Status);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public void A_file_set_aside_as_keypaste_closed_is_back_at_the_next_start(bool imported, bool kept)
+    {
+        var before = CloseHalfway(imported, kept);
+
+        _files = Files();
+        _files.Refresh();
+
+        Assert.Equal(before, File.ReadAllBytes(EnvPath));
+        Assert.Empty(Asides());
+        var folder = Assert.Single(_files.Folders);
+        Assert.True(folder.IsBack);
+        Assert.Equal(kept ? KeptEnvStatus.NotKept : null, folder.File?.Status);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void A_file_made_since_keypaste_closed_stays_and_the_one_set_aside_is_named(bool imported, bool kept)
+    {
+        var before = CloseHalfway(imported, kept);
+        File.WriteAllText(EnvPath, "MINE=made-up\n");
+
+        _files = Files();
+        _files.Refresh();
+
+        Assert.Equal("MINE=made-up\n", File.ReadAllText(EnvPath));
+        var aside = Assert.Single(Asides());
+        Assert.Equal(before, File.ReadAllBytes(Path.Combine(aside, "before")));
+        var folder = Assert.Single(_files.Folders);
+        Assert.False(folder.IsBack);
+        Assert.Equal([aside], folder.File?.EditedCopies ?? folder.Copies);
+    }
+
+    [Fact]
+    public void The_only_copy_stays_when_it_cannot_go_back()
+    {
+        var before = CloseHalfway(imported: false, kept: true);
+        Directory.CreateDirectory(EnvPath);
+        _files = Files();
+        _files.Refresh();
+
+        Assert.True(_files.TurnOff(_folder.Path_, ".env", removeFile: false).Done);
+
+        Assert.Equal(before, File.ReadAllBytes(Path.Combine(Assert.Single(Asides()), "before")));
+    }
+
+    [Fact]
+    public void A_file_reached_through_a_link_goes_back_where_it_was()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows lets few accounts make a link");
+        var real = Path.Combine(_folder.Path_, "real.env");
+        File.WriteAllText(real, $"API_KEY={_devKey}\nPORT=8080\n");
+        File.CreateSymbolicLink(EnvPath, real);
+        TurnOn();
+        var before = File.ReadAllBytes(real);
+        _delete = _ => throw new OperationCanceledException();
+        Assert.Throws<OperationCanceledException>(() => _files.TurnOff(_folder.Path_, ".env", removeFile: true));
+        Assert.False(File.Exists(real));
+
+        _files = Files();
+        _files.Refresh();
+
+        Assert.Equal(before, File.ReadAllBytes(real));
+        Assert.True(Assert.Single(_files.Folders).IsBack);
+    }
+
+    /// <summary>Leaves the disk and the vault as they are when keypaste closes between setting the file aside and deleting it.</summary>
+    /// <returns>What the file held.</returns>
+    private byte[] CloseHalfway(bool imported, bool kept)
+    {
+        if (kept)
+        {
+            TurnOn();
+        }
+        else
+        {
+            Written($"API_KEY={_devKey}\nPORT=8080\n");
+        }
+
+        var before = File.ReadAllBytes(EnvPath);
+        _delete = _ => throw new OperationCanceledException();
+        Assert.Throws<OperationCanceledException>(() => imported ? _files.RemoveImported(_folder.Path_, "app", "dev", SHA256.HashData(before)) : _files.TurnOff(_folder.Path_, ".env", removeFile: true));
+        _delete = File.Delete;
+        Assert.False(File.Exists(EnvPath));
+        return before;
+    }
+
+    private string[] Asides() => Directory.GetDirectories(PathIdentity.Canonical(_folder.Path_), "*.keypaste-*");
 
     // The app's own save says a refusal as a result, where the vault throws it.
     private KeptEnvResult Refused(bool marked, Func<KeptEnvResult> act)

@@ -26,7 +26,7 @@ public sealed partial class KeptEnvFilesTests : IDisposable
     private readonly GitFolder _folder = new();
     private readonly ManualClock _clock = new(new DateTimeOffset(2026, 12, 24, 9, 0, 0, TimeSpan.Zero));
     private readonly List<AuditRecord> _log = [];
-    private readonly KeptEnvFiles _files;
+    private KeptEnvFiles _files;
     private Vault _vault;
     private bool _isLocked;
     private bool _logs = true;
@@ -37,6 +37,9 @@ public sealed partial class KeptEnvFilesTests : IDisposable
 
     // Runs once, just before a file is removed.
     private Action? _whileRemoving;
+
+    // Deletes a file that was set aside to go.
+    private Action<string> _delete = File.Delete;
 
     // Runs each time Git is asked, between the look at a file and its replacement.
     private Action? _whileGitLooks;
@@ -1698,7 +1701,10 @@ public sealed partial class KeptEnvFilesTests : IDisposable
             },
             new WatchedGit(() => _whileGitLooks?.Invoke()),
             _clock,
-            AuditClient.Of(AuditActor.Person, "keypaste app", null, null));
+            AuditClient.Of(AuditActor.Person, "keypaste app", null, null))
+        {
+            Delete = path => _delete(path),
+        };
     }
 
     private Dictionary<string, string> Values()
