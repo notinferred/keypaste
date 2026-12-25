@@ -75,7 +75,7 @@ A sealed file says who wrote it, not where it is: copied into another folder, it
 keypaste project use acme-api
 ```
 
-writes a sealed `.env.keypaste` in this folder, or seals the one here as it is after printing it against the copy last verified here and asking, and allows the folder on this computer ([keypaste project](cli/project.md#use)). The app writes the same file with Export .env.keypaste… and Move into keypaste, and `keypaste project export acme-api > .env.keypaste` prints it. The first seal makes the project's seal key, so it needs a keypaste that can save the vault.
+writes a sealed `.env.keypaste` in this folder, or seals the one here as it is after printing it against the copy last verified here and asking, and allows the folder on this computer ([keypaste project](cli/project.md#use)). The app writes the same file with Export .env.keypaste…, and `keypaste project export acme-api > .env.keypaste` prints it. The first seal makes the project's seal key, so it needs a keypaste that can save the vault.
 
 ### `--env-file`
 

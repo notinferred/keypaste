@@ -81,7 +81,7 @@
         <StackPanel Classes="file-choice" IsVisible="{Binding OffersFileChoice}">
           <Separator />
           <Grid Classes="import-target" ColumnDefinitions="*,Auto">
-            <TextBlock Classes="mono" Text="{x:Static vm:ImportCheckViewModel.EnvFile}" />
+            <TextBlock Classes="mono" Text="{Binding EnvFile}" />
             <Border Grid.Column="1" Classes="table-filter" AutomationProperties.Name="{x:Static res:Strings.TheEnvFile}">
               <StackPanel Orientation="Horizontal">
                 <RadioButton x:Name="KeepFile" Classes="segment table-tab" Content="{x:Static res:Strings.KeepUpToDate}" IsChecked="{Binding KeepsFile}" />

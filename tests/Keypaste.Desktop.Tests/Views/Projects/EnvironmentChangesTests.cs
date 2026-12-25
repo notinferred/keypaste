@@ -1,0 +1,293 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Projects;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views.Projects;
+
+/// <summary>Renaming and removing an environment, or its project: each says first what it changes, and a save that fails or a lock leaves the vault as it was.</summary>
+[Collection(nameof(ScreenDrawing))]
+[Trait("Level", "UI")]
+public sealed class EnvironmentChangesTests
+{
+    private static readonly EntryName _stripe = new("services", "Stripe");
+
+    [Fact]
+    public Task Removing_an_environment_names_what_goes_and_trashes_only_its_own_values() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-remove-environment-", Seed);
+        var project = shell.OpenProject();
+        project.BeginRemoveEnvironment("prod");
+        shell.Settle();
+
+        Assert.True(shell.Named<Button>("CancelRemoval").IsFocused);
+        Assert.Equal("Remove the prod environment?", project.Removal!.Question);
+        Assert.Equal("Removes prod and moves the values typed in it to Trash.", project.Removal.Statement);
+        Assert.Equal(
+            [("A_KEY", "typed in prod · to Trash"), ("B_KEY", "typed in prod · to Trash"), ("1 linked value", "its item stays"), ("Stripe", "agents may no longer have to ask")],
+            project.Removal.Rows.Select(row => (row.Name, row.Amount)));
+
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
+        shell.Settle();
+
+        Assert.Equal(["dev", "staging"], project.Table.Environments);
+        AssertSaved(shell, vault =>
+        {
+            Assert.Equal(["dev", "staging"], Environments(vault));
+            Assert.Equal(2, vault.ReadRecycled().Count);
+            Assert.Empty(vault.Tags(_stripe) ?? []);
+        });
+    });
+
+    [Fact]
+    public Task Cancel_removes_nothing_and_an_item_still_protected_says_nothing_of_agents() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-remove-environment-cancel-", vault =>
+        {
+            Seed(vault);
+            Assert.True(vault.AddTag(_stripe, "env:shop:prod"));
+        });
+        var project = shell.OpenProject();
+        project.BeginRemoveEnvironment("prod");
+        Assert.DoesNotContain(project.Removal!.Rows, row => row.Amount.Contains("agents", StringComparison.Ordinal));
+
+        project.CancelRemovalCommand.Press();
+
+        Assert.False(project.IsConfirmingRemoval);
+        AssertSaved(shell, vault => Assert.Equal(["dev", "prod", "staging"], Environments(vault).Order(StringComparer.Ordinal)));
+    });
+
+    [Fact]
+    public Task A_removal_that_cant_be_saved_removes_nothing() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-remove-environment-fails-", Seed);
+        var project = shell.OpenProject();
+        project.BeginRemoveEnvironment("prod");
+        File.WriteAllText(shell.Session.VaultPath!, "not a vault");
+
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
+        shell.Settle();
+
+        Assert.Contains("prod", shell.Session.Read(Environments, []));
+        Assert.Equal(0, shell.Session.Read(vault => vault.ReadRecycled().Count, -1));
+        Assert.NotNull(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).Error);
+    });
+
+    [Fact]
+    public Task A_lock_with_the_question_open_removes_nothing_in_either_vault() => ImportWithTwoVaultsTests.WithAcmeInView((shell, acme, _) =>
+    {
+        SeedBoth(shell.Session, acme.Session);
+        var project = shell.OpenProject();
+        project.BeginRemoveEnvironment("prod");
+        shell.Settle();
+
+        var path = acme.Session.VaultPath!;
+        shell.Shell.Vaults!.LockAlone(acme);
+        shell.Shell.CountWhenAVaultChanged();
+        shell.Settle();
+
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Button>(), button => button.Name == "ConfirmRemoval" && button.IsEffectivelyVisible);
+        Assert.Contains("prod", shell.Session.Read(Environments, []));
+        using var reopened = ClaimedVault.Open(path, RenderedShell.Master);
+        Assert.Contains("prod", Environments(reopened));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task A_name_another_environment_has_is_refused_and_Cancel_keeps_the_old_one() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-rename-environment-taken-", Seed);
+        var project = shell.OpenProject();
+        project.BeginRenameEnvironment("staging");
+        project.EnvironmentRenameTo = "prod";
+
+        Assert.NotNull(project.EnvironmentRenameProblem);
+        Assert.False(project.ConfirmRenameEnvironmentCommand.CanExecute(null));
+
+        project.CancelRenameEnvironmentCommand.Press();
+        Assert.False(project.IsRenamingEnvironment);
+        Assert.Contains("staging", project.Table.Environments);
+    });
+
+    [Fact]
+    public Task A_new_name_that_loses_the_protection_says_so_first_and_moves_the_linked_items_tag() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-rename-environment-loose-", Seed);
+        var before = File.ReadAllBytes(shell.Session.VaultPath!);
+        var project = shell.OpenProject();
+        project.BeginRenameEnvironment("prod");
+        project.EnvironmentRenameTo = "release";
+
+        Assert.Equal("release isn't protected: agents stop being asked.", project.Loosening!.Warning);
+        Assert.Equal("Stripe gets the new tag.", project.Loosening.Items);
+        Assert.Equal(before, File.ReadAllBytes(shell.Session.VaultPath!));
+
+        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        shell.Settle();
+
+        Assert.Contains("release", project.Table.Environments);
+        AssertSaved(shell, vault => Assert.Equal(["env:billing:release"], vault.Tags(_stripe)));
+    });
+
+    [Fact]
+    public Task A_rename_that_cant_be_saved_keeps_the_environment_and_the_name_being_typed() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-rename-environment-fails-", Seed);
+        var project = shell.OpenProject();
+        project.BeginRenameEnvironment("staging");
+        project.EnvironmentRenameTo = "qa";
+        File.WriteAllText(shell.Session.VaultPath!, "not a vault");
+
+        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        shell.Settle();
+
+        Assert.Equal(("staging", "qa"), (project.RenamingEnvironment, project.EnvironmentRenameTo));
+        Assert.NotNull(project.EnvironmentRenameProblem);
+        Assert.Contains("staging", shell.Session.Read(Environments, []));
+    });
+
+    [Fact]
+    public Task A_rename_reaches_the_vault_in_view_alone_and_none_that_locked_meanwhile() => ImportWithTwoVaultsTests.WithAcmeInView(async (shell, acme, _) =>
+    {
+        SeedBoth(shell.Session, acme.Session);
+        var project = shell.OpenProject();
+        project.BeginRenameEnvironment("prod");
+        project.EnvironmentRenameTo = "release";
+        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        shell.Settle();
+        Assert.Contains("release", acme.Session.Read(Environments, []));
+        Assert.DoesNotContain("release", shell.Session.Read(Environments, []));
+
+        project.BeginRenameEnvironment("staging");
+        project.EnvironmentRenameTo = "qa";
+        var path = acme.Session.VaultPath!;
+        shell.Shell.Vaults!.LockAlone(acme);
+        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+
+        using var reopened = ClaimedVault.Open(path, RenderedShell.Master);
+        Assert.Contains("staging", Environments(reopened));
+    });
+
+    [Fact]
+    public Task Changes_in_one_vaults_project_never_reach_the_other_vault() => ImportWithTwoVaultsTests.WithAcmeInView(async (shell, acme, _) =>
+    {
+        SeedBoth(shell.Session, acme.Session);
+        var table = shell.OpenProject().Table;
+        table.BeginEdit(table.Find("PORT")!["dev"]);
+        table.EditText!.Load("8080");
+        table.EndEdit();
+        Assert.True(await table.SaveAllAsync());
+
+        Assert.Equal("8080", acme.Session.Read(vault => Value(vault, "dev", "PORT"), null));
+        Assert.Equal("80", shell.Session.Read(vault => Value(vault, "dev", "PORT"), null));
+    });
+
+    /// <summary>A project's items may share a name, as KeePass allows, so each change goes by the item and not by its name.</summary>
+    [Fact]
+    public Task Two_items_of_one_name_both_follow_a_renamed_environment_and_project() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-twins-rename-", Twins);
+        var project = shell.OpenProject();
+        Assert.All((string[])["HOME_KEY", "TWIN_KEY"], key => Assert.True(project.Table.Find(key)!["prod"].HasValue));
+        project.BeginRenameEnvironment("prod");
+        project.EnvironmentRenameTo = "production";
+        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        shell.Settle();
+        AssertSaved(shell, vault => Assert.Equal(["HOME_KEY", "TWIN_KEY"], Keys(vault, "billing", "production")));
+
+        project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
+        project.BeginRenameCommand.Press();
+        project.RenameTo = "payments";
+        await project.ConfirmRenameCommand.ExecuteAsync(null);
+        shell.Settle();
+        AssertSaved(shell, vault => Assert.Equal(["HOME_KEY", "TWIN_KEY"], Keys(vault, "payments", "production")));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Two_items_of_one_name_both_go_to_Trash(bool withProject) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-twins-remove-", Twins);
+        var project = shell.OpenProject();
+
+        if (withProject)
+        {
+            project.BeginDeleteCommand.Press();
+        }
+        else
+        {
+            project.BeginRemoveEnvironment("prod");
+        }
+
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
+        shell.Settle();
+
+        AssertSaved(shell, vault =>
+        {
+            Assert.Empty(Keys(vault, "billing", "prod"));
+            Assert.Equal(2, vault.ReadRecycled().Count(entry => entry.Title == ProjectVariables.Home("billing", "prod").Title));
+        });
+    });
+
+    /// <summary>A value that points at an item no longer there says so in its cell, and a value typed over it settles it.</summary>
+    [Fact]
+    public Task A_reference_to_nothing_says_so_in_its_cell_and_a_typed_value_settles_it() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-broken-reference-", vault =>
+            ProjectVariables.Set(vault, "billing", "dev", "SENTRY_DSN", "{REF:P@I:00000000000000000000000000000000}"));
+        var table = shell.OpenProject().Table;
+        var cell = table.Find("SENTRY_DSN")!["dev"];
+        Assert.NotNull(cell.Problem);
+        Assert.StartsWith("SENTRY_DSN ", cell.ProblemDetail, StringComparison.Ordinal);
+
+        table.BeginEdit(cell);
+        table.EditText!.Load("made-up");
+        table.EndEdit();
+        Assert.True(await table.SaveAllAsync());
+
+        Assert.Null(table.Find("SENTRY_DSN")!["dev"].Problem);
+        AssertSaved(shell, vault => Assert.Equal("made-up", Value(vault, "dev", "SENTRY_DSN")));
+    });
+
+    private static void AssertSaved(RenderedShell shell, Action<Vault> check)
+    {
+        using var reopened = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        check(reopened);
+    }
+
+    private static List<string> Environments(Vault vault) => [.. ProjectCatalog.Read(vault).Find("billing")!.Environments.Select(environment => environment.Name)];
+
+    private static IReadOnlyList<string> Keys(Vault vault, string project, string environment) =>
+        [.. EnvResolution.List(vault, project, environment).Variables.Select(variable => variable.Key).Order(StringComparer.Ordinal)];
+
+    private static string? Value(Vault vault, string environment, string key) =>
+        EnvResolution.List(vault, "billing", environment).Variables.SingleOrDefault(variable => variable.Key == key)?.Value;
+
+    private static void SeedBoth(params AppVaultSession[] sessions) =>
+        Assert.All(sessions, session => Assert.Equal(WriteOutcome.Saved, session.Write(vault => { Seed(vault); return true; }, changed => changed).Outcome));
+
+    private static void Seed(Vault vault)
+    {
+        ProjectVariables.Set(vault, "billing", "dev", "PORT", "80");
+        ProjectVariables.Set(vault, "billing", "staging", "PORT", "81");
+        var store = new EnvStore(vault);
+        Assert.Null(store.Set("billing", "prod", "A_KEY", "value").Refusal);
+        Assert.Null(store.Set("billing", "prod", "B_KEY", "value").Refusal);
+        vault.AddEntry(new VaultEntry { GroupPath = _stripe.GroupPath, Title = _stripe.Title, Password = "login" });
+        Assert.True(vault.SetFields(_stripe, [new FieldWrite("STRIPE_SECRET", "sk")]));
+        Assert.True(vault.AddTag(_stripe, "env:billing:prod"));
+    }
+
+    private static void Twins(Vault vault)
+    {
+        ProjectVariables.Set(vault, "billing", "dev", "PORT", "80");
+        ProjectVariables.Set(vault, "billing", "prod", "HOME_KEY", "home-value");
+        ProjectVariables.AddTwin(vault, "billing", "prod", "TWIN_KEY", "twin-value");
+    }
+}

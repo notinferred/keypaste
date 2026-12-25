@@ -11,7 +11,7 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposable
 {
     /// <summary>The file's own name, the same in every language.</summary>
-    internal const string EnvFile = ".env";
+    internal string EnvFile { get; } = ".env";
 
     private readonly ProjectTableViewModel _table;
     private readonly List<(string Key, SecretField Value, string Mark, bool IsHidden)> _read = [];
