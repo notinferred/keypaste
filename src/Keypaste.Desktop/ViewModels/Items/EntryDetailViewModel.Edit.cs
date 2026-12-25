@@ -117,12 +117,12 @@ internal sealed partial class EntryDetailViewModel
     /// <summary>The keyboard went into <paramref name="field"/>, an edited row or a built-in one.</summary>
     internal void KeyboardIn(object field) => _keyboardIn = field;
 
-    /// <summary>Each field the edit changed, in the order drawn, with how its line is said and whether Return there saves rather than adds a line or a tag.</summary>
-    private IEnumerable<(object? Field, Action<string?> Say, bool ReturnSaves)> ChangedFields()
+    /// <summary>Each field the edit changed, in the order drawn, with how its line is said.</summary>
+    private IEnumerable<(object? Field, Action<string?> Say)> ChangedFields()
     {
         if (DraftTitle != _editOpenedWith.Title)
         {
-            yield return (null, said => TitleSaveProblem = said, true);
+            yield return (null, said => TitleSaveProblem = said);
         }
 
         foreach (var row in ChangedRows(EditedLeadFields))
@@ -132,12 +132,12 @@ internal sealed partial class EntryDetailViewModel
 
         if (DraftUsername != _editOpenedWith.Username)
         {
-            yield return (UsernameField, said => UsernameField.SaveProblem = said, true);
+            yield return (UsernameField, said => UsernameField.SaveProblem = said);
         }
 
         if (PasswordChanged)
         {
-            yield return (PasswordField, said => PasswordField.SaveProblem = said, true);
+            yield return (PasswordField, said => PasswordField.SaveProblem = said);
         }
 
         foreach (var row in ChangedRows(EditedTrailFields))
@@ -147,22 +147,22 @@ internal sealed partial class EntryDetailViewModel
 
         if (DraftUrl != _editOpenedWith.Url)
         {
-            yield return (UrlField, said => UrlField.SaveProblem = said, true);
+            yield return (UrlField, said => UrlField.SaveProblem = said);
         }
 
         if (NotesChanged)
         {
-            yield return (NotesField, said => NotesField.SaveProblem = said, false);
+            yield return (NotesField, said => NotesField.SaveProblem = said);
         }
 
         if (ComposeExpiry() is not null)
         {
-            yield return (null, said => ExpiresSaveProblem = said, true);
+            yield return (null, said => ExpiresSaveProblem = said);
         }
 
         if (TagsChanged)
         {
-            yield return (null, said => TagsSaveProblem = said, false);
+            yield return (null, said => TagsSaveProblem = said);
         }
 
         foreach (var row in ChangedRows(EditedFields))
@@ -170,8 +170,8 @@ internal sealed partial class EntryDetailViewModel
             yield return row;
         }
 
-        static IEnumerable<(object?, Action<string?>, bool)> ChangedRows(IEnumerable<EditedFieldRow> rows) =>
-            rows.Where(row => row.IsChanged).Select(row => ((object?)row, (Action<string?>)(said => row.SaveProblem = said), !row.TakesLines));
+        static IEnumerable<(object?, Action<string?>)> ChangedRows(IEnumerable<EditedFieldRow> rows) =>
+            rows.Where(row => row.IsChanged).Select(row => ((object?)row, (Action<string?>)(said => row.SaveProblem = said)));
     }
 
     private Action<string?>? _saidSaveProblem;
@@ -195,13 +195,11 @@ internal sealed partial class EntryDetailViewModel
             return false;
         }
 
-        var (_, say, returnSaves) = changed[Math.Max(at, 0)];
+        var (_, say) = changed[Math.Max(at, 0)];
         var said = write switch
         {
             { Outcome: WriteOutcome.ChangedOnDisk, Merged: false } when _session.ConflictedCopies.Found.Count > 0 && _session.VaultPath is { } path =>
                 Resources.UseText.NotSavedReviewCopy(EntryNameSanitizer.Sanitize(Path.GetFileName(path)).Text),
-            // An upgrade still owed waits for the next unlock, whatever Return does now.
-            { Refusal: VaultNotSavedException { Why: var why } } when returnSaves && why != VaultWriteBlocks.Why(VaultWriteBlock.Upgrade) => Resources.UseText.TriesAgain(problem),
             _ => problem,
         };
 
