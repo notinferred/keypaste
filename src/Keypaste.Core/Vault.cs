@@ -150,7 +150,6 @@ public sealed class Vault : IDisposable
 
             if (claim is not null && interop.ConvertShapes() is { Changed: true } converted)
             {
-                ValuesTakenInTrash = converted.InTrash;
                 _pending = true;
                 _changes++;
                 _upgradesFormat = converted.FormatUpgraded;
@@ -269,7 +268,6 @@ public sealed class Vault : IDisposable
 
             var changes = _interop.ConvertShapes();
             var earlier = changes.FormatUpgraded;
-            ValuesTakenInTrash = [.. ValuesTakenInTrash, .. changes.InTrash];
 
             if (changes.Changed)
             {
@@ -283,12 +281,45 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>
-    /// Each item in the Trash that took a later value since this copy of the vault was opened: an older keypaste set it on another device after
-    /// the item was deleted here, so nobody sees it until the item is restored.
+    /// Every change of an old <c>.env</c> item since the upgrade that waits for the person: the value in use, the <c>.env</c> item's, and when
+    /// each was set. keypaste never uses one by itself.
     /// </summary>
-    public IReadOnlyList<EntryName> ValuesTakenInTrash { get; private set; } = [];
+    /// <returns>The differences, by project, stage and variable.</returns>
+    public IReadOnlyList<EnvDifference> EnvDifferences()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.ReadEnvDifferences();
+        }
+    }
 
-    /// <summary>Converts a copy nothing saves, as the vault it merges into was, so both hold the same items and IDs; what it held then is still what it had when it was opened.</summary>
+    /// <summary>How many changes of old <c>.env</c> items wait for the person (<see cref="EnvDifferences"/>).</summary>
+    public int EnvDifferenceCount => EnvDifferences().Count;
+
+    /// <summary>Uses what the old <c>.env</c> item holds: its value goes on the variable's own item, or a variable it lost goes to the Trash. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="difference">One of <see cref="EnvDifferences"/>.</param>
+    /// <returns>Whether it still waited for an answer.</returns>
+    public bool TakeEnvDifference(EnvDifference difference) => Answer(difference, take: true);
+
+    /// <summary>Keeps the variable as it is, and doesn't list that value of the <c>.env</c> item again. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="difference">One of <see cref="EnvDifferences"/>.</param>
+    /// <returns>Whether it still waited for an answer.</returns>
+    public bool LeaveEnvDifference(EnvDifference difference) => Answer(difference, take: false);
+
+    /// <summary>Takes every difference (<see cref="TakeEnvDifference"/>) but those of a variable listed more than once, which the person picks between.</summary>
+    /// <returns>How many it took.</returns>
+    public int TakeAllEnvDifferences() =>
+        EnvDifferences().GroupBy(difference => (difference.Home, difference.Key)).Where(same => same.Count() == 1).Count(same => TakeEnvDifference(same.Single()));
+
+    private bool Answer(EnvDifference difference, bool take)
+    {
+        ArgumentNullException.ThrowIfNull(difference);
+
+        return Change(() => _interop.AnswerEnvDifference(difference, take), answered => answered ? VaultEdit.Of(difference.Item) : null);
+    }
+
+    /// <summary>Converts a copy nothing saves, as the vault it merges into was, so both hold the same items and IDs, but for the <c>.env</c> items both have, which are read once merged; what it held then is still what it had when it was opened.</summary>
     /// <param name="into">The vault it merges into.</param>
     private void ConvertUnsaved(Vault into)
     {
@@ -618,9 +649,7 @@ public sealed class Vault : IDisposable
                 var outcome = file._interop.MergeFrom(_interop, _base, out report);
 
                 // What the merge brought back from a copy an earlier keypaste saved is converted too.
-                var conversion = outcome == VaultMergeOutcome.Merged ? file._interop.ConvertShapes() : null;
-                var converted = conversion is { Changed: true };
-                file.ValuesTakenInTrash = [.. file.ValuesTakenInTrash, .. conversion?.InTrash ?? []];
+                var converted = outcome == VaultMergeOutcome.Merged && file._interop.ConvertShapes().Changed;
 
                 // Then what the merged records and links leave to be joined or asked, before a save writes over the signs of it.
                 var settled = outcome == VaultMergeOutcome.Merged && file._interop.SettleProjects();

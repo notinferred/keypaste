@@ -184,7 +184,8 @@ public sealed class ProjectIdsAtUpgradeTests : IDisposable
         Assert.Equal([mail], memberships.IdsOf("mail"));
         Assert.Equal(StageMembership.Member, memberships.Of(reopened.EntryUuid(new EntryName("logins", "mailer"))!, mail));
         Assert.Equal(["BAR", "FOO", "database", "ledger", "mailer"], reopened.ReadEntries().Select(entry => entry.Title).Order(StringComparer.Ordinal));
-        Assert.Equal("foo-b", reopened.ReadField(_foo, "FOO"));
+        Assert.Equal("foo-1", reopened.ReadField(_foo, "FOO"));
+        Assert.Equal("foo-b", Assert.Single(reopened.EnvDifferences()).EnvValue);
         Assert.All(new[] { _foo, _bar, _database }, item => Assert.Equal(StageMembership.Member, memberships.Of(reopened.EntryUuid(item)!, shop)));
     }
 

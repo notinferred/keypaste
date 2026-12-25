@@ -17,20 +17,14 @@ internal sealed record VaultShapeChanges(bool FormatUpgraded, int TokensRenamed,
     /// <summary>Each variable moved.</summary>
     public IReadOnlyList<SplitVariable> Moved { get; init; } = [];
 
-    /// <summary>Each item in the Trash that took a later value, which nobody sees until it is restored.</summary>
-    public IReadOnlyList<EntryName> InTrash { get; init; } = [];
-
-    /// <summary>Variables removed before their home item was split whose deletion was recorded.</summary>
-    public int RemovalsRecorded { get; init; }
+    /// <summary>Records written or removed of what a home item holds since its split (<see cref="EnvDifference"/>).</summary>
+    public int EnvRecorded { get; init; }
 
     /// <summary>Whether another copy's Trash became this one's.</summary>
     public bool TrashAdopted { get; init; }
 
-    /// <summary>How many variables are on two items now, since nothing tells which value is the later one, so a run asks for one of them.</summary>
-    public int ValuesToPick { get; init; }
-
     /// <summary>Whether anything changed, the version included.</summary>
-    public bool Changed => FormatUpgraded || TrashAdopted || ValuesToPick > 0 || RemovalsRecorded > 0 || InTrash.Count > 0 || TokensRenamed > 0 || KindsRenamed > 0 || FieldsTyped > 0 || VariablesSplit > 0 || HomeItemsRetired > 0 || ReferencesFollowed > 0;
+    public bool Changed => FormatUpgraded || TrashAdopted || EnvRecorded > 0 || TokensRenamed > 0 || KindsRenamed > 0 || FieldsTyped > 0 || VariablesSplit > 0 || HomeItemsRetired > 0 || ReferencesFollowed > 0;
 
     /// <summary>Whether a shape only an earlier format wrote was converted, which the person is told about.</summary>
     public bool ConvertedEarlierShapes => TokensRenamed > 0 || KindsRenamed > 0 || VariablesSplit > 0;
@@ -170,6 +164,28 @@ public static class UpgradeNotice
 
         return string.Join('\n', lines);
     }
+
+    /// <summary>What a terminal says while changes of old <c>.env</c> items wait for the person: each variable with both dates, never a value.</summary>
+    /// <param name="differences">The vault's differences (<see cref="Vault.EnvDifferences"/>), at least one.</param>
+    /// <returns>The lines.</returns>
+    public static string Waiting(IReadOnlyList<EnvDifference> differences)
+    {
+        ArgumentNullException.ThrowIfNull(differences);
+
+        List<string> lines = [$"{Count(differences.Count, "change")} of old .env items {(differences.Count == 1 ? "is" : "are")} not used; keypaste keeps its own values."];
+        lines.AddRange(differences.Select(difference => string.Create(CultureInfo.InvariantCulture, $"  {difference.Project}/{string.Join(',', difference.Environments)} {difference.Key}: ") + difference switch
+        {
+            { Kind: EnvDifferenceKind.Removed } => $"set {Date(difference.Changed)} in keypaste, removed from .env {Date(difference.EnvChanged)}",
+            { Kind: EnvDifferenceKind.Added } => $"not in keypaste, set {EnvDates(difference)} in .env",
+            _ => $"set {Date(difference.Changed)} in keypaste, set to another value {EnvDates(difference)} in .env",
+        }));
+        return string.Join('\n', lines);
+    }
+
+    private static string EnvDates(EnvDifference difference) =>
+        Date(difference.EnvChanged) + (difference.EnvChangedAgain is { } again ? $", or again {Date(again)}," : string.Empty);
+
+    private static string Date(DateTimeOffset? at) => at?.ToString("yyyy-MM-dd HH:mm'Z'", CultureInfo.InvariantCulture) ?? string.Empty;
 
     private static string Count(int count, string noun) => string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{(count == 1 ? string.Empty : "s")}");
 }

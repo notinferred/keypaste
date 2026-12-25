@@ -153,6 +153,7 @@ internal static class VaultSession
 
         if (!VaultUpgrade.MustConvert(read))
         {
+            SayWaiting(read, context);
             return read;
         }
 
@@ -198,7 +199,16 @@ internal static class VaultSession
             context.Stderr.WriteLine($"keypaste: {UpgradeNotice.Printed(upgraded)}");
         }
 
+        SayWaiting(vault, context);
         return true;
+    }
+
+    private static void SayWaiting(Vault vault, CliContext context)
+    {
+        if (vault.EnvDifferences() is { Count: > 0 } waiting)
+        {
+            context.Stderr.WriteLine($"keypaste: {UpgradeNotice.Waiting(waiting)}");
+        }
     }
 
     /// <summary>Takes the vault's claim, upgrades and saves it, and prints the notice, for a command that reads it.</summary>

@@ -35,15 +35,8 @@ internal sealed record SplitVariable(EntryName Home, string Field, EntryName Own
 }
 
 /// <summary>What splitting a vault's home items did.</summary>
-/// <param name="Moved">Each variable that left a home item for its own, or whose own item took a later value from a home item already split.</param>
-/// <param name="Settled">Each variable a home item already split still holds, whose own item needed nothing.</param>
+/// <param name="Moved">Each variable that left a home item for its own.</param>
+/// <param name="Settled">Each variable a home item already split still names, with the item it is on now.</param>
 /// <param name="Retired">How many home items went to the Trash or out of their stages.</param>
-/// <param name="InTrash">Each item in the Trash that took a later value.</param>
-internal sealed record HomeItemSplit(IReadOnlyList<SplitVariable> Moved, IReadOnlyList<SplitVariable> Settled, int Retired, IReadOnlyList<EntryName> InTrash)
-{
-    /// <summary>How many variables a person had removed before had their deletion recorded.</summary>
-    internal int Removed { get; init; }
-
-    /// <summary>How many variables are on two items now, since nothing tells which value is the later one.</summary>
-    internal int Asked { get; init; }
-}
+/// <param name="Recorded">How many records of what a home item holds, or of a value of it that waits for the person, were written or removed.</param>
+internal sealed record HomeItemSplit(IReadOnlyList<SplitVariable> Moved, IReadOnlyList<SplitVariable> Settled, int Retired, int Recorded);

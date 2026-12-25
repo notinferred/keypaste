@@ -169,8 +169,9 @@ public sealed class VaultUpgradeTests : IDisposable
         }
 
         using var upgraded = ClaimedVault.Open(_path, UpgradeFixture.Password);
-        Assert.Equal("how to rotate these", upgraded.Find(UpgradeFixture.Home)!.Notes);
-        Assert.Empty(upgraded.Fields(UpgradeFixture.Home)!);
+        var kept = new EntryName("env/shop", ".env (before 1.1.0)");
+        Assert.Equal("how to rotate these", upgraded.Find(kept)!.Notes);
+        Assert.Empty(upgraded.Fields(kept)!);
         Assert.Equal(UpgradeFixture.DevBefore.Keys.Order(StringComparer.Ordinal), EnvResolution.Resolve(upgraded, "shop", "dev", TimeProvider.System).Variables.Select(variable => variable.Key).Order(StringComparer.Ordinal));
     }
 
@@ -241,7 +242,7 @@ public sealed class VaultUpgradeTests : IDisposable
 
     /// <summary>A 1.0.2 peer writing a variable the stage already has back onto a home item: the variable's item takes the newer value, the older kept in its history.</summary>
     [Fact]
-    public void A_variable_a_peer_wrote_back_onto_a_home_item_goes_into_its_own_item_with_the_older_value_kept()
+    public void A_variable_a_peer_wrote_back_onto_a_home_item_is_listed_and_goes_into_its_own_item_when_taken()
     {
         using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
         {
@@ -261,6 +262,10 @@ public sealed class VaultUpgradeTests : IDisposable
         using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
         {
             VaultUpgrade.Run(vault);
+            Assert.Equal("sk-live-1", vault.ReadField(new EntryName("env/shop", "API_KEY"), "API_KEY"));
+            Assert.Equal("sk-live-2", Assert.Single(vault.EnvDifferences()).EnvValue);
+            Assert.Equal(1, vault.TakeAllEnvDifferences());
+            vault.Save();
         }
 
         using var upgraded = ClaimedVault.Open(_path, UpgradeFixture.Password);
@@ -427,7 +432,7 @@ public sealed class VaultUpgradeTests : IDisposable
 
     /// <summary>A 1.0.2 peer that writes a variable back onto the home item, where the person hid it: its own item takes the value and the hide.</summary>
     [Fact]
-    public void A_hidden_note_written_back_onto_a_home_item_hides_it_on_its_own_item()
+    public void A_hidden_note_written_back_onto_a_home_item_is_hidden_on_its_own_item_when_taken()
     {
         EntryName own = new("env/shop", "API_KEY");
         using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
@@ -448,7 +453,8 @@ public sealed class VaultUpgradeTests : IDisposable
 
         using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
         {
-            Assert.NotNull(VaultUpgrade.Run(vault));
+            VaultUpgrade.Run(vault);
+            Assert.Equal(1, vault.TakeAllEnvDifferences());
             Assert.Equal("one\ntwo", vault.ReadField(own, "API_KEY"));
             Assert.Equal(["API_KEY"], Hidden(vault, own));
         }

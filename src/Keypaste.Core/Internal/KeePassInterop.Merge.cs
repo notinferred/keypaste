@@ -161,8 +161,6 @@ internal sealed partial class KeePassInterop
         private readonly Dictionary<PwUuid, DateTime> _myDeletions;
         private readonly Dictionary<PwUuid, DateTime> _theirDeletions;
         private readonly HashSet<PwUuid> _theirPairs;
-        private readonly HashSet<PwUuid> _myRemovals;
-        private readonly HashSet<PwUuid> _theirRemovals;
         private readonly PwGroup? _myBin;
         private readonly PwGroup? _theirBin;
         private readonly List<(PwEntry Entry, bool MineCurrent)> _conflicts = [];
@@ -199,8 +197,6 @@ internal sealed partial class KeePassInterop
             _myDeletions = Deletions(_mine);
             _theirDeletions = Deletions(_result);
             _theirPairs = [.. _theirDeletions.Keys.Where(id => _theirGroups.Contains(id) || _theirEntries.ContainsKey(id))];
-            _myRemovals = RemovalsIn(_mine, _myDeletions);
-            _theirRemovals = RemovalsIn(_result, _theirDeletions);
             _myBin = open.Bin();
             _theirBin = file.Bin();
             _theirSmartGroups = _result.RootGroup.CustomData.Get(SmartGroups.CustomDataKey);
@@ -471,7 +467,6 @@ internal sealed partial class KeePassInterop
         private void Merge(PwEntry mine, PwEntry theirs)
         {
             _base.Entries.TryGetValue(theirs.Uuid, out BaseEntry? known);
-            bool areRead = IsRead(mine) && IsRead(theirs);
             byte[] myDigest = _digests.Of(mine);
             byte[] theirDigest = _unmergedDigests.Remove(theirs, out byte[]? unmerged) ? unmerged : _digests.Of(theirs);
             List<HistoryVersion> history = [.. theirs.History.Select(Held)];
@@ -496,7 +491,7 @@ internal sealed partial class KeePassInterop
             PwEntry? newer = byTime ? VersionOf(mineCurrent ? mine : theirs) : null;
             FieldsToKeep? combination = !byTime ? null
                 : IsReservedEntry(mine, theirs) ? UnreadFieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!)
-                : FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!);
+                : FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!, (mineCurrent ? mine : theirs).History);
 
             IdentifiedItem myLinks = _open.Identify(mine);
             IdentifiedItem theirLinks = _file.Identify(theirs);
@@ -560,12 +555,6 @@ internal sealed partial class KeePassInterop
             if (hiddenNotes is { } hidden)
             {
                 WriteHiddenNotes(theirs, hidden);
-            }
-
-            if (areRead)
-            {
-                // The upgrade read both, and the variables' own items merge by themselves.
-                MarkRead(theirs);
             }
 
             Place(mine, theirs, known);
@@ -655,17 +644,19 @@ internal sealed partial class KeePassInterop
         /// What only the older of two changed versions changed since the latest version both keep in history, to join the newer; null
         /// with no such version or nothing to join. A field both changed stays the newer's, the other value being in history.
         /// </summary>
-        private FieldsToKeep? FieldsOnlyTheOlderChanged(PwEntry mine, PwEntry theirs, PwEntry older, PwEntry newer)
+        private FieldsToKeep? FieldsOnlyTheOlderChanged(PwEntry mine, PwEntry theirs, PwEntry older, PwEntry newer, IEnumerable<PwEntry> newerHistory)
         {
             if (LatestSharedVersion(mine, theirs) is not { } shared)
             {
                 return null;
             }
 
+            // A field changed and put back to the shared value is one the newer changed, so its value stays.
+            List<PwEntry> since = [.. newerHistory.Where(version => Second(version.LastModificationTime) > Second(shared.LastModificationTime))];
             List<string> strings =
             [
                 .. older.Strings.Select(field => field.Key).Union(shared.Strings.Select(field => field.Key), StringComparer.Ordinal)
-                    .Where(name => !SameString(older, shared, name) && SameString(newer, shared, name)),
+                    .Where(name => !SameString(older, shared, name) && SameString(newer, shared, name) && since.TrueForAll(version => SameString(version, shared, name))),
             ];
             List<string> attachments =
             [
@@ -823,18 +814,6 @@ internal sealed partial class KeePassInterop
                 return;
             }
 
-            if (_theirRemovals.Contains(mine.Uuid))
-            {
-                if (Second(mine.LastModificationTime) >= Second(deleted))
-                {
-                    PwEntry later = mine.CloneDeep();
-                    Add(later, _groups[mine.ParentGroup.Uuid]);
-                    _taken.Add(later);
-                }
-
-                return;
-            }
-
             _base.Entries.TryGetValue(mine.Uuid, out BaseEntry? known);
 
             if (known is not null && !Changed(mine, known))
@@ -852,43 +831,11 @@ internal sealed partial class KeePassInterop
             Report(NameIn(_open, mine), deletedInFile: true, recycled: bin is not null || recycled);
         }
 
-        /// <summary>
-        /// The variables whose deletion is the one the upgrade recorded for a value a person had taken out of its home item (<see cref="RemovalsOf"/>):
-        /// an item given a later value stays in use. Read before the merge, which puts both copies' versions of a home item in one history.
-        /// </summary>
-        private static HashSet<PwUuid> RemovalsIn(PwDatabase copy, Dictionary<PwUuid, DateTime> deletions)
-        {
-            HashSet<PwUuid> removals = [];
-
-            foreach (PwEntry home in deletions.Count == 0 ? [] : copy.RootGroup.GetEntries(true))
-            {
-                foreach (var (name, at) in RemovalsOf(home, isDeleted: true))
-                {
-                    if (deletions.TryGetValue(SplitId(home, name), out DateTime deleted) && Second(deleted) == Second(at))
-                    {
-                        removals.Add(SplitId(home, name));
-                    }
-                }
-            }
-
-            return removals;
-        }
-
         /// <summary>An entry only the file holds: kept, unless the open copy deleted it and the file had not changed it since the base, or a deletion already written outdates it.</summary>
         private void KeepTheirs(PwEntry theirs)
         {
             if (!_myDeletions.TryGetValue(theirs.Uuid, out DateTime deleted) || _theirPairs.Contains(theirs.Uuid))
             {
-                return;
-            }
-
-            if (_myRemovals.Contains(theirs.Uuid))
-            {
-                if (Second(theirs.LastModificationTime) < Second(deleted))
-                {
-                    theirs.ParentGroup.Entries.Remove(theirs);
-                }
-
                 return;
             }
 

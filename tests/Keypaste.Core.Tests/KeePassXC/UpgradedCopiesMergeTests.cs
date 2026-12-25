@@ -21,7 +21,7 @@ public sealed class UpgradedCopiesMergeTests
         Set(file.Path_, 3, "foo-3");
         ForeignEdit.Apply(old, KeePassXcCli.Password, ".env", Day(5).UtcDateTime, entry => entry.Strings.Set("BAR", new ProtectedString(true, "bar-5")));
 
-        Assert.Equal("BAR=bar-5 FOO=foo-3", Merged(file.Path_, old, intoUpgraded));
+        Assert.Equal("BAR=bar-1 FOO=foo-3, listed BAR=bar-5", Merged(file.Path_, old, intoUpgraded));
     }
 
     /// <summary>Neither copy had a Trash before its upgrade.</summary>
@@ -58,8 +58,9 @@ public sealed class UpgradedCopiesMergeTests
         Upgrade(target, 6);
         using var vault = ClaimedVault.Open(target, KeePassXcCli.Password, new ManualClock(Day(7)));
         var resolved = EnvResolution.Resolve(vault, "shop", "dev", TimeProvider.System);
+        var listed = string.Concat(vault.EnvDifferences().Select(difference => $", listed {difference.Key}={difference.EnvValue ?? "(removed)"}"));
         return resolved.Outcome == EnvOutcome.Resolved
-            ? string.Join(' ', resolved.Variables.Select(variable => $"{variable.Key}={variable.Value}").Order(StringComparer.Ordinal))
+            ? string.Join(' ', resolved.Variables.Select(variable => $"{variable.Key}={variable.Value}").Order(StringComparer.Ordinal)) + listed
             : $"{resolved.Outcome}: {string.Join(' ', resolved.Problems)}";
     }
 

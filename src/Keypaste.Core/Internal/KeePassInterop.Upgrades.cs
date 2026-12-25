@@ -27,13 +27,13 @@ internal sealed partial class KeePassInterop
     /// Converts, in memory, every shape an earlier format or another program wrote into the current one and writes the current format
     /// version: retired type tokens and kind names, untyped fields, variables leaving home items with the records and references naming them, and an ID for each project, stage and tagged item.
     /// </summary>
-    /// <param name="seen">Another copy of the vault, which this one is to be merged with, or null.</param>
+    /// <param name="into">The vault this copy is to be merged into, or null (<see cref="SplitHomeItems"/>).</param>
     /// <returns>What changed.</returns>
     /// <remarks>
     /// Nothing here is a person's edit, so nothing here is dated now, which would make an old copy's names, notes and records the later ones
     /// in a merge: every group keeps its times, the vault's own only a second later so the version reaches another copy.
     /// </remarks>
-    internal VaultShapeChanges ConvertShapes(KeePassInterop? seen = null)
+    internal VaultShapeChanges ConvertShapes(KeePassInterop? into = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -44,7 +44,7 @@ internal sealed partial class KeePassInterop
         var renamed = RenameRetiredTokens();
         var kinds = RenameFormerKinds();
         var typed = GuessUntypedFields();
-        var split = SplitHomeItems(seen);
+        var split = SplitHomeItems(into);
         List<SplitVariable> followed = [.. split.Moved, .. split.Settled];
         Projects.ProjectRecords.FollowSplit(ReadProjectRecords(), followed, WriteConvertedRecord);
         var references = FollowSplitReferences(followed);
@@ -67,7 +67,7 @@ internal sealed partial class KeePassInterop
             _database.RootGroup.LastModificationTime = After([_database.RootGroup.LastModificationTime]);
         }
 
-        return new VaultShapeChanges(earlier, renamed, typed, split.Moved.Count, split.Retired, references) { KindsRenamed = kinds, Moved = split.Moved, InTrash = split.InTrash, RemovalsRecorded = split.Removed, ValuesToPick = split.Asked, TrashAdopted = adopted };
+        return new VaultShapeChanges(earlier, renamed, typed, split.Moved.Count, split.Retired, references) { KindsRenamed = kinds, Moved = split.Moved, EnvRecorded = split.Recorded, TrashAdopted = adopted };
     }
 
     /// <summary>Writes a project's record as the upgrade does (<see cref="WriteProjectRecord"/>), one it changes dated a second after the version before.</summary>
@@ -295,10 +295,10 @@ internal sealed partial class KeePassInterop
     /// Every item in a project's own folder, tagged into it, holding a variable that can leave it (<see cref="Splittable"/>), with its group
     /// and its project, the earliest created first, so a title two of them would take goes to the same one in every copy.
     /// </summary>
-    private List<(PwGroup? Group, PwEntry Entry, string Project)> FindHomeItems()
+    private List<(PwGroup Group, PwEntry Entry, string Project)> FindHomeItems()
     {
         var earlier = (FormatVersion ?? 0) < VaultFormat.Current;
-        List<(PwGroup? Group, PwEntry Entry, string Project)> found = [];
+        List<(PwGroup Group, PwEntry Entry, string Project)> found = [];
 
         foreach (PwGroup env in _database.RootGroup.Groups.Where(group => string.Equals(group.Name, EnvConvention.RootGroup, StringComparison.Ordinal)))
         {
@@ -374,9 +374,9 @@ internal sealed partial class KeePassInterop
         return title;
     }
 
-    /// <summary>The item in the group, other than the home item, that already holds the variable as its own and is in every one of the home item's stages, or null.</summary>
-    private static PwEntry? OwnItemOf(PwGroup group, PwEntry home, string name, HashSet<string> stages) =>
-        group.Entries.FirstOrDefault(entry => !ReferenceEquals(entry, home)
+    /// <summary>Each item in the group, other than the home item, that holds the variable as its own and is in every one of the home item's stages.</summary>
+    private static IEnumerable<PwEntry> OwnItemsOf(PwGroup group, PwUuid home, string name, HashSet<string> stages) =>
+        group.Entries.Where(entry => !entry.Uuid.Equals(home)
             && entry.Strings.Exists(name)
             && EnvConvention.IsVariableField(name, entry.Strings.ReadSafe(PwDefs.TitleField))
             && !HomeItems.IsHomeTitle(entry.Strings.ReadSafe(PwDefs.TitleField))

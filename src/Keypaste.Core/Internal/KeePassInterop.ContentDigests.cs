@@ -178,7 +178,7 @@ internal sealed partial class KeePassInterop
         {
             List<KeyValuePair<string, string>> items =
             [
-                .. data.Where(item => item.Key is not (PwEntry.KeptVersionKey or PwEntry.LegacyKeptVersionKey or _keePassXcStamp or _saveCountKey or _splitRead or ItemKinds.CustomDataKey or Projects.ItemIdentity.CustomDataKey or _hiddenNotes))
+                .. data.Where(item => item.Key is not (PwEntry.KeptVersionKey or PwEntry.LegacyKeptVersionKey or _keePassXcStamp or _saveCountKey or ItemKinds.CustomDataKey or Projects.ItemIdentity.CustomDataKey or _hiddenNotes))
                     .OrderBy(item => item.Key, StringComparer.Ordinal),
             ];
             Add((long)items.Count);
