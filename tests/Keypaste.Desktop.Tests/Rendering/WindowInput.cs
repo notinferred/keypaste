@@ -1,9 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Xunit;
 
@@ -28,6 +31,14 @@ internal static class WindowInput
             TimeSpan.FromSeconds(30),
             () => $"a save the window started had not finished after 30 seconds: {string.Join(", ", AppVaultSession.WritingVaults)}");
         Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Keeps the caret of <paramref name="field"/> from blinking, so a frame drawn late still has it. A text box is held before it has the keyboard.</summary>
+    internal static void HoldCaret(Control field)
+    {
+        // The part that draws the caret, since keypaste's text box does not pass its own interval on to it.
+        var drawn = field.GetSelfAndVisualDescendants().Single(part => part is TextPresenter or SecretEditor);
+        drawn.SetValue(drawn is TextPresenter ? TextPresenter.CaretBlinkIntervalProperty : SecretEditor.CaretBlinkIntervalProperty, TimeSpan.Zero);
     }
 
     /// <summary>Scrolls <paramref name="control"/> into the window's view and draws, so it can be hit.</summary>

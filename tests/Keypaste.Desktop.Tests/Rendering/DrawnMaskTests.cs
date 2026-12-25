@@ -75,6 +75,7 @@ public sealed class DrawnMaskTests
     {
         using var shell = new RenderedShell();
         var editor = shell.OpenNewVariable();
+        WindowInput.HoldCaret(editor);
         WindowInput.Click(shell.Window, editor);
         WindowInput.Type(shell.Window, Secret(60));
         Assert.True(editor.HasCaret, "the field has no caret to keep in view");
