@@ -510,6 +510,22 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             : null;
 
     // The allows say what a lock loses once for a change, which can take two saves.
+    /// <summary>The project folders whose <c>.env</c> this unlock's vault keeps up to date, or null while locked. The answer ends with the unlock.</summary>
+    internal Core.Projects.KeptEnvFiles? EnvFiles()
+    {
+        return Identity is { } identity && LifetimeNow() is { } lifetime
+            ? new Core.Projects.KeptEnvFiles(
+                _home, identity, () => UnlockedFor(lifetime), SavesFolders(lifetime), Append, new Core.Processes.SystemProcessRunner(), _clock,
+                Core.Audit.AuditClient.Of(Core.Audit.AuditActor.Person, SessionHost.Surface, CoreInfo.Version, null), lifetime.Id)
+            : null;
+
+        bool Append(Core.Audit.AuditRecord record)
+        {
+            using var log = Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
+            return log is not null && log.TryAppend(record, out _);
+        }
+    }
+
     private Func<Func<Vault, bool>, Core.Agents.AgentSave> SavesFolders(SessionLifetime lifetime) =>
         edit => SessionHost.Saved(WriteFor(lifetime, edit, changed => changed, lockApart: false, DroppedEdit.Nothing));
 

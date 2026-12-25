@@ -12,7 +12,8 @@ namespace Keypaste.Desktop.Session;
 /// <param name="Session">The vault's session, with its own claim, lifetime, idle timer and quick unlock copies.</param>
 /// <param name="Authority">The authority serving it on its own pipe, which owns the session.</param>
 /// <param name="Watch">What merges another program's save of its file while it is unlocked.</param>
-internal sealed record OpenVault(AppVaultSession Session, AppAuthority Authority, VaultFileWatch Watch);
+/// <param name="EnvFiles">What keeps its project folders' <c>.env</c> up to date while it is unlocked.</param>
+internal sealed record OpenVault(AppVaultSession Session, AppAuthority Authority, VaultFileWatch Watch, EnvFileKeeper EnvFiles);
 
 /// <summary>
 /// The vaults open in the app at once, each with a session and an authority of its own, and what they
@@ -244,9 +245,9 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
             throw;
         }
 
-        // The open vault owns its watch, which Drop disposes.
+        // The open vault owns its watch and its keeper, which Drop disposes.
 #pragma warning disable CA2000
-        var vault = new OpenVault(session, authority, new VaultFileWatch(session));
+        var vault = new OpenVault(session, authority, new VaultFileWatch(session), new EnvFileKeeper(session));
 #pragma warning restore CA2000
         session.Locked += OnLocked;
         session.NotSavedAtLock += OnNotSavedAtLock;
@@ -513,6 +514,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         vault.Session.Locked -= OnLocked;
         vault.Session.NotSavedAtLock -= OnNotSavedAtLock;
         vault.Session.Opened -= OnOpened;
+        vault.EnvFiles.Dispose();
         vault.Watch.Dispose();
         vault.Authority.Dispose();
     }

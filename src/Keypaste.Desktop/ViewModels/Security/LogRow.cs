@@ -330,6 +330,14 @@ internal sealed record LogRow
             AuditTools.ItemExists => "Asked from a terminal whether it exists",
             AuditTools.WaitForUnlock => "Waited for the unlock",
             AuditTools.KindChange => "Changed an item's kind",
+            AuditTools.EnvFile => entry.Field switch
+            {
+                "write" => entry.Granted ? "Updated a folder's .env" : "Couldn't update a folder's .env",
+                "remove" => entry.Granted ? "Removed a folder's .env" : "Couldn't remove a folder's .env",
+                "take" => "Took changes from a folder's .env",
+                "on" => "Turned on a folder's .env",
+                _ => "Turned off a folder's .env",
+            },
             "browser" => entry.Field switch
             {
                 "check" => "Checked its pairing",
@@ -457,6 +465,7 @@ internal sealed record LogRow
             "pressed" => (entry.Reason.EndsWith(RequestRecords.OpenTerminalPressed, StringComparison.Ordinal) ? "You pressed Open terminal" : "You pressed Run", LogTone.Ok),
             "continued" => ("Continued your pick", LogTone.Ok),
             "merged" => ("Merged", LogTone.Muted),
+            "env-file" => ("Turned on by you", LogTone.Ok),
             "token" => (Strings.TokenResult, LogTone.Info),
             "share-created" => (Strings.Shared, LogTone.Muted),
             "share-revoked" => ("Revoked", LogTone.Muted),
