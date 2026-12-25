@@ -28,7 +28,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-79, T-82, T-83, T-86 to T-88 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-31, T-35, T-38, T-56, T-64, T-65, T-66, T-71, T-73 to T-79, T-82, T-83, T-86 to T-88, T-91 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55, T-72 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56, T-81, T-85 |
@@ -695,6 +695,16 @@ A variable two items in a stage hold with different values is not refused outrig
 **Limit.** Another program can still replace the file, and a mark put on between the last look and the replacement is too late. A file this account may not write but another may is no mark: it is saved where the folder allows it, so a vault shared by several accounts goes on working. While the vault is read-only, an Always allow kept as a rule can't be taken away or tightened, nor a folder's allow or a browser's pairing, since each change is counted in the vault: it goes on releasing until the vault locks, and again after the next unlock. Locking the vault stops it, and making the file writable lets it be taken away. A network or cloud folder that shows no marks is refused only when the save itself fails.
 
 **Status.** Unreleased; keypaste 1.0.2 and earlier replaced a file marked read-only on macOS and Linux.
+
+### T-91 — A kept `.env` is readable by anything running as you
+
+**Threat.** Where the person has keypaste keep a project folder's `.env` up to date, its values are on the disk unencrypted. An agent, another program, a backup or a cloud sync reads them without asking.
+
+**Mitigation.** It is off until the person turns it on for that folder, in the app alone, and the screen that does says what it means. Only the person's account can read the file. keypaste looks first whether Git would commit it, says when the folder's path shows a cloud service, and writes each change to the log with the names and never a value.
+
+**Limit.** keypaste can't see who reads the file, and can't recall a copy. A value with `$` or `\` in it is written for the programs the folder shows, which the app names; a reader the folder doesn't show can read such a value differently.
+
+**Status.** Unreleased.
 
 ### T-27 — Naming a keyfile tells the machine where the second factor is
 
