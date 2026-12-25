@@ -356,11 +356,14 @@ public sealed class IconRailTests
             Assert.True(new Rect(row.Bounds.Size).Contains(refusal));
             Assert.False(access.Intersects(refusal), $"access at {access}, refusal at {refusal}");
 
-            place.Count = "2";
-            DrawnFrame.AssertDrawn(agents.Window);
-            var waiting = Mark("RailAgentsWaiting");
-            Assert.True(new Rect(row.Bounds.Size).Contains(waiting));
-            Assert.False(waiting.Intersects(access) || waiting.Intersects(refusal), $"waiting at {waiting}, access at {access}, refusal at {refusal}");
+            foreach (var count in new[] { "2", "12" })
+            {
+                place.Count = count;
+                DrawnFrame.AssertDrawn(agents.Window);
+                var waiting = Mark("RailAgentsWaiting");
+                Assert.True(new Rect(row.Bounds.Size).Contains(waiting));
+                Assert.False(waiting.Intersects(access) || waiting.Intersects(refusal), $"{count} waiting at {waiting}, access at {access}, refusal at {refusal}");
+            }
         }
     });
 
