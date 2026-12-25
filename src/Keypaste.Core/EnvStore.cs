@@ -312,7 +312,10 @@ public sealed class EnvStore(Vault vault)
                 continue;
             }
 
-            var target = entry ?? FreeName(taken, project, key);
+            var kept = entry is not null ? null : snapshot.Entries.FirstOrDefault(own =>
+                own.IsTaggedInto(project, environment) && string.Equals(Projects.ProjectTable.KeptName(own, project), key, StringComparison.Ordinal)
+                && own.AlsoIn(project, environment).Count == 0)?.Name;
+            var target = entry ?? kept ?? FreeName(taken, project, key);
             var onOwnItem = entry is null;
 
             if (!IsNewFieldName(key, target.Title, out var badName))
@@ -336,7 +339,7 @@ public sealed class EnvStore(Vault vault)
             {
                 AlsoIn = entry is null ? [] : entryAlso,
                 IsOwnItem = onOwnItem,
-                CreatesItem = entry is null,
+                CreatesItem = entry is null && kept is null,
                 Type = given ?? FieldTypes.KeepingLines(FieldTypeGuesser.Guess(key, value, isProtected: false), value),
                 TypeGuessed = given is null,
             });

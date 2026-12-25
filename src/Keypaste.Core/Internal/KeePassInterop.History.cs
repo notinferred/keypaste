@@ -36,6 +36,21 @@ internal sealed partial class KeePassInterop
         return revisions;
     }
 
+    /// <summary>What a custom field held in a revision, by <see cref="ReadHistory"/>'s order, or null.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal string? ReadRevisionField(EntryName name, int index, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (PwDefs.IsStandardField(field) || Locate(name) is not { } found)
+        {
+            return null;
+        }
+
+        uint[] order = HistoryNewestFirst(found.Entry);
+        return index >= 0 && index < order.Length ? found.Entry.History.GetAt(order[index]).Strings.Get(field)?.ReadString() : null;
+    }
+
     /// <summary>When the one entry with this name was created and last modified, and when it expires, or null when there is none.</summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal EntryTimes? ReadTimes(EntryName name)
