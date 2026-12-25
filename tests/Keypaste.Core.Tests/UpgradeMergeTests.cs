@@ -403,6 +403,22 @@ public sealed class UpgradeMergeTests : IDisposable
         Assert.Equal("BAR=bar-1 FOO=foo-1", Run(A));
     }
 
+    /// <summary>keypaste merged the older copy already, so KeePassXC merging it again brings nothing new and there is nothing to ask.</summary>
+    [Fact]
+    public void Merging_the_same_older_copy_again_in_KeePassXC_asks_nothing()
+    {
+        Seed(note: false, -1, trash: false);
+        OldKeypasteSets(A, 2, "BAR", "bar-2");
+        MergeCopy(A, B, 3);
+        OldKeypasteSets(B, 4, "FOO", "foo-4");
+        MergeCopy(A, B, 5);
+
+        KeePassXcModel.Merge(A, B, _password);
+        Upgrade(A, 7);
+
+        Assert.Equal("BAR=bar-2 FOO=foo-4", Run(A));
+    }
+
     /// <summary>One copy removed FOO after the other had changed it, so the removal is the later of the two and the changed value stays in the history of .env alone.</summary>
     [Theory]
     [InlineData(true)]

@@ -120,7 +120,9 @@ internal sealed partial class KeePassInterop
     /// <summary>The custom data of a home item saying which state of it the upgrade read, so it reads one again only once an edit or a merge made it another.</summary>
     private const string _splitRead = "keypaste.split-read";
 
-    private static string ReadState(PwEntry home) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Second(home.LastModificationTime)} {home.History.UCount}");
+    /// <remarks>It counts the seconds its history has versions of, not the versions, since KeePassXC keeps one of two of a second and that is nothing new to read.</remarks>
+    private static string ReadState(PwEntry home) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Second(home.LastModificationTime)} {home.History.Select(version => Second(version.LastModificationTime)).Distinct().Count()}");
 
     private static bool IsRead(PwEntry home) => string.Equals(home.CustomData.Get(_splitRead), ReadState(home), StringComparison.Ordinal);
 
