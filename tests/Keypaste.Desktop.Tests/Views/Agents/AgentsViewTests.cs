@@ -36,6 +36,9 @@ public sealed class AgentsViewTests
             ("changing", screen => screen.Page!.Others.Single(row => row.Words.Key == "changing").PressCommand.Execute(null)),
             ("tools", screen => screen.StartConnectCommand.Execute(null)),
             ("changes", screen => OpenConnect(screen)),
+            ("repair", screen => screen.Page!.RepairCommand.Execute(null)),
+            ("disconnect", screen => screen.Page!.DisconnectCommand.Execute(null)),
+            ("question", screen => screen.Page!.Others[^1].PressCommand.Execute(null)),
             ("projects", screen => OpenSee(screen, "Projects…")),
             ("picker", screen => OpenSee(screen, "You pick…")),
             ("connected", screen => OpenConnect(screen).ConnectCommand.Execute(null)),
@@ -43,7 +46,7 @@ public sealed class AgentsViewTests
             ("add", screen => screen.Page!.AddPlaceCommand.Execute(null)),
         })
         {
-            using var on = new AgentsSample("shopfront").WithClaude().WithDeeds();
+            using var on = new AgentsSample("shopfront") { Question = AgentsSample.OwnQuestion, IsQuestionStopped = true }.WithClaude().WithDeeds();
             using var app = Shown(on, out var screen);
             open(screen);
             RenderedShell.Drain();

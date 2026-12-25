@@ -442,12 +442,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     private partial McpSetupPlan? Pending { get; set; }
 
     /// <summary>Composes the plan the action runs; nothing is written.</summary>
-    /// <summary>The plan that would run, or null.</summary>
-    internal McpSetupPlan? Plan => Pending;
-
-    /// <summary>Whether a tool whose configuration was read and holds no keypaste gets no command that clears an earlier entry.</summary>
-    internal bool ClearsOnlyWhatIsThere { get; init; }
-
     internal Task PreviewAsync() => Removes ? PreviewRemoveAsync() : PreviewConnectAsync();
 
     private async Task PreviewConnectAsync()
@@ -493,21 +487,19 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         if (found.Target is not { } target)
         {
-            Message = Sentence(found.Error ?? $"{CliProgram.FileName} was not found");
+            Message = SetupWords.Sentence(found.Error ?? $"{CliProgram.FileName} was not found");
             return;
         }
 
         if (!McpServerRegistration.TryCreate(target.Server, pins, Client.Id, [], out var registration, out var error))
         {
-            Message = Sentence(error);
+            Message = SetupWords.Sentence(error);
             return;
         }
 
         var client = Client;
         var machine = _connector.Machine;
-        var (detection, holdsNone) = await Task.Run(() => (
-            McpClientSetup.Detect(client, machine, _connector.Runner),
-            ClearsOnlyWhatIsThere && McpClientConfig.Read(client, machine).Presence == McpEntryPresence.Absent)).ConfigureAwait(true);
+        var detection = await Task.Run(() => McpClientSetup.Detect(client, machine, _connector.Runner)).ConfigureAwait(true);
 
         // A choice changed while the tool was looked for has composed its own plan, which this one must not replace.
         if (preview != _previews)
@@ -518,7 +510,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         if (!detection.Found)
         {
             CannotStart = true;
-            Message = NotFound(client, detection);
+            Message = SetupWords.NotFound(client, detection);
             return;
         }
 
@@ -531,14 +523,14 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         if (!McpClientSetup.TryConnect(client, detection, registration, target.Link, out var plan, out var refusal))
         {
             // keypaste can't change this tool's settings itself, so the entry to paste by hand is what is left.
-            Message = Sentence(refusal);
+            Message = SetupWords.Sentence(refusal);
             SetsUpByHand = true;
             return;
         }
 
-        Pending = holdsNone ? plan.WithoutClearing() : plan;
+        Pending = plan;
         _pendingRegistration = registration;
-        Describe(Pending, ConnectNotes(client, target));
+        Describe(plan, ConnectNotes(client, target));
     }
 
     /// <summary>
@@ -573,13 +565,13 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         if (!detection.Found)
         {
-            Message = NotFound(client, detection);
+            Message = SetupWords.NotFound(client, detection);
             return;
         }
 
         if (detection.Problem is { } problem)
         {
-            Message = Sentence(problem);
+            Message = SetupWords.Sentence(problem);
             return;
         }
 
@@ -652,11 +644,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
             McpSetupStatus.Done when ChangesReach => $"Saved. {name} can reach {Reached(registration)}." + Afterwards(client, removing),
             McpSetupStatus.Done => $"Connected {name} to {(registration?.AllVaults == true ? "all your vaults" : registration?.VaultPaths.Count > 1 ? "these vaults" : "this vault")}." + Afterwards(client, removing),
             McpSetupStatus.NotConnected => NotConnected(client),
-            McpSetupStatus.NotInstalled => $"{name} could not be started, so nothing was changed. Check that it is installed, then try again.",
-            McpSetupStatus.LinkFailed when plan.Steps.OfType<McpBridgeLink>().FirstOrDefault() is { } link =>
-                $"keypaste could not {link.Verb} {link.Link.LinkPath}: {result.Said}. Nothing else was changed. Correct that, then try again.",
-            McpSetupStatus.Refused when client.Wiring == McpWiring.ConfigFile && result.Said is { } reason => Sentence(reason),
-            _ => $"{name} refused" + (result.Said is { } said ? $": {said}" : "."),
+            _ => SetupWords.WhyNot(plan, result),
         };
 
         // A refusal comes after the run made the link, so the tool's own link now starts this copy.
@@ -717,7 +705,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         if (check is null)
         {
-            Said(reaches: false, $"{Client.DisplayName} can't start keypaste from {registration.Server.Path}. Add it again, then restart {Client.DisplayName}.");
+            Said(reaches: false, SetupWords.CantStart(Client, registration));
             return;
         }
 
@@ -747,7 +735,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         Said(
             listing.Problem is null,
             listing.Problem is { } problem
-                ? $"{Client.DisplayName} can't reach keypaste: {problem.TrimEnd('.')}. Add it again, then restart {Client.DisplayName}."
+                ? SetupWords.CantReach(Client, problem)
                 : $"{Client.DisplayName} can reach keypaste.");
     }
 
@@ -768,14 +756,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         registration is null || registration.AllVaults
             ? "all your vaults"
             : string.Join(", ", registration.VaultPaths.Select(System.IO.Path.GetFileNameWithoutExtension));
-
-    /// <summary>Why the tool picked can't be used: its command is there but doesn't start, which Agents finds without starting it, or it is gone.</summary>
-    private static string NotFound(McpClient client, McpClientDetection detection) => client.Executable switch
-    {
-        { } command when detection.Program is not null => $"keypaste found {client.DisplayName}, but its {command} command doesn't start. Reinstall {client.DisplayName}, then try again.",
-        { } command => $"{client.DisplayName} is not installed here: its {command} command was not found. Install it, then try again.",
-        _ => $"{client.DisplayName} is not installed here.",
-    };
 
     private static string NotConnected(McpClient client) => $"{client.DisplayName} is not connected; there is nothing to remove.";
 
@@ -845,7 +825,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         if (_narrower is { } narrower)
         {
-            var replaced = Sentence(McpClientSetup.ExposureReplaced(narrower));
+            var replaced = SetupWords.Sentence(McpClientSetup.ExposureReplaced(narrower));
             ActionNote = $"{ActionNote} {replaced}".TrimStart();
             notes.Add(replaced);
         }
@@ -865,20 +845,13 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         if (client.LoadStep is { } step)
         {
-            notes += $" {Sentence($"{step} to {(removing ? "finish" : "load it")}")}";
+            notes += $" {SetupWords.Sentence($"{step} to {(removing ? "finish" : "load it")}")}";
         }
 
         return notes;
     }
 
     private static string Trusted(McpClient client) => $"{client.DisplayName} starts keypaste only in folders you have trusted.";
-
-    // keypaste is written in lower case even where it begins a sentence.
-    private static string Sentence(string text)
-    {
-        var opened = text.StartsWith(CliProgram.FileName, StringComparison.Ordinal) ? text : char.ToUpperInvariant(text[0]) + text[1..];
-        return opened.EndsWith('.', StringComparison.Ordinal) ? opened : opened + ".";
-    }
 
     /// <summary>Drops a plan that was described but not run, so an edit can never run an old one.</summary>
     private void Forget()

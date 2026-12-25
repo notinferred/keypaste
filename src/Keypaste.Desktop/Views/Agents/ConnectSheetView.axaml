@@ -10,7 +10,10 @@
   <Grid RowDefinitions="*,Auto" ctl:FormKeys.Cancel="{Binding CloseCommand}">
     <ScrollViewer Classes="sheets-scroll">
     <StackPanel>
-      <TextBlock Name="ConnectTitle" Classes="dialog-title" Text="{Binding Title}" ctl:Announcer.Says="{Binding Title}" />
+      <StackPanel Classes="sheet-title">
+        <ctl:IconTile Classes="plain in-title" Icon="{Binding Icon}" Mark="{Binding Mark}" IsVisible="{Binding HasTile}" />
+        <TextBlock Name="ConnectTitle" Classes="dialog-title" Text="{Binding Title}" ctl:Announcer.Says="{Binding Title}" VerticalAlignment="Center" />
+      </StackPanel>
 
       <ItemsControl Name="Tools" Classes="choice-tiles tools" ItemsSource="{Binding Tiles}" IsVisible="{Binding ChoosesTool}">
         <ItemsControl.ItemTemplate>
@@ -19,21 +22,19 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <StackPanel Classes="sheet-lines" IsVisible="{Binding ConnectsHere}">
+        <TextBlock Name="HereWords" Text="{Binding HereWords}" ctl:Announcer.Says="{Binding HereWords}" />
+      </StackPanel>
 
       <StackPanel IsVisible="{Binding ShowsChanges}">
-        <StackPanel Classes="sheet-lines" IsVisible="{Binding NamesIt}">
-          <ctl:BoxedTable Classes="in-sheet">
-            <ctl:GroupedRows>
-              <ctl:FieldRow Label="{x:Static res:Strings.Name}">
-                <TextBox Name="AgentName" Classes="field" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.Name}" />
-              </ctl:FieldRow>
-            </ctl:GroupedRows>
-          </ctl:BoxedTable>
+        <StackPanel IsVisible="{Binding NamesIt}">
+          <TextBlock Classes="fw-label" Text="{x:Static res:Strings.Name}" />
+          <TextBox Name="AgentName" Classes="field" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.Name}" />
           <TextBlock Classes="body danger" Text="{Binding NameProblem}" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" />
         </StackPanel>
-        <TextBlock Name="LookingWords" Classes="sheets-sub" Text="{Binding LookingWords}" IsVisible="{Binding IsLooking}" />
+        <TextBlock Name="LookingWords" Classes="sheet-load" Text="{Binding LookingWords}" IsVisible="{Binding IsLooking}" />
         <StackPanel IsVisible="{Binding ShowsPlan}">
-          <TextBlock Name="PlanWords" Classes="sheets-sub" Text="{Binding PlanWords}" ctl:MachineRuns.InText="{Binding GoesInAFile}" />
+          <TextBlock Name="PlanWords" Classes="sheet-load" Text="{Binding PlanWords}" ctl:MachineRuns.Words="{Binding PlanPath}" />
           <ctl:BoxedTable Classes="diff command">
             <SelectableTextBlock Name="PlanLines" Classes="diff-lines plain" Text="{Binding Plan.Shown, FallbackValue=''}" />
           </ctl:BoxedTable>
@@ -61,10 +62,11 @@
       </StackPanel>
       <StackPanel Grid.Column="1">
         <Button Name="Cancel" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" IsVisible="{Binding !Loads}" />
-        <Button Name="Continue" Classes="primary" Content="{x:Static res:Strings.Continue}" Command="{Binding ContinueCommand}" IsVisible="{Binding ChoosesTool}" />
+        <Button Name="Continue" Classes="primary" Content="{x:Static res:Strings.Continue}" Command="{Binding ContinueCommand}" IsVisible="{Binding SetsUpNext}" />
+        <Button Name="ConnectHere" Classes="primary" Content="{x:Static res:Strings.Connect}" Command="{Binding ConnectHereCommand}" IsVisible="{Binding ConnectsHere}" />
         <Button Name="CopyPlan" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyLinesCommand}" IsVisible="{Binding OffersCopy}" />
-        <Button Name="CopyPrompt" Content="{x:Static res:Strings.CopyPrompt}" Command="{Binding CopyPromptCommand}" IsVisible="{Binding OffersPrompt}" />
-        <Button Name="Connect" Classes="primary" Content="{Binding ConnectWords}" Command="{Binding ConnectCommand}" IsVisible="{Binding ShowsChanges}" />
+        <Button Name="CopyPrompt" Classes.primary="{Binding NamesIt}" Content="{x:Static res:Strings.CopyPrompt}" Command="{Binding CopyPromptCommand}" IsVisible="{Binding OffersPrompt}" />
+        <Button Name="Connect" Classes="primary" Content="{Binding ConnectWords}" Command="{Binding ConnectCommand}" IsVisible="{Binding Runs}" />
         <Button Name="CopyLines" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyCommand}" IsVisible="{Binding ShowsLines}" AutomationProperties.Name="{x:Static res:Strings.CopyIt}" />
         <Button Name="Done" Classes="primary" Content="{x:Static res:Strings.Done}" Command="{Binding CloseCommand}" IsVisible="{Binding Loads}" />
       </StackPanel>

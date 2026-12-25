@@ -22,7 +22,7 @@ public sealed class AgentToolsTests : IDisposable
         _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: Path.Combine(_computer.Home, ".keypaste"));
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
-        _tools = new AgentTools(_session, _computer.Connector(), () => _changes++, _ => { }, _ => { });
+        _tools = new AgentTools(_session, _computer.Connector(), () => _changes++);
     }
 
     [Fact]
@@ -48,6 +48,88 @@ public sealed class AgentToolsTests : IDisposable
         _computer.ClaudeCode(connected: true);
         var (plan, _) = await _tools.PlanAsync(Tool(McpClient.ClaudeCodeId));
         Assert.StartsWith("claude mcp remove --scope user keypaste\nclaude mcp add ", plan!.Lines, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_repair_takes_keypaste_out_and_adds_it_again_reaching_every_vault()
+    {
+        _computer.ClaudeCode(connected: true, "mcp", "--vault", _fixture.Path_, "--client-label", McpClient.ClaudeCodeId, "--expose", "work/**");
+        var (plan, _) = await _tools.PlanRepairAsync(Tool(McpClient.ClaudeCodeId));
+        Assert.Empty(_computer.Runner.Changes);
+        Assert.Null(await plan!.RunAsync());
+        Assert.Equal(plan.Lines.Split('\n'), _computer.Runner.Changes);
+        Assert.StartsWith("claude mcp remove ", _computer.Runner.Changes[0], StringComparison.Ordinal);
+        Assert.EndsWith(" --client-label claude-code --allow-run", _computer.Runner.Changes[1], StringComparison.Ordinal);
+        Assert.DoesNotContain("work/", _computer.Runner.Changes[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_tools_own_question_is_stopped_by_the_lines_shown_and_not_offered_again()
+    {
+        _computer.ClaudeCode(connected: true);
+        var settings = _computer.Seed(Path.Combine(".claude", "settings.json"), """{"model": "opus"}""");
+        var question = await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId));
+        Assert.EndsWith("settings.json", question!.File, StringComparison.Ordinal);
+        Assert.Equal("""{"model": "opus"}""", await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
+
+        Assert.Null(await question.StopAsync());
+
+        using var shown = System.Text.Json.JsonDocument.Parse($"{{{question.Lines}}}");
+        using var written = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
+        Assert.True(System.Text.Json.JsonElement.DeepEquals(shown.RootElement.GetProperty("permissions"), written.RootElement.GetProperty("permissions")));
+        Assert.Equal("opus", written.RootElement.GetProperty("model").GetString());
+        Assert.Null(await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId)));
+    }
+
+    [Fact]
+    public async Task Disconnecting_takes_out_the_command_and_the_lines_shown_and_leaves_the_rest()
+    {
+        _computer.ClaudeCode(connected: true);
+        var settings = _computer.Seed(Path.Combine(".claude", "settings.json"), """{"permissions": {"allow": ["Read", "mcp__keypaste__find", "mcp__keypaste__ask"]}}""");
+        var (removal, _) = await _tools.PlanRemovalAsync(Tool(McpClient.ClaudeCodeId));
+        Assert.Empty(_computer.Runner.Changes);
+        Assert.Equal("claude mcp remove --scope user keypaste", removal!.Command);
+        Assert.Equal("\"mcp__keypaste__find\"\n\"mcp__keypaste__ask\"", Assert.Single(removal.Files).Lines);
+
+        Assert.Null(await removal.RunAsync());
+
+        Assert.Equal([removal.Command], _computer.Runner.Changes);
+        var left = await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken);
+        Assert.Contains("Read", left, StringComparison.Ordinal);
+        Assert.DoesNotContain("keypaste", left, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Disconnecting_a_tool_kept_in_a_file_shows_the_entry_that_is_there()
+    {
+        _computer.Cursor(connected: true, "mcp", "--vault", "/v.kdbx", "--client-label", "cursor");
+        var (removal, _) = await _tools.PlanRemovalAsync(Tool("cursor"));
+        Assert.Null(removal!.Command);
+        Assert.Equal(
+            "\"keypaste\": {\n  \"command\": \"k\",\n  \"args\": [\"mcp\", \"--vault\", \"/v.kdbx\",\n           \"--client-label\", \"cursor\"]\n}",
+            Assert.Single(removal.Files).Lines);
+        Assert.Null(await removal.RunAsync());
+        Assert.DoesNotContain("keypaste", await File.ReadAllTextAsync(Path.Combine(_computer.Home, ".cursor", "mcp.json"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Equal((null, null), await _tools.PlanRemovalAsync(Tool("cursor")));
+    }
+
+    [Fact]
+    public async Task A_tool_without_a_question_of_its_own_offers_none_to_stop()
+    {
+        _computer.Cursor(connected: true);
+        Assert.Null(await _tools.QuestionAsync(Tool("cursor")));
+    }
+
+    [Fact]
+    public void A_tool_keypaste_doesnt_know_gets_lines_that_start_it_under_the_name_given()
+    {
+        var (plan, problem) = _tools.PlanByHand("my-helper");
+        Assert.Null(problem);
+        using var shown = System.Text.Json.JsonDocument.Parse($"{{{plan!.Lines}}}");
+        var entry = shown.RootElement.GetProperty("mcpServers").GetProperty("keypaste");
+        Assert.Equal(Path.Combine(_computer.Bin, "keypaste"), entry.GetProperty("command").GetString());
+        Assert.Contains("my-helper", entry.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()));
+        Assert.Contains(plan.Lines, plan.Prompt, StringComparison.Ordinal);
     }
 
     [Fact]

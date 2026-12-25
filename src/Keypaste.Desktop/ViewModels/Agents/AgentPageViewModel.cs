@@ -25,9 +25,10 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private AgentAccessPage _page = null!;
     private bool _showsReading;
     private bool _showsChanges;
+    private ToolQuestion? _question;
 
     /// <param name="access">What decides, and what there is to pick from.</param>
-    /// <param name="tools">The tools, for what loads keypaste, Repair… and Disconnect….</param>
+    /// <param name="tools">The tools, for what loads keypaste and the question a tool asks by itself.</param>
     /// <param name="clock">Tells the time.</param>
     /// <param name="owner">The screen it is on.</param>
     /// <param name="agent">Whose page it is, or null for all agents.</param>
@@ -35,7 +36,11 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     {
         (_access, _tools, _clock, _owner, Agent) = (access, tools, clock, owner, agent);
         Refresh(agent);
+        Looking = LookForQuestionAsync();
     }
+
+    /// <summary>The look for the question its tool asks by itself.</summary>
+    internal Task Looking { get; private set; }
 
     /// <summary>Whose page it is, or null for all agents.</summary>
     internal ConnectedAgent? Agent { get; private set; }
@@ -123,10 +128,10 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         _titles = _access.Holds.Items.DistinctBy(item => item.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(item => item.Id, item => item.Title, StringComparer.OrdinalIgnoreCase);
         _page = new AgentAccessPage(_access, agent is null ? Who.AllAgents : Who.Agent(agent.Name), !IsBesideAll, Now, _titles.GetValueOrDefault);
         AllMarks = IsAll ? [.. _access.Agents.Select(each => Marks.OfTool(each.Tool)).OfType<string>().Distinct(StringComparer.Ordinal)] : [];
-        LoadWords = AwaitsLoad ? LoadWordsOf(agent!) : [];
+        LoadWords = AwaitsLoad ? LoadWordsOf() : [];
 
         AgentSettingRow.Show(Uses, IsBesideAll ? [] : [.. _page.CanUse().Select(row => Said(row, row.Name))]);
-        AgentSettingRow.Show(Others, IsBesideAll ? [] : [Seen(), .. Reading(), .. Changing(), .. Suggesting()]);
+        AgentSettingRow.Show(Others, IsBesideAll ? [] : [Seen(), .. Reading(), .. Changing(), .. Suggesting(), .. OwnQuestion()]);
         AgentSettingRow.Show(Own, !IsBesideAll ? [] :
         [
             .. _page.Overrides().Select(row => Said(row, row.Name)),
@@ -146,9 +151,9 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     private DateTimeOffset Now => _clock.GetLocalNow();
 
-    private Word[] LoadWordsOf(ConnectedAgent agent)
+    private Word[] LoadWordsOf()
     {
-        if (_tools.Tools.FirstOrDefault(tool => tool.Id == agent.Tool)?.LoadCommand is not { } command)
+        if (Tool?.LoadCommand is not { } command)
         {
             return [new Word(UseText.StartAgain(Title))];
         }
@@ -223,10 +228,36 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private void ShowLog() => _owner.ShowLog();
 
     [RelayCommand]
-    private void Repair() => _tools.Repair(Agent!);
+    private void Repair() => _owner.Repair(Agent!);
 
     [RelayCommand]
-    private void Disconnect() => _tools.Disconnect(Agent!);
+    private void Disconnect() => _owner.Disconnect(Agent!);
+
+    private AgentTool? Tool => _tools.Tools.FirstOrDefault(tool => tool.Id == Agent?.Tool);
+
+    private async Task LookForQuestionAsync()
+    {
+        if (Tool is { } tool)
+        {
+            _question = await _tools.QuestionAsync(tool);
+            Refresh(Agent);
+        }
+    }
+
+    private IEnumerable<AgentSettingWords> OwnQuestion() => (_question, Tool) is not ({ } question, { } tool) ? [] :
+    [
+        new AgentSettingWords("own-question", [new Word(UseText.OwnQuestionOf(tool.Name))], SettingWords.Answer(AccessRule.Ask))
+        {
+            Signs = AnswerSigns.Of([AccessRule.Ask]),
+            Press = () => _owner.Show(new OwnQuestionViewModel(question, tool, CloseQuestion) { Mark = Mark, Icon = Icon }),
+        },
+    ];
+
+    private void CloseQuestion()
+    {
+        _owner.Show(null);
+        Looking = LookForQuestionAsync();
+    }
 
     private void OpenSeen(SeenKind? kind)
     {

@@ -200,11 +200,18 @@
   </Style>
   <Style Selector="ctl|BoxedTable.diff.command">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardTableMargin}" />
-    <Setter Property="Padding" Value="{StaticResource KpCommandPad}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
   </Style>
-  <Style Selector="ctl|BoxedTable.command SelectableTextBlock.diff-lines.plain">
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  <Style Selector="ctl|BoxedTable.command SelectableTextBlock.diff-lines">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpCommandLineHeight}" />
+  </Style>
+  <Style Selector="SelectableTextBlock.diff-lines.removed">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    <Setter Property="TextDecorations" Value="Strikethrough" />
+  </Style>
+  <!-- A blank line between the command and each file. -->
+  <Style Selector="StackPanel.removed-lines">
+    <Setter Property="Spacing" Value="{StaticResource KpCommandLineHeight}" />
   </Style>
   <Style Selector="ctl|BoxedTable.load-lines">
     <Setter Property="Margin" Value="{StaticResource KpSeenListMargin}" />

@@ -919,6 +919,22 @@ public sealed record AgentRules
     /// <exception cref="ArgumentException">The name is not one agent's.</exception>
     public AgentRules Connecting(string name) => Known(name);
 
+    /// <summary>
+    /// These rules with an agent no longer connected in the vault: what it may do without asking ends and what refuses it stays. The last
+    /// agent takes what all agents may do without asking with it, since the only agent's page sets that.
+    /// </summary>
+    /// <param name="name">Its label.</param>
+    /// <returns>The new rules.</returns>
+    public AgentRules Disconnecting(string name)
+    {
+        var isLast = _agents.All(agent => Same(agent.Name, name));
+
+        // A rule from before the sentences can't be read back without its agent.
+        return Without(name) with { Sentences = Sentences with { Access = [.. Sentences.Access.Where(sentence => sentence.Answer != AccessRule.Allow || !IsIts(sentence.Who))] } };
+
+        bool IsIts(Who who) => (who.Name is { } one && Same(one, name)) || (isLast && who == Who.AllAgents);
+    }
+
     /// <summary>These rules knowing an agent, added following Every agent's run if it is new.</summary>
     private AgentRules Known(string name)
     {

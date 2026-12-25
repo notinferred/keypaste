@@ -1260,9 +1260,6 @@ internal static class UseText
     /// <summary>What loads keypaste in a tool that has nothing to type for it.</summary>
     internal static string StartAgain(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.StartValueAgainToLoadIt, tool);
 
-    /// <summary>What to do with the lines under it for a tool set up by hand.</summary>
-    internal static string AddTheseTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AddThisToValue, tool);
-
     /// <summary>The connect sheet's wait for a tool to load keypaste.</summary>
     internal static string WaitingFor(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.WaitingForValue, tool);
 
@@ -1271,6 +1268,24 @@ internal static class UseText
 
     /// <summary>What the connect sheet says over the command that adds keypaste to a tool.</summary>
     internal static string CommandAddsKeypasteTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ThisCommandAddsKeypasteToValue, tool);
+
+    /// <summary>The same where only keypaste can run the command.</summary>
+    internal static string OnlyCommandAddsKeypasteTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ThisCommandAddsKeypasteToValueItself, tool);
+
+    /// <summary>What keypaste makes before it runs the command.</summary>
+    internal static string MakesTheLinkFirst(string link) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteFirstMakesTheLinkItUsesValue, link);
+
+    /// <summary>What repairing a connection does.</summary>
+    internal static string RemovesAndAdds(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ThisRemovesKeypasteFromValueAndAddsItAgain, tool);
+
+    /// <summary>The title of the sheet that repairs a tool's connection.</summary>
+    internal static string RepairTool(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.RepairToolValue, tool);
+
+    /// <summary>What a vault does with a tool that is set up and not connected in it.</summary>
+    internal static string IsSetUpNotHere(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValueIsSetUpNotInThisVault, tool);
+
+    /// <summary>The question a tool asks by itself.</summary>
+    internal static string OwnQuestionOf(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValuesOwnQuestion, tool);
 
     /// <summary>What it says over the lines that go into a file.</summary>
     internal static string LinesAddKeypasteTo(string tool, string file) => string.Format(CultureInfo.CurrentCulture, Strings.TheseLinesAddKeypasteToValue, tool, file);

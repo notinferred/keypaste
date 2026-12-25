@@ -109,5 +109,15 @@
         <agents:AddPlacesView DataContext="{Binding AddPlaces}" />
       </ctl:SheetBox>
     </ctl:WindowSheet>
+    <ctl:WindowSheet Name="DisconnectSheet" TakesKeyboard="True" IsOpen="{Binding Disconnecting, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ctl:SheetBox Classes="sheet">
+        <agents:DisconnectSheetView DataContext="{Binding Disconnecting}" />
+      </ctl:SheetBox>
+    </ctl:WindowSheet>
+    <ctl:WindowSheet Name="OwnQuestionSheet" TakesKeyboard="True" IsOpen="{Binding OwnQuestion, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ctl:SheetBox Classes="sheet">
+        <agents:OwnQuestionView DataContext="{Binding OwnQuestion}" />
+      </ctl:SheetBox>
+    </ctl:WindowSheet>
   </Panel>
 </UserControl>

@@ -88,7 +88,23 @@ public sealed class AgentScreensExport
         {
             on.Connect().Tiles[^1].IsTaken = true;
             on.Screen.Connect!.ContinueCommand.Execute(null);
+            on.Screen.Connect.Name = "my-helper";
         });
+    });
+
+    [Fact]
+    public Task Repairing_and_disconnecting_a_tool_are_drawn_to_files() => Draws(() =>
+    {
+        Screen("AA1-connect-in-this-vault", new AgentsSample { NotConnectedHere = [AgentsSample.Claude] }, on => on.Connect());
+        Screen("AA1-connect-with-a-link", new AgentsSample { Link = AgentsSample.LinkToMake }, on => on.Connect().ContinueCommand.Execute(null));
+        Screen("AA2-repair", new AgentsSample().WithClaude(), on => on.Screen.Page!.RepairCommand.Execute(null));
+        Screen("AA2-disconnect", new AgentsSample().WithClaude(), on => on.Screen.Page!.DisconnectCommand.Execute(null));
+        Screen("AA2-disconnect-question-stopped", new AgentsSample { IsQuestionStopped = true }.WithClaude(), on => on.Screen.Page!.DisconnectCommand.Execute(null));
+        AgentsSample cursor = new();
+        cursor.Set(new ConnectedAgent("cursor", "cursor", AgentPresence.Seen));
+        Screen("AA2-disconnect-in-a-file", cursor, on => on.Screen.Page!.DisconnectCommand.Execute(null));
+        Screen("AA2-own-question-row", new AgentsSample { Question = AgentsSample.OwnQuestion }.WithClaude(), _ => { });
+        Screen("AA2-own-question", new AgentsSample { Question = AgentsSample.OwnQuestion }.WithClaude(), on => on.Screen.Page!.Others[^1].PressCommand.Execute(null));
     });
 
     [Fact]
