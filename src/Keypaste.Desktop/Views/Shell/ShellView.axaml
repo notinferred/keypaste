@@ -142,7 +142,7 @@
 
 
   <!-- The host covers the whole window so sheets can block input to every pane. -->
-  <Panel ctl:WindowSheet.HostsSheets="True">
+  <Panel ctl:WindowSheet.HostsSheets="True" ctl:WindowSheet.HasOpenSheet="{Binding HasOpenSheet, Mode=OneWayToSource}">
 
     <Grid RowDefinitions="Auto,*,Auto">
 
