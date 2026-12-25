@@ -25,7 +25,7 @@ public sealed record AccessRow(IReadOnlyList<Word> Name, AccessActions Actions, 
     public bool IsGiven { get; init; }
 
     /// <summary>Whether the page has it whatever is said.</summary>
-    internal bool IsGeneral { get; init; }
+    public bool IsGeneral { get; init; }
 
     /// <summary>Whether it is about everything the agent can see, or every environment of a kind.</summary>
     internal bool IsWide { get; init; }

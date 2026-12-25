@@ -96,6 +96,9 @@ public sealed class LogRowTests
         Assert.Equal(("Changed ", "DATABASE_URL", " in ", ".env.newsletter", "Approved by you"), (saved.Verb, saved.SubjectWords, saved.PlaceJoin, saved.PlaceWords, saved.Result));
         Assert.Contains("Changed DATABASE_URL in .env.newsletter · Approved by you", saved.RowName, StringComparison.Ordinal);
         Assert.Equal(("Offered a value it supplied", "Denied"), (offered.Action, offered.Result));
+
+        var replaced = Row(saved.Source with { Reason = "a person saved it" + RequestRecords.InPlaceOfAnother });
+        Assert.Contains("Replaced DATABASE_URL in .env.newsletter · Approved by you", replaced.RowName, StringComparison.Ordinal);
     }
 
     /// <summary>The end of an Allow until locked is its own muted row in Activity, never a release.</summary>

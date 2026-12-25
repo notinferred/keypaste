@@ -151,7 +151,7 @@ public sealed partial class SessionSaver
 
         EditResult? result = null;
         string? unmarked = null;
-        var made = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it") { Where = where };
+        var made = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it") { Where = where, Replaced = check.Replaces };
         var written = LoggedWrite.Run(
             _write,
             lifetime,

@@ -5,6 +5,7 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
@@ -172,7 +173,7 @@ public sealed class AgentCardTests
         Named<Button>(window, "Always").Focus(NavigationMethod.Tab);
         Tap(window, PhysicalKey.Enter);
         Assert.True(card.IsChoosing);
-        Assert.StartsWith("Move to Trash or mark expired: ", AutomationProperties.GetName(Focused(window)), StringComparison.Ordinal);
+        Assert.StartsWith("Move to Trash: ", AutomationProperties.GetName(Focused(window)), StringComparison.Ordinal);
 
         Tap(window, PhysicalKey.Tab);
         var delete = Assert.IsType<ToggleSwitch>(Focused(window));
@@ -329,6 +330,61 @@ public sealed class AgentCardTests
     });
 
     [Fact]
+    public Task A_save_over_a_value_says_that_it_replaces_it() => Shown(on => on.SaveOver(), (_, card, window, _) =>
+    {
+        Assert.Contains("Replace RESEND_API_KEY?", ShownText.Runs(window));
+        Assert.Contains("Replace RESEND_API_KEY?", card.Announced, StringComparison.Ordinal);
+        Assert.False(card.OffersChoosing);
+    });
+
+    /// <summary>Names as long as a line shows are cut before the chevron, whatever the yes covers, and read out whole.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Long_names_end_before_the_chevron(bool isSuggestion) => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        var card = isSuggestion ? on.Suggest("You told me to stop asking.", AccessRule.Allow, YesSize.Environment, on.LongNames().In) : on.Card(on.LongNames());
+        Shown(card, (window, clock) =>
+        {
+            if (!isSuggestion)
+            {
+                OpenStep(window, clock);
+            }
+
+            var isCut = false;
+
+            foreach (var size in Enumerable.Range(0, card.Rows[0].Choices.Count))
+            {
+                card.Rows[0].Choices[size].Command.Execute(null);
+                WindowInput.Drain();
+                isCut |= IsCutBeforeChevron(window, card.Rows[0]);
+            }
+
+            Assert.True(isCut);
+        });
+    });
+
+    private static bool IsCutBeforeChevron(Window window, AgentCardRow shown)
+    {
+        var row = window.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("may-row") && button.DataContext == shown);
+        var texts = row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).ToList();
+        var label = PlaceOf(texts.Single(text => text.Classes.Contains("may-name")));
+        var end = PlaceOf(row.GetVisualDescendants().OfType<KpIcon>().Single()).X;
+
+        foreach (var text in texts.Where(text => !text.Classes.Contains("may-name")))
+        {
+            var place = PlaceOf(text);
+            Assert.True(place.X >= label.Right && place.Right <= end && place.Bottom <= row.Bounds.Height, $"{Word.Join(shown.Value)}: {place} between {label.Right} and {end}, {row.Bounds.Height} high");
+        }
+
+        Assert.Contains(Word.Join(shown.Value), AutomationProperties.GetName(row), StringComparison.Ordinal);
+        return texts.Exists(text => text.TextLayout.TextLines.Any(line => line.HasCollapsed));
+
+        Rect PlaceOf(Control control) => new(control.TranslatePoint(default, row)!.Value, control.Bounds.Size);
+    }
+
+    [Fact]
     public Task A_line_that_leaves_something_out_opens_Details_with_all_of_it() => Shown(on => on.Migrate() with { What = "npm run " + new string('x', 200) }, (on, card, window, _) =>
     {
         Assert.True(card.ShowsDetails);
@@ -339,7 +395,7 @@ public sealed class AgentCardTests
     public Task Every_control_has_a_name_and_every_kind_of_card_says_itself_once() => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
-        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Trash(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch()];
+        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Trash(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.SaveOver(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch()];
 
         foreach (var ask in asks)
         {

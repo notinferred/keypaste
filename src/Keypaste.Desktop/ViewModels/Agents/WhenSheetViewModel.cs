@@ -8,14 +8,16 @@ internal sealed partial class WhenSheetViewModel : AgentSheetViewModel
 {
     private readonly Func<WhenItAsks, Task<string?>> _save;
     private readonly Action _close;
+    private readonly string _stillAsk;
 
     /// <param name="now">When they ask now.</param>
+    /// <param name="stillAsk">What asks whatever is chosen.</param>
     /// <param name="save">Saves what was chosen.</param>
     /// <param name="close">Closes it.</param>
-    internal WhenSheetViewModel(WhenItAsks now, Func<WhenItAsks, Task<string?>> save, Action close)
+    internal WhenSheetViewModel(WhenItAsks now, string stillAsk, Func<WhenItAsks, Task<string?>> save, Action close)
         : base(Strings.WhenShouldItAskYou, close)
     {
-        (_save, _close) = (save, close);
+        (_stillAsk, _save, _close) = (stillAsk, save, close);
         Tiles =
         [
             Tile("bell", WhenItAsks.EveryTime),
@@ -42,8 +44,8 @@ internal sealed partial class WhenSheetViewModel : AgentSheetViewModel
         _ => Strings.WhatYouSetStays,
     };
 
-    /// <summary>What still asks.</summary>
-    internal string SecondLine => Chosen == WhenItAsks.Never ? Strings.TheseStillAsk : string.Empty;
+    /// <summary>What asks even then.</summary>
+    internal string SecondLine => Chosen == WhenItAsks.Never ? _stillAsk : string.Empty;
 
     /// <summary>A choice in words.</summary>
     internal static string Words(WhenItAsks when) => when switch

@@ -65,7 +65,7 @@ public sealed partial class SessionSaver
 
         var chosen = targets[index];
         string? refusal = null;
-        var made = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person saved the value the agent supplied, marked as supplied by it; it was not sent back");
+        var made = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person saved the value the agent supplied, marked as supplied by it; it was not sent back") { Replaced = chosen.Shown.Replaces };
 
         var written = LoggedWrite.Run(
             _write,

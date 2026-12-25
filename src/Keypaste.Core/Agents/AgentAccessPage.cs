@@ -193,6 +193,34 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
     public Func<LinkedAccess, AccessSentences> FollowSuggest() => access =>
         access.Sentences with { Suggestions = [.. access.Sentences.Suggestions.Where(sentence => sentence.Who != who)] };
 
+    /// <summary>The setting that keeps a change from fitting: the first one the person made without which it would.</summary>
+    /// <param name="change">A change that gave back the very sentences it was given.</param>
+    /// <returns>Its row and whether it is on the page of all agents and not on this one, or null where no one setting alone does.</returns>
+    public (AccessRow Row, bool IsOfAllAgents)? InTheWay(Func<LinkedAccess, AccessSentences> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        List<(AccessRow Row, bool IsOfAllAgents)> settings = [.. Made(this).Select(row => (row, false))];
+
+        if (!isAlone && who != Who.AllAgents)
+        {
+            settings.AddRange(Made(new AgentAccessPage(reader, Who.AllAgents, isAlone: true, now, itemName)).Select(row => (row, true)));
+        }
+
+        foreach (var setting in settings)
+        {
+            var without = reader.Read(Cleared(reader.Current.Sentences, setting.Row, setting.Row.For));
+
+            if (!ReferenceEquals(change(without), without.Sentences))
+            {
+                return setting;
+            }
+        }
+
+        return null;
+
+        static IEnumerable<AccessRow> Made(AgentAccessPage page) => page.CanUse().Where(row => row.IsOwn).Concat(page.Overrides());
+    }
+
     /// <summary>What a page's changes are for, unless a row says otherwise: the only agent's page sets what all agents have.</summary>
     private Who Writer => isAlone ? Who.AllAgents : who;
 
@@ -213,7 +241,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         List<AccessRow> replaced = [.. rows.Where(other => other.Key == row.Key || (isAdded && other.Kinds.Count == 0 && (AccessRows.IsSame(other.Place, row.Place) || (row.Place is { Item: { } item, Field: null } && other.Place.Item == item))))];
         var others = rows.Except(replaced).ToList();
         var isNever = answer == AccessRule.Block || row.Answer == AccessRule.Block || replaced.Exists(other => other.Answer == AccessRule.Block);
-        return Best(access, before, Ways(), IsNamed, probe => IsNamed(probe) && (answer == AccessRule.Block || !probe.Kind.NamedOnly || row.Kinds.Contains(probe.Kind)), answer, _ => true, IsHeld, probe => before.IsOf(row, others, probe, isNever: true));
+        return Best(access, before, Ways(), IsNamed, probe => IsNamed(probe) && (answer == AccessRule.Block || !probe.Kind.NamedOnly || row.Kinds.Contains(probe.Kind)), answer, _ => true, IsHeld, probe => before.IsOf(row, others, probe, isNever: true), canBeIdle: isAdded || row.Answer == answer);
 
         bool IsNamed(AccessProbe probe) => before.IsOf(row, others, probe, isNever);
 
@@ -256,7 +284,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
     }
 
     // The first way that gives the answer to everything named and moves nothing else; short of that, the one that gives it to most and moves nothing.
-    private AccessSentences Best(LinkedAccess access, AccessRows before, IEnumerable<AccessSentences> ways, Func<AccessProbe, bool> isNamed, Func<AccessProbe, bool> isCounted, AccessRule answer, Func<LinkedAccess, bool> isRight, Func<AccessProbe, AccessRule, bool>? isHeld = null, Func<AccessProbe, bool>? isAsked = null)
+    private AccessSentences Best(LinkedAccess access, AccessRows before, IEnumerable<AccessSentences> ways, Func<AccessProbe, bool> isNamed, Func<AccessProbe, bool> isCounted, AccessRule answer, Func<LinkedAccess, bool> isRight, Func<AccessProbe, AccessRule, bool>? isHeld = null, Func<AccessProbe, bool>? isAsked = null, bool canBeIdle = true)
     {
         var probes = before.Probes(AccessRows.Shown);
         var named = probes.Select(isNamed).ToList();
@@ -274,21 +302,25 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
                 continue;
             }
 
-            var left = after.Where((probe, index) => counted[index] && probe.IfSeen.Answer != answer).Count() + (isRight(read) ? 0 : probes.Count);
+            var left = after.Where((probe, index) => counted[index] && probe.IfSeen.Answer != answer).Count();
 
-            if (left < best.Short)
+            if (left < best.Short && isRight(read))
             {
                 best = (way, left);
             }
 
-            if (left == 0)
+            if (best.Short == 0)
             {
                 break;
             }
         }
 
+        // An answer that would reach none of what it is for changes nothing, though one the person adds shows beside what stops it, and one given again has another end.
+        var unmet = probes.Where((probe, index) => counted[index] && probe.IfSeen.Answer != answer).Count();
+        var isIdle = !canBeIdle && unmet > 0 && best.Short >= unmet;
+
         // A copy even where the way changes nothing, for the very sentences given say that none fits.
-        return best.Way is { } found ? found with { } : access.Sentences;
+        return best.Way is { } found && !isIdle ? found with { } : access.Sentences;
 
         // Where the person has a place ask, private keys and passkeys that went unasked there ask too, and go unasked again with it.
         bool IsMoved(AccessProbe probe, AccessDecision was, AccessDecision now) => was.Answer != now.Answer

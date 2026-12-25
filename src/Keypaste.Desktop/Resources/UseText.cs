@@ -583,6 +583,16 @@ internal static class UseText
         ? names[0]
         : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
+    /// <summary>What still asks: <c>Private keys, passkeys and other changes still ask.</c></summary>
+    /// <param name="things">What does.</param>
+    internal static string StillAsk(IReadOnlyList<string> things) => string.Format(CultureInfo.CurrentCulture, Strings.TheseStillAsk, Capitalized(Listed(things)));
+
+    /// <summary>What to say where one setting keeps a change from being made.</summary>
+    /// <param name="setting">The setting and its answer, such as <c>Northwind: Asks</c>.</param>
+    /// <param name="isOfAllAgents">Whether it is on the page of all agents and not on this one.</param>
+    internal static string StandsInTheWay(string setting, bool isOfAllAgents) =>
+        string.Format(CultureInfo.CurrentCulture, isOfAllAgents ? Strings.ValueOnAllAgentsStandsInTheWay : Strings.ValueStandsInTheWay, setting);
+
     /// <summary>How many lines the Agents card lists under its summary.</summary>
     internal const int MaximumLines = 5;
 

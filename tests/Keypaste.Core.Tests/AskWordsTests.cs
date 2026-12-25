@@ -45,6 +45,19 @@ public sealed class AskWordsTests
         Assert.Equal(lines, string.Join('|', Lines(words)));
     }
 
+    /// <summary>A save over a value says that it takes its place, and so does one nobody looked up.</summary>
+    [Theory]
+    [InlineData(true, "Replace KEY?", "in keypaste-services dev")]
+    [InlineData(null, "Replace KEY?", "in keypaste-services dev")]
+    [InlineData(false, "Save KEY?", "to keypaste-services dev")]
+    public void ASaveOverAValue_SaysItReplacesIt(bool? hasValue, string question, string line)
+    {
+        var words = AskWords.Of(Ask(AskedFor.Save, "it", "KEY") with { KeyHasValue = hasValue });
+
+        Assert.Equal((question, AskHint.SentByAgent), (words.Question, words.Hint));
+        Assert.Equal([line], Lines(words));
+    }
+
     /// <summary>A new value is promised unseen only where keypaste makes it or the person types it, and nothing is said of one that may have been shown elsewhere.</summary>
     [Fact]
     public void TheHint_SaysWhoSeesTheValue()
@@ -193,5 +206,5 @@ public sealed class AskWordsTests
     private static string[] Lines(AskWords words) => [.. words.Lines.Select(Word.Join)];
 
     private static AgentAsk Ask(AskedFor asked, string what, params string[] names) =>
-        new(Who.Agent("claude-code"), "Claude Code", asked, [.. names.Select(name => new AskedKey(name, name, "0a", "password", new RuledType(FieldType.Secret)))]) { In = asked == AskedFor.Pick ? null : _dev, What = what };
+        new(Who.Agent("claude-code"), "Claude Code", asked, [.. names.Select(name => new AskedKey(name, name, "0a", "password", new RuledType(FieldType.Secret)))]) { In = asked == AskedFor.Pick ? null : _dev, What = what, KeyHasValue = false };
 }

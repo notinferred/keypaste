@@ -141,6 +141,10 @@ public sealed class AgentPageChoicesTests : IDisposable
         var kept = _vault.Current.Sentences;
         Assert.Same(kept, Page(isAlone: false).Ask(WhenItAsks.EveryTime)(_vault.Current));
         Assert.NotSame(kept, Page(isAlone: false).Ask(WhenItAsks.PerProject)(_vault.Current));
+
+        var (row, isOfAllAgents) = Page(isAlone: false).InTheWay(Page(isAlone: false).Ask(WhenItAsks.EveryTime))!.Value;
+        Assert.Equal(("Northwind", AccessRule.Ask, true), (Word.Join(row.Name), row.Answer, isOfAllAgents));
+        Assert.Null(Page(isAlone: false).InTheWay(access => access.Sentences));
     }
 
     [Theory]
@@ -151,7 +155,7 @@ public sealed class AgentPageChoicesTests : IDisposable
     public void TheRowForTrash_CoversWhatItNames(AskedFor asked)
     {
         var row = Page().Doing(AccessActions.Edit)[0];
-        Assert.Equal("Move to Trash or mark expired", Word.Join(row.Name));
+        Assert.Equal("Move to Trash", Word.Join(row.Name));
         Change(Page().Answer(row, AccessRule.Allow, null));
         Assert.Equal(asked == AskedFor.Trash ? AccessRule.Allow : AccessRule.Ask, Ask(asked).Decide(_vault.Current, _now).Answer);
     }
@@ -160,11 +164,19 @@ public sealed class AgentPageChoicesTests : IDisposable
     public void SavingOverAKeyThatIsThere_Asks()
     {
         Change(Page().Answer(Page().Doing(AccessActions.Save)[0], AccessRule.Allow, null));
-        var ask = Ask(AskedFor.Save);
-        Assert.NotNull(ask.Keys[0].Item);
-        Assert.Equal(AccessRule.Ask, ask.Decide(_vault.Current, _now).Answer);
-        Assert.Null(AgentYes.First(ask, _vault, _now));
-        Assert.Equal(AccessRule.Allow, (ask with { Keys = [_dev with { Item = null }] }).Decide(_vault.Current, _now).Answer);
+        AskedKey[] sent = [_dev, _dev with { Item = null }];
+
+        foreach (var key in sent)
+        {
+            foreach (var hasValue in new bool?[] { true, null })
+            {
+                var over = Ask(AskedFor.Save) with { Keys = [key], KeyHasValue = hasValue };
+                Assert.Equal(AccessRule.Ask, over.Decide(_vault.Current, _now).Answer);
+                Assert.Null(AgentYes.First(over, _vault, _now));
+            }
+
+            Assert.Equal(AccessRule.Allow, (Ask(AskedFor.Save) with { Keys = [key], KeyHasValue = false }).Decide(_vault.Current, _now).Answer);
+        }
     }
 
     [Theory]

@@ -81,6 +81,9 @@ public sealed record SaveReply(AuditDecision Decision, AuditMethod Method, strin
     /// <summary>The UUID as hex of the item that holds the value, for the audit line; never sent.</summary>
     internal string? Item { get; init; }
 
+    /// <summary>Whether the value took the place of one that was there, for the audit line; never sent.</summary>
+    internal bool Replaced { get; init; }
+
     /// <summary>For a project's variable, the reference it is found by, with its ID; null otherwise.</summary>
     public string? Reference { get; init; }
 

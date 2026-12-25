@@ -1029,7 +1029,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         var asked = AuditRequest.CurrentOrNew;
 
         AuditRecord LineOf(SaveReply reply) =>
-            NamingItem(RequestRecords.Save(client, request, reply.Decision, reply.Method, reply.Reason, request.Session, VaultNamed(request.Vault)), reply.Item) with { Request = asked };
+            NamingItem(RequestRecords.Save(client, request, reply.Decision, reply.Method, reply.Replaced ? reply.Reason + RequestRecords.InPlaceOfAnother : reply.Reason, request.Session, VaultNamed(request.Vault)), reply.Item) with { Request = asked };
 
         SaveReply Answer(SaveReply reply) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply));
 

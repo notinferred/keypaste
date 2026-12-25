@@ -189,7 +189,32 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     /// <summary>Opens the sheet that chooses when it asks.</summary>
     [RelayCommand]
-    private void ChangeWhen() => _owner.Show(new WhenSheetViewModel(_page.When(), when => _owner.SaveAsync(_page.Ask(when)), () => _owner.Show(null)));
+    private void ChangeWhen() => _owner.Show(new WhenSheetViewModel(_page.When(), StillAsk(), when => _owner.SaveAsync(_page.Ask(when)), () => _owner.Show(null)));
+
+    /// <summary>Why a change that fits nowhere changed nothing, naming what stands in its way where that is one setting.</summary>
+    /// <param name="change">The change.</param>
+    internal string WhyUnfit(Func<LinkedAccess, AccessSentences> change) => _page.InTheWay(change) is not { } found ? Strings.AnotherSettingStandsInTheWay
+        : UseText.StandsInTheWay($"{Word.Join(found.Row.Name)}: {found.Row.AnswerWords}", found.IsOfAllAgents);
+
+    // Renaming, editing and replacing always ask, so other changes end the list whatever the rows say.
+    private string StillAsk()
+    {
+        var uses = _page.CanUse();
+        var changes = AgentAccessPage.Changes.Where(action => _page.Doing(action)[0].Answer == AccessRule.Ask).ToList();
+        return UseText.StillAsk(
+        [
+            .. uses.Any(row => !row.IsGeneral && row.Answer == AccessRule.Ask) ? [Strings.TheOnesYouSetToAsk] : (IEnumerable<string>)[],
+            .. uses.Any(row => row is { IsGeneral: true, Kinds.Count: > 0, Answer: AccessRule.Ask }) ? [Strings.PrivateKeysInAList, Strings.PasskeysInAList] : (IEnumerable<string>)[],
+            .. _page.Doing(AccessActions.Read)[0].Answer == AccessRule.Ask ? [Strings.ReadingSecretValues] : (IEnumerable<string>)[],
+            .. changes.Count == AgentAccessPage.Changes.Count ? [] : changes.Select(action => action switch
+            {
+                AccessActions.Save => Strings.SavingKeysItWasGiven,
+                AccessActions.Edit => Strings.MovingToTrash,
+                _ => Strings.DeletingForever,
+            }),
+            Strings.OtherChanges,
+        ]);
+    }
 
     [RelayCommand]
     private void ShowAll() => _owner.ShowAll();

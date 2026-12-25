@@ -1,9 +1,11 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core.Agents;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
@@ -105,6 +107,29 @@ public sealed class AgentsViewTests
         Assert.Equal("Development: Never", AutomationProperties.GetName(button));
         Assert.Same(button, ButtonOf(app, screen.Page.Uses[0]));
         Assert.Same(button, Focused(app));
+    });
+
+    [Fact]
+    public Task A_long_project_name_ends_before_the_answer_and_the_chevron() => HeadlessSession.On(() =>
+    {
+        const string project = "customer-notifications-gateway";
+        const string environment = "integration-testing-europe-west";
+        using var on = new AgentsSample().WithClaude();
+        on.Access.Key(project, environment, "PORT");
+        on.Keep(Who.AllAgents, environment, AccessRule.Allow, project: project);
+        using var app = Shown(on, out var screen);
+        app.Window.Width = 560;
+        screen.Open(screen.Agents[0]);
+        RenderedShell.Drain();
+        var row = screen.Page!.Uses.Single(row => row.Spoken.StartsWith(project, StringComparison.Ordinal));
+        var button = ButtonOf(app, row);
+        var name = button.GetVisualDescendants().OfType<WordsText>().Single();
+        var others = button.GetVisualDescendants().OfType<Control>().Where(control => control is KpIcon or TextBlock && control != name && control.IsEffectivelyVisible && !control.GetVisualAncestors().OfType<StackPanel>().Any(panel => panel.Classes.Contains("may-about"))).ToList();
+        var end = name.TranslatePoint(default, button)!.Value.X + name.Bounds.Width;
+        Assert.NotEmpty(others);
+        Assert.All(others, control => Assert.True(control.TranslatePoint(default, button)!.Value.X >= end));
+        Assert.Contains(name.TextLayout.TextLines, line => line.HasCollapsed);
+        Assert.StartsWith($"{project} {environment}", AutomationProperties.GetName(button), StringComparison.Ordinal);
     });
 
     [Fact]

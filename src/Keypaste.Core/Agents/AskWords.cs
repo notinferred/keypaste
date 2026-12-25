@@ -63,6 +63,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.Read => ($"Show {agent} this value?", [Beside(key.Name, " from ", At(ask, key)), [new Word("It goes into the conversation.")]]),
             AskedFor.Make => ($"Make {ShownName.Of(key.Name)}?", [[new Word("in "), .. At(ask, key)]]),
             AskedFor.Add => ($"Add {ShownName.Of(key.Name)}", [[new Word("to "), .. At(ask, key)]]),
+            AskedFor.Save when ask.IsOverAKey => ($"Replace {ShownName.Of(key.Name)}?", [[new Word("in "), .. At(ask, key)]]),
             AskedFor.Save => ($"Save {ShownName.Of(key.Name)}?", [[new Word("to "), .. At(ask, key)]]),
             AskedFor.Rename => ("Rename this item?", [Renamed(key.Title, what), [new Word("in "), .. Within(ask, key)]]),
             AskedFor.Edit => ("Edit this item?", [Beside(key.Title, " in ", Within(ask, key)), [Name(what)]]),

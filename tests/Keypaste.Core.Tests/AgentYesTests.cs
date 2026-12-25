@@ -144,7 +144,7 @@ public sealed class AgentYesTests : IDisposable
         AccessActions.Read => "Read values",
         AccessActions.Commands or AccessActions.WebRequests => "Use",
         AccessActions.Save => "Save keys it was given",
-        AccessActions.Edit => "Move to Trash or mark expired",
+        AccessActions.Edit => "Move to Trash",
         AccessActions.Replace => "Replace secrets",
         _ => "Delete forever",
     };
@@ -264,5 +264,6 @@ public sealed class AgentYesTests : IDisposable
         In = asked == AskedFor.Pick ? null : _vault.Place("shopfront", "dev"),
         What = asked == AskedFor.Command ? "npm run migrate" : "Renamed",
         At = _now,
+        KeyHasValue = false,
     };
 }

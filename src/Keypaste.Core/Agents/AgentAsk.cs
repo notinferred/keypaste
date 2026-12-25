@@ -109,6 +109,12 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>Another environment that has a value for a key that isn't saved, whose value the person can use.</summary>
     public string? AlsoIn { get; init; }
 
+    /// <summary>
+    /// For a save, whether its key has a value already, which the new one would replace. It is looked up in the vault and never taken from
+    /// the agent; null, for nobody looked, counts as yes, so the save asks as a replacement.
+    /// </summary>
+    public bool? KeyHasValue { get; init; }
+
     /// <summary>When it asked.</summary>
     public DateTimeOffset At { get; init; }
 
@@ -155,8 +161,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     internal AccessDecision Decide(LinkedAccess access, AccessActions action, DateTimeOffset now) =>
         AccessRequest.DecideAll(Keys.Select(key => Request(access, key, action)).OfType<AccessRequest>(), now);
 
-    // A value sent for a key that is there takes the place of the one it has.
-    private bool IsOverAKey => For == AskedFor.Save && Keys.Any(key => key.Item is not null);
+    internal bool IsOverAKey => For == AskedFor.Save && KeyHasValue != false;
 
     private static ArgumentException Several => new("Only a command, a web request and a pick are about several keys, and a new value is for one.", nameof(Keys));
 

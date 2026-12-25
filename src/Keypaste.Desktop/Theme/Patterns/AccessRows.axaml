@@ -89,11 +89,21 @@
     <Setter Property="Height" Value="{StaticResource KpAccessNeverHeight}" />
     <Setter Property="Background" Value="{DynamicResource KpDanger}" />
   </Style>
+  <Style Selector=":is(Panel).may-values">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="StackPanel.may-values">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpAccessValueGap}" />
-    <Setter Property="HorizontalAlignment" Value="Right" />
-    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- A long name is cut before the chevron, and what the row leaves out goes under it where both don't fit. -->
+  <Style Selector="WrapPanel.may-values">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpAccessValueGap}" />
+    <Setter Property="ItemsAlignment" Value="End" />
+  </Style>
+  <Style Selector="WrapPanel.may-values > TextBlock.may-small">
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.may-name">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
