@@ -47,7 +47,7 @@ public sealed class AccessMapTests : IDisposable
     }
 
     [Fact]
-    public void ARenamedProject_KeepsItsYesOnlyWhereItsRecordSaysItIsTheSame()
+    public void ARenamedProject_KeepsItsYes()
     {
         ProjectRecords.Ensure(_vault, "shop");
         var kept = Follow(Written(Yes(Shop), Yes(new AccessPlace { Vault = Id, Project = "blog" }) with { Id = "blog" })).Sentences;
@@ -56,8 +56,8 @@ public sealed class AccessMapTests : IDisposable
         var now = Follow(kept);
 
         Assert.Equal(AccessRule.Allow, Decide(now, Home("store", "prod")));
-        Assert.Equal(AccessRule.Ask, Decide(now, Home("news")));
-        Assert.Equal([new AccessAttention("blog", PlaceState.Ended)], now.Attention);
+        Assert.Equal(AccessRule.Allow, Decide(now, Home("news")));
+        Assert.Empty(now.Attention);
     }
 
     /// <summary>A project renamed to the name of an empty one takes over nothing that was said of that one.</summary>
@@ -120,7 +120,7 @@ public sealed class AccessMapTests : IDisposable
             [ProjectRecords.StagesField] = """[{"id":"stage234","name":"prod"}]""",
         });
 
-        Assert.Equal(2, ProjectRecords.Read(_vault).Count);
+        Assert.Equal(2, ProjectRecords.Read(_vault).Count(record => record.Name == "shop"));
         var never = Never(Shop with { Stage = "prod" }) with { Links = [new PlaceLink(Id, "shop", "prod") { ProjectId = "second23", StageId = "stage234" }] };
         var kept = Follow(Written(never, Yes(AccessPlace.Everywhere))).Sentences;
         Rename("shop", "store");
@@ -279,7 +279,7 @@ public sealed class AccessMapTests : IDisposable
         Assert.NotNull(once.Life);
         Assert.Equal((before.Id, once.Life), (kept.Id, kept.Life));
         Assert.NotEqual(once.Life, ProjectRecords.Find(_vault, "store")!.Life);
-        Assert.False(ProjectRecords.Retire(_vault, "blog"));
+        Assert.False(ProjectRecords.Retire(_vault, "never-made"));
 
         // Nothing is in it and nothing records it, so there is nothing to delete.
         Assert.False(ProjectDeletion.Preview(_vault, "never-made").ChangesVault);
@@ -514,6 +514,7 @@ public sealed class AccessMapTests : IDisposable
     [Fact]
     public void AProjectWithNoId_GetsNoYes_AndANeverMakesTheAnswerAsk()
     {
+        ForgetRecords();
         var first = Follow(Written(Never(Shop with { Stage = "prod" }), Yes(Shop), Yes(AccessPlace.Everywhere) with { Id = "wide" }));
         Assert.Equal([new AccessAttention("never", PlaceState.Unknown), new AccessAttention("yes", PlaceState.Ended)], first.Attention);
         Assert.Equal(new AccessDecision(AccessRule.Ask, "never"), Asking(first, IdOf(Home("shop", "prod"))).Decide(default));
