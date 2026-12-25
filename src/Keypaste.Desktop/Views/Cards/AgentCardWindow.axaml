@@ -129,7 +129,7 @@
                         <Grid ColumnDefinitions="Auto,*,Auto">
                           <TextBlock Classes="may-name" Text="{Binding Label}" />
                           <WrapPanel Grid.Column="1" Classes="may-values">
-                            <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Value}" />
+                            <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Shown}" />
                             <TextBlock Classes="may-small" Text="{Binding Except}" IsVisible="{Binding HasExcept}" />
                           </WrapPanel>
                           <ctl:KpIcon Grid.Column="2" Icon="chevron-down" />
@@ -143,7 +143,7 @@
                           <TextBlock Classes="may-value was" Text="{Binding Was}" IsVisible="{Binding HasWas}" />
                           <TextBlock Classes="may-value was" Text="→" IsVisible="{Binding HasWas}" />
                           <ContentControl Classes="answer-signs" Content="{Binding Signs}" ContentTemplate="{StaticResource AnswerSigns}" />
-                          <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Value}" />
+                          <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Shown}" />
                         </StackPanel>
                         <TextBlock Classes="may-name" Text="{Binding Label}" />
                       </DockPanel>

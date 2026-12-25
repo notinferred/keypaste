@@ -337,7 +337,7 @@ public sealed class AgentCardTests
         Assert.False(card.OffersChoosing);
     });
 
-    /// <summary>Names as long as a line shows are cut before the chevron, whatever the yes covers, and read out whole.</summary>
+    /// <summary>A name as long as a line shows is cut before the chevron with the environment still in sight, whatever the yes covers, and read out whole.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -379,7 +379,9 @@ public sealed class AgentCardTests
         }
 
         Assert.Contains(Word.Join(shown.Value), AutomationProperties.GetName(row), StringComparison.Ordinal);
-        return texts.Exists(text => text.TextLayout.TextLines.Any(line => line.HasCollapsed));
+        Assert.DoesNotContain(texts, text => text.TextLayout.TextLines.Any(line => line.HasCollapsed));
+        Assert.Equal(shown.Value.Skip(1), shown.Shown.Skip(1));
+        return shown.Shown[0].Text.EndsWith('…');
 
         Rect PlaceOf(Control control) => new(control.TranslatePoint(default, row)!.Value, control.Bounds.Size);
     }
