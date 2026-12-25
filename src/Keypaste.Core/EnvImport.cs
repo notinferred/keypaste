@@ -55,6 +55,12 @@ public static class EnvImport
                 $"{reference.Key} holds a {KpReferences.Scheme} reference, which names where a value lives rather than a value");
         }
 
+        // The terminal's card names what a placeholder fills in from the variable's own item, so those are the person's to approve there.
+        if (document.Variables.FirstOrDefault(v => FieldReferences.TryTarget(Internal.KeePassInterop.AsSaved(v.Value), out _)) is { } linked)
+        {
+            return EnvWritePlan.Refused(project, profile, LinkRefusal(linked.Key, linked.Value)!);
+        }
+
         if (Collision(document.Variables) is { } collision)
         {
             return EnvWritePlan.Refused(project, profile, collision);
@@ -155,6 +161,13 @@ public static class EnvImport
         || name.EndsWith(".env", StringComparison.OrdinalIgnoreCase)
         || name.StartsWith(".env.", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Why a value read from a file or a paste isn't taken, or null when it is: stored, its text would give another field's value, and only
+    /// the person links a variable to a field, in keypaste.
+    /// </summary>
+    internal static string? LinkRefusal(string key, string value) => KeePassPlaceholders.StandsForAnotherValue(value)
+        ? $"{key} holds text that names another field rather than a value; link {key} to that field in keypaste instead" : null;
+
     /// <summary>The variables with each linked one's value replaced by its reference.</summary>
     private static List<KeyValuePair<string, string>> Linked(IEnumerable<KeyValuePair<string, string>> variables, IReadOnlyDictionary<string, EntryReference> links) =>
         [.. variables.Select(variable => links.TryGetValue(variable.Key, out var reference) ? KeyValuePair.Create(variable.Key, FieldReferences.To(reference.Entry, reference.Field)) : variable)];
@@ -232,6 +245,14 @@ public static class EnvImport
         foreach (var variable in document.Variables.Where(variable => variable.Value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal)))
         {
             refusals.TryAdd(variable.Key, $"{variable.Key} holds a {KpReferences.Scheme} reference, which names where a value lives rather than a value");
+        }
+
+        foreach (var variable in document.Variables)
+        {
+            if (LinkRefusal(variable.Key, variable.Value) is { } refusal)
+            {
+                refusals.TryAdd(variable.Key, refusal);
+            }
         }
 
         List<KeyValuePair<string, string>> kept = [.. document.Variables.Where(variable => !refusals.ContainsKey(variable.Key)).Select(variable => KeyValuePair.Create(variable.Key, variable.Value))];

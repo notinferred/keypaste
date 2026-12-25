@@ -25,6 +25,13 @@ public enum DotEnvNoteKind
 /// <param name="Line">The 1-based line the assignment started on.</param>
 public sealed record DotEnvVariable(string Key, string Value, int Line);
 
+/// <summary>Where one variable stands in a <c>.env</c> file, in its text with CRLF collapsed to LF.</summary>
+/// <param name="Line">The 1-based line the assignment starts on.</param>
+/// <param name="LastLine">The line its value ends on.</param>
+/// <param name="ValueStart">Where its value starts, any opening quote included.</param>
+/// <param name="ValueEnd">Just past its value, any closing quote included.</param>
+internal readonly record struct DotEnvSpan(int Line, int LastLine, int ValueStart, int ValueEnd);
+
 /// <summary>A reason a <c>.env</c> file could not be imported.</summary>
 /// <param name="Line">The 1-based line the problem is on.</param>
 /// <param name="Message">
@@ -60,6 +67,9 @@ public sealed class DotEnvDocument
     /// import <b>nothing</b> in that case — see <see cref="DotEnv"/>.
     /// </remarks>
     public IReadOnlyList<DotEnvVariable> Variables { get; }
+
+    /// <summary>Where each of <see cref="Variables"/> stands, in the same order.</summary>
+    internal IReadOnlyList<DotEnvSpan> Spans { get; init; } = [];
 
     /// <summary>Everything wrong with the file, not only the first thing.</summary>
     public IReadOnlyList<DotEnvProblem> Problems { get; }
@@ -243,7 +253,7 @@ public static class DotEnv
     /// matters for callers that decoded the text themselves: otherwise the first key becomes
     /// <c>\uFEFFDATABASE_URL</c> and is rejected for a reason nobody can see.
     /// </remarks>
-    private static string Normalize(string text)
+    internal static string Normalize(string text)
     {
         if (text.StartsWith(ByteOrderMark, StringComparison.Ordinal))
         {
@@ -262,6 +272,7 @@ public static class DotEnv
     private sealed class Scanner(string text)
     {
         private readonly List<DotEnvVariable> _variables = [];
+        private readonly List<DotEnvSpan> _spans = [];
         private readonly List<DotEnvProblem> _problems = [];
         private readonly List<DotEnvNote> _notes = [];
         private readonly Dictionary<string, int> _seen = new(StringComparer.Ordinal);
@@ -269,6 +280,9 @@ public static class DotEnv
         private int _index;
         private int _line = 1;
         private int _commentLines;
+        private int _valueStart;
+        private int _valueEnd;
+        private int _valueLine;
 
         internal DotEnvDocument Run()
         {
@@ -277,19 +291,18 @@ public static class DotEnv
                 ReadAssignment();
             }
 
-            return new DotEnvDocument(_variables, _problems, _notes, _commentLines);
+            return new DotEnvDocument(_variables, _problems, _notes, _commentLines) { Spans = _spans };
         }
 
         private void ReadAssignment()
         {
-            int startLine = _line;
-
             SkipBlanks();
             if (_index >= text.Length)
             {
                 return;
             }
 
+            int startLine = _line;
             int keyStart = _index;
             SkipToEndOfLine();
             string statement = text[keyStart.._index];
@@ -339,6 +352,7 @@ public static class DotEnv
 
             _seen[key] = startLine;
             _variables.Add(new DotEnvVariable(key, value, startLine));
+            _spans.Add(new DotEnvSpan(startLine, _valueLine, _valueStart, _valueEnd));
 
             if (LooksInterpolated(value))
             {
@@ -352,6 +366,7 @@ public static class DotEnv
             value = string.Empty;
 
             SkipSpaces();
+            _valueStart = _index;
 
             char quote = _index < text.Length ? text[_index] : '\n';
             if (quote is '\'' or '"' or '`')
@@ -361,6 +376,7 @@ public static class DotEnv
             }
 
             value = ReadUnquoted(key, startLine);
+            _valueLine = startLine;
             SkipNewLine();
             return true;
         }
@@ -417,6 +433,8 @@ public static class DotEnv
         private bool TryFinishQuoted(string key, StringBuilder builder, int startLine, out string value)
         {
             value = string.Empty;
+            _valueEnd = _index;
+            _valueLine = _line;
 
             SkipSpaces();
 
@@ -475,6 +493,7 @@ public static class DotEnv
                 SkipToEndOfLine();
             }
 
+            _valueEnd = start + raw.TrimEnd().Length;
             return raw.Trim();
         }
 

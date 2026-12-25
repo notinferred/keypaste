@@ -845,6 +845,56 @@ public static class RequestRecords
         };
     }
 
+    /// <summary>The line for a project folder's <c>.env</c>, written before the act it tells of.</summary>
+    /// <param name="client">The app, for what the person pressed, or keypaste itself for an update it made by itself.</param>
+    /// <param name="act">What is done.</param>
+    /// <param name="done">Whether it is done; false for the line that says the one before it failed.</param>
+    /// <param name="file">The file's path.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="stage">The stage.</param>
+    /// <param name="names">The variables it is about.</param>
+    /// <param name="session">The unlocked session, or null.</param>
+    /// <param name="vault">The vault's identity key, or null.</param>
+    /// <returns>The record to append.</returns>
+    public static AuditRecord EnvFile(AuditClient client, EnvFileAct act, bool done, string file, string project, string stage, IReadOnlyList<string> names, string? session, string? vault)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(names);
+
+        var what = (act, done) switch
+        {
+            (EnvFileAct.On, true) => "keeps up to date",
+            (EnvFileAct.On, false) => "could not turn on",
+            (EnvFileAct.Off, true) => "no longer keeps",
+            (EnvFileAct.Off, false) => "could not turn off",
+            (EnvFileAct.Take, true) => "takes into the vault the changes made by hand to",
+            (EnvFileAct.Take, false) => "could not take into the vault the changes made by hand to",
+            (EnvFileAct.Remove, true) => "removes",
+            (EnvFileAct.Remove, false) => "could not remove",
+            (_, true) => "writes",
+            _ => "could not write",
+        };
+        // The log's words hold no backslash, and Windows takes a slash.
+        var shown = OperatingSystem.IsWindows() ? file.Replace('\\', '/') : file;
+        var about = names.Count == 0 ? string.Empty : $": {string.Join(", ", names)}";
+
+        return new AuditRecord
+        {
+            Tool = AuditTools.EnvFile,
+            Client = client,
+            Args = new AuditArgs { Field = act.ToString().ToLowerInvariant() },
+            Decision = done ? AuditDecision.Granted : AuditDecision.Denied,
+            Method = done ? AuditMethod.EnvFile : AuditMethod.Failed,
+            Reason = EntryNameSanitizer.SanitizeProse($"{what} {shown} for {project}/{stage}{about}", _envFileReasonLength).Text,
+            Session = session,
+            Vault = vault,
+        };
+    }
+
+    // Room for the path and some hundreds of names, well under a line's cap.
+    private const int _envFileReasonLength = 16 * 1024;
+
     /// <summary>The line for a browser's pairing or its check, naming the build and the pairing and never a key.</summary>
     /// <param name="identity">The KeePassXC-Browser build the browser named, written as the client's name by its extension ID.</param>
     /// <param name="pairing">The pairing's name, written as the client's label, or null when there is none to name.</param>

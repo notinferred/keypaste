@@ -236,7 +236,7 @@ public static class DotEnvWriter
     /// Excluding space is what makes the reader's inline-comment rule unreachable: a <c>#</c> can
     /// only start a comment when a space or tab precedes it, and neither can appear here.
     /// </remarks>
-    private static bool IsSafeUnquoted(string value)
+    internal static bool IsSafeUnquoted(string value)
     {
         foreach (var c in value)
         {
@@ -250,7 +250,7 @@ public static class DotEnvWriter
         return true;
     }
 
-    private static bool HasLoneSurrogate(string value)
+    internal static bool HasLoneSurrogate(string value)
     {
         for (var i = 0; i < value.Length; i++)
         {

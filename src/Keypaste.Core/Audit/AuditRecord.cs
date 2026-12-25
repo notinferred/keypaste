@@ -224,6 +224,10 @@ public enum AuditMethod
     /// </summary>
     /// <remarks>The continuation is the extension's word, as the pick was, so it is never written as <see cref="Prompt"/>.</remarks>
     Continued = 50,
+
+    /// <summary>A project folder's <c>.env</c> written, removed, turned on or off, or taken into the vault, under the choice the person made in the app for that folder.</summary>
+    /// <remarks>keypaste writes the file again by itself after each change, with nobody shown it, so it is never written as <see cref="Prompt"/>.</remarks>
+    EnvFile = 51,
 }
 
 /// <summary>How many lookups of one tool with one decision a summary line folds.</summary>

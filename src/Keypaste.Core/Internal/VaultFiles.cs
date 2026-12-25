@@ -17,6 +17,8 @@ internal static class VaultFiles
     private const int _fullFsync = 51;
     private const uint _renameExclusive = 0x4;
     private const uint _renameNoReplace = 0x1;
+    private const uint _renameSwap = 0x2;
+    private const uint _renameExchange = 0x2;
     private const int _atCurrentDirectory = -100;
     private const int _invalidArgument = 22;
 
@@ -267,7 +269,16 @@ internal static class VaultFiles
     /// <returns>False when this system or file system has no such rename, so the caller moves as .NET does.</returns>
     /// <exception cref="IOException">The rename was refused, an existing destination among other reasons.</exception>
     [UnsupportedOSPlatform("windows")]
-    private static bool RenamedWithoutReplacing(string source, string destination)
+    private static bool RenamedWithoutReplacing(string source, string destination) => Renamed(source, destination, _renameExclusive, _renameNoReplace);
+
+    /// <summary>Has two files take each other's names in one step, so that nothing saved at either name in between is lost.</summary>
+    /// <returns>False when this system or file system has no such rename.</returns>
+    /// <exception cref="IOException">The exchange was refused, a missing file among other reasons.</exception>
+    [UnsupportedOSPlatform("windows")]
+    internal static bool Exchanged(string one, string other) => Renamed(one, other, _renameSwap, _renameExchange);
+
+    [UnsupportedOSPlatform("windows")]
+    private static bool Renamed(string source, string destination, uint onMac, uint onLinux)
     {
         var from = System.Text.Encoding.UTF8.GetBytes(source + '\0');
         var to = System.Text.Encoding.UTF8.GetBytes(destination + '\0');
@@ -275,7 +286,7 @@ internal static class VaultFiles
 
         try
         {
-            result = OperatingSystem.IsMacOS() ? RenameExclusive(from, to, _renameExclusive) : RenameAt2(_atCurrentDirectory, from, _atCurrentDirectory, to, _renameNoReplace);
+            result = OperatingSystem.IsMacOS() ? RenameX(from, to, onMac) : RenameAt2(_atCurrentDirectory, from, _atCurrentDirectory, to, onLinux);
         }
         catch (EntryPointNotFoundException)
         {
@@ -341,7 +352,7 @@ internal static class VaultFiles
     private static extern int Fcntl(int descriptor, int command);
 
     [DllImport("libc", EntryPoint = "renamex_np", ExactSpelling = true, SetLastError = true)]
-    private static extern int RenameExclusive(byte[] nulTerminatedFrom, byte[] nulTerminatedTo, uint flags);
+    private static extern int RenameX(byte[] nulTerminatedFrom, byte[] nulTerminatedTo, uint flags);
 
     [DllImport("libc", EntryPoint = "renameat2", ExactSpelling = true, SetLastError = true)]
     private static extern int RenameAt2(int fromDirectory, byte[] nulTerminatedFrom, int toDirectory, byte[] nulTerminatedTo, uint flags);

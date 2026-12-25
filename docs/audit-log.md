@@ -107,6 +107,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `vault-changed` / `merged` | Refused because another program saved the vault and it was not reloaded in time, or was reloaded or merged while you were being asked; and that save merged |
 | `timed-out` / `cancelled` / `busy` / `cooldown` | No answer, withdrawn, queue full, refused a moment ago |
 | `undeliverable` / `unfillable` / `unchanged` | Too large, a placeholder unfilled, nothing to write |
+| `env-file` | A project folder's `.env` that you turned on, on an `env_file` line: turned on or off, written, removed, or its changes by hand taken into the vault. The line names the file, the project, the stage and the variables, never a value. `client` says whether you pressed it in the app or keypaste wrote it by itself |
 | `token`, `share-created`, `share-revoked` | A scoped token's release, which only 1.0.0 writes; a share link made or revoked |
 | `not-armed`, `not-paired`, `removed` | Browser pairing refusals, and the removal of a pairing or of a sign-in frame's trust |
 | `invalid-request` / `failed` / `not-initialized` | Bad arguments, an error, a call before the handshake |

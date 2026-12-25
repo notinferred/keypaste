@@ -19,6 +19,7 @@ public sealed partial class HomeFilesSourceRulesTests
         ["Vault.cs"] = "an attachment or a certificate saved where the person chose",
         ["VaultKeyfile.cs"] = "a keyfile where the person chose",
         ["DotEnvFile.cs"] = "an exported .env",
+        ["KeptEnvDisk.cs"] = "a project folder's .env",
         ["GitIgnore.cs"] = "a project folder's .gitignore",
         ["SourceSnapshot.cs"] = "an imported export, removed once imported",
         ["ProcessTemporaryDirectory.cs"] = "the system's temporary folder",

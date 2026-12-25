@@ -28,7 +28,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-66, T-71, T-73, T-74, T-77 to T-79, T-82, T-83, T-86 to T-88 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-66, T-71, T-73, T-74, T-77 to T-79, T-82, T-83, T-86 to T-88, T-91 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55, T-72 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56, T-81, T-85 |
@@ -131,7 +131,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** Listing, search and credential replies are separate message kinds, and a credential reply carries one field, or the linked set the person allowed (T-56). One-time-code seeds are refused before anything is read, passkey fields are always Blocked, and `totp` releases only the current code. KeePass 2's HOTP seed fields (`HmacOtp-*`) are seeds too, refused and hidden as TOTP seeds are. Placeholders fill only from the same item's releasable fields and its unprotected fields that keypaste's templates write for values that are not secret, such as a database's Host, Port and Database, and a value past its limits is refused whole, never truncated.
 
-Unreleased: the field's type decides, not its name. A field typed One-time code, whatever its name, gives only its current code, and a Private key or a Passkey gives nothing, unless a rule naming that type, confirmed in the app, lets the stored value leave; a rule for every type never does. An agent's `run` never gets a project's Private key. Every path that reads a value now goes through the type's release form: an agent's request, listing, suggestions and `run`, `kp://` references, `{S:}` placeholders, auto-type, the browser relay's code fill, share links, a project's export and `.env` copy, and `get` and `show --reveal`. A field with no type, or a type the build doesn't know, counts as Secret. A placeholder on an agent's request, a run or a share link never fills in another item's value through a reference, so such a value is refused (T-88).
+Unreleased: the field's type decides, not its name. A field typed One-time code, whatever its name, gives only its current code, and a Private key or a Passkey gives nothing, unless a rule naming that type, confirmed in the app, lets the stored value leave; a rule for every type never does. The one other way out is a project folder's `.env` that the person has keypaste keep up to date, which holds a Private key as stored; a Passkey never goes there (T-91). An agent's `run` never gets a project's Private key. Every other path that reads a value now goes through the type's release form: an agent's request, listing, suggestions and `run`, `kp://` references, `{S:}` placeholders, auto-type, the browser relay's code fill, share links, a project's export and `.env` copy, and `get` and `show --reveal`. A field with no type, or a type the build doesn't know, counts as Secret. A placeholder on an agent's request, a run or a share link never fills in another item's value through a reference, so such a value is refused (T-88).
 
 **Limit.** A variable holding `{PASSWORD}` gives the password, under the variable's name, to whoever may get the variable. An unprotected field with one of those names that holds a secret anyway, as an imported item's may, leaves inside a variable that names it; protecting the field stops that. A run resolves references before its prompt, so a denial does not mean nothing was read (T-18). A one-time code with the password lets an agent sign in as the person within that period. A device still on keypaste 1.0.2 or earlier releases setup keys, private keys and passkeys under its old rules (T-86). A value composed from several items through placeholders has no rule yet that weighs each source, so it is refused whole rather than released under the strictest.
 
@@ -695,6 +695,16 @@ A variable two items in a stage hold with different values is not refused outrig
 **Limit.** Another program can still replace the file, and a mark put on between the last look and the replacement is too late. A file this account may not write but another may is no mark: it is saved where the folder allows it, so a vault shared by several accounts goes on working. While the vault is read-only, an Always allow kept as a rule can't be taken away or tightened, nor a folder's allow or a browser's pairing, since each change is counted in the vault: it goes on releasing until the vault locks, and again after the next unlock. Locking the vault stops it, and making the file writable lets it be taken away. A network or cloud folder that shows no marks is refused only when the save itself fails.
 
 **Status.** Unreleased; keypaste 1.0.2 and earlier replaced a file marked read-only on macOS and Linux.
+
+### T-91 — A kept `.env` is readable by anything running as you
+
+**Threat.** Where the person has keypaste keep a project folder's `.env` up to date, its values, private keys among them, are on the disk unencrypted. An agent, another program, a backup or a cloud sync reads them without asking.
+
+**Mitigation.** It is off until the person turns it on for that folder, in the app alone, and the screen that does says what it means. Only the person's account can read the file. keypaste looks first whether Git would commit it, says when the folder's path shows a cloud service, and writes each change to the log with the names and never a value.
+
+**Limit.** keypaste can't see who reads the file, and can't recall a copy. After a write, the values it replaced stay for a few seconds, or until the next unlock when keypaste is locked or closed first, in a folder beside the file that only the person's account can open and Git ignores. A value with `$` or `\` in it is written for the program the person says reads the file; another can read such a value differently.
+
+**Status.** Unreleased.
 
 ### T-27 — Naming a keyfile tells the machine where the second factor is
 
