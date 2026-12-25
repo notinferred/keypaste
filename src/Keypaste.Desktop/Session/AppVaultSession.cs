@@ -246,6 +246,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <remarks>Subscribing here rather than to a vault keeps working after an access change replaces it.</remarks>
     internal event EventHandler? Saved;
 
+    /// <summary>Raised once the types a person set are recorded in this computer's rules, which are written only after the save <see cref="Saved"/> tells of.</summary>
+    internal event EventHandler? TypesConfirmed;
+
     /// <summary>
     /// Merges another program's save for the owner serving one unlock, as <see cref="SessionAuthority.Merge(Vault, Func{Vault, bool}, string)"/>
     /// does: withdrawing, merging and saving, recording a saved merge and handing the merged copy to <c>swap</c>.
@@ -429,9 +432,13 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             edit => SessionHost.Saved(lifetime is null ? Write(edit, changed => changed) : WriteFor(lifetime, edit, changed => changed, lockApart: false)),
             Core.Agents.AgentRulesFile.Shared(_home));
 
-        return rules.TryChange(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out var problem)
-            ? null
-            : TypesUnrecorded(problem);
+        if (!rules.TryChange(held => typed.Aggregate(held, (each, field) => each.Confirming(new Core.Agents.ConfirmedType(item, field.Field, field.Type))), out var problem))
+        {
+            return TypesUnrecorded(problem);
+        }
+
+        TypesConfirmed?.Invoke(this, EventArgs.Empty);
+        return null;
     }
 
     /// <summary>What the person is told when the types they set could not be recorded on this computer.</summary>
