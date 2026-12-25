@@ -14,6 +14,7 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -265,6 +266,50 @@ public sealed class SearchBarTests
         shell.Shell.CloseVault(shell.Shell.Account.Vaults.Single(vault => vault.Title == "acme"));
         RenderedShell.Drain();
         Assert.DoesNotContain("example", live.Text ?? string.Empty, StringComparison.Ordinal);
+    });
+
+    /// <summary>
+    /// The vault in view locks under a search's results with one of its items open: nothing of that vault is left in the window, what is
+    /// typed goes on into the search and never into a password, and the unlock form takes the keyboard once the search is cleared.
+    /// </summary>
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(720)]
+    public Task Results_outlast_the_lock_of_the_vault_in_view_and_keep_the_keyboard(int width) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-lock-", vault => vault.AddEntry(new VaultEntry { Title = "exam-open", Username = "maya", Password = "o-secret" }), fileName: "personal.kdbx", secondVault: "acme", seedSecond: vault => vault.AddEntry(new VaultEntry { Title = "exam-gone", Username = "gone-user", Password = "l-secret" }));
+        shell.Window.Width = width;
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.ShowVaultFromMenuCommand.Execute(shell.Shell.VaultMenuRows.Single(row => row.Title == "acme"));
+        var bar = shell.Shell.SearchBar;
+        bar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
+        var field = shell.Named<TextBox>(ShellView.SearchName);
+        field.Focus();
+        WindowInput.Type(shell.Window, "exam");
+        Key(shell, PhysicalKey.Enter);
+        var entries = shell.Shell.EntriesInView!;
+        entries.Selected = entries.Rows.Single(row => row.Title == "exam-gone");
+        field.Focus();
+        RenderedShell.Drain();
+        Assert.Equal("exam-gone", entries.Detail?.Title);
+
+        shell.Shell.Vaults!.LockAlone(shell.Shell.Vaults.All.Single(open => !ReferenceEquals(open.Session, shell.Session)));
+        shell.Shell.CountWhenAVaultChanged();
+        RenderedShell.Drain();
+
+        var left = shell.Shell.EntriesInView!;
+        Assert.Equal(("exam-open", "1", Strings.AllVaults), (Assert.Single(left.Rows).Title, left.ListCount, left.ListSubtitle));
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text is { } said && (said.Contains("exam-gone", StringComparison.Ordinal) || said.Contains("gone-user", StringComparison.Ordinal)));
+        Assert.True(field.IsFocused);
+        WindowInput.Type(shell.Window, "ab");
+        Assert.Contains("ab", bar.Text, StringComparison.Ordinal);
+
+        bar.Clear();
+        RenderedShell.Drain();
+        var form = Assert.IsType<LockedVaultViewModel>(shell.Shell.Content).Unlock;
+        Assert.Equal(0, form.MaskedLength);
+        WindowInput.Type(shell.Window, "a");
+        Assert.Equal(1, form.MaskedLength);
     });
 
     /// <summary>A kind chosen from the list's menu can be why a search finds nothing, so the menu stays to lift it and the words stay typed.</summary>

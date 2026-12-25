@@ -7,6 +7,7 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -789,6 +790,113 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         }
 
         Assert.Equal((title, SuggestionKind.Item), (bar.Suggestions.Single(row => row.IsActive).Text, bar.Suggestions.Single(row => row.IsActive).Kind));
+    }
+
+    /// <summary>
+    /// With the vault in view locked, a search of All vaults lists what its suggestions show, from the open vaults only, whether it ran
+    /// before the lock or after, and the person chose All vaults or it stands in for This vault; clearing it brings the unlock form back.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    public async Task A_search_lists_the_open_vaults_while_the_vault_in_view_is_locked(bool standsIn, bool before, bool third)
+    {
+        using var shell = AcmeInView(standsIn, third);
+        var bar = shell.SearchBar;
+
+        if (before)
+        {
+            bar.Run("example");
+            Assert.Contains("example-acme", Found(shell));
+        }
+
+        Leave(shell, close: false);
+
+        if (!before)
+        {
+            Assert.IsType<LockedVaultViewModel>(shell.Content);
+            bar.IsFocused = true;
+            bar.Text = "example";
+            Assert.Contains(bar.Suggestions, row => row.Text == "example-two");
+            await bar.ReturnAsync(command: false);
+        }
+
+        var personal = Path.GetFileNameWithoutExtension(_fixture.Path_);
+        List<(string, string)> open = [("example-two", personal), .. third ? [("example-third", "third")] : Array.Empty<(string, string)>()];
+        Assert.Equal(open, Items(shell).Rows.Where(row => row.Title != "example").Select(row => (row.Title, row.VaultName)).OrderByDescending(row => row.Title, StringComparer.Ordinal));
+        Assert.All(Items(shell).Rows, row => Assert.NotEmpty(row.VaultName));
+        Assert.Equal((Strings.AllVaults, "example", true), (Items(shell).ListSubtitle, bar.Query, shell.ShowsVaultActions));
+        Assert.DoesNotContain("acme", Items(shell).Detail?.Title ?? string.Empty, StringComparison.Ordinal);
+
+        bar.Clear();
+        Assert.Equal((_acme.Session, false), (Assert.IsType<LockedVaultViewModel>(shell.Content).Vault.Session, bar.IsSearching));
+
+        Unlock(_acme, "acme");
+        Tick();
+        Assert.Equal(["example-acme"], Found(shell));
+    }
+
+    /// <summary>Asking for a locked vault, from the vault menu or for a request that waits on it, shows its form though a search was in force.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void A_locked_vault_asked_for_shows_its_form_over_a_search(bool inView, bool request)
+    {
+        using var shell = AcmeInView(standsIn: false, third: true);
+        var bar = shell.SearchBar;
+
+        if (!inView)
+        {
+            shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "third"));
+            bar.ChooseScopeCommand.Execute(SearchScope.ThisVault);
+        }
+
+        bar.Run("example");
+        Leave(shell, close: false);
+        Assert.IsType<EntriesViewModel>(shell.Content);
+
+        if (request)
+        {
+            Assert.NotNull(shell.ShowLocked(_acme.Session));
+        }
+        else
+        {
+            shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "acme"));
+        }
+
+        Assert.Equal(_acme.Session, Assert.IsType<LockedVaultViewModel>(shell.Content).Vault.Session);
+        Assert.False(bar.IsSearching);
+    }
+
+    /// <summary>With no vault open there is nothing to list, so the form shows whatever the search is, and the results come back with an open vault.</summary>
+    [Fact]
+    public void The_form_shows_over_a_search_once_no_vault_is_open()
+    {
+        using var shell = AcmeInView(standsIn: false, third: false);
+        shell.SearchBar.Run("example");
+        _vaults.LockAlone(_acme);
+        Tick();
+        Assert.IsType<EntriesViewModel>(shell.Content);
+        _vaults.LockAlone(_personal);
+        shell.CountWhenAVaultChanged();
+        Assert.IsType<LockedVaultViewModel>(shell.Content);
+
+        Unlock(_third, "third");
+        shell.CountWhenAVaultChanged();
+        Assert.Equal(["example-third"], Found(shell));
+    }
+
+    /// <summary>acme in view beside the other open vaults, its search over This vault or All vaults.</summary>
+    private ShellViewModel AcmeInView(bool standsIn, bool third)
+    {
+        var shell = Shell(favorites: false, third, two: true);
+        shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "acme"));
+        shell.SearchBar.ChooseScopeCommand.Execute(standsIn ? SearchScope.ThisVault : SearchScope.AllVaults);
+        return shell;
     }
 
     private string PathOf(string name) => Path.Combine(_fixture.Home, name + ".kdbx");
