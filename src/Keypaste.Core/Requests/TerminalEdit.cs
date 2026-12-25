@@ -303,6 +303,12 @@ public sealed record SetFields(EntryName Name, IReadOnlyList<FieldWrite> Fields)
                 return false;
             }
 
+            if (field.Value is { } text && FieldReferences.Unkept(text) is { } unkept)
+            {
+                reason = $"--field '{field.Name}' {unkept}";
+                return false;
+            }
+
             // A Reference holds only a whole reference, so its text is never released as a value in its place.
             if (field.Type == FieldType.Reference && field.Value is { } value && !FieldReferences.IsReference(value))
             {

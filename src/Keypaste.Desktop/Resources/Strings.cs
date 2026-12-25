@@ -757,7 +757,6 @@ public static class Strings
     public static string Link => Manager.GetString("Link", CultureInfo.CurrentUICulture)!;
     public static string LinkCreated => Manager.GetString("LinkCreated", CultureInfo.CurrentUICulture)!;
     public static string LinkLoops => Manager.GetString("LinkLoops", CultureInfo.CurrentUICulture)!;
-    public static string LinkNamesSeveral => Manager.GetString("LinkNamesSeveral", CultureInfo.CurrentUICulture)!;
     public static string LinkNotFollowed => Manager.GetString("LinkNotFollowed", CultureInfo.CurrentUICulture)!;
     public static string LinkTheKeypasteCommand => Manager.GetString("LinkTheKeypasteCommand", CultureInfo.CurrentUICulture)!;
     public static string LinkToAField => Manager.GetString("LinkToAField", CultureInfo.CurrentUICulture)!;
@@ -824,7 +823,6 @@ public static class Strings
     public static string MissingField => Manager.GetString("MissingField", CultureInfo.CurrentUICulture)!;
     public static string MissingInValue => Manager.GetString("MissingInValue", CultureInfo.CurrentUICulture)!;
     public static string MissingItsItem => Manager.GetString("MissingItsItem", CultureInfo.CurrentUICulture)!;
-    public static string MissingNotInThisVault => Manager.GetString("MissingNotInThisVault", CultureInfo.CurrentUICulture)!;
     public static string MissingValueCount => Manager.GetString("MissingValueCount", CultureInfo.CurrentUICulture)!;
     public static string MissingValueCountOne => Manager.GetString("MissingValueCountOne", CultureInfo.CurrentUICulture)!;
     public static string MissingWasDeleted => Manager.GetString("MissingWasDeleted", CultureInfo.CurrentUICulture)!;

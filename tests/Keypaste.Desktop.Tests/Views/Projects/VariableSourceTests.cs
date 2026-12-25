@@ -724,7 +724,7 @@ public sealed class VariableSourceTests
 
         Assert.True(vault.AddTag(_resend, "env:billing"));
         ProjectVariables.Set(vault, "billing", "dev", "PORT", "80");
-        ProjectVariables.Set(vault, "billing", "dev", "MAIL_KEY", "kp:///services/Resend#RESEND_API_KEY");
+        ProjectVariables.Set(vault, "billing", "dev", "MAIL_KEY", FieldReferences.To(_resend with { Uuid = vault.EntryUuid(_resend) }, "RESEND_API_KEY"));
     }
 
     private static SourcedValue ShownLine(RenderedShell shell) =>

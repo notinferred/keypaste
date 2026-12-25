@@ -124,7 +124,7 @@ public sealed class TaggedProjectTests : IDisposable
     [InlineData("deleted", "is a reference to an item the vault no longer has")]
     [InlineData("gone", "is a reference to an item the vault no longer has")]
     [InlineData("field", "is a reference to a field its item doesn't have")]
-    [InlineData("two of one name", "is a reference to a name more than one item has")]
+    [InlineData("by path", "is a reference keypaste doesn't follow")]
     [InlineData("loop", "is a reference that leads back to itself")]
     [InlineData("by title", "is a reference keypaste doesn't follow")]
     public void A_link_that_gives_no_value_writes_nothing(string cause, string said)
@@ -136,15 +136,12 @@ public sealed class TaggedProjectTests : IDisposable
             vault.AddEntry(new VaultEntry { GroupPath = other.GroupPath, Title = other.Title });
             Assert.True(vault.SetFields(other, [new FieldWrite("DSN", "sentry-c1b")]));
             var link = FieldReferences.To(other with { Uuid = vault.EntryUuid(other) }, cause == "loop" ? "AGAIN" : "DSN");
-            Assert.True(vault.SetFields(stripe, [new FieldWrite("SENTRY_DSN", cause switch { "two of one name" => "kp:///services/Sentry#DSN", "by title" => "{REF:P@T:Sentry}", _ => link })]));
+            Assert.True(vault.SetFields(stripe, [new FieldWrite("SENTRY_DSN", cause switch { "by path" => "kp:///services/Sentry#DSN", "by title" => "{REF:P@T:Sentry}", _ => link })]));
 
             switch (cause)
             {
                 case "field":
                     Assert.True(vault.RemoveField(other, "DSN"));
-                    break;
-                case "two of one name":
-                    vault.AddEntry(new VaultEntry { GroupPath = other.GroupPath, Title = other.Title });
                     break;
                 case "loop":
                     Assert.True(vault.SetFields(other, [new FieldWrite("AGAIN", link)]));

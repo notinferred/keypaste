@@ -172,6 +172,24 @@ public sealed class GetTypedFieldVerbTests : IDisposable
         Assert.DoesNotContain("{REF:", _harness.Out, StringComparison.Ordinal);
     }
 
+    /// <summary>A text naming an item by path alone, as keypaste 1.0.2 kept one, is refused with the reason and never printed.</summary>
+    [Fact]
+    public void Get_and_show_give_nothing_for_a_reference_without_its_items_ID()
+    {
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            Assert.True(vault.SetFields(new EntryName(string.Empty, "Linked"), [new FieldWrite("BY_PATH", "kp:///GitHub#password")]));
+            vault.Save();
+        }
+
+        Assert.NotEqual(ExitCode.Success, Run("get", "Linked", "--field", "BY_PATH", "--reveal"));
+        Assert.Empty(_harness.Out);
+        Assert.Contains("only one that holds its item's ID is followed", _harness.Err, StringComparison.Ordinal);
+
+        _harness.AssertExit(ExitCode.Success, Run("show", "Linked", "--reveal"));
+        Assert.DoesNotContain("kp://", _harness.Out, StringComparison.Ordinal);
+    }
+
     private int Run(params string[] args)
     {
         _harness.Prompt.Enqueue(_master);

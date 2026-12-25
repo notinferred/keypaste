@@ -93,6 +93,22 @@ public static class KeePassPlaceholders
         return Scan(value).Any(token => token.Placeholder is not null);
     }
 
+    /// <summary>Whether a value stands for another one instead of being its own text: a whole reference, or a placeholder anywhere in it.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns><see langword="true"/> for <c>{REF:…}</c>, a whole <c>kp://</c> reference and <c>{PASSWORD}</c>; <see langword="false"/> for braces that name nothing, such as JSON.</returns>
+    /// <remarks>
+    /// Judged as the vault keeps it, without the control characters its format leaves out. An escape is judged by the text it gives,
+    /// because that text can be saved as a value in turn, such as in another stage.
+    /// </remarks>
+    internal static bool StandsForAnotherValue(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        var kept = Internal.KeePassInterop.AsSaved(value);
+
+        return FieldReferences.IsReference(kept) || HoldsPlaceholder(Escaped(kept) ? Unescaped(kept) : kept);
+    }
+
     /// <summary>Fills in every placeholder a value holds from its own item's fields, or refuses it whole.</summary>
     /// <param name="value">The value as the vault holds it.</param>
     /// <param name="fields">Reads the item's fields, called at most once and only when a placeholder could fill in.</param>
@@ -303,6 +319,9 @@ public static class KeePassPlaceholders
     /// <summary>Whether a text is wholly KeePassXC's escape, starting <c>\{</c> and ending <c>\}</c>.</summary>
     private static bool Escaped(string text) =>
         text.StartsWith(_escapeOpen, StringComparison.Ordinal) && text.EndsWith(_escapeClose, StringComparison.Ordinal);
+
+    /// <summary>The text a wholly escaped one gives: itself, with <c>\{</c> and <c>\}</c> made braces.</summary>
+    private static string Unescaped(string text) => "{" + (text.Length > 4 ? text[2..^2] : string.Empty) + "}";
 
     /// <summary>Where the braces opening at <paramref name="open"/> close when KeePassXC's pattern matches them and their inside is wholly an escape; null when not.</summary>
     private static int? EscapeInside(string text, int open, MatchedBraces matched) =>

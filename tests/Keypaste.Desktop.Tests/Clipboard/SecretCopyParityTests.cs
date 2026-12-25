@@ -178,7 +178,7 @@ public sealed class SecretCopyParityTests
             Assert.True(await screen.Clipboard.TrySetPlainAsync(_before));
             var row = screen.OpenVariable("relay", "API_KEY");
 
-            Assert.Equal("keypaste doesn't follow this kind of link", AutomationProperties.GetName(Assert.Single(Drawn<TextBlock>(row), text => text.Name == "BrokenWords")));
+            Assert.Equal("Its link lacks the item's ID; choose the item again", AutomationProperties.GetName(Assert.Single(Drawn<TextBlock>(row), text => text.Name == "BrokenWords")));
             Assert.Equal(["LinkVariable"], Drawn<Button>(row).Select(button => button.Name));
             Assert.Null(screen.Error);
 

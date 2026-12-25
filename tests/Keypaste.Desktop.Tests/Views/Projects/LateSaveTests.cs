@@ -122,7 +122,7 @@ public sealed class LateSaveTests
             Seed(vault);
             var live = FieldReferences.To(_live with { Uuid = vault.EntryUuid(_live) }, "KEY");
             Hold(vault, _first, mix is "both broken apart" or "picked, then broken" ? live : "first-value");
-            Hold(vault, _second, mix is "both broken apart" or "one expired, one broken" ? "kp:///services/Gone#KEY" : mix is "alike, the first expired" ? "first-value" : "second-value");
+            Hold(vault, _second, mix is "both broken apart" or "one expired, one broken" ? "kp:///services/Gone?id=00000000000000000000000000000000#KEY" : mix is "alike, the first expired" ? "first-value" : "second-value");
             if (mix.StartsWith("three", StringComparison.Ordinal))
             {
                 Hold(vault, _third, "third-value");

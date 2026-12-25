@@ -83,7 +83,7 @@ public sealed class VaultUpgradeTests : IDisposable
         Assert.Matches("^[0-9]{6}$", dev["GITHUB_2FA"]);
         Assert.Equal("sk-prod-1", EnvResolution.Resolve(upgraded, "shop", "prod", TimeProvider.System).Variables.Single().Value);
 
-        // Variable IDs, references by ID and by name, an import's undo record and a kp:/// reference follow the moved variables.
+        // Variable IDs, references by ID and by name and an import's undo record follow the moved variables.
         var record = ProjectRecords.Find(upgraded, "shop")!;
         Assert.Equal(project.Id, record.Id);
         var apiKey = upgraded.Find(new EntryName("env/shop", "API_KEY"))!.Uuid!;
@@ -97,7 +97,9 @@ public sealed class VaultUpgradeTests : IDisposable
             ["KEY=sk-live-1", "URL=https://api.shop.example", "DB=postgres://shop:pw@db.example/shop"],
             resolved.Variables.Select(variable => $"{variable.Key}={variable.Value}"));
 
-        Assert.Equal(FieldReferences.To(new EntryName("env/shop", "API_KEY") { Uuid = apiKey }, "API_KEY"), upgraded.ReadField(UpgradeFixture.Deploy, "SHOP_KEY"));
+        // keypaste 1.0.2 kept it as plain text, which anyone who knows a path can write, so the upgrade makes no link of it.
+        Assert.Equal("kp:///env/shop/.env#API_KEY", upgraded.ReadField(UpgradeFixture.Deploy, "SHOP_KEY"));
+        Assert.Equal(ReferenceProblem.NotFollowed, upgraded.FollowReference(UpgradeFixture.Deploy, "SHOP_KEY")!.Problem);
     }
 
     [Fact]

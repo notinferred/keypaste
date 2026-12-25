@@ -10,6 +10,9 @@ public static class SaveRequestRules
     /// <summary>The longest value an agent may supply, room for a PEM key or a long token.</summary>
     public const int MaximumSuppliedLength = 16384;
 
+    /// <summary>Why an agent can't have an item created under a title that would be filled in from another field or item.</summary>
+    internal const string TitleStandsForAnother = "a new item's title is the title itself, with no reference and no KeePass placeholder in it, such as {PASSWORD}";
+
     /// <summary>Why a request names no place a value can be saved, or null.</summary>
     /// <param name="request">The request.</param>
     /// <returns>The argument and the rule it breaks, or null.</returns>
@@ -20,6 +23,11 @@ public static class SaveRequestRules
         if (request.Value is { } value && (value.Length is 0 or > MaximumSuppliedLength || value.Contains('\0', StringComparison.Ordinal)))
         {
             return new CredentialRequestProblem("value", $"is the value to save, 1 to {MaximumSuppliedLength} characters with no NUL");
+        }
+
+        if (request.Value is { } text && KeePassPlaceholders.StandsForAnotherValue(text))
+        {
+            return new CredentialRequestProblem("value", "is the value itself, with no reference and no KeePass placeholder in it, such as {PASSWORD}; the person can link or type one in keypaste");
         }
 
         var item = request.Item.Length > 0 || request.Field.Length > 0;
