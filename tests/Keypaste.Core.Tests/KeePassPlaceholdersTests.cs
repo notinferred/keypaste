@@ -354,6 +354,38 @@ public sealed class KeePassPlaceholdersTests
         Assert.Equal((true, true), (identity.IsPlain("Company"), identity.IsPlain("Host")));
     }
 
+    [Theory]
+    [InlineData("{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}")]
+    [InlineData("{ref:p@t:Stripe}")]
+    [InlineData("postgres://u:{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}@db")]
+    [InlineData("{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}\n")]
+    [InlineData(" {password} ")]
+    [InlineData("{S:API_KEY}")]
+    [InlineData("{TOTP}")]
+    [InlineData("kp:///work/Stripe#password")]
+    [InlineData("kp:///work/Stripe?id=46C9B1FFBD4ABC4BBB260C6190BAD20C#STRIPE_KEY")]
+    [InlineData("kp://acme-api/dev/STRIPE_KEY")]
+    [InlineData(@"\{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C\}")]
+    [InlineData(@"\{PASSWORD\}")]
+    [InlineData(@"{\{PASSWORD\}}")]
+    public void A_reference_or_a_placeholder_stands_for_another_value(string value) =>
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(value));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("sk-live-1")]
+    [InlineData("p{a}ss}w{rd")]
+    [InlineData("{}{x}")]
+    [InlineData("${HOME}/bin")]
+    [InlineData("{\"type\":\"service_account\",\"key\":{\"id\":\"1\"}}")]
+    [InlineData(@"\{x\}")]
+    [InlineData(@"\{\}")]
+    [InlineData(@"\{}")]
+    [InlineData("kp:///x?id=abc")]
+    [InlineData("see kp:///work/Stripe#password")]
+    public void A_text_whose_braces_name_nothing_is_its_own_value(string value) =>
+        Assert.False(KeePassPlaceholders.StandsForAnotherValue(value));
+
     private static PlaceholderFields Fields(VaultEntry entry, params (string Name, string Value)[] custom) =>
         PlaceholderFields.Of(entry, custom.Select(field => KeyValuePair.Create(field.Name, field.Value)), custom.Select(field => field.Name), new Dictionary<string, FieldType>(StringComparer.Ordinal));
 

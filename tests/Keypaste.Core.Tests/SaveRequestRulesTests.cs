@@ -1,5 +1,6 @@
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 using Xunit;
 
@@ -115,6 +116,67 @@ public sealed class SaveRequestRulesTests : IDisposable
         Assert.DoesNotContain(_supplied, shown.ToString(), StringComparison.Ordinal);
         Assert.Null(_owner.Channel.LastSavePrompt);
         Assert.Equal("supplied by claude-code; a model has seen it", SuppliedValuePrompt.OriginOf("claude-code"));
+    }
+
+    /// <summary>A reference and a placeholder are the person's to set, so an agent's own is refused unasked and gives no other item's value.</summary>
+    [Theory]
+    [InlineData("{REF:P@I:<id>}")]
+    [InlineData("postgres://u:{REF:P@I:<id>}@db")]
+    [InlineData("kp:///work/github?id=<id>#password")]
+    [InlineData("kp:///work/github#password")]
+    [InlineData("{PASSWORD}")]
+    [InlineData(@"\{REF:P@I:<id>\}")]
+    public async Task A_supplied_value_that_stands_for_another_is_refused_unasked_wherever_it_would_go(string written)
+    {
+        var value = written.Replace("<id>", _owner.Vault.EntryUuid(new EntryName("work", "github")), StringComparison.Ordinal);
+        _owner.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var variable = await _owner.SaveAsync(new SaveRequest { Project = "acme-api", Environment = "dev", Key = "API_KEY", Reason = "why", Exposure = ["**"], Value = value });
+        var password = await _owner.SaveAsync(new SaveRequest { Item = "work/planted", Field = "password", Reason = "why", Exposure = ["**"], Value = value });
+        var field = await _owner.SaveAsync(new SaveRequest { Item = "work/planted field", Field = "API_KEY", Reason = "why", Exposure = ["**"], Value = value });
+
+        Assert.DoesNotContain(EnvResolution.Resolve(_owner.Vault, "acme-api", "dev", _owner.Clock).Variables, held => held.Value.Contains("old-password", StringComparison.Ordinal));
+        Assert.All([variable, password, field], reply =>
+        {
+            Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (reply.Decision, reply.Method));
+            Assert.Contains("no reference", reply.Reason, StringComparison.Ordinal);
+            Assert.DoesNotContain("github", reply.Reason, StringComparison.Ordinal);
+        });
+        Assert.Empty(_owner.Channel.SuppliedPrompts);
+        Assert.Null(_owner.Vault.Find(new EntryName("work", "planted")));
+        Assert.Null(_owner.Vault.Find(new EntryName("work", "planted field")));
+    }
+
+    [Theory]
+    [InlineData("p{a}ss}w{rd")]
+    [InlineData("{\"type\":\"service_account\",\"key\":{\"id\":\"1\"}}")]
+    [InlineData("${HOME}/bin")]
+    public async Task A_supplied_secret_that_merely_holds_braces_is_saved(string value)
+    {
+        _owner.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var reply = await _owner.SaveAsync(Request("work/stripe") with { Value = value });
+
+        Assert.Equal(AuditDecision.Granted, reply.Decision);
+        Assert.Equal(value, _owner.Reopened(vault => vault.ReadField(new EntryName("work", "stripe"), "STRIPE_KEY")));
+    }
+
+    [Theory]
+    [InlineData("{REF:P@T:github}")]
+    [InlineData("{PASSWORD}")]
+    public async Task A_new_items_title_that_stands_for_another_value_is_refused_unasked(string title)
+    {
+        _owner.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var supplied = await _owner.SaveAsync(Request("work/" + title));
+        var typed = await _owner.SaveAsync(Request("work/" + title) with { Value = null });
+        Assert.True(EntryExposure.TryCreate(["**"], out var exposure, out _));
+        var survey = SessionValues.SurveyField(_owner.Vault, "work/" + title, "STRIPE_KEY", exposure);
+
+        Assert.All([supplied, typed], reply => Assert.Equal((AuditMethod.InvalidRequest, SaveRequestRules.TitleStandsForAnother), (reply.Method, reply.Reason)));
+        Assert.Equal(SaveRequestRules.TitleStandsForAnother, survey.Refusal);
+        Assert.Equal(0, _owner.Channel.Asked);
+        Assert.Empty(_owner.Channel.SuppliedPrompts);
     }
 
     private static SaveRequest Request(string item) =>
