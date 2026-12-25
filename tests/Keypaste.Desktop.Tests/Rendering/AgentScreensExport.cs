@@ -212,6 +212,7 @@ public sealed class AgentScreensExport
             WindowInput.Drain();
             Menus.WaitOutTheEntrance();
             ScreenDrawing.Save(app.Window, _output, name, sheet: true, over: on.Popups);
+            File.WriteAllLines(Path.Combine(_output, name + ".text"), ShownText.Lines(app.Window, on.Popups));
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

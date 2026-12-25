@@ -48,9 +48,9 @@
   </Style>
   <Style Selector="Border.may-line.part Button.may-row">
     <Setter Property="MinHeight" Value="{StaticResource KpAccessPartHeight}" />
-    <Setter Property="Padding" Value="{StaticResource KpAccessPartPad}" />
   </Style>
   <Style Selector="Border.may-line.part TextBlock.may-name">
+    <Setter Property="Margin" Value="{StaticResource KpAccessPartInset}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="Button.may-row.open > Grid > ctl|KpIcon">

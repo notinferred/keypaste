@@ -371,7 +371,7 @@
   <x:Double x:Key="KpAccessValueGap">10</x:Double>
   <!-- The part rows of Add and change items (AA7), the signs before an answer, and an agent's tiles and lists to tick (AA1, AA2). -->
   <x:Double x:Key="KpAccessPartHeight">31</x:Double>
-  <Thickness x:Key="KpAccessPartPad">34,0,14,0</Thickness>
+  <Thickness x:Key="KpAccessPartInset">20,0,0,0</Thickness>
   <x:Double x:Key="KpAccessSignSize">8</x:Double>
   <CornerRadius x:Key="KpAccessSignRadius">4</CornerRadius>
   <Thickness x:Key="KpAccessSignRing">2</Thickness>
