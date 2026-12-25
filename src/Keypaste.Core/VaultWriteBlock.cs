@@ -90,7 +90,7 @@ public sealed class VaultNotSavedException : VaultException
         VaultNotSavedException known => known.Why,
         ObjectDisposedException => "the vault was locked",
         IOException full when KeePassInterop.IsFullDisk(full) => "the disk is full",
-        PathTooLongException => "the vault's path is too long for this system",
+        PathTooLongException => "the vault's path is too long for this system; give the file a shorter name or move it to a folder with a shorter path",
         DirectoryNotFoundException or FileNotFoundException => "the vault's folder is no longer there",
         UnauthorizedAccessException => "this account may not write the vault file or its folder",
         Win32Exception native => OfWindows(native.NativeErrorCode),

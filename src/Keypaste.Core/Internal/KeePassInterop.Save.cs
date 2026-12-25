@@ -239,11 +239,14 @@ internal sealed partial class KeePassInterop
             return;
         }
 
-        using (FileTransactionEx transaction = new(LocalFile(target), _database.UseFileTransactions))
+        // KeePassLib hands its paths straight to Windows. Given the long form it writes beside the vault, not through Transactional NTFS, and renames in one step.
+        var replaced = OperatingSystem.IsWindows() ? VaultFiles.ForWindows(Path.GetFullPath(target), StrandedTemporarySuffix.Length) : target;
+
+        using (FileTransactionEx transaction = new(LocalFile(replaced), _database.UseFileTransactions))
         {
-            var written = (FileStream)transaction.OpenWrite();
+            var written = VaultFiles.Naming(replaced + StrandedTemporarySuffix, _ => (FileStream)transaction.OpenWrite());
             var writtenTo = written.Name;
-            var inPlace = string.Equals(writtenTo, Path.GetFullPath(target), StringComparison.Ordinal);
+            var inPlace = string.Equals(writtenTo, Path.GetFullPath(replaced), StringComparison.Ordinal);
 
             try
             {
