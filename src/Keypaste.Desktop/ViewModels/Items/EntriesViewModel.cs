@@ -188,10 +188,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>The title of the open item's vault, which the pane's kind line names.</summary>
     internal string ItemVaultTitle => ListsSeveralVaults && _selectionVault is { } vault ? _titleOf(vault) : VaultTitle;
 
-    /// <summary>What the list's header says under its title, muted: the vault, or All vaults.</summary>
-    [ObservableProperty]
-    internal partial string ListSubtitle { get; set; } = string.Empty;
-
     /// <summary>Whether the list holds the items of several vaults, as Favorites, Shared with me and a search of All vaults do, each row naming its vault.</summary>
     internal bool ListsSeveralVaults => _alsoListed.Count > 0;
 

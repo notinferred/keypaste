@@ -670,10 +670,6 @@ internal sealed partial class ShellViewModel
         : SearchBar.Scope == SearchScope.AllVaults ? Strings.SearchAllVaults
         : UseText.SearchVault(SearchBar.Scope == SearchScope.ThisFolder ? PlaceName() : _itemsVault.Title);
 
-    /// <summary>What the list's header says under its title: the vault in view, or All vaults while the list spans several or searches the open ones beside a locked vault in view.</summary>
-    private string ListSubtitle() =>
-        _allAccounts || (SearchBar.IsSearching && SearchBar.Scope == SearchScope.AllVaults && (UnlockedSections.Count > 1 || _itemsVault.IsLocked)) ? Strings.AllVaults : _itemsVault.Title;
-
     private PlaceRow? PlaceRowOf(VaultSection vault, ItemPlace place) =>
         SidebarRows.OfType<PlaceRow>().FirstOrDefault(row => row.Vault == vault && row.Place == place);
 
@@ -722,7 +718,6 @@ internal sealed partial class ShellViewModel
         if (Content is EntriesViewModel entries)
         {
             entries.Show(place, folder, smartGroup);
-            entries.ListSubtitle = ListSubtitle();
         }
 
         RebuildSidebar();
@@ -756,7 +751,6 @@ internal sealed partial class ShellViewModel
         if (Content is EntriesViewModel entries)
         {
             entries.Place = ItemPlace.All;
-            entries.ListSubtitle = ListSubtitle();
         }
 
         OnPropertyChanged(nameof(SelectedSidebarRow));
@@ -972,6 +966,12 @@ internal sealed partial class ShellViewModel
 
         var contentLocked = _contentVaults.Any(session => !session.IsUnlocked);
 
+        // Only results on screen outlast the lock of the vault in view: a search left behind for another screen ends with it.
+        if (_itemsVault.IsLocked && Content is not EntriesViewModel && _followedStates.Split(',').Contains(LockState(_itemsVault, locked: false)))
+        {
+            ForgetSearchLeftBehind();
+        }
+
         // A New item form or an Edit with something typed stays through another vault's lock, unlock or opening; only the list beside it is read again.
         var typing = EntriesInView is { OpenForm: { OutlivesAnotherVaultsLock: true } form } listed ? (Items: listed, Form: form) : default;
         RememberDroppedEdit();
@@ -1004,14 +1004,12 @@ internal sealed partial class ShellViewModel
         else if (stale && typing.Items is { Home.IsUnlocked: true } shown)
         {
             shown.ListBeside(OthersListed(_itemsVault));
-            shown.ListSubtitle = ListSubtitle();
             _contentVaults = ContentVaults();
         }
         else if (stale && !contentLocked && EntriesInView is { } beside && ReferenceEquals(beside.Home, VaultForItems.Session))
         {
             // A vault that opened only adds its items, so the item in the pane stays open.
             beside.ListBeside(OthersListed(VaultForItems));
-            beside.ListSubtitle = ListSubtitle();
             _contentVaults = ContentVaults();
         }
         else if (stale && typing.Items?.HandOver() is { } handed)
@@ -1032,7 +1030,10 @@ internal sealed partial class ShellViewModel
     }
 
     private static string LockStates(IReadOnlyList<VaultSection> sections) =>
-        string.Join(",", sections.Select(section => string.Create(CultureInfo.InvariantCulture, $"{section.Session.GetHashCode()}:{section.IsLocked}")));
+        string.Join(",", sections.Select(section => LockState(section, section.IsLocked)));
+
+    private static string LockState(VaultSection section, bool locked) =>
+        string.Create(CultureInfo.InvariantCulture, $"{section.Session.GetHashCode()}:{locked}");
 
     private void SetCount(DestinationKind kind, int count)
     {

@@ -387,6 +387,17 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         SetText(Query);
     }
 
+    /// <summary>The search in force ended elsewhere, so the bar says none, keeping what is typed and not yet run.</summary>
+    internal void Forget()
+    {
+        if (ShowsWhatIsTyped)
+        {
+            SetText(string.Empty);
+        }
+
+        Query = string.Empty;
+    }
+
     /// <summary>
     /// The place in view or the vaults unlocked changed, so the scopes offered and the names they give may have; a scope no longer offered
     /// falls back to the place's own.

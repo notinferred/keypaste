@@ -11,6 +11,7 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -298,7 +299,8 @@ public sealed class SearchBarTests
         RenderedShell.Drain();
 
         var left = shell.Shell.EntriesInView!;
-        Assert.Equal(("exam-open", "1", Strings.AllVaults), (Assert.Single(left.Rows).Title, left.ListCount, left.ListSubtitle));
+        Assert.Equal(("exam-open", "1"), (Assert.Single(left.Rows).Title, left.ListCount));
+        Assert.Equal("personal", Assert.Single(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text is { Name: "RowTrail", IsEffectivelyVisible: true }).Text);
         Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text is { } said && (said.Contains("exam-gone", StringComparison.Ordinal) || said.Contains("gone-user", StringComparison.Ordinal)));
         Assert.True(field.IsFocused);
         WindowInput.Type(shell.Window, "ab");
@@ -310,6 +312,54 @@ public sealed class SearchBarTests
         Assert.Equal(0, form.MaskedLength);
         WindowInput.Type(shell.Window, "a");
         Assert.Equal(1, form.MaskedLength);
+    });
+
+    /// <summary>
+    /// Every way to start a search, over results beside a locked vault in view or from another screen they were left for, puts what is typed
+    /// next in the search in place of its words, and none of it in that vault's password.
+    /// </summary>
+    [Theory]
+    [InlineData("shortcut", false)]
+    [InlineData("shortcut", true)]
+    [InlineData("search", false)]
+    [InlineData("search", true)]
+    [InlineData("find", false)]
+    [InlineData("find", true)]
+    public Task Starting_a_search_beside_a_locked_vault_types_into_the_search(string start, bool elsewhere) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-start-", fileName: "personal.kdbx", secondVault: "acme");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.ShowVaultFromMenuCommand.Execute(shell.Shell.VaultMenuRows.Single(row => row.Title == "acme"));
+        var bar = shell.Shell.SearchBar;
+        bar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
+        bar.Run("git");
+        shell.Shell.Vaults!.LockAlone(shell.Shell.Vaults.All.Single(open => !ReferenceEquals(open.Session, shell.Session)));
+        shell.Shell.CountWhenAVaultChanged();
+        RenderedShell.Drain();
+
+        if (elsewhere)
+        {
+            shell.Show<AgentActivityViewModel>(DestinationKind.AgentActivity);
+        }
+
+        if (start == "find")
+        {
+            Find(shell);
+        }
+        else
+        {
+            shell.Commands.StartSearch(handsBack: start == "shortcut");
+        }
+
+        RenderedShell.Drain();
+        WindowInput.Type(shell.Window, "hub");
+        RenderedShell.Drain();
+        Assert.Equal(("hub", start == "shortcut", true), (bar.Text, bar.HandsBack, shell.Named<TextBox>(ShellView.SearchName).IsFocused));
+        Assert.Equal("github", Assert.Single(shell.Shell.EntriesInView!.Rows).Title);
+
+        bar.Clear();
+        RenderedShell.Drain();
+        Assert.Equal(0, Assert.IsType<LockedVaultViewModel>(shell.Shell.Content).Unlock.MaskedLength);
     });
 
     /// <summary>A kind chosen from the list's menu can be why a search finds nothing, so the menu stays to lift it and the words stay typed.</summary>
