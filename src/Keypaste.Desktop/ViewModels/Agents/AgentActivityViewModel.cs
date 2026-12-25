@@ -863,7 +863,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         if (_authority is not null && _authority.TryRules(out var held, out var ignored))
         {
             problem = ignored is null ? string.Empty : Resources.Strings.KeypasteIgnoresItsAgentSettings;
-            detail = ignored ?? string.Empty;
+            detail = ignored is null ? string.Empty : $"{ignored}. {SealedAgentRules.WayOut}.";
             return held;
         }
 
@@ -873,7 +873,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         if (Rules is { } file && !file.TryRead(out said, out unreadable))
         {
             problem = Resources.Strings.KeypasteCantReadItsAgentSettings;
-            detail = $"{unreadable}. Deleting the file asks about every value again.";
+            detail = $"{unreadable}. {SealedAgentRules.WayOut}.";
             return null;
         }
 

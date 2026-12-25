@@ -1,13 +1,12 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
-using Keypaste.Core.Recent;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// A moved vault keeps its agent rules, one that may be a copy keeps only what they block, and rules keypaste isn't using change only once
-/// the person starts them over, with the old file kept.
+/// A vault at a new path keeps only what its earlier agent rules block, and rules keypaste isn't using change only once the person starts
+/// them over, with the old file kept.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class IgnoredAgentRulesTests : IDisposable
@@ -39,91 +38,56 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Directory.Delete(_directory, recursive: true);
     }
 
-    /// <summary>A vault moved to another path takes its rules along, and they change there as before.</summary>
-    [Fact]
-    public void A_moved_vault_keeps_its_rules()
-    {
-        Remember(_first);
-        var kept = File.ReadAllText(RulesOf(_first).Path);
-        var second = PathIn("second", "renamed.kdbx");
-        Reopen(second, () => File.Move(_first, second));
-
-        Assert.Equal((true, AccessRule.Allow, AccessRule.Block, null), Held());
-        Assert.False(File.Exists(RulesOf(_first).Path));
-        Assert.Equal(kept, File.ReadAllText(RulesOf(second).Path));
-
-        Change(rules => rules.WithRun("cursor", run: true));
-        Assert.Equal((true, AccessRule.Allow, AccessRule.Block, null), Held());
-    }
-
     /// <summary>
-    /// A vault whose rules are another path's follows only what they block unless that path is certainly empty: not while its file is there,
-    /// its folder is not, as with a drive that isn't connected, the folder is there with nothing in it, as such a drive can leave it, or
-    /// this computer doesn't know which path it was.
+    /// A vault opened at a new path follows only what its earlier rules block, moved or copied, and starts its own from those blocks, leaving
+    /// the earlier file as it was; back at its first path, its rules hold again.
     /// </summary>
     [Theory]
-    [InlineData("original there")]
-    [InlineData("folder gone")]
-    [InlineData("folder empty")]
-    [InlineData("path not known")]
-    public void A_vault_that_may_be_a_copy_keeps_only_what_the_rules_block(string original)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_vault_at_a_new_path_keeps_only_what_its_rules_block(bool isMoved)
     {
-        if (original != "path not known")
-        {
-            Remember(_first);
-        }
-
         var kept = File.ReadAllText(RulesOf(_first).Path);
-        var copy = PathIn("second", "vault.kdbx");
-        Reopen(copy, () =>
-        {
-            File.Copy(_first, copy);
-
-            if (original == "path not known")
-            {
-                File.Delete(_first);
-            }
-            else if (original != "original there")
-            {
-                Directory.Delete(Path.GetDirectoryName(_first)!, recursive: true);
-            }
-
-            if (original == "folder empty")
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(_first)!);
-            }
-        });
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => Bring(_first, second, isMoved));
 
         Assert.Equal((false, AccessRule.Ask, AccessRule.Block, SealedAgentRules.MayBeCopyText), Held());
         Refuses(SealedAgentRules.MayBeCopyText);
-        Assert.False(File.Exists(RulesOf(copy).Path));
+        Assert.False(File.Exists(RulesOf(second).Path));
+
+        if (isMoved)
+        {
+            Reopen(_first, () => File.Move(second, _first));
+            Assert.Equal((true, AccessRule.Allow, AccessRule.Block, null), Held());
+            Reopen(second, () => File.Move(_first, second));
+        }
 
         Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out var problem), problem);
         Assert.Equal((false, AccessRule.Ask, AccessRule.Block, null), Held());
         Assert.Equal(kept, File.ReadAllText(RulesOf(_first).Path));
     }
 
-    /// <summary>With two files that fit, neither is chosen, even for a vault that certainly moved.</summary>
+    /// <summary>With several files that fit, what each of them blocks holds, and nothing either allows.</summary>
     [Fact]
-    public void Two_files_that_fit_are_neither_chosen()
+    public void Several_files_that_fit_each_keep_their_blocks()
     {
-        Remember(_first);
+        var older = File.ReadAllBytes(_first);
         File.Copy(RulesOf(_first).Path, RulesOf(PathIn("third", "vault.kdbx")).Path);
+        Change(rules => rules.Ruling(FieldType.Note, AccessRule.Ask).Ruling(FieldType.Url, AccessRule.Block).WithRun("cursor", run: false));
         var second = PathIn("second", "vault.kdbx");
-        Reopen(second, () => File.Move(_first, second));
+        Reopen(second, () => File.WriteAllBytes(second, older));
 
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Ask, SealedAgentRules.MissingText), Held());
-        Refuses(SealedAgentRules.MissingText);
-        Assert.False(File.Exists(RulesOf(second).Path));
+        Assert.Equal((false, AccessRule.Ask, AccessRule.Block, SealedAgentRules.MayBeCopyText), Held());
+        Assert.True(_rules.TryRead(out var held, out var problem), problem);
+        Assert.Equal((AccessRule.Block, false), (held.ForTarget(new RuledType(FieldType.Url)).Rule, held.RunFor("cursor")));
     }
 
-    /// <summary>A file another program put where a moved vault's rules were, unsealed or edited, is never taken.</summary>
+    /// <summary>A file another program put where a moved vault's rules were, unsealed or edited, decides nothing.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void A_file_another_program_put_there_is_never_taken(bool keepsTheSeal)
     {
-        Remember(_first);
         var file = RulesOf(_first);
         Assert.True(file.TryReadFile(out var read, out var problem), problem);
         Assert.True(file.TryWrite(read.Rules.Allowing(FieldType.Note), keepsTheSeal ? read.Seal : null, out problem), problem);
@@ -162,7 +126,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
 
         var before = File.Exists(file.Path) ? File.ReadAllText(file.Path) : null;
         var vault = File.ReadAllBytes(_first);
-        Assert.Equal(reason, Held().Ignored);
+        Assert.Equal((false, AccessRule.Ask, how == "older vault" ? AccessRule.Block : AccessRule.Ask, reason), Held());
 
         Refuses(reason);
 
@@ -331,6 +295,158 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.True(Held().Runs);
     }
 
+    /// <summary>What the first vault's rules block for one agent holds in a second one before and after it starts its own.</summary>
+    [Fact]
+    public void One_agents_block_holds_in_a_second_vault_that_starts_its_own()
+    {
+        Change(rules => rules.Ruling(FieldType.Url, AccessRule.Block, _agent).WithRun("cursor", run: false));
+        var copy = PathIn("second", "vault.kdbx");
+        Reopen(copy, () => File.Copy(_first, copy));
+        Assert.True(_rules.TryRead(out var before, out var problem), problem);
+        Assert.Equal(AccessRule.Block, before.ForTarget(new RuledType(FieldType.Url), _agent).Rule);
+
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+
+        Assert.True(_rules.TryRead(out var after, out problem), $"after starting over: {problem}");
+        Assert.Equal(AccessRule.Block, after.ForTarget(new RuledType(FieldType.Url), _agent).Rule);
+    }
+
+    /// <summary>An agent whose run is off stays off in a second vault that starts its own.</summary>
+    [Fact]
+    public void One_agents_run_off_holds_in_a_second_vault_that_starts_its_own()
+    {
+        Change(rules => rules.WithRun("cursor", run: false));
+        var copy = PathIn("second", "vault.kdbx");
+        Reopen(copy, () => File.Copy(_first, copy));
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out var problem), problem);
+        Change(rules => rules with { EveryAgentRuns = true });
+        Assert.True(_rules.TryRead(out var after, out problem), problem);
+        Assert.False(after.Runs("cursor"));
+    }
+
+    /// <summary>A change a terminal makes with no app at a vault's new path leaves what its rules block.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_terminals_change_at_a_new_path_leaves_the_blocks(bool isMoved)
+    {
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () =>
+        {
+            Bring(_first, second, isMoved);
+            _ = RulesOf(second).TryChangeUnsealed(rules => rules.Ruling(FieldType.Text, AccessRule.Block), out _);
+        });
+
+        Assert.Equal((false, AccessRule.Ask, AccessRule.Block, SealedAgentRules.MayBeCopyText), Held());
+    }
+
+    /// <summary>A second copy opened after the first vault was renamed gets nothing the rules allow, and neither does the renamed one before the person says which it is.</summary>
+    [Fact]
+    public void A_copy_opened_after_a_rename_gets_no_allow()
+    {
+        var copy = PathIn("second", "backup.kdbx");
+        var renamed = PathIn("first", "renamed.kdbx");
+        Reopen(copy, () =>
+        {
+            File.Copy(_first, copy);
+            File.Move(_first, renamed);
+        });
+        var inCopy = Held();
+        Reopen(renamed, () => { });
+
+        Assert.Equal((false, AccessRule.Ask, AccessRule.Block, SealedAgentRules.MayBeCopyText), inCopy);
+        Assert.Equal(inCopy, Held());
+    }
+
+    /// <summary>A folder in the file's place is said, and nothing starts over.</summary>
+    [Fact]
+    public void Starting_over_with_a_folder_in_the_files_place_says_what_became_of_it()
+    {
+        var file = RulesOf(_first);
+        File.Delete(file.Path);
+        Directory.CreateDirectory(file.Path);
+
+        var started = _rules.TryStartOver(said: null, out var problem);
+
+        Assert.False(started);
+        Assert.Contains("is a folder", problem, StringComparison.Ordinal);
+        Assert.True(Directory.Exists(file.Path));
+    }
+
+    /// <summary>An older copy at another path keeps what the newer rules block.</summary>
+    [Fact]
+    public void An_older_copy_at_another_path_keeps_the_blocks()
+    {
+        var older = File.ReadAllBytes(_first);
+        Change(rules => rules.WithRun("cursor", run: true));
+        var copy = PathIn("second", "vault.kdbx");
+        Reopen(copy, () => File.WriteAllBytes(copy, older));
+
+        var held = Held();
+
+        Assert.Equal((false, AccessRule.Ask, AccessRule.Block), (held.Runs, held.Secret, held.Note));
+    }
+
+    /// <summary>A damaged count of the vault's changes is said, refuses each change with the way out, and is counted anew once the rules start over.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_damaged_count_is_said_and_can_be_started_over_from(bool hasFile)
+    {
+        var file = RulesOf(_first);
+        var earlier = File.ReadAllText(file.Path);
+        _vault.WriteRecord(new EntryName(ReservedGroups.Keys, SealedAgentRules.CountTitle(file.HomeId()!)), AcafIds.Agent, "count", "damaged");
+        _vault.Save();
+
+        if (!hasFile)
+        {
+            File.Delete(file.Path);
+        }
+
+        Assert.Equal((false, AccessRule.Ask, AccessRule.Ask, SealedAgentRules.UncountedText), Held());
+        Refuses(SealedAgentRules.UncountedText);
+
+        Assert.True(_rules.TryStartOver(SealedAgentRules.UncountedText, out var problem), problem);
+        Assert.Null(Held().Ignored);
+        Change(rules => rules.WithRun("cursor", run: true));
+
+        File.WriteAllText(file.Path, earlier);
+        Assert.Equal((false, SealedAgentRules.IgnoredText), (Held().Runs, Held().Ignored));
+    }
+
+    /// <summary>Starting over from a file that can't be read, or that isn't the vault's, keeps what its rules at another path block.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Starting_over_in_a_wrong_files_place_keeps_the_blocks_elsewhere(bool isReadable)
+    {
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        var file = RulesOf(second);
+        File.WriteAllText(file.Path, isReadable ? string.Empty : "this is no rules file");
+
+        Assert.True(_rules.TryStartOver(isReadable ? SealedAgentRules.MayBeCopyText : null, out var problem), problem);
+
+        Assert.Equal((false, AccessRule.Ask, AccessRule.Block, null), Held());
+        Assert.Single(Directory.GetFiles(OldDirectory));
+    }
+
+    /// <summary>A stop between keeping the old file and saving the new rules leaves nothing allowed and lets the person start over again.</summary>
+    [Fact]
+    public void A_stop_part_way_through_starting_over_can_be_started_over_again()
+    {
+        var file = RulesOf(_first);
+        Edit(file);
+        var stops = new SealedAgentRules(file, () => _vault, _ => throw new InvalidOperationException("stopped"));
+        Assert.Throws<InvalidOperationException>(() => stops.TryStartOver(SealedAgentRules.IgnoredText, out _));
+
+        var held = Held();
+        Assert.Equal((false, AccessRule.Ask, SealedAgentRules.MissingText), (held.Runs, held.Secret, held.Ignored));
+        Assert.Single(Directory.GetFiles(OldDirectory));
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out var problem), problem);
+        Assert.Null(Held().Ignored);
+    }
+
     private static void Edit(AgentRulesFile file)
     {
         Assert.True(file.TryReadFile(out var read, out var problem), problem);
@@ -356,8 +472,17 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         return Path.Combine(_directory, folder, name);
     }
 
-    private void Remember(string path) =>
-        Assert.True(RecentVaults.Save(KeypasteHome.RecentPath(_directory), RecentVaults.Remember([], path, DateTimeOffset.UnixEpoch)));
+    private static void Bring(string from, string to, bool isMoved)
+    {
+        if (isMoved)
+        {
+            File.Move(from, to);
+        }
+        else
+        {
+            File.Copy(from, to);
+        }
+    }
 
     /// <summary>Closes the vault, does something to its file, and opens the one at a path.</summary>
     private void Reopen(string path, Action meanwhile)

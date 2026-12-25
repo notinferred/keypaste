@@ -234,6 +234,7 @@ public sealed class AgentRulesViewModelTests : IDisposable
 
         Assert.True(model.IsIgnored);
         Assert.StartsWith("keypaste isn't using this vault's agent rules, because their file doesn't match the vault. Every value that isn't blocked", model.Ignored, StringComparison.Ordinal);
+        Assert.Contains("keypaste agents start-over", model.Ignored, StringComparison.Ordinal);
         Assert.True(Choice(model, FieldType.Secret, AccessRule.Ask).IsChosen);
     }
 

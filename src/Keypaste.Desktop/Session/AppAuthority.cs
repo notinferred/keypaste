@@ -190,6 +190,13 @@ internal sealed class AppAuthority : IDisposable
         remove => _host.UntilLockedChanged -= value;
     }
 
+    /// <summary>Raised, on whichever thread answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
+    internal event EventHandler<string>? AlwaysAllowNotKept
+    {
+        add => _host.AlwaysAllowNotKept += value;
+        remove => _host.AlwaysAllowNotKept -= value;
+    }
+
     /// <summary>Ends an Always allow that lasts until the vault locks, and records it.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>Whether it was held.</returns>

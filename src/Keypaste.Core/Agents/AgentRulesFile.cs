@@ -181,17 +181,14 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <summary>The next rules, sealed and whole, beside the file until the vault has counted them and they take its place.</summary>
     private string NextPath => Path + ".next";
 
-    /// <summary>The home's other rules files, or null for a file that is no vault's own.</summary>
-    internal RulesElsewhere? Elsewhere { get; private init; }
-
     /// <summary>The folder rules that were started over are kept in, which nothing reads again.</summary>
     internal const string AsideDirectoryName = "old";
 
+    // More files than anyone's vaults make is another program's doing, and is not read through.
+    private const int _mostOthers = 256;
+
     // How many of a vault's rules files that were started over are kept.
     private const int _keptAside = 3;
-
-    /// <summary>Whether there is a file at all.</summary>
-    internal bool Exists => File.Exists(Path);
 
     /// <summary>Whether a change left its next rules beside the file, so the change is under way or stopped part-way through.</summary>
     internal bool HasNext => File.Exists(NextPath);
@@ -240,7 +237,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <param name="vault">The vault.</param>
     /// <returns>The file.</returns>
     public static AgentRulesFile For(string? home, VaultIdentity vault) =>
-        new(KeypasteHome.AgentsPath(home, vault), KeypasteHome.HomeIdPath(home)) { Elsewhere = new RulesElsewhere(home) };
+        new(KeypasteHome.AgentsPath(home, vault), KeypasteHome.HomeIdPath(home));
 
     /// <summary>The one <c>agents.toml</c> every vault in a home shared before each vault kept its own, read only to move its rules to the vault that sealed them.</summary>
     /// <param name="home"><c>KEYPASTE_HOME</c>, or null for the default home.</param>
@@ -268,6 +265,31 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <param name="read">What they say, when they could be read.</param>
     /// <returns>False when they cannot be read.</returns>
     internal bool TryReadNext([NotNullWhen(true)] out RulesFileRead? read) => TryReadFile(NextPath, out read, out _);
+
+    /// <summary>The rules files of the home's other vaults, and any next one beside them, each with what changes when it is written; none when they can't be listed.</summary>
+    internal IReadOnlyList<(string Path, string Written)> Others()
+    {
+        var own = VaultOf(System.IO.Path.GetFileName(Path));
+
+        try
+        {
+            var directory = new DirectoryInfo(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!);
+            return own is null || !directory.Exists
+                ? []
+                : [.. directory.EnumerateFiles("*.toml*").Where(file => VaultOf(file.Name) is { } vault && vault != own).Take(_mostOthers)
+                    .Select(file => (file.FullName, string.Create(CultureInfo.InvariantCulture, $"{file.Name} {file.Length} {file.LastWriteTimeUtc.Ticks}")))];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>The vault's key a rules file is named by, or null for another file.</summary>
+    private static string? VaultOf(string name) =>
+        name.Length > VaultIdentity.KeyLength && name[VaultIdentity.KeyLength..] is ".toml" or ".toml.next" && name.Take(VaultIdentity.KeyLength).All(char.IsAsciiHexDigitLower)
+            ? name[..VaultIdentity.KeyLength]
+            : null;
 
     /// <summary>What a rules file says and the seal it carries.</summary>
     /// <param name="path">The file.</param>
@@ -505,9 +527,15 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         aside = null;
         problem = string.Empty;
 
-        if (!Exists)
+        if (!System.IO.Path.Exists(Path))
         {
             return true;
+        }
+
+        if (Directory.Exists(Path))
+        {
+            problem = $"{Path} is a folder, where this vault's agent rules file goes; move it somewhere else, then try again";
+            return false;
         }
 
         try

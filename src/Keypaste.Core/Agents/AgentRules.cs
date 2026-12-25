@@ -787,12 +787,25 @@ public sealed record AgentRules
     /// <summary>These rules with every field type unrecorded counting as at least a Secret, as when the file's seal does not hold.</summary>
     internal AgentRules WithRecordsFull() => this with { RecordsFull = true };
 
-    /// <summary>What these rules refuse, over the defaults, with every type not recorded counted as at least a Secret: nothing they allow, or ask in a refusal's place, is left.</summary>
-    internal AgentRules OnlyBlocks() => Defaults.WithRecordsFull() with
+    /// <summary>
+    /// What any of several rules refuse, over the defaults, with every type not recorded counted as at least a Secret: every block and each
+    /// agent's run that is off, with the agents they name; nothing they allow, or ask in a block's place, is left.
+    /// </summary>
+    /// <param name="several">The rules.</param>
+    internal static AgentRules OnlyBlocks(IReadOnlyList<AgentRules> several)
     {
-        Rules = [.. Rules.Where(rule => rule.Rule == AccessRule.Block)],
-        Answers = [.. Answers.Where(answer => answer.Rule == AccessRule.Block)],
-    };
+        List<TypeRule> rules = [.. several.SelectMany(each => each.Rules).Where(rule => rule.Rule == AccessRule.Block).Distinct()];
+        List<RememberedAnswer> answers = [.. several.SelectMany(each => each.Answers).Where(answer => answer.Rule == AccessRule.Block).Distinct()];
+        var named = rules.Select(rule => rule.Agent).Concat(answers.Select(answer => answer.Agent)).ToHashSet(StringComparer.Ordinal);
+
+        // Those a block or an off names come first, since only so many are kept and a block can't be written without its agent.
+        var agents = several.SelectMany(each => each.Agents).GroupBy(agent => agent.Name, StringComparer.Ordinal)
+            .Select(same => new KnownAgent(same.Key, same.Any(agent => agent.Run == false) ? false : null))
+            .OrderByDescending(agent => agent.Run == false || named.Contains(agent.Name))
+            .Take(MaximumAgents);
+
+        return Defaults.WithRecordsFull() with { Agents = [.. agents], Rules = rules, Answers = answers };
+    }
 
     private static bool Same(string left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
 

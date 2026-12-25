@@ -124,6 +124,9 @@ internal sealed class SessionHost : IDisposable
     /// <summary>Raised, on the thread that made the change, after an agent's Always allow that lasts until the vault locks is held or ends.</summary>
     internal event EventHandler? UntilLockedChanged;
 
+    /// <summary>Raised, on whichever thread answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
+    internal event EventHandler<string>? AlwaysAllowNotKept;
+
     /// <summary>The endpoint being served, or null.</summary>
     internal string? Endpoint { get; private set; }
 
@@ -512,7 +515,7 @@ internal sealed class SessionHost : IDisposable
             return;
         }
 
-        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _started, _line, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty));
+        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _started, _line, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty), why => AlwaysAllowNotKept?.Invoke(this, why));
         _hosted = hosted;
 
         // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
@@ -710,7 +713,8 @@ internal sealed class SessionHost : IDisposable
             Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys,
             Action<SessionAuthority>? started,
             WaitingToUnlock? line,
-            Action? untilLockedChanged = null)
+            Action? untilLockedChanged = null,
+            Action<string>? alwaysAllowNotKept = null)
         {
             var auditPath = KeypasteHome.AuditPath(session.Home);
             AuditOpener? audit = new(auditPath, auditWritten);
@@ -759,6 +763,11 @@ internal sealed class SessionHost : IDisposable
                 if (untilLockedChanged is not null)
                 {
                     server.Authority.UntilLockedChanged += (_, _) => untilLockedChanged();
+                }
+
+                if (alwaysAllowNotKept is not null)
+                {
+                    server.Authority.AlwaysAllowNotKept += (_, why) => alwaysAllowNotKept(why);
                 }
 
                 var (endpoint, failure) = BindForAgents(server, approverOverride, vault);

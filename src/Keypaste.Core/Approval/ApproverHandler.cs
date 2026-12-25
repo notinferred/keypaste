@@ -109,6 +109,9 @@ public sealed partial class ApproverHandler
         remove => _untilLocked.Changed -= value;
     }
 
+    /// <summary>Raised, on the thread that answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
+    public event EventHandler<string>? AlwaysAllowNotKept;
+
     /// <summary>Ends one Always allow that lasts until the vault locks.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>Whether it was held.</returns>
@@ -720,6 +723,7 @@ public sealed partial class ApproverHandler
             ApprovalAnswer.AlwaysAllowed => Remember(held => held.Remembering(new RememberedAnswer(agent!, itemId!, subject, AccessRule.Allow), confirmed: true)),
             _ => null,
         };
+        SayNotKept(unremembered);
         var approved = (answer, lasts, unremembered) switch
         {
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person approved this one request",
@@ -768,6 +772,14 @@ public sealed partial class ApproverHandler
     private static string? Named(CredentialRequest request) => Named(request.ClientLabel);
 
     private static string? Named(string? label) => AgentNames.IsNamed(label) ? label : null;
+
+    private void SayNotKept(string? unremembered)
+    {
+        if (unremembered is not null)
+        {
+            AlwaysAllowNotKept?.Invoke(this, unremembered);
+        }
+    }
 
     /// <summary>Remembers a person's Always allow as this owner changes the rules.</summary>
     /// <returns>Null once it holds, otherwise why it does not.</returns>
@@ -906,6 +918,7 @@ public sealed partial class ApproverHandler
             (ApprovalAnswer.AlwaysAllowed, not null, _) => Remember(held => held.Remembering(new RememberedPick(agent!, request.Entry, subject, picked.Item), confirmed: true)),
             _ => null,
         };
+        SayNotKept(unremembered);
         var approved = (pick.Answer, lasts, unremembered) switch
         {
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person picked this item and approved this one request",

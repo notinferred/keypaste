@@ -156,6 +156,13 @@ public sealed partial class SessionAuthority : IApproverHandler
         remove => _inner.UntilLockedChanged -= value;
     }
 
+    /// <summary>Raised, on the thread that answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
+    public event EventHandler<string>? AlwaysAllowNotKept
+    {
+        add => _inner.AlwaysAllowNotKept += value;
+        remove => _inner.AlwaysAllowNotKept -= value;
+    }
+
     /// <summary>Ends an Always allow that lasts until the vault locks, as the person's Forget on the agent's page does, and records it.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>Whether it was held.</returns>
@@ -679,7 +686,8 @@ public sealed partial class SessionAuthority : IApproverHandler
                 SealedAgentRules.MayBeCopyText =>
                 [
                     "this vault gets agent rules of its own",
-                    "what the other vault's rules block stays blocked here; nothing they allow holds",
+                    "what its earlier rules block stays blocked; nothing they allow holds",
+                    "a rules file already in their place is kept in keypaste's folder and isn't used",
                 ],
                 SealedAgentRules.MissingText =>
                 [
@@ -689,7 +697,8 @@ public sealed partial class SessionAuthority : IApproverHandler
                 SealedAgentRules.NewerText =>
                 [
                     "this vault's agent rules start over; the ones it has belong to a newer copy of this vault",
-                    "that copy then asks about everything too; open it instead to keep using its rules",
+                    "what they block stays blocked; nothing they allow holds",
+                    "the newer copy then asks about everything; open it instead to keep using its rules",
                     "the old rules file is kept in keypaste's folder and isn't used",
                 ],
                 _ =>

@@ -546,6 +546,7 @@ public sealed class AgentsVerbTests : IDisposable
         _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "--run", "on"));
 
         Assert.Contains("line 2", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("keypaste agents start-over", _harness.Err, StringComparison.Ordinal);
         Assert.Equal("[[rules]]\npassword = \"sometimes\"\n", File.ReadAllText(Rules.Path));
     }
 }

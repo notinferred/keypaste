@@ -564,7 +564,7 @@ internal static class AgentsCommand
 
     private static int Malformed(CliContext context, string verb, string problem)
     {
-        context.Refuse($"{verb}: {problem}; fix it or delete it, which asks about every value again");
+        context.Refuse($"{verb}: {problem}. {SealedAgentRules.WayOut}");
         return ExitCode.InternalError;
     }
 

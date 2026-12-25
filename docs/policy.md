@@ -50,7 +50,7 @@ Each vault's settings are kept in `~/.keypaste/agents/` on this computer, never 
 
 While the rules are ignored, keypaste leaves the file as it is, says why, and refuses every change to them. You still answer each request as it comes, and an Always allow until the vault locks still works. To set rules again, unlock the vault in the app and run [`keypaste agents start-over`](cli/agents.md). The app asks you first. New rules begin at each type's default, and the old file goes to `~/.keypaste/agents/old/`, which holds the last three for each vault.
 
-The rules follow a vault you rename or move on the same disk, once keypaste sees that nothing is left at the old path. When it can't tell a moved vault from a copy, as when the old folder is gone or its drive isn't connected, the vault keeps to what those rules block and nothing they allow, until you start its own.
+Rules go by the vault's place. After you move, rename or copy a vault, keypaste can't tell a moved one from a copy, so there it keeps to what the earlier rules block and to nothing they allow. So does a backup or an older copy you open somewhere else. Put the vault back and its rules hold again, or start its own over, which keeps the blocks.
 
 A file keypaste 1.0.0 wrote keeps its seal and is read as the same rules: an agent whose run was on keeps its own On, and any other follows Every agent, whose run is off, so no agent gains anything. The first unlock rewrites it once in the new form, with one `rules-changed` line in the log.
 
