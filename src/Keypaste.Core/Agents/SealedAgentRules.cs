@@ -88,7 +88,7 @@ public sealed class SealedAgentRules(
             if (open?.RulesWrite.KeptFor(_file.Path) is { } kept)
             {
                 _ignored = kept.Ignored;
-                rules = kept.Rules.Seeing(open.Types.Seen);
+                rules = kept.Rules.Following(open.Types.Renames).Deciding(open.Types.Decided).Seeing(open.Types.Seen);
                 problem = string.Empty;
                 return true;
             }
@@ -194,7 +194,21 @@ public sealed class SealedAgentRules(
             open.SeeEveryType();
         }
 
-        return rules.Seeing(open.Types.Seen);
+        return Following(open, rules).Deciding(open.Types.Decided).Seeing(open.Types.Seen);
+    }
+
+    /// <summary>The rules with every block a rename of this unlock moved; once they hold them all, the renames are forgotten.</summary>
+    private static AgentRules Following(Vault open, AgentRules rules)
+    {
+        var renames = open.Types.Renames;
+        var followed = rules.Following(renames);
+
+        if (ReferenceEquals(followed, rules))
+        {
+            open.Types.Settle(renames);
+        }
+
+        return followed;
     }
 
     /// <summary>Moves the home's earlier rules here when this vault's key sealed them and this vault has none of its own yet.</summary>
@@ -338,7 +352,13 @@ public sealed class SealedAgentRules(
 
             // Kept either way: rules that cannot take the file's place yet are read from beside it.
             _ = _file.TryTakeNext(out _);
-            _vault()?.Types.Load(next.Records, next.RecordsFull);
+
+            if (_vault() is { } written)
+            {
+                written.Types.Written(next.Records, next.RecordsFull);
+                _ = Following(written, next);
+            }
+
             _ignored = null;
             return true;
         }
@@ -354,7 +374,7 @@ public sealed class SealedAgentRules(
     public static bool HoldsSeenTypes(Vault vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
-        return vault.Types.Seen.Count > 0;
+        return vault.Types.HoldsNews;
     }
 
     /// <summary>
@@ -392,7 +412,9 @@ public sealed class SealedAgentRules(
     public bool TryRecordSeen(out string problem)
     {
         problem = string.Empty;
-        return _vault() is not { } open || open.Types.Seen.Count == 0 || TryWrite(rules => rules, startsOver: false, out problem);
+
+        // Reading settles a rename no block has to follow, which leaves nothing to write.
+        return _vault() is not { } open || !open.Types.HoldsNews || (TryRead(out _, out problem) && !open.Types.HoldsNews) || TryWrite(rules => rules, startsOver: false, out problem);
     }
 
     /// <summary>

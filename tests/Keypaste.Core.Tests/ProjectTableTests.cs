@@ -45,7 +45,7 @@ public sealed class ProjectTableTests : IDisposable
 
         Assert.Equal(["dev", "staging", "prod"], table.Environments);
         Assert.Equal(["API_URL", "SESSION_SECRET"], table.Keys.Select(key => key.Name));
-        Assert.Equal(["https://dev.acme.test", null, "https://acme.test"], table.Keys[0].Cells.Select(cell => cell.Plain));
+        Assert.All(table.Keys[0].Cells, cell => Assert.Null(cell.Plain));
         Assert.Equal([true, false, true], table.Keys[0].Cells.Select(cell => cell.HasValue));
     }
 
@@ -54,7 +54,7 @@ public sealed class ProjectTableTests : IDisposable
     {
         var secret = Read().Keys.Single(key => key.Name == "SESSION_SECRET");
 
-        Assert.True(secret.IsHidden);
+        Assert.All(secret.Cells, cell => Assert.True(cell.IsHidden));
         Assert.All(secret.Cells, cell => Assert.Null(cell.Plain));
         Assert.DoesNotContain("made-up", secret.Cells[0].ToString(), StringComparison.Ordinal);
     }

@@ -102,7 +102,7 @@ internal sealed partial class HandEditsViewModel : ObservableObject, IDisposable
         {
             var ours = _table.SavedCell(edit.Key, Changes.Environment);
             var theirs = edit.Value;
-            var hidden = ours?.Row.IsHidden == true || (theirs is not null && ProjectTable.IsSecret(edit.Key, theirs));
+            var hidden = ours?.IsHidden == true || (theirs is not null && ProjectTable.Hides(ours?.Row.IsNotSecret == true, edit.Key, theirs));
             HoldsSecrets |= hidden;
             rows.Add(new HandEditRow(
                 EntryNameSanitizer.Sanitize(edit.Key).Text,

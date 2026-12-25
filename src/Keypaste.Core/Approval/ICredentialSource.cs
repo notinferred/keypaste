@@ -44,6 +44,12 @@ public interface ICredentialSource
     /// <returns>The stored type, or null when it keeps none or cannot be read, which counts as a Secret.</returns>
     FieldType? StoredType(EntryName name, string field) => null;
 
+    /// <summary>Whether the person marked the project's key a custom field holds "not secret", and the field shows (<see cref="Projects.NotSecretKeys"/>).</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The custom field's name.</param>
+    /// <returns>False when it has no mark, no mark shows it, or it cannot be read.</returns>
+    bool IsNotSecret(EntryName name, string field) => false;
+
     /// <summary>The type that decides a custom field on a path no agent rule decides: never looser than this computer recorded for it.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The custom field's name.</param>

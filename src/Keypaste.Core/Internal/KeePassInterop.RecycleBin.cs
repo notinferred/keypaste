@@ -64,7 +64,7 @@ internal sealed partial class KeePassInterop
             KindOf(entry),
             new DateTimeOffset(DateTime.SpecifyKind(entry.CreationTime, DateTimeKind.Utc)),
             [.. standard.Where(field => Holds(entry, field))],
-            FieldsOf(entry))
+            ShownFieldsOf(entry, entry))
         {
             Notes = NotesFieldOf(entry),
         };

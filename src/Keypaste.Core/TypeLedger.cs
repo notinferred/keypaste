@@ -8,11 +8,15 @@ namespace Keypaste.Core;
 /// <remarks>
 /// A type seen is held here, in memory, and written with the next sealed change to the rules, so seeing one forces no save of the vault.
 /// One seen but never written, because the app quit or failed first, is seen again at the next unlock as whatever the vault then stores.
+/// A type is known by its item and its field's name, so it follows a rename; the old name keeps its own, for whatever is next called that.
 /// </remarks>
 internal sealed class TypeLedger
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, FieldType> _seen = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, FieldType> _decided = new(StringComparer.Ordinal);
+    private readonly List<(string From, string To)> _renamed = [];
+    private readonly List<FieldRename> _renames = [];
     private IReadOnlyDictionary<string, FieldType> _recorded = new Dictionary<string, FieldType>(StringComparer.Ordinal);
     private bool _full;
 
@@ -36,6 +40,163 @@ internal sealed class TypeLedger
             {
                 _seen.Remove(key);
             }
+
+            foreach (var key in _decided.Where(decided => !records.TryGetValue(decided.Key, out var held) || held == decided.Value).Select(decided => decided.Key).ToList())
+            {
+                _decided.Remove(key);
+            }
+
+            // A field renamed before the records were read is known by its old name until now.
+            foreach (var (from, to) in _renamed)
+            {
+                Follow(from, to);
+            }
+
+            _renamed.Clear();
+        }
+    }
+
+    /// <summary>Takes the records a sealed change just wrote, which hold every type seen or decided so far, or the one the person confirmed in its place.</summary>
+    /// <param name="records">The records written.</param>
+    /// <param name="full">Whether some could not be kept.</param>
+    internal void Written(IReadOnlyDictionary<string, FieldType> records, bool full)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+
+        lock (_gate)
+        {
+            foreach (var key in _seen.Keys.Where(records.ContainsKey).ToList())
+            {
+                _seen.Remove(key);
+            }
+
+            _decided.Clear();
+            Load(records, full);
+        }
+    }
+
+    /// <summary>The renames of this unlock, in order, that a remembered block may still have to follow.</summary>
+    internal IReadOnlyList<FieldRename> Renames
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _renames];
+            }
+        }
+    }
+
+    /// <summary>Forgets renames the rules hold nothing more to follow for.</summary>
+    /// <param name="followed">What <see cref="Renames"/> gave.</param>
+    internal void Settle(IReadOnlyList<FieldRename> followed)
+    {
+        ArgumentNullException.ThrowIfNull(followed);
+
+        lock (_gate)
+        {
+            if (_renames.Take(followed.Count).SequenceEqual(followed))
+            {
+                _renames.RemoveRange(0, followed.Count);
+            }
+        }
+    }
+
+    /// <summary>Whether something seen, decided or renamed in this unlock is still to be written to the rules.</summary>
+    internal bool HoldsNews
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _seen.Count + _decided.Count + _renames.Count > 0;
+            }
+        }
+    }
+
+    /// <summary>The types this computer's keypaste decided anew for a value it wrote, in place of the stricter ones the rules record.</summary>
+    internal IReadOnlyDictionary<string, FieldType> Decided
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return new Dictionary<string, FieldType>(_decided, StringComparer.Ordinal);
+            }
+        }
+    }
+
+    /// <summary>Carries what a field is known by to the name it was given, unless that name is known by something stricter.</summary>
+    /// <param name="item">The item's UUID as hex.</param>
+    /// <param name="renames">Each field's old and new name, all given at once, so two can trade names.</param>
+    internal void Renamed(string item, IReadOnlyList<(string From, string To)> renames)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(renames);
+
+        List<(string From, string To)> keys = [.. renames.Select(rename => (Agents.AgentRules.RecordKey(item, rename.From), Agents.AgentRules.RecordKey(item, rename.To)))];
+
+        lock (_gate)
+        {
+            _renames.AddRange(renames.Select(rename => new FieldRename(item, rename.From, rename.To)));
+            List<(string To, FieldType Type)> known = [.. keys.Select(key => (key.To, Held(key.From))).Where(held => held.Item2 is not null).Select(held => (held.To, held.Item2!.Value))];
+
+            foreach (var (to, type) in known)
+            {
+                Know(to, type);
+            }
+
+            if (!Loaded)
+            {
+                _renamed.AddRange(keys);
+            }
+        }
+    }
+
+    /// <summary>Takes the type keypaste decided on this computer for a value it just wrote to a field whose type the person never picked.</summary>
+    /// <param name="item">The item's UUID as hex.</param>
+    /// <param name="field">The field's name.</param>
+    /// <param name="type">The type decided.</param>
+    internal void Redecided(string item, string field, FieldType type)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(field);
+
+        var key = Agents.AgentRules.RecordKey(item, field);
+
+        lock (_gate)
+        {
+            _seen.Remove(key);
+
+            if (Loaded && (!_recorded.TryGetValue(key, out var recorded) || recorded == type))
+            {
+                _decided.Remove(key);
+                return;
+            }
+
+            _decided[key] = type;
+        }
+    }
+
+    private FieldType? Held(string key) =>
+        _seen.TryGetValue(key, out var seen) ? seen
+            : _decided.TryGetValue(key, out var decided) ? decided
+            : _recorded.TryGetValue(key, out var recorded) ? recorded
+            : null;
+
+    private void Follow(string from, string to)
+    {
+        if (Held(from) is { } type)
+        {
+            Know(to, type);
+        }
+    }
+
+    private void Know(string key, FieldType type)
+    {
+        if (FieldTypes.Strictness(type) > 0 && (Held(key) is not { } held || FieldTypes.Strictness(type) > FieldTypes.Strictness(held)))
+        {
+            _seen[key] = type;
         }
     }
 
@@ -69,14 +230,15 @@ internal sealed class TypeLedger
 
         lock (_gate)
         {
-            FieldType? held = _seen.TryGetValue(key, out var seen) ? seen : _recorded.TryGetValue(key, out var recorded) ? recorded : null;
-
-            if (FieldTypes.Strictness(type) > 0 && (held is null || FieldTypes.Strictness(type) > FieldTypes.Strictness(held.Value)))
-            {
-                _seen[key] = type;
-            }
-
+            var held = Held(key);
+            Know(key, type);
             return held is { } known ? FieldTypes.Stricter(type, known) : _full ? FieldTypes.Stricter(type, FieldType.Secret) : type;
         }
     }
 }
+
+/// <summary>A field given another name.</summary>
+/// <param name="Item">The item's UUID as hex.</param>
+/// <param name="From">The name it had.</param>
+/// <param name="To">The name it has.</param>
+internal readonly record struct FieldRename(string Item, string From, string To);

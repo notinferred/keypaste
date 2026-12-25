@@ -99,6 +99,7 @@ public sealed class ValueSaveRequestTests : IDisposable
         Assert.Equal(_value, Reopened(vault => vault.ReadField(new EntryName("work", "stripe"), "STRIPE_KEY")));
         Assert.True(Reopened(vault => vault.Fields(new EntryName("work", "stripe"))!.Single().IsProtected));
         Assert.Equal(_value, Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme-api", "DATABASE_URL"), "DATABASE_URL")));
+        Assert.True(Reopened(vault => vault.Fields(EnvStore.VariableItem("acme-api", "DATABASE_URL"))!.Single().IsProtected));
     }
 
     [Fact]

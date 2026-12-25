@@ -59,6 +59,22 @@ public sealed class ProjectScreensExport
         Draw("PR2-table-rest", _ => { });
         Draw("PR2-table-hover", on => on.Cell("SESSION_SECRET", "dev").Focus());
         Draw("PR2-table-menu", on => on.OpenCellMenu("SESSION_SECRET", "staging"));
+        Draw("PR2-table-mark-not-secret", on =>
+        {
+            Assert.Equal(WriteOutcome.Saved, on.App.Session.Write(vault => HideAll(vault), _ => true).Outcome);
+            on.Table.Reload();
+            RenderedShell.Drain();
+            on.OpenCellMenu("NEXT_PUBLIC_SITE_URL", "dev");
+        });
+        Draw("PR2-table-one-key-not-secret", on =>
+        {
+            Assert.Equal(WriteOutcome.Saved, on.App.Session.Write(vault => HideAll(vault), _ => true).Outcome);
+            on.Table.Reload();
+            RenderedShell.Drain();
+            _ = on.Table.SetNotSecretAsync(on.Table.Find("NEXT_PUBLIC_SITE_URL")!, notSecret: true);
+            RenderedShell.Drain();
+        });
+        Draw("PR2-table-make-secret-again", on => on.OpenCellMenu("NEXT_PUBLIC_SITE_URL", "dev"));
         Draw("PR2-table-history", on =>
         {
             on.Choose(on.OpenCellMenu("SESSION_SECRET", "dev"), "CellHistory");
@@ -100,6 +116,12 @@ public sealed class ProjectScreensExport
             on.Table.BeginEdit(on.Table.Find("STRIPE_WEBHOOK_SECRET")!["staging"]);
         });
         Draw("PR5-missing-same-secret", on => on.Press("ShowSame"));
+    }
+
+    private static bool HideAll(Vault vault)
+    {
+        ProjectTableEdit.Apply(vault, ProjectTableSample.Shopfront, [.. new[] { "EMAIL_FROM", "NEXT_PUBLIC_SITE_URL", "NODE_ENV", "REVIEWS_ENABLED" }.Select(key => new ProjectTableChange(ProjectTableChangeKind.MakeSecret, key))]);
+        return true;
     }
 
     private void DrawChanges()

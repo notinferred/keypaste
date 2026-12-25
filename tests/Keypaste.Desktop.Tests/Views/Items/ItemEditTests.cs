@@ -831,7 +831,7 @@ public sealed class ItemEditTests
     /// </summary>
     [Theory]
     [InlineData("truenas.local", FieldType.Text)]
-    [InlineData("true ", FieldType.Checkbox)]
+    [InlineData("true ", FieldType.Text)]
     [InlineData("true", FieldType.Checkbox)]
     [InlineData("falsehood", FieldType.Text)]
     [InlineData("2026-12-01 14:30", FieldType.Text)]
@@ -937,7 +937,7 @@ public sealed class ItemEditTests
         SwappedSecret.DeleteThenType(shell.Window);
 
         Assert.True(added.TakesSecret);
-        Assert.True(added.Value.Holds("Qghp_0123456789abcdefghijABCD"), "the key after the swap landed elsewhere in the token");
+        Assert.True(added.Value.Holds("Qghp_abcdefghijklmnopqrstuvwxyz"), "the key after the swap landed elsewhere in the token");
     });
 
     /// <summary>The box's own menu takes the keyboard only for a moment, so the value is still being typed.</summary>

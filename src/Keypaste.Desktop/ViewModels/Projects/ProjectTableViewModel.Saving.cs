@@ -102,12 +102,12 @@ internal sealed partial class ProjectTableViewModel
         OnPropertyChanged(nameof(ChangesHoldSecrets));
 
         TableValue Before(TableCell cell) => !cell.Saved.HasValue ? TableValue.Missing
-            : cell.Row.IsHidden && !RevealsChanges ? new TableValue(Mask.Stored, cell.Saved.MoreLines, true, false)
-            : TableValue.Of(ReadSaved(cell), cell.Row.IsHidden, reveals: true);
+            : cell.Saved.IsHidden && !RevealsChanges ? new TableValue(Mask.Stored, cell.Saved.MoreLines, true, false)
+            : TableValue.Of(ReadSaved(cell), cell.Saved.IsHidden, reveals: true);
 
         TableValue After(TableCell cell) => !cell.HasValue ? TableValue.Missing
-            : cell.Row.IsHidden && !RevealsChanges ? new TableValue(Mask.Stored, cell.MoreLines, true, false)
-            : TableValue.Of(cell.Read(), cell.Row.IsHidden, reveals: true);
+            : cell.IsHidden && !RevealsChanges ? new TableValue(Mask.Stored, cell.MoreLines, true, false)
+            : TableValue.Of(cell.Read(), cell.IsHidden, reveals: true);
     }
 
     // What Loosening was last read for, as it is read from the vault and typing asks again at each character.
@@ -332,7 +332,7 @@ internal sealed partial class ProjectTableViewModel
 
         if (write.Outcome == WriteOutcome.Saved)
         {
-            _actions.Report(null);
+            _actions.Report(await GiveToAgentsHereAsync(changes.Where(change => change.Shape.Kind == ProjectTableChangeKind.MarkNotSecret).Select(change => change.Shape.Key).ToHashSet(StringComparer.Ordinal)).ConfigureAwait(true));
             return undo;
         }
 
@@ -343,6 +343,98 @@ internal sealed partial class ProjectTableViewModel
 
         _actions.Report(EntryNameSanitizer.SanitizeProse(write.Problem(redo) ?? Strings.NotSaved, 1024).Text);
         return null;
+    }
+
+    /// <summary>Has this computer give agents the values of keys marked "not secret" as what they now are; answers the problem, or null.</summary>
+    private async Task<string?> GiveToAgentsHereAsync(HashSet<string> marked)
+    {
+        if (marked.Count == 0)
+        {
+            return null;
+        }
+
+        var shown = _session.Read(vault => NotSecretKeys.Shown(vault, Project, marked), []) ?? [];
+        string? problem = null;
+
+        foreach (var (item, field, type) in shown)
+        {
+            problem = await _session.WritingAsync(() => _session.ConfirmTypes(item, [(field, type)])).ConfigureAwait(true) ?? problem;
+        }
+
+        return problem;
+    }
+
+    /// <summary>Whether agents on this computer still ask for a marked key's value, since it was marked on another one, which a file alone never opens to them.</summary>
+    /// <param name="row">The key.</param>
+    internal bool WaitsForAgentsHere(TableKeyRow row)
+    {
+        try
+        {
+            return row.IsNotSecret && _session.Read(
+                vault =>
+                {
+                    var rules = _session.ReadAgentRules(vault);
+                    return NotSecretKeys.Shown(vault, Project, new HashSet<string>(StringComparer.Ordinal) { row.Name })
+                        .Any(shown => shown.Item.Uuid is { } item && rules.ConfirmedFor(item, shown.Field) is { } recorded && FieldTypes.Strictness(recorded) > FieldTypes.Strictness(shown.Type));
+                },
+                false);
+        }
+        catch (VaultException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Has agents on this computer get the values of a key that was marked on another one.</summary>
+    /// <param name="row">The key.</param>
+    internal async Task LetAgentsHereAsync(TableKeyRow row)
+    {
+        var problem = await GiveToAgentsHereAsync(new HashSet<string>(StringComparer.Ordinal) { row.Name }).ConfigureAwait(true);
+        _actions.Report(problem);
+
+        if (problem is null)
+        {
+            _actions.Say(UseText.AgentsHereMayGet(row.ShownName), null, null);
+        }
+    }
+
+    /// <summary>Marks a key "not secret" or makes it secret again, at once, since hiding a value can't wait for Save.</summary>
+    /// <param name="row">The key.</param>
+    /// <param name="notSecret">Whether its values are to show.</param>
+    internal async Task SetNotSecretAsync(TableKeyRow row, bool notSecret)
+    {
+        if (IsSaving || row.IsNew)
+        {
+            return;
+        }
+
+        EndEdit();
+        IsSaving = true;
+
+        try
+        {
+            using var change = new HeldChange(new ProjectTableChange(notSecret ? ProjectTableChangeKind.MarkNotSecret : ProjectTableChangeKind.MakeSecret, row.Name));
+
+            if (await WriteAsync([change], Strings.RedoMark).ConfigureAwait(true) is not { } undo)
+            {
+                return;
+            }
+
+            if (!_disposed)
+            {
+                Load();
+            }
+
+            _actions.Say(
+                notSecret ? UseText.KeyIsNotSecret(row.ShownName) : UseText.KeyIsSecretAgain(row.ShownName),
+                notSecret ? Strings.AgentsMayGetItWithoutAsking : Strings.EarlierVersionsStayReadable,
+                Undoing(undo));
+        }
+        finally
+        {
+            IsSaving = false;
+            OnPropertyChanged(string.Empty);
+        }
     }
 
     /// <summary>Says a write with what it did to the .env files. A file left for the person to settle takes the notice's one button, so Undo goes.</summary>

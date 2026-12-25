@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
@@ -139,8 +140,44 @@ public sealed class ProjectTableTests(ITestOutputHelper output)
         Assert.True(full.Menu?.IsOpen);
     });
 
+    /// <summary>A hidden key's menu marks it "not secret", which shows it in every environment at once; a marked key's makes it secret again.</summary>
     [Fact]
-    public Task Same_in_all_shows_the_first_value_in_the_rest_and_never_a_secret() => HeadlessSession.On(() =>
+    public Task A_keys_menu_marks_it_not_secret_and_makes_it_secret_again() => HeadlessSession.On(async () =>
+    {
+        using var shell = Open(out var table, seed: vault =>
+        {
+            ProjectTableSample.Fill(vault);
+            ProjectTableEdit.Apply(vault, ProjectTableSample.Shopfront, [new ProjectTableChange(ProjectTableChangeKind.MakeSecret, "NODE_ENV")]);
+        });
+        Assert.All(Held(), cell => Assert.True(cell.IsHidden));
+
+        Choose("KeyMarkNotSecret");
+        await Eventually.HoldsAsync(() => table.Find("NODE_ENV")!.IsNotSecret, TimeSpan.FromSeconds(10), "the key was not marked");
+        Assert.All(Held(), cell => Assert.False(cell.IsHidden));
+        Assert.True(table.Find("SESSION_SECRET")!["dev"].IsHidden);
+
+        Choose("KeyMakeSecret");
+        await Eventually.HoldsAsync(() => !table.Find("NODE_ENV")!.IsNotSecret, TimeSpan.FromSeconds(10), "the key was not made secret again");
+        Assert.All(Held(), cell => Assert.True(cell.IsHidden));
+
+        IEnumerable<TableCell> Held() => table.Find("NODE_ENV")!.Cells.Where(cell => cell.HasValue);
+
+        void Choose(string item)
+        {
+            var cell = Cell(shell, "NODE_ENV", "dev");
+            cell.Focus();
+            shell.Window.KeyPressQwerty(PhysicalKey.F10, RawInputModifiers.Shift);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.F10, RawInputModifiers.Shift);
+            shell.Settle();
+            var choice = Assert.Single(cell.Menu!.Items.OfType<MenuItem>(), each => each.Name == item);
+            choice.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            cell.Menu.Hide();
+            shell.Settle();
+        }
+    });
+
+    [Fact]
+    public Task Same_in_all_repeats_the_first_value_hidden_whatever_it_is() => HeadlessSession.On(() =>
     {
         using var shell = Open(out var table);
         table.AddKey("SEARCH_ENABLED");
@@ -149,7 +186,7 @@ public sealed class ProjectTableTests(ITestOutputHelper output)
         adding.ValueFor("dev").Load("true");
         shell.Settle();
         Assert.True(shell.Named<CheckBox>("NewKeySame").IsChecked);
-        Assert.Equal(["true", "true"], Following(shell).Select(value => value.Text));
+        Assert.All(Following(shell), value => Assert.True(value.IsMasked));
 
         adding.Name = "SEARCH_SECRET";
         adding.ValueFor("dev").Load("made-up-secret");

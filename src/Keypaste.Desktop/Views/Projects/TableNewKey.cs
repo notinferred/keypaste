@@ -223,7 +223,7 @@ internal sealed class TableNewKey : Panel
     private TableValue Following(SecretField first)
     {
         var text = first.Compose();
-        return TableValue.Of(text, ProjectTable.IsSecret(_key.Name, text), reveals: false);
+        return TableValue.Of(text, ProjectTable.Hides(isNotSecret: false, _key.Name, text), reveals: false);
     }
 
     protected override Size MeasureOverride(Size availableSize)

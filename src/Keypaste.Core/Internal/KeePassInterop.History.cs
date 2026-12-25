@@ -27,7 +27,7 @@ internal sealed partial class KeePassInterop
         {
             PwEntry revision = found.Entry.History.GetAt(order[index]);
             revisions[index] = new EntryRevision(
-                index, revision.LastModificationTime, Read(revision, PathOf(found.Group)!), TagsOf(revision), FieldsOf(revision))
+                index, revision.LastModificationTime, Read(revision, PathOf(found.Group)!), TagsOf(revision), ShownFieldsOf(revision, found.Entry))
             {
                 Notes = NotesFieldOf(revision),
             };

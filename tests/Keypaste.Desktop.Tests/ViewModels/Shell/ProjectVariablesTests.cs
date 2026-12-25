@@ -113,7 +113,11 @@ public sealed class ProjectVariablesTests : IDisposable
     [Fact]
     public void A_variable_found_by_its_value_says_its_name_once()
     {
-        Write(_personal, vault => new EnvStore(vault).Set("billing", "dev", "HOST_NAME", "north-7", type: FieldType.Text).Refusal is null);
+        Write(_personal, vault =>
+        {
+            NotSecretKeys.Mark(vault, "billing", "HOST_NAME");
+            return new EnvStore(vault).Set("billing", "dev", "HOST_NAME", "north-7", type: FieldType.Text).Refusal is null;
+        });
         using var shell = Shell();
         shell.SearchBar.IsFocused = true;
         shell.SearchBar.Text = "north-7";
