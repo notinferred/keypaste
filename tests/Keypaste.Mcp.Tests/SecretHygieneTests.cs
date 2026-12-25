@@ -725,7 +725,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (var harness = new McpHarness(owner.PipeName, _vault.Path))
         {
-            var client = await harness.StartAsync("--allow-run");
+            var client = await harness.StartAsync();
             var work = Directory.CreateDirectory(Path.Combine(_directory, "work")).FullName;
 
             var run = await client.CallToolAsync(

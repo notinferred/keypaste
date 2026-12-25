@@ -308,10 +308,10 @@ public sealed class AgentsViewModelTests
         var sheet = Opened(screen, "Claude Code");
         Assert.Empty(on.Asked);
         Assert.Equal(
-            ("claude mcp add --scope user --transport stdio keypaste -- /usr/local/bin/keypaste mcp --all-vaults --client-label claude-code --allow-run", "Run it for me", "Then start a new Claude Code session."),
+            ("claude mcp add --scope user --transport stdio keypaste -- /usr/local/bin/keypaste mcp --all-vaults --client-label claude-code", "Run it for me", "Then start a new Claude Code session."),
             (sheet.Plan!.Lines, sheet.ConnectWords, sheet.NextWords));
         Assert.Equal(
-            "claude mcp add --scope user \\\n  --transport stdio keypaste \\\n  -- /usr/local/bin/keypaste mcp \\\n  --all-vaults \\\n  --client-label claude-code \\\n  --allow-run",
+            "claude mcp add --scope user \\\n  --transport stdio keypaste \\\n  -- /usr/local/bin/keypaste mcp \\\n  --all-vaults \\\n  --client-label claude-code",
             sheet.Plan.Shown);
         Assert.True(sheet.OffersCopy && sheet.OffersPrompt);
         sheet.ConnectCommand.Execute(null);

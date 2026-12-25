@@ -333,7 +333,7 @@ public sealed class SetupVerbTests
         harness.AssertExit(ExitCode.Success, RunSetup(harness, flag, "claude-code"));
 
         var call = Assert.Single(Ran(harness), Adds);
-        Assert.EndsWith("--client-label claude-code --allow-run", call, StringComparison.Ordinal);
+        Assert.EndsWith("--client-label claude-code", call, StringComparison.Ordinal);
         Assert.Contains("can see        what you allow it to, in the keypaste app", harness.Out, StringComparison.Ordinal);
         Assert.Equal(flag == "--client", harness.Err.Contains("keypaste setup: --client is now --tool; --client keeps working until keypaste 2.0", StringComparison.Ordinal));
     }

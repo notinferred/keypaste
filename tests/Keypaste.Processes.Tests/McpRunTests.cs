@@ -7,8 +7,8 @@ namespace Keypaste.Processes.Tests;
 /// <summary>
 /// The built run tool end to end, across real processes: tests/Keypaste.AppDriver holds the vault as the app does and draws its
 /// prompt windows, which a person answers, and
-/// keypaste mcp --allow-run starts the command with the approved value in its environment and returns its output scrubbed. An agent's
-/// commands are off until keypaste agents set turns them on through the owner, once the person allows it there, which seals the change, and every run is then asked.
+/// keypaste mcp starts the command with the approved value in its environment and returns its output scrubbed. An agent's
+/// commands get nothing until the person connects it in the vault, which seals the change, and every run is then asked.
 /// </summary>
 /// <remarks>The run's rules and its scrubbing are Mcp.Tests' and Core.Tests' run tool tests, in one process.</remarks>
 [Trait("Level", "Process")]
@@ -101,7 +101,7 @@ public sealed class McpRunTests
     }
 
     private static McpBridge Bridge(Workspace workspace, string pipe) =>
-        McpBridge.Start(workspace, exposure: null, label: "ci-probe", vault: null, "--approver", pipe, "--allow-run");
+        McpBridge.Start(workspace, exposure: null, label: "ci-probe", vault: null, "--approver", pipe);
 
     internal static JsonObject Run(string directory, string[] command, string[]? keys = null)
     {

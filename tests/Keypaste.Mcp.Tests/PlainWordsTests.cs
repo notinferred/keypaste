@@ -33,7 +33,7 @@ public sealed partial class PlainWordsTests
     {
         await using var harness = new McpHarness();
         harness.Source.With("env/dev", "STRIPE_KEY");
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
 
         List<(string Where, string Text)> said = [("instructions", client.ServerInstructions ?? string.Empty)];
 

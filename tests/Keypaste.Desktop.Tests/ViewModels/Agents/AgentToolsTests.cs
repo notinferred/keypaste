@@ -59,7 +59,7 @@ public sealed class AgentToolsTests : IDisposable
         Assert.Null(await plan!.RunAsync());
         Assert.Equal(plan.Lines.Split('\n'), _computer.Runner.Changes);
         Assert.StartsWith("claude mcp remove ", _computer.Runner.Changes[0], StringComparison.Ordinal);
-        Assert.EndsWith(" --client-label claude-code --allow-run", _computer.Runner.Changes[1], StringComparison.Ordinal);
+        Assert.EndsWith(" --client-label claude-code", _computer.Runner.Changes[1], StringComparison.Ordinal);
         Assert.DoesNotContain("work/", _computer.Runner.Changes[1], StringComparison.Ordinal);
     }
 

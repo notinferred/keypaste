@@ -157,7 +157,7 @@ public sealed class LockedAppTests
     public async Task WithTheAppLockedOnThisVault_EachRequestAndAListingWaits_AndOnceItsTimeRunsOutIsRefusedSayingToAskAgain_InOneLineTheAppWrote()
     {
         await using var harness = WithNobodyHoldingTheVault();
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
         var clock = new ManualClock();
         var appLog = Path.Combine(Path.GetDirectoryName(harness.AuditPath)!, "app-audit.jsonl");
         Assert.True(AuditLog.TryOpen(appLog, TimeProvider.System, out var log, out var error), error);
@@ -357,7 +357,7 @@ public sealed class LockedAppTests
     {
         await using var approver = new FakeApprover();
         await using var harness = new McpHarness(approver.PipeName) { InItsOwnHome = true };
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
         var waiting = new WaitingToUnlock(TimeProvider.System);
         using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
 
@@ -382,7 +382,7 @@ public sealed class LockedAppTests
         var waiting = new WaitingToUnlock(TimeProvider.System);
         using var app = new FakeAppStarter(() => Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System));
         harness.ClosedApp = new ClosedApp(app, Path.GetDirectoryName(harness.AuditPath)!, TimeProvider.System);
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
 
         var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "the request never waited on the started app's unlock screen");
@@ -469,7 +469,7 @@ public sealed class LockedAppTests
         await using var harness = new McpHarness(pipe) { InItsOwnHome = true };
         using var starter = new FakeAppStarter(() => null);
         harness.ClosedApp = new ClosedApp(starter, Path.GetDirectoryName(harness.AuditPath)!, TimeProvider.System);
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
         using var app = unlocked is { } open ? new RefusingPipe(open ? pipe : harness.LockedAppName!) : null;
         VaultClaim? held = null;
         Assert.True(unlocked is not null || VaultClaim.TryAcquire(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath, OwnerKind.DesktopApp, out held, out _));
@@ -567,7 +567,7 @@ public sealed class LockedAppTests
         var home = Path.GetDirectoryName(harness.AuditPath)!;
         using var starter = new FakeAppStarter(() => null);
         harness.ClosedApp = new ClosedApp(starter, home, TimeProvider.System);
-        var channels = harness.Serve("--allow-run");
+        var channels = harness.Serve();
         var clock = new ManualClock();
         Assert.True(AuditLog.TryOpen(harness.AuditPath, TimeProvider.System, out var log, out var error), error);
         using var opened = log;
@@ -1344,7 +1344,7 @@ public sealed class LockedAppTests
     public async Task ACancelledWaitTheAppCannotWrite_IsRecordedOnceByTheBridge(string tool)
     {
         await using var harness = WithNobodyHoldingTheVault();
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
         var clock = new ManualClock();
         var waiting = new WaitingToUnlock(clock, () => null);
         var delivered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1483,7 +1483,7 @@ public sealed class LockedAppTests
         await using var approver = new FakeApprover();
         approver.Start();
         await using var harness = new McpHarness(approver.PipeName) { InItsOwnHome = true };
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
         var waiting = new WaitingToUnlock(TimeProvider.System);
         using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
 
@@ -1500,7 +1500,7 @@ public sealed class LockedAppTests
     public async Task AnAppLockedOnAnotherVault_IsNotTold_AndTheRefusalIsTodays()
     {
         await using var harness = WithNobodyHoldingTheVault();
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
         var another = LockedAppEndpoint.NameFor(VaultIdentity.Of(
             Path.GetDirectoryName(harness.AuditPath)!,
             Path.Combine(Path.GetDirectoryName(harness.VaultPath)!, "other.kdbx")));

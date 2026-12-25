@@ -190,7 +190,7 @@ def main():
     time.sleep(2.0)
 
     with open(os.path.join(home, "bridge.stderr"), "wb") as bridge_stderr:
-        client = McpClient(tape, [options.keypaste, "mcp", "--vault", vault, "--client-label", CLIENT, "--allow-run"], env, bridge_stderr)
+        client = McpClient(tape, [options.keypaste, "mcp", "--vault", vault, "--client-label", CLIENT], env, bridge_stderr)
         client.reply(client.ask({
             "jsonrpc": "2.0",
             "id": 1,

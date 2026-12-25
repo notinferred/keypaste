@@ -201,7 +201,7 @@ ask_run() { # ask_run <id> <variable> <reference> <out> <err>
     jq -cn --argjson id "$1" --arg dir "$RUN_DIR" --arg name "$2" --arg reference "$3" \
       '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"run",arguments:{command:["sh","-c","printf %s \"$\($name)\" >received.txt; printf %s \"$\($name)\""],directory:$dir,env:{($name):$reference},reason:"ci custom field run probe"}}}'
     await_replies 30 "$4" "$1" || true
-  } | "$CLI" mcp --vault "$VAULT" --audit-log "$AUDIT" --approver "$PIPE" --client-label ci-probe --expose 'api/**' --allow-run \
+  } | "$CLI" mcp --vault "$VAULT" --audit-log "$AUDIT" --approver "$PIPE" --client-label ci-probe --expose 'api/**' \
         >"$4" 2>"$5" || die "keypaste mcp exited non-zero"
 }
 # The allowed run hands its command exactly the referenced field, in its environment alone: every temporary file of the

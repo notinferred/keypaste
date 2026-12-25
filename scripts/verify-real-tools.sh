@@ -169,7 +169,7 @@ header() { sed -n -E "s/^$1 +//p" "$OUT" | head -n 1; }
 # The arguments every tool's entry starts the bridge with, labelled with the tool's id.
 expected_args() {
   jq -cn --arg vault "$PIN_VAULT" --arg audit "$PIN_AUDIT" --arg approver "$PIN_APPROVER" --arg label "$1" \
-    '["mcp", "--vault", $vault, "--audit-log", $audit, "--approver", $approver, "--client-label", $label, "--allow-run"]'
+    '["mcp", "--vault", $vault, "--audit-log", $audit, "--approver", $approver, "--client-label", $label]'
 }
 
 # The first object in a tool's JSON that names a command and its arguments.

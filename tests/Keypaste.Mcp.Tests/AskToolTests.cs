@@ -147,21 +147,6 @@ public sealed class AskToolTests
         Assert.Equal(ToolText.Cooldown, TextOf(unasked));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task The_owner_is_told_whether_this_agent_can_run_what_is_typed_for_one_run(bool allowRun)
-    {
-        await using var harness = new McpHarness();
-        harness.Approver.Names = Holding("STRIPE_KEY");
-        harness.Approver.Start();
-        var client = allowRun ? await harness.StartAsync("--allow-run") : await harness.StartAsync();
-
-        await AskAsync(client, _key);
-
-        Assert.Equal(allowRun, Assert.Single(harness.Approver.ValuesReceived).AllowRun);
-    }
-
     [Fact]
     public async Task An_allowed_set_returns_every_value_by_its_id_when_names_repeat()
     {

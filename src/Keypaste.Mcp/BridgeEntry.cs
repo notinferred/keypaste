@@ -14,7 +14,7 @@ namespace Keypaste.Mcp;
 
 /// <summary>
 /// The MCP bridge, which <c>keypaste mcp</c> enters through <see cref="RunAsync"/> before any vault
-/// access: four tools, or five with <c>--allow-run</c>, over stdio, denying everything.
+/// access: five tools over stdio, denying everything.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -100,11 +100,8 @@ public static class BridgeEntry
         McpServer? named = null;
         await using var vaults = BridgeVaults.Connect(options, inputEnded.Token, ClosedApp.ForThisProcess(home), () => named is null ? null : McpAudit.AttachIdentity(named.ClientInfo, options));
 
-        if (options.AllowRun)
-        {
-            // Every child of this process is a run's, or the app a request started, which is spared, so orphans a run leaves behind can be found.
-            CapturedLaunch.AdoptOrphans();
-        }
+        // Every child of this process is a run's, or the app a request started, which is spared, so orphans a run leaves behind can be found.
+        CapturedLaunch.AdoptOrphans();
 
         var serverOptions = McpOptionsFor(options, vaults, audit);
         Task? announcing = null;
@@ -135,7 +132,7 @@ public static class BridgeEntry
     }
 
     /// <summary>What the bridge tells an MCP client it is, and the whole set of tools it serves over <paramref name="vaults"/>.</summary>
-    /// <param name="options">How the bridge was started, which decides whether the run tool is served.</param>
+    /// <param name="options">How the bridge was started.</param>
     /// <param name="vaults">The vaults every tool reaches.</param>
     /// <param name="audit">Where each tool records the calls no owner recorded.</param>
     /// <param name="listing">Where find's overview reads names, when not from <paramref name="vaults"/>.</param>
@@ -145,21 +142,14 @@ public static class BridgeEntry
         {
             ServerInfo = new Implementation { Name = "keypaste", Version = CoreInfo.Version },
             ServerInstructions = ToolText.ServerInstructions
-                + (options.AllowRun ? ToolText.RunInstructions : string.Empty)
                 + (vaults.Several ? ToolText.VaultsInstructions : string.Empty),
             Capabilities = new ServerCapabilities { Tools = new ToolsCapability() },
             ToolCollection = [],
         };
 
-        // Registered explicitly rather than by scanning the assembly: these are the whole surface, and run
-        // is another only when the person started this bridge with --allow-run, so no existing configuration
-        // gains command execution on upgrade.
+        // Registered explicitly rather than by scanning the assembly: these are the whole surface.
         serverOptions.ToolCollection.Add(new FindTool(vaults, listing ?? vaults, options, audit));
-
-        if (options.AllowRun)
-        {
-            serverOptions.ToolCollection.Add(new RunTool(options, vaults, audit));
-        }
+        serverOptions.ToolCollection.Add(new RunTool(options, vaults, audit));
 
         // Offered to every agent: each asks the person, and a value they type is never sent back (SECURITY.md law 2).
         serverOptions.ToolCollection.Add(new AskTool(options, vaults, audit));
