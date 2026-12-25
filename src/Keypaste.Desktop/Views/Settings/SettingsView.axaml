@@ -160,26 +160,8 @@
                         </Panel>
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
-                    <!-- The line that loads a project folder's stage into a terminal; keypaste never edits the shell's file. -->
-                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.ShellHook}">
-                      <TextBlock Name="ShellHookLine" Classes="cell" Classes.mono="{Binding !ShellHookNeedsLink}" Classes.muted="{Binding ShellHookNeedsLink}" Text="{Binding ShellHookStatus}" ToolTip.Tip="{Binding ShellHookStatus}" />
-                      <ctl:FieldRow.Actions>
-                        <Panel>
-                          <Button Name="CopyShellHook" Classes="ghost" Command="{Binding CopyShellHookCommand}" IsVisible="{Binding !ShellHookNeedsLink}"
-                                  AutomationProperties.Name="{x:Static res:Strings.CopyTheShellHookLine}">
-                            <StackPanel Classes="icon-words">
-                              <ctl:KpIcon Icon="copy" />
-                              <TextBlock Text="{x:Static res:Strings.Copy}" />
-                            </StackPanel>
-                          </Button>
-                          <Button Name="LinkCliForShellHook" Classes="ghost" Content="{x:Static res:Strings.Link}" Command="{Binding LinkCliCommand}" IsVisible="{Binding ShellHookNeedsLink}"
-                                  AutomationProperties.Name="{x:Static res:Strings.LinkTheKeypasteCommand}" />
-                        </Panel>
-                      </ctl:FieldRow.Actions>
-                    </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </ctl:BoxedTable>
-                <TextBlock ctl:MachineRuns.InText="True" Name="ShellHookNote" Classes="table-note" Text="{Binding ShellHookNote}" IsVisible="{Binding !ShellHookNeedsLink}" />
                 <TextBlock ctl:MachineRuns.InText="True" Name="CliLinkNote" Classes="table-note" Text="{Binding CliLinkNote}" IsVisible="{Binding HasCliLinkNote}" />
                 <ctl:Card Name="CliReplaceForm" Classes="danger" IsVisible="{Binding IsConfirmingCliReplace}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelReplaceCliCommand}">
                   <StackPanel Classes="form-body">

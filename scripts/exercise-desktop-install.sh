@@ -12,8 +12,7 @@
 #
 # On macOS the DMG is quarantined as a browser download and its keypaste.app copied to /Applications, where
 # Gatekeeper must refuse the unsigned copy (gatekeeper); docs/desktop.md's override then clears the quarantine
-# and the session runs on that copy. Whether Terminal runs the copy's launcher, quarantined and cleared, is
-# recorded and not judged.
+# and the session runs on that copy.
 #
 # Checks, in order: candidate, install, gatekeeper (macOS), first-window, unlock, entry-list, edit, env-run,
 # approval, terminal. A check passes only on its evidence, is unreached when its action could not be done or an
@@ -155,10 +154,10 @@ classify() {
   if judge add-variable; then
     ran="$(fact_of "$dir" run_output)"; got="$(fact_of "$dir" get_output)"; typed="$(fact_of "$dir" variable_value)"
     if [ "$(fact_of "$dir" vault_changed_by_variable)" != true ]; then result=contradiction; why='Return kept the edit and the vault file did not change'
-    elif [ -z "$ran" ] || [ -z "$got" ]; then result=contradiction; why="keypaste run or get printed nothing for $VARIABLE"
-    elif [ "$ran" != "$got" ]; then result=contradiction; why='keypaste run injected a value other than the one keypaste get reads'
-    elif [ "$ran" != "$typed" ]; then result=contradiction; why="keypaste run injected a $VARIABLE other than the one typed in the app"
-    else result=pass; why="keypaste run injected the $VARIABLE value typed into the project's last row"
+    elif [ -z "$ran" ] || [ -z "$got" ]; then result=contradiction; why="keypaste project export or get printed nothing for $VARIABLE"
+    elif [ "$ran" != "$got" ]; then result=contradiction; why='keypaste project export gave a value other than the one keypaste get reads'
+    elif [ "$ran" != "$typed" ]; then result=contradiction; why="keypaste project export gave a $VARIABLE other than the one typed in the app"
+    else result=pass; why="keypaste project export gave the $VARIABLE value typed into the project's last row"
     fi
   fi
   emit env-run
@@ -384,11 +383,10 @@ first_session() {
 }
 
 env_run() {
-  local child="${BASH:-/bin/bash}"
   fact env_list "$(cli project show "$PROJECT" 2>&1 || true)"
   # The app adds a new key as an item of its own, env/<project>/<KEY>.
   fact get_output "$(cli get "env/$PROJECT/$VARIABLE" --field "$VARIABLE" --reveal 2>/dev/null || true)"
-  fact run_output "$(printf '%s\n' "$MASTER" | "$KP" run "$PROJECT" --vault "$VAULT_NATIVE" -- "$child" -c "printf %s \"\$$VARIABLE\"" 2>/dev/null | tr -d '\r' || true)"
+  fact run_output "$(cli project export "$PROJECT" --reveal --stdout 2>/dev/null | sed -n "s/^$VARIABLE=//p" || true)"
 }
 
 approval() {
@@ -467,12 +465,10 @@ run_all() {
     if [ "$(platform)" = windows ]; then act terminal-shell terminal_shell || true; fi
     if [ "$(platform)" = macos ]; then
       act gatekeeper mac_gatekeeper "$APP" || true
-      fact launcher_quarantined "$(mac_launcher "$APP")"
       act override xattr -dr com.apple.quarantine "$APP" || cleared=false
       fact quarantined_files_after_override "$(mac_quarantined "$APP")"
       # A copy still quarantined would only show Gatekeeper's dialog again, so the session is not attempted.
       [ "$(mac_quarantined "$APP")" = 0 ] || cleared=false
-      fact launcher_cleared "$(mac_launcher "$APP")"
     fi
     if [ "$cleared" = true ]; then first_session || true; fi
     app_stop

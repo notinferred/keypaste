@@ -42,7 +42,7 @@ public sealed class SecretHygieneTests
     [InlineData(ExitCode.Success, "project", "ls", "--json")]
     [InlineData(ExitCode.Success, "project", "show", "hygiene", "--json")]
     [InlineData(ExitCode.Success, "project", "show", "hygiene", "--stages")]
-    [InlineData(ExitCode.Success, "project", "export", "hygiene")]
+    [InlineData(ExitCode.UsageError, "project", "export", "hygiene")]
     [InlineData(ExitCode.Success, "project", "diff", "hygiene")]
     [InlineData(ExitCode.Success, "ls", "--json")]
     [InlineData(ExitCode.Success, "project", "tag", "hygiene", "secrets/target", "--stage", "prod", "--yes")]
@@ -444,22 +444,6 @@ public sealed class SecretHygieneTests
     }
 
     [Fact]
-    public void EnvExportReferences_NeverContainsAValue()
-    {
-        using var harness = new CliHarness();
-        Seed(harness);
-        var path = Path.Combine(harness.Directory, ".env.keypaste");
-
-        harness.Prompt.Enqueue(Master);
-        Assert.Equal(ExitCode.Success, harness.Run("project", "export", "hygiene", "--vault", harness.VaultPath));
-        harness.Prompt.Enqueue(Master);
-        Assert.Equal(ExitCode.Success, harness.Run("project", "export", "hygiene", path, "--vault", harness.VaultPath));
-
-        Assert.Contains("[hygiene id=", harness.Out + File.ReadAllText(path), StringComparison.Ordinal);
-        Assert.DoesNotContain(SentinelPassword, harness.Out + harness.Err + File.ReadAllText(path), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void EnvDiff_NeverPrintsAValue()
     {
         using var harness = new CliHarness();
@@ -480,82 +464,6 @@ public sealed class SecretHygieneTests
         foreach (var sentinel in new[] { SentinelPassword, SentinelNotes })
         {
             Assert.DoesNotContain(sentinel, harness.Out + harness.Err, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public void RunReferenceFailure_NeverPrintsAValue()
-    {
-        using var harness = new CliHarness();
-        Seed(harness);
-        harness.ConsoleStyle.Terminal = true;
-
-        using (var vault = ClaimedVault.Open(harness.VaultPath, Master))
-        {
-            ExpiredHolder(vault, "Stale", "env:hygiene", "STALE_KEY");
-            vault.Save();
-        }
-
-        var file = Path.Combine(harness.Directory, "refs.env");
-        File.WriteAllText(file, "API=kp://hygiene/dev/API_KEY\nNOPE=kp://hygiene/dev/ABSENT\nUSER=kp:///secrets/target#username\n");
-
-        harness.Prompt.Enqueue(Master);
-        Assert.Equal(ExitCode.InternalError, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));
-
-        Assert.Contains("NOPE", harness.Err, StringComparison.Ordinal);
-        Assert.DoesNotContain("STALE_KEY", harness.Err, StringComparison.Ordinal);
-        Assert.Empty(harness.ProcessLauncher.Started);
-        foreach (var sentinel in new[] { SentinelPassword, SentinelUsername, SentinelNotes })
-        {
-            Assert.DoesNotContain(sentinel, harness.Out + harness.Err, StringComparison.Ordinal);
-        }
-    }
-
-    /// <summary>
-    /// A run Terminal starts for the app's Run confirmation says it is starting and summarises the set,
-    /// or says why nothing started. None of those lines may carry a value or the pass, which is a bearer
-    /// for its one run; a malformed pass is not repeated either, since it may be a secret pasted into
-    /// the wrong place.
-    /// </summary>
-    [Fact]
-    public async Task RunConfirmedInTheApp_NeverPrintsAValueOrThePass()
-    {
-        using var harness = new CliHarness();
-        Seed(harness);
-        harness.ConsoleStyle.Terminal = true;
-        var pipe = "keypaste-tests-" + Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
-        harness.Environment[Core.Ipc.ApproverEndpoint.EnvironmentVariable] = pipe;
-        harness.Environment[KeypasteHome.EnvironmentVariable] = harness.Directory;
-        var command = UnlockedOwner.InTerminal("deploy");
-
-        await using var owner = UnlockedOwner.Start(harness, pipe, Master, Core.Approval.ApprovalAnswer.Denied);
-        var released = owner.Confirm("hygiene", EnvProfileNames.Default, harness.WorkingDirectory, command);
-        var changed = owner.Confirm("hygiene", EnvProfileNames.Default, harness.WorkingDirectory, command);
-
-        int RunWith(string pass)
-        {
-            harness.Environment[Core.Approval.LaunchPasses.EnvironmentVariable] = pass;
-            return harness.Run(["run", "--session", "--vault", harness.VaultPath, "hygiene", "--", .. command]);
-        }
-
-        Assert.Equal(ExitCode.Success, RunWith(released));
-        Assert.Equal(ExitCode.InternalError, RunWith(released));
-        owner.Edit(vault => ProjectVariables.Set(vault, "hygiene", "ADDED", SentinelNotes));
-        Assert.Equal(ExitCode.InternalError, RunWith(changed));
-        Assert.Equal(ExitCode.UsageError, RunWith(SentinelPassword));
-
-        // The positive half: the set was released, and every line under test was printed.
-        Assert.Equal(SentinelPassword, harness.ProcessLauncher.Environment["API_KEY"]);
-        Assert.Contains("starting with hygiene", harness.Err, StringComparison.Ordinal);
-        Assert.Contains("1 injected", harness.Err, StringComparison.Ordinal);
-        Assert.Contains("expired or was already used", harness.Err, StringComparison.Ordinal);
-        Assert.Contains("variables changed after you started the run", harness.Err, StringComparison.Ordinal);
-        Assert.Contains("does not hold a run started", harness.Err, StringComparison.Ordinal);
-
-        foreach (var sentinel in _everySentinel.Concat([released, changed]))
-        {
-            Assert.DoesNotContain(sentinel, harness.Out, StringComparison.Ordinal);
-            Assert.DoesNotContain(sentinel, harness.Err, StringComparison.Ordinal);
         }
     }
 

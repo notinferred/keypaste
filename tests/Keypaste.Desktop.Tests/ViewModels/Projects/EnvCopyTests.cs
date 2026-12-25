@@ -142,7 +142,7 @@ public sealed class EnvCopyTests : IDisposable
         Assert.DoesNotContain(_devValue, _clipboard.Content, StringComparison.Ordinal);
         Assert.False(_countdown.IsCounting);
 
-        Assert.True(EnvReferenceFile.TryParse(System.Text.Encoding.UTF8.GetBytes("DATABASE_URL=" + _clipboard.Content + "\n"), out var document));
+        var document = ReferenceDocuments.Of("DATABASE_URL=" + _clipboard.Content);
         var resolved = EnvReferenceResolution.Resolve(_session.Unlocked!, document, _clock);
         Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
         var source = Assert.Single(resolved.Sources);

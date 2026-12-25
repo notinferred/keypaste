@@ -63,12 +63,6 @@ internal interface IVaultFilePicker
     /// <remarks>A folder can always be chosen, where a dialog that hides dot-files cannot show <c>.env</c> itself.</remarks>
     Task<string?> PickDotEnvFolderAsync(string? startIn) => PickFolderAsync();
 
-    /// <summary>Asks where a <c>.env.keypaste</c> of references should go. Null when the person cancelled.</summary>
-    /// <param name="suggestedName">The file name the dialog starts with.</param>
-    /// <param name="directory">Where the dialog opens, when the project has a mapped directory.</param>
-    /// <remarks>The dialog asks before replacing a file; what it writes holds references and never a value.</remarks>
-    Task<string?> PickReferenceFileAsync(string suggestedName, string? directory) => Task.FromResult<string?>(null);
-
     /// <summary>Asks which file to attach to an item. Null when the person cancelled.</summary>
     /// <remarks>Read, never written, opened in another program or run.</remarks>
     Task<string?> PickAttachmentAsync() => Task.FromResult<string?>(null);

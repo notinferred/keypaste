@@ -69,7 +69,7 @@ public sealed class LogViewModelTests : IDisposable
     public void A_refused_unasked_value_request_offers_let_it_ask_again_and_nothing_else_does()
     {
         AuditRecord Value(AuditMethod method) => RequestRecords.Value(
-            AuditClient.Of(AuditActor.Agent, "Claude Code", "2.1.0", "claude-code"), "acme/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, Keypaste.Core.Approval.ValueRequester.Agent, ["**"], "session-one", _vault);
+            AuditClient.Of(AuditActor.Agent, "Claude Code", "2.1.0", "claude-code"), "acme/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ["**"], "session-one", _vault);
 
         _home.Write(Value(AuditMethod.Prompt), Value(AuditMethod.NameDenied));
         List<AuditEntry> asked = [];
@@ -102,7 +102,7 @@ public sealed class LogViewModelTests : IDisposable
     public void A_refused_unasked_line_with_no_requester_offers_no_let_it_ask_again()
     {
         var line = RequestRecords.Value(
-            AuditClient.Of(AuditActor.Terminal, Core.Ownership.SessionAuthority.RunnerClient, "2.1.0", null), "acme/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, AuditMethod.NameDenied, "refused", null, null, Keypaste.Core.Approval.ValueRequester.Agent, ["**"], "session-one", _vault);
+            AuditClient.Of(AuditActor.Terminal, "keypaste run", "2.1.0", null), "acme/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, AuditMethod.NameDenied, "refused", null, null, ["**"], "session-one", _vault);
         _home.Write(line with { Requester = null });
         var model = new LogViewModel(_home.Home, letAskAgain: _ => true);
 

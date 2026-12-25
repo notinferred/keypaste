@@ -180,7 +180,6 @@ internal sealed class AppCommands : IShellMenus
             });
         var removePairing = Routed(Strings.RemovePairing, () => Settings()?.BrowserFill, browser => browser.AskRemoveCommand, _ => Target<PairingItem>()) with { Icon = "trash", IsDestructive = true };
         var changeBrowserHost = Routed(Strings.TurnOnForThisBrowser, () => Settings()?.BrowserHosts, hosts => hosts.ChangeCommand, _ => Target<BrowserHostRow>()) with { Icon = "globe", Says = () => Target<BrowserHostRow>()?.ActionName ?? Strings.TurnOnForThisBrowser };
-        var exportReferences = Routed(Strings.ExportEnvKeypasteLabel, Project, project => project.Copy.ExportReferencesCommand) with { Icon = "download" };
         var newProject = Routed(Strings.NewProjectLabel, Unmodal, shell => shell.NewProjectCommand);
         var importFromAnotherApp = new AppCommand(ImportHeader, [], CanImport, () => Unmodal()?.ImportCommand.Press());
         var importEnv = new AppCommand(Strings.ImportEnvLabel, [], () => Unmodal() is not null, () => Unmodal()?.ImportEnvCommand.Press());
@@ -208,7 +207,6 @@ internal sealed class AppCommands : IShellMenus
             importEnv,
             Routed(Strings.OpenShareLink, Unmodal, shell => shell.OpenShareLinkCommand),
             new AppCommand(Strings.ExportLabel, [], () => Unmodal() is { } shell && shell.ExportCommand.CanExecute(null), () => Unmodal()?.ExportCommand.Execute(null)),
-            exportReferences,
             _line,
             Folder(
                 Strings.ThisComputer,

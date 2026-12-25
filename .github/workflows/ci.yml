@@ -249,11 +249,6 @@ jobs:
         shell: powershell
         run: ./scripts/verify.ps1 --list
 
-      - name: Verify the PowerShell hook installs and loads nothing without a console
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: ./scripts/verify-shell-hook.ps1
-
       - name: Keep the test reports and their timings
         if: always()
         continue-on-error: true
@@ -342,9 +337,8 @@ jobs:
         with:
           native-libraries: save
 
-      # zsh for the shell hook's gate, which otherwise checks bash alone.
-      - name: Install the native toolchain and zsh
-        run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev zsh
+      - name: Install the native toolchain
+        run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev
 
       - name: Publish the CLI with NativeAOT and verify the binary
         shell: bash
@@ -460,15 +454,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Install zsh for the shell hook's tests and gate
-        if: runner.os == 'Linux'
-        run: bash scripts/apt-install.sh --no-install-recommends zsh
-
       - name: Drive the desktop gates
         shell: bash
-        env:
-          # Linux has zsh now and bash always, so the shell hook's tests fail rather than skip without them; Windows skips the class.
-          KEYPASTE_SHELLS: required
         run: bash scripts/verify.sh desktop-gates
 
       - name: Keep the test reports and their timings
@@ -563,9 +550,6 @@ jobs:
 
       - name: Drive the desktop gates
         shell: bash
-        env:
-          # macOS ships zsh and bash, so the shell hook's tests fail rather than skip without them.
-          KEYPASTE_SHELLS: required
         run: bash scripts/verify.sh desktop-gates
 
       - name: Keep the test reports and their timings

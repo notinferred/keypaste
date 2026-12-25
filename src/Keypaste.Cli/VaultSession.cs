@@ -22,10 +22,13 @@ namespace Keypaste.Cli;
 /// </remarks>
 internal static class VaultSession
 {
+    /// <summary>How long a password read from standard input may stay quiet before it is said what is waited for.</summary>
+    internal static readonly TimeSpan QuietInput = TimeSpan.FromSeconds(3);
+
     /// <summary>What a refused open adds when the missing factor may be a hardware key, which only the app asks.</summary>
     internal const string HardwareKeyRefusal =
         "keypaste: a vault that also needs a YubiKey opens only in the desktop app; the CLI cannot ask a hardware key. "
-        + "While the app has the vault open, `keypaste run` and edits such as `keypaste set` reach it there.";
+        + "While the app has the vault open, edits such as `keypaste set` reach it there.";
 
     /// <summary>What a verb that sets a master password says when standard input held more.</summary>
     internal const string OneLineMasterPassword = "A master password is one line, given twice.";
@@ -50,6 +53,18 @@ internal static class VaultSession
         string path, ParseResult line, CliContext context, Func<Vault, int> body, bool namesHardwareKeys = false) =>
         OpenUnder(path, line, context, claim: null, body, namesHardwareKeys);
 
+    /// <summary>Reads the master password, saying so when standard input stays quiet, as under a tool that gives a command an input nobody types into.</summary>
+    private static SecretBuffer? ReadMaster(CliContext context)
+    {
+        using var quiet = context.Prompt.IsInteractive ? null : context.Clock.CreateTimer(
+            _ => context.Stderr.WriteLine("keypaste: waiting for the master password on standard input"),
+            state: null,
+            dueTime: QuietInput,
+            period: Timeout.InfiniteTimeSpan);
+
+        return context.Prompt.ReadSecret(EditLines.Ask(context, "Master password: "));
+    }
+
     private static int OpenUnder(
         string path, ParseResult line, CliContext context, VaultClaim? claim, Func<Vault, int> body, bool namesHardwareKeys = false)
     {
@@ -64,7 +79,7 @@ internal static class VaultSession
             return ExitCode.NotFound;
         }
 
-        using var master = context.Prompt.ReadSecret(EditLines.Ask(context, "Master password: "));
+        using var master = ReadMaster(context);
         if (master is null)
         {
             context.Refuse("keypaste: no master password given");
@@ -247,29 +262,6 @@ internal static class VaultSession
     }
 
     /// <summary>
-    /// Opens the vault under its claim, so <paramref name="body"/> may save, or, while something else holds it or its file is read-only, to read alone, as
-    /// <see cref="Open"/> does, for a verb that reads and saves only bookkeeping it can do without.
-    /// </summary>
-    /// <param name="path">The vault, already resolved by <see cref="VaultLocator.TryResolve"/>.</param>
-    /// <param name="line">The parsed command line, for <c>--keyfile</c>.</param>
-    /// <param name="context">Where prompts and errors go.</param>
-    /// <param name="body">What to do with the open vault, told whether it may save.</param>
-    internal static int OpenHeldOrRead(string path, ParseResult line, CliContext context, Func<Vault, bool, int> body)
-    {
-        var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
-
-        if (!VaultClaim.TryAcquire(home, path, OwnerKind.CommandLine, out var claim, out _, out _))
-        {
-            return OpenUnder(path, line, context, claim: null, vault => body(vault, false));
-        }
-
-        using (claim)
-        {
-            return OpenUnder(path, line, context, claim, vault => body(vault, vault.WriteBlock is null));
-        }
-    }
-
-    /// <summary>
     /// Takes the vault's claim, then opens it and runs <paramref name="body"/>, for a verb that saves.
     /// </summary>
     /// <remarks>
@@ -403,7 +395,7 @@ internal static class VaultSession
     /// <para>
     /// <b>The warning is on stderr and happens once.</b> A hashed-any-file keyfile is one edit away
     /// from losing the vault and somebody should hear so, but <c>keypaste get</c> is piped into
-    /// other programs and <c>keypaste run</c> hands its stdout to a child. Saying it on stdout
+    /// other programs. Saying it on stdout
     /// would put a sentence about key material into somebody's script output, which is the rule
     /// <see cref="Announce"/> already follows.
     /// </para>
@@ -519,7 +511,7 @@ internal static class VaultSession
     /// </summary>
     /// <remarks>
     /// <para>
-    /// For <c>keypaste run</c>, whose second phase is a child process that may last hours. Holding
+    /// For <c>keypaste get</c>, whose second phase may wait to clear the clipboard. Holding
     /// a decrypted database open for the lifetime of something unrelated is not a thing a
     /// credential tool gets to do, and making that an ordering rule every future verb has to
     /// remember would be a matter of time.
@@ -555,36 +547,6 @@ internal static class VaultSession
         });
 
         // By this line the vault has been disposed and the master password buffer zeroed.
-        return exit == ExitCode.Success && loaded is not null ? use(loaded) : exit;
-    }
-
-    /// <summary>
-    /// <see cref="OpenThen{T}"/> under the vault's claim when it can be taken, so <paramref name="load"/> may save bookkeeping, or to
-    /// read alone while something else holds it, as <see cref="OpenHeldOrRead"/> does.
-    /// </summary>
-    /// <typeparam name="T">What the first phase takes out of the vault.</typeparam>
-    /// <param name="path">The vault file.</param>
-    /// <param name="line">The parsed command line, for <c>--keyfile</c>.</param>
-    /// <param name="context">Where prompts and errors go.</param>
-    /// <param name="load">Reads the vault, told whether it may save. Returns an exit code, and what to hand on.</param>
-    /// <param name="use">Runs after the vault has been disposed and its claim let go.</param>
-    internal static int OpenHeldOrReadThen<T>(
-        string path,
-        ParseResult line,
-        CliContext context,
-        Func<Vault, bool, (int Exit, T? Loaded)> load,
-        Func<T, int> use)
-        where T : class
-    {
-        T? loaded = null;
-
-        var exit = OpenHeldOrRead(path, line, context, (vault, canSave) =>
-        {
-            var (code, value) = load(vault, canSave);
-            loaded = value;
-            return code;
-        });
-
         return exit == ExitCode.Success && loaded is not null ? use(loaded) : exit;
     }
 

@@ -6,7 +6,6 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
-using Keypaste.Core.Projects;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
@@ -46,7 +45,6 @@ public sealed class OpenVaultsTests : IDisposable
     // Another program's clock, a minute behind the app's, so its stamps come before any edit made in the app.
     private readonly ManualClock _otherProgram = new(AppClock.Start - TimeSpan.FromMinutes(1));
     private readonly Dictionary<AppVaultSession, HeldPrompt> _prompts = [];
-    private PeerLineage? _peer;
     private readonly OpenVaults _vaults;
     private readonly OpenVault _personal;
     private readonly OpenVault _acme;
@@ -71,7 +69,7 @@ public sealed class OpenVaultsTests : IDisposable
             {
                 var prompt = new HeldPrompt();
                 _prompts[session] = prompt;
-                return new AppAuthority(session, approverOverride: null, () => prompt, turns: vaults.Turns, otherKeys: () => vaults.KeysBesides(session), pairings: vaults.Pairings, otherVaults: () => vaults.UnlockedBesides(session), started: authority => authority.Peer = () => _peer ?? PipeCaller.Lineage);
+                return new AppAuthority(session, approverOverride: null, () => prompt, turns: vaults.Turns, otherKeys: () => vaults.KeysBesides(session), pairings: vaults.Pairings);
             });
 #pragma warning restore CA2000
         _personal = _vaults.InView;
@@ -342,73 +340,6 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Equal(AuditDecision.Denied, reply?.Decision);
         Assert.Null(reply?.Value);
         Assert.False(_prompts[_acme.Session].Shown.IsCompleted);
-    }
-
-    /// <summary>A terminal attached to one vault holds its grant there for a folder whose project is in the other: renaming the stage in the other ends it.</summary>
-    [Fact]
-    public Task Renaming_a_stage_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
-    {
-        project.Columns.Single(column => column.Name == "staging").Rename!.Execute(null);
-        project.StageRenameTo = "qa";
-        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
-        Assert.Equal("qa", project.SelectedProfile);
-    });
-
-    /// <summary>Deleting the project ends it too, whichever stage the terminal loaded.</summary>
-    [Fact]
-    public Task Deleting_a_project_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
-    {
-        project.BeginDeleteCommand.Press();
-        await project.ConfirmRemovalCommand.ExecuteAsync(null);
-        Assert.Empty(_acme.Session.Read(vault => ProjectCatalog.Read(vault).Names, []));
-    });
-
-    /// <summary>Removing the stage ends it, as renaming it does.</summary>
-    [Fact]
-    public Task Removing_a_stage_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
-    {
-        project.Columns.Single(column => column.Name == "staging").Remove!.Execute(null);
-        await project.ConfirmRemovalCommand.ExecuteAsync(null);
-        Assert.DoesNotContain(project.Columns, column => column.Name == "staging");
-    });
-
-    /// <summary>A project that couldn't be deleted is still there, so what a terminal was allowed stays.</summary>
-    [Fact]
-    public Task A_delete_whose_save_fails_leaves_the_grant() => EndsTheGrantAsync(
-        async project =>
-        {
-            project.BeginDeleteCommand.Press();
-            var held = File.ReadAllBytes(AcmePath);
-            File.WriteAllText(AcmePath, "not a vault");
-            await project.ConfirmRemovalCommand.ExecuteAsync(null);
-            File.WriteAllBytes(AcmePath, held);
-            Assert.Equal(["acme-api"], _acme.Session.Read(vault => ProjectCatalog.Read(vault).Names, []));
-        },
-        ends: false);
-
-    private async Task EndsTheGrantAsync(Func<EnvProjectViewModel, Task> change, bool ends = true)
-    {
-        UnlockBoth();
-        _peer = DesktopShellApprovalTests.InShell("/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal");
-        var folder = Directory.CreateDirectory(Path.Combine(_fixture.Home, "work")).FullName;
-        var acme = _acme.Session.Unlocked!;
-        ProjectVariables.Set(acme, "acme-api", "staging", "API_KEY", "value");
-        var made = ProjectSealKey.Ensure(acme, "acme-api");
-        acme.Save();
-        var bytes = System.Text.Encoding.UTF8.GetBytes(SealedEnvFile.Write(made.Key!.Key, made.Key.Id, "acme-api", made.Record!.Id, []));
-        Assert.True(_acme.Session.FoldersOf(acme)!.TryAllow(folder, made.Record.Id, string.Empty, _clock.GetUtcNow(), out var why), why);
-        await using var terminal = await AttachAsync(_personal, _fixture.Path_);
-        var load = new ShellLoadRequest(made.Record.Id, "staging", folder, ShellKind.Zsh, 300) { Vault = _fixture.Path_, Session = terminal.Session, Folder = folder, SealedFile = bytes };
-        _prompts[_personal.Session].Answer(ApprovalAnswer.ApprovedOnce);
-        Assert.Equal(EnvOutcome.Resolved, (await terminal.Client.LoadShellAsync(load, Token))?.Set.Outcome);
-        Assert.True((await terminal.Client.IsShellGrantAliveAsync(load, Token))?.Alive);
-
-        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock) { Vaults = _vaults };
-        ShowIn(shell, "acme", ItemPlace.Environments);
-        var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        await change(project);
-
-        Assert.Equal(!ends, (await terminal.Client.IsShellGrantAliveAsync(load, Token))?.Alive);
     }
 
     [Fact]
@@ -1309,8 +1240,6 @@ public sealed class OpenVaultsTests : IDisposable
         internal void Answer(ApprovalAnswer answer) => _answer.TrySetResult(answer);
 
         public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => HeldAsync(cancellationToken);
-
-        public ValueTask<ApprovalAnswer> AskAsync(ShellLoadPrompt prompt, CancellationToken cancellationToken) => HeldAsync(cancellationToken);
 
         private async ValueTask<ApprovalAnswer> HeldAsync(CancellationToken cancellationToken)
         {

@@ -34,14 +34,12 @@ public sealed class ClashPickerTests
         ClashOption[] options = suppliedFirst ? [supplied, mine] : [mine, supplied];
 
         return ClashPrompt.For(
-            ValueRequester.Agent,
             new RequesterIdentity("claude-code", "Claude Code"),
             "myapp",
             "dev",
             "STRIPE_KEY",
             options,
-            "Running npm run seed for the local database.",
-            "npm run seed") with
+            "Running npm run seed for the local database.") with
         {
             Preselected = ClashPrompt.ChosenToStart(options, _now),
         };
@@ -58,9 +56,6 @@ public sealed class ClashPickerTests
         Assert.Equal(1, ClashPrompt.ChosenToStart([Option("from the future", 9, supplied: false), Option("mine", 3, supplied: false)], _now));
         Assert.Equal(0, ClashPrompt.ChosenToStart([Option("newer", 4, supplied: false), Option("older", 2, supplied: false)], _now));
     }
-
-    internal static ClashPrompt RunPrompt() =>
-        AgentPrompt() with { Requester = ValueRequester.Run, Identity = new RequesterIdentity("keypaste run", "Terminal"), Client = "keypaste run", Reason = string.Empty };
 
     [Fact]
     public Task The_question_and_each_item_lead_and_the_item_changed_most_recently_is_chosen_with_nothing_focused() =>
@@ -135,23 +130,6 @@ public sealed class ClashPickerTests
             Assert.Equal(new ClashAnswer(ApprovalAnswer.Denied, null), await asking.WaitAsync(_wait, Token));
         });
 
-    [Fact]
-    public Task A_run_s_picker_shows_its_command_and_Deny_picks_nothing() =>
-        HeadlessSession.On(async () =>
-        {
-            var (channel, shown) = Channel();
-
-            var asking = channel.AskAsync(RunPrompt(), Token).AsTask();
-            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
-            var window = shown[0];
-
-            Assert.Equal("npm run seed", Text(window, "BoxText"));
-            Assert.False(window.FindControl<Control>("Says")!.IsVisible);
-            Click(window, "Deny");
-
-            Assert.Equal(new ClashAnswer(ApprovalAnswer.Denied, null), await asking.WaitAsync(_wait, Token));
-        });
-
     /// <summary>
     /// Two items alike in title read apart by their folder, on the row and in its name; no part of either value reaches the row's words,
     /// its tips or any name a screen reader is given, and each value shows as the fixed mask until its eye is pressed (THREATS T-13, T-25).
@@ -163,8 +141,8 @@ public sealed class ClashPickerTests
             string[] values = ["postgres://maya:zq9Xr7tW2k@db.acme.dev/nlqvz", "postgres://maya:Lp4vN8cY3h@db.acme.dev/kpwjy"];
             ClashOption Option(string place, int index) =>
                 new(".env", place, "item changed 3 Dec 2026", string.Empty, new RevealableValue(values[index]), new DateTimeOffset(2026, 12, 3 - index, 10, 0, 0, TimeSpan.Zero));
-            var prompt = ClashPrompt.For(ValueRequester.Agent, new RequesterIdentity("claude-code", null), "myapp", "dev", "DATABASE_URL",
-                [Option("Work › Newsletter", 0), Option("Work › Keypaste", 1)], "Running the migration.", string.Empty);
+            var prompt = ClashPrompt.For(new RequesterIdentity("claude-code", null), "myapp", "dev", "DATABASE_URL",
+                [Option("Work › Newsletter", 0), Option("Work › Keypaste", 1)], "Running the migration.");
             var window = new ClashPickerWindow(new ClashPickerViewModel(prompt));
             window.Show();
             WindowInput.Drain();

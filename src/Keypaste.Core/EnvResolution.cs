@@ -236,9 +236,6 @@ public sealed class EnvResolved
     /// <summary>Every text what a run prints is scrubbed of: each value of <see cref="Variables"/>, then each of <see cref="Fills"/>.</summary>
     public IReadOnlyList<EnvVariable> ScrubbedFromOutput => [.. Variables, .. Fills];
 
-    /// <summary>Each reference of a file that resolved by its ID to a name it no longer spells, whose ID named nothing, or that reached what its project's record could not match back; empty for any other set.</summary>
-    public IReadOnlyList<EnvReferenceWarning> Warnings { get; private init; } = [];
-
     /// <summary>Each variable the set names that its stage does not hold; empty for a released set, and for one refused for any other reason alone.</summary>
     public IReadOnlyList<EnvMissing> Missing { get; private init; } = [];
 
@@ -246,13 +243,6 @@ public sealed class EnvResolved
     /// <param name="key">The variable's name.</param>
     /// <returns><see langword="true"/> when the set's stage does not hold it.</returns>
     public bool IsMissing(string key) => Missing.Any(gap => string.Equals(gap.Key, key, StringComparison.Ordinal));
-
-    /// <summary>Whether nothing but missing variables refused the set, so typing them is all it lacks.</summary>
-    public bool LacksOnlyMissing =>
-        Missing.Count > 0
-        && Clashes.Count == 0
-        && (Outcome is EnvOutcome.NoProfile
-            || (Outcome == EnvOutcome.Unusable && Problems.All(problem => Missing.Any(gap => string.Equals(gap.Name, problem.Key, StringComparison.Ordinal)))));
 
     /// <summary>Each variable on two or more items with different values that nobody picked between; empty for a released set.</summary>
     public IReadOnlyList<EnvClash> Clashes { get; private init; } = [];
@@ -275,21 +265,13 @@ public sealed class EnvResolved
     /// <summary>Whether nothing but clashes refused the set, so the person's picks are all it lacks, with nothing to type.</summary>
     public bool LacksPicksAlone => LacksOnlyPicks && Missing.Count == 0;
 
-    /// <summary>This set, with the warnings its file's references gave.</summary>
-    internal EnvResolved WithWarnings(IReadOnlyList<EnvReferenceWarning> warnings) =>
-        warnings.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = warnings, Missing = Missing, Clashes = Clashes, Settled = Settled };
-
     /// <summary>This refused set, naming the variables its stage lacks.</summary>
     internal EnvResolved WithMissing(IReadOnlyList<EnvMissing> missing) =>
-        missing.Count == 0 || Outcome == EnvOutcome.Resolved ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = missing, Clashes = Clashes, Settled = Settled };
+        missing.Count == 0 || Outcome == EnvOutcome.Resolved ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Missing = missing, Clashes = Clashes, Settled = Settled };
 
     /// <summary>This set, with what settling its variables on more than one item found.</summary>
     internal EnvResolved WithSettling(IReadOnlyList<EnvClash> clashes, IReadOnlyList<EnvSettled> settled) =>
-        clashes.Count == 0 && settled.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing, Clashes = clashes, Settled = settled };
-
-    /// <summary>This set under another project and stage name, as a sealed file's set is named by its project's record and the chosen stage.</summary>
-    internal EnvResolved Labelled(string project, string profile) =>
-        new(project, profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing, Clashes = Clashes, Settled = Settled };
+        clashes.Count == 0 && settled.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Missing = Missing, Clashes = clashes, Settled = settled };
 
     /// <summary>This released set with values the person typed for this one command added after its own, which no item holds.</summary>
     /// <param name="typed">Each typed value under the name the set gives it.</param>
@@ -300,7 +282,7 @@ public sealed class EnvResolved
 
         return typed.Count == 0 || Outcome != EnvOutcome.Resolved
             ? this
-            : new(Project, Profile, Outcome, [.. Variables, .. typed], Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings };
+            : new(Project, Profile, Outcome, [.. Variables, .. typed], Problems, Sources, RequiresLiveApproval, Fills, _refusal);
     }
 
     /// <summary>The source entries, each once, in the order their first variable comes out.</summary>
@@ -390,7 +372,14 @@ public sealed class EnvResolved
 /// <param name="Outcome"><see cref="EnvOutcome.Resolved"/>, or <see cref="EnvOutcome.NoProject"/> or <see cref="EnvOutcome.NoProfile"/> when it is not there.</param>
 /// <param name="Variables">Its variables, ordinal by key; a key two entries hold is listed twice.</param>
 /// <param name="Sources">Where each lives, in <see cref="Variables"/> order.</param>
-public sealed record EnvListing(EnvOutcome Outcome, IReadOnlyList<EnvVariable> Variables, IReadOnlyList<EnvSource> Sources);
+public sealed record EnvListing(EnvOutcome Outcome, IReadOnlyList<EnvVariable> Variables, IReadOnlyList<EnvSource> Sources)
+{
+    /// <summary>Which name is on more than one item, and the items, so a file with one line for each name cannot be written; null when none is.</summary>
+    public string? RepeatedKey =>
+        Sources.GroupBy(source => source.Key, StringComparer.Ordinal).FirstOrDefault(key => key.Count() > 1) is { } repeated
+            ? $"{EntryNameSanitizer.Sanitize(repeated.Key).Text} is on more than one item ({string.Join(", ", repeated.Select(source => EntryName.Shown(source.Entry)))})"
+            : null;
+}
 
 /// <summary>One variable an environment holds before anything is judged, with the entry it came from.</summary>
 /// <param name="Key">The variable's name, which is its field's.</param>

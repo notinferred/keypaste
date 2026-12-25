@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
-using Keypaste.Core.Tests;
 using Xunit;
 
 namespace Keypaste.Processes.Tests;
@@ -84,45 +83,6 @@ public sealed class HeldSavesTests
 
         Assert.Equal(0, held.Run(["lock"], []).Exit);
         app.WaitFor("^locked");
-    }
-
-    /// <summary>Following each message in turn seals a folder file with no project line, starting with the app holding the vault.</summary>
-    [Fact]
-    public void A_folder_file_with_no_project_line_is_sealed_by_doing_what_each_refusal_says()
-    {
-        using var held = new Held();
-        Assert.Equal(0, held.Run(["project", "set", "ci", "OTHER_KEY=held"], [Workspace.Master]).Exit);
-        using var app = HeldApp.Hold(held.Workspace, "--approving-prompt");
-        var folder = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(held.Workspace.Vault)!, "code")).FullName;
-        var file = Path.Combine(folder, ".env.keypaste");
-        File.WriteAllText(file, "LOG_LEVEL=debug\n");
-
-        var (exit, error) = In("run", "--stage", "dev", "--vault", held.Workspace.Vault, "--", Built.Keypaste, "--version");
-        Assert.NotEqual(0, exit);
-        Assert.Contains("after `keypaste lock` if the app has the vault unlocked", error, StringComparison.Ordinal);
-
-        (exit, error) = In("project", "use", "ci", "--yes", "--vault", held.Workspace.Vault);
-        Assert.NotEqual(0, exit);
-        Assert.Contains($"(process {app.Process}). Replace this file there, without its own lines, with ⋯ › Export .env.keypaste…, or run `keypaste lock` and try again.", error, StringComparison.Ordinal);
-        Assert.Equal("LOG_LEVEL=debug\n", File.ReadAllText(file));
-
-        Assert.Equal(0, held.Run(["lock"], []).Exit);
-        app.WaitFor("^locked");
-
-        // The lock answers before the uses it saves are written, and the vault stays held until they are.
-        Eventually.Holds(() => Keypaste.Core.Ownership.VaultClaim.HolderOf(held.Workspace.Home, held.Workspace.Vault) is null, RunningProcess.Wait, "the app never let the vault go after its lock");
-        (exit, error) = In("project", "use", "ci", "--yes", "--vault", held.Workspace.Vault);
-        Assert.True(exit == 0, error);
-        Assert.StartsWith("[ci id=", File.ReadAllText(file), StringComparison.Ordinal);
-        Assert.Contains("\nLOG_LEVEL=debug\n# keypaste-seal: 1 ", File.ReadAllText(file), StringComparison.Ordinal);
-
-        (int Exit, string Error) In(params string[] arguments)
-        {
-            using var run = RunningProcess.Start(Built.Keypaste, held.Workspace.Environment, folder, arguments);
-            run.Send(Workspace.Master);
-            run.CloseInput();
-            return (run.WaitForExit(), string.Join('\n', run.Error));
-        }
     }
 
     [Fact]

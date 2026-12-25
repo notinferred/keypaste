@@ -21,19 +21,13 @@ Where keypaste keeps things on your computer, and the environment variables that
 | `recent.toml` | Recent vaults, their key file paths and YubiKey slots. |
 | `browser-hosts.toml` | The browsers keypaste set up for its extension and those you turned off, which it never sets up on its own. Deleting it lets keypaste set up every browser its extension is in. |
 | `browser-hosts.toml.lock` | Empty. Held while the app, Settings or `keypaste browser` changes the browsers, so none writes over another's change. |
-| `folders/` | Each vault's folders this computer allowed to use a project, the automatic loading setting for each link, and the copy of each folder's `.env.keypaste` last verified here, sealed with a key the vault holds. |
-| `projects.json`, `projects.json.1.0.0` | Left by an earlier version: 1.0.0's list of project folders, with each one's vault, project, stage and command, under its second name once 1.0.1 or 1.0.2 moved it. keypaste no longer reads either file, and only an uninstall takes them. Delete them unless you mean to go back to 1.0.0, which reads `projects.json` and can't read a sealed `.env.keypaste`: 1.0.1 and 1.0.2 kept each folder's original beside it as `.env.keypaste.1.0.0`. If they were stopped partway, a folder can hold your original as `.env.keypaste.<random>.migrating` and an unused sealed copy as `.env.keypaste.<random>.sealing`: rename the first to `.env.keypaste`, replacing a sealed one the move had already put there, and delete the second. |
+| `folders/` | Left by an earlier version: the folders this computer allowed to use a project. keypaste no longer reads or changes it, and only an uninstall takes it. |
+| `projects.json`, `projects.json.1.0.0` | Left by an earlier version: 1.0.0's list of project folders, with each one's vault, project, stage and command, under its second name once 1.0.1 or 1.0.2 moved it. keypaste no longer reads either file, and only an uninstall takes them. Delete them unless you mean to go back to 1.0.0, which reads `projects.json`: 1.0.1 and 1.0.2 kept each folder's original beside it as `.env.keypaste.1.0.0`. If they were stopped partway, a folder can hold your original as `.env.keypaste.<random>.migrating` and an unused sealed copy as `.env.keypaste.<random>.sealing`: keep the first, and delete the second. |
 | `recommendations.json` | Security findings you dismissed on this computer. A weak password you dismiss is kept in the vault instead, as the item left out of Security's checks. |
 | `save-counts/` | Each vault's last seen save count, so an older copy is noticed. |
 | `browsers.json` | [Browser pairings](browser-fill.md#2-pair-the-browser), as a hash of each extension's key, and the sign-in frames you trusted, each sealed by the vaults open when it was made. |
 | `crash-reports/` | Reports waiting to be sent, only while Send crash reports is on, as it is until you turn it off. |
 | `uninstalled` | The time an uninstall finished, there until you next open keypaste or the uninstall takes the folder, so an AI tool, a terminal or a browser doesn't start keypaste meanwhile. |
-
-Each vault's file in `folders/` uses version 1 while every link allows automatic loading. Turning it off for any folder writes version 2, which records the choice for every link. Both versions are sealed. An older app or command ignores a version 2 file for the whole vault. Granting folder permission again with that older version replaces the list and allows the hook for the newly authorized folder. Use the same current version for the app and commands to keep your choices.
-
-If keypaste can't prepare a change to the list, the previous settings still apply. Once the vault records a change, it refuses the older list. If keypaste can't finish writing the new list, it tells you to allow each folder again.
-
-If keypaste loses the list or cannot verify it, previous folder permissions no longer count. Use `keypaste run` to approve a folder again. When keypaste detects a missing or invalid list, the first approval starts a new list with automatic loading off. Further approvals can turn it on for those folders. After each approval, check **Folders allowed on this computer** in the project and switch off **Load automatically in the terminal** for each folder you want to use only with explicit commands.
 
 Uninstalling keypaste moves these files to the Trash, but for the parts you keep: the activity log is `audit.jsonl`, and your settings and agent rules are every other file here that keypaste keeps between runs. It deletes the sign-in, crash reports, locks and downloads whatever you keep, then the folder itself when it is `.keypaste` and nothing is left in it. A file keypaste doesn't know stays, and so does everything where keypaste can't remove itself ([Removing keypaste](desktop.md#removing-keypaste)).
 
@@ -43,7 +37,7 @@ Item names and agents' reasons are in the audit log, so treat the folder as sens
 
 | File | Holds |
 |---|---|
-| `.env.keypaste` | [`kp://` references](references.md), safe to commit. |
+| `.env.keypaste` | Written by an earlier version to link the folder to a project. It holds no value. keypaste no longer reads, changes or deletes it, so delete it yourself when you no longer need it. |
 | `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` | An AI tool's project configuration, which can start the bridge ([keypaste setup](cli/setup.md#each-tool)). |
 
 `keypaste setup` and the app's Connect keep the first original of a file they edit as `<file>.keypaste-backup`.

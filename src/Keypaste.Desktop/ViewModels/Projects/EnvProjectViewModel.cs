@@ -25,7 +25,7 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <b>Reading goes through <see cref="EnvResolution"/> and writing through <see cref="EnvStore"/>,
 /// which is what makes the CLI agree.</b> Where a key lives, where a new one lands, the rule for a
 /// name and the outcome of a write are all core's. A screen that wrote anywhere else would
-/// round-trip through <c>Vault.Open</c> perfectly and be invisible to <c>keypaste run</c>, which is
+/// round-trip through <c>Vault.Open</c> perfectly and be invisible to an agent's run, which is
 /// exactly the mutation the consistency tests exist to catch.
 /// </para>
 /// </remarks>
@@ -73,18 +73,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ConfirmRemoveCommand = new AsyncRelayCommand(ConfirmRemoveAsync, () => Removing is not null);
         CancelRemoveCommand = new RelayCommand(() => Removing = null, () => Removing is not null);
 
-        Setup = new ProjectSetupViewModel(this, session, picker, report, ReloadWithProjects);
-        Setup.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(Setup.IsVisible) or nameof(Setup.NeedsFolderChoice))
-            {
-                SetupChanged();
-            }
-        };
-        Paste = new EnvPasteViewModel(session, clipboard, name, () => SelectedProfile, report, _announce, ReloadWithProjects)
-        {
-            Setup = Setup,
-        };
+        Paste = new EnvPasteViewModel(session, clipboard, name, () => SelectedProfile, report, _announce, ReloadWithProjects);
         Paste.PropertyChanged += OnPasteChanged;
         Link = new VariableLinkViewModel(session, report, row => ReadBy(row.Source), Mended);
         ReplacementValue = new SecretField(clipboard);
@@ -124,23 +113,14 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         CancelLooseningCommand = new RelayCommand(CancelLoosening, () => IsConfirmingLoosening);
 
         _screenChanged = imported is null ? ReloadWithProjects : () => { imported(); _projectsChanged(); };
-        Folder = new ProjectFolderViewModel(session, name, picker, report, _announce, KeysOf, _screenChanged)
+        Folder = new ProjectFolderViewModel(session, name, picker, report, _announce, _screenChanged)
         {
             Git = git,
             SelectedStage = () => SelectedProfile,
-            Setup = Setup,
         };
         Folder.PropertyChanged += OnFolderChanged;
-        Copy = new EnvCopyMenu(session, clipboard, name, () => SelectedProfile, () => Folder.Folder, picker, report, _announce);
+        Copy = new EnvCopyMenu(session, clipboard, name, () => SelectedProfile, report, _announce);
         Copy.PropertyChanged += OnCopyChanged;
-        Seal = new ProjectSealViewModel(session, name, report, _announce);
-        Seal.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(Seal.AllowedFolders))
-            {
-                Setup.Refresh();
-            }
-        };
         Reload();
     }
 
@@ -151,8 +131,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal string DisplayName => EntryNameSanitizer.Sanitize(Name).Text;
 
     /// <summary>Imports a <c>.env</c> into this project.</summary>
-
-    /// <summary>The project's folder on this computer.</summary>
     internal ProjectFolderViewModel Folder { get; }
 
     /// <summary>The last row of the selected stage: a line typed or a <c>.env</c> pasted, previewed before it is saved.</summary>
@@ -161,19 +139,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>The picker that links a variable to another item's field.</summary>
     internal VariableLinkViewModel Link { get; }
 
-    /// <summary>What the selected stage copies or exports.</summary>
+    /// <summary>What the selected stage copies.</summary>
     internal EnvCopyMenu Copy { get; }
-
-    /// <summary>The project's seal on this computer: its folder's file, the folders allowed, and Rotate seal key.</summary>
-    internal ProjectSealViewModel Seal { get; }
-
-    internal ProjectSetupViewModel Setup { get; }
-
-    internal Func<bool> ShellHookNeedsLink
-    {
-        get => Seal.ShellHookNeedsLink;
-        init => Seal.ShellHookNeedsLink = value;
-    }
 
     /// <summary>Whether the project shows its items rather than its keys.</summary>
     [ObservableProperty]
@@ -211,9 +178,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>The variables, masked.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<EnvVariableRow> Variables { get; private set; } = [];
-
-    /// <summary>Told once the run command is copied, so the window can offer to link the <c>keypaste</c> it runs; none tells nobody.</summary>
-    internal Action? RunCommandCopied { get; init; }
 
     /// <summary>
     /// What the project's record could not match back after an edit in another app, with what to do, or null; a reference carrying
@@ -554,24 +518,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal bool HasNewProfileProblem => NewProfileProblem is not null;
 
     /// <summary>What leaving would lose: the first form here holding what was typed, or null.</summary>
-    internal string? UnsavedDraft => EditingDraft ?? Setup.Draft;
-
-    private string? EditingDraft => ProfileDraft() ?? RenameDraft ?? StageRenameDraft ?? Paste.Draft() ?? ReplaceDraft();
+    internal string? UnsavedDraft => ProfileDraft() ?? RenameDraft ?? StageRenameDraft ?? Paste.Draft() ?? ReplaceDraft();
 
     private string? RenameDraft => IsRenaming && RenameTo.Trim() is { Length: > 0 } typed && !string.Equals(typed, Name, StringComparison.Ordinal) ? "this new name" : null;
-
-    // A first import can finish this choice in place. Any other work still goes through the discard question.
-    internal ProjectFolderChoice? PendingDrop =>
-        !IsFormOpen && EditingDraft is null && !Setup.IsLinking && Setup.Pending is { Waiting.IsCancellationRequested: false } choice ? choice : null;
-
-    internal void ReviewDrop(ProjectFolderChoice choice, string path)
-    {
-        using var read = _session.Read();
-        if (ReferenceEquals(choice, PendingDrop) && read.Vault is { } vault && choice.Matches(vault))
-        {
-            Folder.ReviewFile(path);
-        }
-    }
 
     internal Func<string?> ProfileDraft => () => IsAddingProfile && NewProfile.Trim().Length > 0 ? "this new stage" : null;
 
@@ -604,7 +553,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             CloseEntryForms();
             Link.Close();
             Copy.Refresh([]);
-            Seal.Refresh();
             Removal = null;
             RenamingStage = null;
             Loosening = null;
@@ -618,7 +566,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             // be disposed anyway. Clearing here means the lock holds on whichever path runs.
             Paste.Forget();
             Folder.Forget();
-            Setup.Forget();
             ReplacementValue.Clear();
             Replacing = null;
             return;
@@ -629,7 +576,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Profiles = matrix.Profiles;
 
         var listing = EnvResolution.List(vault, Name, SelectedProfile);
-        IReadOnlyList<string> referenceKeys = [.. listing.Variables.Select(variable => variable.Key).Distinct(StringComparer.Ordinal)];
+        IReadOnlyList<string> keys = [.. listing.Variables.Select(variable => variable.Key).Distinct(StringComparer.Ordinal)];
         var held = listing.Sources.ToLookup(source => source.Key, StringComparer.Ordinal);
 
         // Where items hold one with different values and nobody picked, there is no one value to show, copy, replace or remove; its row says so.
@@ -670,8 +617,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         BeginRemoveSelectedStageCommand.NotifyCanExecuteChanged();
         ListEnvironments(vault);
         Folder.Refresh([.. Columns.Select(column => column.Name)]);
-        Copy.Refresh(referenceKeys);
-        Seal.Refresh();
+        Copy.Refresh(keys);
     }
 
     /// <summary>Each finding of this project's record, then what settles it; null when there is none.</summary>
@@ -934,16 +880,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
     }
 
-    /// <summary>The names a stage holds, which the folder's <c>.env</c> is set against; no value is kept.</summary>
-    private IReadOnlyList<string> KeysOf(string stage)
-    {
-        using var read = _session.Read();
-
-        return read.Vault is { } vault
-            ? [.. EnvResolution.List(vault, Name, stage).Variables.Select(variable => variable.Key).Distinct(StringComparer.Ordinal)]
-            : [];
-    }
-
     private void OnFolderChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ProjectFolderViewModel.IsReviewingMove))
@@ -1044,8 +980,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var folders = LinkedFolders();
-        var endGrants = TerminalGrantsOf?.Invoke(Name, null);
         string? stopped = null;
         var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
 
@@ -1056,14 +990,12 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        endGrants?.Invoke();
-        var problem = FollowInFolders(folders, (Vault vault, string path, out string text, out string why) => ProjectReferenceRename.Plan(vault, path, Name, rename.Renamed, out text, out why));
         IsRenaming = false;
         _announce(UseText.RenamedEnvironment(DisplayName, EntryNameSanitizer.Sanitize(rename.Renamed).Text), ToastTone.Success);
         Renamed?.Invoke(rename.Renamed);
 
         // Opening the project under its new name clears what was said before.
-        _report(problem);
+        _report(null);
     }
 
     private void CancelRename()
@@ -1186,7 +1118,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Paste.PropertyChanged -= OnPasteChanged;
         CloseGenerator();
         Folder.Forget();
-        Setup.Dispose();
         Paste.Dispose();
         ReplacementValue.Dispose();
     }

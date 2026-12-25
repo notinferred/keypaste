@@ -43,13 +43,13 @@ app="$work/keypaste.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp -R "$payload"/. "$app/Contents/MacOS/"
 mv "$app/Contents/MacOS/LICENSE" "$app/Contents/MacOS/THIRD_PARTY_NOTICES.md" "$app/Contents/Resources/"
-cp "$ROOT/packaging/macos/keypaste.icns" "$ROOT/packaging/macos/keypaste-launch.command" "$app/Contents/Resources/"
+cp "$ROOT/packaging/macos/keypaste.icns" "$app/Contents/Resources/"
 # The copyright the assemblies carry, from Directory.Build.props, so About keypaste and Finder say the same.
 copyright=$(sed -n 's:.*<Copyright>\(.*\)</Copyright>.*:\1:p' "$ROOT/Directory.Build.props")
 [ -n "$copyright" ] || die 'Directory.Build.props names no Copyright'
 sed -e "s/{version}/$bundle_version/g" -e "s/{copyright}/$copyright/g" "$ROOT/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist" >&2
-# The runtime pack's files arrive 0744, and only a Mach-O executable and the launcher Terminal runs need an exec bit.
+# The runtime pack's files arrive 0744, and only a Mach-O executable needs an exec bit.
 find "$app" -type d -exec chmod 755 {} +
 find "$app" -type f -exec chmod 644 {} +
 while IFS= read -r -d '' path; do
@@ -59,7 +59,6 @@ while IFS= read -r -d '' path; do
     *) die "$(basename "$path") is no Mach-O code, which codesign cannot seal in Contents/MacOS" ;;
   esac
 done < <(find "$app/Contents/MacOS" -type f -print0)
-chmod 755 "$app/Contents/Resources/keypaste-launch.command"
 "$ROOT/scripts/macos-app-sdk.sh" set "$app/Contents/MacOS"
 "$ROOT/scripts/sign-macos.sh" "$app" "${KEYPASTE_MACOS_IDENTITY:--}"
 
@@ -74,9 +73,6 @@ plist() { plutil -extract "$1" raw -o - "$contents/Info.plist"; }
 executable="$contents/MacOS/$(plist CFBundleExecutable)"
 [ -x "$executable" ] || die "$NAME names CFBundleExecutable $(plist CFBundleExecutable), which is not executable in Contents/MacOS"
 [ -x "$contents/MacOS/keypaste" ] || die "$NAME carries no executable keypaste"
-[ -x "$contents/Resources/keypaste-launch.command" ] || die "$NAME carries no executable Contents/Resources/keypaste-launch.command"
-cmp -s "$ROOT/packaging/macos/keypaste-launch.command" "$contents/Resources/keypaste-launch.command" \
-  || die "$NAME's keypaste-launch.command differs from packaging/macos's"
 [ -f "$contents/Resources/$(plist CFBundleIconFile).icns" ] || die "$NAME names icon $(plist CFBundleIconFile) and carries no such .icns"
 # Alternate, so taking .kdbx never takes the default from KeePassXC.
 [ "$(plist CFBundleDocumentTypes.0.LSHandlerRank)" = Alternate ] || die "$NAME declares .kdbx at rank $(plist CFBundleDocumentTypes.0.LSHandlerRank), not Alternate"

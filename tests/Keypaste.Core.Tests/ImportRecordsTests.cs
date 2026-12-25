@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text;
 using KeePassLib;
 using KeePassLib.Security;
-using Keypaste.Core.Projects;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -70,30 +69,6 @@ public sealed class ImportRecordsTests : IDisposable
             vault.Save();
         }
 
-        Assert.Equal(0, RecordsInFile());
-    }
-
-    [Fact]
-    public void Converting_a_file_keeps_no_copy_of_it()
-    {
-        using var folder = new GitFolder();
-        File.WriteAllText(folder.File_(".env"), _original);
-
-        using (var vault = Open())
-        {
-            var result = FolderAdoption.Prepare(vault, folder.Path_, "acme", "dev", GitFolder.Runner).Apply(
-                edit =>
-                {
-                    Assert.True(edit(vault));
-                    vault.Save();
-                    return null;
-                },
-                deleteDotEnv: true);
-
-            Assert.True(result.Succeeded, result.Problem);
-        }
-
-        Assert.False(File.Exists(folder.File_(".env")));
         Assert.Equal(0, RecordsInFile());
     }
 

@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text;
 using Keypaste.Core.Launch;
-using Keypaste.Core.Shell;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -133,40 +132,6 @@ public sealed class ServedFilesTests
         Assert.Equal("the file variable DEPLOY_KEY did not arrive whole", error);
     }
 
-    [Fact]
-    public void A_launch_serves_the_file_while_the_child_runs_and_removes_it_when_it_ends()
-    {
-        var launcher = new ReadingLauncher("DEPLOY_KEY");
-
-        var result = EnvLaunch.Start(EnvResolved.Released("acme", Set(_content)), new LaunchTarget("tool", []), new Dictionary<string, string>(), launcher);
-
-        Assert.Equal(ChildOutcome.Exited, result.Outcome);
-        Assert.Equal(_content, launcher.Read);
-        Assert.Equal("eu-west-1", launcher.Environment!["REGION"]);
-        Assert.DoesNotContain(launcher.Environment.Values, value => value.Contains(Convert.ToBase64String(_content), StringComparison.Ordinal));
-        Assert.False(Exists(launcher.Environment["DEPLOY_KEY"]));
-    }
-
-    [Fact]
-    public void A_launch_keypaste_does_not_wait_on_serves_no_file_and_starts_nothing()
-    {
-        var launcher = new ReadingLauncher("DEPLOY_KEY") { Waits = false };
-
-        var result = EnvLaunch.Start(EnvResolved.Released("acme", Set(_content)), new LaunchTarget("tool", []), new Dictionary<string, string>(), launcher);
-
-        Assert.Equal((ChildOutcome.Failed, "a file variable is served only to a run keypaste waits on, such as keypaste run"), (result.Outcome, result.Error));
-        Assert.Null(launcher.Environment);
-    }
-
-    [Fact]
-    public void A_shell_never_loads_a_file_variable()
-    {
-        var loaded = ShellExport.Admit(Set(_content), out var refused);
-
-        Assert.Equal(["REGION"], loaded.Select(variable => variable.Key));
-        Assert.Equal(("DEPLOY_KEY", "is a file, which keypaste serves only while one command runs"), (Assert.Single(refused).Name, refused[0].Why));
-    }
-
     /// <summary>
     /// End to end on Linux and macOS: a real child opens the served key twice, once to read it and once for <c>ssh-keygen -y</c>, which
     /// refuses a key any other user could read; the key is an ED25519 key made for this test.
@@ -200,15 +165,19 @@ public sealed class ServedFilesTests
             /usr/bin/ssh-keygen -y -f "$DEPLOY_KEY"
             """;
 
-        var launcher = new ProcessLauncher();
-        var result = EnvLaunch.Start(
-            EnvResolved.Released("acme", [new EnvVariable("DEPLOY_KEY", Convert.ToBase64String(key)) { IsFile = true }]),
-            new LaunchTarget("/bin/sh", ["-c", script]),
-            EnvironmentMerge.Inherited(),
-            launcher);
+        IReadOnlyList<EnvVariable> set = [new EnvVariable("DEPLOY_KEY", Convert.ToBase64String(key)) { IsFile = true }];
+        Assert.True(ServedFiles.TryServe(set, out var served, out var error), error);
+        string path;
+        (bool Succeeded, string Output) ran;
 
-        Assert.Equal((ChildOutcome.Exited, 0), (result.Outcome, result.ExitCode));
-        var lines = launcher.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        using (served)
+        {
+            path = Assert.Single(served.Over(set)).Value;
+            ran = Ran("/bin/sh", ["-c", script], EnvironmentMerge.Build(EnvironmentMerge.Inherited(), served.Over(set)));
+        }
+
+        Assert.True(ran.Succeeded, ran.Output);
+        var lines = ran.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         // On macOS the folder holds only the FIFO; on Linux the path is the memfd's own descriptor.
         if (OperatingSystem.IsMacOS())
@@ -218,7 +187,7 @@ public sealed class ServedFilesTests
 
         Assert.Equal(key.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), lines[^2]);
         Assert.Equal(publicKey, string.Join(' ', lines[^1].Split(' ').Take(2)));
-        Assert.False(Exists(launcher.Served!));
+        Assert.False(Exists(path));
     }
 
     /// <summary>The memfd is close-on-exec, so no child inherits it, another run's or a background one's; the path still reaches it.</summary>
@@ -272,9 +241,11 @@ public sealed class ServedFilesTests
 
         try
         {
-            var result = EnvLaunch.Start(EnvResolved.Released("acme", Set(_content)), new LaunchTarget("tool", []), new Dictionary<string, string>(), new Launcher(start =>
+            Assert.True(ServedFiles.TryServe(Set(_content), out var served, out var error), error);
+
+            using (served)
             {
-                var path = start.Environment["DEPLOY_KEY"];
+                var path = served.Over(Set(_content)).Single(variable => variable.Key == "DEPLOY_KEY").Value;
                 folder = Path.GetDirectoryName(path)!;
                 Assert.Equal(_content, File.ReadAllBytes(path));
 
@@ -282,10 +253,8 @@ public sealed class ServedFilesTests
                 Directory.CreateDirectory(Path.Combine(folder, ".next"));
                 Assert.Equal(_content, File.ReadAllBytes(path));
                 Assert.Throws<FileNotFoundException>(() => File.ReadAllBytes(path));
-            }));
-
-            Assert.Equal(ChildOutcome.Failed, result.Outcome);
-            Assert.StartsWith("the file variable DEPLOY_KEY stopped being served after a read", result.Error, StringComparison.Ordinal);
+                Assert.StartsWith("the file variable DEPLOY_KEY stopped being served after a read", served.Failure, StringComparison.Ordinal);
+            }
         }
         finally
         {
@@ -363,7 +332,7 @@ public sealed class ServedFilesTests
             : OperatingSystem.IsLinux() ? Path.Exists(path) && (new FileInfo(path).LinkTarget?.StartsWith("/memfd:keypaste-file", StringComparison.Ordinal) ?? false)
             : Path.Exists(path);
 
-    private static (bool Succeeded, string Output) Ran(string program, IReadOnlyList<string> arguments)
+    private static (bool Succeeded, string Output) Ran(string program, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string>? environment = null)
     {
         var info = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true };
 
@@ -372,71 +341,19 @@ public sealed class ServedFilesTests
             info.ArgumentList.Add(argument);
         }
 
+        if (environment is not null)
+        {
+            info.Environment.Clear();
+
+            foreach (var (name, value) in environment)
+            {
+                info.Environment[name] = value;
+            }
+        }
+
         using var process = Process.Start(info)!;
         var output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         return (process.ExitCode == 0, output);
-    }
-
-    /// <summary>Reads the served file while it "runs", as a child would, and records the environment it was given.</summary>
-    private sealed class ReadingLauncher(string key) : IProcessLauncher
-    {
-        internal bool Waits { get; init; } = true;
-
-        internal IReadOnlyDictionary<string, string>? Environment { get; private set; }
-
-        internal byte[]? Read { get; private set; }
-
-        public bool WaitsForExit => Waits;
-
-        public ChildResult Run(ChildStart start)
-        {
-            Environment = start.Environment;
-            Read = File.ReadAllBytes(start.Environment[key]);
-            return new ChildResult(ChildOutcome.Exited, 0, string.Empty);
-        }
-    }
-
-    /// <summary>Runs a step as the child, as a launcher that waits for its child does.</summary>
-    private sealed class Launcher(Action<ChildStart> child) : IProcessLauncher
-    {
-        public ChildResult Run(ChildStart start)
-        {
-            child(start);
-            return new ChildResult(ChildOutcome.Exited, 0, string.Empty);
-        }
-    }
-
-    /// <summary>Starts a real child and waits for it, as <c>keypaste run</c> does.</summary>
-    private sealed class ProcessLauncher : IProcessLauncher
-    {
-        internal string Output { get; private set; } = string.Empty;
-
-        internal string? Served { get; private set; }
-
-        public ChildResult Run(ChildStart start)
-        {
-            Served = start.Environment["DEPLOY_KEY"];
-            var info = new ProcessStartInfo(start.FileName) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-
-            foreach (var argument in start.Arguments)
-            {
-                info.ArgumentList.Add(argument);
-            }
-
-            info.Environment.Clear();
-
-            foreach (var (name, value) in start.Environment)
-            {
-                info.Environment[name] = value;
-            }
-
-            using var process = Process.Start(info)!;
-            var error = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
-            Output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit();
-            Assert.True(process.ExitCode == 0, error.Result);
-            return new ChildResult(ChildOutcome.Exited, process.ExitCode, string.Empty);
-        }
     }
 }

@@ -34,8 +34,8 @@ namespace Keypaste.Core.Ipc;
 /// </para>
 /// <para>
 /// Every request is read, and every reply written, under <see cref="MessageFramer.MaximumFrameBytes"/>,
-/// except a reply carrying an env set to its runner, which is written under
-/// <see cref="ApproverWire.MaximumEnvReplyFrameBytes"/>.
+/// except a reply carrying an attachment, which is written under
+/// <see cref="ApproverWire.MaximumAttachmentReplyFrameBytes"/>.
 /// </para>
 /// <para>
 /// <b>At most <see cref="MaxConnections"/> are served at once</b>, and one more is closed as soon as
@@ -61,9 +61,6 @@ public sealed class ApproverListener : IDisposable
     internal const int PendingInstances = WaitingRequests.MaximumPerAsker + 1;
 
     private const string _connectionPrefixDefault = "conn-";
-
-    /// <summary>Why a token run is refused; 1.0.0 prints it as <c>keypaste run: …, so nothing was started</c>.</summary>
-    internal const string TokenRunsRemoved = "the keypaste app with this vault open is 1.0.1 or later, which removed token runs";
 
     private static readonly TimeSpan _deliveryBound = TimeSpan.FromSeconds(1);
 
@@ -329,11 +326,9 @@ public sealed class ApproverListener : IDisposable
         }
     }
 
-    /// <summary>The bound a reply to this kind of request is written under: an env set's, which only its runner reads, or one frame.</summary>
+    /// <summary>The bound a reply to this kind of request is written under: an attachment's, or one frame.</summary>
     private static int MaximumReplyFrameBytes(ApproverMessageKind request) => request switch
     {
-        ApproverMessageKind.EnvProfile or ApproverMessageKind.ShellLoad => ApproverWire.MaximumEnvReplyFrameBytes,
-
         // The encoder holds every reply but an attachment's to one frame.
         ApproverMessageKind.Credential => ApproverWire.MaximumAttachmentReplyFrameBytes,
         _ => MessageFramer.MaximumFrameBytes,
@@ -523,25 +518,9 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.RequestAsync(credential, connectionId, cancellationToken).ConfigureAwait(false));
 
-            case ApproverMessageKind.EnvProfile when ApproverProtocol.TryDecode(frame, out EnvRequest? envProfile):
-                return ApproverProtocol.Encode(
-                    await _handler.ReleaseEnvAsync(envProfile, connectionId, cancellationToken).ConfigureAwait(false));
-
-            case ApproverMessageKind.ShellLoad when ApproverProtocol.TryDecode(frame, out ShellLoadRequest? shellLoad):
-                return ApproverProtocol.Encode(
-                    await _handler.LoadShellAsync(shellLoad, connectionId, cancellationToken).ConfigureAwait(false));
-
-            case ApproverMessageKind.ShellAlive when ApproverProtocol.TryDecodeAlive(frame, out ShellLoadRequest? shellAlive):
-                return ApproverProtocol.Encode(
-                    await _handler.IsShellGrantAliveAsync(shellAlive, connectionId, cancellationToken).ConfigureAwait(false));
-
             case ApproverMessageKind.Lock when ApproverProtocol.TryDecode(frame, out LockRequest? lockNow):
                 return ApproverProtocol.Encode(
                     await _handler.LockAsync(lockNow, connectionId, cancellationToken).ConfigureAwait(false));
-
-            // A 1.0.0 CLI still sends it, and prints this reason where a closed connection would read as an owner that did not answer.
-            case ApproverMessageKind.TokenEnv:
-                return ApproverProtocol.Encode(new EnvReply(EnvResolved.Refused(string.Empty, EnvOutcome.NoSession), TokenRunsRemoved));
 
             case ApproverMessageKind.Run when ApproverProtocol.TryDecode(frame, out RunRequest? run):
                 return ApproverProtocol.Encode(

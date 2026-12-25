@@ -495,7 +495,6 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
             var save = set + activity.WaitingSaves.Count;
             var change = save + activity.WaitingChanges.Count;
             var run = change + activity.WaitingRuns.Count;
-            var env = run + activity.WaitingEnvs.Count;
             waiting =
             [
                 .. activity.Waiting.Select((request, i) => ActivityRow.Waiting(i + 1, request)),
@@ -503,8 +502,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
                 .. activity.WaitingSaves.Select((request, i) => ActivityRow.WaitingSave(set + i + 1, request)),
                 .. activity.WaitingChanges.Select((request, i) => ActivityRow.WaitingChange(save + i + 1, request)),
                 .. activity.WaitingRuns.Select((request, i) => ActivityRow.WaitingRun(change + i + 1, request)),
-                .. activity.WaitingEnvs.Select((request, i) => ActivityRow.WaitingEnv(run + i + 1, request)),
-                .. activity.WaitingEdits.Select((request, i) => ActivityRow.WaitingEdit(env + i + 1, request)),
+                .. activity.WaitingEdits.Select((request, i) => ActivityRow.WaitingEdit(run + i + 1, request)),
             ];
         }
         else

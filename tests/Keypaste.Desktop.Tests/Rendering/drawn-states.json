@@ -1,5 +1,5 @@
 {
- "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 410, 412, 1105, A12, A16 to A22), the request cards' (301, 304, 420, A53), Projects' (A70 to A74, 422a to 422c), a note field's (A75), Edit's (A76), the item's menu, Details' marks, Move's No folder, site icons, the one-time code's row, the search field and New project (A77 to A83), the item's menus and toasts (311 to 313, 413, 415, 423, 424) the sheets' (A60 to A62), and one state of each other form an item, a search, a save and a finding over several vaults take (208, 314, 403, 405, 407, 411, 414, 1102, 1104, 1111, 1112, 1114b, 1116a, A41, A85), which StateChecks draws in every run. A sheet's states, and a few others, carry the drawing's words too ('text'), which the seeder reads for what their sample doesn't name, such as the file a sheet imports. 'finished' names the states that must pass every check, each by its ID, these and the vault screens' that StateChecks draws by hand (DrawnStates), so a page's states the seeder can't show yet stay out, listed missing with their reason, while its drawn states stay gated; the rest are reported.",
+ "about": "The drawn states whose drawings use only public sample names, with the sample each seeds the app from: a copy, less what the app no longer has, of design/states.json's entries for states/main-window.html and the item pane's pages A10 and A11, search's A13 to A15, and the generator's, new item's, the list's, the title bar's, the notices' and the drop cue's (209, 310, 410, 412, 1105, A12, A16 to A22), the request cards' (301, 420, A53), Projects' (A70 to A74, 422a to 422c), a note field's (A75), Edit's (A76), the item's menu, Details' marks, Move's No folder, site icons, the one-time code's row, the search field and New project (A77 to A83), the item's menus and toasts (311 to 313, 413, 415, 423, 424) the sheets' (A60 to A62), and one state of each other form an item, a search, a save and a finding over several vaults take (208, 314, 403, 405, 407, 411, 414, 1102, 1104, 1111, 1112, 1114b, 1116a, A41, A85), which StateChecks draws in every run. A sheet's states, and a few others, carry the drawing's words too ('text'), which the seeder reads for what their sample doesn't name, such as the file a sheet imports. 'finished' names the states that must pass every check, each by its ID, these and the vault screens' that StateChecks draws by hand (DrawnStates), so a page's states the seeder can't show yet stay out, listed missing with their reason, while its drawn states stay gated; the rest are reported.",
  "finished": [
   "A13-search--focused",
   "A13-search--typing",
@@ -24,7 +24,6 @@
   "A19-title-file-status--file-unreadable",
   "A22-hardware-key-save--waiting",
   "301-cards-pick-clash",
-  "304-cards-shell-terminal",
   "420-card-linked-set",
   "421-stage-unset-missing",
   "A53-card-arming--arming",
@@ -10950,115 +10949,6 @@
    }
   },
   {
-   "id": "304-cards-shell-terminal",
-   "file": "final-2026-12-13/screens/304-cards-shell-terminal.html",
-   "sample": {
-    "cards": [
-     {
-      "box": [
-       886,
-       34,
-       380,
-       264
-      ],
-      "icon": "terminal",
-      "who": "Terminal wants to load variables into this shell",
-      "what": "keypaste-services · dev",
-      "meta": "6 variables · Once loads them into this shell only",
-      "facts": [
-       [
-        "Folder",
-        "~/code/keypaste-services"
-       ],
-       [
-        "Shell",
-        "zsh · opened 09:38"
-       ],
-       [
-        "Variables",
-        "DATABASE_URL and 5 more"
-       ]
-      ],
-      "answers": [
-       {
-        "text": "Deny",
-        "deny": true
-       },
-       {
-        "text": "Allow in this terminal",
-        "primary": true
-       }
-      ],
-      "timer": 0.7,
-      "foot": [
-       "",
-       "Details"
-      ]
-     },
-     {
-      "box": [
-       490,
-       34,
-       380,
-       312
-      ],
-      "icon": "terminal",
-      "who": "Terminal wants to change a value",
-      "what": "NEWSLETTER_FROM",
-      "meta": "in .env.newsletter · keypaste-services · dev",
-      "metaNames": [
-       ".env.newsletter"
-      ],
-      "facts": [
-       [
-        "Command",
-        "keypaste set NEWSLETTER_FROM"
-       ],
-       [
-        "From",
-        "zsh in ~/code/keypaste-services"
-       ]
-      ],
-      "diff": [
-       {
-        "text": "− news@acme.dev",
-        "change": "remove"
-       },
-       {
-        "text": "+ hello@acme.dev",
-        "change": "add"
-       }
-      ],
-      "body": "− news@acme.dev + hello@acme.dev",
-      "answers": [
-       {
-        "text": "Deny",
-        "deny": true
-       },
-       {
-        "text": "Change",
-        "primary": true
-       }
-      ],
-      "timer": 0.5,
-      "foot": [
-       "",
-       "Details"
-      ]
-     }
-    ],
-    "tray": {
-     "box": [
-      1136,
-      0,
-      24,
-      22
-     ],
-     "count": "2"
-    }
-   }
-  },
-  {
    "id": "420-card-linked-set",
    "file": "final-2026-12-13/screens/420-card-linked-set.html",
    "sample": {
@@ -12629,150 +12519,6 @@
    }
   },
   {
-   "id": "A72-import-env--notice",
-   "file": "app-additions-2026-12-17/screens/A72-import-env.html",
-   "sample": {
-    "vault": "Personal",
-    "sidebar": [
-     {
-      "place": "All items",
-      "count": "341"
-     },
-     {
-      "place": "Favorites"
-     },
-     {
-      "place": "keypaste-services",
-      "section": "Projects",
-      "count": "3",
-      "agent": true,
-      "selected": true
-     },
-     {
-      "place": "CV",
-      "section": "Folders",
-      "count": "9"
-     },
-     {
-      "place": "Host",
-      "section": "Folders",
-      "count": "8"
-     },
-     {
-      "place": "imports",
-      "section": "Folders",
-      "count": "7"
-     },
-     {
-      "place": "KeePassXC-Browser",
-      "section": "Folders"
-     },
-     {
-      "place": "Trash",
-      "section": "Folders"
-     },
-     {
-      "place": "Security",
-      "count": "3"
-     },
-     {
-      "place": "Agents",
-      "section": "Folders",
-      "count": "3",
-      "agent": true
-     },
-     {
-      "place": "Settings",
-      "section": "Folders"
-     }
-    ],
-    "list": {
-     "title": "keypaste-services",
-     "rows": [
-      {
-       "name": "dev",
-       "icon": "braces",
-       "heading": "Stages",
-       "selected": true
-      },
-      {
-       "name": "staging",
-       "icon": "braces",
-       "heading": "Stages"
-      },
-      {
-       "name": "prod",
-       "sub": "protected",
-       "heading": "Stages"
-      },
-      {
-       "name": "Add a stage",
-       "heading": "Stages"
-      },
-      {
-       "name": "Linked folders",
-       "heading": "Project"
-      },
-      {
-       "name": "Rules for agents",
-       "heading": "Project"
-      },
-      {
-       "name": "Sharing",
-       "heading": "Project"
-      }
-     ]
-    },
-    "item": {
-     "title": "dev",
-     "sub": "keypaste-services",
-     "icon": "braces",
-     "actions": [
-      "Copy as .env"
-     ]
-    },
-    "fields": [
-     {
-      "name": "DATABASE_URL",
-      "value": "••••••••••••Postgres - Default › URL",
-      "agent": true
-     },
-     {
-      "name": "RESEND_API_KEY",
-      "value": "••••••••••••Resend › Test key"
-     },
-     {
-      "name": "NEWSLETTER_FROM",
-      "value": "news@acme.dev",
-      "plain": true
-     },
-     {
-      "name": "NEWSLETTER_LIST_ID",
-      "value": "••••••••••••"
-     },
-     {
-      "name": "SENTRY_DSN",
-      "value": "••••••••••••"
-     },
-     {
-      "name": "GITHUB_TOKEN",
-      "value": "Not setset in prod"
-     },
-     {
-      "name": "NODE_ENV",
-      "value": "development",
-      "plain": true
-     }
-    ],
-    "strip": "Claude Code has access until lock",
-    "toast": {
-     "icon": "file",
-     "words": "Found a .env in this folder with 2 variables that aren't in dev yet.",
-     "action": "Import…"
-    }
-   }
-  },
-  {
    "id": "A72-import-env--review",
    "file": "app-additions-2026-12-17/screens/A72-import-env.html",
    "sample": {
@@ -12915,8 +12661,7 @@
      "title": "Import .env",
      "actions": [
       "Cancel",
-      "Import and keep the file",
-      "Import and convert to references"
+      "Import and keep the file"
      ]
     },
     "strip": "Claude Code has access until lock"
@@ -13066,8 +12811,7 @@
      "note": "git tracks .env. Its values may be in the repository’s history. Treat them as leaked and rotate them.",
      "actions": [
       "Cancel",
-      "Import and keep the file",
-      "Import and convert to references"
+      "Import and keep the file"
      ]
     },
     "strip": "Claude Code has access until lock"
@@ -13218,8 +12962,7 @@
      "typing": true,
      "actions": [
       "Cancel",
-      "Import and keep the file",
-      "Import and convert to references"
+      "Import and keep the file"
      ]
     },
     "strip": "Claude Code has access until lock"
@@ -13849,7 +13592,6 @@
       "Add an item to dev…",
       "Items in each stage…",
       "Rename stage…",
-      "Export .env.keypaste…",
       "Remove stage…"
      ]
     ],
@@ -23911,12 +23653,7 @@
      "sub": "billing-api",
      "icon": "braces",
      "actions": []
-    },
-    "tables": [
-     "1 | Link this folder | Choose…",
-     "2 | Run with this project’s variables | keypaste run -- npm run dev Copy",
-     "3 | Load automatically in the terminal"
-    ]
+    }
    }
   },
   {

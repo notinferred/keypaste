@@ -44,7 +44,7 @@ public static class ProcessTemporaryDirectory
     /// Empty until a save has redirected them.
     /// </summary>
     /// <remarks>
-    /// A child of <c>keypaste run</c> is the user's own program. It must not inherit the directory
+    /// A program an agent's run starts is the user's own. It must not inherit the directory
     /// keypaste redirected itself into, which keypaste deletes when it exits. A null value means the
     /// variable was unset and must be removed from the child rather than set to anything.
     /// </remarks>

@@ -2,20 +2,14 @@ using System.CommandLine;
 using Keypaste.Cli.Output;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
-using Keypaste.Core.Projects;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
 /// <summary>
-/// Writes a stage out as <c>kp://</c> references, or with <c>--reveal</c> as a plaintext
-/// <c>.env</c>: <c>keypaste project export [project] [file] [--stage &lt;stage&gt;] [--reveal]</c>.
+/// Writes a stage out as a plaintext <c>.env</c>: <c>keypaste project export &lt;project&gt; [file] --reveal [--stage &lt;stage&gt;]</c>.
 /// </summary>
 /// <remarks>
-/// <para>
-/// By default no value is read into the output: a reference file names where each variable lives,
-/// is safe to commit, and <c>keypaste run</c> resolves it.
-/// </para>
 /// <para>
 /// <b><c>--reveal</c> is the one command that puts plaintext on disk.</b> SECURITY.md's law 4 allows
 /// it as a file the person explicitly asks to export: here the user names the format, names the
@@ -33,12 +27,12 @@ internal static class ProjectExportCommand
     /// <summary>The file used when the command is given no path.</summary>
     internal const string DefaultFileName = ".env";
 
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
+    private static readonly Argument<string> _project = Syntax.Operand("project", "the project");
     private static readonly Argument<string?> _file = Syntax.Optional("file", "where to write");
     private static readonly Option<bool> _stdout = Syntax.Flag("--stdout", "print the values rather than write them");
 
     /// <summary>Writes the values, as a <c>.env</c> file: the one way a value leaves, so its flag says so.</summary>
-    internal static Option<bool> Reveal { get; } = Syntax.Flag("--reveal", $"write the values instead, as a .env file, ./{DefaultFileName} by default");
+    internal static Option<bool> Reveal { get; } = Syntax.Flag("--reveal", $"write the values in plain text, as a .env file, ./{DefaultFileName} by default");
 
     /// <summary><see cref="Reveal"/>'s name before 1.0.1, still taken through 1.x with a notice, and left out of help.</summary>
     internal static Option<bool> FormerDotenv { get; } = new("--dotenv") { Hidden = true };
@@ -48,11 +42,8 @@ internal static class ProjectExportCommand
 
     internal static CliVerb Command { get; } = new(
         "export",
-        "write a sealed .env.keypaste, safe to commit; --reveal for plain text\n\n"
-            + $"writes a {EnvReferenceFile.FileName} that names the project and is sealed with its seal key: it holds no value and no "
-            + "stage, and `keypaste run` and the shell hook load the whole stage you choose from it. the stage named is checked as a "
-            + "run would use it. --reveal puts your secrets on disk in plain text, and asks first; prefer "
-            + "`keypaste run <project> -- <command>`, which needs no file at all.",
+        "write a stage's values to a .env file, in plain text, with --reveal\n\n"
+            + "puts your secrets on disk in plain text, and asks first.",
         Execute)
     {
         _project, _file, CliOptions.Stages, Reveal, FormerDotenv, _stdout, CliOptions.Yes, FormerForce, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
@@ -60,13 +51,12 @@ internal static class ProjectExportCommand
 
     private static int Execute(ParseResult line, CliContext context)
     {
-        var dotenv = line.GetValue(Reveal) || line.GetValue(FormerDotenv);
-        var named = line.GetValue(_project);
+        var project = line.GetValue(_project)!;
         var file = line.GetValue(_file);
 
-        if (dotenv && named is null)
+        if (!line.GetValue(Reveal) && !line.GetValue(FormerDotenv))
         {
-            return Fail(context, "expected a project and an optional path to write");
+            return Fail(context, "expected --reveal, since the file holds the values in plain text");
         }
 
         if (!ProjectCommand.TryStage(line, out var profile, out var stageError))
@@ -87,7 +77,7 @@ internal static class ProjectExportCommand
             return Fail(context, "--force only means anything when writing a file");
         }
 
-        if (named is not null && !EnvConvention.IsValidProject(named, out var projectError))
+        if (!EnvConvention.IsValidProject(project, out var projectError))
         {
             return Fail(context, projectError);
         }
@@ -98,7 +88,7 @@ internal static class ProjectExportCommand
 
         // Same rule as `rm` and `project import`. --stdout is exempt: naming that flag is the consent,
         // exactly as `get --reveal` is, and there is nothing left behind to answer for.
-        if (dotenv && !toStdout && !assumeYes && !context.Prompt.IsInteractive)
+        if (!toStdout && !assumeYes && !context.Prompt.IsInteractive)
         {
             return Fail(context, "--yes is required when stdin is not a terminal");
         }
@@ -106,16 +96,6 @@ internal static class ProjectExportCommand
         if (!VaultLocator.TryResolve(line, context.Environment, out var vaultPath, out var locateError))
         {
             return Fail(context, locateError);
-        }
-
-        if (!ProjectCommand.TryProject(context, named, out var project, out var folderFile, out var inferError))
-        {
-            return Fail(context, inferError);
-        }
-
-        if (!dotenv)
-        {
-            return ExportReferences(line, context, vaultPath, project, folderFile, profile, toStdout, force, json);
         }
 
         string? targetPath = null;
@@ -139,70 +119,7 @@ internal static class ProjectExportCommand
         }
 
         return VaultSession.Open(vaultPath, line, context, vault =>
-            ProjectCommand.TryVerified(context, vaultPath, vault, folderFile, project, out var verified, out var unverified)
-                ? Export(vault, vaultPath, verified, profile, targetPath, force, assumeYes, json, context)
-                : Fail(context, unverified));
-    }
-
-    /// <summary>Writes a reference for every key of the stage, to a file or to stdout, and never a value.</summary>
-    private static int ExportReferences(
-        ParseResult line, CliContext context, string vaultPath, string named, FolderProject? folderFile, string profile, bool toStdout, bool force, bool json)
-    {
-        var targetPath = !toStdout && line.GetValue(_file) is { } file ? Path.GetFullPath(file) : null;
-
-        if (targetPath is not null
-            && (!TryRefuseTheVault(vaultPath, targetPath, context, out var exit) || !TryClearTheWay(targetPath, ref force, context, out exit)))
-        {
-            return exit;
-        }
-
-        return VaultSession.OpenHeldOrRead(vaultPath, line, context, (vault, canSave) =>
-        {
-            if (!ProjectCommand.TryVerified(context, vaultPath, vault, folderFile, named, out var project, out var unverified))
-            {
-                return Fail(context, unverified);
-            }
-
-            // The project's record and seal key are made and saved the first time a file is sealed.
-            if (canSave && ProjectSealKey.Ensure(vault, project).Changed)
-            {
-                vault.Save();
-            }
-
-            var export = EnvReferenceExport.Run(vault, project, profile, targetPath, force);
-
-            switch (export.Outcome)
-            {
-                case EnvReferenceExportOutcome.NoProject or EnvReferenceExportOutcome.NoProfile:
-                    return Missing(export.Outcome == EnvReferenceExportOutcome.NoProject ? EnvOutcome.NoProject : EnvOutcome.NoProfile, project, profile, context)
-                        ?? ExitCode.NotFound;
-
-                case EnvReferenceExportOutcome.Refused:
-                    context.Refuse($"keypaste project export: {export.Problem}");
-                    context.Stderr.WriteLine("Nothing was written.");
-                    return ExitCode.InternalError;
-
-                case EnvReferenceExportOutcome.OverVault:
-                    return VaultOverwriteGuard.Refuse("keypaste project export", vaultPath, targetPath!, export.Overwrite, "a .env", context);
-
-                case EnvReferenceExportOutcome.Unwritable:
-                    context.Refuse($"keypaste project export: could not write '{targetPath}': {export.Problem}");
-                    return ExitCode.InternalError;
-            }
-
-            if (targetPath is null && !json)
-            {
-                context.Stdout.Write(export.Text);
-            }
-
-            var style = context.ConsoleStyle;
-            var dot = style.Glyph(context.Stderr, Mark.Dot);
-            context.Stderr.WriteLine(
-                $"  {style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done))} " +
-                $"sealed {EnvReferenceFile.FileName} for {project} {dot} loads the stage chosen at run time, {Count(export.Count, "variable")} in {profile} now {dot} safe to commit");
-
-            return Exported(context, json, project, profile, targetPath, export.Count, values: false, targetPath is null ? export.Text : null);
-        });
+            Export(vault, vaultPath, project, profile, targetPath, force, assumeYes, json, context));
     }
 
     /// <summary>Says a project or its stage is not there, or null when both are.</summary>
@@ -226,7 +143,7 @@ internal static class ProjectExportCommand
     /// <summary>Refuses a key two entries hold, naming them, or null when every key has one.</summary>
     private static int? Repeated(EnvListing listing, CliContext context)
     {
-        if (EnvReferenceExport.RepeatedKey(listing) is not { } repeated)
+        if (listing.RepeatedKey is not { } repeated)
         {
             return null;
         }
@@ -235,7 +152,6 @@ internal static class ProjectExportCommand
         return ExitCode.InternalError;
     }
 
-    // Only --dotenv writes values; a reference to such a field is refused when it is resolved.
     private static int? NamedLikeStandard(EnvListing listing, CliContext context)
     {
         if (listing.Sources.FirstOrDefault(EnvResolution.IsNamedLikeStandard) is not { } named)
@@ -249,7 +165,7 @@ internal static class ProjectExportCommand
     }
 
     /// <summary>
-    /// Refuses the export when a variable's entry has expired, as <c>run</c> does, or its value holds a
+    /// Refuses the export when a variable's entry has expired, as an agent's run does, or its value holds a
     /// placeholder keypaste cannot fill in, naming each variable and its entry; null when every value may leave.
     /// </summary>
     private static int? Unusable(IReadOnlyList<EnvProblem> refused, CliContext context)
@@ -343,7 +259,7 @@ internal static class ProjectExportCommand
             : ToFile(file, variables.Count, setName, vaultPath, targetPath, force, assumeYes, context);
 
         return exit == ExitCode.Success
-            ? Exported(context, json, project, profile, targetPath, variables.Count, values: true, targetPath is null ? file.Text : null)
+            ? Exported(context, json, project, profile, targetPath, variables.Count, targetPath is null ? file.Text : null)
             : exit;
     }
 
@@ -366,13 +282,13 @@ internal static class ProjectExportCommand
     }
 
     /// <summary>The <c>--json</c> object of an export: where it went and how many variables, and the text itself when it went to stdout.</summary>
-    private static int Exported(CliContext context, bool json, string project, string stage, string? file, int count, bool values, string? text) =>
+    private static int Exported(CliContext context, bool json, string project, string stage, string? file, int count, string? text) =>
         EditJson.Write(context, json, ExitCode.Success, writer =>
         {
             writer.WriteString("action", "project export");
             writer.WriteString("project", project);
             writer.WriteString("stage", stage);
-            writer.WriteBoolean("values", values);
+            writer.WriteBoolean("values", true);
             writer.WriteNumber("variables", count);
 
             if (file is not null)
@@ -404,7 +320,7 @@ internal static class ProjectExportCommand
             context.Stderr.WriteLine(
                 "  that can read the file can read them, including your editor's swap file and");
             context.Stderr.WriteLine(
-                "  your backups. `keypaste run` injects these without a file; this is the way out.");
+                "  your backups.");
         }
 
         if (GitRepository.Find(targetPath) is { } repository)

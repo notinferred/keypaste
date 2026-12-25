@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
-using Keypaste.Core.Ownership;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -560,26 +559,6 @@ internal sealed partial class ShellViewModel
     /// <summary>The authority serving a vault, or null.</summary>
     private AppAuthority? AuthorityOf(AppVaultSession session) =>
         OpenOf(session)?.Authority ?? (ReferenceEquals(session, _session) ? Authority : null);
-
-    /// <summary>What ends terminals' grants to load a stage or a project once it is renamed or gone, whichever open vault's approver holds them, since a terminal attached to one vault can load from another.</summary>
-    /// <param name="vault">The vault the stage is in.</param>
-    /// <param name="project">The project.</param>
-    /// <param name="stage">The stage, or null for every stage.</param>
-    private Action ShellGrantsOf(AppVaultSession vault, string project, string? stage)
-    {
-        if (vault.Identity is not { } identity || vault.Read(open => ShellGrantScope.Of(open, identity, project, stage), null) is not { } gone)
-        {
-            return () => { };
-        }
-
-        return () =>
-        {
-            foreach (var authority in Vaults?.All.Select(open => open.Authority) ?? (Authority is { } only ? [only] : []))
-            {
-                authority.EndShellGrants(gone);
-            }
-        };
-    }
 
     /// <summary>The unlocked vaults' sections, the one in view first.</summary>
     private IReadOnlyList<VaultSection> UnlockedSections => [.. Account.Vaults.Where(vault => !vault.IsLocked)];

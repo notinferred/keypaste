@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -260,7 +259,6 @@ public sealed class CardFrameTests
 
 #pragma warning disable CA2000 // Each window disposes of its view model as it closes.
         yield return ("a clash", new ClashPickerWindow(new ClashPickerViewModel(Session.ClashPickerTests.AgentPrompt())));
-        yield return ("a run's clash", new ClashPickerWindow(new ClashPickerViewModel(Session.ClashPickerTests.RunPrompt())));
         yield return ("a value the vault lacks", new ValuePromptWindow(new ValuePromptViewModel(Session.ValuePromptTests.AgentPrompt(), Keypaste.Desktop.Clipboard.NoClipboard.Instance, new Keypaste.Core.Tests.ManualClock(AppClock.Start))));
         yield return ("another stage's value", new StageReuseWindow(new StageReuseViewModel(Session.ValuePromptTests.Offer())));
         yield return ("a supplied value", new SuppliedValueWindow(new SuppliedValueViewModel(Session.SuppliedValuePromptTests.Prompt())));
@@ -319,45 +317,6 @@ public sealed class CardFrameTests
             Assert.True(deny == 0 || window.FindControl<Control>("ValueInput") is { IsEffectivelyVisible: true }, $"{name}: Tab reached {stops[0]} before Deny");
             window.Close();
         }
-    });
-
-    [Fact]
-    public Task A_run_command_scrolls_in_place_with_an_always_visible_overflow_bar() => HeadlessSession.On(() =>
-    {
-        static ValuePromptWindow Command(string command) => new(new ValuePromptViewModel(Session.ValuePromptTests.RunPrompt() with { Command = command },
-            Keypaste.Desktop.Clipboard.NoClipboard.Instance, new Keypaste.Core.Tests.ManualClock(AppClock.Start)));
-
-        var shortWindow = Shown(Command("example"));
-        var command = string.Join(' ', Enumerable.Repeat("example command argument", 20));
-        var window = Shown(Command(command));
-        var words = window.FindControl<TextBlock>("BoxText")!;
-        var folder = window.FindControl<TextBlock>("BoxFolderText")!;
-        var scroller = words.FindAncestorOfType<ScrollViewer>()!;
-        Assert.Equal("$ " + command, ControlAutomationPeer.CreatePeerForElement(words)!.GetName());
-        Assert.Equal("in ~/code/myapp", ControlAutomationPeer.CreatePeerForElement(folder)!.GetName());
-        var model = Assert.IsType<ValuePromptViewModel>(window.DataContext);
-        model.Tick(TimeSpan.FromSeconds(30));
-        Assert.StartsWith($"Run {command} with a value for STRIPE_KEY?", model.Opening, StringComparison.Ordinal);
-        Assert.Equal(54, scroller.Bounds.Height);
-        Assert.True(scroller.Extent.Height > scroller.Viewport.Height);
-        var bar = Assert.Single(scroller.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>(),
-            candidate => candidate.Orientation == Avalonia.Layout.Orientation.Vertical);
-        Assert.True(bar.IsEffectivelyVisible);
-        Assert.False(bar.AllowAutoHide);
-        Assert.False(scroller.AllowAutoHide);
-        foreach (var name in new[] { "QuestionText", "Deny", "AllowOnce", "SaveStep" })
-        {
-            Assert.Equal(shortWindow.FindControl<Control>(name)!.TranslatePoint(default, shortWindow),
-                window.FindControl<Control>(name)!.TranslatePoint(default, window));
-        }
-
-        scroller.ScrollToEnd();
-        WindowInput.Drain();
-        Assert.True(scroller.Offset.Y > 0);
-        Assert.InRange(folder.TranslatePoint(default, scroller)!.Value.Y + folder.Bounds.Height, 0, scroller.Bounds.Height);
-
-        shortWindow.Close();
-        window.Close();
     });
 
     /// <summary>A headline longer than 48 characters is cut to 47 and an ellipsis, so no name a requester gives moves the answers (THREATS T-2).</summary>

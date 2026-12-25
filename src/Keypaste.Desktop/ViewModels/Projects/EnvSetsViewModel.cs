@@ -17,7 +17,7 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// A project is the entries whose own tags name it, and a variable is an env-named field of one of
 /// them, read through <see cref="ProjectCatalog"/> and <see cref="EnvResolution"/> and
 /// written through <see cref="EnvStore"/>. Nothing about where a variable lives is decided here,
-/// which is what lets <c>keypaste project ls</c> and <c>keypaste run</c> see what this screen writes the
+/// which is what lets <c>keypaste project ls</c> and an agent's run see what this screen writes the
 /// moment it is written.
 /// </para>
 /// <para>
@@ -418,9 +418,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             _connections.FolderGit)
         {
             GeneratorPreferences = _connections.GeneratorPreferences,
-            RunCommandCopied = _connections.RunCommandCopied,
-            ShellHookNeedsLink = _connections.ShellHookNeedsLink,
-            TerminalGrantsOf = _connections.TerminalGrantsOf,
             AskDiscard = _connections.AskDiscard,
             OpenItem = _openItem,
             OfferUndo = _connections.OfferUndo,
@@ -549,7 +546,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         return lifetime.IsLive && string.Equals(OpenProject?.Name, project, StringComparison.Ordinal) ? OpenProject : null;
     }
 
-    private void StartBlank() => ConfirmAdd()?.Setup.Show();
+    private void StartBlank() => ConfirmAdd();
 
     private void StartDotEnv() => ConfirmAdd()?.Paste.PasteCommand.Press();
 

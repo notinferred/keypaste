@@ -35,13 +35,11 @@
           <Run Text="for " /><Run Classes="claim-meta-name" Text="{Binding Stage}" /><Run Text=" in " /><Run Classes="claim-meta-name" Text="{Binding Project}" />
         </TextBlock>
         <TextBlock Name="QuestionText" Classes="claim-line" Text="{Binding Title}" />
-        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*">
           <TextBlock Classes="fact" Text="Saved in" />
           <TextBlock Grid.Column="1" Name="FromText" Classes="one-line" Text="{Binding From}" ToolTip.Tip="{Binding From}" />
-          <TextBlock Grid.Row="1" Classes="fact" Text="{Binding BoxLabel}" IsVisible="{Binding HasBox}" />
-          <TextBlock Grid.Row="1" Grid.Column="1" Name="BoxText" Classes="mono one-line" Text="{Binding Box}" ToolTip.Tip="{Binding Box}" IsVisible="{Binding HasBox}" />
         </Grid>
-        <Border Name="Says" Classes="claim-says" IsVisible="{Binding HasReason}">
+        <Border Name="Says" Classes="claim-says">
           <StackPanel>
             <ctl:FirstFit Classes="claim-label" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}">
               <TextBlock Name="SaysText" Text="{Binding SaysLabel}" />
@@ -57,8 +55,6 @@
         <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" IsVisible="{Binding DetailsOpen}">
           <TextBlock Grid.Row="0" Classes="fact" Text="Label" />
           <TextBlock Grid.Row="0" Grid.Column="1" Name="LabelText" Text="{Binding Label}" />
-          <TextBlock Grid.Row="1" Classes="fact" Text="Calls itself" />
-          <TextBlock Grid.Row="1" Grid.Column="1" Name="ClientText" Text="{Binding Client}" />
           <TextBlock Grid.Row="2" Classes="fact" Text="Process" />
           <TextBlock Grid.Row="2" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
         </Grid>

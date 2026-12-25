@@ -205,8 +205,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// <param name="source">Which item's field can confirm the copy, if any.</param>
     /// <returns>A task that completes when the copy has been attempted.</returns>
     /// <remarks>
-    /// The <c>keypaste run &lt;project&gt; --</c> helper. Taking a command line back seconds
-    /// after somebody asked for it would be a small hostility, and there is nothing to protect. It
+    /// Taking a line with no secret in it back seconds after somebody asked for it would be a small hostility, and there is nothing to protect. It
     /// is not owned, so a lock arriving a moment later leaves it exactly where it landed.
     /// </remarks>
     internal Task CopyPlainAsync(string text, string label, CopySource? source = null)

@@ -380,7 +380,7 @@ internal static class ToolText
             _ => $"keypaste: SAVED. The user typed a value for {variable} and it is saved.",
         })
         + " You were not given it."
-        + (reference is { Length: > 0 } ? $" It is {reference}; a run or a .env.keypaste line can name it." : string.Empty);
+        + (reference is { Length: > 0 } ? $" It is {reference}; a run can name it." : string.Empty);
 
     /// <summary>What the agent is told when the person gave no value.</summary>
     internal const string NoValue = """

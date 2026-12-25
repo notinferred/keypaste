@@ -73,9 +73,8 @@ public sealed class ClashRuleTests : IDisposable
         _vault.Save();
 
         var run = await RunAsync();
-        var terminal = await ReleaseEnvAsync();
 
-        Assert.Equal((EnvOutcome.Resolved, EnvOutcome.Resolved), (run.Set.Outcome, terminal.Set.Outcome));
+        Assert.Equal(EnvOutcome.Resolved, run.Set.Outcome);
         Assert.Equal(_mine, Assert.Single(run.Set.Variables).Value);
         Assert.Empty(_channel.ClashPrompts);
     }
@@ -92,7 +91,7 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Equal(_other, Assert.Single(first.Set.Variables).Value);
         Assert.Equal(_other, Assert.Single(second.Set.Variables).Value);
         var shown = Assert.Single(_channel.ClashPrompts);
-        Assert.Equal((ValueRequester.Agent, "acme", "dev", "STRIPE_KEY", 2), (shown.Requester, shown.Project, shown.Stage, shown.Variable, shown.Options.Count));
+        Assert.Equal(("acme", "dev", "STRIPE_KEY", 2), (shown.Project, shown.Stage, shown.Variable, shown.Options.Count));
         Assert.Equal("seed the database", shown.Reason);
 
         var record = Reopened(vault => ProjectRecords.Find(vault, "acme"))!;
@@ -123,26 +122,11 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Equal(1 - planted, shown.Preselected);
     }
 
-    [Fact]
-    public async Task A_terminal_run_waits_on_the_pick_too_and_the_next_one_uses_it()
-    {
-        _channel.AnswerClash = prompt => new ClashAnswer(ApprovalAnswer.ApprovedOnce, prompt.Options.ToList().FindIndex(option => option.Title != "Payments"));
-
-        var first = await ReleaseEnvAsync();
-        var second = await ReleaseEnvAsync();
-
-        Assert.Equal(EnvOutcome.Resolved, first.Set.Outcome);
-        Assert.Equal(_mine, Assert.Single(first.Set.Variables).Value);
-        Assert.Equal(_mine, Assert.Single(second.Set.Variables).Value);
-        Assert.Equal(ValueRequester.Run, Assert.Single(_channel.ClashPrompts).Requester);
-        Assert.Equal("terminal", Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Pick).GetProperty("actor").GetString());
-    }
-
     /// <summary>One of the two gives no value: the run asks all the same, and the other one answers.</summary>
     [Theory]
     [InlineData("deleted")]
     [InlineData("expired")]
-    public async Task A_terminal_run_asks_though_one_of_the_two_gives_no_value(string cause)
+    public async Task A_run_asks_though_one_of_the_two_gives_no_value(string cause)
     {
         var home = ProjectVariables.Home("acme", "dev");
 
@@ -158,7 +142,7 @@ public sealed class ClashRuleTests : IDisposable
         _vault.Save();
         _channel.AnswerClash = prompt => new ClashAnswer(ApprovalAnswer.ApprovedOnce, prompt.Options.ToList().FindIndex(option => option.Title == "Payments"));
 
-        var run = await ReleaseEnvAsync();
+        var run = await RunAsync();
 
         Assert.Single(_channel.ClashPrompts);
         Assert.Equal(EnvOutcome.Resolved, run.Set.Outcome);
@@ -254,18 +238,6 @@ public sealed class ClashRuleTests : IDisposable
     {
         using var reopened = ClaimedVault.Open(VaultPath, _master, _clock);
         return read(reopened);
-    }
-
-    private async Task<EnvReply> ReleaseEnvAsync()
-    {
-        var connection = $"conn-{Guid.NewGuid():N}";
-        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath), connection, Token);
-        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
-
-        return await _authority.ReleaseEnvAsync(
-            new EnvRequest("acme", ["npm", "run", "seed"], _directory) { Vault = VaultPath, Session = attached.Session!, Keys = ["STRIPE_KEY"] },
-            connection,
-            Token);
     }
 
     private async Task<RunReply> RunAsync()

@@ -694,9 +694,6 @@ public sealed class RunToolTests : IDisposable
             public ValueTask<CredentialReply> RequestAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken) =>
                 inner.RequestAsync(request, connectionId, cancellationToken);
 
-            public ValueTask<EnvReply> ReleaseEnvAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken) =>
-                inner.ReleaseEnvAsync(request, connectionId, cancellationToken);
-
             public async ValueTask<RunReply> ReleaseRunAsync(RunRequest request, string connectionId, CancellationToken cancellationToken)
             {
                 Interlocked.Increment(ref owner._runs);

@@ -1,4 +1,3 @@
-using System.Text;
 using CommunityToolkit.Mvvm.Input;
 using Keypaste.Core;
 using Keypaste.Core.Home;
@@ -230,33 +229,6 @@ public sealed class EnvProfilesTests : IDisposable
     }
 
     [Fact]
-    public async Task Export_writes_the_projects_sealed_file_whatever_the_stage_and_allows_its_folder()
-    {
-        using var screen = new EnvSetsViewModel(_session, _countdown);
-        var project = Open(screen);
-
-        Assert.StartsWith("[acme-api id=", project.Copy.ReferencePreview, StringComparison.Ordinal);
-        Assert.Contains("# keypaste-seal:", project.Copy.ReferencePreview, StringComparison.Ordinal);
-        Assert.DoesNotContain("kp://", project.Copy.ReferencePreview, StringComparison.Ordinal);
-
-        project.SelectedProfile = "prod";
-        var path = Path.Combine(_fixture.Home, EnvReferenceFile.FileName);
-        Assert.StartsWith("Wrote the sealed .env.keypaste for acme-api", await project.Copy.ExportReferencesToAsync(path), StringComparison.Ordinal);
-
-        var written = File.ReadAllBytes(path);
-        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(written, out var file, out _));
-        Assert.Equal(EnvSealCheck.Verified, file!.TryVerify(_session.Unlocked!, out var verified, out _));
-        Assert.StartsWith(project.Copy.ReferencePreview.Split('\n')[0] + "\n", Encoding.UTF8.GetString(written), StringComparison.Ordinal);
-        Assert.DoesNotContain("kp://", Encoding.UTF8.GetString(written), StringComparison.Ordinal);
-        Assert.True(_session.FoldersOf(_session.Unlocked!)!.Allows(_fixture.Home, verified!.ProjectId));
-
-        Assert.Contains("already exists", await project.Copy.ExportReferencesToAsync(path), StringComparison.Ordinal);
-        Assert.StartsWith("Wrote", await project.Copy.ExportReferencesToAsync(path, replace: true), StringComparison.Ordinal);
-        Assert.Contains("is a vault", await project.Copy.ExportReferencesToAsync(_fixture.Path_, replace: true), StringComparison.Ordinal);
-        Assert.DoesNotContain(_prodValue, File.ReadAllText(path), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void EntryDetail_ShowsItsEntryReference_UnderEnvToo()
     {
         using var entries = new EntriesViewModel(_session, _countdown);
@@ -286,7 +258,6 @@ public sealed class EnvProfilesTests : IDisposable
         var project = Open(screen);
 
         Assert.Equal("acme-api", project.DisplayName);
-        Assert.Null(project.Folder.Folder);
         Assert.Equal(["dev", "prod"], project.Folder.Stages);
 
         screen.OpenCommand.Press("billing");
@@ -356,28 +327,6 @@ public sealed class EnvProfilesTests : IDisposable
             Assert.DoesNotContain(_prodValue, text, StringComparison.Ordinal);
             Assert.DoesNotContain("dev-db", text, StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public async Task Export_WritesTheChosenFile_AndSaysSo()
-    {
-        var path = Path.Combine(_fixture.Home, "exported", EnvReferenceFile.FileName);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, "old");
-        var picker = new ReferencePicker(path);
-        using var screen = new EnvSetsViewModel(_session, _countdown, picker);
-        var project = Open(screen);
-
-        await project.Copy.ExportReferencesCommand.PressAsync();
-
-        Assert.Equal(1, picker.Calls);
-        Assert.StartsWith(project.Copy.ReferencePreview.Split('\n')[0] + "\n", File.ReadAllText(path), StringComparison.Ordinal);
-        Assert.StartsWith("Wrote the sealed .env.keypaste", screen.Notice, StringComparison.Ordinal);
-        Assert.Null(screen.Error);
-
-        picker.Path = _fixture.Path_;
-        await project.Copy.ExportReferencesCommand.PressAsync();
-        Assert.Contains("is a vault", screen.Error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -584,30 +533,5 @@ public sealed class EnvProfilesTests : IDisposable
     {
         screen.OpenCommand.Press("acme-api");
         return screen.OpenProject!;
-    }
-
-    private sealed class ReferencePicker(string path) : IVaultFilePicker
-    {
-        internal string? Path { get; set; } = path;
-
-        internal int Calls { get; private set; }
-
-        public Task<string?> PickExistingAsync() => Task.FromResult<string?>(null);
-
-        public Task<string?> PickNewAsync() => Task.FromResult<string?>(null);
-
-        public Task<string?> PickExportDestinationAsync(string suggestedName) => Task.FromResult<string?>(null);
-
-        public Task<string?> PickKeyfileAsync() => Task.FromResult<string?>(null);
-
-        public Task<string?> PickDotEnvAsync() => Task.FromResult<string?>(null);
-
-        public Task<string?> PickFolderAsync() => Task.FromResult<string?>(null);
-
-        public Task<string?> PickReferenceFileAsync(string suggestedName, string? directory)
-        {
-            Calls++;
-            return Task.FromResult(Path);
-        }
     }
 }

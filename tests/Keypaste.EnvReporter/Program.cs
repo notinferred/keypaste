@@ -91,7 +91,7 @@ internal static class Program
     /// <c>--has-line PATH TEXT</c> says whether a file holds TEXT; <c>--touch PATH</c> creates a file;
     /// <c>--pid-file PATH</c> writes its process id;
     /// <c>--sleep S</c> waits; <c>--spawn-sleeper</c> leaves a child holding the output pipe and prints
-    /// its id; <c>--exit N</c> exits with N.
+    /// its id; <c>--spawn PATH</c> leaves one that writes its id to PATH; <c>--exit N</c> exits with N.
     /// </remarks>
     private static int Steps(string[] args)
     {
@@ -224,6 +224,15 @@ internal static class Program
                         Console.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"sleeper={started.Id}"));
                     }
 
+                    break;
+
+                case "--spawn":
+                    var spawned = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+                    spawned.ArgumentList.Add("--pid-file");
+                    spawned.ArgumentList.Add(args[++i]);
+                    spawned.ArgumentList.Add("--sleep");
+                    spawned.ArgumentList.Add("120");
+                    Process.Start(spawned)!.Dispose();
                     break;
 
                 case "--exit":

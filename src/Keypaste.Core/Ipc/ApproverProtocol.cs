@@ -268,18 +268,6 @@ public static partial class ApproverProtocol
     private static int PayloadBound(CredentialReply reply) =>
         reply.ForAttachment ? MaximumAttachmentReplyFrameBytes - 1 : MessageFramer.MaximumPayloadBytes;
 
-    /// <summary>Whether <see cref="Encode(EnvReply)"/> would send this reply as it is.</summary>
-    /// <param name="reply">The reply the owner is about to record and return.</param>
-    /// <returns><see langword="true"/> when it fits one env reply's frame.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="reply"/> is null.</exception>
-    /// <remarks>Asked before a release is audited or recorded, so neither claims values the runner never received.</remarks>
-    internal static bool Fits(EnvReply reply)
-    {
-        ArgumentNullException.ThrowIfNull(reply);
-
-        return Measured(WriteEnv(reply)) <= MaximumEnvReplyPayloadBytes;
-    }
-
     /// <summary>Whether <see cref="Encode(RunReply)"/> would send this reply as it is.</summary>
     /// <param name="reply">The reply as it will be sent, its session and <c>recorded</c> included, because the whole frame is measured.</param>
     /// <returns><see langword="true"/> when it fits one frame.</returns>
@@ -340,75 +328,6 @@ public static partial class ApproverProtocol
     private static byte[] WriteCredential(CredentialReply reply) =>
         JsonSerializer.SerializeToUtf8Bytes(new CredentialReplyFrame(reply), Wire.CredentialReplyFrame);
 
-    /// <summary>A request's folder and file: both or neither, the folder bounded as a prompt shows it, the file decoded within <see cref="MaximumSealedFileBytes"/>.</summary>
-    private static bool TrySealedFile(JsonElement root, out string? folder, out byte[]? file)
-    {
-        folder = null;
-        file = null;
-
-        if (!TryOptionalString(root, "folder", out folder) || !TryOptionalString(root, "sealed_file", out var encoded) || (folder is null) != (encoded is null))
-        {
-            return false;
-        }
-
-        if (encoded is null)
-        {
-            return true;
-        }
-
-        var bytes = new byte[MaximumSealedFileBytes];
-
-        if (folder!.Length is 0 or > EnvRequestRules.MaximumDirectoryLength || !Convert.TryFromBase64String(encoded, bytes, out var length))
-        {
-            return false;
-        }
-
-        file = bytes[..length];
-        return true;
-    }
-
-    /// <summary>Encodes a request for a project's env set.</summary>
-    /// <param name="request">What to ask for.</param>
-    /// <returns>The frame's bytes, without a delimiter.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
-    public static byte[] Encode(EnvRequest request)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        return JsonSerializer.SerializeToUtf8Bytes(new EnvRequestFrame(request), Wire.EnvRequestFrame);
-    }
-
-    /// <summary>Encodes the answer to an env request, bounded to one env reply's frame.</summary>
-    /// <param name="reply">The set, or why none of it.</param>
-    /// <returns>The frame's bytes. Never over <see cref="MaximumEnvReplyPayloadBytes"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="reply"/> is null.</exception>
-    /// <remarks>
-    /// A set that will not fit is refused whole as <see cref="EnvOutcome.TooLarge"/>, never trimmed:
-    /// a child started with part of its set runs with the wrong credentials.
-    /// </remarks>
-    public static byte[] Encode(EnvReply reply)
-    {
-        ArgumentNullException.ThrowIfNull(reply);
-
-        var frame = WriteEnv(reply);
-
-        if (frame.Length <= MaximumEnvReplyPayloadBytes)
-        {
-            return frame;
-        }
-
-        CryptographicOperations.ZeroMemory(frame);
-        var tooLarge = EnvResolved.Refused(reply.Set.Project, EnvOutcome.TooLarge, profile: reply.Set.Profile);
-        var refusal = WriteEnv(new EnvReply(tooLarge, tooLarge.Refusal));
-
-        return refusal.Length <= MaximumEnvReplyPayloadBytes
-            ? refusal
-            : WriteEnv(new EnvReply(EnvResolved.Refused(string.Empty, EnvOutcome.TooLarge), Oversized));
-    }
-
-    private static byte[] WriteEnv(EnvReply reply) =>
-        JsonSerializer.SerializeToUtf8Bytes(new EnvReplyFrame(reply), Wire.EnvReplyFrame);
-
     /// <summary>Which kind of message a frame is, without committing to parsing it.</summary>
     /// <param name="frame">The frame's bytes.</param>
     /// <returns>The kind, or <see cref="ApproverMessageKind.Unknown"/> for anything unrecognised.</returns>
@@ -431,11 +350,8 @@ public static partial class ApproverProtocol
                 NamesKind => ApproverMessageKind.Names,
                 CredentialKind => ApproverMessageKind.Credential,
                 AttachKind => ApproverMessageKind.Attach,
-                EnvKind => ApproverMessageKind.Env,
                 LockKind => ApproverMessageKind.Lock,
                 RulesKind => ApproverMessageKind.RulesChange,
-                EnvProfileKind => ApproverMessageKind.EnvProfile,
-                TokenEnvKind => ApproverMessageKind.TokenEnv,
                 RunKind => ApproverMessageKind.Run,
                 WithdrawKind => ApproverMessageKind.Withdraw,
                 WaitingKind => ApproverMessageKind.Waiting,
@@ -456,8 +372,6 @@ public static partial class ApproverProtocol
                 FindKind => ApproverMessageKind.Find,
                 ShownKind => ApproverMessageKind.Shown,
                 SetKind => ApproverMessageKind.Set,
-                ShellLoadKind => ApproverMessageKind.ShellLoad,
-                ShellAliveKind => ApproverMessageKind.ShellAlive,
                 AttachmentPartKind => ApproverMessageKind.AttachmentPart,
                 ShareReceivedKind => ApproverMessageKind.ShareReceived,
                 _ => ApproverMessageKind.Unknown,
@@ -787,108 +701,6 @@ public static partial class ApproverProtocol
         }
     }
 
-    /// <summary>Decodes a request for a project's env set.</summary>
-    /// <param name="frame">The frame's bytes.</param>
-    /// <param name="request">The decoded request.</param>
-    /// <returns><see langword="true"/> when the frame was a well-formed env request.</returns>
-    /// <remarks>
-    /// An <c>env</c> frame is the whole default profile. An <c>env-profile</c> frame must name a
-    /// profile keypaste resolves, and any keys and file lines it carries are bounded here, before
-    /// anything is resolved or shown. A launch pass, when there is one, has a pass's shape.
-    /// </remarks>
-    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out EnvRequest? request)
-    {
-        request = null;
-
-        if (!TryParse(frame, out var document))
-        {
-            return false;
-        }
-
-        using (document)
-        {
-            var root = document.RootElement;
-
-            if (!IsKind(root, EnvProfileKind)
-                || !TryString(root, "vault", out var vault)
-                || !TryString(root, "session", out var session)
-                || !TryString(root, "project", out var project)
-                || !TryStrings(root, "command", out var command)
-                || !TryString(root, "directory", out var directory))
-            {
-                return false;
-            }
-
-            request = new EnvRequest(project, command, directory) { Vault = vault, Session = session };
-
-            if (!TryString(root, "profile", out var profile)
-                || !EnvProfileNames.IsValid(profile, out _)
-                || !TryOptionalStrings(root, "keys", out var keys)
-                || !TryOptionalStrings(root, "ids", out var ids)
-                || !TryOptionalStrings(root, "file_lines", out var lines)
-                || keys?.Count > MaximumEnvListLength
-                || keys?.Any(key => !EnvConvention.IsValidKey(key, out _)) == true
-                || (ids is not null && (ids.Count != keys?.Count || ids.Any(id => id.Length > 0 && !Projects.ProjectIds.IsValid(id))))
-                || lines?.Count > MaximumEnvListLength
-                || lines?.Any(line => line.Length > MaximumFileLineLength) == true
-                || !TryOptionalPass(root, out var launch)
-                || !TrySealedFile(root, out var folder, out var sealedFile))
-            {
-                request = null;
-                return false;
-            }
-
-            request = request with
-            {
-                Profile = profile,
-                Keys = keys,
-                Ids = ids?.Select(id => id.Length > 0 ? id : null).ToList(),
-                FileLines = lines,
-                Launch = launch,
-                Folder = folder,
-                SealedFile = sealedFile,
-            };
-            return true;
-        }
-    }
-
-    /// <summary>Reads an env reply's warnings, absent from an owner that sends none.</summary>
-    private static bool TryWarnings(JsonElement root, out IReadOnlyList<EnvReferenceWarning> warnings)
-    {
-        warnings = [];
-
-        if (!root.TryGetProperty("warnings", out var element))
-        {
-            return true;
-        }
-
-        if (element.ValueKind != JsonValueKind.Array)
-        {
-            return false;
-        }
-
-        List<EnvReferenceWarning> decoded = [];
-
-        foreach (var item in element.EnumerateArray())
-        {
-            string? rewrite = null;
-
-            if (item.ValueKind != JsonValueKind.Object
-                || !TryString(item, "name", out var name)
-                || !TryString(item, "reference", out var reference)
-                || !TryString(item, "reason", out var reason)
-                || (item.TryGetProperty("rewrite", out _) && !TryString(item, "rewrite", out rewrite)))
-            {
-                return false;
-            }
-
-            decoded.Add(new EnvReferenceWarning(name, reference, reason, rewrite));
-        }
-
-        warnings = decoded;
-        return true;
-    }
-
     /// <summary>Whether a listing or a search waits for a reload, which one that does not say does.</summary>
     private static bool TryWaits(JsonElement root, out bool waits)
     {
@@ -906,88 +718,6 @@ public static partial class ApproverProtocol
     {
         values = null;
         return !root.TryGetProperty(name, out _) || TryStrings(root, name, out values);
-    }
-
-    private static bool TryOptionalPass(JsonElement root, out string? pass)
-    {
-        pass = null;
-        return !root.TryGetProperty("launch", out _) || (TryString(root, "launch", out pass) && EnvRequestRules.IsWellFormedPass(pass));
-    }
-
-    /// <summary>Decodes the answer to an env request.</summary>
-    /// <param name="frame">The frame's bytes.</param>
-    /// <param name="reply">The decoded reply.</param>
-    /// <returns><see langword="true"/> when the frame was a well-formed env reply.</returns>
-    /// <remarks>
-    /// Values are accepted only on a released set, and a released set must carry its list, so a
-    /// reply that says no never delivers a value alongside.
-    /// </remarks>
-    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out EnvReply? reply)
-    {
-        reply = null;
-
-        if (!TryParse(frame, out var document))
-        {
-            return false;
-        }
-
-        using (document)
-        {
-            var root = document.RootElement;
-
-            if (!IsKind(root, EnvKind)
-                || !TryString(root, "project", out var project)
-                || !TryInteger(root, "outcome", out var number)
-                || !Enum.IsDefined((EnvOutcome)number)
-                || !TryString(root, "reason", out var reason)
-                || !TryPairs(root, "problems", "reason", out var problems)
-                || !TryWarnings(root, out var warnings))
-            {
-                return false;
-            }
-
-            var profile = EnvProfileNames.Default;
-
-            if (root.TryGetProperty("profile", out _))
-            {
-                if (!TryString(root, "profile", out var named))
-                {
-                    return false;
-                }
-
-                profile = named;
-            }
-
-            var outcome = (EnvOutcome)number;
-
-            if (outcome == EnvOutcome.Resolved)
-            {
-                if (problems.Count > 0 || !TryPairs(root, "variables", "value", out var pairs) || !TryVariables(root, pairs, out var variables))
-                {
-                    return false;
-                }
-
-                reply = new EnvReply(
-                    EnvResolved.Released(project, variables, profile).WithWarnings(warnings),
-                    reason);
-                return true;
-            }
-
-            if (root.TryGetProperty("variables", out _))
-            {
-                return false;
-            }
-
-            reply = new EnvReply(
-                EnvResolved.Refused(project, outcome, [.. problems.Select(pair => new EnvProblem(pair.Key, pair.Value))], profile).WithWarnings(warnings),
-                reason)
-            {
-                Refusal = TryInteger(root, "method", out var method)
-                    ? Enum.IsDefined((AuditMethod)method) ? (AuditMethod)method : AuditMethod.Failed
-                    : null,
-            };
-            return true;
-        }
     }
 
     /// <summary>Encodes a request to lock now.</summary>
@@ -1265,7 +995,7 @@ public static partial class ApproverProtocol
     /// <param name="request">The decoded edit, still to be validated and checked by the owner.</param>
     /// <returns>
     /// <see langword="true"/> when the frame was a well-formed edit of a known action, with a value or a recipe where one is written and
-    /// never both, and a folder's file only beside a project verb's edit that names no project.
+    /// never both.
     /// </returns>
     public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out EditRequest? request)
     {
@@ -1274,14 +1004,12 @@ public static partial class ApproverProtocol
         if (!TryAttached(frame, EditKind, out var vault, out var session, out var root)
             || !TryString(root, "action", out var word)
             || !TryAction(word, out var action)
-            || !TryEdit(root, action, out var edit)
-            || !TrySealedFile(root, out var folder, out var sealedFile)
-            || (sealedFile is not null && edit.ProjectNamed is not { Length: 0 }))
+            || !TryEdit(root, action, out var edit))
         {
             return false;
         }
 
-        request = new EditRequest(edit) { Vault = vault, Session = session, Folder = folder, SealedFile = sealedFile };
+        request = new EditRequest(edit) { Vault = vault, Session = session };
         return true;
     }
 

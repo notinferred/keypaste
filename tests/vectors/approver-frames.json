@@ -81,18 +81,6 @@
       "frame": "{\"v\":3,\"kind\":\"set\",\"decision\":\"granted\",\"method\":5,\"reason\":\"approved\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"fields\":[{\"entry\":\"Work/Cloud/GitHub\",\"field\":\"UserName\",\"value\":\"octocat\",\"code_seconds\":0},{\"entry\":\"Work/Cloud/GitHub\",\"field\":\"TOTP\",\"value\":\"123456\",\"code_seconds\":30}]}"
     },
     {
-      "name": "EnvRequestFrame",
-      "frame": "{\"v\":3,\"kind\":\"env-profile\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"command\":[\"npm\",\"test\"],\"directory\":\"/home/dev/api\",\"profile\":\"dev\",\"keys\":[\"API_KEY\",\"DATABASE_URL\"],\"ids\":[\"k1\",\"\"],\"file_lines\":[\"API_KEY=\",\"DATABASE_URL=\"],\"launch\":\"npm test\",\"folder\":\"/home/dev/api\",\"sealed_file\":\"\\u002B\\u002B//PgB/\"}"
-    },
-    {
-      "name": "EnvReplyFrame.released",
-      "frame": "{\"v\":3,\"kind\":\"env\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"\",\"problems\":[],\"variables\":[{\"key\":\"DATABASE_URL\",\"value\":\"postgres://dev:fake@localhost/api\"}],\"warnings\":[{\"name\":\"API_KEY\",\"reference\":\"{REF:P@T:api}\",\"reason\":\"names a title two items share\",\"rewrite\":\"{REF:P@I:0123456789ABCDEF0123456789ABCDEF}\"}]}"
-    },
-    {
-      "name": "EnvReplyFrame.refused",
-      "frame": "{\"v\":3,\"kind\":\"env\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":2,\"reason\":\"\\u0027api/dev\\u0027 cannot be used: API_KEY is empty\",\"method\":12,\"problems\":[{\"key\":\"API_KEY\",\"reason\":\"is empty\"}]}"
-    },
-    {
       "name": "AttachedFrame.lock",
       "frame": "{\"v\":3,\"kind\":\"lock\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\"}"
     },
@@ -194,7 +182,7 @@
     },
     {
       "name": "EditRequestFrame.env-set",
-      "frame": "{\"v\":3,\"kind\":\"edit\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"folder\":\"/home/dev/api\",\"sealed_file\":\"\\u002B\\u002B//PgB/\",\"action\":\"env-set\",\"value\":\"sk_test_fake\",\"project\":\"api\",\"environment\":\"dev\",\"key\":\"API_KEY\",\"entry\":\"Work/Projects/api\"}"
+      "frame": "{\"v\":3,\"kind\":\"edit\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"action\":\"env-set\",\"value\":\"sk_test_fake\",\"project\":\"api\",\"environment\":\"dev\",\"key\":\"API_KEY\",\"entry\":\"Work/Projects/api\"}"
     },
     {
       "name": "EditRequestFrame.env-rm",
@@ -327,18 +315,6 @@
     {
       "name": "BrowserCodeReplyFrame",
       "frame": "{\"v\":3,\"kind\":\"browser-code\",\"outcome\":0,\"reason\":\"\",\"code\":\"123456\",\"continue_site\":\"github.com\",\"continue_seconds\":120}"
-    },
-    {
-      "name": "ShellRequestFrame.load",
-      "frame": "{\"v\":3,\"kind\":\"shell-load\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"stage\":\"dev\",\"directory\":\"/home/dev/api\",\"shell\":\"zsh\",\"shell_pid\":4242,\"shell_start\":1764581400,\"file_lines\":[\"API_KEY=\"],\"folder\":\"/home/dev/api\",\"sealed_file\":\"\\u002B\\u002B//PgB/\"}"
-    },
-    {
-      "name": "ShellRequestFrame.alive",
-      "frame": "{\"v\":3,\"kind\":\"shell-alive\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"stage\":\"dev\",\"directory\":\"/home/dev/api\",\"shell\":\"zsh\",\"shell_pid\":4242,\"shell_start\":1764581400,\"file_lines\":[\"API_KEY=\"],\"folder\":\"/home/dev/api\",\"sealed_file\":\"\\u002B\\u002B//PgB/\"}"
-    },
-    {
-      "name": "ShellAliveReplyFrame",
-      "frame": "{\"v\":3,\"kind\":\"shell-alive\",\"alive\":true,\"reason\":\"\"}"
     },
     {
       "name": "AttachmentPartRequestFrame",

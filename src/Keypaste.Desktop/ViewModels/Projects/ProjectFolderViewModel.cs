@@ -1,6 +1,5 @@
 using Keypaste.Core;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Presentation;
@@ -11,15 +10,8 @@ using Keypaste.Desktop.ViewModels.Shell;
 namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>
-/// The folder a project lives in on this computer, the first this computer allowed to use it through its sealed
-/// <c>.env.keypaste</c>, and moving a plain <c>.env</c> found in it, or anywhere, into keypaste.
+/// Bringing a <c>.env</c> from anywhere into a project's stage, reviewed first (<see cref="DotEnvFileImport"/>), which leaves the file as it is.
 /// </summary>
-/// <remarks>
-/// <para>
-/// <see cref="FolderAdoption"/> imports the values. Conversion writes or keeps the project's sealed <c>.env.keypaste</c>,
-/// updates <c>.gitignore</c> as needed and removes the source after checking both files.
-/// </para>
-/// </remarks>
 internal sealed partial class ProjectFolderViewModel : ObservableObject
 {
     private readonly AppVaultSession _session;
@@ -27,20 +19,16 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     private readonly IVaultFilePicker? _picker;
     private readonly Action<string?> _report;
     private readonly Action<string?, ToastTone> _announce;
-    private readonly Func<string, IReadOnlyList<string>> _keysOf;
     private readonly Action _moved;
 
     private readonly EnvReviewChoices _choices;
-    private FolderAdoption? _adoption;
-    private ImportFolderLinks? _links;
-    private bool _dismissed;
+    private DotEnvFileImport? _import;
 
     /// <param name="session">The vault the project is in.</param>
     /// <param name="project">The project, as the vault holds it.</param>
     /// <param name="picker">Where a folder is chosen, or null where there is none.</param>
     /// <param name="report">Shows a problem on the screen.</param>
     /// <param name="announce">Shows an outcome as a toast.</param>
-    /// <param name="keysOf">The names a stage holds, which a folder's <c>.env</c> is set against.</param>
     /// <param name="moved">Reads the project again once a move wrote values.</param>
     internal ProjectFolderViewModel(
         AppVaultSession session,
@@ -48,7 +36,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         IVaultFilePicker? picker,
         Action<string?> report,
         Action<string?, ToastTone> announce,
-        Func<string, IReadOnlyList<string>>? keysOf = null,
         Action? moved = null)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -61,13 +48,10 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         _picker = picker;
         _report = report;
         _announce = announce;
-        _keysOf = keysOf ?? (static _ => []);
         _moved = moved ?? (static () => { });
         _choices = new EnvReviewChoices(PlanAgain, offersLinks: false);
 
-        BeginMoveCommand = new RelayCommand(BeginMove, () => OffersMove && !IsReviewingMove);
-        ConfirmMoveCommand = new AsyncRelayCommand(ConfirmMoveAsync, () => IsReviewingMove && CanConvert);
-        ImportKeepCommand = new AsyncRelayCommand(ImportKeepAsync, () => IsReviewingMove && _adoption is { ImportRefusal: null, LeavesEverythingOut: false });
+        ImportKeepCommand = new AsyncRelayCommand(ImportKeepAsync, () => IsReviewingMove && _import is { Refusal: null, LeavesEverythingOut: false });
         ChooseFileCommand = new AsyncRelayCommand(ChooseFileAsync, () => _picker is not null);
         CancelMoveCommand = new RelayCommand(CancelMove, () => IsReviewingMove);
     }
@@ -75,47 +59,15 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     /// <summary>What git is asked through, for a test to answer in its place; null for git itself.</summary>
     internal IProcessRunner? Git { get; init; }
 
-    internal ProjectSetupViewModel? Setup { get; init; }
-
-    internal bool CanConvert => _adoption is { Refusal: null } && (Setup?.Pending is null || _links is not null);
-
-    /// <summary>What converting loses for good, counted beside its button and never shown; empty when nothing or while it can't convert.</summary>
-    internal string ConvertLosses => CanConvert && _adoption is { } adoption
-        ? UseText.ConversionLoses(adoption.CommentLines, adoption.Rows.Count(row => row.Notes.Any(note => note is DotEnvNoteKind.InlineCommentRemoved or DotEnvNoteKind.CommentAfterQuotes)))
-        : string.Empty;
-
-    internal bool HasConvertLosses => ConvertLosses.Length > 0;
-
-    /// <summary>The project's folder on this computer: the first this computer allowed to use it, or null with none.</summary>
-    [ObservableProperty]
-    internal partial string? Folder { get; private set; }
-
     /// <summary>The stages a file can be brought into.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<string> Stages { get; private set; } = [EnvProfileNames.Default];
 
     partial void OnStagesChanged(IReadOnlyList<string> value) => OnPropertyChanged(nameof(ReviewStages));
 
-    /// <summary>What the folder's <c>.env</c> holds against its stage, by name, or null with no folder.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersMove), nameof(BannerText))]
-    [NotifyCanExecuteChangedFor(nameof(BeginMoveCommand))]
-    internal partial FolderEnvScan? Scan { get; private set; }
-
-    /// <summary>Whether the notice offers Import… for names the stage lacks and the person has not dismissed the offer.</summary>
-    internal bool OffersMove => !_dismissed && Scan is { OffersMove: true };
-
-    /// <summary>"Found a .env in this folder with 6 variables that aren't in dev yet."</summary>
-    internal string BannerText => Scan is { } scan
-        ? UseText.FoundDotEnv(scan.NotInStage.Count, EnvProfileNames.Default)
-        : string.Empty;
-
-    /// <summary>The notice's tooltip: the whole folder.</summary>
-    internal string FolderTip => Folder is { } folder ? Shown(folder) : string.Empty;
-
     /// <summary>Whether the move's review waits for an answer.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(BeginMoveCommand), nameof(ConfirmMoveCommand), nameof(CancelMoveCommand), nameof(ImportKeepCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CancelMoveCommand), nameof(ImportKeepCommand))]
     internal partial bool IsReviewingMove { get; private set; }
 
     /// <summary>The review's heading, such as "Import prod.env".</summary>
@@ -130,20 +82,13 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     [ObservableProperty]
     internal partial string ReviewSubWords { get; private set; } = string.Empty;
 
-    /// <summary>Why Import and convert to references is off while Import and keep the file is not, such as another .env.keypaste beside the file; empty otherwise.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMoveOnlyRefusal))]
-    internal partial string MoveOnlyRefusal { get; private set; } = string.Empty;
-
-    internal bool HasMoveOnlyRefusal => MoveOnlyRefusal.Length > 0;
-
     /// <summary>The stage a chosen file goes to: the one the screen shows.</summary>
     internal Func<string> SelectedStage { get; init; } = static () => EnvProfileNames.Default;
 
-    /// <summary>Import .env…: a file from anywhere, reviewed with its two choices.</summary>
+    /// <summary>Import .env…: a file from anywhere, reviewed first.</summary>
     internal AsyncRelayCommand ChooseFileCommand { get; }
 
-    /// <summary>Import and keep the file: the values go into the stage and the file stays exactly as it is.</summary>
+    /// <summary>Import: the values go into the stage and the file stays exactly as it is.</summary>
     internal AsyncRelayCommand ImportKeepCommand { get; }
 
     /// <summary>What moving does to each name, never a value.</summary>
@@ -163,10 +108,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     internal bool HasGitWarning => GitWarning.Length > 0;
 
-    /// <summary>What the move does to the folder, in sentences.</summary>
-    [ObservableProperty]
-    internal partial IReadOnlyList<string> MoveNotes { get; private set; } = [];
-
     /// <summary>Why the folder's <c>.env</c> cannot be moved, or empty.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMoveRefusal))]
@@ -174,21 +115,12 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     internal bool HasMoveRefusal => MoveRefusal.Length > 0;
 
-    /// <summary>What converting, which removes the old file, does not undo: disk blocks, backups and git history; the convert button's tooltip.</summary>
-    [ObservableProperty]
-    internal partial string DeleteWarning { get; private set; } = string.Empty;
-
-    /// <summary>Import…: reads the folder's <c>.env</c> and shows what moving it does, writing nothing.</summary>
-    internal RelayCommand BeginMoveCommand { get; }
-
-    internal AsyncRelayCommand ConfirmMoveCommand { get; }
-
     internal RelayCommand CancelMoveCommand { get; }
 
     /// <summary>The file as a line shows it, the home folder as <c>~</c>.</summary>
     internal static string ShownPath(string path) => Shown(HomeFolder.Shorten(path));
 
-    /// <summary>Reads which folder this computer allowed for the project and its <c>.env</c> again, and offers the stages the project has, after the project reads the vault.</summary>
+    /// <summary>Offers the stages the project has, after the project reads the vault.</summary>
     internal void Refresh(IReadOnlyList<string> stages)
     {
         var choices = stages.Count > 0 ? stages : [EnvProfileNames.Default];
@@ -196,49 +128,17 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         {
             Stages = choices;
         }
-
-        using var read = _session.Read();
-        Folder = read.Vault is { } open ? AllowedFolder(open) : null;
-        Scan = Folder is { } folder && System.IO.Directory.Exists(folder) && _session.IsUnlocked
-            ? FolderEnvScan.Scan(folder, _keysOf(EnvProfileNames.Default))
-            : null;
     }
 
-    /// <summary>The first folder this computer allowed to use the project, or null.</summary>
-    private string? AllowedFolder(Vault vault) =>
-        ProjectRecords.Find(vault, _project) is { } record && _session.FoldersOf(vault) is { } folders
-            ? folders.All().FirstOrDefault(allow => ProjectRecords.FindById(vault, allow.ProjectId)?.Id == record.Id)?.Folder
-            : null;
-
-    /// <summary>Forgets what the folder's file held and what a review read, as a lock does.</summary>
+    /// <summary>Forgets what a review read, as a lock does.</summary>
     internal void Forget()
     {
         CancelMove();
-        Scan = null;
-    }
-
-    /// <summary>Hides the notice until the project is opened again. The project's menu still offers import.</summary>
-    [RelayCommand]
-    private void Dismiss()
-    {
-        _dismissed = true;
-        OnPropertyChanged(nameof(OffersMove));
-        BeginMoveCommand.NotifyCanExecuteChanged();
-    }
-
-    private void BeginMove()
-    {
-        if (Folder is not { } folder)
-        {
-            return;
-        }
-
-        Begin([Path.Combine(folder, FolderEnvScan.DotEnvName)], EnvProfileNames.Default);
     }
 
     private async Task ChooseFileAsync()
     {
-        if (_picker is not null && await _picker.PickDotEnvAsync(Folder).ConfigureAwait(true) is { } path)
+        if (_picker is not null && await _picker.PickDotEnvAsync(null).ConfigureAwait(true) is { } path)
         {
             ReviewChosen(path);
         }
@@ -274,7 +174,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         Begin(found, null);
     }
 
-    /// <summary>Reads a <c>.env</c> from anywhere and shows what bringing it into a stage does, with its two choices; writes nothing.</summary>
+    /// <summary>Reads a <c>.env</c> from anywhere and shows what bringing it into a stage does; writes nothing.</summary>
     internal void ReviewFile(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -382,7 +282,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     private void ReviewAt(string stage)
     {
-        // Two files can target the same stage. Each needs a fresh plan for its own contents and cleanup.
+        // Two files can target the same stage. Each needs a fresh plan for its own contents.
         _reviewStage = null;
 
         // Replacing the menu's choices during a stage selection would undo that selection.
@@ -457,9 +357,9 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             return;
         }
 
-        var adoption = FolderAdoption.PrepareFile(vault, _reviewed, _project, stage, Git);
-        adoption.Choose(vault, _choices.Now);
-        Review(adoption);
+        var plan = DotEnvFileImport.Prepare(vault, _reviewed, _project, stage, Git);
+        plan.Choose(vault, _choices.Now);
+        Review(plan);
     }
 
     /// <summary>Plans the file already read again with the choices as they are now.</summary>
@@ -467,249 +367,80 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     {
         using var read = _session.Read();
 
-        if (read.Vault is { } vault && _adoption is { } adoption)
+        if (read.Vault is { } vault && _import is { } import)
         {
-            adoption.Choose(vault, _choices.Now);
-            Review(adoption);
+            import.Choose(vault, _choices.Now);
+            Review(import);
         }
     }
 
-    private void Review(FolderAdoption adoption)
+    private void Review(DotEnvFileImport import)
     {
-        if (!ReferenceEquals(_adoption, adoption))
+        if (!ReferenceEquals(_import, import))
         {
-            _adoption?.Forget();
-            _adoption = adoption;
+            _import?.Forget();
+            _import = import;
         }
 
-        var file = Path.GetFileName(adoption.DotEnvPath);
+        var file = Path.GetFileName(import.FilePath);
         ReviewTitle = UseText.ImportFile(Shown(file));
-        var folder = ShownPath(adoption.Folder);
+        var folder = ShownPath(import.Folder);
         var project = EntryNameSanitizer.Sanitize(_project).Text;
         ReviewSub = UseText.FromFolderIntoProject(folder, project);
         ReviewSubWords = $"{folder}|{project}";
 
         // A line refused for the type chosen on it says so itself.
-        MoveRefusal = adoption.Rows.Count == 0 && adoption.ImportRefusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + ". Nothing was brought in." : string.Empty;
-        MoveOnlyRefusal = adoption.ImportRefusal is null && adoption.Refusal is { } moveOnly ? EntryNameSanitizer.SanitizeProse(moveOnly, 1024).Text.TrimEnd('.') + ", so it can only be imported and kept." : string.Empty;
-        MoveRows = [.. _choices.Rows(adoption.Rows, _project, adoption.Stage).Zip(adoption.Rows, (shown, row) => shown with { Reading = UseText.Reading(row.Notes) })];
-        GitWarning = GitWarningFor(adoption, Shown(file));
-        RefreshLinkReview();
-        DeleteWarning = UseText.DeleteSourceWarning(DisplayTextSanitizer.SanitizeLine(file),
-            adoption.Repository is { } repository ? DisplayTextSanitizer.SanitizeLine(repository) : null);
+        MoveRefusal = import.Rows.Count == 0 && import.Refusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + ". Nothing was brought in." : string.Empty;
+        MoveRows = [.. _choices.Rows(import.Rows, _project, import.Stage).Zip(import.Rows, (shown, row) => shown with { Reading = UseText.Reading(row.Notes) })];
+        GitWarning = GitWarningFor(import, Shown(file));
         IsReviewingMove = true;
-        ConfirmMoveCommand.NotifyCanExecuteChanged();
         ImportKeepCommand.NotifyCanExecuteChanged();
         _report(null);
     }
 
-    internal void RefreshLinkReview()
-    {
-        if (_adoption is not { } adoption)
-        {
-            return;
-        }
-
-        _links = adoption.Refusal is null && Setup?.Pending is { } pending
-            ? ImportFolderLinks.Review(_session, pending, adoption.Folder) : null;
-        var notes = NotesFor(adoption, CanConvert);
-
-        if (adoption.ImportRefusal is null && Setup is { Pending: not null, Link: { } link })
-        {
-            notes.Add(UseText.ImportLinksFolder(link.Shown, link.AutomaticLoading));
-            if (adoption.Refusal is null)
-            {
-                if (_links is null)
-                {
-                    notes.Add(Strings.FolderLinkChanged);
-                }
-                else if (!_links.SameFolder)
-                {
-                    notes.Add(UseText.ConversionLinksFolder(ShownPath(_links.Source), _links.SourceAutomatic));
-                }
-            }
-        }
-
-        MoveNotes = notes;
-        TellConvertChanged();
-        ConfirmMoveCommand.NotifyCanExecuteChanged();
-    }
-
     private async Task ImportKeepAsync()
     {
-        if (_adoption is not { ImportRefusal: null } adoption)
+        if (_import is not { Refusal: null } import)
         {
             return;
         }
 
-        var save = Setup?.PrepareSave() ?? new ProjectVariableSave(_session, _project);
-        var result = await _session.WritingAsync(() => adoption.ImportOnly(edit =>
+        var save = new ProjectVariableSave(_session, _project);
+        var result = await _session.WritingAsync(() => import.Import(edit =>
         {
             var write = save.Write(edit);
             return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("import it again");
         })).ConfigureAwait(true);
 
-        var current = FinishReview(adoption);
-        var file = Shown(Path.GetFileName(adoption.DotEnvPath));
+        var current = FinishReview(import);
+        var file = Shown(Path.GetFileName(import.FilePath));
 
-        if (!result.Succeeded)
+        if (result is { } problem)
         {
             if (current)
             {
-                _report(Stopped(adoption, result));
+                _report(Stopped(import, problem));
             }
 
             return;
-        }
-
-        if (Setup is { } setup)
-        {
-            await setup.SavedAsync(save).ConfigureAwait(true);
         }
 
         _moved();
         Refresh(Stages);
-        _announce(current && !IsReviewingMove ? UseText.ImportedKeepingFile(file) : UseText.ImportedIntoStage(file, adoption.Stage), ToastTone.Success);
+        _announce(current && !IsReviewingMove ? UseText.ImportedKeepingFile(file) : UseText.ImportedIntoStage(file, import.Stage), ToastTone.Success);
     }
 
-    private static List<string> NotesFor(FolderAdoption adoption, bool canConvert)
-    {
-        List<string> notes = [];
-
-        if (adoption.ImportRefusal is not null)
-        {
-            return notes;
-        }
-
-        var file = Shown(Path.GetFileName(adoption.DotEnvPath));
-        if (canConvert)
-        {
-            if (adoption.Repository is not null)
-            {
-                notes.Add(UseText.MoveIgnoresFile(file));
-            }
-
-            notes.Add(adoption.WritesReferenceFile ? Strings.MoveWritesReferences : Strings.MoveKeepsReferences);
-        }
-
-        return notes;
-    }
-
-    private static string GitWarningFor(FolderAdoption adoption, string file) => adoption switch
+    private static string GitWarningFor(DotEnvFileImport import, string file) => import switch
     {
         { Rows.Count: 0 } => string.Empty,
-        _ when adoption.Warnings.HasFlag(FolderAdoptionWarnings.DotEnvTracked) => UseText.GitTracksFile(file),
-        _ when adoption.Warnings.HasFlag(FolderAdoptionWarnings.GitUnchecked) => UseText.GitUncheckedFile(file),
+        { IsTracked: true } => UseText.GitTracksFile(file),
+        { IsGitUnchecked: true } => UseText.GitUncheckedFile(file),
         _ => string.Empty,
     };
 
-    private async Task ConfirmMoveAsync()
+    private bool FinishReview(DotEnvFileImport import)
     {
-        if (_adoption is not { } adoption || !CanConvert)
-        {
-            return;
-        }
-
-        var session = _session;
-        var lifetime = session.Lifetime;
-        var project = _project;
-        var links = _links;
-        var save = Setup?.PrepareSave() ?? new ProjectVariableSave(session, _project);
-        var result = await session.WritingAsync(() => adoption.Apply(
-            edit =>
-            {
-                if (links is not null && links != ImportFolderLinks.Review(session, links.Selected, adoption.Folder))
-                {
-                    return Strings.FolderLinkChanged;
-                }
-
-                var write = save.Write(edit);
-                return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("move it again");
-            },
-            deleteDotEnv: true)).ConfigureAwait(true);
-
-        var current = FinishReview(adoption);
-        var moved = result.Done.Contains(FolderAdoptionStep.Vault);
-        if (!current && !moved)
-        {
-            return;
-        }
-
-        var sameFolder = links?.SameFolder == true;
-        string? linkProblem = null;
-
-        if (result.Succeeded && !sameFolder)
-        {
-            linkProblem = await session.WritingAsync(() =>
-                AllowFolder(session, lifetime, project, adoption.ReferencePath, links, save.Updated)).ConfigureAwait(true);
-        }
-
-        if (moved)
-        {
-            if (Setup is { } setup)
-            {
-                if (sameFolder && !result.Succeeded)
-                {
-                    setup.CancelCommand.Execute(null);
-                }
-
-                if (await setup.SavedAsync(save, sameFolder).ConfigureAwait(true) is { } problem)
-                {
-                    linkProblem = linkProblem is null ? problem : $"{linkProblem} {problem}";
-                }
-            }
-
-            _moved();
-        }
-
-        Refresh(Stages);
-
-        if (links is not null && moved && (!result.Succeeded || linkProblem is not null))
-        {
-            linkProblem = $"{linkProblem} {links.Outcome(session, save.Updated?.RecordId)}".Trim();
-        }
-
-        if (!result.Succeeded)
-        {
-            var stopped = Stopped(adoption, result);
-            _report(linkProblem is null ? stopped : $"{stopped} {linkProblem}");
-            return;
-        }
-
-        if (linkProblem is not null)
-        {
-            _report(linkProblem);
-        }
-
-        var file = Shown(Path.GetFileName(adoption.DotEnvPath));
-        _announce(current && !IsReviewingMove && linkProblem is null ? UseText.Converted(file) : UseText.ImportedIntoStage(file, adoption.Stage), ToastTone.Success);
-    }
-
-    /// <summary>Records this computer's Yes for the folder the person just moved into keypaste, once its sealed file verifies.</summary>
-    private static string? AllowFolder(AppVaultSession session, SessionLifetime? lifetime, string project, string referencePath,
-        ImportFolderLinks? links, ProjectFolderChoice? updated)
-    {
-        using var read = session.Read();
-        var folder = Path.GetDirectoryName(referencePath)!;
-
-        if (read.Vault is not { } vault || lifetime is null || !ReferenceEquals(vault, session.UnlockedFor(lifetime))
-            || session.FoldersFor(lifetime) is not { } folders
-            || (links is not null && (updated?.Matches(vault) != true || !links.StillReviewed(folder, folders)))
-            || !EnvFileDiscovery.TryRead(new DiscoveredEnvFile(folder, referencePath), out var bytes, out _)
-            || SealedEnvFile.TryRead(bytes, out var file, out _) != SealedEnvFileRead.Read
-            || file!.TryVerify(vault, out var verified, out _) != EnvSealCheck.Verified
-            || !string.Equals(verified!.ProjectIn(vault)?.Name, project, StringComparison.Ordinal))
-        {
-            return UseText.FolderPermissionFailed(Strings.FolderLinkChanged);
-        }
-
-        return folders.TryAllow(folder, verified.ProjectId, verified.ShownText, session.Clock.GetUtcNow(), out var why,
-            links is { PreviousId: null } ? links.SourceAutomatic : null) ? null : UseText.FolderPermissionFailed(Shown(why));
-    }
-
-    private bool FinishReview(FolderAdoption adoption)
-    {
-        if (!ReferenceEquals(_adoption, adoption))
+        if (!ReferenceEquals(_import, import))
         {
             return false;
         }
@@ -732,34 +463,21 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         NewReviewStageProblem = null;
     }
 
-    private void TellConvertChanged()
-    {
-        OnPropertyChanged(nameof(CanConvert));
-        OnPropertyChanged(nameof(HasConvertLosses));
-        OnPropertyChanged(nameof(ConvertLosses));
-    }
-
     private void ClearPlan()
     {
-        _adoption?.Forget();
-        _adoption = null;
-        _links = null;
-        TellConvertChanged();
+        _import?.Forget();
+        _import = null;
         MoveRows = [];
-        MoveNotes = [];
         GitWarning = string.Empty;
         MoveRefusal = string.Empty;
-        MoveOnlyRefusal = string.Empty;
-        DeleteWarning = string.Empty;
-        ConfirmMoveCommand.NotifyCanExecuteChanged();
         ImportKeepCommand.NotifyCanExecuteChanged();
     }
 
-    private static string Stopped(FolderAdoption adoption, FolderAdoptionResult result)
+    private static string Stopped(DotEnvFileImport import, string why)
     {
-        var file = Shown(Path.GetFileName(adoption.DotEnvPath));
-        var problem = EntryNameSanitizer.SanitizeProse(result.Problem, 1024).Text.TrimEnd('.');
-        return UseText.ImportStopped(file, adoption.Stage, problem, result.Done.Contains(FolderAdoptionStep.Vault));
+        var file = Shown(Path.GetFileName(import.FilePath));
+        var problem = EntryNameSanitizer.SanitizeProse(why, 1024).Text.TrimEnd('.');
+        return UseText.ImportStopped(file, import.Stage, problem);
     }
 
     private static string Shown(string text) => DisplayTextSanitizer.Sanitize(text, 2048).Text;

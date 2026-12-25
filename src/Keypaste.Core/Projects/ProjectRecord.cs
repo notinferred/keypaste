@@ -251,10 +251,16 @@ public static class ProjectRecords
     /// <summary>The person's picks as JSON, <c>[{"stage":"&lt;stage ID&gt;","variable":"&lt;variable ID&gt;","at":"…"}]</c>.</summary>
     internal const string PicksField = "keypaste.picks";
 
+    /// <summary>The key keypaste 1.0 sealed a project's <c>.env.keypaste</c> with, protected: kept as it is, never read.</summary>
+    internal const string SealKeyField = "keypaste.seal-key";
+
+    /// <summary>That key's ID, kept as it is.</summary>
+    internal const string SealKeyIdField = "keypaste.seal-key-id";
+
     /// <summary>Whether a record's field is one a later keypaste wrote, which this one keeps without reading.</summary>
     internal static bool IsUnread(string field) => field.StartsWith(FieldPrefix, StringComparison.Ordinal)
         && field is not (IdField or NameField or StagesField or VariablesField or RemovedField or FormerlyField or SameField or EarlierField or PicksField
-            or ProjectSealKey.KeyField or ProjectSealKey.KeyIdField);
+            or SealKeyField or SealKeyIdField);
 
     private const string _time = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 

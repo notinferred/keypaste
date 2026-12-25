@@ -5,7 +5,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// A project variable's type at the command level: what <c>keypaste run</c> puts in the child's environment for each type,
+/// A project variable's type at the command level: the form <c>project export --reveal</c> writes each type in,
 /// <c>project set --type</c>, and the types and links <c>project import</c> gives, from a file or an item's <c>.env</c> text.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -13,14 +13,14 @@ public sealed class ProjectVariableTypesTests
 {
     private const string _master = "types-master-pw";
 
-    // RFC 6238's test key in base32, a setup key no run may ever carry.
+    // RFC 6238's test key in base32, a setup key no export may ever carry.
     private const string _seed = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 
     private const string _stripe = "sk_live_link-sentinel-51Hq";
 
     private static readonly EntryName _typed = new("services", "Typed");
 
-    /// <summary>A vault whose project <c>dev</c> holds, on one tagged item, a field of each type a run releases.</summary>
+    /// <summary>A vault whose project <c>dev</c> holds, on one tagged item, a field of each type keypaste releases.</summary>
     private static CliHarness Typed(params FieldEdit[] extra)
     {
         var harness = new CliHarness();
@@ -53,16 +53,16 @@ public sealed class ProjectVariableTypesTests
     }
 
     [Fact]
-    public void Run_GivesEachTypeInItsEnvironmentForm_AndAOneTimeCodeAsItsCurrentCodeNeverItsSetupKey()
+    public void Export_GivesEachTypeInItsEnvironmentForm_AndAOneTimeCodeAsItsCurrentCodeNeverItsSetupKey()
     {
         using var harness = Typed();
         var before = harness.Clock.GetUtcNow();
 
         harness.Prompt.Enqueue(_master);
-        Assert.Equal(ExitCode.Success, harness.Run("run", "dev", "--vault", harness.VaultPath, "--", "deploy"));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "export", "dev", "--reveal", "--stdout", "--vault", harness.VaultPath));
 
         var after = harness.Clock.GetUtcNow();
-        var environment = harness.ProcessLauncher.Environment;
+        var environment = harness.Exported();
         Assert.Equal("api.example.com", environment["API_HOST"]);
         Assert.Equal("tok-types-sentinel", environment["API_TOKEN"]);
         Assert.Equal("true", environment["FEATURE_ON"]);
@@ -78,7 +78,7 @@ public sealed class ProjectVariableTypesTests
 
     /// <summary>A variable linked to a Checkbox or Date gets its source's environment form, and an empty Checkbox stays empty, as every path gives it.</summary>
     [Fact]
-    public void Run_GivesALinkedVariableItsSourcesForm_AndAnEmptyCheckboxStaysEmpty()
+    public void Export_GivesALinkedVariableItsSourcesForm_AndAnEmptyCheckboxStaysEmpty()
     {
         using var harness = new CliHarness();
         harness.SeedVault(_master);
@@ -103,10 +103,10 @@ public sealed class ProjectVariableTypesTests
         }
 
         harness.Prompt.Enqueue(_master);
-        Assert.Equal(ExitCode.Success, harness.Run("run", "dev", "--vault", harness.VaultPath, "--", "deploy"));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "export", "dev", "--reveal", "--stdout", "--vault", harness.VaultPath));
 
-        Assert.Equal("true", harness.ProcessLauncher.Environment["BETA"]);
-        Assert.Equal(string.Empty, harness.ProcessLauncher.Environment["UNSET_FLAG"]);
+        Assert.Equal("true", harness.Exported()["BETA"]);
+        Assert.Equal(string.Empty, harness.Exported()["UNSET_FLAG"]);
     }
 
     /// <summary>Linking never points a variable at itself: a variable on a tagged item outside the project's folder is no link target.</summary>
@@ -135,24 +135,36 @@ public sealed class ProjectVariableTypesTests
     }
 
     [Theory]
-    [InlineData(FieldType.PrivateKey, "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----")]
     [InlineData(FieldType.Passkey, "passkey-types-sentinel")]
     [InlineData(FieldType.Date, "14/12/2026")]
-    public void Run_RefusesAVariableItsTypeNeverReleasesOrCannotRead_AndStartsNothing(FieldType type, string value)
+    public void Export_RefusesAVariableItsTypeNeverReleasesOrCannotRead_AndWritesNothing(FieldType type, string value)
     {
         using var harness = Typed(new FieldEdit(null, "HELD_BACK", value, Protect: type != FieldType.Date, type));
 
         harness.Prompt.Enqueue(_master);
-        Assert.NotEqual(ExitCode.Success, harness.Run("run", "dev", "--vault", harness.VaultPath, "--", "deploy"));
+        Assert.NotEqual(ExitCode.Success, harness.Run("project", "export", "dev", "--reveal", "--stdout", "--vault", harness.VaultPath));
 
-        Assert.Empty(harness.ProcessLauncher.Started);
+        Assert.Empty(harness.Out);
         Assert.Contains("HELD_BACK", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(value, harness.Out + harness.Err, StringComparison.Ordinal);
     }
 
-    /// <summary>An item the project kind was kept on, holding several variables, as releases before variables had items of their own wrote it, still runs.</summary>
     [Fact]
-    public void Run_StillReleasesAnExistingProjectKindItemHoldingSeveralVariables()
+    public void Export_refuses_a_private_key_and_writes_nothing()
+    {
+        const string Key = "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----";
+        using var harness = Typed(new FieldEdit(null, "DEPLOY_KEY", Key, Protect: true, FieldType.PrivateKey));
+
+        harness.Prompt.Enqueue(_master);
+        harness.AssertExit(ExitCode.InternalError, harness.Run("project", "export", "dev", "--reveal", "--stdout", "--vault", harness.VaultPath));
+
+        Assert.Contains("DEPLOY_KEY is a private key, which keypaste never releases as stored", harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("AAAA", harness.Out + harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>An item the project kind was kept on, holding several variables, as releases before variables had items of their own wrote it, still exports.</summary>
+    [Fact]
+    public void Export_StillReleasesAnExistingProjectKindItemHoldingSeveralVariables()
     {
         using var harness = new CliHarness();
         harness.SeedVault(_master);
@@ -167,19 +179,19 @@ public sealed class ProjectVariableTypesTests
         }
 
         harness.Prompt.Enqueue(_master);
-        Assert.Equal(ExitCode.Success, harness.Run("run", "dev", "--vault", harness.VaultPath, "--", "deploy"));
+        Assert.Equal(ExitCode.Success, harness.Run("project", "export", "dev", "--reveal", "--stdout", "--vault", harness.VaultPath));
 
-        Assert.Equal("old-shape-key", harness.ProcessLauncher.Environment["API_KEY"]);
+        Assert.Equal("old-shape-key", harness.Exported()["API_KEY"]);
 
         // A lower-case variable counts only on the item titled with it, so this one is no variable here.
-        Assert.False(harness.ProcessLauncher.Environment.ContainsKey("api_url"));
+        Assert.False(harness.Exported().ContainsKey("api_url"));
 
         using var reopened = ClaimedVault.Open(harness.VaultPath, _master);
         Assert.Equal(ItemKind.Project, reopened.Find(home)!.Kind);
     }
 
     [Fact]
-    public void Set_Type_StoresTheTypeOnTheVariablesOwnItem_AndTheRunGivesItsForm()
+    public void Set_Type_StoresTheTypeOnTheVariablesOwnItem_AndTheExportGivesItsForm()
     {
         using var harness = new CliHarness();
         harness.SeedVault(_master);
@@ -198,8 +210,9 @@ public sealed class ProjectVariableTypesTests
         }
 
         harness.Prompt.Enqueue(_master);
-        Assert.Equal(ExitCode.Success, harness.Run("run", "shop", "--vault", harness.VaultPath, "--", "deploy"));
-        Assert.Equal("true", harness.ProcessLauncher.Environment["MAINTENANCE"]);
+        harness.ResetOutput();
+        Assert.Equal(ExitCode.Success, harness.Run("project", "export", "shop", "--reveal", "--stdout", "--vault", harness.VaultPath));
+        Assert.Equal("true", harness.Exported()["MAINTENANCE"]);
     }
 
     [Theory]

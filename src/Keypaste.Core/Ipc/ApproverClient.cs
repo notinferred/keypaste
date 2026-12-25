@@ -324,50 +324,6 @@ public sealed class ApproverClient : IAsyncDisposable
         return ApproverProtocol.Decoded<CredentialReply>(frame, ApproverProtocol.TryDecode);
     }
 
-    /// <summary>Asks for a project's env set.</summary>
-    /// <param name="request">The project, command and directory.</param>
-    /// <param name="cancellationToken">Cancels the exchange, which withdraws the question.</param>
-    /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
-    public async ValueTask<EnvReply?> ReleaseEnvAsync(EnvRequest request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var frame = await ExchangeAsync(
-            ApproverProtocol.Encode(request), cancellationToken, replyFrameBytes: ApproverWire.MaximumEnvReplyFrameBytes).ConfigureAwait(false);
-
-        return ApproverProtocol.Decoded<EnvReply>(frame, ApproverProtocol.TryDecode);
-    }
-
-    /// <summary>Asks the owner to load a project's stage into the interactive shell that started this process, the person asked first unless that shell holds a grant.</summary>
-    /// <param name="request">The stage, the shell and the attachment it is made under.</param>
-    /// <param name="cancellationToken">Cancels the exchange, which withdraws the question.</param>
-    /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
-    public async ValueTask<EnvReply?> LoadShellAsync(ShellLoadRequest request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var frame = await ExchangeAsync(
-            ApproverProtocol.Encode(request), cancellationToken, replyFrameBytes: ApproverWire.MaximumEnvReplyFrameBytes).ConfigureAwait(false);
-
-        return ApproverProtocol.Decoded<EnvReply>(frame, ApproverProtocol.TryDecode);
-    }
-
-    /// <summary>Asks the owner whether the shell that started this process still holds its grant for a stage; it releases nothing and records nothing.</summary>
-    /// <param name="request">The stage, the shell and the attachment it is made under.</param>
-    /// <param name="cancellationToken">Cancels the exchange.</param>
-    /// <returns>The reply, or null when the owner could not be reached or understood, which a hook reads as no grant.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
-    public async ValueTask<ShellAliveReply?> IsShellGrantAliveAsync(ShellLoadRequest request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        var frame = await ExchangeAsync(ApproverProtocol.EncodeAlive(request), cancellationToken).ConfigureAwait(false);
-
-        return ApproverProtocol.Decoded<ShellAliveReply>(frame, ApproverProtocol.TryDecode);
-    }
-
     /// <summary>Asks the owner to lock now.</summary>
     /// <param name="request">The attachment it is made under.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>

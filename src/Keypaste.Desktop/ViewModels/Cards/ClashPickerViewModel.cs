@@ -60,12 +60,7 @@ internal sealed partial class ClashPickerViewModel : PromptViewModel
     /// <summary>The primary's label.</summary>
     internal string PrimaryLabel => Picked is { } picked ? $"Use {picked.Title}" : "Use";
 
-    /// <summary>A run's command when no agent's words are shown; empty otherwise.</summary>
-    internal string Box => _prompt.Requester == ValueRequester.Agent ? string.Empty : _prompt.Command;
-
-    internal bool HasBox => Box.Length > 0;
-
-    internal bool HasReason => _prompt.Requester == ValueRequester.Agent && _prompt.Reason.Length > 0;
+    internal bool HasReason => _prompt.Reason.Length > 0;
 
     /// <summary>The requester's words as the card shows them, sanitized, in its fixed box.</summary>
     internal string Said => _prompt.Reason;
@@ -79,9 +74,6 @@ internal sealed partial class ClashPickerViewModel : PromptViewModel
 
     /// <inheritdoc/>
     protected override string Asks => Title;
-
-    /// <inheritdoc/>
-    internal override bool AsksFromTerminal => _prompt.Requester != ValueRequester.Agent;
 
     /// <inheritdoc/>
     protected override bool CanAllow => Picked is not null;

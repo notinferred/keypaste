@@ -113,7 +113,7 @@ public sealed class ApproverProtocolTests
     {
         var frame = ApproverProtocol.Encode(Granted());
 
-        Assert.Null(ApproverProtocol.Decoded<EnvReply>(frame, ApproverProtocol.TryDecode));
+        Assert.Null(ApproverProtocol.Decoded<RunReply>(frame, ApproverProtocol.TryDecode));
         Assert.All(frame, value => Assert.Equal(0, value));
     }
 
@@ -805,39 +805,6 @@ public sealed class ApproverProtocolTests
             ApproverProtocol.TryDecode(ApproverProtocol.Encode(Granted(exact + "a")), out CredentialReply? refused));
         Assert.Equal(AuditMethod.Undeliverable, refused.Method);
         Assert.Null(refused.Value);
-    }
-
-    /// <summary>An env set's reply that exactly fills its own bound is delivered, and one byte more is refused whole.</summary>
-    [Fact]
-    public void AnEnvReplyThatExactlyFillsItsBound_IsDeliveredAndOneByteMoreIsNot()
-    {
-        static EnvReply Set(string value) => new(EnvResolved.Released("billing", [new EnvVariable("CERTIFICATE", value)]), string.Empty);
-
-        var envelope = ApproverProtocol.Encode(Set(string.Empty)).Length;
-        var exact = new string('a', ApproverWire.MaximumEnvReplyPayloadBytes - envelope);
-
-        var fits = ApproverProtocol.Encode(Set(exact));
-
-        Assert.Equal(ApproverWire.MaximumEnvReplyPayloadBytes, fits.Length);
-        Assert.True(ApproverProtocol.Fits(Set(exact)));
-        Assert.True(ApproverProtocol.TryDecode(fits, out EnvReply? delivered));
-        Assert.Equal(exact, Assert.Single(delivered.Set.Variables).Value, StringComparer.Ordinal);
-
-        Assert.False(ApproverProtocol.Fits(Set(exact + "a")));
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(Set(exact + "a")), out EnvReply? refused));
-        Assert.Equal(EnvOutcome.TooLarge, refused.Set.Outcome);
-        Assert.Empty(refused.Set.Variables);
-    }
-
-    /// <summary>Only an env set's reply is bounded past one frame: a credential or an agent's run of the same value is not.</summary>
-    [Fact]
-    public void OnlyAnEnvSetsReply_IsBoundedPastOneFrame()
-    {
-        var value = new string('v', 100_000);
-
-        Assert.True(ApproverProtocol.Fits(new EnvReply(EnvResolved.Released("billing", [new EnvVariable("CERTIFICATE", value)]), string.Empty)));
-        Assert.False(ApproverProtocol.Fits(Granted(value)));
-        Assert.False(ApproverProtocol.Fits(Ran(value)));
     }
 
     /// <summary>

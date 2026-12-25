@@ -28,7 +28,7 @@ keypaste set Work/server --field 'Deploy key' --value-file deploy.pem
 keypaste project set shop TLS_CERT --value-file tls.crt
 ```
 
-A private key gets the type `private-key`, which keypaste never gives to a command, so `keypaste run` refuses the whole project while a variable holds one; `project set` says so. When the command needs the key, add `--type secret`.
+A private key gets the type `private-key`, which keypaste never gives to a command, so an agent's run of the project is refused while a variable holds one; `project set` says so. When the command needs the key, add `--type secret`.
 
 - A file of one line gives that line without the line break it ends with, as a token file does. A file of several lines is kept exactly, `CRLF` and its last line break included, since programs that read a key file need it there. One line followed by blank lines counts as several lines, so its line breaks are kept.
 - The file is UTF-8 text of at most 32 KiB. A byte order mark at its start is left out of the value. A file that is empty or blank, holds other control characters than tabs and line breaks, or isn't UTF-8 is refused; `set --attach` takes any file.
@@ -43,10 +43,7 @@ Standard input gives one line of UTF-8 for each value, after the master password
 
 | Command | Does | More |
 |---|---|---|
-| `run` | Runs a command with a project's values in its environment. | [keypaste run](run.md) |
 | `project` | Lists, shows, sets, imports, exports and compares a project's variables by stage: `ls`, `show`, `set`, `rm`, `import`, `export`, `diff`, `tag` and `untag`. `env`, its 1.0.0 name, names it and runs nothing. | [keypaste project](project.md) |
-| `hook` | Prints the line that loads a folder's project values into your terminal as you enter it. | [keypaste hook](hook.md) |
-| `stage` | Switches the stage the hook loads in this terminal. | [keypaste hook](hook.md#switch-the-stage) |
 
 ## Agents
 
@@ -94,14 +91,14 @@ A removed command runs nothing. It exits 1 and names the command that replaced i
 | `attachment add`, `attachment replace` | `set <item> --attach <file>` |
 | `attachment rm` | `rm <item> --attachment <name>` |
 | `attachment save` | `get <item> --attachment <name> -o <file>` |
-| `approve`, `agent`, `mcp serve` | Removed in 1.0.1: the keypaste app answers agents, so open it and unlock your vault ([How approvals work](../approvals.md)). With the vault open in no app, an agent's request is refused and `keypaste run` opens the vault itself with the master password ([keypaste run](run.md)). `keypaste mcp` still accepts the flags 1.0.0's `setup` wrote into AI tools' configurations |
+| `approve`, `agent`, `mcp serve` | Removed in 1.0.1: the keypaste app answers agents, so open it and unlock your vault ([How approvals work](../approvals.md)). With the vault open in no app, an agent's request is refused. `keypaste mcp` still accepts the flags 1.0.0's `setup` wrote into AI tools' configurations |
 | `env` | `project` ([keypaste project](project.md)) |
 | `mcp setup` | `setup` |
 | `mcp policy`, `clients` | `agents` |
 | `get --show` | `get --reveal` |
-| `token`, `run --token`, `run --bundle` | Removed in 1.0.1, with no replacement yet; in CI, pipe the master password to `keypaste run --no-session` ([Run in CI](../run-in-ci.md)). Tokens already in a vault stay in its `.keypaste/tokens` group untouched |
+| `token` | Removed in 1.0.1, with no replacement yet; in CI, use a vault of its own ([Run in CI](../run-in-ci.md)). Tokens already in a vault stay in its `.keypaste/tokens` group untouched |
 
-While the desktop app has the vault open, commands that edit it send their change to the app, which saves it once you allow it; `set --attach` sends a file of up to 5 MiB, and the app's question names it and its size. `share`, `share revoke` and `share open --add` are sent too ([keypaste share](share.md)). `unlock-methods`, `import` and `project use` are refused instead, since `unlock-methods` and `import` would send a password across to the app: change the master password or key file in the app's Settings › This vault › Unlock methods › Change…, import with File › Import…, seal a folder in the app, or run `keypaste lock` first.
+While the desktop app has the vault open, commands that edit it send their change to the app, which saves it once you allow it; `set --attach` sends a file of up to 5 MiB, and the app's question names it and its size. `share`, `share revoke` and `share open --add` are sent too ([keypaste share](share.md)). `project ls`, `show` and `diff` open the vault themselves and ask for the master password. `unlock-methods` and `import` are refused instead, since they would send a password across to the app: change the master password or key file in the app's Settings › This vault › Unlock methods › Change…, import with File › Import…, or run `keypaste lock` first.
 
 `access`, renamed `unlock-methods` in 1.1.0, still works through 1.x with the same output and `--json`, and prints a one-line notice naming the new one first. A flag renamed in 1.0.1 still works through 1.x and prints a one-line notice naming the new one: `share --print` is `--reveal`, and `project export --dotenv` and `--force` are `--reveal` and `--yes`. `--yes` answers every question a command asks, and `--reveal` is the only flag that lets a value out.
 
@@ -130,8 +127,6 @@ While the desktop app has the vault open, commands that edit it send their chang
 | 7 | `doctor` found something that needs fixing |
 | 8 | Refused: you said no, in the keypaste app's prompt or to a terminal's `[y/N]`, or a rule you set refused it, so nothing was done. A prompt nobody answered, or a busy one, exits 2 |
 | 9 | `uninstall` removed everything but keypaste in the AI tools it names, which you take out by hand |
-| 126 | The command `keypaste run` was given is not executable |
-| 127 | The command `keypaste run` was given does not exist |
 | 130 | Ctrl+C stopped the command |
 
-Once a command `keypaste run` starts, its exit code is keypaste's own ([keypaste run](run.md#exit-codes)). Data goes to standard output and diagnostics to standard error. Passwords are never echoed, and Escape at a prompt cancels. On a terminal, an error or refusal shows what is wrong in red and what to do in grey, a warning in amber and what is done in green; output that is piped or redirected, or run with `NO_COLOR` set or `TERM=dumb`, has no colour.
+Data goes to standard output and diagnostics to standard error. Passwords are never echoed, and Escape at a prompt cancels. On a terminal, an error or refusal shows what is wrong in red and what to do in grey, a warning in amber and what is done in green; output that is piped or redirected, or run with `NO_COLOR` set or `TERM=dumb`, has no colour.

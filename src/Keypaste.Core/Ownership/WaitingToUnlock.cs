@@ -12,7 +12,7 @@ public enum UnlockWaitKind
     /// <summary>An agent, through its bridge, or a browser whose pairing nothing proved, which wakes nothing either.</summary>
     Agent = 0,
 
-    /// <summary>A terminal: <c>keypaste run</c> or the shell hook.</summary>
+    /// <summary>A command a person typed in a terminal.</summary>
     Terminal = 1,
 
     /// <summary>A paired browser, at the person's own click in it (THREATS.md T-69).</summary>

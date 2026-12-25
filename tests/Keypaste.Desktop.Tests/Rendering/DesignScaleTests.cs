@@ -106,7 +106,6 @@ public sealed partial class DesignScaleTests
     /// <summary>Every token an icon's size reads off the scale, and the icon it sizes.</summary>
     private static readonly Dictionary<string, string> _iconSizesOffTheScale = new()
     {
-        ["KpCommandCopyIcon"] = "Copy beside a project's command is 13.",
         ["KpDropPointerIconSize"] = "The pointer drawn over a drop is 28.",
         ["KpGeneratorValueIconSize"] = "The actions beside the generator's value are 15.",
         ["KpSearchScopeChevronSize"] = "The search scope's chevron is 11.",

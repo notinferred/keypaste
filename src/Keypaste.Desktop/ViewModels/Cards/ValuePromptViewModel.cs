@@ -4,7 +4,7 @@ using Keypaste.Desktop.Presentation;
 namespace Keypaste.Desktop.ViewModels.Cards;
 
 /// <summary>
-/// A value nobody holds, asked for by an agent, a run or the shell hook, in front of the person: they type it, and Use once, the
+/// A value nobody holds, asked for by an agent, in front of the person: they type it, and Use once, the
 /// primary, puts it into one command; Save as a field… and Link to a project variable… each open a second step of their own.
 /// </summary>
 /// <remarks>
@@ -122,19 +122,10 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
     internal bool HasSuggestions => SuggestionRows.Count > 0;
 
     /// <summary>What Use this on a login gives away, said plainly, since an agent can name a variable after a real login to collect its password.</summary>
-    private string LoginNote(ValueSuggestion suggestion) => !suggestion.IsLogin ? string.Empty : _prompt.Requester switch
-    {
-        ValueRequester.Agent => $"Your login for {suggestion.Login}: Use this gives {Agent} its password",
-        _ => $"Your login for {suggestion.Login}: Use this puts its password into this command",
-    };
+    private string LoginNote(ValueSuggestion suggestion) => !suggestion.IsLogin ? string.Empty : $"Your login for {suggestion.Login}: Use this gives {Agent} its password";
 
     /// <summary>What Use this does, under the suggestions.</summary>
-    internal string SuggestionsLine => _prompt.Requester switch
-    {
-        ValueRequester.Agent => $"Use this gives {Agent} that value once, as Allow once would; nothing is copied.",
-        ValueRequester.Hook => "Use this loads that value into this terminal.",
-        _ => "Use this puts that value into this command.",
-    };
+    internal string SuggestionsLine => $"Use this gives {Agent} that value once, as Allow once would; nothing is copied.";
 
     /// <summary>The items Save may write.</summary>
     internal IReadOnlyList<ValueTargetRow> SaveRows { get; }
@@ -191,8 +182,6 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         ValuePromptStep.Save => _prompt.ForField ? $"Save {Variable} in {_prompt.Item}?" : $"Save {Variable} for {_prompt.Project} · {_prompt.Stage} in which item?",
         ValuePromptStep.Link => $"Which item already holds {Variable}?",
         _ when _prompt.Protected => $"{Variable} for {_prompt.Stage} needs its own value",
-        _ when HasCommand => $"Run this command with a value for {Variable}?",
-        _ when _prompt.Requester == ValueRequester.Hook => $"Load {Variable} into this terminal?",
         _ => $"{Agent} wants to use {Variable}",
     };
 
@@ -203,38 +192,16 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
 
     internal bool IsProtected => _prompt.Protected;
 
-    /// <summary>A run's whole command or the hook's folder, in its fixed box; empty for an agent.</summary>
-    internal string Box => _prompt.Command.Length > 0 ? $"$ {_prompt.Command}"
-        : _prompt.Requester == ValueRequester.Hook ? $"entering {_prompt.Directory}"
-        : string.Empty;
-
-    internal bool HasBox => Box.Length > 0;
-
-    /// <summary>Whether the box holds a run's command rather than the hook's folder.</summary>
-    internal bool HasCommand => _prompt.Command.Length > 0;
-
-    /// <summary>The folder a run's command starts in, on its own line under the command; empty otherwise.</summary>
-    internal string BoxFolder => _prompt.Command.Length > 0 && _prompt.Directory.Length > 0 ? $"in {_prompt.Directory}" : string.Empty;
-
-    internal bool HasBoxFolder => BoxFolder.Length > 0;
-
-    /// <summary>Whether the agent's words are on the card.</summary>
-    internal bool HasReason => _prompt.Requester == ValueRequester.Agent;
-
     /// <summary>Who gets what is typed, under the input: for an agent, that it isn't shown it, and where Use once puts it.</summary>
-    internal string NeverReceives => _prompt.Requester switch
-    {
-        ValueRequester.Agent when OffersUseOnce => $"{Agent} isn't shown what you type. With Use once, the next command it runs gets it, and that command can use it as it likes.",
-        ValueRequester.Agent => $"{Agent} never receives what you type here.",
-        ValueRequester.Hook => "Only this terminal gets it.",
-        _ => "Only this command gets it.",
-    };
+    internal string NeverReceives => OffersUseOnce
+        ? $"{Agent} isn't shown what you type. With Use once, the next command it runs gets it, and that command can use it as it likes."
+        : $"{Agent} never receives what you type here.";
 
-    /// <summary>For an agent's save or link, that it never receives the value; empty for a run or the hook.</summary>
-    private string AgentNeverReceives => _prompt.Requester == ValueRequester.Agent ? $" {Agent} never receives it." : string.Empty;
+    /// <summary>For an agent's save or link, that it never receives the value.</summary>
+    private string AgentNeverReceives => $" {Agent} never receives it.";
 
-    /// <summary>For an agent's save, that it isn't given the value now and is asked about every time it asks for it later; empty for a run or the hook.</summary>
-    private string AgentAskedLater => _prompt.Requester == ValueRequester.Agent ? $" {Agent} isn't given it now; if it asks for it later, you're asked every time." : string.Empty;
+    /// <summary>For an agent's save, that it isn't given the value now and is asked about every time it asks for it later.</summary>
+    private string AgentAskedLater => $" {Agent} isn't given it now; if it asks for it later, you're asked every time.";
 
     /// <summary>Why Use once is not on the card, or empty.</summary>
     internal string NoUseOnce => _prompt.UseOnce switch
@@ -253,8 +220,6 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
         ValuePromptStep.Link => (ChosenLink is { } link && link.Note.Length > 0
             ? $"The item joins {_prompt.Project} · {_prompt.Stage}, and {link.Note}."
             : $"The item joins {_prompt.Project} · {_prompt.Stage}; nothing is typed or copied.") + AgentNeverReceives,
-        _ when _prompt.Requester == ValueRequester.Hook => "Use in this terminal: it stays until the terminal leaves the folder, and keypaste keeps nothing.",
-        _ when HasCommand => "Use once: this command gets it this time and keypaste keeps nothing.",
         _ => $"Use once: {Agent}'s next run of {_prompt.Project} · {_prompt.Stage} gets it, within 2 minutes, and keypaste keeps nothing.",
     };
 
@@ -263,7 +228,6 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
     {
         ValuePromptStep.Save => "Save",
         ValuePromptStep.Link => "Link",
-        _ when _prompt.Requester == ValueRequester.Hook => "Use in this terminal",
         _ => "Use once",
     };
 
@@ -290,23 +254,10 @@ internal sealed partial class ValuePromptViewModel : PromptViewModel, IDisposabl
     internal string Client => _prompt.Client;
 
     /// <summary>The tool the request came through, for Details.</summary>
-    internal string Tool => _prompt.Requester switch
-    {
-        ValueRequester.Run => "keypaste run",
-        ValueRequester.Hook => "keypaste hook",
-        _ => "keypaste.request_value",
-    };
+    internal string Tool { get; } = "keypaste.request_value";
 
     /// <inheritdoc/>
-    internal override bool AsksFromTerminal => _prompt.Requester != ValueRequester.Agent;
-
-    /// <inheritdoc/>
-    internal override string RequesterExplained => _prompt.Requester == ValueRequester.Agent
-        ? base.RequesterExplained
-        : "A terminal command. You likely typed it, but a script can run it too; keypaste can't check which.";
-
-    // The spoken question keeps the command. On screen the complete command fits in the scrolling box alone.
-    protected override string Asks => OnValueStep && !IsProtected && HasCommand ? $"Run {_prompt.Command} with a value for {Variable}?" : Title;
+    protected override string Asks => Title;
 
     /// <inheritdoc/>
     protected override bool CanAllow => Step switch

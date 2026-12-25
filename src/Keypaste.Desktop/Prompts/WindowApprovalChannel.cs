@@ -12,7 +12,7 @@ namespace Keypaste.Desktop.Prompts;
 
 /// <summary>
 /// Asks the person at this desktop, in a prompt window of its own, whether an agent may have one
-/// field or a <c>keypaste run --session</c> may have a project's variables, and
+/// field, and
 /// whether a change that gives an agent more may take effect; and tells them, in a window of its own,
 /// when the change Always allow asked for did not.
 /// </summary>
@@ -161,41 +161,6 @@ internal sealed class WindowApprovalChannel(
 
         var request = new ItemChangeViewModel(prompt);
         return ShowAsync(request, () => new ItemChangeWindow(request), cancellationToken);
-    }
-
-    public ValueTask<ApprovalAnswer> AskAsync(EnvReleasePrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new EnvApprovalViewModel(prompt);
-        return ShowAsync(request, () => new EnvApprovalWindow(request), cancellationToken);
-    }
-
-    /// <summary>Asks the person whether a terminal may load a project's stage, Deny or Allow in this terminal, in a prompt window of its own.</summary>
-    public ValueTask<ApprovalAnswer> AskAsync(ShellLoadPrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new ShellApprovalViewModel(prompt);
-        return ShowAsync(request, () => new ShellApprovalWindow(request), cancellationToken);
-    }
-
-    /// <summary>Asks the person whether a folder uses the project its sealed file names, Deny or Allow this folder, in a prompt window of its own.</summary>
-    public ValueTask<ApprovalAnswer> AskAsync(FolderAllowPrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new FolderAllowViewModel(prompt);
-        return ShowAsync(request, () => new FolderAllowWindow(request), cancellationToken);
-    }
-
-    /// <summary>Asks the person whether to seal a changed or unsealed file again, Not now or Seal again, in a prompt window of its own.</summary>
-    public ValueTask<ApprovalAnswer> AskAsync(FileSealPrompt prompt, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(prompt);
-
-        var request = new FileSealViewModel(prompt);
-        return ShowAsync(request, () => new FileSealWindow(request), cancellationToken);
     }
 
     /// <summary>Asks the person to allow an agent's linked set once or deny it, in a prompt window of its own.</summary>

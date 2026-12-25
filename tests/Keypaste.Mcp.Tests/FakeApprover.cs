@@ -401,9 +401,6 @@ internal sealed class FakeApprover : IAsyncDisposable
             return ValueTask.FromResult(approver.ChangeAnswer with { Recorded = approver.Records, Session = approver.Session });
         }
 
-        public ValueTask<EnvReply> ReleaseEnvAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
         public ValueTask<RunReply> ReleaseRunAsync(RunRequest request, string connectionId, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref approver._runs);

@@ -46,14 +46,7 @@ public sealed class McpRunTests
         Assert.False(File.Exists(offMarker), "a run started while the agent's commands are off");
         Assert.Equal(0, Prompts(app));
 
-        using (var agents = RunningProcess.Start(Built.Keypaste, workspace.Environment, "agents", "set", "ci-probe", "--run", "on", "--vault", workspace.Vault, "--approver", pipe))
-        {
-            agents.CloseInput();
-            app.WaitFor("^edit-prompt command=");
-            app.Send("allow");
-            Assert.Equal(0, agents.WaitForExit());
-            Assert.Contains(agents.Error, line => line.Contains("sealed by the keypaste app", StringComparison.Ordinal));
-        }
+        TurnRunsOn(workspace, app, pipe);
 
         JsonElement printed, again, spliced, denied;
         using (var bridge = Bridge(workspace, pipe))
@@ -98,7 +91,18 @@ public sealed class McpRunTests
         Assert.Equal(("denied", "prompt"), (lines[5].GetProperty("decision").GetString(), lines[5].GetProperty("method").GetString()));
     }
 
-    private static void EnvSet(Workspace workspace, string assignment, params string[] options)
+    /// <summary>Lets <c>ci-probe</c> ask to run commands, as the person allows it at the app's prompt.</summary>
+    internal static void TurnRunsOn(Workspace workspace, HeldApp app, string pipe)
+    {
+        using var agents = RunningProcess.Start(Built.Keypaste, workspace.Environment, "agents", "set", "ci-probe", "--run", "on", "--vault", workspace.Vault, "--approver", pipe);
+        agents.CloseInput();
+        app.WaitFor("^edit-prompt command=");
+        app.Send("allow");
+        Assert.Equal(0, agents.WaitForExit());
+        Assert.Contains(agents.Error, line => line.Contains("sealed by the keypaste app", StringComparison.Ordinal));
+    }
+
+    internal static void EnvSet(Workspace workspace, string assignment, params string[] options)
     {
         using var set = RunningProcess.Start(Built.Keypaste, workspace.Environment, ["project", "set", "ci", assignment, .. options, "--vault", workspace.Vault]);
         set.Send(Workspace.Master);
@@ -109,7 +113,7 @@ public sealed class McpRunTests
     private static McpBridge Bridge(Workspace workspace, string pipe) =>
         McpBridge.Start(workspace, exposure: null, label: "ci-probe", vault: null, "--approver", pipe, "--allow-run");
 
-    private static JsonObject Run(string directory, string[] command, string[]? keys = null)
+    internal static JsonObject Run(string directory, string[] command, string[]? keys = null)
     {
         var arguments = new JsonObject
         {
@@ -127,7 +131,7 @@ public sealed class McpRunTests
     }
 
     // #66: a refusal's words name no cause, so a failure quotes the owner's line, whose reason does, and the app's errors.
-    private static JsonElement Result(JsonElement reply, Workspace workspace, HeldApp app)
+    internal static JsonElement Result(JsonElement reply, Workspace workspace, HeldApp app)
     {
         if (McpBridge.IsError(reply))
         {
@@ -146,7 +150,7 @@ public sealed class McpRunTests
     private static int Prompts(HeldApp app) => app.Driver.Output.Count(line => line.StartsWith("run-prompt ", StringComparison.Ordinal));
 
     /// <summary>Sends a run, answers the <paramref name="nth"/> run prompt the app draws for it, and returns the bridge's reply.</summary>
-    private static JsonElement Answered(HeldApp app, McpBridge bridge, JsonObject run, string answer, int nth)
+    internal static JsonElement Answered(HeldApp app, McpBridge bridge, JsonObject run, string answer, int nth)
     {
         var asked = bridge.Send("run", run);
         app.WaitFor("^run-prompt ", nth);

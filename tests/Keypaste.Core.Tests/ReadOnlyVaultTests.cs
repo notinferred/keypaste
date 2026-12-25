@@ -2,7 +2,6 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
-using Keypaste.Core.Projects;
 using Keypaste.Core.Upgrades;
 using Xunit;
 
@@ -259,25 +258,21 @@ public sealed class ReadOnlyVaultTests : IDisposable
 
     /// <summary>Agent rules, allowed folders and pairings are sealed under a count the vault keeps, so a change to one is refused with the reason and leaves what held before.</summary>
     [Fact]
-    public void A_change_to_agent_rules_folders_or_pairings_is_refused_and_leaves_them_as_they_were()
+    public void A_change_to_agent_rules_or_pairings_is_refused_and_leaves_them_as_they_were()
     {
         using var vault = ClaimedVault.Open(VaultPath, _password);
         var rulesFile = AgentRulesFile.For(_home, VaultIdentity.Of(_home, VaultPath));
         AgentSave Save(Func<Vault, bool> edit) => OwnersWrite.To(vault, edit);
         var rules = new SealedAgentRules(rulesFile, () => vault, Save);
-        var folders = FolderAllowances.For(_home, VaultIdentity.Of(_home, VaultPath), () => vault, Save);
         var pairings = new BrowserPairings(Path.Combine(_home, "browsers.json"));
         PairingVault[] vaults = [new PairingVault(vault, Save)];
         var key = Convert.ToBase64String(new byte[32]);
         Assert.True(rules.TryChange(held => held.WithRun("claude-code", run: true), out var problem), problem);
-        Assert.True(folders.TryAllow(_home, "p4qz9kab", "copy", DateTimeOffset.UnixEpoch, out problem), problem);
         Assert.True(pairings.TryAdd(vaults, "laptop", BrowserIdentity.ChromeWebStore, key, DateTimeOffset.UnixEpoch, out problem), problem);
         using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath);
         var before = Snapshot();
 
         Assert.False(rules.TryChange(held => held.WithRun("codex", run: true), out problem));
-        Assert.EndsWith("the vault file is read-only", problem.TrimEnd('.'), StringComparison.Ordinal);
-        Assert.False(folders.TryAllow(_directory, "p4qz9kab", "copy", DateTimeOffset.UnixEpoch, out problem));
         Assert.EndsWith("the vault file is read-only", problem.TrimEnd('.'), StringComparison.Ordinal);
         Assert.False(pairings.TryAdd(vaults, "work", BrowserIdentity.ChromeWebStore, key, DateTimeOffset.UnixEpoch, out problem));
         Assert.EndsWith("the vault file is read-only", problem.TrimEnd('.'), StringComparison.Ordinal);
@@ -285,7 +280,6 @@ public sealed class ReadOnlyVaultTests : IDisposable
         Assert.True(rules.TryRead(out var now, out _));
         Assert.Null(rules.Ignored);
         Assert.Equal((true, false), (now.Runs("claude-code"), now.Runs("codex")));
-        Assert.Single(folders.All());
         Assert.Equal("laptop", Assert.Single(pairings.List([vault])).Id);
         Assert.Equal(before, Snapshot());
     }

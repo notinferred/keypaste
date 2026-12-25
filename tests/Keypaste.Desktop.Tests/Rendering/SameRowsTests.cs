@@ -34,7 +34,7 @@ public sealed class SameRowsTests
             var chips = Shown<Button>(window).Where(button => button.Classes.Contains("type-chip")).ToList();
             Assert.NotEmpty(chips);
             Assert.All(chips, chip => Assert.NotNull(chip.FindAncestorOfType<FieldTypeChip>()));
-            MenuLeavesInView(window, chips[^1], "ConfirmMove");
+            MenuLeavesInView(window, chips[^1], "ImportKeep");
         },
         ["9a-export-preview"] = window => Assert.All(Shown<ItemsControl>(window).Single(list => list.Name == "ExportKinds").GetVisualDescendants().OfType<FieldRow>().Concat(BoxedRows(window, 1, "ExportHeld")), BoxedRow),
         ["95-import-blocked"] = window =>

@@ -91,46 +91,6 @@ public sealed class SessionEnvResolver
             cancellationToken);
     }
 
-    /// <summary>Resolves a verified folder's file in one stage, asking <paramref name="confirm"/> about its names first when given.</summary>
-    /// <param name="file">The verified file.</param>
-    /// <param name="stage">The stage chosen.</param>
-    /// <param name="confirm">Asks about the names and answers whether to release them, or null to ask nobody.</param>
-    /// <param name="cancellationToken">Withdraws the request.</param>
-    /// <returns>The variables, or why none of them.</returns>
-    /// <remarks>The same read, confirm, read again, same names, commit flow as a set; each read resolves the whole stage anew.</remarks>
-    public ValueTask<EnvResolved> ResolveSealedAsync(
-        Projects.VerifiedEnvFile file,
-        string stage,
-        Func<EnvPreview, CancellationToken, ValueTask<bool>>? confirm,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        ArgumentNullException.ThrowIfNull(stage);
-
-        return ResolveAsync(vault => file.Resolve(vault, stage, _clock), file.ProjectId, stage, confirm, cancellationToken);
-    }
-
-    /// <summary>As <see cref="ResolveSealedAsync(Projects.VerifiedEnvFile, string, Func{EnvPreview, CancellationToken, ValueTask{bool}}?, CancellationToken)"/>, leaving out the lines of names the person typed values for.</summary>
-    /// <param name="file">The verified file.</param>
-    /// <param name="stage">The stage chosen.</param>
-    /// <param name="without">The names whose lines are left out.</param>
-    /// <param name="confirm">Asks about the names and answers whether to release them, or null to ask nobody.</param>
-    /// <param name="cancellationToken">Withdraws the request.</param>
-    /// <returns>The variables, or why none of them.</returns>
-    public ValueTask<EnvResolved> ResolveSealedAsync(
-        Projects.VerifiedEnvFile file,
-        string stage,
-        IReadOnlySet<string> without,
-        Func<EnvPreview, CancellationToken, ValueTask<bool>>? confirm,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        ArgumentNullException.ThrowIfNull(stage);
-        ArgumentNullException.ThrowIfNull(without);
-
-        return ResolveAsync(vault => file.Resolve(vault, stage, _clock, without), file.ProjectId, stage, confirm, cancellationToken);
-    }
-
     private async ValueTask<EnvResolved> ResolveAsync(
         Func<Vault, EnvResolved> resolve,
         string project,

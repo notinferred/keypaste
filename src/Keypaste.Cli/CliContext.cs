@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using Keypaste.Cli.Clipboard;
-using Keypaste.Cli.Execution;
 using Keypaste.Cli.Prompting;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
@@ -9,7 +8,6 @@ using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Import;
 using Keypaste.Core.Install;
-using Keypaste.Core.Launch;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Online;
@@ -59,15 +57,11 @@ internal sealed class CliContext
     /// <summary>Environment variable access.</summary>
     internal required IEnvironmentProbe Environment { get; init; }
 
-    /// <summary>How <c>run</c> starts, supervises and reaps a child process.</summary>
-    internal required IProcessLauncher ProcessLauncher { get; init; }
-
     /// <summary>
     /// Runs a short-lived external tool and captures what it said.
     /// </summary>
     /// <remarks>
-    /// Distinct from <see cref="ProcessLauncher"/>, which exists to hand a child a set of secrets
-    /// and then supervise it. This one runs a tool that is not ours, waits, and reads the result —
+    /// It runs a tool that is not ours, waits, and reads the result —
     /// and its <c>ToolFound</c> is how <c>setup</c> tells "this client is not installed" from
     /// "this client failed", which are answered very differently.
     /// </remarks>
@@ -82,16 +76,13 @@ internal sealed class CliContext
     /// <summary>Whether stdout reaches a terminal rather than a pipe or a file, whether or not it is coloured.</summary>
     internal bool StdoutIsTerminal { get; init; }
 
-    /// <summary>Whether stderr reaches a terminal, which the shell hook needs to show what it waits for.</summary>
-    internal bool StderrIsTerminal { get; init; }
-
     /// <summary>What vaults are created with and called weak against: <see cref="KeyDerivationPolicy.Production"/> outside tests.</summary>
     internal required KeyDerivationPolicy KeyDerivation { get; init; }
 
     /// <summary>What time it is, for the commands that take a relative span.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
-    /// <summary>The directory the command was started in, where the nearest <c>.env.keypaste</c> is looked for.</summary>
+    /// <summary>The directory the command was started in, which a relative file is read against.</summary>
     internal string WorkingDirectory { get; init; } = System.Environment.CurrentDirectory;
 
     /// <summary>The running <c>keypaste</c>, which <c>setup</c> registers as the bridge.</summary>
@@ -120,9 +111,6 @@ internal sealed class CliContext
 
     /// <summary>The Touch ID keys a crash left, reached through the app this <c>keypaste</c> is inside on a Mac; none unless the real program's context names them.</summary>
     internal Func<ITouchIdKeys?> TouchIdKeys { get; init; } = () => null;
-
-    /// <summary>What starts the app installed with this <c>keypaste</c> for a terminal's request that finds keypaste closed, in a home; none unless the real program's context names it.</summary>
-    internal Func<string, Core.Ownership.ClosedApp?> ClosedApp { get; init; } = _ => null;
 
     /// <summary>The readers <c>import</c> asks about a file that is not a KeePass database.</summary>
     internal IReadOnlyList<IExportReader> ExportReaders { get; init; } = ExportImport.Readers;
@@ -189,11 +177,9 @@ internal sealed class CliContext
             Clipboard = SystemClipboard.ForThisComputer(environment),
             ClipboardClear = new BlockingClearStrategy(TimeProvider.System),
             Environment = environment,
-            ProcessLauncher = new SystemProcessLauncher(),
             ProcessRunner = processRunner,
             ConsoleStyle = new SystemConsoleStyle(environment, stdout, stderr),
             StdoutIsTerminal = !Console.IsOutputRedirected,
-            StderrIsTerminal = !Console.IsErrorRedirected,
             AppImage = McpAppImage.ForThisProcess,
             TerminalLink = CliLinks.ForThisProcess,
             LoginItem = LoginItems.ForThisProcess,
@@ -201,7 +187,6 @@ internal sealed class CliContext
             MenuEntry = XdgMenuEntry.ForRemoval,
             WindowsHelloKey = () => WindowsHelloKeyThroughApp.ForThisProcess(processRunner),
             TouchIdKeys = () => TouchIdKeysThroughApp.ForThisProcess(processRunner),
-            ClosedApp = Core.Ownership.ClosedApp.ForThisProcess,
             AppRemoval = route => Core.Removal.AppRemoval.ForThisProcess(route, KeypasteProgram.Cli),
             KeyDerivation = KeyDerivationPolicy.Production,
         };

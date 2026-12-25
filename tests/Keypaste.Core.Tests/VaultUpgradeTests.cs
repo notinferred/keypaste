@@ -83,15 +83,15 @@ public sealed class VaultUpgradeTests : IDisposable
         Assert.Matches("^[0-9]{6}$", dev["GITHUB_2FA"]);
         Assert.Equal("sk-prod-1", EnvResolution.Resolve(upgraded, "shop", "prod", TimeProvider.System).Variables.Single().Value);
 
-        // Variable IDs, a .env.keypaste's references by ID and by name, an import's undo record and a kp:/// reference follow the moved variables.
+        // Variable IDs, references by ID and by name, an import's undo record and a kp:/// reference follow the moved variables.
         var record = ProjectRecords.Find(upgraded, "shop")!;
         Assert.Equal(project.Id, record.Id);
         var apiKey = upgraded.Find(new EntryName("env/shop", "API_KEY"))!.Uuid!;
         Assert.Equal(project.ApiKeyId, record.VariableId(apiKey, "API_KEY"));
         Assert.Equal(project.ApiUrlId, record.VariableId(upgraded.Find(new EntryName("env/shop", "api_url"))!.Uuid, "api_url"));
 
-        Assert.True(EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes($"KEY=kp://shop/API_KEY?id={project.ApiKeyId}\nURL=kp://shop/api_url?id={project.ApiUrlId}\nDB=kp://shop/dev/DATABASE_URL\n"), out var document));
-        var resolved = EnvReferenceResolution.Resolve(upgraded, EnvReferenceFile.WithStage(document, "shop", "dev"), TimeProvider.System);
+        var document = ReferenceDocuments.Of($"KEY=kp://shop/API_KEY?id={project.ApiKeyId}\nURL=kp://shop/api_url?id={project.ApiUrlId}\nDB=kp://shop/dev/DATABASE_URL\n", "dev");
+        var resolved = EnvReferenceResolution.Resolve(upgraded, document, TimeProvider.System);
         Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
         Assert.Equal(
             ["KEY=sk-live-1", "URL=https://api.shop.example", "DB=postgres://shop:pw@db.example/shop"],
@@ -172,25 +172,6 @@ public sealed class VaultUpgradeTests : IDisposable
         Assert.Equal("how to rotate these", upgraded.Find(UpgradeFixture.Home)!.Notes);
         Assert.Empty(upgraded.Fields(UpgradeFixture.Home)!);
         Assert.Equal(UpgradeFixture.DevBefore.Keys.Order(StringComparer.Ordinal), EnvResolution.Resolve(upgraded, "shop", "dev", TimeProvider.System).Variables.Select(variable => variable.Key).Order(StringComparer.Ordinal));
-    }
-
-    /// <summary>
-    /// The folder file 1.0.2's <c>project export shop</c> sealed, as it printed it, verifies and loads the whole stage after the upgrade
-    /// unchanged: a folder's file holds only its project's ID and references by variable ID or name, which the split keeps, so it needs no rewrite.
-    /// </summary>
-    [Fact]
-    public void The_folder_file_102_sealed_still_verifies_and_loads_every_variable_after_the_upgrade()
-    {
-        var exported = Encoding.UTF8.GetBytes("[shop id=dq9ri2fn]\n# keypaste-seal: 1 m44ewhqx 2tW_pd55E75oHF9sYJFNQg6ciPcrhqBtGaQ_v5MlL2I\n");
-
-        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
-        VaultUpgrade.Run(vault);
-
-        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(exported, out var file, out var problem));
-        Assert.Equal(EnvSealCheck.Verified, file!.TryVerify(vault, out var verified, out problem));
-        var dev = verified!.Resolve(vault, "dev", TimeProvider.System).Variables.ToDictionary(variable => variable.Key, variable => variable.Value);
-        Assert.Equal(UpgradeFixture.DevBefore.Keys.Order(StringComparer.Ordinal), dev.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal("https://api.shop.example", dev["api_url"]);
     }
 
     [Fact]

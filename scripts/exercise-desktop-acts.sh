@@ -18,9 +18,9 @@
 #                  crash reports wait
 #   field          a key kept as a custom field from the item's pane                                  first-run
 #   notes-flag     a KEY=value line in notes flagged in Security's recommendations and moved to a field first-run
-#   project-run    the item tagged into a project in the app, its folder sealed and allowed with      field
-#                  `keypaste project use` while the app is locked; `keypaste run` there asks the app,
-#                  and the child it starts receives the field
+#   project-run    the item tagged into a project in the app; an agent let run commands at the app's    field
+#                  card runs a child whose run is refused there and starts nothing, then one allowed
+#                  there, which receives the field
 #   edit-rerun     the value replaced in place in the item's pane, and the next run's child receives it project-run
 #   connect        Agents' Connect registers Claude Code with All vaults; that command answers        first-run
 #   approve-deny   Allow off the card's front releasing nothing, its request allowed once in front, one denied connect, field
@@ -61,7 +61,9 @@ readonly PROJECT='acts'
 readonly TOOL='Claude Code'
 # A card's title names only its kind of request, never the vault, since other programs read window titles.
 readonly PROMPT="keypaste: an agent is asking for a credential"
-readonly RUN_PROMPT="keypaste: a run is asking for a project's values"
+readonly RUN_PROMPT="keypaste: an agent wants to run a command"
+readonly EDIT_PROMPT="keypaste: a terminal asks to change this vault"
+readonly RUN_AGENT='acts-run'
 readonly CR=$'\r'
 readonly TAB=$'\t'
 
@@ -178,24 +180,16 @@ evidence_notes_flag() {
 }
 
 evidence_project_run() {
-  local tagged got want header seal allowed folder platform
+  local tagged got want
   tagged="$(fact_of "$1" project-run tagged_ms)"
   got="$(fact_of "$1" project-run child_field_sha256)"
   want="$(fact_of "$1" setup value1_sha256)"
-  header="$(fact_of "$1" project-run sealed_header)"
-  seal="$(fact_of "$1" project-run seal_line)"
-  allowed="$(fact_of "$1" project-run allowed_directory)"
-  folder="$(fact_of "$1" setup run_dir)"
-  platform="$(fact_of "$1" run platform)"
   if ! measured "$tagged"; then contradict 'adding the project tag completed and the vault file did not change'
-  elif [ "${header#"[$PROJECT id="}" = "$header" ] || [ "${seal#'# keypaste-seal: 1 '}" = "$seal" ]; then
-    contradict "keypaste project use completed and the run folder holds no sealed .env.keypaste for $PROJECT: '$header' … '$seal'"
-  elif [ -z "$allowed" ]; then contradict "keypaste project use completed and this computer allows no folder for $PROJECT"
-  elif [ "$(path_key "$allowed" "$platform")" != "$(path_key "$folder" "$platform")" ]; then
-    contradict "this computer allows $PROJECT in $allowed, not the run folder $folder"
-  elif [ -z "$got" ] || [ "$got" = unset ]; then contradict "the child keypaste run started in the project's folder ran without $FIELD: $(fact_of "$1" project-run child)"
+  elif [ "$(fact_of "$1" project-run refused_error)" != true ]; then contradict 'the run a person refused was not answered as an error'
+  elif [ "$(fact_of "$1" project-run refused_child)" != none ]; then contradict 'the run a person refused started its child'
+  elif [ -z "$got" ] || [ "$got" = unset ]; then contradict "the child of the allowed run ran without $FIELD: $(fact_of "$1" project-run child)"
   elif [ "$got" != "$want" ]; then contradict "the child received a $FIELD whose SHA-256 is $got, not the field's $want"
-  else pass "keypaste project use sealed and allowed the run folder for $PROJECT, and keypaste run there, allowed in the app, started a child that received $FIELD with the field's value"
+  else pass "an agent's run in $PROJECT started nothing once refused in the app, and once allowed there started a child that received $FIELD with the field's value"
   fi
 }
 
@@ -210,7 +204,7 @@ evidence_edit_rerun() {
   elif [ "$stored" != "$new" ]; then contradict "after the edit was kept the CLI reads a $FIELD whose SHA-256 is ${stored:-nothing}, not the new value's"
   elif [ "$got" = "$old" ]; then contradict 'the next run'\''s child still received the old value'
   elif [ "$got" != "$new" ]; then contradict "the next run's child received a $FIELD whose SHA-256 is ${got:-nothing}, not the new value's"
-  else pass "after the value was replaced in place in the item's pane, the next keypaste run's child received the new one"
+  else pass "after the value was replaced in place in the item's pane, the next run's child received the new one"
   fi
 }
 
@@ -489,7 +483,7 @@ make_values() {
   echo "values made; the vault is $VAULT_NATIVE"
 }
 
-# The child `keypaste run` starts in the project's folder: it writes the SHA-256 of each variable it is named, or unset, and its process id.
+# The child an agent's run starts: it writes the SHA-256 of each variable it is named, or unset, and its process id.
 child_scripts() {
   # shellcheck disable=SC2016 # the child expands these, not this script.
   printf '%s\n' \
@@ -520,7 +514,7 @@ child_scripts() {
     'Move-Item -Force -LiteralPath "$out.partial" -Destination $out' > "$RUN_DIR/child.ps1"
 }
 
-# The command `keypaste run` starts, one word per element; it names a variable outside the project too.
+# The command an agent's run starts, one word per element; it names a variable outside the project too.
 child_command() {
   if [ "$PLATFORM" = windows ]; then
     CHILD=(powershell -NoProfile -ExecutionPolicy Bypass -File "$(native "$RUN_DIR/child.ps1")" "$(native "$RUN_DIR/report.txt")" "$FIELD" "$NOTE_KEY")
@@ -951,73 +945,84 @@ wait_for_file() {
   return 1
 }
 
-# The folder this computer allowed for a project, from the vault's allows file; the act's vault has one project.
-allowed_directory() {
-  cat "$HOME_DIR"/folders/*.json 2> /dev/null | jq -r '[.folders[]?.folder] | first // empty' 2> /dev/null | tr -d "$CR"
-}
-
-# The run folder's .env.keypaste written by `keypaste project use`, which opens the vault itself, so the app is locked meanwhile.
-# After Lock the app keeps the vault's claim while it saves what the lock left to save, so the terminal is refused until it lets go.
-seal_run_folder() {
-  local said end=$((SECONDS + 30))
-  while :; do
-    said="$( (cd "$RUN_DIR" && printf '%s\n' "$PASSWORD" | "$KP" project use "$PROJECT" --yes --vault "$VAULT_NATIVE") 2>&1 | tr -d "$CR")"
-    case "$said" in *'already unlocked in the keypaste desktop app'*) [ "$SECONDS" -lt "$end" ] && { sleep 0.5; continue; } ;; esac
-    break
-  done
-  printf '%s\n' "$said"
-  [ -s "$RUN_DIR/.env.keypaste" ]
-}
-
-# `keypaste run` in the project's folder, naming no project, so the folder's sealed file alone names it; it asks the app.
-# With no terminal attached a run assumes no stage, so it names dev.
-start_run() {
-  child_command
-  (cd "$RUN_DIR" && exec "$KP" run --session --stage dev -- "${CHILD[@]}") < /dev/null > "$RUN_DIR/run.log" 2>&1 &
-  RUN_PID=$!
-  echo "keypaste run --session --stage dev -- ${CHILD[*]} started as $RUN_PID in $RUN_DIR"
-}
-
-# The run prompt's Allow once, pressed once it is enabled: it waits for the prompt to be in front.
-allow_run() {
+# press <title> <button>: the card's button pressed once it is enabled: it waits for the card to be in front.
+press() {
   local reading end=$((SECONDS + 15))
   while :; do
-    reading="$(drive --window "$RUN_PROMPT" enabled id:AllowOnce 2>&1 | tail -n 1 | tr -d "$CR")"
+    reading="$(drive --window "$1" enabled "id:$2" 2>&1 | tail -n 1 | tr -d "$CR")"
     [ "$reading" != enabled ] || break
-    [ "$SECONDS" -lt "$end" ] || { echo "Allow once is $reading after 15 s"; return 1; }
+    [ "$SECONDS" -lt "$end" ] || { echo "$2 is $reading after 15 s"; return 1; }
     sleep 0.2
   done
-  drive --window "$RUN_PROMPT" invoke id:AllowOnce
+  drive --window "$1" invoke "id:$2"
   # An invoke on a card that has not been in front 0.3 s only brings it forward, as a screen reader's first press does; the next answers.
   sleep 1
-  if drive --window "$RUN_PROMPT" window 0 > /dev/null 2>&1; then drive --window "$RUN_PROMPT" invoke id:AllowOnce; fi
+  if drive --window "$1" window 0 > /dev/null 2>&1; then drive --window "$1" invoke "id:$2"; fi
 }
 
-wait_run() {
-  local code=0
-  wait "$RUN_PID" || code=$?
-  RUN_PID=''
-  echo "keypaste run exited $code: $(tail -n 5 "$RUN_DIR/run.log" | tr -d "$CR")"
+# The acts' own agent let ask to run commands, which the app asks the person about; then its command answers.
+let_agent_run() {
+  local code=0 setting
+  "$KP" agents set "$RUN_AGENT" --run on < /dev/null > "$RUN_DIR/agent.log" 2>&1 &
+  setting=$!
+  if drive --window "$EDIT_PROMPT" window 60 && press "$EDIT_PROMPT" Allow; then wait "$setting" || code=$?
+  else kill "$setting" 2> /dev/null || true; code=1
+  fi
+  echo "keypaste agents set exited $code: $(tail -n 5 "$RUN_DIR/agent.log" | tr -d "$CR")"
   [ "$code" = 0 ]
 }
 
-# run_child: keypaste run in the project's folder, allowed in the app's prompt, then what the child reported.
-run_child() {
+# ask_run <id>: the acts' agent asks to run the child with the project's variables, and the app shows its card.
+ask_run() {
   rm -f "$RUN_DIR/report.txt"
-  attempt run start_run || return 1
-  attempt prompt drive --window "$RUN_PROMPT" window 60 || { stop_run; return 1; }
-  screenshot run-prompt "$RUN_PROMPT"
-  attempt allow allow_run || { stop_run; return 1; }
-  attempt child wait_for_file "$RUN_DIR/report.txt" 60 || { stop_run; return 1; }
-  attempt run-exit wait_run || return 1
-  fact child "$(tr '\n' ' ' < "$RUN_DIR/report.txt" | tr -d "$CR")"
-  fact child_field_sha256 "$(awk -F '\t' -v k="$FIELD" '$1 == k { print $2 }' "$RUN_DIR/report.txt" | tr -d "$CR")"
+  child_command
+  mcp_say "$(jq -cn --argjson id "$1" --arg dir "$(native "$RUN_DIR")" --arg project "$PROJECT" \
+    '{jsonrpc: "2.0", id: $id, method: "tools/call", params: {name: "run", arguments: {command: $ARGS.positional, directory: $dir, project: $project, reason: "R.1a: the project'\''s child"}}}' \
+    --args "${CHILD[@]}")"
+  drive --window "$RUN_PROMPT" window 60
 }
 
-# A run still waiting on its prompt, ended with the act that started it.
-stop_run() {
-  [ -z "${RUN_PID:-}" ] || kill "$RUN_PID" 2> /dev/null || true
-  RUN_PID=''
+run_client() {
+  REG_CMD=("$KP" mcp --client-label "$RUN_AGENT" --allow-run)
+  REG_ENV=()
+  mcp_start "$1"
+}
+
+run_exited() {
+  replied 60 "$1" || return 1
+  echo "the run answered: $(reply_of "$1" '.result.structuredContent // .result')"
+  [ "$(reply_of "$1" '.result.structuredContent.exit_code')" = 0 ]
+}
+
+# refuse_run: a run refused in the app's card, and whether its child started all the same.
+refuse_run() {
+  attempt refused-client run_client "$CURRENT-refused" || return 1
+  attempt refused-prompt ask_run 3 || { mcp_finish; return 1; }
+  attempt refuse press "$RUN_PROMPT" Deny || { mcp_finish; return 1; }
+  attempt refused replied 60 3 || { mcp_finish; return 1; }
+  fact refused_error "$(reply_of 3 '.result.isError')"
+  if [ -e "$RUN_DIR/report.txt" ]; then fact refused_child ran; else fact refused_child none; fi
+  mcp_finish
+  REFUSED_AT="$SECONDS"
+}
+
+# A refused request for a field is answered for a minute without asking, so the next one waits that out.
+refusal_over() {
+  while [ "$SECONDS" -lt $((REFUSED_AT + 62)) ]; do sleep 1; done
+  echo 'a minute passed since the refusal'
+}
+
+# run_child: a run allowed in the app's card, then what the child reported.
+run_child() {
+  attempt client run_client "$CURRENT" || return 1
+  attempt prompt ask_run 4 || { mcp_finish; return 1; }
+  screenshot run-prompt "$RUN_PROMPT"
+  attempt allow press "$RUN_PROMPT" AllowOnce || { mcp_finish; return 1; }
+  attempt child wait_for_file "$RUN_DIR/report.txt" 60 || { mcp_finish; return 1; }
+  attempt run-exit run_exited 4 || { mcp_finish; return 1; }
+  mcp_finish
+  fact child "$(tr '\n' ' ' < "$RUN_DIR/report.txt" | tr -d "$CR")"
+  fact child_field_sha256 "$(awk -F '\t' -v k="$FIELD" '$1 == k { print $2 }' "$RUN_DIR/report.txt" | tr -d "$CR")"
 }
 
 # --- the MCP client -------------------------------------------------------------------------------
@@ -1177,17 +1182,9 @@ act_project_run() {
   saved tagged_ms confirm-tag drive invoke id:SaveEdit || return 1
   attempt project open_project "$PROJECT" || return 1
   attempt key-row drive find "$FIELD" || return 1
-  # Export .env.keypaste… opens a save dialog no driver reaches, so the folder is linked from the terminal, with the app locked.
-  attempt lock drive invoke id:LockButton || return 1
-  # The terminal refuses while the app still holds the vault, so the seal waits for the unlock screen.
-  attempt locked drive find id:Unlock || return 1
-  attempt seal seal_run_folder || return 1
-  fact sealed_header "$(head -n 1 "$RUN_DIR/.env.keypaste" | tr -d "$CR")"
-  fact seal_line "$(grep -v '^[[:space:]]*$' "$RUN_DIR/.env.keypaste" | tail -n 1 | tr -d "$CR")"
-  fact allowed_directory "$(allowed_directory)"
-  attempt unlock unlock_with "$PASSWORD" || return 1
-  attempt project-again open_project "$PROJECT" || return 1
-  attempt allowed-list drive find id:AllowedFolders || return 1
+  attempt agent let_agent_run || return 1
+  refuse_run || return 1
+  attempt refusal-over refusal_over || return 1
   run_child
 }
 
@@ -1422,7 +1419,6 @@ run_all() {
   fi
   CURRENT=run
   exec 8>&- 2> /dev/null || true
-  stop_run
   app_stop
   rm -rf "$MCP_DIR" 2> /dev/null || true
   if [ -f "$AUDIT" ]; then cp "$AUDIT" "$OUT/audit.jsonl"; fi
@@ -1473,9 +1469,8 @@ selftest() {
         '{"act":"notes-flag","fact":"field_sha256","value":"c3"}' \
         '{"act":"notes-flag","fact":"notes_hold_line","value":"false"}' \
         '{"act":"project-run","fact":"tagged_ms","value":"280"}' \
-        '{"act":"project-run","fact":"sealed_header","value":"[acts id=p4qz9kab]"}' \
-        '{"act":"project-run","fact":"seal_line","value":"# keypaste-seal: 1 k7f3amnb AAAA"}' \
-        '{"act":"project-run","fact":"allowed_directory","value":"/home/runner/work/acts/run"}' \
+        '{"act":"project-run","fact":"refused_error","value":"true"}' \
+        '{"act":"project-run","fact":"refused_child","value":"none"}' \
         '{"act":"project-run","fact":"child_field_sha256","value":"a1"}' \
         '{"act":"edit-rerun","fact":"replaced_ms","value":"310"}' \
         '{"act":"edit-rerun","fact":"field_sha256","value":"b2"}' \
@@ -1569,12 +1564,10 @@ selftest() {
   set_fact notes-unread notes-flag notes_hold_line 'unread: no such entry'
   passing child-unset
   set_fact child-unset project-run child_field_sha256 unset
-  passing folder-unmapped
-  drop_fact folder-unmapped project-run allowed_directory
-  passing folder-elsewhere
-  set_fact folder-elsewhere project-run allowed_directory /home/runner/work/other
-  passing folder-unsealed
-  set_fact folder-unsealed project-run seal_line 'ACTS_TOKEN=kp://acts/ACTS_TOKEN'
+  passing refusal-ignored
+  set_fact refusal-ignored project-run refused_child ran
+  passing refusal-unsaid
+  set_fact refusal-unsaid project-run refused_error false
   passing rerun-old
   set_fact rerun-old edit-rerun child_field_sha256 a1
   passing vault-path
@@ -1646,9 +1639,8 @@ selftest() {
   expect notes-unread notes-flag unreached 'could not read'
   expect child-unset project-run contradiction 'without ACTS_TOKEN'
   expect child-unset edit-rerun unreached
-  expect folder-unmapped project-run contradiction 'allows no folder'
-  expect folder-unsealed project-run contradiction 'no sealed .env.keypaste'
-  expect folder-elsewhere project-run contradiction 'not the run folder'
+  expect refusal-ignored project-run contradiction 'refused started its child'
+  expect refusal-unsaid project-run contradiction 'not answered as an error'
   expect rerun-old edit-rerun contradiction 'old value'
   expect rerun-old restore unreached 'edit-rerun did not pass'
   expect vault-path connect contradiction 'not All vaults alone'

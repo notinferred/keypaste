@@ -68,18 +68,16 @@ public sealed class WaitingLineTests
     }
 
     [Fact]
-    public void Terminal_edits_and_runs_wait_in_the_line_under_their_own_bounds()
+    public void Terminal_edits_wait_in_the_line_under_their_own_bound()
     {
         var turns = new PromptTurns();
         turns.Join("agent\0claude-code");
 
         var edits = Enumerable.Range(0, WaitingRequests.MaximumPerAsker).Select(_ => turns.Join(ApprovalGate.TerminalEdits)).ToList();
-        var runs = Enumerable.Range(0, WaitingRequests.MaximumPerAsker).Select(_ => turns.Join(ApprovalGate.TerminalRuns)).ToList();
 
         Assert.All(edits, Assert.NotNull);
-        Assert.All(runs, Assert.NotNull);
         Assert.Null(turns.Join(ApprovalGate.TerminalEdits));
-        Assert.Equal(WaitingRequests.MaximumPerAsker * 2, turns.Waiting);
+        Assert.Equal(WaitingRequests.MaximumPerAsker, turns.Waiting);
     }
 
     [Fact]

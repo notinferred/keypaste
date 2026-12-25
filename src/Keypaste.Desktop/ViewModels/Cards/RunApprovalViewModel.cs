@@ -1,5 +1,4 @@
 using Keypaste.Core.Approval;
-using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
@@ -94,20 +93,6 @@ internal sealed class RunApprovalViewModel : PromptViewModel
     internal string Scrubbed { get; }
 
     internal string Truncation { get; }
-
-    /// <summary>The longest command a question or consequence names.</summary>
-    internal const int CommandLength = 24;
-
-    /// <summary>A command as a sentence names it, cut to <see cref="CommandLength"/> characters: whatever sent it chose its length.</summary>
-    internal static string ShortCommand(string command) =>
-        command.Length > CommandLength ? string.Concat(command.AsSpan(0, CommandLength - 1), "\u2026") : command;
-
-    /// <summary>A count of values in words: <c>no values</c>, <c>1 value</c>, <c>3 values</c>.</summary>
-    internal static string CountOfValues(int count) => count switch
-    {
-        0 => "no values",
-        _ => UseText.Values(count),
-    };
 
     /// <inheritdoc/>
     internal override bool HasDetails => true;

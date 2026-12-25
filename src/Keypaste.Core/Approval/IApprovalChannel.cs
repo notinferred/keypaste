@@ -105,46 +105,6 @@ public interface IApprovalChannel
     ValueTask<ApprovalAnswer> AskAsync(SetPrompt prompt, CancellationToken cancellationToken) =>
         ValueTask.FromResult(ApprovalAnswer.NoChannel);
 
-    /// <summary>Shows a request for a project's env set to a human and waits for their answer.</summary>
-    /// <param name="prompt">What to show. Already sanitized; render it as inert text.</param>
-    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
-    /// <returns>What the human said, or why they were not asked.</returns>
-    /// <remarks>A channel that cannot show this has asked nobody, which is a no.</remarks>
-    ValueTask<ApprovalAnswer> AskAsync(EnvReleasePrompt prompt, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(ApprovalAnswer.NoChannel);
-
-    /// <summary>Shows a shell's request to load a project's stage and waits for the person's answer.</summary>
-    /// <param name="prompt">What to show. Already sanitized; render it as inert text.</param>
-    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
-    /// <returns>What the person said, or why they were not asked.</returns>
-    /// <remarks>
-    /// Deny and Allow in this terminal only, the allow returned as <see cref="ApprovalAnswer.ApprovedOnce"/>: the prompt says
-    /// what it keeps, and keypaste keeps it. Where <see cref="ShellLoadPrompt.DenyByDefault"/> says so, no key but the allow's own
-    /// allows. A channel that cannot show this has asked nobody, which is a no.
-    /// </remarks>
-    ValueTask<ApprovalAnswer> AskAsync(ShellLoadPrompt prompt, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(ApprovalAnswer.NoChannel);
-
-    /// <summary>
-    /// Asks the person whether a folder uses the project its verified <c>.env.keypaste</c> names, Deny or Allow this folder. Anything
-    /// but a press of the allow is a denial.
-    /// </summary>
-    /// <param name="prompt">What to show.</param>
-    /// <param name="cancellationToken">Withdraws the question.</param>
-    /// <returns>The answer; a channel that cannot ask answers <see cref="ApprovalAnswer.NoChannel"/>.</returns>
-    ValueTask<ApprovalAnswer> AskAsync(FolderAllowPrompt prompt, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(ApprovalAnswer.NoChannel);
-
-    /// <summary>
-    /// Asks the person whether to seal a changed or unsealed <c>.env.keypaste</c> again, showing it against the copy last verified
-    /// here: Not now or Seal again. Anything but a press of Seal again leaves the file unused.
-    /// </summary>
-    /// <param name="prompt">What to show.</param>
-    /// <param name="cancellationToken">Withdraws the question.</param>
-    /// <returns>The answer; a channel that cannot ask answers <see cref="ApprovalAnswer.NoChannel"/>.</returns>
-    ValueTask<ApprovalAnswer> AskAsync(FileSealPrompt prompt, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(ApprovalAnswer.NoChannel);
-
     /// <summary>Shows an agent's request to run a command with secrets to a human and waits for their answer.</summary>
     /// <param name="prompt">What to show. Already checked and sanitized; render it as inert text.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>

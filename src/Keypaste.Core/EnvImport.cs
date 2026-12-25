@@ -52,7 +52,7 @@ public static class EnvImport
         if (document.Variables.FirstOrDefault(v => v.Value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal)) is { } reference)
         {
             return EnvWritePlan.Refused(project, profile,
-                $"{reference.Key} holds a {KpReferences.Scheme} reference: this is a reference file ({EnvReferenceFile.FileName}); use it with `run --env-file`, not import");
+                $"{reference.Key} holds a {KpReferences.Scheme} reference, which names where a value lives rather than a value");
         }
 
         if (Collision(document.Variables) is { } collision)
