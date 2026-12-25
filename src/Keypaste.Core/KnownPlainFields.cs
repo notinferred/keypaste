@@ -67,7 +67,7 @@ public static class KnownPlainFields
     /// <param name="isProjectValue">Whether it is a value of a project, which keypaste protects itself, so it stays part of the address built from it.</param>
     /// <param name="kind">The item's kind.</param>
     /// <returns><see langword="true"/> for one of the names, unprotected or a project's value.</returns>
-    internal static bool FillsIn(string name, bool isProtected, bool isProjectValue, ItemKind kind) => IsPlain(name, isProtected && !isProjectValue, kind);
+    internal static bool FillsIn(string name, bool isProtected, bool isProjectValue, ItemKind kind) => IsPlain(name, isProtected && (!isProjectValue || name.Length > 0), kind);
 
     /// <summary>Whether some kind's set keeps a field of this name plain.</summary>
     internal static bool IsPlainOnSomeKind(string name) => _anyKind.Contains(name) || _ofKind.Values.Any(names => names.Contains(name));

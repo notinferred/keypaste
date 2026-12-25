@@ -3292,7 +3292,7 @@ public sealed class Vault : IDisposable
     /// <summary>Whether a mark shows a field of an item now, which it never does to a private key, a one-time code, a link, a field another app protected or one that fills in a hidden field.</summary>
     internal bool ShowsAsNotSecret(EntryName name, string field) =>
         IsNotSecret(name, field) && Fields(name)?.Any(held => !held.IsProtected && string.Equals(held.Name, field, StringComparison.Ordinal)) == true
-        && !(FilledType(name, field) is { } filled && FieldTypes.Strictness(filled) > 0);
+        && !(FilledType(name, field) is { } filled && FieldTypes.Strictness(filled) > 99);
 
     /// <summary>What each item is to each project, as this vault holds it now, saved or not (<see cref="Projects.ProjectMemberships.Read"/>).</summary>
     internal Projects.ProjectMemberships ReadMemberships()

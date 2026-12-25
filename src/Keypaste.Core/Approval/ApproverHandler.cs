@@ -232,7 +232,7 @@ public sealed partial class ApproverHandler
 
     /// <summary>A field's type, or a stricter one that its value fills in from another field of the entry.</summary>
     private FieldType Filling(EntryName name, string field, FieldType type) =>
-        _source.FilledType(name, field) is { } filled ? FieldTypes.Stricter(type, filled) : type;
+        _source.FilledType(name, field) is { } filled && field.Length == 0 ? FieldTypes.Stricter(type, filled) : type;
 
     /// <summary>How the rules decide one agent's request for one field or attachment of an entry, and what a release of it carries.</summary>
     /// <param name="rules">The rules now.</param>
