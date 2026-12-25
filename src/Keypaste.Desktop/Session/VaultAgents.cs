@@ -2,6 +2,8 @@ using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Recent;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Presentation;
@@ -63,6 +65,12 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     public string RulesProblem { get; private set; } = string.Empty;
 
     /// <inheritdoc/>
+    public AgentsRefusal? Refusal { get; private set; }
+
+    /// <inheritdoc/>
+    public MovedVault? Moved { get; private set; }
+
+    /// <inheritdoc/>
     public IReadOnlyList<string> NotConnectedHere { get; private set; } = [];
 
     /// <inheritdoc/>
@@ -119,6 +127,14 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
     /// <inheritdoc/>
     public ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences> change) => new(Save(agent, change, connects: true));
+
+    /// <inheritdoc/>
+    public ValueTask<string?> SettleMoveAsync(bool isMoved)
+    {
+        var reply = _authority.SettleMove(isMoved);
+        Refresh();
+        return new(reply.Changed ? null : reply.Reason);
+    }
 
     /// <inheritdoc/>
     public ValueTask<string?> DisconnectAsync(string agent)
@@ -197,6 +213,11 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
             : ignored is { } why ? $"{Strings.KeypasteIgnoresItsAgentSettings} {char.ToUpperInvariant(why[0])}{why[1..]}. {SealedAgentRules.WayOut}."
             : string.Empty;
 
+        Refusal = _authority.Status is AuthorityStatus.NotServing stopped ? new AgentsRefusal(IsLog: false, stopped.Reason)
+            : _authority.LastAuditFailure is { } failure ? new AgentsRefusal(IsLog: true, failure)
+            : null;
+        Moved = isRead && ignored == SealedAgentRules.MayBeCopyText ? MovedHere() : null;
+
         ReadLines();
         _contents = _authority.Session.Read(VaultContents.Read, VaultContents.None);
         _current = linked;
@@ -215,10 +236,25 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         IReadOnlyList<object> shown =
         [
             .. linked.Sentences.Access, .. linked.Sentences.Seen, .. linked.Sentences.Suggestions, .. linked.MayBe,
-            RulesProblem, .. Agents, .. NotConnectedHere, .. _contents.Places, _contents.Items.Count, _contents.Folders.Count, _contents.KeysNotSecret, _position.Line,
+            RulesProblem, Refusal ?? (object)string.Empty, Moved ?? (object)string.Empty, .. Agents, .. NotConnectedHere, .. _contents.Places, _contents.Items.Count, _contents.Folders.Count, _contents.KeysNotSecret, _position.Line,
         ];
         (var before, _shown) = (_shown, shown);
         return !before.SequenceEqual(shown);
+    }
+
+    // The rules name the earlier path by its key alone, which only a path keypaste still lists can be matched with.
+    private MovedVault MovedHere()
+    {
+        var (now, home, from) = (_authority.Session.VaultPath!, _authority.Session.Home, _authority.MovedFrom);
+
+        if (Moved is { } known && known.Now == now)
+        {
+            return known;
+        }
+
+        var before = from is null ? null : RecentVaults.Load(KeypasteHome.RecentPath(home)).Select(recent => recent.Path)
+            .FirstOrDefault(path => string.Equals(VaultIdentity.Of(home, path).Key, from, StringComparison.Ordinal));
+        return new MovedVault(Path.GetFileNameWithoutExtension(now), before, now);
     }
 
     // Whether what a tool starts asks under the tool's own name and reaches this vault, so connecting it here is all that is missing.

@@ -14,6 +14,8 @@
       StackPanel.place-actions    the header's buttons, 8 apart
       Border.place-page           the page under its header, 36 in; ContentPresenter.place-page and place-fixed-page the same in PlaceFrame
       Border.place-notices        notices over a page, 20 down and 36 in, 8 apart
+      ItemsControl.page-notes     notes over a page's settings, 8 apart; ctl:Note.answered one with its buttons under its words, 10 apart and 14 in:
+                                  StackPanel.note-words its lines, TextBlock.note-title its question, ItemsControl.note-answers its buttons at the end, 8 apart
       Grid.note-row               a note's mark or icon, words and actions, 9 apart
       StackPanel.cell-words       a value and its small note, said by the agent, 6 apart
       TextBlock.cell-small        that note: the label size in the dim text
@@ -132,6 +134,33 @@
   </Style>
   <Style Selector="Border.place-notices > StackPanel">
     <Setter Property="Spacing" Value="{StaticResource KpPlaceNoticesGap}" />
+  </Style>
+
+  <Style Selector="ItemsControl.page-notes">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Spacing="{StaticResource KpPlaceNoticesGap}" />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ctl|Note.answered">
+    <Setter Property="Padding" Value="{StaticResource KpAnsweredNotePad}" />
+  </Style>
+  <Style Selector="ctl|Note.answered > StackPanel">
+    <Setter Property="Spacing" Value="{StaticResource KpAnsweredNoteGap}" />
+  </Style>
+  <Style Selector="StackPanel.note-words > TextBlock.note-title">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="ItemsControl.note-answers">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <WrapPanel ItemSpacing="{StaticResource KpNoteAnswersGap}" LineSpacing="{StaticResource KpNoteAnswersGap}" />
+      </ItemsPanelTemplate>
+    </Setter>
   </Style>
 
   <Style Selector="Grid.note-row">

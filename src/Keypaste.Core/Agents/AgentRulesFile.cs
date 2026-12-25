@@ -27,6 +27,9 @@ public interface IAgentRules
     /// <summary>Why the rules on file are ignored and the defaults hold, or null when nothing is ignored.</summary>
     string? Ignored => null;
 
+    /// <summary>Where the vault was when the rules it had there are ignored since it may be a copy, as <see cref="Home.VaultIdentity.Key"/> names that path, or null.</summary>
+    string? MovedFrom => null;
+
     /// <summary>Changes the rules as the vault's owner does, sealing what it writes.</summary>
     /// <param name="change">The new rules from those that hold now.</param>
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
@@ -42,6 +45,15 @@ public interface IAgentRules
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
     /// <returns>Whether the rules started over.</returns>
     bool TryStartOver(string? said, out string problem)
+    {
+        problem = "this keypaste process keeps no agent rules";
+        return false;
+    }
+
+    /// <summary>Takes along all the rules the vault had at another path, once the person said it moved from there and isn't a copy.</summary>
+    /// <param name="problem">Why nothing changed, otherwise empty.</param>
+    /// <returns>Whether they hold here now.</returns>
+    bool TryMove(out string problem)
     {
         problem = "this keypaste process keeps no agent rules";
         return false;
@@ -597,7 +609,10 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     private string AsideDirectory => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!, AsideDirectoryName);
 
     /// <summary>The vault's key the file is named by.</summary>
-    internal string VaultKey => VaultOf(System.IO.Path.GetFileName(Path)) ?? AsideName;
+    internal string VaultKey => KeyOf(Path) ?? AsideName;
+
+    /// <summary>The key of the vault a rules file of the home is named by, or null for a file named by none.</summary>
+    internal static string? KeyOf(string path) => VaultOf(System.IO.Path.GetFileName(path));
 
     /// <summary>Copies the file as it is, one an earlier keypaste wrote, to the folder of kept files under a name <see cref="DropOldest"/> leaves alone. The caller holds the lock.</summary>
     /// <param name="problem">Why it could not be, otherwise empty.</param>

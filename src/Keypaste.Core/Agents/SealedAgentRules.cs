@@ -39,7 +39,7 @@ namespace Keypaste.Core.Agents;
 /// <para>
 /// Rules go by the vault's path. While the file there doesn't hold, each other file in the home this vault's key sealed, at its count or a
 /// later one, is the rules it had at another path, before it was moved or copied, and what they block holds. Nothing they allow does, since
-/// a moved vault can't be told from a copy.
+/// a moved vault can't be told from a copy, until the person says it moved (<see cref="TryMove"/>).
 /// </para>
 /// <para>
 /// How long a new Always allow lasts is no rule in the file but a record of this home's own in the vault, beside its count, so only the
@@ -106,9 +106,13 @@ public sealed class SealedAgentRules(
     private volatile IReadOnlySet<string> _saidSinceUnlock = new HashSet<string>(StringComparer.Ordinal);
     private volatile string? _ignored;
     private volatile Found? _found;
+    private volatile Elsewhere? _from;
 
     /// <inheritdoc/>
     public string? Ignored => _ignored;
+
+    /// <inheritdoc/>
+    public string? MovedFrom => _ignored == MayBeCopyText ? _from?.Key : null;
 
     /// <inheritdoc/>
     public bool TryRead([NotNullWhen(true)] out AgentRules? rules, out string problem)
@@ -150,9 +154,10 @@ public sealed class SealedAgentRules(
             }
 
             string? reason = null;
+            Elsewhere? from = null;
 
             // A file whose seal does not hold may have dropped records to loosen a type, so every field it does not record counts as at least a Secret.
-            rules = (before ?? (holds ? Said(read!, open) : Blocks(open, read, out reason, out _).AskingByDefault())) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
+            rules = (before ?? (holds ? Said(read!, open) : Blocks(open, read, out reason, out _, out from).AskingByDefault())) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
             rules = rules with { Sentences = rules.Sentences.SinceUnlock(_saidSinceUnlock) };
 
             if (holds && open is not null)
@@ -161,7 +166,7 @@ public sealed class SealedAgentRules(
             }
 
             rules = _connections.Without(WithSeen(open, rules));
-            _ignored = reason;
+            (_from, _ignored) = (from, reason);
             return true;
         }
     }
@@ -174,9 +179,10 @@ public sealed class SealedAgentRules(
     /// <param name="own">What the vault's own file says, or null when it can't be read.</param>
     /// <param name="reason">Why the file's rules don't hold.</param>
     /// <param name="unopened">Another file that couldn't be opened now, whose blocks may be missing, or null.</param>
-    private AgentRules Blocks(Vault? open, RulesFileRead? own, out string reason, out string? unopened)
+    /// <param name="from">The rules the vault had at another path, or null when none are found.</param>
+    private AgentRules Blocks(Vault? open, RulesFileRead? own, out string reason, out string? unopened, out Elsewhere? from)
     {
-        unopened = null;
+        (unopened, from) = (null, null);
 
         if (open is null || KeyOf(open) is not { } key || _file.HomeId() is not { } home)
         {
@@ -201,6 +207,7 @@ public sealed class SealedAgentRules(
             var isNewer = isSealed && !isReplaced;
             string? unread = null;
             List<AgentRules> fit = isSealed ? [Said(own!, open)] : [];
+            Elsewhere? before = null;
 
             foreach (var file in others)
             {
@@ -210,18 +217,25 @@ public sealed class SealedAgentRules(
                 }
                 else if (IsSealedWithin(read, first: 0))
                 {
-                    fit.Add(Said(read, open));
+                    var said = Said(read, open);
+                    fit.Add(said);
+
+                    // Of several, the one the vault counted last is where it was; a later copy's says no more than what it blocks.
+                    if (AgentRulesFile.KeyOf(file.Path) is { } its && before?.Rules is null)
+                    {
+                        before = new Elsewhere(its, Sealed(read, open) ? said : null);
+                    }
                 }
             }
 
-            found = new Found(stamp, AgentRules.OnlyBlocks(fit), isNewer, IsElsewhere: fit.Count > (isSealed ? 1 : 0), unread);
+            found = new Found(stamp, AgentRules.OnlyBlocks(fit), isNewer, IsElsewhere: fit.Count > (isSealed ? 1 : 0), before, unread);
 
             // A file that couldn't be opened may be the one whose blocks hold, so it is looked for again.
             _found = unread is null ? found : null;
         }
 
         reason = !isCounted ? UncountedText : found.IsNewer ? NewerText : found.IsElsewhere ? MayBeCopyText : own is { Present: true } ? IgnoredText : MissingText;
-        unopened = found.Unopened;
+        (unopened, from) = (found.Unopened, found.From);
         return found.Blocks;
 
         bool IsSealedWithin(RulesFileRead read, int first)
@@ -232,7 +246,12 @@ public sealed class SealedAgentRules(
         }
     }
 
-    private sealed record Found(string Stamp, AgentRules Blocks, bool IsNewer, bool IsElsewhere, string? Unopened);
+    private sealed record Found(string Stamp, AgentRules Blocks, bool IsNewer, bool IsElsewhere, Elsewhere? From, string? Unopened);
+
+    /// <summary>The rules a vault had at another path.</summary>
+    /// <param name="Key">That path, as <see cref="Home.VaultIdentity.Key"/> names it.</param>
+    /// <param name="Rules">All they say, or null when a later copy of the vault sealed them.</param>
+    private sealed record Elsewhere(string Key, AgentRules? Rules);
 
     /// <summary>Settles a change that stopped part-way through, unless one is under way.</summary>
     private void SettleIfFree(Vault? open)
@@ -393,7 +412,16 @@ public sealed class SealedAgentRules(
     /// They start at the defaults and at what the vault's rules at another path, or a later copy's, block, which its seal vouches for.
     /// Refused while the vault's file changed since it was opened, since the newer vault may vouch for the rules.
     /// </remarks>
-    public bool TryStartOver(string? said, out string problem)
+    public bool TryStartOver(string? said, out string problem) => StartOver(said, isMoved: false, out problem);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The file at the earlier path stays as it is, and holds nothing for a vault put back there, whose count is then another. What a copy of
+    /// the vault blocks at yet another path is taken along.
+    /// </remarks>
+    public bool TryMove(out string problem) => StartOver(MayBeCopyText, isMoved: true, out problem);
+
+    private bool StartOver(string? said, bool isMoved, out string problem)
     {
         using var held = _file.Hold(out problem);
 
@@ -428,13 +456,28 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        var fresh = _connections.Without(WithSeen(open, Blocks(open, _file.TryReadFile(out var own, out _) ? own : null, out _, out var unopened) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) }));
+        var fresh = Blocks(open, _file.TryReadFile(out var own, out _) ? own : null, out _, out var unopened, out var from);
 
         if (unopened is not null)
         {
             problem = $"{unopened} can't be opened now, and it may hold what this vault's earlier agent rules block; try again, or fix or move that file first";
             return false;
         }
+
+        if (isMoved && from?.Rules is null)
+        {
+            problem = NewerText;
+            return false;
+        }
+
+        fresh = isMoved ? from!.Rules! with { Sentences = from.Rules.Sentences.AlsoRefusing(fresh.Sentences) } : fresh;
+        var linked = LinkedAccess.ReadAt(open, _file.VaultKey, fresh.Sentences);
+        var known = isMoved ? linked.MayBe.FirstOrDefault(each => string.Equals(each.Key, from!.Key, StringComparison.Ordinal)) : null;
+        fresh = _connections.Without(WithSeen(open, fresh with
+        {
+            Sentences = known is null ? linked.Separate() : linked.Moved(known.Id),
+            AlwaysAllowLasts = Lasts(open, _file.HomeId()),
+        }));
 
         if (fresh.Rules.Count > AgentRules.MaximumRules || fresh.Answers.Count > AgentRules.MaximumRemembered || fresh.Sentences.Access.Count + fresh.Sentences.Seen.Count + fresh.Sentences.Suggestions.Count > AccessSentenceSections.Maximum)
         {

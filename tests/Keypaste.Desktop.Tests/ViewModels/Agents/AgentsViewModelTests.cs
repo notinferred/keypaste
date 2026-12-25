@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Linking;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
@@ -32,6 +33,75 @@ public sealed class AgentsViewModelTests
         Assert.Equal(["Can see: All projects", UseText.WithParts("Read values into the conversation: Asks, except private keys, passkeys and setup keys", show: false), UseText.WithParts("Add and change items: Asks", show: false)], page.Others.Select(row => row.Spoken));
         Assert.True(page.ShowsToday);
         Assert.Equal(["2 min ago", "8 min ago", "9:38"], page.Today.Select(row => row.When));
+    }
+
+    /// <summary>One note says why no request is answered and does the one thing that helps; an exact reason takes the general one's place.</summary>
+    [Theory]
+    [InlineData(false, null, "Agents can’t reach this vault, because keypaste isn’t listening for them.", "lock")]
+    [InlineData(false, "the pipe is taken.", "Agents can’t reach this vault, because the pipe is taken.", "lock")]
+    [InlineData(true, null, "Every request is refused, because keypaste can’t write its activity log.", "show")]
+    [InlineData(true, "the disk is full", "Every request is refused, because the disk is full.", "show")]
+    public void A_page_says_why_no_request_is_answered(bool isLog, string? reason, string says, string does)
+    {
+        List<string> done = [];
+        using var on = new AgentsSample().WithClaude();
+        on.Refusal = new AgentsRefusal(isLog, reason);
+        using AgentsViewModel screen = new(on, on, null, on.Clock, () => { })
+        {
+            Lock = () => Did("lock"),
+            ShowLogFile = () => Did("show"),
+        };
+
+        var note = Assert.Single(screen.Page!.Notes);
+        Assert.Equal(says, note.Spoken);
+        Assert.False(note.HasTitle);
+        var answer = Assert.Single(note.Answers);
+        Assert.Equal(isLog ? ShownPath.InFolderLabel : "Lock and try again", answer.Label);
+        answer.Command!.Execute(null);
+        Assert.Equal([does], done);
+
+        on.Refusal = null;
+        on.Set(on.Agents[0]);
+        Assert.Empty(screen.Page.Notes);
+
+        Task Did(string what)
+        {
+            done.Add(what);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Theory]
+    [InlineData("/v/Vaults/Personal.kdbx", "/v/Documents/Personal.kdbx", "Personal was in /v/Vaults and is now in /v/Documents.")]
+    [InlineData("/v/Vaults/Old.kdbx", "/v/Vaults/Personal.kdbx", "Personal was at /v/Vaults/Old.kdbx and is now at /v/Vaults/Personal.kdbx.")]
+    [InlineData(null, "/v/Documents/Personal.kdbx", "keypaste no longer knows where Personal was. It is now in /v/Documents.")]
+    public void A_page_asks_whether_a_vault_moved_and_changes_nothing_until_it_knows(string? from, string now, string says)
+    {
+        using var on = new AgentsSample().WithClaude();
+        on.Moved = new MovedVault("Personal", from, now);
+        on.RulesProblem = "ignored";
+        using var screen = Screen(on);
+
+        var note = Assert.Single(screen.Page!.Notes);
+        Assert.Equal("Is this the same vault, moved?", note.Title);
+        Assert.Equal($"{says} Until you answer, agents ask every time.", Word.Join(note.Words).Replace('\\', '/'));
+        Assert.Equal(from is null ? 1 : 2, note.Words.Count(word => word.IsName));
+        Assert.Equal(["It’s a copy", "It moved"], note.Answers.Select(answer => answer.Label));
+        Assert.Empty(screen.Problem);
+
+        Choose(screen.Page.Uses[0], "Never");
+        Assert.Equal(Strings.SayWhichVaultFirst, screen.Problem);
+        Assert.Equal(AccessRule.Ask, Decide(on, "dev"));
+
+        on.SaveProblem = "not kept";
+        note.Answers[1].Command!.Execute(null);
+        Assert.Equal("not kept", screen.Problem);
+        Assert.Same(note, Assert.Single(screen.Page.Notes));
+
+        on.SaveProblem = null;
+        note.Answers[0].Command!.Execute(null);
+        Assert.Equal([true, false], on.SaidMoved);
+        Assert.Empty(screen.Page.Notes);
     }
 
     [Fact]
@@ -146,7 +216,7 @@ public sealed class AgentsViewModelTests
         Assert.Equal(("Never", string.Empty), (whole.Value, whole.Except));
 
         // An ask the person set asks about a marked key too.
-        Choose(screen.Page.Others.First(row => row.IsPart), "Ask");
+        Choose(screen.Page.Others.First(row => row.IsPart), "Asks");
         Assert.Equal(["Everything it can see: Asks", "Private keys, passkeys and setup keys: Never", "Keys marked not secret: Asks"], Parts());
         Assert.Equal(("Asks", "except private keys, passkeys and setup keys"), (whole.Value, whole.Except));
 

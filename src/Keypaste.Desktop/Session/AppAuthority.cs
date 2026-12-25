@@ -192,6 +192,12 @@ internal sealed class AppAuthority : IDisposable
     internal RulesChangeReply ChangeRules(string agent, Func<Core.Agents.AgentRules, Core.Agents.AgentRules> change)
         => _host.ChangeRules(agent, change);
 
+    /// <inheritdoc cref="SessionHost.MovedFrom"/>
+    internal string? MovedFrom => _host.MovedFrom;
+
+    /// <inheritdoc cref="SessionHost.SettleMove"/>
+    internal RulesChangeReply SettleMove(bool isMoved) => _host.SettleMove(isMoved);
+
     /// <summary>The pairings this computer holds for the unlocked vaults, with when each was last proven.</summary>
     internal IReadOnlyList<Core.Ownership.PairingRow> Pairings() => _host.Pairings();
 

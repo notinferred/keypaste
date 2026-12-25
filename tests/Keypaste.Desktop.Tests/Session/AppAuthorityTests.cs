@@ -125,6 +125,8 @@ public sealed class AppAuthorityTests
 
         var status = Assert.IsType<AuthorityStatus.NotServing>(authority.Status);
         Assert.Contains("cannot name a pipe", status.Reason, StringComparison.Ordinal);
+        using VaultAgents agents = new(authority, Path.Combine(fixture.Home, "audit.jsonl"), TimeProvider.System, action => action());
+        Assert.Equal(new AgentsRefusal(IsLog: false, status.Reason), agents.Refusal);
     }
 
     [Fact]

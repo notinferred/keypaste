@@ -1,8 +1,10 @@
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Activity;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Install;
 using Keypaste.Desktop.Globalization;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.Resources;
@@ -1237,6 +1239,44 @@ internal static class UseText
 
     /// <summary>What to type in a connected tool that hasn't loaded keypaste yet.</summary>
     internal static string TypeIn(string command, string tool) => string.Format(CultureInfo.CurrentCulture, Strings.TypeValueInTool, command, tool);
+
+    /// <summary>That agents can't reach the vault, and why.</summary>
+    internal static string AgentsCantReach(string? reason) =>
+        reason is null ? Strings.AgentsCantReachThisVault : string.Format(CultureInfo.CurrentCulture, Strings.AgentsCantReachThisVaultValue, reason.TrimEnd('.'));
+
+    /// <summary>That every request is refused, and why.</summary>
+    internal static string EveryRequestIsRefused(string? reason) =>
+        reason is null ? Strings.EveryRequestIsRefused : string.Format(CultureInfo.CurrentCulture, Strings.EveryRequestIsRefusedValue, reason.TrimEnd('.'));
+
+    /// <summary>Where a vault was and is: its folders, or its files where the folder is the same or its name is another.</summary>
+    /// <param name="vault">What it is called.</param>
+    /// <param name="from">The file it was, or null where nobody knows.</param>
+    /// <param name="now">The file it is.</param>
+    internal static IReadOnlyList<Word> WhereItWas(string vault, string? from, string now)
+    {
+        var isFolder = from is null || (Path.GetFileName(from) == Path.GetFileName(now) && Path.GetDirectoryName(from) != Path.GetDirectoryName(now));
+        return from is null
+            ? Words(Strings.WasSomewhereAndIsNowInValue, vault, Shown(now))
+            : Words(isFolder ? Strings.WasInAndIsNowInValue : Strings.WasAtAndIsNowAtValue, vault, Shown(from), Shown(now));
+
+        string Shown(string path) => ShownPath.Of(isFolder ? Path.GetDirectoryName(path)! : path);
+
+        // Its paths stand apart from keypaste's words.
+        static IReadOnlyList<Word> Words(string format, string vault, params string[] paths)
+        {
+            List<Word> words = [];
+            var rest = format.Replace("{0}", vault, StringComparison.Ordinal);
+
+            foreach (var (index, path) in paths.Index())
+            {
+                var parts = rest.Split(string.Create(CultureInfo.InvariantCulture, $"{{{index + 1}}}"), 2);
+                words.AddRange([new Word(parts[0]), new Word(path, IsName: true)]);
+                rest = parts[1];
+            }
+
+            return [.. words, new Word(rest)];
+        }
+    }
 
     /// <summary>The link that says when an agent asks and changes it.</summary>
     internal static string WhenItAsks(string when) => string.Format(CultureInfo.CurrentCulture, Strings.WhenItAsksValue, when);

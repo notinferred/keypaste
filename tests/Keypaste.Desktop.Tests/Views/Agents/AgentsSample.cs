@@ -71,6 +71,26 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
 
     public string RulesProblem { get; set; } = string.Empty;
 
+    public AgentsRefusal? Refusal { get; set; }
+
+    public MovedVault? Moved { get; set; }
+
+    /// <summary>What the person said of a vault that moved, in order.</summary>
+    internal List<bool> SaidMoved { get; } = [];
+
+    public ValueTask<string?> SettleMoveAsync(bool isMoved)
+    {
+        SaidMoved.Add(isMoved);
+
+        if (SaveProblem is null)
+        {
+            Moved = null;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        return new(SaveProblem);
+    }
+
     public IReadOnlyList<string> NotConnectedHere { get; set; } = [];
 
     public VaultHoldings Holds { get; private set; }

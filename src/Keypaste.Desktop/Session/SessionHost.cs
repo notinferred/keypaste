@@ -310,6 +310,33 @@ internal sealed class SessionHost : IDisposable
         return hosted?.ChangeRules(agent, change) ?? new RulesChangeReply(false, _notAnswering);
     }
 
+    /// <inheritdoc cref="Core.Ownership.SessionAuthority.MovedFrom"/>
+    internal string? MovedFrom
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _hosted?.MovedFrom;
+            }
+        }
+    }
+
+    /// <summary>Settles for the person at this app whether the vault moved here or is a copy, recorded as keypaste app.</summary>
+    /// <param name="isMoved">Whether it moved.</param>
+    /// <returns>Whether it was made, and keypaste's words.</returns>
+    internal RulesChangeReply SettleMove(bool isMoved)
+    {
+        Hosted? hosted;
+
+        lock (_gate)
+        {
+            hosted = _hosted;
+        }
+
+        return hosted?.SettleMove(isMoved) ?? new RulesChangeReply(false, _notAnswering);
+    }
+
     /// <summary>What the authority answering agents has waiting for a person and has granted.</summary>
     /// <remarks>Nothing once the accept loop has ended or the lifetime it answers for has.</remarks>
     internal ApproverActivity Activity
@@ -619,6 +646,10 @@ internal sealed class SessionHost : IDisposable
 
         internal RulesChangeReply ChangeRules(string agent, Func<Core.Agents.AgentRules, Core.Agents.AgentRules> change) =>
             _server.Authority.ChangeRules(agent, change, Surface, out _);
+
+        internal string? MovedFrom => _server.Authority.MovedFrom;
+
+        internal RulesChangeReply SettleMove(bool isMoved) => _server.Authority.SettleMove(isMoved, Surface);
 
         internal IReadOnlyList<ConnectedClient> Clients => AnswersAgents ? _server.Authority.Clients : [];
 

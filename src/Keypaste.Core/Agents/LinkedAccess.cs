@@ -138,6 +138,9 @@ public sealed class LinkedAccess
         return AccessMap.Read(vault, identity).Follow(sentences);
     }
 
+    /// <summary>Reads what sentences mean in the open vault, named by its path's <see cref="Home.VaultIdentity.Key"/>.</summary>
+    internal static LinkedAccess ReadAt(Vault vault, string key, AccessSentences sentences) => AccessMap.Read(vault, key, vault.Path).Follow(sentences);
+
     /// <summary>The vault's ID, which <see cref="AccessPlace.Vault"/> names it by, or null until the person says which vault it is (<see cref="MayBe"/>).</summary>
     public string? Vault => _vault.Id;
 

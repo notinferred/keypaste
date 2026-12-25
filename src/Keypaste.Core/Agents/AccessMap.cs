@@ -53,10 +53,12 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
 {
     private readonly ILookup<string, MappedItem> _items = items.ToLookup(item => item.Id, StringComparer.Ordinal);
 
-    internal static AccessMap Read(Vault vault, Home.VaultIdentity identity)
+    internal static AccessMap Read(Vault vault, Home.VaultIdentity identity) => Read(vault, identity.Key, identity.Path);
+
+    internal static AccessMap Read(Vault vault, string key, string path)
     {
         var (root, items, folders, memberships) = vault.ReadAccessPlaces();
-        return new AccessMap(new KnownVault(AccessStatement.NewId(), identity.Key, root, identity.Path), memberships, items, folders);
+        return new AccessMap(new KnownVault(AccessStatement.NewId(), key, root, path), memberships, items, folders);
     }
 
     /// <summary>The live items.</summary>

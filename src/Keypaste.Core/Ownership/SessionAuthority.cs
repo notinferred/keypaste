@@ -714,6 +714,26 @@ public sealed partial class SessionAuthority : IApproverHandler
         return Changed(agent, (out string problem) => _inner.TryChangeRules(change, out problem), AuditActor.Person, surface, AuditMethod.RulesChanged, out said);
     }
 
+    /// <summary>Settles for the person whether this vault moved here or is a copy, and records it.</summary>
+    /// <param name="isMoved">Whether it moved, which keeps all its earlier rules; a copy keeps what they refuse.</param>
+    /// <param name="surface">Where the person said so.</param>
+    /// <returns>Whether it was made, and keypaste's words.</returns>
+    public RulesChangeReply SettleMove(bool isMoved, string surface)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+
+        return Changed(
+            EveryAgent,
+            (out string problem) => isMoved ? _inner.TryMoveRules(out problem) : _inner.TryStartOver(SealedAgentRules.MayBeCopyText, out problem),
+            AuditActor.Person,
+            surface,
+            AuditMethod.RulesChanged,
+            out _);
+    }
+
+    /// <summary>Where this vault was, while it may be a copy, as <see cref="VaultIdentity.Key"/> names that path, or null.</summary>
+    public string? MovedFrom => _inner.RulesMovedFrom;
+
     private delegate bool RulesEdit(out string problem);
 
     /// <summary>Makes one change to the rules while the vault is unlocked and records it on its own line.</summary>

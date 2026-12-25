@@ -109,6 +109,9 @@ public sealed partial class ApproverHandler
     /// <summary>Why the rules on file are ignored and the defaults hold, or null.</summary>
     public string? RulesIgnored => _rules.Ignored;
 
+    /// <inheritdoc cref="IAgentRules.MovedFrom"/>
+    public string? RulesMovedFrom => _rules.MovedFrom;
+
     /// <summary>Changes the rules as this owner does, sealing what it writes.</summary>
     /// <param name="change">The new rules from those that hold now.</param>
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
@@ -142,6 +145,20 @@ public sealed partial class ApproverHandler
     public bool TryStartOver(string? said, out string problem)
     {
         if (!_rules.TryStartOver(said, out problem))
+        {
+            return false;
+        }
+
+        RulesChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>Takes along the rules the vault had at another path, once the person said it moved from there.</summary>
+    /// <param name="problem">Why nothing changed, otherwise empty.</param>
+    /// <returns>Whether they hold here now.</returns>
+    public bool TryMoveRules(out string problem)
+    {
+        if (!_rules.TryMove(out problem))
         {
             return false;
         }

@@ -185,6 +185,9 @@ public sealed class SessionOwnershipTests
         Assert.Null(authority.LastAuditFailure);
         Assert.Equal((true, false), (dot.DotLive, dot.DotDanger));
 
+        using VaultAgents agents = new(authority, log, clock, action => action());
+        Assert.Null(agents.Refusal);
+
         Directory.CreateDirectory(log);
         var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
         await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
@@ -201,6 +204,8 @@ public sealed class SessionOwnershipTests
         Assert.NotNull(failure);
         Assert.Equal("the audit log won't open", shell.AgentsDetail);
         Assert.Equal((false, true), (dot.DotLive, dot.DotDanger));
+        agents.Refresh();
+        Assert.Equal(new AgentsRefusal(IsLog: true, failure), agents.Refusal);
 
         Directory.Delete(log);
         var listed = await client.ListAsync(Listing(fixture.Path_, attached), Token);
@@ -210,6 +215,8 @@ public sealed class SessionOwnershipTests
         clock.Advance(TimeSpan.FromSeconds(1));
 
         Assert.Null(authority.LastAuditFailure);
+        agents.Refresh();
+        Assert.Null(agents.Refusal);
         Assert.StartsWith("Agents · Answering agents", dot.RailTip, StringComparison.Ordinal);
         Assert.Equal((true, false), (dot.DotLive, dot.DotDanger));
     }
@@ -349,6 +356,8 @@ public sealed class SessionOwnershipTests
             var failure = authority.LastAuditFailure;
             Assert.NotNull(failure);
             Assert.Contains("locked by another keypaste process", failure, StringComparison.Ordinal);
+            using VaultAgents agents = new(authority, KeypasteHome.AuditPath(fixture.Home), clock, action => action());
+            Assert.Equal(new AgentsRefusal(IsLog: true, failure), agents.Refusal);
             Assert.Equal("the audit log can't be written", shell.AgentsDetail);
             Assert.Equal((false, true), (dot.DotLive, dot.DotDanger));
         }

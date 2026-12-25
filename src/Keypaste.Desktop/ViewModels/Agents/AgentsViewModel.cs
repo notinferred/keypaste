@@ -90,10 +90,16 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     internal DisconnectSheetViewModel? Disconnecting => Sheet as DisconnectSheetViewModel;
 
     /// <summary>Why a change wasn't saved, or else why what is set isn't followed; empty for neither.</summary>
-    internal string Problem => _unsaved.Length > 0 ? _unsaved : _access.RulesProblem;
+    internal string Problem => _unsaved.Length > 0 ? _unsaved : _access.Moved is not null && HasPage ? string.Empty : _access.RulesProblem;
 
     /// <summary>Whether there is one.</summary>
     internal bool HasProblem => Problem.Length > 0;
+
+    /// <summary>Locks the vault it is about.</summary>
+    internal Func<Task> Lock { get; init; } = () => Task.CompletedTask;
+
+    /// <summary>Shows the activity log's file in its folder.</summary>
+    internal Func<Task> ShowLogFile { get; init; } = () => Task.CompletedTask;
 
     /// <summary>Told once the screen closes, so what it reads from ends with it.</summary>
     internal Action? Closed { get; init; }
@@ -111,7 +117,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     {
         // Until the person says which vault this is, a sentence can't say which one it is for.
         var isUnfit = false;
-        var problem = _access.Current.MayBe.Count > 0 ? Strings.SayWhichVaultFirst : await _access.SaveAsync(Fitting) ?? (isUnfit ? Page?.WhyUnfit(change) ?? Strings.AnotherSettingStandsInTheWay : null);
+        var problem = _access.Moved is not null || _access.Current.MayBe.Count > 0 ? Strings.SayWhichVaultFirst : await _access.SaveAsync(Fitting) ?? (isUnfit ? Page?.WhyUnfit(change) ?? Strings.AnotherSettingStandsInTheWay : null);
         _unsaved = Sheet is null ? problem ?? string.Empty : string.Empty;
         TellProblem();
         return problem;
@@ -124,6 +130,19 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
             return changed;
         }
     }
+
+    /// <inheritdoc/>
+    public async Task SettleMoveAsync(bool isMoved)
+    {
+        _unsaved = await _access.SettleMoveAsync(isMoved) ?? string.Empty;
+        TellProblem();
+    }
+
+    /// <inheritdoc/>
+    public Task LockAsync() => Lock();
+
+    /// <inheritdoc/>
+    public Task ShowLogFileAsync() => ShowLogFile();
 
     /// <inheritdoc/>
     public void Show(AgentSheetViewModel? sheet)

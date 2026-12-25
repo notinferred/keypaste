@@ -2,7 +2,9 @@ using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
+using Keypaste.Core.Recent;
 using Keypaste.Core.Requests;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Xunit;
 
@@ -78,6 +80,52 @@ public sealed class VaultAgentsTests
         AccessSentence Answer(LinkedAccess access, AccessActions actions, AccessRule answer) =>
             new(AccessStatement.NewId(), who, actions, new AccessPlace { Vault = access.Vault }, null, answer);
     });
+
+    /// <summary>A vault at another path asks which it is, naming where it was while keypaste still lists that, and the answer settles what its agents may do.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task A_vault_at_another_path_asks_whether_it_moved_and_keeps_what_the_answer_says(bool isMoved, bool isListed)
+    {
+        using var fixture = new TempVault();
+        var now = Path.Combine(Directory.CreateDirectory(Path.Combine(fixture.Home, "elsewhere")).FullName, Path.GetFileName(fixture.Path_));
+#pragma warning disable CA2000
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, TimeProvider.System, home: fixture.Home), approverOverride: null, () => new NobodyToAsk());
+#pragma warning restore CA2000
+        Unlock(fixture.Path_);
+
+        using (var first = Agents())
+        {
+            Assert.Null(first.Moved);
+            Assert.Null(await first.ConnectAsync(_codex, access => access.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(_codex), AccessActions.Use, new AccessPlace { Vault = access.Vault }, null, AccessRule.Allow))));
+        }
+
+        await authority.Session.LockAsync(VaultLockReason.Manual);
+        File.Copy(fixture.Path_, now);
+        RecentVaults.Save(KeypasteHome.RecentPath(fixture.Home), isListed ? RecentVaults.Remember([], fixture.Path_, DateTimeOffset.UtcNow, null) : []);
+        Unlock(now);
+
+        using var agents = Agents();
+        Assert.Equal(new MovedVault(Path.GetFileNameWithoutExtension(now), isListed ? fixture.Path_ : null, now), agents.Moved);
+        Assert.Empty(Allowed());
+
+        Assert.Null(await agents.SettleMoveAsync(isMoved));
+        Assert.Null(agents.Moved);
+        Assert.Empty(agents.RulesProblem);
+        Assert.Equal(isMoved ? 1 : 0, Allowed().Count);
+        Assert.Null(await agents.SaveAsync(access => access.Sentences));
+
+        VaultAgents Agents() => new(authority, Path.Combine(fixture.Home, "audit.jsonl"), TimeProvider.System, action => action());
+
+        List<AccessSentence> Allowed() => [.. agents.Current.Sentences.Access.Where(sentence => sentence is { Answer: AccessRule.Allow, Actions: AccessActions.Use })];
+
+        void Unlock(string path)
+        {
+            using var master = TempVault.Secret(TempVault.Password);
+            Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(path, master.Value));
+        }
+    }
 
     private static McpToolFinding SetUp(params string[] arguments) => new(
         McpClientCatalog.Find(_codex)!,

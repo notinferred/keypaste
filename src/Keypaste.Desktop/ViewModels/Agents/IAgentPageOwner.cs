@@ -9,6 +9,15 @@ internal interface IAgentPageOwner
     /// <summary>Saves a change of the settings, and says so where it can't.</summary>
     Task<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change);
 
+    /// <summary>Keeps whether the vault moved or is a copy, and says so where it can't.</summary>
+    Task SettleMoveAsync(bool isMoved);
+
+    /// <summary>Locks the vault, whose next unlock listens for agents again.</summary>
+    Task LockAsync();
+
+    /// <summary>Shows the activity log's file in its folder.</summary>
+    Task ShowLogFileAsync();
+
     /// <summary>Shows a sheet over the window, or closes the one that shows.</summary>
     void Show(AgentSheetViewModel? sheet);
 

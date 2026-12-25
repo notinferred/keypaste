@@ -29,6 +29,29 @@
     </Border>
     <Border Classes="place-page">
       <StackPanel Classes="sections">
+        <ItemsControl Name="PageNotes" Classes="page-notes" ItemsSource="{Binding Notes}" IsVisible="{Binding Notes.Count}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:AgentPageNote">
+              <ctl:Note Classes="answered" ctl:Announcer.Says="{Binding Spoken}">
+                <StackPanel>
+                  <StackPanel Classes="note-words">
+                    <TextBlock Classes="note-title" Text="{Binding Title}" IsVisible="{Binding HasTitle}" />
+                    <ctl:WordsText Classes="note-text" Words="{Binding Words}" />
+                    <TextBlock Classes="note-text" Text="{Binding More}" IsVisible="{Binding HasMore}" />
+                  </StackPanel>
+                  <ItemsControl Classes="note-answers" ItemsSource="{Binding Answers}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:AgentSettingChoice">
+                        <Button Content="{Binding Label}" Command="{Binding Command}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </ctl:Note>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
         <ctl:Note Name="LoadNote" IsVisible="{Binding AwaitsLoad}">
           <Grid Classes="note-row" ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="small muted" Icon="info" />

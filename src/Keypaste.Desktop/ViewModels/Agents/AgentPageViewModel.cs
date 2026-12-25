@@ -84,6 +84,9 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     /// <summary>Whether its tool holds keypaste and hasn't loaded it.</summary>
     internal bool AwaitsLoad => Agent?.Presence == AgentPresence.NotLoaded;
 
+    /// <summary>What the person has to see or to say before what the page sets can hold.</summary>
+    internal IReadOnlyList<AgentPageNote> Notes { get; private set; } = [];
+
     /// <summary>What it can use.</summary>
     internal ObservableCollection<AgentSettingRow> Uses { get; } = [];
 
@@ -129,6 +132,13 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         _page = new AgentAccessPage(_access, agent is null ? Who.AllAgents : Who.Agent(agent.Name), !IsBesideAll, Now, _titles.GetValueOrDefault);
         AllMarks = IsAll ? [.. _access.Agents.Select(each => Marks.OfTool(each.Tool)).OfType<string>().Distinct(StringComparer.Ordinal)] : [];
         LoadWords = AwaitsLoad ? LoadWordsOf() : [];
+        List<AgentPageNote> notes = [.. _access.Refusal is { } refusal ? [Refused(refusal)] : (IEnumerable<AgentPageNote>)[], .. _access.Moved is { } moved ? [WhichVault(moved)] : (IEnumerable<AgentPageNote>)[]];
+
+        // The same notes stay as they are, so the keyboard stays on their buttons.
+        if (!notes.Select(note => note.Spoken).SequenceEqual(Notes.Select(note => note.Spoken), StringComparer.Ordinal))
+        {
+            Notes = notes;
+        }
 
         AgentSettingRow.Show(Uses, IsBesideAll ? [] : [.. _page.CanUse().Select(row => Said(row, row.Name))]);
         AgentSettingRow.Show(Others, IsBesideAll ? [] : [Seen(), .. Reading(), .. Changing(), .. Suggesting(), .. OwnQuestion()]);
@@ -148,6 +158,25 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
         OnPropertyChanged(string.Empty);
     }
+
+    private AgentPageNote Refused(AgentsRefusal refusal) => new(
+        string.Empty,
+        [new Word(refusal.IsLog ? UseText.EveryRequestIsRefused(refusal.Reason) : UseText.AgentsCantReach(refusal.Reason))],
+        string.Empty,
+        [
+            refusal.IsLog
+                ? new AgentSettingChoice(ShownPath.InFolderLabel, false, new AsyncRelayCommand(_owner.ShowLogFileAsync))
+                : new AgentSettingChoice(Strings.LockAndTryAgain, false, new AsyncRelayCommand(_owner.LockAsync)),
+        ]);
+
+    private AgentPageNote WhichVault(MovedVault vault) => new(
+        Strings.IsThisTheSameVaultMoved,
+        UseText.WhereItWas(ShownName.Of(vault.Name, LongestName), vault.From, vault.Now),
+        Strings.IfItMovedOrIsACopy,
+        [
+            new AgentSettingChoice(Strings.ItsACopy, false, new AsyncRelayCommand(() => _owner.SettleMoveAsync(isMoved: false))),
+            new AgentSettingChoice(Strings.ItMoved, false, new AsyncRelayCommand(() => _owner.SettleMoveAsync(isMoved: true))),
+        ]);
 
     private DateTimeOffset Now => _clock.GetLocalNow();
 

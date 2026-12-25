@@ -49,6 +49,17 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
         Vaults = [.. several.SelectMany(each => each.Vaults).DistinctBy(known => known.Id, StringComparer.Ordinal)],
     };
 
+    /// <summary>These, and what others refuse that these don't have.</summary>
+    /// <param name="others">What <see cref="OnlyRefusing"/> left of others.</param>
+    internal AccessSentences AlsoRefusing(AccessSentences others) => this with
+    {
+        Access = [.. Access.Concat(others.Access).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
+        Seen = [.. Seen.Concat(others.Seen).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
+        Suggestions = [.. Suggestions.Concat(others.Suggestions).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
+        Stages = [.. Stages.Concat(others.Stages).DistinctBy(stage => stage.Id, StringComparer.Ordinal)],
+        Vaults = [.. Vaults.Concat(others.Vaults).DistinctBy(known => known.Id, StringComparer.Ordinal)],
+    };
+
     private static IEnumerable<AccessSentence> DefaultsFor(Who who, string id) =>
     [
         new($"{id}-ask", who, _asked, AccessPlace.Everywhere, null, AccessRule.Ask) { IsDefault = true },

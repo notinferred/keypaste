@@ -9,6 +9,7 @@ using Keypaste.Core.Recent;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -212,12 +213,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     /// <summary>Show in Finder, in the words of the system the app runs on.</summary>
 #pragma warning disable CA1822 // A binding needs an instance's property.
-    internal string ShowInFolderLabel => DrawnSystem.Current switch
-    {
-        DesktopSystem.MacOS => Strings.ShowInFinder,
-        DesktopSystem.Windows => Strings.ShowInFileExplorer,
-        _ => Strings.ShowInFolder,
-    };
+    internal string ShowInFolderLabel => ShownPath.InFolderLabel;
 
     /// <summary>The commit this copy was built from, or null where the build recorded none and About leaves the row out.</summary>
     internal string? Build => CoreInfo.Commit;

@@ -1874,6 +1874,18 @@
   <data name="ValueStandsInTheWay" xml:space="preserve"><value>Nothing changed. “{0}” stands in the way, so change that one first.</value></data>
   <data name="ValueOnAllAgentsStandsInTheWay" xml:space="preserve"><value>Nothing changed. “{0}” on the All agents page stands in the way, so change that one first.</value></data>
   <data name="AnotherSettingStandsInTheWay" xml:space="preserve"><value>Nothing changed. Another setting here stands in the way, so change that one first.</value></data>
+  <data name="LockAndTryAgain" xml:space="preserve"><value>Lock and try again</value></data>
+  <data name="AgentsCantReachThisVault" xml:space="preserve"><value>Agents can’t reach this vault, because keypaste isn’t listening for them.</value></data>
+  <data name="AgentsCantReachThisVaultValue" xml:space="preserve"><value>Agents can’t reach this vault, because {0}.</value></data>
+  <data name="EveryRequestIsRefused" xml:space="preserve"><value>Every request is refused, because keypaste can’t write its activity log.</value></data>
+  <data name="EveryRequestIsRefusedValue" xml:space="preserve"><value>Every request is refused, because {0}.</value></data>
+  <data name="IsThisTheSameVaultMoved" xml:space="preserve"><value>Is this the same vault, moved?</value></data>
+  <data name="WasInAndIsNowInValue" xml:space="preserve"><value>{0} was in {1} and is now in {2}. Until you answer, agents ask every time.</value></data>
+  <data name="WasAtAndIsNowAtValue" xml:space="preserve"><value>{0} was at {1} and is now at {2}. Until you answer, agents ask every time.</value></data>
+  <data name="WasSomewhereAndIsNowInValue" xml:space="preserve"><value>keypaste no longer knows where {0} was. It is now in {1}. Until you answer, agents ask every time.</value></data>
+  <data name="IfItMovedOrIsACopy" xml:space="preserve"><value>If it moved, what you allowed stays. If it’s a copy, agents ask again. What you set to Never always stays.</value></data>
+  <data name="ItsACopy" xml:space="preserve"><value>It’s a copy</value></data>
+  <data name="ItMoved" xml:space="preserve"><value>It moved</value></data>
   <data name="SayWhichVaultFirst" xml:space="preserve"><value>Nothing changed. First say which vault this is.</value></data>
   <data name="InValueJoin" xml:space="preserve"><value> in </value></data>
   <data name="AnswerLabel" xml:space="preserve"><value>Answer</value></data>

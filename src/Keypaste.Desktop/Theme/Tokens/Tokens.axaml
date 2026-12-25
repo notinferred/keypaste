@@ -1161,6 +1161,9 @@
   <Thickness x:Key="KpPlaceFixedPagePad">24,0,0,0</Thickness>
   <Thickness x:Key="KpPlaceNoticesPad">36,20,36,0</Thickness>
   <x:Double x:Key="KpPlaceNoticesGap">8</x:Double>
+  <Thickness x:Key="KpAnsweredNotePad">14</Thickness>
+  <x:Double x:Key="KpAnsweredNoteGap">10</x:Double>
+  <x:Double x:Key="KpNoteAnswersGap">8</x:Double>
 
   <!-- Projects (Theme/Patterns/Projects.axaml): the stage's rows, notes and add row, its forms, a paste's review and the items in each stage. -->
   <Thickness x:Key="KpNameProblemMargin">28,5,12,2</Thickness>

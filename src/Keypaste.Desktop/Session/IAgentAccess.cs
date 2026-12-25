@@ -17,6 +17,12 @@ internal interface IAgentAccess : IAccessReader
     /// <summary>Why what the person set isn't followed, in words for the person; empty while it is.</summary>
     string RulesProblem { get; }
 
+    /// <summary>Why no agent's request is answered in this vault now, or null while they are.</summary>
+    AgentsRefusal? Refusal { get; }
+
+    /// <summary>The vault whose person is to say whether it moved or is a copy, or null.</summary>
+    MovedVault? Moved { get; }
+
     /// <summary>The IDs of the tools that are set up on this computer to reach this vault and aren't connected in it, which shows them nothing.</summary>
     IReadOnlyList<string> NotConnectedHere { get; }
 
@@ -37,6 +43,11 @@ internal interface IAgentAccess : IAccessReader
     /// <returns>Null once they are kept, or why they aren't, in words for the person.</returns>
     ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change);
 
+    /// <summary>Keeps what the person said of <see cref="Moved"/>.</summary>
+    /// <param name="isMoved">Whether it moved, which keeps all that was set for it; a copy keeps what it refuses.</param>
+    /// <returns>Null once it is kept, or why it isn't, in words for the person.</returns>
+    ValueTask<string?> SettleMoveAsync(bool isMoved);
+
     /// <summary>Connects an agent in this vault, with what it sees kept in the same save; one that isn't connected gets nothing of it.</summary>
     /// <param name="agent">The name its requests carry.</param>
     /// <param name="change">Makes the new sentences, as for <see cref="SaveAsync"/>.</param>
@@ -48,3 +59,14 @@ internal interface IAgentAccess : IAccessReader
     /// <returns>Null once it is kept, or why it isn't, in words for the person.</returns>
     ValueTask<string?> DisconnectAsync(string agent);
 }
+
+/// <summary>Why no agent's request is answered.</summary>
+/// <param name="IsLog">Whether the activity log can't be written, rather than keypaste not listening.</param>
+/// <param name="Reason">What exactly is wrong, as a clause, or null where only that is known.</param>
+internal sealed record AgentsRefusal(bool IsLog, string? Reason);
+
+/// <summary>A vault at another path than its settings were made at.</summary>
+/// <param name="Name">What it is called.</param>
+/// <param name="From">The file it was, or null where keypaste no longer knows it.</param>
+/// <param name="Now">The file it is.</param>
+internal sealed record MovedVault(string Name, string? From, string Now);

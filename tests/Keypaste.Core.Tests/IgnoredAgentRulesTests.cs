@@ -68,6 +68,47 @@ public sealed class IgnoredAgentRulesTests : IDisposable
     }
 
     /// <summary>
+    /// Once the person says a vault moved, all its earlier rules hold for it where it is, and once they say it is a copy, only what those
+    /// refuse; either way new rules are kept for it again.
+    /// </summary>
+    [Theory]
+    [InlineData(true, AccessRule.Allow)]
+    [InlineData(false, AccessRule.Ask)]
+    public void The_persons_answer_settles_whether_a_vault_moved(bool isMoved, AccessRule allowed)
+    {
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => Bring(_first, second, isMoved));
+
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+        Assert.Equal(VaultIdentity.Of(_directory, _first).Key, _rules.MovedFrom);
+
+        Assert.True(isMoved ? _rules.TryMove(out var problem) : _rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
+
+        Assert.Equal((allowed, AccessRule.Block), Answers());
+        Assert.Null(_rules.MovedFrom);
+        Assert.Empty(Linked().MayBe);
+        Say(AccessActions.Use, AccessRule.Block);
+        Assert.Equal((AccessRule.Block, AccessRule.Block), Answers());
+    }
+
+    /// <summary>What a later copy of the vault allows isn't this one's, so saying it moved gives nothing of it.</summary>
+    [Fact]
+    public void Saying_it_moved_takes_nothing_a_later_copy_sealed()
+    {
+        var older = PathIn("second", "vault.kdbx");
+        Reopen(_first, () => File.Copy(_first, older));
+        Say(AccessActions.Use, AccessRule.Allow);
+        Say(AccessActions.DeleteForever, AccessRule.Block);
+        Reopen(older, () => { });
+
+        Assert.False(_rules.TryMove(out var problem));
+        Assert.Equal(SealedAgentRules.NewerText, problem);
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
+    }
+
+    /// <summary>
     /// While the rules can't be followed, a type an agent gets unasked by default is asked about, and once they start over it is back at its
     /// default; a block over every type stays over all of them.
     /// </summary>
@@ -604,6 +645,30 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         _rules = new SealedAgentRules(RulesOf(second), () => _vault, edit => Saved(_vault, edit), shared);
 
         Assert.Equal((false, AccessRule.Ask, AccessRule.Block), (Held().Runs, Held().Secret, Held().Note));
+    }
+
+    private LinkedAccess Linked()
+    {
+        Assert.True(_rules.TryRead(out var held, out var problem), problem);
+        return LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, _vault.Path), held.Sentences);
+    }
+
+    private void Say(AccessActions action, AccessRule answer)
+    {
+        var linked = Linked();
+        AccessSentence said = new(AccessStatement.NewId(), Who.Agent(_agent), action, new AccessPlace { Vault = linked.Vault }, null, answer);
+        Change(rules => rules with { Sentences = linked.With(said) });
+    }
+
+    /// <summary>What decides using its item, and deleting it forever.</summary>
+    private (AccessRule Use, AccessRule Delete) Answers()
+    {
+        var linked = Linked();
+        var item = _vault.EntryUuid(new EntryName("work", "github"))!.ToLowerInvariant();
+        return (Of(AccessActions.Use), Of(AccessActions.DeleteForever));
+
+        AccessRule Of(AccessActions action) =>
+            linked.Request(Who.Agent(_agent), action, item, RequestSubject.Parse("password"), new RuledType(FieldType.Secret))!.Decide(DateTimeOffset.UtcNow).Answer;
     }
 
     private static void Edit(AgentRulesFile file)

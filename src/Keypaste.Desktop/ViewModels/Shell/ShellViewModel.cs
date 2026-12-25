@@ -1487,7 +1487,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             tools.Dispose();
         });
 
-        AgentsViewModel Page(IAgentAccess from, IAgentTools by, Action? closed) => new(from, by, Clipboard, _clock, () => Current = Destinations.Of(DestinationKind.Log)) { WaitingForYou = _waitingForYou, Closed = closed };
+        AgentsViewModel Page(IAgentAccess from, IAgentTools by, Action? closed) => new(from, by, Clipboard, _clock, () => Current = Destinations.Of(DestinationKind.Log))
+        {
+            WaitingForYou = _waitingForYou,
+            Closed = closed,
+            Lock = () => VaultForScreens is { } vault ? LockAloneAsync(vault) : Task.CompletedTask,
+            ShowLogFile = () => _web?.ShowFileAsync(KeypasteHome.AuditPath(Home)) ?? Task.CompletedTask,
+        };
     }
 
     private void OnProjectsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
