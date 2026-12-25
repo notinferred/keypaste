@@ -741,6 +741,46 @@ public sealed class ReadOnlyVaultTests
         }
     });
 
+    /// <summary>A deletion refused before the window could show it as running still leaves the question open, with the keyboard on Cancel.</summary>
+    [Fact]
+    public Task A_deletion_refused_at_once_gives_the_keyboard_to_Cancel() => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        var detail = Select(shell).Detail!;
+        PressDeleteOnToken(shell);
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, shell.Session.VaultPath!);
+        var cancellation = TestContext.Current.CancellationToken;
+        var waited = false;
+        shell.Session.WritingChanged += FinishAtOnce;
+
+        shell.Tap(shell.Named<Button>("ConfirmDeleteField"));
+
+        Assert.True(waited, "Delete started no save");
+        Assert.True(detail.IsRemovingField);
+        Assert.False(detail.IsDeletingField);
+        Assert.True(shell.Named<Button>("KeepField").IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+        Assert.DoesNotContain(":focus-visible", shell.Named<Button>("KeepField").Classes);
+        Assert.Equal("kept", Token(shell));
+
+        // Raised once the save is queued and before the window waits for it. Saves run in turn, so once the next one runs, this one is over.
+        void FinishAtOnce(object? sender, EventArgs e)
+        {
+            if (waited)
+            {
+                return;
+            }
+
+            waited = true;
+            using var over = new ManualResetEventSlim();
+            _ = shell.Session.WritingAsync(() =>
+            {
+                over.Set();
+                return true;
+            });
+            Assert.True(over.Wait(TimeSpan.FromSeconds(20), cancellation), "the refused save had not ended after 20 seconds");
+        }
+    });
+
     private static void PressDeleteOnToken(RenderedShell shell)
     {
         shell.Window.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.FieldRow>().Single(row => row.Label == "Token" && row.IsEffectivelyVisible).Focus(NavigationMethod.Tab);
