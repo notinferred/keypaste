@@ -169,20 +169,31 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
         Refresh();
     }
 
-    /// <summary>Removes every folder's link to the project, as deleting it does.</summary>
-    /// <returns>Why one was left, or null.</returns>
-    internal string? RemoveAll()
+    /// <summary>Every folder's link to the project, read before the project is deleted, since no ID leads to it afterwards.</summary>
+    internal IReadOnlyList<FolderAllowance> Links()
     {
         using var read = _session.Read();
 
-        if (read.Vault is not { } vault || _session.FoldersOf(vault) is not { } folders || ProjectRecords.Find(vault, Project) is not { } record)
+        return read.Vault is { } vault && _session.FoldersOf(vault) is { } folders && ProjectRecords.Find(vault, Project) is { } record
+            ? [.. folders.All().Where(allow => Names(vault, allow, record))]
+            : [];
+    }
+
+    /// <summary>Removes the links a deleted project had.</summary>
+    /// <param name="links">What <see cref="Links"/> read.</param>
+    /// <returns>Why one was left, or null.</returns>
+    internal string? RemoveAll(IReadOnlyList<FolderAllowance> links)
+    {
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault || _session.FoldersOf(vault) is not { } folders)
         {
             return null;
         }
 
         string? left = null;
 
-        foreach (var allow in folders.All().Where(allow => Names(vault, allow, record)))
+        foreach (var allow in links)
         {
             left = folders.TryRemove(allow, out var problem) ? left : problem;
         }

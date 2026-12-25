@@ -629,8 +629,7 @@ public sealed class NewProjectTests : IDisposable
         await EnvPasting.SaveAsync(original, "PORT=8080");
         var sealedFile = File.ReadAllBytes(file);
         screen.OpenCommand.Execute("acme-api");
-        var deleted = _session.Write(vault => ProjectDeletion.Preview(vault, "billing-api").TryApply(vault, out _), changed => changed);
-        Assert.Equal(WriteOutcome.Saved, deleted.Outcome);
+        Empty("billing-api");
         screen.Reload();
         screen.BeginAddCommand.Press();
         var picked = Directory.CreateDirectory(Path.Combine(_fixture.Home, "picked")).FullName;
@@ -810,6 +809,25 @@ public sealed class NewProjectTests : IDisposable
         Assert.False(File.Exists(Path.Combine(folder + "-moved", EnvReferenceFile.FileName)));
     }
 
+    /// <summary>The link was allowed for the deleted project, and a name used again brings nothing that was allowed along.</summary>
+    [Fact]
+    public async Task A_deleted_projects_folder_link_is_not_the_next_ones_of_its_name()
+    {
+        var folder = FolderWithFile();
+        using var screen = Adding();
+        var original = await ChooseAsync(screen, folder);
+        await EnvPasting.SaveAsync(original, "PORT=8080");
+        screen.OpenCommand.Execute("acme-api");
+        Assert.Equal(WriteOutcome.Saved, _session.Write(vault => ProjectDeletion.Preview(vault, "billing-api").TryApply(vault, out _), changed => changed).Outcome);
+        screen.Reload();
+        screen.BeginAddCommand.Execute(null);
+
+        var again = await ChooseAsync(screen, folder);
+
+        Assert.False(again.Setup.AlreadyLinked);
+        Assert.Equal(Strings.FolderLinkExists, screen.Error);
+    }
+
     [Fact]
     public async Task Selecting_an_existing_verified_link_keeps_its_mode_and_file_when_the_draft_reuses_the_name()
     {
@@ -821,8 +839,7 @@ public sealed class NewProjectTests : IDisposable
         await EnvPasting.SaveAsync(original, "PORT=8080");
         var before = File.ReadAllBytes(path);
         screen.OpenCommand.Execute("acme-api");
-        var deleted = _session.Write(vault => ProjectDeletion.Preview(vault, "billing-api").TryApply(vault, out _), changed => changed);
-        Assert.Equal(WriteOutcome.Saved, deleted.Outcome);
+        Empty("billing-api");
         screen.Reload();
         screen.BeginAddCommand.Execute(null);
         var again = await ChooseAsync(screen, folder);
@@ -853,8 +870,7 @@ public sealed class NewProjectTests : IDisposable
         var original = await ChooseAsync(screen, source);
         await EnvPasting.SaveAsync(original, "PORT=8080");
         screen.OpenCommand.Execute("acme-api");
-        var deleted = _session.Write(vault => ProjectDeletion.Preview(vault, "billing-api").TryApply(vault, out _), changed => changed);
-        Assert.Equal(WriteOutcome.Saved, deleted.Outcome);
+        Empty("billing-api");
         screen.Reload();
         screen.BeginAddCommand.Press();
         var picked = Directory.CreateDirectory(Path.Combine(_fixture.Home, "picked")).FullName;
@@ -1028,6 +1044,15 @@ public sealed class NewProjectTests : IDisposable
         Assert.False(row.AutomaticLoading);
         Assert.Equal(2, project.Seal.AllowedFolders.Count);
         Assert.All(project.Seal.AllowedFolders, link => Assert.False(link.AutomaticLoading));
+    }
+
+    /// <summary>Takes the project's keys away without deleting it, so a new project of the name is the same one.</summary>
+    private void Empty(string project)
+    {
+        var emptied = _session.Write(
+            vault => ProjectCatalog.Read(vault).Find(project)!.Environments.SelectMany(stage => stage.Items).ToList().TrueForAll(item => vault.RemoveEntry(item) == DeletionOutcome.Recycled),
+            changed => changed);
+        Assert.Equal(WriteOutcome.Saved, emptied.Outcome);
     }
 
     private string FolderWithFile()
