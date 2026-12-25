@@ -349,7 +349,10 @@ public sealed class Vault : IDisposable
             throw new ArgumentException("The differences are of one variable, and the one taken is among them.", nameof(listed));
         }
 
-        return Change(() => _interop.AnswerEnvDifferences(listed, taken), answered => answered ? VaultEdit.Of(listed[0].Item) : null);
+        // A variable without an item is named as the one it would have, so whoever follows edits hears of it too.
+        return Change(
+            () => _interop.AnswerEnvDifferences(listed, taken),
+            answered => answered ? VaultEdit.Of(listed[0].Item ?? new EntryName(EnvConvention.GroupPath(listed[0].Project), listed[0].Key)) : null);
     }
 
     /// <summary>Takes every difference (<see cref="TakeEnvDifference"/>) but those of a variable listed more than once, which the person picks between.</summary>
