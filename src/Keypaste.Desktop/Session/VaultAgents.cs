@@ -120,6 +120,12 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     /// <inheritdoc/>
     public ValueTask<string?> DisconnectAsync(string agent)
     {
+        // This computer's ID for it ends it in every vault, a locked one's at its next unlock; this vault's own rules are written now.
+        if (!AgentConnections.In(_authority.Session.Home).TryDisconnect(agent, out var problem))
+        {
+            return new(problem);
+        }
+
         var reply = _authority.ChangeRules(agent, rules => rules.Disconnecting(agent));
         Refresh();
         return new(reply.Changed ? null : reply.Reason);

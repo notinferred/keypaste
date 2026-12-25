@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Requests;
 using Keypaste.Desktop.Session;
 using Xunit;
@@ -65,7 +66,11 @@ public sealed class VaultAgentsTests
         Assert.Null(await agents.SaveAsync(access => access.With(Answer(access, AccessActions.Use, AccessRule.Allow))));
         Assert.Null(await agents.SaveAsync(access => access.With(Answer(access, AccessActions.Read, AccessRule.Block))));
 
+        var connections = Path.Combine(Path.GetDirectoryName(KeypasteHome.HomeIdPath(app.Home))!, "agent-connections.json");
+        var connected = await File.ReadAllTextAsync(connections, Token);
+
         Assert.Null(await agents.DisconnectAsync(_codex));
+        Assert.NotEqual(connected, await File.ReadAllTextAsync(connections, Token));
 
         var left = agents.Current.Sentences.Access.Where(sentence => sentence.Who == who).ToList();
         Assert.Equal([AccessRule.Block], left.Select(sentence => sentence.Answer));
