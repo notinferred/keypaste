@@ -21,6 +21,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     private readonly ClipboardCountdown _clipboard;
     private readonly ProjectTableActions _actions;
     private readonly ValueMarks _marks = new();
+    private readonly RevealTime _changesShown;
     private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
 
     // Rows a filter would drop once they are filled in stay until the filter is chosen again, so a row never leaves under the hand.
@@ -45,6 +46,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         _session = session;
         _clipboard = clipboard;
         _actions = actions;
+        _changesShown = new RevealTime(session.Clock, HideChanges);
         Project = project;
         DroppedEdit = DroppedEdit.Of(session.Identity, DisplayName);
         Load();
@@ -53,6 +55,8 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     internal string Project { get; }
 
     internal string DisplayName => EntryNameSanitizer.Sanitize(Project).Text;
+
+    internal TimeProvider Clock => _session.Clock;
 
     internal ClipboardCountdown Clipboard => _clipboard;
 

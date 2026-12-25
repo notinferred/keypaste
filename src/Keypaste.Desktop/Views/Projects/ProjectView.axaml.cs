@@ -15,6 +15,7 @@ namespace Keypaste.Desktop.Views.Projects;
 internal sealed partial class ProjectView : UserControl
 {
     private EnvProjectViewModel? _project;
+    private Window? _window;
 
     public ProjectView()
     {
@@ -32,20 +33,47 @@ internal sealed partial class ProjectView : UserControl
         Narrow(Bounds.Width);
     }
 
-    // Values shown in the list of changes hide when any other shown value does.
+    // Values that show beside one another hide when any other shown value does, and as the window or the project is left.
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        RevealedValue.HidingAll += HideChanges;
+        RevealedValue.HidingAll += HideRevealed;
+
+        if (TopLevel.GetTopLevel(this) is Window window)
+        {
+            _window = window;
+            window.Deactivated += OnWindowLeft;
+            window.PropertyChanged += OnWindowChanged;
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        RevealedValue.HidingAll -= HideChanges;
+        RevealedValue.HidingAll -= HideRevealed;
+        HideRevealed();
+
+        if (_window is { } window)
+        {
+            window.Deactivated -= OnWindowLeft;
+            window.PropertyChanged -= OnWindowChanged;
+            _window = null;
+        }
+
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void HideChanges() => _project?.Table.HideChanges();
+    private void HideRevealed() => _project?.Table.HideRevealed();
+
+    private void OnWindowLeft(object? sender, EventArgs e) => HideRevealed();
+
+    private void OnWindowChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        if ((change.Property == Window.WindowStateProperty && change.NewValue is WindowState.Minimized)
+            || (change.Property == IsVisibleProperty && change.NewValue is false))
+        {
+            HideRevealed();
+        }
+    }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {

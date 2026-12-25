@@ -69,6 +69,18 @@ internal sealed partial class ProjectTableViewModel
     [RelayCommand]
     private void CloseChanges() => ShowsChanges = false;
 
+    partial void OnRevealsChangesChanged(bool value) => _changesShown.Run(value);
+
+    /// <summary>Raised as every value shown for the project is to hide.</summary>
+    internal event Action? Hiding;
+
+    /// <summary>Hides every value shown beside another here, as the window is left or another shown value hides.</summary>
+    internal void HideRevealed()
+    {
+        HideChanges();
+        Hiding?.Invoke();
+    }
+
     /// <summary>Shows the secrets among the changes, until the list closes or as long as a revealed value shows anywhere.</summary>
     [RelayCommand]
     internal void RevealChanges()

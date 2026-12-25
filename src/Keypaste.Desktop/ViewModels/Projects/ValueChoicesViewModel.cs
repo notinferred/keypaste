@@ -3,16 +3,22 @@ using Keypaste.Desktop.Resources;
 namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>Values a cell can take, its earlier ones or those of several items: secrets as dots until shown, each with where it comes from.</summary>
-internal sealed partial class ValueChoicesViewModel : ObservableObject
+internal sealed partial class ValueChoicesViewModel : ObservableObject, IDisposable
 {
     private readonly IReadOnlyList<ValueChoice> _values;
     private readonly Action _close;
+    private readonly ProjectTableViewModel _table;
+    private readonly RevealTime _shown;
 
-    internal ValueChoicesViewModel(string kind, TableCell cell, IReadOnlyList<ValueChoice> values, Action close)
+    internal ValueChoicesViewModel(ProjectTableViewModel table, string kind, TableCell cell, IReadOnlyList<ValueChoice> values, Action close)
     {
+        ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(cell);
         ArgumentNullException.ThrowIfNull(close);
 
+        _table = table;
+        _shown = new RevealTime(table.Clock, Hide);
+        table.Hiding += Hide;
         _values = values;
         _close = close;
         HoldsSecrets = cell.IsHidden;
@@ -38,7 +44,11 @@ internal sealed partial class ValueChoicesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(RevealLabel), nameof(RevealIcon))]
     internal partial bool Reveals { get; set; }
 
-    partial void OnRevealsChanged(bool value) => Rows = Read();
+    partial void OnRevealsChanged(bool value)
+    {
+        _shown.Run(value);
+        Rows = Read();
+    }
 
     internal string RevealLabel => Reveals ? Strings.Hide : Strings.Reveal;
 
@@ -46,6 +56,14 @@ internal sealed partial class ValueChoicesViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleReveal() => Reveals = !Reveals;
+
+    private void Hide() => Reveals = false;
+
+    public void Dispose()
+    {
+        _table.Hiding -= Hide;
+        _shown.Run(false);
+    }
 
     private IReadOnlyList<ValueChoiceRow> Read() =>
         [.. _values.Select(value => new ValueChoiceRow(TableValue.Of(value.Value, HoldsSecrets, Reveals), value.From, new RelayCommand(() =>
