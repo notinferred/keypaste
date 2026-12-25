@@ -52,12 +52,14 @@ internal sealed class AccessRows
     private readonly DateTimeOffset _now;
     private readonly Func<string, string?> _itemName;
     private readonly IReadOnlyList<RuledType> _kinds;
+    private readonly bool _tellsFields;
 
     internal AccessRows(IAccessReader reader, LinkedAccess access, Who who, bool isAlone, DateTimeOffset now, Func<string, string?> itemName, IReadOnlyList<AccessSpot>? spots = null, AccessPlace? also = null)
     {
         (_access, _who, _isAlone, _now, _itemName) = (access, who, isAlone, now, itemName);
         _seeing = reader.Read(access.Sentences with { Seen = [new SightSentence(AccessStatement.NewId(), who, new AccessPlace { Vault = access.Vault }, Sight.Shown)] });
         Said = [.. access.Sentences.Access.Where(sentence => !sentence.IsDefault && !sentence.HasEnded && sentence.End?.HasPassed(now) != true && IsHere(sentence.Place) && sentence.Who.Includes(who))];
+        _tellsFields = Said.Any(sentence => sentence.Place.Fields is not null);
         Spots = spots ?? SpotsOf(reader.Places, [.. Said.Select(sentence => sentence.Place), .. also is null ? [] : new[] { also }]);
 
         // A kind nothing is said of stands for all of those.
@@ -172,7 +174,7 @@ internal sealed class AccessRows
         [
             .. anywhere,
             // Something said of passwords or of custom fields alone answers one and not the other.
-            .. said.Any(place => place.Fields is not null) ? anywhere.Select(spot => spot with { Field = _custom }) : [],
+            .. _tellsFields ? anywhere.Select(spot => spot with { Field = _custom }) : [],
             .. said.Where(place => place.Folder is not null).DistinctBy(place => place.Folder, StringComparer.Ordinal).Select(place => new AccessSpot(ShownName.Of(place.FolderName ?? "a folder"), null, StageKind.None, null) { Folder = place.Folder }),
             .. said.Where(place => place.Item is not null).GroupBy(place => place.Item!, StringComparer.Ordinal).SelectMany(OfItem),
         ];
@@ -195,8 +197,11 @@ internal sealed class AccessRows
         }
 
         var fields = said.Select(place => place.Field).OfType<RequestSubject>().Distinct().ToList();
-        return fields.Append(_fields.First(field => !fields.Contains(field)))
+        var spots = fields.Append(_fields.First(field => !fields.Contains(field)))
             .Select(field => new AccessSpot(Word.Join(NamedItem(said.Key, fields.Contains(field) ? field : null)), null, StageKind.Any, null) { Item = said.Key, Field = field });
+        return _tellsFields && !fields.Exists(field => field.IsCustom)
+            ? spots.Append(new AccessSpot($"{Word.Join(NamedItem(said.Key, null))}, custom fields", null, StageKind.Any, null) { Item = said.Key, Field = _custom })
+            : spots;
     }
 
     private static string TagOf(string project, string environment) => ProjectTag.TryFor(project, environment, out var tag, out _) ? tag : throw new ArgumentException("a project no tag can name", nameof(project));
@@ -356,6 +361,11 @@ internal sealed class AccessRows
             Whole([.. its.Where(probe => probe.Spot.Project is not null).GroupBy(probe => probe.Spot.Project, StringComparer.Ordinal)], project => ShownName.Of(project!), isSplit: true);
         }
 
+        if (_tellsFields)
+        {
+            Whole([.. its.Where(probe => probe.Spot is { Item: null, Folder: null }).GroupBy(probe => GroupOf(probe.Spot))], group => SettingWords.Group(group).ToLowerInvariant(), isSplit: true);
+        }
+
         Whole(its.GroupBy(probe => probe.Spot).ToList(), NameOfSpot, isSplit: true);
         names.AddRange(others.GroupBy(probe => probe.Spot).SelectMany(spot => spot.GroupBy(probe => probe.Kind).Select(kind => $"{kind.Key.Shown} in {NameOfSpot(spot.Key)}")));
         return names.Distinct(StringComparer.Ordinal).ToList() switch
@@ -375,6 +385,8 @@ internal sealed class AccessRows
                 its.RemoveAll(group.Contains);
             }
         }
+
+        static FieldGroup GroupOf(AccessSpot spot) => spot.Field != _custom ? FieldGroup.Passwords : spot.Stage == StageKind.None ? FieldGroup.CustomFields : FieldGroup.ProjectKeys;
 
         string NameOfSpot(AccessSpot spot) => spot.Project is { } project && row.IsWide ? $"{ShownName.Of(project)} {spot.Name}" : spot.Name;
 

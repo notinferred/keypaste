@@ -19,6 +19,10 @@ internal static class TestRules
     internal static AgentRules Connecting(this AgentRules rules, params string[] agents) =>
         rules with { Agents = [.. rules.Agents, .. agents.Select(agent => new KnownAgent(agent, null))] };
 
+    /// <summary>The rules without the ID each agent is given when they are first written, to compare what they say.</summary>
+    internal static AgentRules WithoutConnections(AgentRules rules) =>
+        rules with { Agents = [.. rules.Agents.Select(agent => agent with { Connection = null })] };
+
     /// <summary>The rules with an agent seeing what patterns reach and nothing else, as its AI tool's settings said.</summary>
     internal static AgentRules Viewing(this AgentRules rules, params string[] patterns) => rules with
     {

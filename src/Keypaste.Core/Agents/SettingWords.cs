@@ -70,7 +70,7 @@ public static class SettingWords
         _ => "everything",
     };
 
-    private static string Group(FieldGroup fields) => fields switch
+    internal static string Group(FieldGroup fields) => fields switch
     {
         FieldGroup.Passwords => "Passwords",
         FieldGroup.ProjectKeys => "Keys in projects",

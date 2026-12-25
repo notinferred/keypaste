@@ -56,11 +56,10 @@ public sealed class FindToolTests
     {
         await using var harness = new McpHarness();
         harness.Approver.Found = new FindReply(false, [], "this agent isn't connected in this vault", true) { Refusal = AuditMethod.NotConnected };
-        harness.Approver.Names = new NamesReply(false, [], "this agent isn't connected in this vault", true) { Refusal = AuditMethod.NotConnected };
         harness.Approver.StartApproving();
         var client = await harness.StartAsync();
 
-        var result = await client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token);
+        var result = await client.CallToolAsync(ToolText.FindToolName, new Dictionary<string, object?> { ["text"] = "stripe" }, cancellationToken: Token);
 
         Assert.True(result.IsError);
         Assert.Equal(ToolText.NotConnected, TextOf(result));

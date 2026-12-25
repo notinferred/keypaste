@@ -59,6 +59,20 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal(AccessRule.Block, new AgentAsk(_claude, "Claude Code", AskedFor.Command, [_database]) { In = _vault.Place("keypaste-services", "dev"), What = "npm run x" }.Decide(_vault.Current, _now).Answer);
     }
 
+    /// <summary>A yes beside a never for a kind of field names the fields it leaves out, for an item and for all of an environment.</summary>
+    [Fact]
+    public void A_yes_names_the_fields_a_never_from_an_earlier_block_keeps()
+    {
+        Convert(new EarlierRule(null, EarlierCategory.Variable, AccessRule.Block));
+        _vault.Keep(Page().Add(new AccessPlace { Vault = _vault.Current.Vault, Item = _production.Item }, AccessRule.Allow, null)(_vault.Current));
+        Assert.Equal("except Northwind, custom fields", Page().CanUse().Single(row => row.Place.Item is not null).Except);
+
+        var development = Page().CanUse().Single(row => row is { IsGeneral: true, Place.Stages: StageKind.Development });
+        _vault.Keep(Page().Answer(development, AccessRule.Allow, null)(_vault.Current));
+        development = Page().CanUse().Single(row => row is { IsGeneral: true, Place.Stages: StageKind.Development });
+        Assert.Equal((AccessRule.Allow, "except keys in projects"), (development.Answer, development.Except));
+    }
+
     [Fact]
     public void A_yes_from_a_card_is_a_row_of_its_own()
     {
@@ -641,6 +655,7 @@ public sealed class AgentAccessPageTests : IDisposable
             new RuledType(probe.Kind).Shown,
             .. probe.Action == AccessActions.Commands ? ["commands"] : probe.Action == AccessActions.WebRequests ? ["web requests"] : (string[])[],
             .. at.Key?.Item == _login.Item ? ["Northwind"] : (string[])[],
+            .. at.FieldName == "password" ? ["passwords"] : !RequestSubject.OfField(at.FieldName).IsCustom ? (string[])[] : at.Key is null ? ["keys in projects"] : ["custom fields", "keys in projects"],
             .. at.Project is null ? ["what is in no project"] : new[] { at.Project, at.Environment!, IsProduction(at) ? "production" : "development" },
             .. at.Key is null || at.Project == "shopfront" ? ["added later", "other projects"] : (string[])[],
         ];

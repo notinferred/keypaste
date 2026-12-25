@@ -48,7 +48,7 @@ public sealed class AccessSentencesFileTests : IDisposable
         Assert.True(_rules.TryRewriteEarlierForm(() => true, () => [], out var problem), problem);
 
         var after = Read(ignored: null);
-        Assert.Equal(AgentRulesFile.Canonical(before), AgentRulesFile.Canonical(after));
+        Assert.Equal(AgentRulesFile.Canonical(before), AgentRulesFile.Canonical(TestRules.WithoutConnections(after)));
         Assert.Contains(after.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Kind: AskerKind.AllAgents, Place.Fields: FieldGroup.Passwords });
         Assert.DoesNotContain(after.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
         Assert.Equal(earlier, File.ReadAllBytes(_file.EarlierPath));

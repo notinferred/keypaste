@@ -570,7 +570,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         Assert.DoesNotContain("[[fill]]", File.ReadAllText(_file.Path), StringComparison.Ordinal);
         Assert.True(_rules.TryRead(out var after, out _));
-        Assert.Equal(earlier.Ruling(FieldType.Note, AccessRule.Block), after);
+        Assert.Equal(earlier.Ruling(FieldType.Note, AccessRule.Block), TestRules.WithoutConnections(after));
         Assert.Null(_rules.Ignored);
     }
 
@@ -624,7 +624,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(rewritten, File.ReadAllText(_file.Path));
         Assert.Equal(0, _rules.PendingReset());
         Assert.True(_rules.TryRead(out var after, out _));
-        Assert.Equal(before, after);
+        Assert.Equal(before, TestRules.WithoutConnections(after));
         Assert.Null(_rules.Ignored);
     }
 
@@ -647,7 +647,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.DoesNotContain("[[fill]]", rewritten, StringComparison.Ordinal);
         Assert.Equal(rewritten, File.ReadAllText(_file.Path));
         Assert.True(_rules.TryRead(out var held, out _));
-        Assert.Equal(earlier, held);
+        Assert.Equal(earlier, TestRules.WithoutConnections(held));
         Assert.Null(_rules.Ignored);
         var line = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
         Assert.Equal(("access_change", "granted", SessionServer.RewroteEarlierFormReason), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("reason").GetString()));
@@ -682,7 +682,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.DoesNotContain("password = ", moved, StringComparison.Ordinal);
         Assert.True(_rules.TryRead(out var after, out _));
         Assert.Null(_rules.Ignored);
-        Assert.Equal(before, after);
+        Assert.Equal(before, TestRules.WithoutConnections(after));
         Assert.False(after.EveryAgentRuns);
         Assert.Equal((true, false, false), (after.Runs(_agent), after.Runs("cursor"), after.Runs("gemini-cli")));
         Assert.Empty(after.Rules);
