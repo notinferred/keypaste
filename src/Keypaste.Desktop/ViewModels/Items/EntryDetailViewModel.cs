@@ -2930,6 +2930,30 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Raised with the item's new name once an edit gave it another title, which the list follows.</summary>
     internal event Action<EntryName>? Renamed;
 
+    // Rows Save writes: a new one left empty is not saved.
+    private IEnumerable<EditedFieldRow> SavedRows => AllEditedFields.Where(row => !row.IsNew || row.IsChanged);
+
+    /// <summary>The field order Save writes: the rows' once the person moved one; the item's own with added fields after it, since an item that keeps no order would sort them by name; null when neither happened.</summary>
+    private IReadOnlyList<string>? ComposeOrder()
+    {
+        if (_editOrderChanged)
+        {
+            return [.. SavedRows.Select(row => row.Name.Trim())];
+        }
+
+        if (!EditedFields.Any(row => row.IsNew && row.IsChanged))
+        {
+            return null;
+        }
+
+        // Fields the form doesn't offer, such as a one-time code, keep their place too.
+        return
+        [
+            .. Fields.Select(field => field.Name).Except(_editRemovedFields, StringComparer.Ordinal).Select(name => AllEditedFields.FirstOrDefault(row => row.OpenedName == name)?.Name.Trim() ?? name),
+            .. SavedRows.Where(row => row.IsNew).Select(row => row.Name.Trim()),
+        ];
+    }
+
     /// <summary>The core change the edit's inputs make: only what differs from what the form opened with.</summary>
     private ItemEdit ComposeEdit()
     {
@@ -2944,7 +2968,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Notes = NotesChanged ? NewNotes.Compose() : null,
             Password = PasswordChanged ? NewPassword.Compose() : null,
             Fields = [.. _editRemovedFields.Select(name => new FieldEdit(name, null)), .. AllEditedFields.Select(row => row.ToEdit()).OfType<FieldEdit>()],
-            Order = _editOrderChanged ? [.. AllEditedFields.Where(row => !row.IsNew || row.IsChanged).Select(row => row.Name.Trim())] : null,
+            Order = ComposeOrder(),
             AddedTags = [.. drafted.Where(tag => !opened.Contains(tag))],
             RemovedTags = [.. _editOpenedTags.Where(tag => !IsShownElsewhere(tag) && !drafted.Contains(tag, StringComparer.Ordinal))],
             Expires = ComposeExpiry(),
