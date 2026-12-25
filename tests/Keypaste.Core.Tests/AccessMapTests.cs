@@ -593,7 +593,7 @@ public sealed class AccessMapTests : IDisposable
 
         kept = before.WithoutFolder(outer, staysOnItems);
         Assert.Equal(GroupOutcome.Deleted, _vault.DeleteGroup("Work"));
-        RestoreAll();
+        Assert.All(_vault.ReadRecycled(), recycled => Assert.Equal(RestoreOutcome.RestoredToRoot, _vault.RestoreRecycled(recycled.Id)));
         var now = Follow(kept);
         var expected = staysOnItems ? AccessRule.Block : AccessRule.Allow;
         Assert.Equal((expected, expected, AccessRule.Allow), (Asking(now, login).Decide(default).Answer, Asking(now, other).Decide(default).Answer, Decide(now, Home("blog"))));
