@@ -132,7 +132,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             }
         };
         ConfirmRemoveFieldCommand = new AsyncRelayCommand(ConfirmRemoveFieldAsync, () => RemovingField is not null);
-        CancelRemoveFieldCommand = new RelayCommand(() => RemovingField = null, () => RemovingField is not null);
+        CancelRemoveFieldCommand = new RelayCommand(() => RemovingField = null, () => RemovingField is not null && !IsDeletingField);
+        ConfirmRemoveFieldCommand.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AsyncRelayCommand.IsRunning))
+            {
+                OnPropertyChanged(nameof(IsDeletingField));
+                CancelRemoveFieldCommand.NotifyCanExecuteChanged();
+            }
+        };
         EditedFields.CollectionChanged += (_, _) =>
         {
             if (IsEditing)
@@ -534,6 +542,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial ItemField? RemovingField { get; private set; }
 
     internal bool IsRemovingField => RemovingField is not null;
+
+    /// <summary>Whether the deletion the person confirmed is being saved, when it can no longer be called off and its question waits for it.</summary>
+    internal bool IsDeletingField => ConfirmRemoveFieldCommand.IsRunning;
 
     internal string RemoveFieldPrompt => UseText.DeleteField(RemovingField?.DisplayName);
 

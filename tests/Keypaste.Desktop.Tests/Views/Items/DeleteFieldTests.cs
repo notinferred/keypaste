@@ -1,12 +1,16 @@
+using System.Reflection;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -182,6 +186,277 @@ public sealed class DeleteFieldTests
 
         bool Marked() => row.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Fill").BoxShadow.Count > 0;
     });
+
+    /// <summary>Once confirmed, nothing closes the question until its save ends, since closing it would look like the field stays.</summary>
+    [Fact]
+    public Task A_confirmed_question_stays_until_its_save_ends() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-delete-saving-");
+        var entries = Open(shell);
+        shell.Shell.SearchBar.Text = "github";
+        shell.Settle();
+        Ask(shell, "Region");
+        var detail = entries.Detail!;
+        var question = shell.Named<Border>("DeleteField");
+        var confirm = shell.Named<Button>("ConfirmDeleteField");
+        var width = confirm.Bounds.Width;
+        var left = shell.Named<Button>("KeepField").TranslatePoint(default, shell.Window);
+
+        using (new HeldSave(shell))
+        {
+            confirm.Focus(NavigationMethod.Tab);
+            Press(shell, PhysicalKey.Enter);
+            Assert.Equal(["Cancel", "Deleting…"], question.GetVisualDescendants().OfType<Button>().SelectMany(button => button.GetVisualDescendants().OfType<TextBlock>()).Where(text => text.IsEffectivelyVisible).Select(text => text.Text));
+            Assert.Equal("Deleting…", shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("live")).Text);
+            Assert.Equal((width, left), (confirm.Bounds.Width, shell.Named<Button>("KeepField").TranslatePoint(default, shell.Window)));
+            Assert.False(confirm.IsEffectivelyEnabled, "Delete still works");
+            Assert.False(shell.Named<Button>("KeepField").IsEffectivelyEnabled, "Cancel still works");
+
+            foreach (var key in new[] { PhysicalKey.Tab, PhysicalKey.ArrowDown, PhysicalKey.Enter, PhysicalKey.Space, PhysicalKey.Delete, PhysicalKey.Escape })
+            {
+                Press(shell, key);
+                Assert.True(detail.IsRemovingField && question.IsEffectivelyVisible, $"{key} closed the question");
+                Assert.True(question.IsKeyboardFocusWithin, $"{key} left the question for {shell.Window.FocusManager!.GetFocusedElement()}");
+            }
+
+            Assert.True(shell.Shell.SearchBar.HasSearch, "Escape cleared the search behind the question");
+            ClickOutside(shell);
+            Assert.True(detail.IsRemovingField && question.IsEffectivelyVisible, "a click outside closed the question");
+            Assert.Same(entries, shell.Shell.Content);
+        }
+
+        shell.Settle();
+        Assert.False(detail.IsRemovingField);
+        Assert.Equal("Region deleted · kept in History", entries.Notice);
+        Assert.True(shell.Window.FocusManager!.GetFocusedElement() is Control focused && shell.Named<ContentControl>("EntryPane").IsVisualAncestorOf(focused), "the keyboard left the item");
+    });
+
+    /// <summary>A save the vault refuses leaves the question open, on Cancel, and a click outside it closes it again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_refused_save_leaves_the_question_on_Cancel(bool byKeyboard) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-delete-refused-");
+        var entries = Open(shell);
+        Ask(shell, "Region");
+        var confirm = shell.Named<Button>("ConfirmDeleteField");
+
+        Refused(shell, () =>
+        {
+            if (byKeyboard)
+            {
+                confirm.Focus(NavigationMethod.Tab);
+                Press(shell, PhysicalKey.Enter);
+            }
+            else
+            {
+                shell.Tap(confirm);
+            }
+        });
+
+        Assert.True(entries.Detail!.IsRemovingField);
+        Assert.Contains(entries.Detail.Fields, kept => kept.Name == "Region");
+        var cancel = shell.Named<Button>("KeepField");
+        Assert.True(cancel.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+        Assert.Equal(byKeyboard, cancel.Classes.Contains(":focus-visible"));
+        ClickOutside(shell);
+        Assert.False(entries.Detail.IsRemovingField, "a click outside no longer closes the question");
+    });
+
+    /// <summary>Neither the window coming back in front nor keypaste going to the background closes the question while its field is being deleted.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Leaving_and_coming_back_leaves_a_waiting_question_open(bool background) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-delete-back-");
+        var entries = Open(shell);
+        Ask(shell, "Region");
+
+        using (new HeldSave(shell))
+        {
+            shell.Named<Button>("ConfirmDeleteField").Focus(NavigationMethod.Tab);
+            Press(shell, PhysicalKey.Enter);
+
+            if (background)
+            {
+                LightDismiss.CloseAll();
+                Dispatcher.UIThread.RunJobs();
+            }
+            else
+            {
+                var card = new Window { Width = 200, Height = 100 };
+                card.Show();
+                WindowInput.PutInFront(card, shell.Window);
+                WindowInput.PutInFront(shell.Window, card);
+                card.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            Assert.True(entries.Detail!.IsDeletingField);
+            Assert.True(entries.Detail.IsRemovingField && shell.Named<Border>("DeleteField").IsEffectivelyVisible, "the question closed while its field was being deleted");
+        }
+
+        shell.Settle();
+        Assert.False(entries.Detail!.IsRemovingField);
+    });
+
+    /// <summary>An agent's card that comes in front during the save keeps the keyboard. As the window comes back the question closes, as any popover does, and the item has the keyboard.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public Task A_card_in_front_keeps_the_keyboard(bool refused, bool typing) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-delete-card-");
+        var entries = Open(shell);
+        Ask(shell, "Region");
+        var typedInCard = new TextBox();
+        var card = new Window { Width = 200, Height = 100, Content = typedInCard };
+        var confirm = shell.Named<Button>("ConfirmDeleteField");
+
+        void Confirm()
+        {
+            using (new HeldSave(shell))
+            {
+                confirm.Focus(NavigationMethod.Tab);
+                Press(shell, PhysicalKey.Enter);
+                card.Show();
+                WindowInput.PutInFront(card, shell.Window);
+
+                if (typing)
+                {
+                    typedInCard.Focus();
+                }
+
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(entries.Detail!.IsRemovingField, "the card closed the question while its field was being deleted");
+            }
+        }
+
+        if (refused)
+        {
+            Refused(shell, Confirm);
+        }
+        else
+        {
+            Confirm();
+        }
+
+        shell.Settle();
+        Assert.Equal(refused, entries.Detail!.IsRemovingField);
+        Assert.Equal(typing, typedInCard.IsFocused);
+        Assert.False(shell.Window.FocusManager!.GetFocusedElement() is Visual focused && TopLevel.GetTopLevel(focused) == shell.Window, "the window took the keyboard from the card");
+        card.Close();
+        WindowInput.ActivateFromAnotherApp(shell.Window);
+        shell.Settle();
+
+        Assert.False(entries.Detail.IsRemovingField);
+        Assert.Equal(refused, entries.Detail.Fields.Any(kept => kept.Name == "Region"));
+        Assert.True(shell.Window.FocusManager!.GetFocusedElement() is Control held && shell.Named<ContentControl>("EntryPane").IsVisualAncestorOf(held), $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+    });
+
+    /// <summary>The security key's dialog over a waiting question: a click or Tab reaches its Cancel, and as it goes the question has the keyboard again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task The_security_key_dialog_answers_over_the_question(bool goesFirst) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-delete-touch-");
+        var entries = Open(shell);
+        Ask(shell, "Region");
+        var question = shell.Named<Border>("DeleteField");
+        var dialog = shell.Named<SheetBox>("TouchDialog");
+        var presses = 0;
+
+        Refused(shell, () =>
+        {
+            using (new HeldSave(shell))
+            {
+                shell.Named<Button>("ConfirmDeleteField").Focus(NavigationMethod.Tab);
+                Press(shell, PhysicalKey.Enter);
+                Touch(true);
+                Assert.Equal(0, question.Opacity);
+                var cancel = dialog.GetVisualDescendants().OfType<Button>().Single();
+                cancel.Click += (_, _) => presses++;
+                var at = cancel.TranslatePoint(new Point(cancel.Bounds.Width / 2, cancel.Bounds.Height / 2), shell.Window)!.Value;
+                shell.Window.MouseDown(at, MouseButton.Left);
+                shell.Window.MouseUp(at, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(1, presses);
+
+                for (var press = 0; press < 3; press++)
+                {
+                    Press(shell, PhysicalKey.Tab);
+                    Assert.True(dialog.IsKeyboardFocusWithin, "Tab did not reach the security key's dialog, or left it");
+                }
+
+                if (goesFirst)
+                {
+                    Touch(false);
+                    Assert.Equal(1, question.Opacity);
+                    Assert.True(question.IsKeyboardFocusWithin, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+                    ClickOutside(shell);
+                    Assert.True(entries.Detail!.IsRemovingField, "a click outside closed the question");
+                }
+            }
+        });
+
+        if (!goesFirst)
+        {
+            Assert.True(dialog.IsKeyboardFocusWithin, "the question took the keyboard from the dialog over it");
+            Touch(false);
+        }
+
+        Assert.Equal(1, question.Opacity);
+        Assert.True(shell.Named<Button>("KeepField").IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+        Press(shell, PhysicalKey.Escape);
+        Assert.False(entries.Detail!.IsRemovingField, "Escape no longer closes the question");
+
+        void Touch(bool waits)
+        {
+            typeof(ShellViewModel).GetProperty(nameof(ShellViewModel.IsWaitingForTouch), BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(shell.Shell, waits);
+            Dispatcher.UIThread.RunJobs();
+        }
+    });
+
+    // Not Drain, which waits for the save these keep waiting.
+    private static void Press(RenderedShell shell, PhysicalKey key)
+    {
+        shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // The window's corner, where the sidebar begins.
+    private static void ClickOutside(RenderedShell shell)
+    {
+        var at = new Point(40, shell.Window.Bounds.Height - 40);
+        shell.Window.MouseDown(at, MouseButton.Left);
+        shell.Window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // A vault file marked read-only refuses the save, which waits between its attempts.
+    private static void Refused(RenderedShell shell, Action confirm)
+    {
+        var file = new FileInfo(shell.Session.VaultPath!) { IsReadOnly = true };
+
+        try
+        {
+            using (new Timer(_ => shell.SessionClock.Advance(TimeSpan.FromMilliseconds(100)), null, 0, 5))
+            {
+                confirm();
+                shell.Settle();
+            }
+        }
+        finally
+        {
+            file.IsReadOnly = false;
+        }
+    }
 
     private static void TooLarge(Vault vault)
     {

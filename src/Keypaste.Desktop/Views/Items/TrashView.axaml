@@ -235,11 +235,11 @@
           <StackPanel Name="TrashConfirmationFoot" Grid.Column="1">
             <Button Name="CancelTrashConfirmation" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelConfirmCommand}" />
             <Button Name="ConfirmTrashConfirmation" Classes="danger" Classes.busy="{Binding IsErasing}" Command="{Binding ConfirmCommand}" AutomationProperties.Name="{Binding ConfirmAction}">
-              <StackPanel Classes="face">
+              <ctl:BusyFace Classes="face">
                 <ctl:Spinner IsVisible="{Binding IsErasing}" />
                 <TextBlock Text="{Binding ConfirmAction}" IsVisible="{Binding !IsErasing}" />
                 <TextBlock Text="{x:Static res:Strings.Deleting}" IsVisible="{Binding IsErasing}" ctl:Announcer.Says="{x:Static res:Strings.Deleting}" />
-              </StackPanel>
+              </ctl:BusyFace>
             </Button>
           </StackPanel>
         </Grid>
