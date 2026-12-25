@@ -101,7 +101,6 @@ internal static partial class ScreenDrawing
     // What a drawing shows beyond its sample, which the seeder can't give yet: an ask, a review or a toast that only an action brings up.
     private static readonly Dictionary<string, string> _beyondSample = new(StringComparer.Ordinal)
     {
-        ["A10-login-item--leaves-protected-stage"] = "the app says nothing when an edit takes an item out of a protected stage",
         ["408-loading"] = "the app opens a vault on the lock screen and shows the window once it is open, so it draws no place while it loads",
         ["142-migration"] = "the sample omits the folder results, and the app opens their summary in a separate window with Done",
         ["1103-add-field-sheet"] = "the Add field sheet isn't in the sample",

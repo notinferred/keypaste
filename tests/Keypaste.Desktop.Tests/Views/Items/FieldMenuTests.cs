@@ -14,6 +14,7 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.Views.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -80,6 +81,29 @@ public sealed class FieldMenuTests
         shell.Window.KeyPressQwerty(key, modifiers);
         shell.Window.KeyReleaseQwerty(key, modifiers);
         RenderedShell.Drain();
+    }
+
+    // Holds Return a little, as a person does, so its repeats reach the card.
+    private static void OpenRulesWithKeys(RenderedShell shell, FieldRow row)
+    {
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Press(shell, PhysicalKey.F10, RawInputModifiers.Shift);
+        var menu = Opened(row);
+        var item = menu.Items.OfType<MenuItem>().Single(item => item.Header as string == Strings.TypeAndRulesMenu);
+        for (var step = 0; !item.IsSelected; step++)
+        {
+            Assert.True(step < menu.Items.Count, "the arrows never reach Type and rules");
+            Press(shell, PhysicalKey.ArrowDown);
+        }
+
+        for (var press = 0; press < 5; press++)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            RenderedShell.Drain();
+        }
+
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Settle();
     }
 
     private static RevealedValue Hidden(FieldRow row) => row.GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.IsEffectivelyVisible);
@@ -299,24 +323,7 @@ public sealed class FieldMenuTests
         using var shell = new RenderedShell("keypaste-field-menu-rules-", Seed);
         var detail = Open(shell).Detail!;
         var row = Row(shell, "RESEND_API_KEY");
-        Assert.True(row.Focus(NavigationMethod.Tab));
-        Press(shell, PhysicalKey.F10, RawInputModifiers.Shift);
-        var menu = Opened(row);
-        var item = menu.Items.OfType<MenuItem>().Single(item => item.Header as string == Strings.TypeAndRulesMenu);
-        for (var step = 0; !item.IsSelected; step++)
-        {
-            Assert.True(step < menu.Items.Count, "the arrows never reach Type and rules");
-            Press(shell, PhysicalKey.ArrowDown);
-        }
-
-        for (var press = 0; press < 5; press++)
-        {
-            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            RenderedShell.Drain();
-        }
-
-        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        shell.Settle();
+        OpenRulesWithKeys(shell, row);
 
         var card = shell.Named<Border>("TypeAndRules");
         var type = shell.Named<Button>("TypeAndRulesType");
@@ -338,6 +345,71 @@ public sealed class FieldMenuTests
         Assert.Null(detail.TypeAndRules);
         Assert.True(row.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
         Assert.Contains(":focus-visible", row.Classes);
+    });
+
+    /// <summary>However a key closes Type and rules, its field has the keyboard with its ring; a click outside leaves it without one.</summary>
+    [Theory]
+    [InlineData("a type", "Region")]
+    [InlineData("a type, then Cancel", "RESEND_API_KEY")]
+    [InlineData("Starts hidden", "Runbook")]
+    [InlineData("Change in Agents", "RESEND_API_KEY")]
+    [InlineData("a click outside", "RESEND_API_KEY")]
+    public Task Type_and_rules_opened_with_keys_leaves_the_ring_on_its_field(string closing, string label) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-rules-close-", vault =>
+        {
+            Seed(vault);
+            vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Runbook", "Restart it.", Protect: false, Type: FieldType.Note)]);
+        });
+        var detail = Open(shell).Detail!;
+        OpenRulesWithKeys(shell, Row(shell, label));
+
+        switch (closing)
+        {
+            case "Starts hidden":
+                PressOn(shell.Named<ToggleSwitch>("TypeAndRulesHidden"), PhysicalKey.Space);
+                break;
+            case "Change in Agents":
+                PressOn(shell.Named<Button>("TypeAndRulesLimits"), PhysicalKey.Enter);
+                break;
+            case "a click outside":
+                shell.Window.MouseDown(new Point(shell.Window.Width / 2, 4), MouseButton.Left);
+                shell.Window.MouseUp(new Point(shell.Window.Width / 2, 4), MouseButton.Left);
+                break;
+            default:
+                var type = shell.Named<Button>("TypeAndRulesType");
+                PressOn(type, PhysicalKey.Enter);
+                var menu = ((FieldTypeMenuView)((Flyout)type.Flyout!).Content!).GetVisualDescendants().OfType<Button>();
+                var wanted = closing == "a type" ? FieldType.Secret : FieldType.Text;
+                var choice = menu.Single(option => option.DataContext is FieldTypeOption { } offered && offered.Type == wanted);
+                Assert.True(choice.Focus(NavigationMethod.Tab));
+                var at = TopLevel.GetTopLevel(choice)!;
+                at.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                at.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                shell.Settle();
+                break;
+        }
+
+        if (closing == "a type, then Cancel")
+        {
+            Assert.True(detail.ShowsLoosening);
+            PressOn(shell.Named<Button>("CancelLoosening"), PhysicalKey.Enter);
+        }
+
+        Eventually.Holds(() => { shell.Settle(); return !detail.IsSaving; }, TimeSpan.FromSeconds(10), "the field was not saved");
+        Assert.Null(detail.TypeAndRules);
+        Assert.False(detail.ShowsLoosening);
+        var row = Row(shell, label);
+        var focused = Assert.IsAssignableFrom<Control>(shell.Window.FocusManager!.GetFocusedElement());
+        Assert.True(row.IsKeyboardFocusWithin, $"the keyboard is on {focused}");
+        Assert.Equal(closing != "a click outside", focused.Classes.Contains(":focus-visible"));
+
+        void PressOn(Control control, PhysicalKey key)
+        {
+            Assert.True(control.Focus(NavigationMethod.Tab));
+            Press(shell, key);
+            shell.Settle();
+        }
     });
 
     /// <summary>Nor do the repeats of a Return that answered a question over the page, which gives the row its keyboard back.</summary>

@@ -878,11 +878,6 @@ internal sealed partial class EntriesView : UserControl
                 _typedField = (anchor as EntryFieldRow)?.Name;
             }
 
-            if (_detail?.TypeAndRules is null)
-            {
-                ReturnFromRules();
-            }
-
             OpenUnder("TypeAndRulesPopup", _detail?.TypeAndRules?.Anchor);
         }
 
@@ -1020,27 +1015,22 @@ internal sealed partial class EntriesView : UserControl
             DispatcherPriority.Input);
     }
 
-    /// <summary>Gives the field the keyboard back, before the card is gone where that can be, since Avalonia then gives it back without its ring.</summary>
-    private void ReturnFromRules()
+    /// <summary>
+    /// The field has the keyboard again, with its ring when a key opened the card. A click outside leaves no ring, and closes Type and rules in the pane too,
+    /// so it opens again from the field's menu.
+    /// </summary>
+    private void OnTypeAndRulesClosed(object? sender, EventArgs e)
     {
         var held = _heldBeforeRules;
         _heldBeforeRules = null;
+        var clickedAway = (sender as Popup)?.DataContext is EntryDetailViewModel { TypeAndRules: { } open } ? open : null;
 
-        if (held is { } before)
+        if (held is not null)
         {
-            _rulesTurn.Take(() => before.Control.Focus(before.IsShown ? NavigationMethod.Tab : NavigationMethod.Pointer));
+            _rulesTurn.Take(() => (held with { IsShown = held.IsShown && clickedAway is null }).GiveTo(held.Control));
         }
-    }
 
-    /// <summary>Type and rules dismissed by a click outside it or Esc closes in the pane too, so it opens again from the field's menu, and the field has the keyboard again.</summary>
-    private void OnTypeAndRulesClosed(object? sender, EventArgs e)
-    {
-        ReturnFromRules();
-
-        if (sender is Popup { DataContext: EntryDetailViewModel { TypeAndRules: { } open } })
-        {
-            open.CloseCommand.Execute(null);
-        }
+        clickedAway?.CloseCommand.Execute(null);
     }
 
     // The Move popover opens with its query holding the keyboard, shown by its edit line; no Tab brought it there, so it takes no ring.

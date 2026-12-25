@@ -28,13 +28,21 @@ internal sealed record HeldKeyboard(Control Control, bool IsShown)
         return null;
     }
 
-    /// <summary>Gives the keyboard to <paramref name="control"/>, unless something took it meanwhile or the control can't hold it.</summary>
+    /// <summary>
+    /// Gives the keyboard to <paramref name="control"/>, unless something else took it meanwhile or the control can't hold it. A card or menu that closes
+    /// gives the keyboard back itself, without the focus drawn, so a control that has it already is given it again.
+    /// </summary>
     /// <returns>Whether nothing more is to be done.</returns>
     internal bool GiveTo(Control? control)
     {
         if (control is null || TopLevel.GetTopLevel(control)?.FocusManager is not { } focus)
         {
             return false;
+        }
+
+        if (IsShown && control.IsFocused && !control.Classes.Contains(":focus-visible"))
+        {
+            focus.Focus(null);
         }
 
         return focus.GetFocusedElement() is not null || (control.IsEffectivelyVisible && control.Focus(IsShown ? NavigationMethod.Tab : NavigationMethod.Pointer));
