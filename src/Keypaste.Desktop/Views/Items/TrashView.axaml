@@ -196,7 +196,7 @@
 
   <!-- KpDanger marks the two ways to erase. Each asks in DESIGN's confirmation form, a sheet over the window: the action as its title,
        one boxed statement, up to three items with what tells them apart and their age, then Cancel, the default, and the action named for what it does. -->
-  <ctl:WindowSheet Name="TrashConfirmation" TakesKeyboard="True" Foot="{Binding #TrashConfirmationFoot}" IsOpen="{Binding IsConfirming}">
+  <ctl:WindowSheet Name="TrashConfirmation" TakesKeyboard="True" Foot="{Binding #TrashConfirmationFoot}" IsOpen="{Binding IsConfirming}" IsWaiting="{Binding IsErasing}">
     <ctl:SheetBox Name="TrashConfirmationForm" Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CancelConfirmCommand}">
       <StackPanel Spacing="{StaticResource KpSheetBodySpacing}">

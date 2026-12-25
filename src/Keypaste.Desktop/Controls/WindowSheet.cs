@@ -30,6 +30,8 @@ internal sealed class WindowSheet : Control
 
     internal static readonly StyledProperty<Panel?> FootProperty = AvaloniaProperty.Register<WindowSheet, Panel?>(nameof(Foot));
 
+    internal static readonly StyledProperty<bool> IsWaitingProperty = AvaloniaProperty.Register<WindowSheet, bool>(nameof(IsWaiting));
+
     /// <summary>Marks the control in a sheet that the keyboard starts on while it shows, in place of the first one.</summary>
     public static readonly AttachedProperty<bool> StartsKeyboardProperty = AvaloniaProperty.RegisterAttached<WindowSheet, Control, bool>("StartsKeyboard");
 
@@ -48,6 +50,8 @@ internal sealed class WindowSheet : Control
 
     // How the keyboard last came to a control in the sheet; null until one has it.
     private NavigationMethod? _held;
+
+    private HeldKeyboard? _heldBeforeWait;
 
     /// <summary>Whether the sheet shows over the window.</summary>
     internal bool IsOpen
@@ -74,6 +78,16 @@ internal sealed class WindowSheet : Control
     {
         get => GetValue(FootProperty);
         set => SetValue(FootProperty, value);
+    }
+
+    /// <summary>
+    /// Whether the sheet waits for what its button started, such as a save: all of it is off, so no key or button closes it or answers
+    /// again, and the keyboard comes back to the control that had it if the sheet is still open after.
+    /// </summary>
+    internal bool IsWaiting
+    {
+        get => GetValue(IsWaitingProperty);
+        set => SetValue(IsWaitingProperty, value);
     }
 
     /// <summary>The sheet: a <c>ctl:SheetBox</c> with the class <c>sheet</c>.</summary>
@@ -114,12 +128,45 @@ internal sealed class WindowSheet : Control
 
             scrim.IsVisible = IsOpen;
         }
+        else if (change.Property == IsWaitingProperty)
+        {
+            Wait(scrim);
+        }
+    }
+
+    private void Wait(Border scrim)
+    {
+        if (IsWaiting)
+        {
+            _heldBeforeWait = HeldKeyboard.In(scrim);
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => ReturnKeyboard(), DispatcherPriority.Loaded);
+        }
+
+        // Not the scrim: a control that is off lets a click through to the page behind it.
+        Sheet?.SetCurrentValue(IsEnabledProperty, !IsWaiting);
+    }
+
+    /// <summary>Gives the keyboard back to the control that had it before the sheet waited.</summary>
+    /// <returns>Whether nothing more is to be done.</returns>
+    private bool ReturnKeyboard()
+    {
+        if (!IsOpen || IsWaiting || _heldBeforeWait is not { } held)
+        {
+            return false;
+        }
+
+        _heldBeforeWait = null;
+        return held.GiveTo(held.Control);
     }
 
     // After the sheet is laid out: a control not shown yet takes no focus.
     private void MoveKeyboard(Border scrim)
     {
         _held = null;
+        _heldBeforeWait = null;
 
         foreach (var button in Foot?.Children ?? [])
         {
@@ -189,7 +236,7 @@ internal sealed class WindowSheet : Control
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (IsOpen && _held is { } how && _scrim is { } scrim && TopLevel.GetTopLevel(scrim)?.FocusManager is { } focus && focus.GetFocusedElement() is null)
+                if (!ReturnKeyboard() && IsOpen && _held is { } how && _scrim is { } scrim && TopLevel.GetTopLevel(scrim)?.FocusManager is { } focus && focus.GetFocusedElement() is null)
                 {
                     // A foot gone as a whole left its place to a part of the sheet with buttons of its own.
                     (Foot is { IsEffectivelyVisible: true } foot ? foot.Children.FirstOrDefault(TakesFocus) : Start(scrim))?.Focus(how);

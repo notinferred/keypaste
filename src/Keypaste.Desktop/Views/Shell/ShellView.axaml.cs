@@ -417,10 +417,10 @@ internal sealed partial class ShellView : UserControl
         menu.Items.Add(new MenuItem { Name = "OpenVault", Classes = { "no-keys" }, Header = Strings.OpenKeePassFileLabel, Icon = new KpIcon { Icon = "folder" }, Command = shell.OpenVaultCommand });
     }
 
-    /// <summary>Escape from anywhere in the window clears a search in effect and shows the whole list again, once whatever had Escape for its own job has taken it.</summary>
+    /// <summary>Escape from anywhere in the window clears a search in effect and shows the whole list again, once whatever had Escape for its own job has taken it and nothing covers the window.</summary>
     private void OnEscapeClearsSearch(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && _shell is { SearchBar.HasSearch: true } shell)
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && _shell is { SearchBar.HasSearch: true, IsCovered: false } shell)
         {
             shell.SearchBar.Clear();
             e.Handled = true;

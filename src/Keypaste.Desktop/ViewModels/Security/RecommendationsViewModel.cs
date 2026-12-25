@@ -319,6 +319,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     internal bool ShowsLoosening => Loosening is not null;
 
+    /// <summary>Whether that confirmation covers the window, for this vault's open finding or another vault's listed with it.</summary>
+    internal bool HasSheet => Chosen?.Owner.ShowsLoosening == true;
+
     /// <summary>Every item left out of Security's checks by its mark in the vault, in one place, each with Put back.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(HasLeftOutItems))]

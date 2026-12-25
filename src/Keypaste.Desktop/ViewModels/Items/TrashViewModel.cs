@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows.Input;
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
@@ -73,10 +74,12 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         };
         PurgeCommand = new RelayCommand(AskPurge, () => _selected is not null && !IsConfirming);
         ConfirmPurgeCommand = new AsyncRelayCommand(PurgeAsync, () => IsConfirmingPurge);
-        CancelPurgeCommand = new RelayCommand(() => IsConfirmingPurge = false, () => IsConfirmingPurge);
+        CancelPurgeCommand = new RelayCommand(() => IsConfirmingPurge = false, () => IsConfirmingPurge && !IsErasing);
         EmptyCommand = new RelayCommand(() => IsConfirmingEmpty = true, () => Rows.Count > 0 && !IsConfirming);
         ConfirmEmptyCommand = new AsyncRelayCommand(EmptyAsync, () => IsConfirmingEmpty);
-        CancelEmptyCommand = new RelayCommand(() => IsConfirmingEmpty = false, () => IsConfirmingEmpty);
+        CancelEmptyCommand = new RelayCommand(() => IsConfirmingEmpty = false, () => IsConfirmingEmpty && !IsErasing);
+        ConfirmPurgeCommand.PropertyChanged += OnConfirmChanged;
+        ConfirmEmptyCommand.PropertyChanged += OnConfirmChanged;
 
         Load();
     }
@@ -259,6 +262,19 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
     /// <summary>Whether either deletion waits on DESIGN's confirmation form, drawn as a sheet over the Trash.</summary>
     internal bool IsConfirming => IsConfirmingPurge || IsConfirmingEmpty;
+
+    /// <summary>Whether a confirmed deletion is being saved, when it can no longer be called off and the form waits for it.</summary>
+    internal bool IsErasing => ConfirmPurgeCommand.IsRunning || ConfirmEmptyCommand.IsRunning;
+
+    private void OnConfirmChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AsyncRelayCommand.IsRunning))
+        {
+            OnPropertyChanged(nameof(IsErasing));
+            CancelPurgeCommand.NotifyCanExecuteChanged();
+            CancelEmptyCommand.NotifyCanExecuteChanged();
+        }
+    }
 
     /// <summary>The form's title: the purge's or the emptying's question.</summary>
     internal string ConfirmTitle => IsConfirmingEmpty ? EmptyPrompt : PurgePrompt;
