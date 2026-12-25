@@ -1,0 +1,25 @@
+{
+ "candidate": "480ce34026609914600b88f988fbe6cd9b06a30b",
+ "old": "480ce34026609914600b88f988fbe6cd9b06a30b",
+ "old_tests": [],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectTableTests"
+   ],
+   "trait": "",
+   "name": "speed-1"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectTableTests"
+   ],
+   "trait": "",
+   "name": "speed-2"
+  }
+ ]
+}
