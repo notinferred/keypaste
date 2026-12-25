@@ -177,6 +177,17 @@ public sealed class AccessConversionTests : IDisposable
         Assert.Equal(AccessRule.Ask, Now("claude-code", AccessActions.Commands));
     }
 
+    /// <summary>An agent that ran nothing runs nothing in a project whose rule asks either.</summary>
+    [Fact]
+    public void AnAgentsOwnRunTurnedOff_HoldsWhereARuleOfItsAsks()
+    {
+        var rules = Set(new TypeRule(null, null, ThisVault: false, null, AccessRule.Block), new TypeRule(new(FieldType.Secret), "codex", ThisVault: false, null, AccessRule.Ask)).WithRun("codex", false);
+        var item = _fixture.Source.ItemId(_items[0])!;
+        var access = AccessMaps.Of(_vault, _records, [new MappedItem(item, _items[0], [], [])]).Follow(AccessConversion.Convert(rules, AccessMaps.Known(_vault), Fields(new(FieldType.Secret)), []));
+
+        Assert.Equal((AccessRule.Block, AccessRule.Ask), (Ask(access, "codex", AccessActions.Commands, item, new(FieldType.Secret)), Ask(access, "codex", AccessActions.Read, item, new(FieldType.Secret))));
+    }
+
     /// <summary>A kept pattern shows each field exactly where the pattern reached it.</summary>
     [Theory]
     [InlineData("personal/*")]

@@ -36,19 +36,23 @@ public static class AccessConversion
             Access =
             [
                 .. AccessSentences.Defaults.Access,
-                .. Kept(rules.Rules).Select(rule => Says(rule.Agent, _ruled, In(rule, vault, rules.Rules), rule.Type, rule.Rule)),
+                .. Kept(rules.Rules).Select(rule => Says(rule.Agent, Ruled(rule.Agent, rule.Rule), In(rule, vault, rules.Rules), rule.Type, rule.Rule)),
                 .. answers
                     .Where(answer => answer.Rule == AccessRule.Block)
                     .Select(answer => Says(answer.Agent, _ruled, new AccessPlace { Vault = vault, Item = answer.Item, Field = answer.Field }, null, AccessRule.Block) with { OtherFields = Others(fields, answer) }),
                 .. answers
                     .Where(answer => answer.Rule == AccessRule.Allow && !answers.Exists(block => IsBlockOver(block, answer)))
                     .SelectMany(answer => kinds.Where(held => SameItem(held.Item, answer.Item) && held.Field == answer.Field).Select(held => held.Kind).Distinct().Where(kind => IsUnderABlock(rules.Rules, answer.Agent, kind))
-                        .Select(kind => Says(answer.Agent, _ruled, new AccessPlace { Vault = vault, Item = answer.Item, Field = answer.Field }, kind, AccessRule.Ask))),
+                        .Select(kind => Says(answer.Agent, Ruled(answer.Agent, AccessRule.Ask), new AccessPlace { Vault = vault, Item = answer.Item, Field = answer.Field }, kind, AccessRule.Ask))),
                 .. rules.Agents
                     .Where(agent => agent.Run == false)
                     .Select(agent => Says(agent.Name, AccessActions.Commands, AccessPlace.Everywhere, null, AccessRule.Block)),
             ],
         };
+
+        // An agent that may run nothing runs nothing where a rule asks either, which would be more exact than that.
+        AccessActions Ruled(string? agent, AccessRule answer) =>
+            answer == AccessRule.Ask && rules.Agents.Any(held => held.Run == false && string.Equals(held.Name, agent, StringComparison.Ordinal)) ? _ruled & ~AccessActions.Commands : _ruled;
     }
 
     /// <summary>What an agent sees of one vault where its AI tool's settings narrow it: the same patterns, or nothing.</summary>
@@ -179,10 +183,11 @@ public static class AccessConversion
             around.RemoveAll(held => held.Agent is null && (held.Rule != AccessRule.Block || own.Exists(mine => Holds(held, mine))));
         }
 
-        var isRefused = around.Count == 0
+        return IsRefused(around) || (scope.Type is { NamedOnly: true } && IsRefused([.. around.Where(held => held.Type is not null || held.Rule == AccessRule.Block)])) ? AccessRule.Block : AccessRule.Ask;
+
+        bool IsRefused(List<TypeRule> held) => held.Count == 0
             ? scope.Type is { NamedOnly: true }
-            : around.Exists(held => held.Rule == AccessRule.Block && !around.Exists(other => other != held && Holds(held, other)));
-        return isRefused ? AccessRule.Block : AccessRule.Ask;
+            : held.Exists(rule => rule.Rule == AccessRule.Block && !held.Exists(other => other != rule && Holds(rule, other)));
     }
 
     /// <summary>Each rule's scope and each place two or more of them overlap, a rule for every type also as it meets the kinds an Allow or Ask of it leaves out.</summary>

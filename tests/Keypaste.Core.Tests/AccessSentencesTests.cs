@@ -74,6 +74,66 @@ public sealed class AccessSentencesTests
         Assert.Equal(AccessRule.Allow, Decide([mineDevFree, Says(_claude, AccessActions.Use, _shopfrontDev, AccessRule.Allow, _private)], _inDev, _dev, _private));
     }
 
+    /// <summary>One sentence about several actions means what one for each would, so how much else a sentence covers never decides.</summary>
+    [Theory]
+    [InlineData(11)]
+    [InlineData(12)]
+    public void OneSentenceAboutSeveralActions_MeansWhatOneForEachMeans(int seed)
+    {
+        var random = new Random(seed);
+        AccessPlace[] places = [_everywhere, _inSight, new() { Vault = _vault }, _shopfront, _shopfrontDev, _production, new() { Stages = StageKind.Development }, new() { Stages = StageKind.None }, new() { Vault = _vault, Item = _inDev }, new() { Vault = _vault, Folder = _work }];
+        RuledType?[] kinds = [null, null, _secret, _private];
+
+        for (var round = 0; round < 1500; round++)
+        {
+            List<AccessSentence> said = [.. Enumerable.Range(0, random.Next(2, 5)).Select(_ => Says(random.Next(3) == 0 ? _all : _claude, (AccessActions)random.Next(1, 256), places[random.Next(places.Length)], (AccessRule)random.Next(3), kinds[random.Next(kinds.Length)]))];
+            var whole = _map.Follow(Over([.. said]));
+            var split = _map.Follow(Over([.. said.SelectMany(one => _actions.Where(action => (one.Actions & action) != 0).Select(action => one with { Id = AccessStatement.NewId(), Actions = action }))]));
+
+            foreach (var (action, item, kind) in from action in _actions from item in new[] { _inDev, _inProd, _login } from kind in new[] { _secret, _private } select (action, item, kind))
+            {
+                Assert.True(Ask(whole, _claude, action, item, kind).Answer == Ask(split, _claude, action, item, kind).Answer, $"{action} of {kind.Token} in {item}: {string.Join(" | ", said)}");
+            }
+        }
+    }
+
+    [Fact]
+    public void ReadingAndUsingOneItem_BeatsAWiderSentenceAboutUsing()
+    {
+        var item = Says(_claude, AccessActions.Read | AccessActions.Use, new AccessPlace { Vault = _vault, Item = _inDev }, AccessRule.Allow);
+        Assert.Equal(AccessRule.Allow, Decide([item, Says(_claude, AccessActions.Use, _production, AccessRule.Block), Says(_claude, AccessActions.Use, new AccessPlace { Stages = StageKind.Development }, AccessRule.Block)], _inDev, _dev));
+        Assert.Equal(AccessRule.Allow, Decide([item, Says(_claude, AccessActions.Commands, _everywhere, AccessRule.Block)], _inDev, _dev));
+    }
+
+    /// <summary>What is in no project has answers of its own, which reach no stage, and a folder or item in it is more exact.</summary>
+    [Fact]
+    public void WhatIsInNoProject_IsAPlaceOfItsOwn()
+    {
+        var never = Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Stages = StageKind.None }, AccessRule.Block);
+        var free = never with { Id = "free", Answer = AccessRule.Allow };
+
+        Assert.Equal((AccessRule.Block, AccessRule.Ask), (Decide([never], _login), Decide([free], _login)));
+
+        // A yes reaches only what the agent can see.
+        Assert.Equal(AccessRule.Allow, Ask(_map.Follow(With(Over(free), new SightSentence("shown", _claude, _bank, Sight.Shown))), _claude, AccessActions.Commands, _login, _secret).Answer);
+        Assert.All(new[] { never, free }, sentence => Assert.All(new[] { _inDev, _inProd, _inBoth }, item => Assert.Equal(AccessRule.Ask, Decide([sentence], item))));
+        Assert.Equal(AccessRule.Block, Decide([never, Says(_claude, AccessActions.Use, _everywhere, AccessRule.Allow)], _login));
+        Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Folder = _work }, AccessRule.Allow)], _login));
+        Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, _bank, AccessRule.Allow)], _login));
+        Assert.Equal(AccessRule.Block, Decide([Says(_all, AccessActions.Use, _bank, AccessRule.Block), free], _login));
+    }
+
+    [Fact]
+    public void AnAskThatNamesNoKind_LiftsNoNeverOnAPrivateKey()
+    {
+        Assert.All(RuledType.All.Where(kind => kind.NamedOnly), kind =>
+        {
+            Assert.Equal(AccessRule.Block, Decide([Says(_claude, AccessActions.Read, _shopfrontDev, AccessRule.Ask)], _inDev, _dev, kind, AccessActions.Read));
+            Assert.Equal(AccessRule.Ask, Decide([Says(_claude, AccessActions.Read, _shopfrontDev, AccessRule.Ask, kind)], _inDev, _dev, kind, AccessActions.Read));
+            Assert.Equal(AccessRule.Block, Decide([Says(_claude, AccessActions.Use, _everywhere, AccessRule.Block), Says(_claude, AccessActions.Use, _shopfrontDev, AccessRule.Ask)], _inDev, _dev, kind));
+        });
+    }
+
     [Fact]
     public void AYesForAProject_CoversProductionAndAStageAddedLater()
     {

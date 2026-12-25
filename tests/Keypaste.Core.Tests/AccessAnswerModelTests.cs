@@ -120,7 +120,7 @@ public sealed class AccessAnswerModelTests
             1 => new() { Vault = _vault },
             2 or 3 => new() { Vault = _vault, Project = ProjectId(_projects[random.Next(4)]) },
             4 => new() { Vault = _vault, Project = ProjectId("shop"), Stage = StageId("shop", random.Next(3) switch { 0 => "dev", 1 => "prod", _ => "prod-eu" }) },
-            5 => new() { Stages = (StageKind)random.Next(3) },
+            5 => new() { Stages = (StageKind)random.Next(4) },
             6 => new() { Vault = _vault, Folder = random.Next(2) == 0 ? _outer : _inner },
             7 or 8 => new() { Vault = _vault, Item = _items[random.Next(_items.Length)] },
             _ => new() { Vault = _vault, Item = _items[random.Next(_items.Length)], Field = random.Next(2) == 0 ? "KEY" : "OTHER" },
@@ -161,7 +161,16 @@ public sealed class AccessAnswerModelTests
 
     private static AccessRule One(List<AccessSentence> written, Asked request, KeyStage? stage, AccessActions action)
     {
-        var speaking = written.Where(sentence => Speaks(sentence, request, stage, action)).Select(sentence => new Fact(sentence)).ToList();
+        var all = Weigh([.. written.Where(sentence => Speaks(sentence, request, stage, action))], request, stage, action);
+
+        // An ask that names no kind holds a key that must be named back, and lifts no never on it.
+        List<AccessSentence> named = [.. written.Where(sentence => Speaks(sentence, request, stage, action) && (sentence.Kind is not null || sentence.Answer != AccessRule.Ask))];
+        return request.Kind.NamedOnly && (named.Count > 0 || action != AccessActions.Make) ? new[] { all, Weigh(named, request, stage, action) }.MaxBy(Rank) : all;
+    }
+
+    private static AccessRule Weigh(List<AccessSentence> said, Asked request, KeyStage? stage, AccessActions action)
+    {
+        var speaking = said.Select(sentence => new Fact(sentence)).ToList();
 
         if (speaking.Count == 0)
         {
@@ -177,6 +186,7 @@ public sealed class AccessAnswerModelTests
         return last.Select(fact => fact.Sentence.Answer).MaxBy(Rank);
     }
 
+    // What is in no project isn't seen here, so a yes for it says nothing.
     private static bool Speaks(AccessSentence sentence, Asked request, KeyStage? stage, AccessActions action) =>
         ((sentence.Who == Who.AllAgents && request.Who != Who.Terminals) || sentence.Who == request.Who)
         && sentence.Actions.HasFlag(action)
@@ -186,13 +196,12 @@ public sealed class AccessAnswerModelTests
         && (sentence.Place.Folder is null || request.In.Folders.Contains(sentence.Place.Folder))
         && (sentence.Place.Project is null || (stage is not null && sentence.Place.Project == ProjectId(stage.Project)))
         && (sentence.Place.Stage is null || (stage is not null && sentence.Place.Stage == StageId(stage.Project, stage.Stage)))
-        && (sentence.Place.Stages is null || (stage is not null && (sentence.Place.Stages == StageKind.Any || (sentence.Place.Stages == StageKind.Production) == stage.Stage.StartsWith("prod", StringComparison.Ordinal))));
+        && (sentence.Place.Stages is null || (sentence.Place.Stages == StageKind.None ? stage is null && sentence.Answer != AccessRule.Allow : stage is not null && (sentence.Place.Stages == StageKind.Any || (sentence.Place.Stages == StageKind.Production) == stage.Stage.StartsWith("prod", StringComparison.Ordinal))));
 
     private static bool Exacter(Fact one, Fact other, Asked request, KeyStage? stage) => AtLeast(one, other, request, stage) && !AtLeast(other, one, request, stage);
 
     private static bool AtLeast(Fact one, Fact other, Asked request, KeyStage? stage) =>
         (one.Sentence.Who != Who.AllAgents || other.Sentence.Who == Who.AllAgents)
-        && (one.Sentence.Actions | other.Sentence.Actions) == other.Sentence.Actions
         && Inside(one, other, request, stage);
 
     /// <summary>Whether each limit the wide one sets is met by what the small one says, for this item where it is now.</summary>
@@ -222,6 +231,7 @@ public sealed class AccessAnswerModelTests
             {
                 null => true,
                 StageKind.Any => one.Project is not null || one.Stages is not null,
+                StageKind.None => one.Folder is not null || one.Stages == StageKind.None,
                 var each => one.Stage is not null || one.Stages == each,
             };
     }

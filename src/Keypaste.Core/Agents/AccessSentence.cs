@@ -140,6 +140,9 @@ public enum StageKind
 
     /// <summary>Those kept as production (<see cref="AccessSentences.Stages"/>), and one without an ID by its name (<see cref="EnvProfileNames.IsProtected"/>).</summary>
     Production = 2,
+
+    /// <summary>No stage: what is in no project. A yes for it reaches only what the asker can see.</summary>
+    None = 3,
 }
 
 /// <summary>What a project and stage were called when last seen, for a person to read; <see cref="AccessPlace.Project"/> says which they are.</summary>
@@ -181,7 +184,7 @@ public sealed record AccessPlace
     /// <summary>What they were called when last seen. Alone, with no <see cref="Project"/>, the name a carried-over sentence is still to be matched by.</summary>
     public ProjectNames? Names { get; init; }
 
-    /// <summary>Stages of one kind.</summary>
+    /// <summary>Stages of one kind, or what is in none.</summary>
     public StageKind? Stages { get; init; }
 
     /// <summary>One folder and those inside it, by the group's UUID as hex.</summary>

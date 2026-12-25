@@ -49,6 +49,7 @@ public static class SettingWords
             { Stages: StageKind.Production } => [new Word("Production keys, all projects")],
             { Stages: StageKind.Development } => [new Word("Development keys, all projects")],
             { Stages: StageKind.Any } => [new Word("All projects")],
+            { Stages: StageKind.None } => [new Word("What is in no project")],
             { Folder: not null } => [new Word(ShownName.Of(place.FolderName ?? "a folder that is gone"), IsName: true)],
             { Pattern: { } pattern } => [new Word(ShownName.Of(pattern), IsName: true)],
             _ => [new Word("Everything it can see")],
