@@ -22,7 +22,7 @@ public sealed class EnvReadersTests
     [
         "", "abc123", "postgres://u:p@h:5432/d?x=1&y=2", "two words", "  pad  ", "hunter2#42", "a #b", "#ff0000", "it's", "it's #1", "say \"hi\"", "\"a", "'a",
         "it's \"x\"", "a`b", "it's `x`", @"C:\new\table", @"a\nb", @"abc\", @"\\srv\x", @"a\\nb", @"it's\d", @"it's\n", "\"x\"\\d",
-        "pa$word1", "a${HOME_X}c", "a $ b", "cost$", "pa$$word", "pa$1x", "a$(echo x)", "it's$word", "it's $(echo x)", "$word", "a$.b$/c", @"a\$b", @"a\${b}",
+        "pa$word1", "a${HOME_X}c", "a $ b", "cost$", "pa$$word", "pa$1x", "a$(echo x)", "it's$word", "it's $(echo x)", "$word", "a$.b$/c", "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy", @"a\$b", @"a\${b}",
         "-----BEGIN K-----\nAbC+/=\nx y\n-----END K-----", "-----BEGIN K-----\nAbC+/=\n-----END K-----\n", "it's\ntwo", "say \"x\"\ntwo", "a\n#b\nC=d", "a$b\nc", "a\\nb\nc", "a`b\nc",
         "a\rb", "a\r\nb", "a\tb", "h\u00e9 \u2603", "k\U0001F511y", "{\"a\":\"b\",\"n\":1}", "{\"a\":\"it's\"}", "a!b*c?d", "a;b|c&d<e>", "~/x", "a=b==", "a: b",
         "\u00a0a\u00a0", "50%s", "(a)[b]{c}", "a,b;c", "@x", "-x", "export X", "^a^", "true", "null", "007",
@@ -83,6 +83,7 @@ public sealed class EnvReadersTests
         KeptEnvReader.Literal => _literal,
         KeptEnvReader.Expanding => _expanding,
         KeptEnvReader.Python => _python,
+        KeptEnvReader.LiteralAndPython => [.. _literal, .. _python],
         _ => [.. _literal, .. _expanding, .. _python],
     };
 

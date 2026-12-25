@@ -37,7 +37,19 @@ A name is made of the letters A to Z in either case, digits and `_`, and doesn't
 
 ## Values that programs read differently
 
-The programs that read a `.env` disagree about `$`, `\` and quotes. keypaste writes each value in a form that all the programs below read alike, and leaves out a value with none: one with `$` before a name, two backslashes together or one at the end, a single quote together with a double quote, a backslash or a backtick, or Windows line endings inside. Telling keypaste what reads the file gives most values with `$` or `\` a form.
+The programs that read a `.env` disagree about `$`, `\` and quotes. keypaste writes each value in a form that all the programs below read alike, and leaves out a value with none: one with `$` before a name, two backslashes together or one at the end, a single quote together with a double quote, a backslash or a backtick, or Windows line endings inside. 
+**What the folder shows.** For a value with `$` or `\` that has no such form, keypaste looks in the folder's own files for what reads the `.env`, and runs nothing:
+
+| Reader | Found in | Versions |
+|---|---|---|
+| Vite, Next.js, dotenv-expand | `package.json` | 4 to 8, 14 to 16, 10 to 13 |
+| dotenv, `node --env-file` | `package.json` and its scripts | 15 to 18, any |
+| python-dotenv | `requirements*.txt`, `pyproject.toml` | any |
+| Ruby's dotenv | `Gemfile` | any |
+| godotenv | `go.mod` | any |
+| Docker Compose | a compose file | any |
+
+If all it finds take one form alike, keypaste writes the value in it and names the reader and the variables it did that for. If they disagree, there are none, or the folder has a project or tool keypaste hasn't tested, such as a `composer.json`, the value is left out and named. You can say what reads the file, which counts before anything found. A reader the folder doesn't show, such as a script elsewhere, can read such a value differently.
 
 A value left out isn't in the file, so your program doesn't get it. Two things help:
 

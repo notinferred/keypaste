@@ -44,6 +44,11 @@ public enum KeptEnvStatus
     Waiting = 7,
 }
 
+/// <summary>Variables no form suits everywhere, written for the programs the folder's own files name. Another program may read them differently.</summary>
+/// <param name="Readers">The programs, such as Vite.</param>
+/// <param name="Names">The variables.</param>
+public sealed record KeptEnvGuess(IReadOnlyList<string> Readers, IReadOnlyList<string> Names);
+
 /// <summary>How one folder's file stands, for a screen to show. Never holds a value.</summary>
 /// <param name="Folder">The folder, by its canonical path.</param>
 /// <param name="Name">The file's name.</param>
@@ -57,6 +62,9 @@ public sealed record KeptEnvState(string Folder, string Name, string? Project, s
 
     /// <summary>What reads the file, as the person said.</summary>
     public KeptEnvReader Reader { get; init; }
+
+    /// <summary>What the folder's own files say reads it and which variables were written for that, or null when none needed it or the person said.</summary>
+    public KeptEnvGuess? Guess { get; init; }
 
     /// <summary>How many variables it holds.</summary>
     public int Count { get; init; }
@@ -110,6 +118,9 @@ public sealed record KeptEnvPreview(string Folder, string Name, string Project, 
 
     /// <summary>Whether the stage is a protected one, such as prod.</summary>
     public bool IsProtectedStage { get; init; }
+
+    /// <summary>What the folder's own files say reads it and which variables will be written for that, or null when none needs it.</summary>
+    public KeptEnvGuess? Guess { get; init; }
 
     /// <summary>The variables the file will hold.</summary>
     public IReadOnlyList<string> Names { get; init; } = [];

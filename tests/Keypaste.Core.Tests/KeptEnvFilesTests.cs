@@ -706,6 +706,131 @@ public sealed class KeptEnvFilesTests : IDisposable
         Assert.Equal("PORT=8080\nmy-key=1\n", File.ReadAllText(EnvPath));
     }
 
+    [Theory]
+    [InlineData("package.json", """{"dependencies":{"next":"^16.0.0"}}""", "Next.js", @"'\$2b\$10\$madeup'")]
+    [InlineData("package.json", """{"devDependencies":{"vite":"~8.4.6"}}""", "Vite", @"'\$2b\$10\$madeup'")]
+    [InlineData("package.json", """{"dependencies":{"dotenv":"^18.0.0"}}""", "dotenv", "'$2b$10$madeup'")]
+    [InlineData("package.json", """{"scripts":{"start":"node --env-file=.env server.js"}}""", "node --env-file", "'$2b$10$madeup'")]
+    [InlineData("requirements.txt", "flask==3.1\npython-dotenv==1.2.4\n", "python-dotenv", "'$2b$10$madeup'")]
+    [InlineData("Gemfile", "source 'https://rubygems.org'\ngem 'dotenv-rails'\n", "Ruby's dotenv", "'$2b$10$madeup'")]
+    [InlineData("go.mod", "module x\nrequire github.com/joho/godotenv v1.5.1\n", "godotenv", "'$2b$10$madeup'")]
+    [InlineData("compose.yaml", "services: {}\n", "Docker Compose", "'$2b$10$madeup'")]
+    public void A_value_with_a_dollar_is_written_for_the_one_reader_the_folder_shows(string file, string text, string reader, string written)
+    {
+        File.WriteAllText(_folder.File_(file), text);
+        Save("dev", ("PORT", "$2b$10$madeup"));
+
+        var shown = Preview();
+        Assert.Equal(["PORT"], shown.Guess!.Names);
+        Assert.Equal([reader], shown.Guess.Readers);
+        TurnOn();
+
+        Assert.Contains($"PORT={written}\n", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+        var state = Assert.Single(_files.Refresh());
+        Assert.Equal(KeptEnvStatus.UpToDate, state.Status);
+        Assert.Equal(["PORT"], state.Guess!.Names);
+        Assert.Equal([reader], state.Guess.Readers);
+        Assert.Empty(state.LeftOut);
+    }
+
+    [Theory]
+    [InlineData("package.json", """{"dependencies":{"dotenv":"^18.0.0","vite":"^8.0.0"}}""")]
+    [InlineData("package.json", """{"dependencies":{"vite":"^3.0.0"}}""")]
+    [InlineData("package.json", """{"dependencies":{"vite":">=8"}}""")]
+    [InlineData("package.json", """{"dependencies":{"vite":"^8.0.0","prisma":"^7.0.0"}}""")]
+    [InlineData("package.json", """{"dependencies":{"dotenv":"^18.0.0"},"scripts":{"up":"docker run --env-file .env x"}}""")]
+    [InlineData("package.json", "{ not json")]
+    [InlineData("requirements.txt", "python-dotenv\ndjango-environ\n")]
+    [InlineData("requirements.txt", "python-dotenv\nuvicorn[standard]\n")]
+    [InlineData("Gemfile", "gem 'dotenv'\ngem 'foreman'\n")]
+    [InlineData("README.md", "python-dotenv")]
+    public void Readers_that_disagree_or_are_not_known_leave_the_value_out_and_named(string file, string text)
+    {
+        File.WriteAllText(_folder.File_(file), text);
+        Save("dev", ("PORT", "$2b$10$madeup"));
+
+        TurnOn();
+
+        var state = Assert.Single(_files.States);
+        Assert.Null(state.Guess);
+        Assert.Equal("PORT", Assert.Single(state.LeftOut).Name);
+        Assert.DoesNotContain("madeup", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("composer.json", "{}")]
+    [InlineData("Makefile", "include .env\n")]
+    [InlineData("compose.yaml", "services: {}\n")]
+    public void A_reader_that_comes_later_and_would_read_the_value_wrong_takes_it_out(string file, string text)
+    {
+        File.WriteAllText(_folder.File_("package.json"), """{"devDependencies":{"vite":"^8.0.0"}}""");
+        Save("dev", ("PORT", "$2b$10$madeup"));
+        TurnOn();
+        Assert.Contains("madeup", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+
+        File.WriteAllText(_folder.File_(file), text);
+        var state = Assert.Single(_files.Refresh());
+
+        Assert.Equal("PORT", Assert.Single(state.LeftOut).Name);
+        Assert.DoesNotContain("madeup", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Python_with_Compose_takes_a_dollar_name_and_not_one_in_braces()
+    {
+        File.WriteAllText(_folder.File_("compose.yaml"), "services: {}\n");
+        File.WriteAllText(_folder.File_("requirements.txt"), "python-dotenv==1.2.4\n");
+        Save("dev", ("PORT", "a$b"), ("OTHER", "a${b}"));
+
+        TurnOn();
+
+        var state = Assert.Single(_files.States);
+        Assert.Equal(["PORT"], state.Guess!.Names);
+        Assert.Equal(["OTHER"], state.LeftOut.Select(each => each.Name));
+        Assert.Contains("PORT='a$b'\n", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_installed_version_counts_before_the_one_asked_for()
+    {
+        File.WriteAllText(_folder.File_("package.json"), """{"devDependencies":{"vite":"^8.0.0"}}""");
+        Directory.CreateDirectory(_folder.File_("node_modules/vite"));
+        File.WriteAllText(_folder.File_("node_modules/vite/package.json"), """{"version":"3.2.11"}""");
+        Save("dev", ("PORT", "a$b"));
+
+        Assert.Null(Preview().Guess);
+    }
+
+    [Fact]
+    public void What_the_person_says_comes_before_what_the_folder_shows()
+    {
+        File.WriteAllText(_folder.File_("package.json"), """{"devDependencies":{"vite":"^8.0.0"}}""");
+        Save("dev", ("PORT", "a$b"));
+        TurnOn();
+
+        Assert.Null(_files.SetReader(_folder.Path_, ".env", KeptEnvReader.Literal).State!.Guess);
+        Assert.Contains("PORT='a$b'\n", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(KeptEnvReader.Expanding, "a$b", "PORT='c\\$d'", "c$d")]
+    [InlineData(KeptEnvReader.Python, @"a\\b", @"PORT='c\\d'", @"c\d")]
+    public void An_edit_beside_a_value_written_for_one_reader_touches_only_itself(KeptEnvReader reader, string value, string typed, string meant)
+    {
+        Save("dev", ("PORT", value));
+        TurnOn();
+        _files.SetReader(_folder.Path_, ".env", reader);
+        var written = File.ReadAllText(EnvPath);
+
+        File.WriteAllText(EnvPath, written.Replace(_devKey, "mine", StringComparison.Ordinal));
+        _files.Refresh();
+        Assert.Equal(["API_KEY"], _files.Difference(_folder.Path_, ".env")!.Rows.Select(row => row.Name));
+
+        File.WriteAllText(EnvPath, $"API_KEY={_devKey}\n{typed}\n");
+        _files.Refresh();
+        Assert.Equal(meant, Assert.Single(_files.Difference(_folder.Path_, ".env")!.Rows).InFile);
+    }
+
     [Fact]
     public void A_change_by_hand_to_a_reference_is_made_where_it_leads()
     {

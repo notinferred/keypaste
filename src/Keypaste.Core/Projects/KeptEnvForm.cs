@@ -2,10 +2,10 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Keypaste.Core.Projects;
 
-/// <summary>What reads a folder's <c>.env</c>, where the person said, since the programs that read one disagree about <c>$</c> and <c>\</c>.</summary>
+/// <summary>What reads a folder's <c>.env</c>, where the person or the folder says, since the programs that read one disagree about <c>$</c> and <c>\</c>.</summary>
 public enum KeptEnvReader
 {
-    /// <summary>Nobody said, so only a form every reader takes alike is written.</summary>
+    /// <summary>Neither the person nor the folder says, so only a form every reader takes alike is written.</summary>
     Any = 0,
 
     /// <summary>One that takes <c>$</c> in single quotes as it is: dotenv, <c>node --env-file</c>, Ruby's dotenv, godotenv, Docker Compose or a shell.</summary>
@@ -16,6 +16,9 @@ public enum KeptEnvReader
 
     /// <summary>python-dotenv, which fills in <c>${NAME}</c> whatever the quotes and reads <c>\\</c> as one backslash.</summary>
     Python = 3,
+
+    /// <summary>One of <see cref="Literal"/>'s and python-dotenv both, as a Python app with Docker Compose has.</summary>
+    LiteralAndPython = 4,
 }
 
 /// <summary>Why a value has no form that the folder's readers take as it is.</summary>
@@ -82,6 +85,14 @@ internal static class KeptEnvForm
         return true;
     }
 
+    /// <summary>What a reader gets from a line that keypaste reads as <paramref name="value"/>, where the two differ.</summary>
+    internal static string ReadAs(string value, string written, KeptEnvReader reader) => reader switch
+    {
+        KeptEnvReader.Expanding => value.Replace("\\$", "$", StringComparison.Ordinal),
+        KeptEnvReader.Python when written is ['\'', ..] => value.Replace("\\\\", "\\", StringComparison.Ordinal),
+        _ => value,
+    };
+
     private static KeptEnvFormProblem Judge(string value, KeptEnvReader reader)
     {
         if (value.Contains('\0', StringComparison.Ordinal) || DotEnvWriter.HasLoneSurrogate(value))
@@ -107,6 +118,7 @@ internal static class KeptEnvForm
             KeptEnvReader.Literal => apostrophe,
             KeptEnvReader.Expanding => value.Contains("\\$", StringComparison.Ordinal),
             KeptEnvReader.Python => value.Contains("${", StringComparison.Ordinal),
+            KeptEnvReader.LiteralAndPython => apostrophe || value.Contains("${", StringComparison.Ordinal),
             _ => true,
         };
 
@@ -117,7 +129,7 @@ internal static class KeptEnvForm
         }
 
         return reader != KeptEnvReader.Python && (value.EndsWith('\\', StringComparison.Ordinal)
-                || (reader == KeptEnvReader.Any && value.Contains("\\\\", StringComparison.Ordinal)))
+                || (reader is KeptEnvReader.Any or KeptEnvReader.LiteralAndPython && value.Contains("\\\\", StringComparison.Ordinal)))
             ? KeptEnvFormProblem.Backslash
             : KeptEnvFormProblem.None;
     }

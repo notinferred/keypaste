@@ -150,7 +150,8 @@ public sealed class KeptEnvFiles(
             }
 
             IReadOnlyList<string> toImport = [.. Compare(current, place, text!, values, mark: null, project, stage).Select(row => row.Name)];
-            var next = text!.With(Lines(current, values, KeptEnvReader.Any, preview.Folder, name, stageId: null, mark: null), Gone(values), [], out var unwritten, out _);
+            var readers = FolderReaders.Of(preview.Folder);
+            var next = text!.With(Lines(current, values, readers.Reader, preview.Folder, name, stageId: null, mark: null), Gone(values), [], out var unwritten, out _);
 
             return preview with
             {
@@ -164,6 +165,7 @@ public sealed class KeptEnvFiles(
                 Names = [.. next.Names],
                 Missing = [.. values.Missing],
                 LeftOut = LeftOut(values, unwritten),
+                Guess = GuessOf(readers, next),
             };
         }
     }
@@ -654,13 +656,17 @@ public sealed class KeptEnvFiles(
         foreach (var (name, value) in text.Values)
         {
             var inVault = held?.ByName.GetValueOrDefault(name)?.Value;
+            var meant = KeptEnvForm.ReadAs(value, text.WrittenOf(name)!, mark?.Reader ?? KeptEnvReader.Any);
 
-            if (string.Equals(value, inVault, StringComparison.Ordinal) || (LastWas(name) is { } last && string.Equals(last, MarkOf(name, value), StringComparison.Ordinal)))
+            if (IsKnown(value) || IsKnown(meant))
             {
                 continue;
             }
 
-            rows.Add(Row(name, members.Exists(member => string.Equals(member.Key, name, StringComparison.Ordinal)) ? KeptEnvChange.Changed : KeptEnvChange.Added, value, inVault));
+            rows.Add(Row(name, members.Exists(member => string.Equals(member.Key, name, StringComparison.Ordinal)) ? KeptEnvChange.Changed : KeptEnvChange.Added, meant, inVault));
+
+            bool IsKnown(string each) =>
+                string.Equals(each, inVault, StringComparison.Ordinal) || (LastWas(name) is { } last && string.Equals(last, MarkOf(name, each), StringComparison.Ordinal));
         }
 
         rows.AddRange((mark?.Values.Keys ?? Enumerable.Empty<string>())
@@ -697,8 +703,10 @@ public sealed class KeptEnvFiles(
         var values = ValuesOf(current, choice.Place, project, stage);
         var leaves = look.Mark is { } held && held.Place != choice.Place;
         var text = look.Text ?? KeptEnvText.Empty;
+        var found = choice.Reader == KeptEnvReader.Any ? FolderReaders.Of(choice.Folder) : null;
+        var reader = found?.Reader ?? choice.Reader;
         var next = text.With(
-            Lines(current, values, choice.Reader, choice.Folder, choice.Name, choice.Place.StageId, look.Mark),
+            Lines(current, values, reader, choice.Folder, choice.Name, choice.Place.StageId, look.Mark),
             Gone(values),
             leaves ? look.Held is { } leaving ? [.. leaving.Values.Where(value => value.IsSecret).Select(value => value.Value)] : [.. text.Values.Values] : [],
             out var unwritten,
@@ -710,6 +718,7 @@ public sealed class KeptEnvFiles(
             Count = next.Values.Count,
             Missing = [.. values.Missing],
             LeftOut = LeftOut(values, unwritten),
+            Guess = found is null ? null : GuessOf(found, next),
             CommentsRemoved = commentsRemoved,
             At = look.Mark?.At,
         };
@@ -742,11 +751,11 @@ public sealed class KeptEnvFiles(
         }
 
         Stamped(choice);
-        return state with { At = Mark(current, choice, look, next, bytes) };
+        return state with { At = Mark(current, choice, reader, look, next, bytes) };
     }
 
     /// <summary>Remembers a file as it is now.</summary>
-    private DateTimeOffset Mark(Current current, KeptEnvChoice choice, Looked look, KeptEnvText text, byte[] bytes)
+    private DateTimeOffset Mark(Current current, KeptEnvChoice choice, KeptEnvReader reader, Looked look, KeptEnvText text, byte[] bytes)
     {
         var now = clock.GetUtcNow();
 
@@ -757,7 +766,7 @@ public sealed class KeptEnvFiles(
 
         var whole = KeptEnvMarks.OfFile(key, choice.Folder, choice.Name, bytes);
 
-        if (look.Mark is { } last && string.Equals(last.File, whole, StringComparison.Ordinal) && last.Place == choice.Place && last.Reader == choice.Reader)
+        if (look.Mark is { } last && string.Equals(last.File, whole, StringComparison.Ordinal) && last.Place == choice.Place && last.Reader == reader)
         {
             return last.At;
         }
@@ -766,12 +775,12 @@ public sealed class KeptEnvFiles(
         _marks.Set(choice.Folder, choice.Name, new KeptEnvMark(choice.Folder, choice.Name, choice.Place, now)
         {
             File = whole,
-            Reader = choice.Reader,
+            Reader = reader,
             Values = text.Values.Keys.ToDictionary(name => name, Value, StringComparer.Ordinal),
             Forms =
             [
                 .. (look.Mark?.Forms ?? []).Where(form => !string.Equals(form.Stage, choice.Place.StageId, StringComparison.Ordinal)),
-                .. text.OwnForms(choice.Reader).Select(own => new KeptEnvOwnForm(choice.Place.StageId, own.Key, own.Value, Value(own.Key))),
+                .. text.OwnForms(reader).Select(own => new KeptEnvOwnForm(choice.Place.StageId, own.Key, own.Value, Value(own.Key))),
             ],
         });
         return now;
@@ -821,6 +830,18 @@ public sealed class KeptEnvFiles(
         }
 
         return lines;
+    }
+
+    /// <summary>The variables that have a form only because of what the folder shows, or null when there are none.</summary>
+    private static KeptEnvGuess? GuessOf(FolderReaders found, KeptEnvText text)
+    {
+        List<string> names =
+        [
+            .. text.Values.Where(each => !KeptEnvForm.TryWrite(each.Value, KeptEnvReader.Any, out _, out _)
+                    && KeptEnvForm.TryWrite(each.Value, found.Reader, out var written, out _) && string.Equals(written, text.WrittenOf(each.Key), StringComparison.Ordinal))
+                .Select(each => each.Key).Order(StringComparer.Ordinal),
+        ];
+        return names.Count == 0 ? null : new KeptEnvGuess(found.Names, names);
     }
 
     private static HashSet<string> Gone(KeptEnvValues values) => [.. values.Missing, .. values.LeftOut.Select(each => each.Name)];
