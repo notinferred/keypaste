@@ -18,7 +18,7 @@
       <ctl:BoxedTable Classes="diff command" IsVisible="{Binding HasRemoval}">
         <StackPanel Classes="removed-lines">
           <SelectableTextBlock Name="RemovalCommand" Classes="diff-lines plain" Text="{Binding Command}" IsVisible="{Binding HasCommand}" />
-          <ItemsControl Name="RemovedFiles" ItemsSource="{Binding Files}">
+          <ItemsControl Name="RemovedFiles" ItemsSource="{Binding Files}" IsVisible="{Binding HasFiles}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
                 <StackPanel Classes="removed-lines" />

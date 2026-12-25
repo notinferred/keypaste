@@ -34,7 +34,7 @@ internal sealed partial class DisconnectSheetViewModel : AgentSheetViewModel
 
     /// <summary>What leaves the tool's settings, or null while it is looked for or where there is nothing.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRemoval), nameof(Command), nameof(HasCommand), nameof(Files), nameof(OffersCopy))]
+    [NotifyPropertyChangedFor(nameof(HasRemoval), nameof(Command), nameof(HasCommand), nameof(Files), nameof(HasFiles), nameof(OffersCopy))]
     internal partial ToolRemoval? Removal { get; private set; }
 
     /// <summary>Whether something leaves the tool's settings.</summary>
@@ -49,6 +49,9 @@ internal sealed partial class DisconnectSheetViewModel : AgentSheetViewModel
     /// <summary>What leaves which files, each line marked as removed.</summary>
     internal IReadOnlyList<RemovedLines> Files => Removal is not { } removal ? [] :
         [.. removal.Files.Select(file => file with { Lines = string.Join('\n', file.Lines.Split('\n').Select(line => $"- {line}".TrimEnd())) })];
+
+    /// <summary>Whether something leaves a file.</summary>
+    internal bool HasFiles => Files.Count > 0;
 
     /// <summary>Whether what it shows can be copied.</summary>
     internal bool OffersCopy => Removal is { CanCopy: true };
