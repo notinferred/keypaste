@@ -200,10 +200,12 @@ public sealed class KeepTypingTests
         var asked = on.Ask();
         var card = await on.CardAsync();
         Assert.True(on.Screen.BringForward());
+        WindowInput.Drain();
         Assert.True(card.TakesKeys);
 
         WindowInput.Deactivate(card);
         card.Activate();
+        WindowInput.Drain();
         Assert.False(card.TakesKeys, "the system gave back the keyboard and the card's keys answered it");
 
         Key(card, PhysicalKey.Escape);
