@@ -112,6 +112,24 @@ public sealed class WindowSheetTests
         Assert.Equal((1, 3), (shown.Box.SelectionStart, shown.Box.SelectionEnd));
     });
 
+    /// <summary>A button off a moment before the sheet waits has the keyboard after, though the foot's first button stood in for it meanwhile.</summary>
+    [Fact]
+    public Task A_button_off_before_the_wait_still_gets_the_keyboard_back() => HeadlessSession.On(() =>
+    {
+        using var shown = new Waiting();
+        shown.Confirm.Focus(NavigationMethod.Tab);
+        shown.Confirm.IsEnabled = false;
+        WindowInput.Drain();
+        Assert.True(shown.Cancel.IsFocused);
+
+        shown.Sheet.IsWaiting = true;
+        WindowInput.Drain();
+        shown.Confirm.IsEnabled = true;
+        shown.Sheet.IsWaiting = false;
+        WindowInput.Drain();
+        Assert.True(shown.Confirm.IsFocused);
+    });
+
     /// <summary>The first button of the foot has it only when what had it is gone or off.</summary>
     [Theory]
     [InlineData(true, true)]
