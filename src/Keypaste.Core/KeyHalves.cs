@@ -52,7 +52,7 @@ public static class KeyHalves
             }
 
             var footer = $"-----END {value[label..labelEnd]}-----";
-            var end = value.IndexOf(footer, labelEnd, StringComparison.Ordinal);
+            var end = value.IndexOf(footer, labelEnd + _dashes.Length, StringComparison.Ordinal);
 
             if (end < 0)
             {
