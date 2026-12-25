@@ -141,6 +141,12 @@ public sealed class SealedAgentRules(
 
             // A file whose seal does not hold may have dropped records to loosen a type, so every field it does not record counts as at least a Secret.
             rules = (holds ? read!.Rules : Blocks(open, read, out reason, out _).AskingByDefault()) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
+
+            if (holds && open is not null)
+            {
+                Settle(open, rules);
+            }
+
             rules = WithSeen(open, rules);
             _ignored = reason;
             return true;
@@ -280,21 +286,18 @@ public sealed class SealedAgentRules(
             open.SeeEveryType();
         }
 
-        return Following(open, rules).Deciding(open.Types.Decided).Seeing(open.Types.Seen);
+        return rules.Following(open.Types.Renames).Deciding(open.Types.Decided).Seeing(open.Types.Seen);
     }
 
-    /// <summary>The rules with every block a rename of this unlock moved; once rules that hold have them all, the renames are forgotten.</summary>
-    private static AgentRules Following(Vault open, AgentRules rules)
+    /// <summary>Forgets the renames of this unlock once rules that hold have every block they moved. Rules still being prepared forget none, since a change may be refused.</summary>
+    private static void Settle(Vault open, AgentRules rules)
     {
         var renames = open.Types.Renames;
-        var followed = rules.Following(renames);
 
-        if (ReferenceEquals(followed, rules) && !rules.AsksUnlessBlocked)
+        if (ReferenceEquals(rules.Following(renames), rules))
         {
             open.Types.Settle(renames);
         }
-
-        return followed;
     }
 
     /// <summary>Moves the home's earlier rules here when this vault's key sealed them and this vault has none of its own yet.</summary>
@@ -517,7 +520,7 @@ public sealed class SealedAgentRules(
             if (_vault() is { } written)
             {
                 written.Types.Written(next.Records, next.RecordsFull);
-                _ = Following(written, next);
+                Settle(written, next);
             }
 
             _ignored = null;

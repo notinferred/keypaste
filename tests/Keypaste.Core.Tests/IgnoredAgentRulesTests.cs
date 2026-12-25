@@ -591,6 +591,35 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal((AccessRule.Block, null), (Held().Note, Held().Ignored));
     }
 
+    /// <summary>A field renamed while its rules can't be followed is blocked under the new name once they start over, also after a start-over that was refused.</summary>
+    [Fact]
+    public void A_block_follows_a_rename_made_before_a_refused_start_over()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("a file's mode is set on Unix alone");
+            return;
+        }
+
+        var item = new EntryName("work", "github");
+        _vault.SetFields(item, [new FieldWrite("Region", "eu", Protect: false, Type: FieldType.Text)]);
+        _vault.Save();
+        var id = _vault.EntryUuid(item)!;
+        Change(rules => rules.Remembering(new RememberedAnswer(_agent, id, "Region", AccessRule.Block), confirmed: true));
+        var second = PathIn("second", "vault.kdbx");
+        Reopen(second, () => File.Copy(_first, second));
+        var first = RulesOf(_first).Path;
+        File.SetUnixFileMode(first, UnixFileMode.None);
+        _vault.EditItem(item, new ItemEdit { Fields = [new FieldEdit("Region", "Zone")] });
+        Assert.False(_rules.TryStartOver(Held().Ignored, out _));
+
+        File.SetUnixFileMode(first, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        Assert.True(_rules.TryStartOver(Held().Ignored, out var problem), problem);
+
+        Assert.True(_rules.TryRead(out var held, out problem), problem);
+        Assert.Equal(AccessRule.Block, held.Decide(_agent, id, "Zone", FieldType.Text, []).Rule);
+    }
+
     private static void Edit(AgentRulesFile file)
     {
         Assert.True(file.TryReadFile(out var read, out var problem), problem);
