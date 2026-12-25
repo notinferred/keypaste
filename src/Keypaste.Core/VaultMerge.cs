@@ -102,7 +102,7 @@ public sealed record VaultMergeSave(VaultMergeSaveOutcome Outcome, string Reason
 /// so it must be saved; otherwise it is the file as it is.
 /// </param>
 /// <param name="Conflicts">Each item both copies changed, the version not current kept in its history.</param>
-/// <param name="Kept">Each item one copy deleted after the other changed it, kept with that change.</param>
+/// <param name="Kept">Each item one copy deleted with no evidence it had seen the other's change to it, kept with that change.</param>
 /// <param name="RenamedGroups">Each group both copies changed under different names, whose losing name KDBX keeps no history of.</param>
 /// <remarks>Nothing in keypaste's own groups is named.</remarks>
 public sealed record VaultMergeReport(
@@ -117,6 +117,15 @@ public sealed record VaultMergeReport(
     /// <summary>Each item the merged copy took from the open copy, added or changed.</summary>
     public IReadOnlyList<EntryName> Taken { get; init; } = [];
 
+    /// <summary>Each item merging a conflicted copy left out of the merged copy because one side had deleted it; empty for a merge of another program's save.</summary>
+    public IReadOnlyList<MergeRemovedItem> Removed { get; init; } = [];
+
+    /// <summary>Each item and folder a conflicted copy held in another place, or that only one side still held as a folder, and what became of it; empty for a merge of another program's save.</summary>
+    public IReadOnlyList<MergePlace> Places { get; init; } = [];
+
+    /// <summary>Each smart group only one of a conflicted copy and the vault held, and what became of it; empty for a merge of another program's save.</summary>
+    public IReadOnlyList<MergeSmartGroup> SmartGroups { get; init; } = [];
+
     /// <summary>The name of each smart group's version both copies changed and the later replaced, which nothing keeps.</summary>
     public IReadOnlyList<string> ReplacedSmartGroups { get; init; } = [];
 }
@@ -126,11 +135,70 @@ public sealed record VaultMergeReport(
 /// <param name="OpenCopyCurrent">Whether the open copy's version is current and the file's in its history; otherwise the reverse.</param>
 public sealed record MergeConflict(EntryName Item, bool OpenCopyCurrent);
 
-/// <summary>An item one copy deleted without seeing the other's change to it, kept with that change.</summary>
+/// <summary>An item one copy deleted with no evidence it had seen the other's change to it, kept with that change.</summary>
 /// <param name="Item">Its name where the copy that changed it held it.</param>
 /// <param name="DeletedInFile">Whether the file deleted it; otherwise the open copy did.</param>
 /// <param name="Recycled">Whether it is kept in the recycle bin rather than where that copy held it.</param>
 public sealed record MergeKeptItem(EntryName Item, bool DeletedInFile, bool Recycled);
+
+/// <summary>An item merging a conflicted copy left out, since one side had deleted it and seemed to have seen it as the other held it.</summary>
+/// <param name="Item">Its name where the copy that still held it held it.</param>
+/// <param name="DeletedInFile">Whether the vault's file deleted it; otherwise the conflicted copy did.</param>
+public sealed record MergeRemovedItem(EntryName Item, bool DeletedInFile);
+
+/// <summary>What merging a conflicted copy did about an item's or a folder's place.</summary>
+public enum MergePlaceOutcome
+{
+    /// <summary>It took the place the copy moved or restored it to.</summary>
+    Moved = 0,
+
+    /// <summary>It went to the recycle bin, as in the copy.</summary>
+    Recycled = 1,
+
+    /// <summary>It stayed where the vault has it, though the copy has it elsewhere.</summary>
+    KeptInPlace = 2,
+
+    /// <summary>It stayed where the vault has it, though the copy recycled it, since the vault may have changed it since.</summary>
+    KeptFromBin = 3,
+
+    /// <summary>A folder only the copy held, added empty.</summary>
+    FolderAdded = 4,
+
+    /// <summary>An empty folder one side had deleted, left out.</summary>
+    FolderRemoved = 5,
+
+    /// <summary>An empty folder one side had deleted, kept since the other may have changed it since.</summary>
+    FolderKept = 6,
+
+    /// <summary>A folder whose name, notes or settings differ, kept as the vault has it since the vault's are later.</summary>
+    FolderDetailsKept = 7,
+
+    /// <summary>A folder whose name, notes or settings are now the copy's, which are later.</summary>
+    FolderDetailsTaken = 8,
+}
+
+/// <summary>An item or a folder whose place or presence a conflicted copy and the vault disagreed on.</summary>
+/// <param name="Item">Its name where the merge left it, or where it was when the merge recycled or removed it; a folder's holds its parent's path and its own name.</param>
+/// <param name="Outcome">What became of it.</param>
+public sealed record MergePlace(EntryName Item, MergePlaceOutcome Outcome);
+
+/// <summary>What merging a conflicted copy did about a smart group only one side held.</summary>
+public enum MergeSmartGroupOutcome
+{
+    /// <summary>Only the copy held it, and it came in.</summary>
+    Added = 0,
+
+    /// <summary>The vault had deleted it, so the copy's was left out.</summary>
+    LeftOut = 1,
+
+    /// <summary>Only the vault held it, and it stayed.</summary>
+    Kept = 2,
+}
+
+/// <summary>A smart group only one of a conflicted copy and the vault held.</summary>
+/// <param name="Name">Its name.</param>
+/// <param name="Outcome">What became of it.</param>
+public sealed record MergeSmartGroup(string Name, MergeSmartGroupOutcome Outcome);
 
 /// <summary>A group both copies changed under different names.</summary>
 /// <param name="GroupPath">Its path in the merged copy.</param>

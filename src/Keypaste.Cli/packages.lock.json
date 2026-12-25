@@ -93,6 +93,22 @@
         "contentHash": "evA/B0VuEsPDp3ZaD/jCYigfpCs6RnN1OwlocsBbZb1/0XDqYz7ZDg29HVriFD6HzHIyQqAVV0iSxTICr77UAw=="
       }
     },
+    "net11.0/linux-musl-x64": {
+      "Microsoft.DotNet.ILCompiler": {
+        "type": "Direct",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "rIyzZA4XJPjKHNyqiSlPKlXWwPPqIpM0qOON5XhclXLeLZgqGU526xpc+ec3SqaREO/iarU1nig7hO21YdTteA==",
+        "dependencies": {
+          "runtime.linux-musl-x64.Microsoft.DotNet.ILCompiler": "11.0.1"
+        }
+      },
+      "runtime.linux-musl-x64.Microsoft.DotNet.ILCompiler": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "/T3fS/tNQ04Mvgk4sBbrnhnKQuDqTRDrHvSdhZCJTRYKl4LDRF/l/IRCZ5EtQ6GZ4iJ9ZBrvAucAC9UUScCPbA=="
+      }
+    },
     "net11.0/linux-x64": {
       "Microsoft.DotNet.ILCompiler": {
         "type": "Direct",

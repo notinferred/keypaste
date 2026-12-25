@@ -101,18 +101,27 @@ mac_windows() {
 
 mac_dialog() { mac_osascript 30 "$MAC_DRIVER" - dialog "$1"; }
 
+# Verification can show a progress window before the decision. Only a single keypaste dialog is safe to decline.
+mac_gatekeeper_answer() {
+  jq -e 'length == 1 and (.[0] |
+    any(.texts[]; contains("keypaste")) and
+    all(.texts[]; startswith("Verifying ") | not) and
+    any(.buttons[]; . == "Done" or . == "Cancel"))' >/dev/null
+}
+
 # Dismisses a dialog the way a person who declines does; Move to Trash is never pressed.
 mac_decline() {
   local button
+  mac_gatekeeper_answer <<< "$2" || return 1
   for button in Cancel Done; do
-    mac_osascript 30 "$MAC_DRIVER" - press "$1" "$button" > /dev/null && return 0
+    mac_osascript 30 "$MAC_DRIVER" - press "$1" "$button" "$2" > /dev/null && return 0
   done
   return 1
 }
 
 # The opener waits as long as the dialog stays, so it runs beside the reading and ends with it.
 mac_gatekeeper() {
-  local status opener dialog='' declined=true
+  local status opener dialog='' declined=false
   status="$(spctl --status 2>/dev/null)"
   if [ "$status" != 'assessments enabled' ]; then
     if sudo -n /usr/sbin/spctl --global-enable > /dev/null 2>&1; then fact gatekeeper_enabled_by_leg true; fi
@@ -126,14 +135,14 @@ mac_gatekeeper() {
   opener=$!
   for _ in $(seq 1 60); do
     dialog="$(mac_dialog CoreServicesUIAgent)"
-    [ "$dialog" = '[]' ] || break
+    if mac_gatekeeper_answer <<< "$dialog"; then break; fi
     sleep 0.5
   done
   fact gatekeeper_dialog "$(jq -r '[.[].texts[]] | join(" ")' <<< "$dialog")"
   fact gatekeeper_buttons "$(jq -r '[.[].buttons[] | select(. != "")] | join(", ")' <<< "$dialog")"
   fact gatekeeper_process "$(mac_processes)"
   fact gatekeeper_windows "$(mac_windows)"
-  mac_decline CoreServicesUIAgent || declined=false
+  if mac_decline CoreServicesUIAgent "$dialog"; then declined=true; fi
   sleep 3
   fact gatekeeper_after "$(mac_processes)"
   kill "$opener" 2>/dev/null || true
@@ -148,7 +157,7 @@ mac_gatekeeper() {
 
 # A request the launcher claims is consumed whether or not it is usable, so its absence means Terminal ran it.
 mac_launcher() {
-  local temporary folder request opener said
+  local temporary folder request opener said dialog
   temporary="$(getconf DARWIN_USER_TEMP_DIR)"
   folder="${temporary%/}/keypaste-launch"
   mkdir -p "$folder" && chmod 700 "$folder"
@@ -158,8 +167,9 @@ mac_launcher() {
   opener=$!
   for _ in $(seq 1 40); do [ -e "$request" ] || break; sleep 0.5; done
   if [ -e "$request" ]; then
-    said="Terminal did not run the launcher; CoreServicesUIAgent showed $(mac_dialog CoreServicesUIAgent | jq -r '[.[].texts[]] | join(" ")')"
-    mac_decline CoreServicesUIAgent || true
+    dialog="$(mac_dialog CoreServicesUIAgent)"
+    said="Terminal did not run the launcher; CoreServicesUIAgent showed $(jq -r '[.[].texts[]] | join(" ")' <<< "$dialog")"
+    mac_decline CoreServicesUIAgent "$dialog" || true
   else
     said='Terminal ran the launcher'
   fi
@@ -187,3 +197,13 @@ mac_quit() {
   for _ in $(seq 1 40); do pgrep -x keypaste-app > /dev/null || return 0; sleep 0.25; done
   pkill -9 -x keypaste-app 2>/dev/null || true
 }
+
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = --selftest ]; then
+  # The verdict still checks for a refusal. An offer to open must also be recorded for it to reject.
+  if mac_gatekeeper_answer <<< '[{"texts":["Verifying “keypaste”…"],"buttons":["","","",""]}]'; then echo 'accepted progress' >&2; exit 1; fi
+  if mac_gatekeeper_answer <<< '[{"texts":["Verifying “keypaste”…"],"buttons":["Cancel"]}]'; then echo 'accepted progress with Cancel' >&2; exit 1; fi
+  if mac_gatekeeper_answer <<< '[{"texts":["Another app"],"buttons":["Done"]}]'; then echo 'accepted another app' >&2; exit 1; fi
+  mac_gatekeeper_answer <<< '[{"texts":["“keypaste” Not Opened"],"buttons":["Done","Move to Trash"]}]' || { echo 'missed refusal' >&2; exit 1; }
+  mac_gatekeeper_answer <<< '[{"texts":["Open keypaste?"],"buttons":["Cancel","Open"]}]' || { echo 'missed offer to open' >&2; exit 1; }
+  echo 'Gatekeeper distinguishes progress and unrelated windows from both decisions.'
+fi
