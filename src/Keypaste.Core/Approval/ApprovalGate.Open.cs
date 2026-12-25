@@ -153,6 +153,12 @@ public sealed partial class ApprovalGate
             return false;
         }
 
+        // Opened by the person, so it comes in front of a card already up.
+        if (isByPerson)
+        {
+            _turns.ShowNow(entry);
+        }
+
         try
         {
             await _turns.TurnAsync(entry, withdrawn.Token).ConfigureAwait(false);
@@ -164,7 +170,7 @@ public sealed partial class ApprovalGate
             }
 
             var answer = await AskOnceAsync(
-                token => PromptTurns.AskingAbout(entry, () => question.Ask(token)), Deadline.Starting(_clock, Limits.Window), withdrawn.Token).ConfigureAwait(false);
+                token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(new CardOutlook(question.Prompt, () => IsOpen(question), agentAsksAgain: !question.Finishes, followsCall: false, reopened: isByPerson ? question : null), () => question.Ask(token))), Deadline.Starting(_clock, Limits.Window), withdrawn.Token).ConfigureAwait(false);
 
             // Only what a person said ends it; a card that failed or ran out leaves it as it was.
             if (answer is not (ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed or ApprovalAnswer.Denied))
@@ -335,6 +341,17 @@ public sealed partial class ApprovalGate
         return found;
     }
 
+    // Whether KeepOpen would keep a question whose time ran out now, which its card asks before it says how it ended.
+    private bool StaysOpen(string asker, OpenQuestion? earlier)
+    {
+        lock (_openLock)
+        {
+            return KeepsUnanswered && earlier?.Window.HasExpired(_clock) != true && HasRoom(asker);
+        }
+    }
+
+    private bool HasRoom(string asker) => _open.Count < MaximumOpen && _open.Count(open => open.Asker == asker) < MaximumOpenPerAsker;
+
     private OpenQuestion? KeepOpen(
         object shown, LateAsk late, string asker, string? same, IReadOnlyList<string> cooldownKeys, Func<CancellationToken, ValueTask<ApprovalAnswer>> ask, bool always, OpenQuestion? earlier, bool isAskedForAgent = false)
     {
@@ -347,7 +364,7 @@ public sealed partial class ApprovalGate
 
         lock (_openLock)
         {
-            if (_disposed || question.Window.HasExpired(_clock) || question.Ended.IsCancellationRequested || _open.Count >= MaximumOpen || _open.Count(open => open.Asker == asker) >= MaximumOpenPerAsker)
+            if (_disposed || question.Window.HasExpired(_clock) || question.Ended.IsCancellationRequested || !HasRoom(asker))
             {
                 return null;
             }

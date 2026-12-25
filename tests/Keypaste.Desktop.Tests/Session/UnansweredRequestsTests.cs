@@ -1,0 +1,259 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Prompts;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Agents;
+using Xunit;
+using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
+
+namespace Keypaste.Desktop.Tests.Session;
+
+/// <summary>
+/// A request nobody answered in time, in the app that lists it: its card steps aside without saying it ended, its line opens the card again
+/// with its age, and a lock ends it.
+/// </summary>
+[Trait("Level", "UI")]
+public sealed class UnansweredRequestsTests
+{
+    private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public Task An_unanswered_card_steps_aside_into_the_list_and_its_line_opens_it_again() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using var list = List(app);
+        Assert.False(list.HasRows);
+
+        var first = await LeftUnansweredAsync(app, app.Ask());
+        await PromptedApp.UntilAsync(() => list.HasRows);
+        Assert.False(((PromptViewModel)first.DataContext!).IsExpired, "the card said its request had ended");
+
+        var row = Assert.Single(list.Rows);
+        Assert.Equal("Use DEPLOY_KEY password", row.Asks);
+        Assert.StartsWith("Claude Code · ", row.Line, StringComparison.Ordinal);
+        Assert.EndsWith("just now", row.Line, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(Sentinel, row.Spoken, StringComparison.Ordinal);
+
+        app.Clock.Advance(TimeSpan.FromMinutes(12));
+        WindowInput.Drain();
+        Assert.EndsWith("12 min ago", row.Line, StringComparison.Ordinal);
+        Assert.EndsWith("12 minutes ago", row.Spoken, StringComparison.Ordinal);
+
+        var answered = row.OpenCommand.ExecuteAsync(null);
+        var again = await app.PromptAsync(2);
+        var card = (PromptViewModel)again.DataContext!;
+        Assert.Equal("Asked 12 minutes ago", card.AskedAgo);
+        Assert.Equal($"Given when {card.Agent} asks again", card.Afterwards);
+        Assert.EndsWith($"Asked 12 minutes ago. Given when {card.Agent} asks again.", card.Opening, StringComparison.Ordinal);
+        Assert.True(Named<TextBlock>(again, "AskedAgo").IsEffectivelyVisible);
+        Assert.True(Named<TextBlock>(again, "AfterwardsText").IsEffectivelyVisible);
+
+        await app.ArmAsync();
+        Click(again, "AllowOnce");
+        await answered.WaitAsync(_wait, Token);
+        await PromptedApp.UntilAsync(() => !list.HasRows);
+
+        Assert.Equal(Sentinel, (await app.Ask())!.Value);
+        Assert.Equal(2, app.Windows.Count);
+    });
+
+    [Fact]
+    public Task Opened_again_and_left_again_it_stays_in_the_list() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using var list = List(app);
+        await LeftUnansweredAsync(app, app.Ask());
+        await PromptedApp.UntilAsync(() => list.HasRows);
+        var row = Assert.Single(list.Rows);
+
+        var again = row.OpenCommand.ExecuteAsync(null);
+        await LeftUnansweredAsync(app, again, 2);
+
+        Assert.False(((PromptViewModel)app.Windows[1].DataContext!).IsExpired);
+        Assert.Same(row, Assert.Single(list.Rows));
+        Assert.False(row.IsUp);
+    });
+
+    [Fact]
+    public Task Without_a_list_the_card_still_says_nothing_was_given() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        var asked = app.Ask();
+        var card = await app.PromptAsync();
+        app.Clock.Advance(ApprovalLimits.Default.Window);
+
+        Assert.Null((await asked.WaitAsync(_wait, Token))!.Value);
+        await PromptedApp.ExpiredAsync(card);
+        Assert.Empty(app.Unanswered.All);
+    });
+
+    [Fact]
+    public Task A_lock_empties_the_list_and_takes_an_opened_card_down() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using var list = List(app);
+        await LeftUnansweredAsync(app, app.Ask());
+        await PromptedApp.UntilAsync(() => list.HasRows);
+        var opened = list.Rows[0].OpenCommand.ExecuteAsync(null);
+        var card = await app.PromptAsync(2);
+
+        app.Authority.Session.Lock(VaultLockReason.Manual);
+
+        await PromptedApp.WithdrawnAsync(card);
+        await opened.WaitAsync(_wait, Token);
+        await PromptedApp.UntilAsync(() => !list.HasRows);
+        Assert.Empty(app.Unanswered.All);
+
+        await app.UnlockAgainAsync();
+        Assert.Empty(app.Unanswered.All);
+    });
+
+    [Fact]
+    public Task The_one_opened_comes_in_front_of_a_card_already_up() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using var list = List(app);
+        await LeftUnansweredAsync(app, app.Ask());
+        await PromptedApp.UntilAsync(() => list.HasRows);
+
+        var asking = app.Ask(field: "DEPLOY_KEY");
+        var newer = await app.PromptAsync(2);
+        var opened = list.Rows[0].OpenCommand.ExecuteAsync(null);
+        await PromptedApp.UntilAsync(() => app.Windows.Count == 3 && app.Windows[2].IsVisible && !newer.IsVisible);
+        Assert.Equal("2 of 2", ((PromptViewModel)app.Windows[2].DataContext!).Place);
+
+        Click(app.Windows[2], "Deny");
+        await opened.WaitAsync(_wait, Token);
+        await PromptedApp.UntilAsync(() => newer.IsVisible);
+        Click(newer, "Deny");
+        Assert.Null((await asking.WaitAsync(_wait, Token))!.Value);
+    });
+
+    [Fact]
+    public Task The_list_is_reached_and_opened_from_the_keyboard_and_each_line_says_itself_once() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using var list = List(app);
+        var window = new Window { Width = 400, Height = 400, Content = new WaitingForYouView { DataContext = list } };
+        window.Show();
+        WindowInput.Drain();
+        Assert.False(Named<TextBlock>(window, "WaitingHeading").IsEffectivelyVisible, "a heading with nothing under it");
+
+        await LeftUnansweredAsync(app, app.Ask());
+        app.Clock.Advance(TimeSpan.FromMinutes(3));
+        await LeftUnansweredAsync(app, app.AskRun(), 2);
+        await PromptedApp.UntilAsync(() => list.Count == 2);
+
+        var rows = window.GetVisualDescendants().OfType<Button>().Where(button => button.Name == "WaitingRequest").ToList();
+        Assert.Equal("Use DEPLOY_KEY password", list.Rows[0].Asks);
+        Assert.StartsWith("Use ci ", list.Rows[1].Asks, StringComparison.Ordinal);
+        Assert.DoesNotContain("staging", list.Rows[1].Spoken, StringComparison.Ordinal);
+        Assert.Equal("2", Named<TextBlock>(window, "WaitingCount").Text);
+        Assert.Equal(list.Rows.Select(row => row.Spoken), rows.Select(AutomationProperties.GetName));
+        Assert.All(rows, row => Assert.True(row.IsEffectivelyVisible && row.Focusable && row.IsTabStop));
+
+        window.Activate();
+        rows[1].Focus();
+        Tap(window, PhysicalKey.Enter);
+        var card = await app.PromptAsync(3);
+        Assert.StartsWith("Runs when ", ((PromptViewModel)card.DataContext!).Afterwards, StringComparison.Ordinal);
+        Click(card, "Deny");
+        await PromptedApp.UntilAsync(() => list.Count == 1);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Agents_counts_it_in_the_sidebar_once_even_while_its_card_is_up() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock) { Unanswered = app.Unanswered };
+        var agents = shell.FootPlaces.Single(place => place.Destination.Kind == Navigation.DestinationKind.AgentActivity);
+
+        await LeftUnansweredAsync(app, app.Ask());
+        app.Clock.Advance(TimeSpan.FromSeconds(1));
+        await PromptedApp.UntilAsync(() => agents.Count == "1");
+        Assert.True(agents.ShowsWaiting);
+        Assert.False(agents.ShowsCount);
+        Assert.Contains("1 waiting", agents.RailName, StringComparison.Ordinal);
+
+        var opened = app.Unanswered.All[0].OpenAsync();
+        await app.PromptAsync(2);
+        Click(app.Windows[1], "Deny");
+        await opened.WaitAsync(_wait, Token);
+        app.Clock.Advance(TimeSpan.FromSeconds(1));
+        await PromptedApp.UntilAsync(() => agents.Count.Length == 0);
+    });
+
+    [Fact]
+    public Task A_save_allowed_late_is_made_at_once_and_its_end_is_told() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
+        using var list = List(app);
+        await LeftUnansweredAsync(app, app.AskSave());
+        await PromptedApp.UntilAsync(() => list.HasRows);
+        Assert.Equal("Save WEBHOOK_SECRET to Stripe", list.Rows[0].Asks);
+
+        var opened = list.Rows[0].OpenCommand.ExecuteAsync(null);
+        var card = await app.PromptAsync(2);
+        var save = (SaveValueViewModel)card.DataContext!;
+        Assert.Equal("Saved as soon as you allow it", save.Afterwards);
+        save.Value.Type('x');
+        await app.ArmAsync();
+        Click(card, "AllowOnce");
+        await opened.WaitAsync(_wait, Token);
+
+        await PromptedApp.UntilAsync(() => !app.Ends.IsEmpty);
+        var end = Assert.Single(app.Ends);
+        Assert.Equal((true, "WEBHOOK_SECRET", "Stripe"), (end.Saved, end.Field, end.Where));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_card_no_agent_waits_on_says_what_follows_an_allow_the_first_time_it_shows(bool waits) => HeadlessSession.On(async () =>
+    {
+        var clock = new ManualClock(AppClock.Start);
+        var channel = new WindowApprovalChannel(clock, ApprovalLimits.Default.Window, screen: new SharedPromptScreen(clock));
+        List<Window> shown = [];
+        channel.Shown += (_, window) => shown.Add(window);
+        using var gate = new ApprovalGate(channel, clock, ApprovalLimits.Default) { KeepsUnanswered = true };
+
+        LateAsk.Current = new LateAsk("one", finishes: false, "KEY", "deploy") { AgentWaits = waits };
+        var asked = gate.AskAsync("KEY|password", ApprovalPrompt.For("claude-code", new EntryName("env/dev", "KEY"), "password", "deploy"), Token, "agent\0claude-code").AsTask();
+        LateAsk.Current = null;
+        await PromptedApp.UntilAsync(() => shown.Count == 1 && shown[0].IsVisible);
+
+        var card = (PromptViewModel)shown[0].DataContext!;
+        Assert.Equal(waits ? string.Empty : $"Given when {card.Agent} asks again", card.Afterwards);
+        Assert.False(card.HasAskedAgo);
+        Click(shown[0], "Deny");
+        Assert.Equal(waits ? ApprovalAnswer.Denied : ApprovalAnswer.AskedOnly, await asked.WaitAsync(_wait, Token));
+        await PromptedApp.WithdrawnAsync(shown[0]);
+    });
+
+    private static WaitingForYouViewModel List(PromptedApp app) => new(app.Unanswered, app.Clock, Keypaste.Desktop.Platform.UiThread.Post);
+
+    // Lets a card's time run out with nobody answering, and waits for it to step aside.
+    private static async Task<Window> LeftUnansweredAsync(PromptedApp app, Task asked, int count = 1)
+    {
+        var card = await app.PromptAsync(count);
+        app.Clock.Advance(ApprovalLimits.Default.Window);
+        await asked.WaitAsync(_wait, Token);
+        await PromptedApp.WithdrawnAsync(card);
+        return card;
+    }
+
+    private static T Named<T>(Window window, string name)
+        where T : Control => window.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+}

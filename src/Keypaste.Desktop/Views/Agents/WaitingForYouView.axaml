@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.WaitingForYouView"
+             x:DataType="vm:WaitingForYouViewModel">
+
+  <UserControl.Styles>
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Waiting.axaml" />
+  </UserControl.Styles>
+
+  <!-- Requests nobody answered in time, over the agents: a line for each, oldest first, that opens its card again. Each is one Tab stop
+       and says itself once. Names are what agents say about themselves: display only (THREATS.md T-3). -->
+  <StackPanel Classes="waiting-list" IsVisible="{Binding HasRows}">
+    <StackPanel Classes="waiting-head">
+      <TextBlock Name="WaitingHeading" Classes="section-heading" Text="{Binding Heading}" />
+      <TextBlock Name="WaitingCount" Classes="section-heading count" Text="{Binding CountText}" />
+    </StackPanel>
+    <ItemsControl Name="WaitingRequests" ItemsSource="{Binding Rows}" AutomationProperties.Name="{Binding Heading}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:UnansweredRow">
+          <Button Name="WaitingRequest" Classes="ghost place-row waiting-row" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Spoken}">
+            <Grid ColumnDefinitions="Auto,*">
+              <ctl:KpIcon Icon="cpu" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Name="WaitingAsks" Text="{Binding Asks}" />
+                <TextBlock Name="WaitingLine" Classes="waiting-line" Text="{Binding Line}" />
+              </StackPanel>
+            </Grid>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+
+</UserControl>

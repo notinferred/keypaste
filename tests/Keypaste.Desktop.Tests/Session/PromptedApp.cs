@@ -23,14 +23,14 @@ internal sealed class PromptedApp : IAsyncDisposable
     private readonly TempVault _fixture;
     private ApproverClient? _client;
 
-    private PromptedApp(TempVault fixture, string vault, Func<IApprovalChannel, IApprovalChannel>? around, FakeNotifications? notifications, Func<bool>? inFront, SharedPromptScreen? screen)
+    private PromptedApp(TempVault fixture, string vault, Func<IApprovalChannel, IApprovalChannel>? around, FakeNotifications? notifications, Func<bool>? inFront, SharedPromptScreen? screen, bool keepsUnanswered)
     {
         var notices = notifications is null ? null : new RequestNotices(notifications, Clock, inFront ?? (() => false));
 
         _fixture = fixture;
         Preferences = new DesktopPreferences(fixture.Home);
         Vault = vault;
-        Screen = screen ?? new SharedPromptScreen(Clock);
+        Screen = screen ?? new SharedPromptScreen(Clock, keepsUnanswered ? Turns : null);
 
         // The authority owns the session, as it does at launch.
 #pragma warning disable CA2000
@@ -44,7 +44,9 @@ internal sealed class PromptedApp : IAsyncDisposable
                 return around is null ? channel : around(channel);
             },
             turns: Turns,
-            screen: Screen);
+            screen: Screen,
+            unanswered: keepsUnanswered ? Unanswered : null,
+            saveEnded: Ends.Enqueue);
 #pragma warning restore CA2000
     }
 
@@ -56,6 +58,12 @@ internal sealed class PromptedApp : IAsyncDisposable
     internal PromptTurns Turns { get; } = new();
 
     internal AppAuthority Authority { get; }
+
+    /// <summary>What nobody answered in time, when the app keeps it.</summary>
+    internal UnansweredRequests Unanswered { get; } = new();
+
+    /// <summary>How each save the person allowed ended.</summary>
+    internal System.Collections.Concurrent.ConcurrentQueue<Core.Ownership.SaveEnd> Ends { get; } = [];
 
     /// <summary>The prompt on screen this app's vault shares with any other app given it, as every vault open in the app shares one.</summary>
     internal SharedPromptScreen Screen { get; }
@@ -76,8 +84,9 @@ internal sealed class PromptedApp : IAsyncDisposable
     /// <param name="notifications">The system the app's notifications go to, or null to post none.</param>
     /// <param name="inFront">Whether keypaste is in front when a prompt appears; it is not, unless this says so.</param>
     /// <param name="seed">What else the vault holds, written before it is saved.</param>
+    /// <param name="keepsUnanswered">Whether what nobody answers is listed, as the app does, rather than ending with its card.</param>
     /// <param name="screen">The prompt on screen another app's vault shows its prompts on, or null for one of this app's own.</param>
-    internal static async Task<PromptedApp> StartAsync(Func<IApprovalChannel, IApprovalChannel>? around = null, FakeNotifications? notifications = null, Func<bool>? inFront = null, Action<Core.Vault>? seed = null, SharedPromptScreen? screen = null)
+    internal static async Task<PromptedApp> StartAsync(Func<IApprovalChannel, IApprovalChannel>? around = null, FakeNotifications? notifications = null, Func<bool>? inFront = null, Action<Core.Vault>? seed = null, SharedPromptScreen? screen = null, bool keepsUnanswered = false)
     {
         var fixture = new TempVault();
         var vault = Path.Combine(fixture.Home, "agents.kdbx");
@@ -97,7 +106,7 @@ internal sealed class PromptedApp : IAsyncDisposable
             created.Save();
         }
 
-        var app = new PromptedApp(fixture, vault, around, notifications, inFront, screen);
+        var app = new PromptedApp(fixture, vault, around, notifications, inFront, screen, keepsUnanswered);
 
         using (var master = TempVault.Secret(TempVault.Password))
         {
@@ -194,6 +203,11 @@ internal sealed class PromptedApp : IAsyncDisposable
     /// <summary>An agent's run of the <c>ci</c> set on this bridge's connection.</summary>
     internal Task<RunReply?> AskRun(CancellationToken? cancellationToken = null) =>
         _client!.ReleaseRunAsync(Run(), cancellationToken ?? Token).AsTask();
+
+    /// <summary>An agent's request to save a field the person types on the card.</summary>
+    internal Task<SaveReply?> AskSave(string item = "services/Stripe", string field = "WEBHOOK_SECRET") => _client!.SaveAsync(
+        new SaveRequest { Item = item, Field = field, Reason = "check that webhooks come from Stripe", Exposure = ["**"], ClientName = "claude-code", ClientLabel = DesktopApprovalTests.Label, Vault = Vault, Session = SessionId },
+        Token).AsTask();
 
     internal RunRequest Run() => new()
     {

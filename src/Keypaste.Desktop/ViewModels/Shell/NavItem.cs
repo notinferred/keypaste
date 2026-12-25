@@ -22,7 +22,7 @@ internal sealed partial class NavItem : ObservableObject
 
     /// <summary>The number at the right of the row, or empty. Warnings have a mark of their own.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasBadge), nameof(RailName))]
+    [NotifyPropertyChangedFor(nameof(HasBadge), nameof(ShowsWaiting), nameof(ShowsCount), nameof(RailName))]
     internal partial string Count { get; set; } = string.Empty;
 
     /// <summary>Whether the row reports if agents can reach this vault.</summary>
@@ -56,6 +56,12 @@ internal sealed partial class NavItem : ObservableObject
 
     /// <summary>Whether the badge shows: Security's count of what needs review, Agents' of the requests waiting.</summary>
     internal bool HasBadge => Count.Length > 0;
+
+    /// <summary>Whether the count is of requests waiting for the person, on Agents, which stands out rather than counting quietly.</summary>
+    internal bool ShowsWaiting => HasDot && HasBadge;
+
+    /// <summary>Whether the count shows quietly, as a place's does.</summary>
+    internal bool ShowsCount => !HasDot && HasBadge;
 
     /// <summary>The accessible name and tooltip say the status even while there is no warning mark.</summary>
     internal string DotWords => !HasDot || DotHidden ? string.Empty : DotDanger ? "Refusing agents" : DotLive ? "Answering agents" : "Not answering agents";

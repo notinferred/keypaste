@@ -7,7 +7,7 @@
 
   <!-- Under the answers: the line saying what Always allow keeps, the timer, and the footer, Details at its right where the card
        keeps facts behind it. An expired card shows, in the answers' place, that nothing was given, and its footer says when it
-       was asked, with Dismiss at its right. -->
+       was asked, with Dismiss at its right. A card opened again from the waiting list says at the footer's left when it was asked. -->
   <StackPanel Classes="claim-foot">
     <Border Name="Expired" Classes="claim-expired" IsVisible="{Binding IsExpired}">
       <StackPanel Classes="claim-note">
@@ -24,6 +24,7 @@
                     IsVisible="{Binding OffersDetails}" />
       <Button Name="Dismiss" Classes="link claim-dismiss" Content="Dismiss" Command="{Binding DismissCommand}" IsVisible="{Binding IsExpired}" />
       <TextBlock Name="ExpiredDetail" Classes="claim-foot-line" Text="{Binding ExpiredDetail}" IsVisible="{Binding IsExpired}" />
+      <TextBlock Name="AskedAgo" Classes="claim-foot-line" Text="{Binding AskedAgo}" IsVisible="{Binding HasAskedAgo}" />
     </DockPanel>
   </StackPanel>
 

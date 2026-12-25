@@ -1,0 +1,57 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!-- Requests waiting for the person, listed over the agents, and the notice of how a save ended.
+    Classes:
+      StackPanel.waiting-list    the list; waiting-head its label with the count beside it
+      Button.waiting-row         one request, on two lines: what is asked, then who asks and when (waiting-line)
+      Grid.save-end              how a save ended: its icon, then a title (save-end-title) over where it is or why it isn't
+  -->
+  <Style Selector="StackPanel.waiting-list">
+    <Setter Property="Margin" Value="{StaticResource KpWaitingListMargin}" />
+  </Style>
+  <Style Selector="StackPanel.waiting-head">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpWaitingHeadGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpWaitingListHeadMargin}" />
+  </Style>
+  <Style Selector="Button.place-row.waiting-row">
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="Padding" Value="{StaticResource KpWaitingRowPadding}" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.waiting-row > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
+  </Style>
+  <Style Selector="Button.waiting-row ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Margin" Value="{StaticResource KpWaitingRowIconMargin}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Button.waiting-row TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Button.waiting-row TextBlock.waiting-line">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+  </Style>
+
+  <Style Selector="Grid.save-end">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSaveEndGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
+  </Style>
+  <Style Selector="Grid.save-end > ctl|KpIcon">
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="TextBlock.save-end-title">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeCardHeadline}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+</Styles>

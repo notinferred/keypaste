@@ -661,6 +661,7 @@ public static class Strings
     public static string HoldsNoEnvTextValue => Manager.GetString("HoldsNoEnvTextValue", CultureInfo.CurrentUICulture)!;
     public static string Host => Manager.GetString("Host", CultureInfo.CurrentUICulture)!;
     public static string HowLongANewAlwaysAllowLasts => Manager.GetString("HowLongANewAlwaysAllowLasts", CultureInfo.CurrentUICulture)!;
+    public static string HowASaveEnded => Manager.GetString("HowASaveEnded", CultureInfo.CurrentUICulture)!;
     public static string HowToFixIt => Manager.GetString("HowToFixIt", CultureInfo.CurrentUICulture)!;
     public static string IfKeypasteIsThereDeleteValueInValue => Manager.GetString("IfKeypasteIsThereDeleteValueInValue", CultureInfo.CurrentUICulture)!;
     public static string IfYouLeaveTheEnvValue => Manager.GetString("IfYouLeaveTheEnvValue", CultureInfo.CurrentUICulture)!;
@@ -1078,6 +1079,7 @@ public static class Strings
     public static string OpenIt => Manager.GetString("OpenIt", CultureInfo.CurrentUICulture)!;
     public static string OpenItem => Manager.GetString("OpenItem", CultureInfo.CurrentUICulture)!;
     public static string OpenKeePassFileLabel => Manager.GetString("OpenKeePassFileLabel", CultureInfo.CurrentUICulture)!;
+    public static string OpenKeypaste => Manager.GetString("OpenKeypaste", CultureInfo.CurrentUICulture)!;
     public static string OpenKeypasteCom => Manager.GetString("OpenKeypasteCom", CultureInfo.CurrentUICulture)!;
     public static string OpenOnKeypasteCom => Manager.GetString("OpenOnKeypasteCom", CultureInfo.CurrentUICulture)!;
     public static string OpenRecent => Manager.GetString("OpenRecent", CultureInfo.CurrentUICulture)!;

@@ -55,6 +55,9 @@ internal sealed class SharedPromptScreen : IPromptScreen
     /// <summary>How this system says who has the keyboard, for a card's box to look ready only while it lands there.</summary>
     internal IWindowKeyboard Keyboard { get; init; } = new SystemWindowKeyboard();
 
+    /// <summary>Raised on the UI thread once another card, or none, is in front, or the one in front is placed again.</summary>
+    internal event EventHandler? Moved;
+
     /// <summary>The card in front of the person, or null. Read and written on the UI thread only.</summary>
     internal WindowApprovalChannel.Showing? Showing { get; private set; }
 
@@ -101,6 +104,7 @@ internal sealed class SharedPromptScreen : IPromptScreen
         {
             Remember(card);
             Showing = null;
+            Moved?.Invoke(this, EventArgs.Empty);
         }
 
         // A card moved by the person sets where the next opens only while the line lasts.
@@ -240,6 +244,7 @@ internal sealed class SharedPromptScreen : IPromptScreen
         }
 
         _placed = card.Window.Position;
+        Moved?.Invoke(this, EventArgs.Empty);
     }
 
     // A card the person dragged away from where it opened sets where the next opens.

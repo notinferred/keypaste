@@ -23,19 +23,22 @@ public sealed partial class SessionSaver
     private readonly Func<SessionLifetime, Func<Vault, bool>, AgentSave> _write;
     private readonly TimeProvider _clock;
     private readonly Action<string>? _narrate;
+    private readonly Action<SaveEnd>? _ended;
 
     internal SessionSaver(
         ApprovalGate gate,
         Func<SessionLifetime, Vault?> unlockedFor,
         Func<SessionLifetime, Func<Vault, bool>, AgentSave> write,
         TimeProvider clock,
-        Action<string>? narrate)
+        Action<string>? narrate,
+        Action<SaveEnd>? ended = null)
     {
         _gate = gate;
         _unlockedFor = unlockedFor;
         _write = write;
         _clock = clock;
         _narrate = narrate;
+        _ended = ended;
     }
 
     /// <summary>Decides one request: checks the place, asks the person for the value, then writes and saves it.</summary>
@@ -131,9 +134,15 @@ public sealed partial class SessionSaver
         };
         var said = await _gate.AskSavingAsync($"save\0{where}\0{request.Named}", prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
+        SaveReply Ended(SaveReply reply, string? problem)
+        {
+            _ended?.Invoke(new SaveEnd(prompt.Identity.Agent, prompt.Field, prompt.Place, problem, !lifetime.IsLive));
+            return reply;
+        }
+
         if (!lifetime.IsLive || waiting.IsCancellationRequested)
         {
-            return Withdrawn(lifetime);
+            return said.Answer == ApprovalAnswer.ApprovedOnce ? Ended(Withdrawn(lifetime), SaveEnd.Withdrawn(lifetime, waiting)) : Withdrawn(lifetime);
         }
 
         if (said is not { Answer: ApprovalAnswer.ApprovedOnce, Value: { Length: > 0 } value })
@@ -155,7 +164,7 @@ public sealed partial class SessionSaver
 
         if (cancellationToken.IsCancellationRequested || !lifetime.TryCommitAfter(waiting))
         {
-            return Withdrawn(lifetime);
+            return Ended(Withdrawn(lifetime), SaveEnd.Withdrawn(lifetime, waiting));
         }
 
         EditResult? result = null;
@@ -199,29 +208,29 @@ public sealed partial class SessionSaver
 
         if (written.Late && result?.Refusal is { } late)
         {
-            return Refused(AuditMethod.VaultChanged, $"a person entered a value, and then: {SessionEditor.Said(late)}");
+            return Ended(Refused(AuditMethod.VaultChanged, $"a person entered a value, and then: {SessionEditor.Said(late)}"), SessionEditor.Said(late));
         }
 
         if (unmarked is not null)
         {
-            return Refused(AuditMethod.VaultChanged, $"a person entered a value, and then it could not be marked as typed for this agent, so it was not saved: {unmarked}");
+            return Ended(Refused(AuditMethod.VaultChanged, $"a person entered a value, and then it could not be marked as typed for this agent, so it was not saved: {unmarked}"), unmarked);
         }
 
         if (written.Unrecorded)
         {
             _narrate?.Invoke($"saved nothing at {prompt.Where}: {LoggedWrite.Unrecorded}");
-            return Refused(AuditMethod.Failed, LoggedWrite.Unrecorded);
+            return Ended(Refused(AuditMethod.Failed, LoggedWrite.Unrecorded), LoggedWrite.Unrecorded);
         }
 
         if (!written.Made)
         {
             _narrate?.Invoke($"saved nothing at {prompt.Where}: {written.SaveReason}");
             var after = written.Recorded ? "a person entered a value, and it was recorded and then not saved, so it was not made" : "a person entered a value, and the vault was not saved";
-            return Refused(written.SaveMethod, $"{after}: {written.SaveReason}");
+            return Ended(Refused(written.SaveMethod, $"{after}: {written.SaveReason}"), written.SaveReason);
         }
 
         _narrate?.Invoke($"saved {prompt.Field} at {prompt.Where} for {prompt.Client}; the agent was not given it");
-        return made with { Recorded = true };
+        return Ended(made with { Recorded = true }, null);
     }
 
     /// <summary>Whether the agent can see every item a save at the request's place could concern: the ones holding the variable, or the item named.</summary>

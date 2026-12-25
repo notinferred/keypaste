@@ -636,7 +636,8 @@ public sealed partial class ApprovalGate : IDisposable
             var deadline = Deadline.Starting(_clock, Limits.Window);
             _asking = new Asking(listed, deadline, entry);
 
-            var answer = await AskOnceAsync(token => PromptTurns.AskingAbout(entry, () => ask(token)), deadline, cancellationToken).ConfigureAwait(false);
+            var outlook = new CardOutlook(shown, () => late is not null && StaysOpen(asker!, earlier));
+            var answer = await AskOnceAsync(token => PromptTurns.AskingAbout(entry, () => CardOutlook.Asking(outlook, () => ask(token))), deadline, cancellationToken).ConfigureAwait(false);
 
             if (answer == ApprovalAnswer.TimedOut && late is not null && KeepOpen(shown!, late, asker!, same, cooldownKeys, ask, always, earlier) is { } open)
             {

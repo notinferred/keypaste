@@ -68,8 +68,8 @@ internal abstract partial class PromptViewModel
     /// <summary>Whether the footer offers Details: the card keeps facts behind it and hasn't expired.</summary>
     internal bool OffersDetails => HasDetails && !IsExpired;
 
-    /// <summary>Whether the card has a footer: Details to open, or an expired card's time and Dismiss.</summary>
-    internal bool HasFooter => OffersDetails || IsExpired;
+    /// <summary>Whether the card has a footer: Details to open, or an expired card's time and Dismiss, or when a card opened again was asked.</summary>
+    internal bool HasFooter => OffersDetails || IsExpired || HasAskedAgo;
 
     /// <summary>One quiet line under the answers saying what Always allow keeps and how long it lasts, or empty where it is not offered.</summary>
     internal virtual string AlwaysLine => string.Empty;
@@ -87,5 +87,7 @@ internal abstract partial class PromptViewModel
         OnPropertyChanged(nameof(HasAlwaysLine));
         OnPropertyChanged(nameof(OffersDetails));
         OnPropertyChanged(nameof(HasFooter));
+        OnPropertyChanged(nameof(HasAskedAgo));
+        OnPropertyChanged(nameof(HasAfterwards));
     }
 }

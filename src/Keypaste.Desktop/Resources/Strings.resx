@@ -762,6 +762,8 @@
   <data name="UpdateNow" xml:space="preserve"><value>Update now</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>What's new</value></data>
   <data name="KeypasteValueIsReady" xml:space="preserve"><value>keypaste {0} is ready.</value></data>
+  <data name="OpenKeypaste" xml:space="preserve"><value>Open keypaste</value></data>
+  <data name="HowASaveEnded" xml:space="preserve"><value>keypaste: how a save ended</value></data>
   <data name="OpenKeypasteCom" xml:space="preserve"><value>Open keypaste.com</value></data>
   <data name="UpdatedToValue" xml:space="preserve"><value>Updated to {0}.</value></data>
   <data name="InstallsWhenYouQuit" xml:space="preserve"><value>Installs when you quit.</value></data>

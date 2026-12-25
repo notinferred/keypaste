@@ -1012,6 +1012,17 @@
   <Thickness x:Key="KpPlaceCountMargin">8,0,0,0</Thickness>
   <Thickness x:Key="KpPlaceMarkMargin">0,0,8,0</Thickness>
   <Thickness x:Key="KpRailMarkMargin">0,6,6,0</Thickness>
+  <!-- Requests waiting for the person: the number on Agents' row, and the list over the agents, a two-line row each. -->
+  <x:Double x:Key="KpWaitingBadgeSize">18</x:Double>
+  <Thickness x:Key="KpWaitingBadgePadding">5,0</Thickness>
+  <CornerRadius x:Key="KpWaitingBadgeRadius">9</CornerRadius>
+  <Thickness x:Key="KpWaitingListMargin">0,0,0,8</Thickness>
+  <Thickness x:Key="KpWaitingListHeadMargin">18,14,18,6</Thickness>
+  <x:Double x:Key="KpWaitingHeadGap">8</x:Double>
+  <Thickness x:Key="KpWaitingRowPadding">12,7</Thickness>
+  <Thickness x:Key="KpWaitingRowIconMargin">0,2,0,0</Thickness>
+  <!-- How a save ended: its icon beside its words. -->
+  <x:Double x:Key="KpSaveEndGap">12</x:Double>
   <x:Double x:Key="KpSegmentedFontSize">12</x:Double>
   <CornerRadius x:Key="KpSegmentedCornerRadius">12</CornerRadius>
   <!-- A segment drawn as its own button: its words, and the edge that keeps the focus ring's room. -->

@@ -260,13 +260,14 @@ internal abstract partial class PromptViewModel : ObservableObject
         if (Opening.Length == 0)
         {
             var limit = TimeLimit(seconds);
-            Opening = (Asks.EndsWith('?', StringComparison.Ordinal), Vault) switch
+            var question = (Asks.EndsWith('?', StringComparison.Ordinal), Vault) switch
             {
                 (true, { } vault) => $"{Asks} In {vault}. {TimeSaid(limit)}",
                 (true, null) => $"{Asks} {TimeSaid(limit)}",
                 (false, { } vault) => $"{Asks}, in {vault}. {TimeSaid(limit)}",
                 _ => $"{Asks}. {TimeSaid(limit)}",
             };
+            Opening = question + NobodyWaitsSpoken;
         }
 
         if (_answerSeconds == 0)

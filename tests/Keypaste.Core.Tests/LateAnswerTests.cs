@@ -37,6 +37,8 @@ public sealed class LateAnswerTests : IDisposable
     private readonly SessionLifetime _lifetime = new("session-one");
     private readonly SessionAuthority _authority;
     private readonly SessionValues _values;
+    private readonly ConcurrentQueue<SaveEnd> _ends = [];
+    private AgentSave? _fails;
     private string _session = string.Empty;
 
     public LateAnswerTests()
@@ -60,7 +62,7 @@ public sealed class LateAnswerTests : IDisposable
             () => _log.Log,
             new SessionEnvironments(_gate, Unlocked, _clock, null),
             clock: _clock,
-            saver: new SessionSaver(_gate, Unlocked, (_, apply) => OwnersWrite.To(_vault, apply, null), _clock, narrate: null),
+            saver: new SessionSaver(_gate, Unlocked, (_, apply) => OwnersWrite.To(_vault, apply, _fails), _clock, narrate: null, ended: _ends.Enqueue),
             values: _values);
     }
 
@@ -482,6 +484,7 @@ public sealed class LateAnswerTests : IDisposable
 
         Assert.Equal(AuditDecision.Granted, (await asked).Decision);
         Assert.Equal(_typed, _vault.Find(_github)!.Password);
+        Assert.True(Assert.Single(_ends).Saved);
     }
 
     [Theory]
@@ -629,6 +632,44 @@ public sealed class LateAnswerTests : IDisposable
 
         Assert.Contains("deploy the site", _log.Text(), StringComparison.Ordinal);
         Assert.DoesNotContain("something else", _log.Text(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_owner_is_told_once_that_a_save_answered_late_is_saved_and_never_the_value()
+    {
+        await UnansweredAsync(() => SaveAsync());
+        Assert.Empty(_ends);
+
+        await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
+        await Eventually.HoldsAsync(() => !_ends.IsEmpty, TimeSpan.FromSeconds(10), "the owner was not told");
+
+        var end = Assert.Single(_ends);
+        Assert.True(end.Saved);
+        Assert.Equal(("password", "github", false), (end.Field, end.Where, end.Locked));
+        Assert.DoesNotContain(_typed, end.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_owner_is_told_why_a_save_they_allowed_was_not_made()
+    {
+        _fails = new AgentSave(AgentSaveOutcome.Failed, "the disk is full");
+        await UnansweredAsync(() => SaveAsync());
+
+        await AnsweredLaterAsync(ApprovalAnswer.ApprovedOnce);
+        await Eventually.HoldsAsync(() => !_ends.IsEmpty, TimeSpan.FromSeconds(10), "the owner was not told");
+
+        Assert.Equal("the disk is full", Assert.Single(_ends).Problem);
+    }
+
+    [Fact]
+    public async Task The_owner_is_told_nothing_of_a_save_the_person_refused()
+    {
+        await UnansweredAsync(() => SaveAsync());
+        await AnsweredLaterAsync(ApprovalAnswer.Denied);
+
+        var told = await EventuallyAsync(() => SaveAsync(waits: false), reply => reply.Method != AuditMethod.TimedOut);
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (told.Decision, told.Method));
+        Assert.Empty(_ends);
     }
 
     private static async Task<(AuditDecision, AuditMethod)> DecidedAsync(Task<CredentialReply> asked)

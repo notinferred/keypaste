@@ -283,7 +283,11 @@ One quiet line under the answers says what Always allow keeps and how long; Ever
 
 While an agent holds an Always allow that lasts until the vault locks, a strip at the window's foot says so, such as "Claude Code has access until lock", with Review, which opens the agent in Agents, and End, which ends those answers at once. End leaves the agent's saved rules, which last until you remove them; when it has some, the strip counts them, such as "+ 2 saved rules", beside Review. With several agents the strip says how many and Review opens Agents.
 
-Several waiting requests show one card at a time, saying which it is, such as "2 of 3", with arrows to step through them; each request's 45 seconds start when its card first shows. A card that runs out of time says "Expired, nothing was given" until you dismiss it.
+Several waiting requests show one card at a time, saying which it is, such as "2 of 3", with arrows to step through them; each request's 45 seconds start when its card first shows. An agent's card that runs out of time steps aside into Waiting for you.
+
+Waiting for you, at the top of Agents, lists the requests you haven't answered, the oldest first, each with what is asked, who asks and how long ago. The number on Agents in the sidebar counts them with any card on screen. Choosing one opens its card again in front of any other, with when it was asked and what follows an allow: a save or a change to an item is made at once, and a value or a command is given when the agent asks again. A request waits for an hour, at most twelve wait, three from each agent, and locking the vault ends them. A card that can't be answered later, such as a browser's, or whose agent gave up, says "Expired, nothing was given" until you dismiss it.
+
+After you allow an agent's save, a notice where the card was says it is saved, and goes after four seconds. One that couldn't be saved says why and stays until you choose Dismiss or Open keypaste. A notice never takes the keyboard and stands clear of a card on screen.
 
 A click on an allow works once the prompt has focus; Return and Space wait a second. The [search shortcut](#search-from-any-app) brings a waiting prompt forward the same way, with nothing focused. [Approvals](approvals.md) owns the prompt, what each answer keeps and the log.
 

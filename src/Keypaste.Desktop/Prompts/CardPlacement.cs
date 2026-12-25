@@ -60,6 +60,48 @@ internal static class CardPlacement
         }
     }
 
+    /// <summary>Moves a notice to where a card opens, or clear of <paramref name="card"/> while one is there.</summary>
+    internal static void Place(PromptWindow notice, PromptWindow? card)
+    {
+        Place(notice);
+
+        if (card is not { IsVisible: true } || notice.Screens is not { Primary: { } screen })
+        {
+            return;
+        }
+
+        var area = ScreenArea.Of(screen);
+        notice.Position = ClearOf(
+            area.WorkingArea,
+            Drawn(notice.Position, notice, area.Scaling),
+            Drawn(card.Position, card, area.Scaling),
+            (int)Math.Round(Math.Max(Gap.Top, Gap.Bottom) * area.Scaling)) - Corner(notice, area.Scaling);
+    }
+
+    /// <summary>Where a notice goes beside a card, both as drawn without their shadows: past the card's inner edge, or at its left where that leaves the work area.</summary>
+    /// <param name="area">The work area.</param>
+    /// <param name="notice">The notice where it would open.</param>
+    /// <param name="card">The card.</param>
+    /// <param name="gap">The room between them.</param>
+    internal static PixelPoint ClearOf(PixelRect area, PixelRect notice, PixelRect card, int gap)
+    {
+        if (!notice.Intersects(card))
+        {
+            return notice.Position;
+        }
+
+        var under = card.Bottom + gap;
+        var over = card.Y - gap - notice.Height;
+        var y = AtBottom ? over : under;
+        return y >= area.Y && y + notice.Height <= area.Bottom ? new PixelPoint(notice.X, y) : new PixelPoint(card.X - gap - notice.Width, notice.Y);
+    }
+
+    private static PixelPoint Corner(PromptWindow window, double scaling) =>
+        new((int)Math.Round(window.ShadowBand.Left * scaling), (int)Math.Round(window.ShadowBand.Top * scaling));
+
+    private static PixelRect Drawn(PixelPoint position, PromptWindow window, double scaling) =>
+        new(position + Corner(window, scaling), PixelSize.FromSize(window.ClientSize.Deflate(window.ShadowBand), scaling));
+
     // The menu bar icon in the screen's units on macOS, else null.
     private static PixelRect? Icon(Screen screen, double scaling) =>
         MacStatusItem.Frame(screen.Bounds.Height / scaling) is { } frame ? PixelRect.FromRect(frame, scaling) : null;

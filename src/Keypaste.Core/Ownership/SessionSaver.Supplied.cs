@@ -36,9 +36,18 @@ public sealed partial class SessionSaver
         var where = request.ForProject ? request.Where : TerminalEdit.PathOf(holder);
         var said = await _gate.AskAsync($"save\0{where}\0{request.Named}", prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
+        SaveReply Ended(SaveReply reply, string? problem)
+        {
+            var place = said.Target is { } at && targets[at] is var picked && (picked.Member is not null || !request.ForProject)
+                ? picked.Shown.Title
+                : prompt.Place;
+            _ended?.Invoke(new SaveEnd(prompt.Identity.Agent, prompt.Field, place, problem, !lifetime.IsLive));
+            return reply;
+        }
+
         if (!lifetime.IsLive || waiting.IsCancellationRequested)
         {
-            return Withdrawn(lifetime);
+            return said.Answer == ApprovalAnswer.ApprovedOnce ? Ended(Withdrawn(lifetime), SaveEnd.Withdrawn(lifetime, waiting)) : Withdrawn(lifetime);
         }
 
         if (said is not { Answer: ApprovalAnswer.ApprovedOnce, Target: { } index })
@@ -60,7 +69,7 @@ public sealed partial class SessionSaver
 
         if (cancellationToken.IsCancellationRequested || !lifetime.TryCommitAfter(waiting))
         {
-            return Withdrawn(lifetime);
+            return Ended(Withdrawn(lifetime), SaveEnd.Withdrawn(lifetime, waiting));
         }
 
         var chosen = targets[index];
@@ -122,24 +131,25 @@ public sealed partial class SessionSaver
 
         if (refusal is not null || written.Late)
         {
-            return Refused(AuditMethod.VaultChanged, $"a person chose to save the value, and then: {refusal ?? "the vault changed while they were asked"}");
+            var changed = refusal ?? "the vault changed while they were asked";
+            return Ended(Refused(AuditMethod.VaultChanged, $"a person chose to save the value, and then: {changed}"), refusal ?? "the vault changed while you were asked");
         }
 
         if (written.Unrecorded)
         {
             _narrate?.Invoke($"saved nothing at {where}: {LoggedWrite.Unrecorded}");
-            return Refused(AuditMethod.Failed, LoggedWrite.Unrecorded);
+            return Ended(Refused(AuditMethod.Failed, LoggedWrite.Unrecorded), LoggedWrite.Unrecorded);
         }
 
         if (!written.Made)
         {
             _narrate?.Invoke($"saved nothing at {where}: {written.SaveReason}");
             var after = written.Recorded ? "a person chose to save the value, and it was recorded and then not saved, so it was not made" : "a person chose to save the value, and the vault was not saved";
-            return Refused(written.SaveMethod, $"{after}: {written.SaveReason}");
+            return Ended(Refused(written.SaveMethod, $"{after}: {written.SaveReason}"), written.SaveReason);
         }
 
         _narrate?.Invoke($"saved {prompt.Field} from {prompt.Client} at {made.Where}, marked as supplied by it");
-        return made with { Recorded = true };
+        return Ended(made with { Recorded = true }, null);
     }
 
     /// <summary>

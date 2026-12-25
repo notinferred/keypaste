@@ -109,6 +109,9 @@ public sealed record ValuePrompt
     /// <summary>Whether it asks for an item's field rather than a project's variable.</summary>
     public bool ForField => Item.Length > 0;
 
+    /// <summary>Where it goes in few words: the item's title, or the project and environment.</summary>
+    public string Place => ForField ? Item[(Item.LastIndexOf('/', StringComparison.Ordinal) + 1)..] : $"{Project} {Stage}";
+
     /// <summary>A prompt for an agent's request for a project's variable or an item's field, sanitizing everything untrusted on the way in.</summary>
     /// <param name="client">The client's asserted name, or null.</param>
     /// <param name="label">The bridge's label, or null.</param>
