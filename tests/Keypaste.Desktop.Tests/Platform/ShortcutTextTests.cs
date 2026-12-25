@@ -1,5 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.GlobalShortcuts;
@@ -58,6 +62,27 @@ public sealed class ShortcutTextTests
         Assert.Equal(ShortcutText.ReturnIcon, sign.Icon);
         Assert.True(sign is { Size: > 0, Bounds.Width: > 0, IsEffectivelyVisible: true }, "Return's sign takes no room in its row");
         Assert.DoesNotContain(keys, text => text.Text is "Enter" or "↩" or "↵");
+    }));
+
+    /// <summary>A Mac's Move to Trash draws ⌫ as the library's icon after its ⌘, since the bundled character for it lies over the mark before it.</summary>
+    [Fact]
+    public Task Move_to_Trash_draws_Backspace_as_an_icon_beside_its_Command() => HeadlessSession.On(() => As("MacOS", () =>
+    {
+        using var shell = new RenderedShell("keypaste-shortcut-trash-");
+        var keys = new TextBlock();
+        shell.Window.Content = keys;
+        MenuKeys.SetOf(keys, new KeyGesture(Key.Back, KeyModifiers.Meta));
+        shell.Settle();
+
+        Assert.Equal("⌘", string.Concat(keys.Inlines!.OfType<Run>().Select(run => run.Text)));
+        var sign = Assert.Single(keys.GetVisualDescendants().OfType<KpIcon>());
+        Assert.Equal(ShortcutText.BackspaceIcon, sign.Icon);
+        using var marks = new TextLayout("⌘", new Typeface(keys.FontFamily), keys.FontSize, null);
+        Assert.True(sign.TranslatePoint(default, keys)!.Value.X >= marks.WidthIncludingTrailingWhitespace - 0.1, "Backspace's sign lies over the mark before it");
+
+        MenuKeys.SetOf(keys, new KeyGesture(Key.D, KeyModifiers.Meta));
+        Assert.Equal("⌘D", keys.Text);
+        Assert.Empty(keys.GetVisualDescendants().OfType<KpIcon>());
     }));
 
     private static void As(string system, Action act)
