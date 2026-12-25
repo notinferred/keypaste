@@ -51,6 +51,9 @@ public sealed class FollowedReference
         Steps = steps;
     }
 
+    /// <summary>The same with its source's field as another type, for a caller that gives what its own type would not.</summary>
+    internal FollowedReference As(FieldType type) => new(Source, Field, Refusal, Value, type, Fields, Steps);
+
     /// <summary>The item the chain of references ends at, with its UUID; null when <see cref="Refusal"/> says why it ends nowhere.</summary>
     public EntryName? Source { get; }
 

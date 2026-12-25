@@ -38,6 +38,10 @@ public sealed class KeptEnvTextTests
     [InlineData("it's $(id)", KeptEnvReader.Literal, KeptEnvFormProblem.Dollar)]
     [InlineData("${b}", KeptEnvReader.Python, KeptEnvFormProblem.Dollar)]
     [InlineData(@"a\$b", KeptEnvReader.Expanding, KeptEnvFormProblem.Dollar)]
+    [InlineData(@"a\$!", KeptEnvReader.Any, KeptEnvFormProblem.Dollar)]
+    [InlineData(@"cost\$", KeptEnvReader.Expanding, KeptEnvFormProblem.Dollar)]
+    [InlineData("it's $$", KeptEnvReader.Any, KeptEnvFormProblem.Dollar)]
+    [InlineData("it's $!x", KeptEnvReader.LiteralAndPython, KeptEnvFormProblem.Dollar)]
     [InlineData(@"a\\b", KeptEnvReader.Any, KeptEnvFormProblem.Backslash)]
     [InlineData(@"C:\", KeptEnvReader.Any, KeptEnvFormProblem.Backslash)]
     [InlineData(@"C:\", KeptEnvReader.Literal, KeptEnvFormProblem.Backslash)]
@@ -72,7 +76,7 @@ public sealed class KeptEnvTextTests
         var bytes = (byte[])[.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(_file)];
         var text = Read(bytes);
 
-        Assert.Equal(bytes, text.With([.. text.Names.Select(name => Line(name, text.Values[name]))], new HashSet<string>(), [], out var left, out _).ToBytes());
+        Assert.Equal(bytes, text.With([.. text.Names.Select(name => Line(name, text.Values[name]))], KeptEnvReader.Any, [], out var left, out _).ToBytes());
         Assert.Empty(left);
     }
 
@@ -89,38 +93,28 @@ public sealed class KeptEnvTextTests
         Assert.Equal("export A=1\nexport B=2\n", With("export A=1\n", [("A", "1"), ("B", "2")]));
 
     [Fact]
-    public void A_name_the_stage_lacks_keeps_its_place_and_comment_until_it_is_back()
-    {
-        var text = Read(Encoding.UTF8.GetBytes("A=1\nB=2 # why\nC=3\n"));
-        var without = text.With([Line("A", "1"), Line("C", "3")], new HashSet<string> { "B" }, [], out _, out _);
-
-        Assert.Equal("A=1\n# B has no value here (keypaste) # why\nC=3\n", Encoding.UTF8.GetString(without.ToBytes()));
-        Assert.Equal("A=1\nB=5 # why\nC=3\n", With(Encoding.UTF8.GetString(without.ToBytes()), [("A", "1"), ("B", "5"), ("C", "3")]));
-    }
-
-    [Fact]
     public void A_line_no_other_stage_has_goes_whole() =>
         Assert.Equal("A=1\n", With("A=1\nB=2\n", [("A", "1")]));
 
     [Fact]
     public void A_comment_holding_a_secret_of_the_stage_left_goes_with_it()
     {
-        var text = Read(Encoding.UTF8.GetBytes("# was sk-made-up-1\n# keep me\nA=sk-made-up-1 # sk-made-up-1\n"));
-        var next = text.With([Line("A", "other")], new HashSet<string>(), ["sk-made-up-1"], out _, out var removed);
+        var text = Read(Encoding.UTF8.GetBytes("# was sk-made-up-1\n# keep me, sk-made-up-12 and task-made-up-1 are others\nA=sk-made-up-1 # sk-made-up-1\n"));
+        var next = text.With([Line("A", "other")], KeptEnvReader.Any, ["sk-made-up-1"], out _, out var removed);
 
-        Assert.Equal("# keep me\nA=other\n", Encoding.UTF8.GetString(next.ToBytes()));
+        Assert.Equal("# keep me, sk-made-up-12 and task-made-up-1 are others\nA=other\n", Encoding.UTF8.GetString(next.ToBytes()));
         Assert.Equal(2, removed);
     }
 
     [Fact]
     public void A_value_with_no_form_leaves_its_line_unless_the_line_says_it_already()
     {
-        var kept = Read(Encoding.UTF8.GetBytes("A=\"x$y\"\n")).With([Line("A", "x$y")], new HashSet<string>(), [], out var none, out _);
-        var gone = Read(Encoding.UTF8.GetBytes("A=old\n")).With([Line("A", "x$y")], new HashSet<string>(), [], out var left, out _);
+        var kept = Read(Encoding.UTF8.GetBytes("A=\"x$y\"\n")).With([Line("A", "x$y")], KeptEnvReader.Any, [], out var none, out _);
+        var gone = Read(Encoding.UTF8.GetBytes("A=old\n")).With([Line("A", "x$y")], KeptEnvReader.Any, [], out var left, out _);
 
         Assert.Equal("A=\"x$y\"\n", Encoding.UTF8.GetString(kept.ToBytes()));
         Assert.Empty(none);
-        Assert.Equal("# A has no value here (keypaste)\n", Encoding.UTF8.GetString(gone.ToBytes()));
+        Assert.Empty(gone.ToBytes());
         Assert.Equal([("A", KeptEnvFormProblem.Dollar)], left);
     }
 
@@ -141,7 +135,7 @@ public sealed class KeptEnvTextTests
     }
 
     private static string With(string file, IReadOnlyList<(string Name, string Value)> values) =>
-        Encoding.UTF8.GetString(Read(Encoding.UTF8.GetBytes(file)).With([.. values.Select(each => Line(each.Name, each.Value))], new HashSet<string>(), [], out _, out _).ToBytes());
+        Encoding.UTF8.GetString(Read(Encoding.UTF8.GetBytes(file)).With([.. values.Select(each => Line(each.Name, each.Value))], KeptEnvReader.Any, [], out _, out _).ToBytes());
 
     private static KeptEnvLine Line(string name, string value) =>
         new(name, value, KeptEnvForm.TryWrite(value, KeptEnvReader.Any, out var written, out var problem) ? written : null, problem);

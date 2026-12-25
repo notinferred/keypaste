@@ -2,9 +2,11 @@ using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
+using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
 using Xunit;
 
@@ -32,6 +34,9 @@ public sealed class KeptEnvFilesTests : IDisposable
 
     // Runs once, just before a file is replaced, where another program could still save it.
     private Action? _meanwhile;
+
+    // Runs each time Git is asked, between the look at a file and its replacement.
+    private Action? _whileGitLooks;
 
     public KeptEnvFilesTests()
     {
@@ -104,7 +109,7 @@ public sealed class KeptEnvFilesTests : IDisposable
 
         Assert.True(_files.Switch(_folder.Path_, ".env", "dev").Done);
         Assert.Equal(
-            before.Replace($"# old key {_devKey}\n", string.Empty, StringComparison.Ordinal) + "# SENTRY has no value here (keypaste)\n",
+            before.Replace($"# old key {_devKey}\n", string.Empty, StringComparison.Ordinal).Replace($"\"{_devKey}\"", _devKey, StringComparison.Ordinal),
             File.ReadAllText(EnvPath));
     }
 
@@ -126,36 +131,64 @@ public sealed class KeptEnvFilesTests : IDisposable
 
         Save("dev", ("PORT", ""));
         _files.Refresh();
-        Assert.Equal($"{KeptEnvText.Header}API_KEY={_devKey}\n# PORT has no value here (keypaste)\n", File.ReadAllText(EnvPath));
+        Assert.Equal($"{KeptEnvText.Header}API_KEY={_devKey}\n", File.ReadAllText(EnvPath));
     }
 
     [Fact]
-    public void A_persons_own_empty_line_stays_and_comes_back_after_a_switch()
+    public void A_persons_own_empty_line_stays()
     {
         Save("dev", ("PORT", ""));
         File.WriteAllText(EnvPath, $"API_KEY={_devKey}\nPORT=\n");
         TurnOn();
-        Assert.Equal($"API_KEY={_devKey}\nPORT=\n", File.ReadAllText(EnvPath));
+        Save("dev", ("API_KEY", "changed-1"));
+        _files.Refresh();
 
-        Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
-        Assert.DoesNotContain("PORT=", File.ReadAllText(EnvPath), StringComparison.Ordinal);
-        Assert.True(_files.Switch(_folder.Path_, ".env", "dev").Done);
-        Assert.StartsWith($"API_KEY={_devKey}\nPORT=\n", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+        Assert.Equal("API_KEY=changed-1\nPORT=\n", File.ReadAllText(EnvPath));
     }
 
     [Fact]
-    public void A_private_key_on_the_persons_own_line_stays_until_the_stage_changes()
+    public void A_note_beside_a_variable_the_next_stage_lacks_stays_as_a_comment()
     {
-        Special("SIGNING", FieldType.PrivateKey, "made-up-private-1");
-        _vault.Save();
-        File.WriteAllText(EnvPath, $"API_KEY={_devKey}\nPORT=8080\nSIGNING=made-up-private-1\n");
+        File.WriteAllText(EnvPath, $"API_KEY={_devKey}\nPORT=8080 # ask Kim first\n");
         TurnOn();
-        Assert.Equal("made-up-private-1", Values()["SIGNING"]);
 
         Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
-        Assert.DoesNotContain("made-up-private-1", File.ReadAllText(EnvPath), StringComparison.Ordinal);
-        Assert.True(_files.Switch(_folder.Path_, ".env", "dev").Done);
-        Assert.DoesNotContain("made-up-private-1", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+
+        Assert.Equal($"API_KEY={_prodKey}\n# ask Kim first\nSENTRY=made-up-sentry-1\n", File.ReadAllText(EnvPath));
+    }
+
+    [Fact]
+    public void A_private_key_is_written_and_told_of_once()
+    {
+        const string key = "-----BEGIN PRIVATE KEY-----\nmade+up/1=\n-----END PRIVATE KEY-----\n";
+        Special("SIGNING", FieldType.PrivateKey, key);
+        var item = new EntryName(EnvConvention.GroupPath("app"), "SIGNING");
+        Special("LINKED", FieldType.Reference, FieldReferences.To(item with { Uuid = _vault.EntryUuid(item) }, "SIGNING"));
+        _vault.Save();
+
+        Assert.Equal(["LINKED", "SIGNING"], Preview().PrivateKeys.Order(StringComparer.Ordinal));
+        TurnOn();
+        Assert.Equal((key, key), (Values()["SIGNING"], Values()["LINKED"]));
+        Assert.Equal(["LINKED", "SIGNING"], _files.States[0].NewPrivateKeys.Order(StringComparer.Ordinal));
+
+        // Nobody has shown it yet, so the next pass and the next unlock still say so.
+        var state = Assert.Single(Files().Refresh());
+        Assert.Equal(2, state.NewPrivateKeys.Count);
+
+        _files.ToldOfPrivateKeys(state);
+        Assert.Empty(_files.States[0].NewPrivateKeys);
+        Save("dev", ("PORT", "9090"));
+        Assert.Empty(Assert.Single(_files.Refresh()).NewPrivateKeys);
+    }
+
+    [Fact]
+    public void An_expired_private_key_is_left_out_as_any_value_is()
+    {
+        Special("SIGNING", FieldType.PrivateKey, "made-up-private-1");
+        _vault.SetExpiryUnchecked(new EntryName(EnvConvention.GroupPath("app"), "SIGNING"), _clock.GetUtcNow().AddDays(-1));
+        _vault.Save();
+
+        Assert.Contains("expired", Assert.Single(Preview().LeftOut).Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -412,7 +445,10 @@ public sealed class KeptEnvFilesTests : IDisposable
         File.WriteAllText(EnvPath, $"API_KEY={_devKey}\nPORT=1\n");
         File.Delete(MarksPath);
 
-        Assert.Equal(KeptEnvStatus.ChangedByHand, Assert.Single(_files.Refresh()).Status);
+        var asked = Assert.Single(_files.Refresh());
+        Assert.Equal((KeptEnvStatus.NotConfirmed, KeptEnvDoubt.NoRecord), (asked.Status, asked.Doubt));
+        Assert.False(_files.TurnOff(_folder.Path_, ".env", removeFile: true).Done);
+        Assert.Equal(KeptEnvStatus.ChangedByHand, _files.Confirm(asked).State!.Status);
         Assert.Equal("1", Values()["PORT"]);
     }
 
@@ -661,19 +697,23 @@ public sealed class KeptEnvFilesTests : IDisposable
         _vault.Save();
 
         var shown = Preview();
-        Assert.Equal(["API_KEY", "MAIL", "PORT"], shown.Names.Order(StringComparer.Ordinal));
-        Assert.Equal(["CODE", "PRICE", "SIGNING"], shown.LeftOut.Select(each => each.Name));
+        Assert.Equal(["API_KEY", "MAIL", "PORT", "SIGNING"], shown.Names.Order(StringComparer.Ordinal));
+        Assert.Equal(["CODE", "PRICE"], shown.LeftOut.Select(each => each.Name));
         Assert.Equal(KeptEnvFormProblem.Dollar, shown.LeftOut[1].Form);
 
         TurnOn();
         Assert.Equal("mail-made-up-1", Values()["MAIL"]);
-        Assert.DoesNotContain("made-up-private-1", File.ReadAllText(EnvPath), StringComparison.Ordinal);
 
         _files.SetReader(_folder.Path_, ".env", KeptEnvReader.Literal);
         Assert.Contains("PRICE='cost$five'\n", File.ReadAllText(EnvPath), StringComparison.Ordinal);
         _files.SetReader(_folder.Path_, ".env", KeptEnvReader.Expanding);
         Assert.Contains("PRICE='cost\\$five'\n", File.ReadAllText(EnvPath), StringComparison.Ordinal);
-        _files.SetReader(_folder.Path_, ".env", KeptEnvReader.Any);
+        var asked = _files.SetReader(_folder.Path_, ".env", KeptEnvReader.Any).State!;
+        Assert.Equal((KeptEnvStatus.LeavesOut, true), (asked.Status, asked.IsBehind));
+        Assert.Equal(["PRICE"], asked.Unanswered);
+        Assert.Contains("PRICE='cost\\$five'\n", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+
+        Assert.Equal(KeptEnvStatus.UpToDate, _files.GoWithout(asked).State!.Status);
         Assert.DoesNotContain("five", File.ReadAllText(EnvPath), StringComparison.Ordinal);
     }
 
@@ -761,7 +801,7 @@ public sealed class KeptEnvFilesTests : IDisposable
     [InlineData("composer.json", "{}")]
     [InlineData("Makefile", "include .env\n")]
     [InlineData("compose.yaml", "services: {}\n")]
-    public void A_reader_that_comes_later_and_would_read_the_value_wrong_takes_it_out(string file, string text)
+    public void A_reader_that_comes_later_and_would_read_the_value_wrong_is_asked_about(string file, string text)
     {
         File.WriteAllText(_folder.File_("package.json"), """{"devDependencies":{"vite":"^8.0.0"}}""");
         Save("dev", ("PORT", "$2b$10$madeup"));
@@ -771,8 +811,10 @@ public sealed class KeptEnvFilesTests : IDisposable
         File.WriteAllText(_folder.File_(file), text);
         var state = Assert.Single(_files.Refresh());
 
-        Assert.Equal("PORT", Assert.Single(state.LeftOut).Name);
-        Assert.DoesNotContain("madeup", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+        Assert.Equal((KeptEnvStatus.LeavesOut, true), (state.Status, state.IsBehind));
+        Assert.Equal(["PORT"], state.Unanswered);
+        Assert.Contains("madeup", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+        Assert.Equal(file == "compose.yaml" ? KeptEnvReader.Any : KeptEnvReader.Expanding, state.Suggestion?.Reader ?? KeptEnvReader.Any);
     }
 
     [Fact]
@@ -852,15 +894,512 @@ public sealed class KeptEnvFilesTests : IDisposable
     {
         TurnOn();
         var written = File.ReadAllText(EnvPath);
-        string[] left = [EnvPath + ".keypaste-0011223344556677.tmp", EnvPath + ".keypaste-0011223344556677.old", EnvPath + ".keypaste-8899aabbccddeeff.old"];
-        File.WriteAllText(left[0], "A=1\n");
-        File.WriteAllText(left[1], written);
-        File.WriteAllText(left[2], "A=mine\n");
-        Array.ForEach(left, file => File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddHours(-1)));
+        var ours = Leftover("0011223344556677", ("part", "A="), ("next", written), ("before", written));
+        var theirs = Leftover("8899aabbccddeeff", ("next", "A=mine\n"));
 
         _files.Refresh();
 
-        Assert.Equal([EnvPath, left[2]], Directory.GetFiles(_folder.Path_).Order(StringComparer.Ordinal));
+        Assert.False(Directory.Exists(ours));
+        Assert.Equal("A=mine\n", File.ReadAllText(Path.Combine(theirs, "next")));
+    }
+
+    [Fact]
+    public void The_only_copy_left_by_a_stopped_replacement_goes_back()
+    {
+        File.WriteAllText(EnvPath, $"# my notes\nAPI_KEY={_devKey}\n");
+        TurnOn();
+        var written = File.ReadAllText(EnvPath);
+        File.Delete(EnvPath);
+        var aside = Leftover("0011223344556677", ("before", written));
+
+        Assert.Equal(KeptEnvStatus.UpToDate, Assert.Single(_files.Refresh()).Status);
+        Assert.Equal(written, File.ReadAllText(EnvPath));
+        Assert.False(Directory.Exists(aside));
+    }
+
+    [Fact]
+    public void A_restored_vaults_choice_is_followed_once_the_person_confirms_it()
+    {
+        TurnOn();
+        Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
+        var earlier = Copy();
+        Assert.True(_files.Switch(_folder.Path_, ".env", "dev").Done);
+        PutEarlierVaultBack(earlier);
+
+        var asked = Assert.Single(_files.Refresh());
+        Assert.Equal((KeptEnvStatus.NotConfirmed, KeptEnvDoubt.OtherStage, "prod", "dev"), (asked.Status, asked.Doubt, asked.Stage, asked.FileStage));
+        Assert.False(_files.Confirm(asked with { Stage = "dev" }).Done);
+
+        Assert.Equal(KeptEnvStatus.UpToDate, _files.Confirm(asked).State!.Status);
+        Assert.Equal(_prodKey, Values()["API_KEY"]);
+    }
+
+    [Fact]
+    public void Another_folder_at_the_path_is_asked_about_and_one_put_there_at_the_last_moment_gets_nothing()
+    {
+        TurnOn();
+        var away = _folder.Path_ + "-away";
+
+        try
+        {
+            Save("dev", ("PORT", "9090"));
+            _meanwhile = () =>
+            {
+                Directory.Move(_folder.Path_, away);
+                Directory.CreateDirectory(_folder.Path_);
+                Directory.SetCreationTimeUtc(_folder.Path_, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            };
+            Assert.Equal(KeptEnvStatus.CannotWrite, Assert.Single(_files.Refresh()).Status);
+            Assert.False(File.Exists(EnvPath));
+
+            var asked = Assert.Single(_files.Refresh());
+            Assert.Equal((KeptEnvStatus.NotConfirmed, KeptEnvDoubt.OtherFolder), (asked.Status, asked.Doubt));
+            Assert.False(File.Exists(EnvPath));
+
+            Assert.Equal(KeptEnvStatus.UpToDate, _files.Confirm(asked).State!.Status);
+            Assert.Equal("9090", Values()["PORT"]);
+        }
+        finally
+        {
+            if (Directory.Exists(away))
+            {
+                Directory.Delete(away, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_copy_of_the_folder_put_in_its_place_during_a_write_gets_nothing()
+    {
+        _folder.Init();
+        _files.IgnoreInGit(_folder.Path_, ".env", out _);
+        TurnOn();
+        Save("dev", ("PORT", "9090"));
+        var away = _folder.Path_ + "-away";
+        var other = Directory.CreateDirectory(_folder.Path_ + "-other").FullName;
+        File.Copy(EnvPath, Path.Combine(other, ".env"));
+        File.Copy(_folder.File_(".gitignore"), Path.Combine(other, ".gitignore"));
+        Assert.True(GitFolder.Runner.Run("git", ["init", "-q", other], null, new UTF8Encoding(false), TimeSpan.FromSeconds(30)).Succeeded);
+        Directory.SetCreationTimeUtc(other, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        try
+        {
+            _whileGitLooks = () =>
+            {
+                _whileGitLooks = null;
+                Directory.Move(_folder.Path_, away);
+                Directory.Move(other, _folder.Path_);
+            };
+
+            Assert.Equal(KeptEnvDoubt.OtherFolder, Assert.Single(_files.Refresh()).Doubt);
+            Assert.Equal("8080", Values()["PORT"]);
+        }
+        finally
+        {
+            Directory.Move(_folder.Path_, other);
+            Directory.Move(away, _folder.Path_);
+            GitFolder.Delete(other);
+        }
+    }
+
+    [Fact]
+    public void A_new_variable_with_no_form_is_asked_about_while_the_rest_is_written()
+    {
+        TurnOn();
+        Save("dev", ("PORT", "9090"), ("NEW", "it's \"5\""));
+
+        var state = Assert.Single(_files.Refresh());
+
+        Assert.Equal((KeptEnvStatus.LeavesOut, false), (state.Status, state.IsBehind));
+        Assert.Equal(["NEW"], state.Unanswered);
+        Assert.Equal("9090", Values()["PORT"]);
+        Assert.Equal(KeptEnvStatus.UpToDate, _files.GoWithout(state).State!.Status);
+        Assert.Equal(KeptEnvStatus.UpToDate, Assert.Single(_files.Refresh()).Status);
+    }
+
+    [Theory]
+    [InlineData("composer.json", "{}", KeptEnvReader.Expanding)]
+    [InlineData("requirements.txt", "python-dotenv==1.2.4\n", KeptEnvReader.Any)]
+    public void What_the_folder_suggests_is_offered_where_it_is_not_sure(string file, string text, KeptEnvReader offered)
+    {
+        File.WriteAllText(_folder.File_("package.json"), """{"devDependencies":{"vite":"^3.0.0"}}""");
+        File.WriteAllText(_folder.File_(file), text);
+        Save("dev", ("PORT", "a$b"));
+
+        var shown = Preview();
+
+        Assert.Null(shown.Guess);
+        Assert.Equal("PORT", Assert.Single(shown.LeftOut).Name);
+        Assert.Equal(offered, shown.Suggestion?.Reader ?? KeptEnvReader.Any);
+        Assert.Equal(offered == KeptEnvReader.Any ? string.Empty : "Vite", string.Join(",", shown.Suggestion?.Readers ?? []));
+    }
+
+    [Fact]
+    public void Another_env_file_that_gives_a_program_another_value_is_said()
+    {
+        File.WriteAllText(_folder.File_(".env.development"), $"API_KEY={_devKey}\n");
+        File.WriteAllText(_folder.File_(".env.local"), "PORT=1\n");
+        File.WriteAllText(_folder.File_(".env.example"), "API_KEY=yours\n");
+        TurnOn();
+        Assert.Equal([".env.local: PORT"], Said());
+
+        Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
+        Assert.Equal([".env.development: API_KEY"], Said());
+
+        IEnumerable<string> Said() => _files.States[0].Overrides.Select(each => $"{each.File}: {string.Join(",", each.Names)}");
+    }
+
+    [Fact]
+    public void An_error_nobody_foresaw_leaves_no_file_said_to_be_up_to_date()
+    {
+        TurnOn();
+        Save("dev", ("PORT", "9090"));
+        _meanwhile = () => throw new InvalidOperationException("made up");
+
+        Assert.Throws<InvalidOperationException>(() => _files.Refresh());
+
+        var state = Assert.Single(_files.States);
+        Assert.Equal((KeptEnvStatus.CannotWrite, KeptEnvDiskProblem.Failed), (state.Status, state.Problem));
+        Assert.Equal(KeptEnvStatus.UpToDate, Assert.Single(_files.Refresh()).Status);
+    }
+
+    [Fact]
+    public void Restoring_an_earlier_vault_does_not_bring_back_a_file_turned_off()
+    {
+        TurnOn();
+        var earlier = Copy();
+        Assert.True(_files.TurnOff(_folder.Path_, ".env", removeFile: true).Done);
+
+        PutEarlierVaultBack(earlier);
+        _files.Refresh();
+
+        Assert.False(File.Exists(EnvPath), "the file is back: " + string.Join(",", File.Exists(EnvPath) ? Values().Keys : []));
+    }
+
+    [Fact]
+    public void Restoring_an_earlier_vault_does_not_switch_the_stage_by_itself()
+    {
+        TurnOn();
+        Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
+        var earlier = Copy();
+        Assert.True(_files.Switch(_folder.Path_, ".env", "dev").Done);
+
+        PutEarlierVaultBack(earlier);
+        var state = Assert.Single(_files.Refresh());
+
+        Assert.True(Values()["API_KEY"] == _devKey, $"the file holds prod's key and the state is {state.Status}");
+    }
+
+    [Fact]
+    public void Opening_a_copy_of_the_vault_does_not_bring_back_a_file_turned_off()
+    {
+        TurnOn();
+        var earlier = Copy();
+        Assert.True(_files.TurnOff(_folder.Path_, ".env", removeFile: true).Done);
+
+        using var copy = ClaimedVault.Open(earlier, EnvStoreTests.MasterPassword, _clock);
+        var state = Assert.Single(Files(copy).Refresh());
+
+        Assert.False(File.Exists(EnvPath), $"opening the copy wrote the file; state {state.Status}");
+    }
+
+    [Fact]
+    public void Opening_a_copy_of_the_vault_does_not_write_over_the_open_vaults_file()
+    {
+        TurnOn();
+        var earlier = Copy();
+        new EnvStore(_vault).Remove("app", "dev", "PORT");
+        _vault.Save();
+        _files.Refresh();
+        Assert.False(Values().ContainsKey("PORT"));
+
+        using var copy = ClaimedVault.Open(earlier, EnvStoreTests.MasterPassword, _clock);
+        Files(copy).Refresh();
+
+        Assert.False(Values().ContainsKey("PORT"), "the copy wrote the removed variable back");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_link_put_in_the_folders_place_gets_no_values(bool marksLost)
+    {
+        TurnOn();
+        var away = _folder.Path_ + "-away";
+        var elsewhere = Directory.CreateDirectory(Path.Combine(_directory, "elsewhere")).FullName;
+        var there = Path.Combine(elsewhere, ".env");
+        Directory.Move(_folder.Path_, away);
+
+        try
+        {
+            try
+            {
+                Directory.CreateSymbolicLink(_folder.Path_, elsewhere);
+            }
+            catch (IOException) when (OperatingSystem.IsWindows())
+            {
+                Assert.Skip("this Windows account can't make a symbolic link");
+            }
+
+            if (marksLost)
+            {
+                File.Delete(MarksPath);
+            }
+            else
+            {
+                File.Copy(Path.Combine(away, ".env"), there);
+            }
+
+            Save("dev", ("PORT", "9090"));
+            var state = Assert.Single(_files.Refresh());
+
+            Assert.False(File.Exists(there) && File.ReadAllText(there).Contains("9090", StringComparison.Ordinal), $"the new value went to another folder; state {state.Status}");
+        }
+        finally
+        {
+            if (Directory.Exists(_folder.Path_))
+            {
+                Directory.Delete(_folder.Path_);
+            }
+
+            Directory.Move(away, _folder.Path_);
+        }
+    }
+
+    [Theory]
+    [InlineData("pa$word", KeptEnvReader.Expanding)]
+    [InlineData(@"C:\new\table", KeptEnvReader.Python)]
+    public void A_comment_added_by_hand_is_no_change_whatever_reads_the_file(string value, KeptEnvReader reader)
+    {
+        Save("dev", ("PORT", value));
+        TurnOn();
+        Assert.True(_files.SetReader(_folder.Path_, ".env", reader).Done);
+        File.AppendAllText(EnvPath, "# a note\n");
+
+        var state = Assert.Single(_files.Refresh());
+        var row = _files.Difference(_folder.Path_, ".env")?.Rows[0];
+        Assert.True(state.Status == KeptEnvStatus.UpToDate, $"{state.Status}: file read as {row?.InFile}, vault {row?.InVault}");
+    }
+
+    [Theory]
+    [InlineData("pa$word", KeptEnvReader.Expanding)]
+    [InlineData(@"C:\new\table", KeptEnvReader.Python)]
+    public void Taking_another_variables_change_keeps_this_value(string value, KeptEnvReader reader)
+    {
+        Save("dev", ("PORT", value));
+        TurnOn();
+        Assert.True(_files.SetReader(_folder.Path_, ".env", reader).Done);
+        File.WriteAllText(EnvPath, File.ReadAllText(EnvPath).Replace(_devKey, "changed-1", StringComparison.Ordinal));
+
+        var taken = _files.Take(_files.Difference(_folder.Path_, ".env")!);
+        Assert.True(taken.Done, taken.Reason);
+        Assert.True(_files.SetReader(_folder.Path_, ".env", KeptEnvReader.Literal).Done);
+        Assert.Contains($"PORT='{value}'", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Turning_it_off_and_on_again_asks_nothing_about_keypastes_own_lines()
+    {
+        Save("dev", ("PORT", "pa$word"));
+        TurnOn();
+        Assert.True(_files.SetReader(_folder.Path_, ".env", KeptEnvReader.Expanding).Done);
+        Assert.True(_files.TurnOff(_folder.Path_, ".env", removeFile: false).Done);
+
+        Assert.Empty(Preview().Refusal);
+    }
+
+    [Fact]
+    public void A_switch_keeps_a_comment_that_only_uses_a_common_word()
+    {
+        Save("dev", ("NODE_ENV", "development"));
+        Save("prod", ("NODE_ENV", "production"));
+        const string comment = "# For local development, run the seed script first and ask Kim for access.\n";
+        File.WriteAllText(EnvPath, comment + "NODE_ENV=development\n");
+        TurnOn();
+
+        Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
+        Assert.Contains(comment, File.ReadAllText(EnvPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Git_never_takes_the_copy_beside_the_file()
+    {
+        _folder.Init();
+        _files.IgnoreInGit(_folder.Path_, ".env", out _);
+        TurnOn();
+        Save("dev", ("PORT", "9090"));
+        _meanwhile = () => _folder.Git("add", "-A");
+
+        _files.Refresh();
+
+        Assert.DoesNotContain(".env.keypaste", _folder.Git("ls-files").StandardOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_gitignore_line_that_went_is_said_before_the_next_value_changes()
+    {
+        _folder.Init();
+        _files.IgnoreInGit(_folder.Path_, ".env", out _);
+        TurnOn();
+        File.Delete(_folder.File_(".gitignore"));
+
+        var state = Assert.Single(_files.Refresh());
+        Assert.True(state.Git == KeptEnvGit.NotIgnored, $"status {state.Status}, Git {state.Git}, while git add takes the file");
+        Assert.Equal(KeptEnvStatus.GitWouldCommit, state.Status);
+    }
+
+    [Fact]
+    public async Task A_named_pipe_in_the_files_place_does_not_hang_the_app()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a pipe has a place in a folder on Unix alone");
+        using (var made = System.Diagnostics.Process.Start("mkfifo", [EnvPath]))
+        {
+            await made.WaitForExitAsync(TestContext.Current.CancellationToken);
+        }
+
+        var preview = Task.Run(() => Preview().Refusal, TestContext.Current.CancellationToken);
+        var first = await Task.WhenAny(preview, Task.Delay(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        var hung = first != preview;
+
+        if (hung)
+        {
+            // Lets the waiting reader go.
+            await File.WriteAllTextAsync(EnvPath, "A=1\n", TestContext.Current.CancellationToken);
+        }
+
+        Assert.False(hung, "the look at the folder waited for the pipe's writer");
+        Assert.NotEmpty(await preview);
+    }
+
+    [Fact]
+    public void A_changed_value_with_no_form_is_not_said_to_be_up_to_date()
+    {
+        TurnOn();
+        Save("dev", ("API_KEY", "pa$word"));
+
+        var state = Assert.Single(_files.Refresh());
+        Assert.False(state.Status == KeptEnvStatus.UpToDate && !Values().ContainsKey("API_KEY"), "UpToDate, and the app no longer gets API_KEY");
+    }
+
+    [Theory]
+    [InlineData("pa$word", KeptEnvReader.Expanding, true)]
+    [InlineData("pa$word", KeptEnvReader.Expanding, false)]
+    [InlineData(@"C:\new\table", KeptEnvReader.Python, true)]
+    [InlineData(@"C:\new\table", KeptEnvReader.Python, false)]
+    public void What_the_vault_holds_after_another_change_was_taken(string value, KeptEnvReader reader, bool take)
+    {
+        Save("dev", ("PORT", value));
+        TurnOn();
+        Assert.True(_files.SetReader(_folder.Path_, ".env", reader).Done);
+
+        if (take)
+        {
+            File.WriteAllText(EnvPath, File.ReadAllText(EnvPath).Replace(_devKey, "changed-1", StringComparison.Ordinal));
+            var taken = _files.Take(_files.Difference(_folder.Path_, ".env")!);
+            Assert.True(taken.Done, taken.Reason);
+        }
+
+        var holds = _vault.ReadEnvSnapshot().Entries.Where(entry => entry.IsTaggedInto("app", "dev"))
+            .SelectMany(entry => entry.VariableFields("app")).Single(field => field.Key == "PORT").Value;
+        Assert.True(holds == value, $"the vault holds {holds}");
+    }
+
+    [Fact]
+    public void Merging_a_copy_from_before_it_was_turned_off_does_not_turn_it_on()
+    {
+        TurnOn();
+        var earlier = Copy();
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.True(_files.TurnOff(_folder.Path_, ".env", removeFile: true).Done);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+
+        using (var vault = ClaimedVault.Open(earlier, EnvStoreTests.MasterPassword, _clock))
+        {
+            Put(vault, "dev", "app", ("PORT", "9191"));
+            vault.Save();
+        }
+
+        Merge(earlier);
+        Assert.Empty(_files.Refresh());
+        Assert.False(File.Exists(EnvPath));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Edits_saved_while_keypaste_writes_are_never_lost(bool byRename)
+    {
+        TurnOn();
+        List<string> lost = [];
+
+        for (var i = 0; i < 150; i++)
+        {
+            Save("dev", ("PORT", $"{10_000 + i}"));
+            var edit = $"# edit {i} end";
+            using var start = new Barrier(2);
+            var wait = i % 30;
+            var writing = Task.Run(() =>
+            {
+                start.SignalAndWait();
+                _files.Refresh();
+            }, TestContext.Current.CancellationToken);
+            var editing = Task.Run(() =>
+            {
+                start.SignalAndWait();
+                Thread.SpinWait(wait * 2000);
+
+                for (var tries = 0; ; tries++)
+                {
+                    try
+                    {
+                        var text = File.ReadAllText(EnvPath) + edit + "\n";
+
+                        if (byRename)
+                        {
+                            var beside = _folder.File_("editor.tmp");
+                            File.WriteAllText(beside, text);
+                            File.Move(beside, EnvPath, overwrite: true);
+                        }
+                        else
+                        {
+                            File.WriteAllText(EnvPath, text);
+                        }
+
+                        return;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && tries < 200)
+                    {
+                        Thread.Sleep(1);
+                    }
+                }
+            }, TestContext.Current.CancellationToken);
+            await Task.WhenAll(writing, editing);
+
+            if (!Directory.GetFiles(_folder.Path_).Any(file => File.ReadAllText(file).Contains(edit, StringComparison.Ordinal)))
+            {
+                lost.Add(edit);
+            }
+
+            _files.Refresh();
+
+            if (_files.Difference(_folder.Path_, ".env") is { } shown)
+            {
+                _files.PutBack(shown);
+            }
+        }
+
+        Assert.True(lost.Count == 0, $"{lost.Count} of 150 saves gone: {string.Join(", ", lost.Take(5))}");
+        Assert.Equal([EnvPath], Directory.GetFiles(_folder.Path_));
+    }
+
+    /// <summary>The folder a write stopped an hour ago left beside the file.</summary>
+    private string Leftover(string id, params (string Name, string Text)[] files)
+    {
+        var aside = Directory.CreateDirectory(EnvPath + ".keypaste-" + id).FullName;
+        File.WriteAllText(Path.Combine(aside, ".gitignore"), "*\n");
+        Array.ForEach(files, file => File.WriteAllText(Path.Combine(aside, file.Name), file.Text));
+        Directory.SetLastWriteTimeUtc(aside, DateTime.UtcNow.AddHours(-1));
+        return aside;
     }
 
     private KeptEnvPreview Preview() => _files.Preview(_folder.Path_, ".env", "app", "dev");
@@ -905,7 +1444,7 @@ public sealed class KeptEnvFilesTests : IDisposable
                 _log.Add(line);
                 return _logs;
             },
-            GitFolder.Runner,
+            new WatchedGit(() => _whileGitLooks?.Invoke()),
             _clock,
             AuditClient.Of(AuditActor.Person, "keypaste app", null, null));
     }
@@ -969,6 +1508,14 @@ public sealed class KeptEnvFilesTests : IDisposable
         _vault = ClaimedVault.Open(path, EnvStoreTests.MasterPassword, _clock);
     }
 
+    private void PutEarlierVaultBack(string earlier)
+    {
+        var path = _vault.Path;
+        _vault.Dispose();
+        File.Copy(earlier, path, overwrite: true);
+        _vault = ClaimedVault.Open(path, EnvStoreTests.MasterPassword, _clock);
+    }
+
     private void Put(string stage, params (string Key, string Value)[] values) => Put(stage, "app", values);
 
     private void Put(string stage, string project, params (string Key, string Value)[] values) => Put(_vault, stage, project, values);
@@ -1010,5 +1557,15 @@ public sealed class KeptEnvFilesTests : IDisposable
         Assert.All(
             security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>(),
             rule => Assert.True(rule.IdentityReference.Equals(identity.User) || rule.IdentityReference.Equals(system), rule.IdentityReference.Value));
+    }
+
+    private sealed class WatchedGit(Action asked) : IProcessRunner
+    {
+        public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout)
+        {
+            var result = GitFolder.Runner.Run(fileName, arguments, stdin, stdinEncoding, timeout);
+            asked();
+            return result;
+        }
     }
 }

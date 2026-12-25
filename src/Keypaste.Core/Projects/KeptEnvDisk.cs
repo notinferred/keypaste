@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using Keypaste.Core.Internal;
 
 namespace Keypaste.Core.Projects;
 
@@ -36,8 +37,8 @@ public enum KeptEnvDiskProblem
 }
 
 /// <summary>
-/// Reads and writes a project folder's <c>.env</c>: each write goes to a file beside it that only the person can read and replaces it in
-/// one step, after a last look that nobody changed it, and is taken back when somebody did in between.
+/// Reads and writes a project folder's <c>.env</c>: each write is made ready in a folder of its own beside the file, which Git never
+/// takes, and changes places with the file in one step, so that what came out can be checked and put back.
 /// </summary>
 internal static class KeptEnvDisk
 {
@@ -46,8 +47,11 @@ internal static class KeptEnvDisk
     private const int _handleDiskFullWindows = unchecked((int)0x80070027);
 
     private const string _mark = ".keypaste-";
-    private const string _stagedEnd = ".tmp";
-    private const string _beforeEnd = ".old";
+    private const string _ignore = ".gitignore";
+    private const string _part = "part";
+    private const string _next = "next";
+    private const string _before = "before";
+    private const int _exchanges = 20;
 
     private static readonly TimeSpan _leftoverAge = TimeSpan.FromMinutes(1);
 
@@ -87,16 +91,21 @@ internal static class KeptEnvDisk
         return KeptEnvDiskProblem.None;
     }
 
-    /// <summary>The file's bytes, or null when there is no file.</summary>
-    internal static KeptEnvDiskProblem Read(string path, out byte[]? bytes)
+    /// <summary>The file's bytes, or null when there is no file. A pipe or a device in its place is refused and never waited for.</summary>
+    internal static KeptEnvDiskProblem Read(string path, out byte[]? bytes, long largest = DotEnv.MaximumBytes)
     {
         bytes = null;
 
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var stream = Open(path);
 
-            if (stream.Length > DotEnv.MaximumBytes)
+            if (stream is null)
+            {
+                return KeptEnvDiskProblem.None;
+            }
+
+            if (stream.Length > largest)
             {
                 return KeptEnvDiskProblem.Failed;
             }
@@ -120,11 +129,13 @@ internal static class KeptEnvDisk
     /// <param name="path">The file <see cref="Locate"/> found.</param>
     /// <param name="expected">What the file held when it was judged, or null for no file.</param>
     /// <param name="next">What it holds afterwards.</param>
-    /// <param name="log">Called once everything is ready, just before the file is replaced; false stops the write.</param>
-    internal static KeptEnvDiskProblem Replace(string path, byte[]? expected, ReadOnlySpan<byte> next, Func<bool> log)
+    /// <param name="ready">Called once everything is ready, just before the file is replaced; a problem stops the write.</param>
+    internal static KeptEnvDiskProblem Replace(string path, byte[]? expected, ReadOnlySpan<byte> next, Func<KeptEnvDiskProblem> ready)
     {
-        var staged = Beside(path, _stagedEnd);
-        var before = Beside(path, _beforeEnd);
+        var aside = Aside(path);
+        var staged = Path.Combine(aside, _next);
+        var before = Path.Combine(aside, _before);
+        var contents = next.ToArray();
 
         try
         {
@@ -133,21 +144,28 @@ internal static class KeptEnvDisk
                 return KeptEnvDiskProblem.ReadOnly;
             }
 
-            WriteOwnerOnly(staged, next);
+            MakeAside(aside);
+            WriteOwnerOnly(Path.Combine(aside, _part), contents);
+            File.Move(Path.Combine(aside, _part), staged);
 
             if (!Holds(path, expected))
             {
                 return KeptEnvDiskProblem.ChangedMeanwhile;
             }
 
-            if (!log())
+            if (ready() is not KeptEnvDiskProblem.None and var problem)
             {
-                return KeptEnvDiskProblem.NotLogged;
+                return problem;
             }
 
             if (expected is null)
             {
                 return MoveWithoutReplacing(staged, path);
+            }
+
+            if (!OperatingSystem.IsWindows() && VaultFiles.Exchanged(staged, path))
+            {
+                return Settle(staged, path, expected, contents);
             }
 
             // ReplaceFile keeps the replaced file's own access list, so it is narrowed before the new values are under it.
@@ -160,7 +178,7 @@ internal static class KeptEnvDisk
 
             if (Holds(before, expected))
             {
-                Discard(before);
+                File.Delete(before);
                 return KeptEnvDiskProblem.None;
             }
 
@@ -175,14 +193,56 @@ internal static class KeptEnvDisk
         }
         finally
         {
-            Discard(staged);
+            Clear(aside, file => Path.GetFileName(file) != _before && (Holds(file, expected) || Holds(file, contents) || Path.GetFileName(file) == _part));
         }
     }
 
-    /// <summary>Removes the file if it still holds <paramref name="expected"/>.</summary>
-    internal static KeptEnvDiskProblem Remove(string path, byte[] expected, Func<bool> log)
+    /// <summary>
+    /// Checks what came out of the file's place, and puts back what somebody saved there in between. Each exchange may bring out a save
+    /// newer still, which goes back in turn, until what comes out is what keypaste put there last.
+    /// </summary>
+    [UnsupportedOSPlatform("windows")]
+    private static KeptEnvDiskProblem Settle(string staged, string path, byte[] expected, byte[] contents)
     {
-        var aside = Beside(path, _beforeEnd);
+        if (Holds(staged, expected))
+        {
+            return KeptEnvDiskProblem.None;
+        }
+
+        var put = contents;
+
+        for (var i = 0; i < _exchanges && Read(staged, out var theirs) == KeptEnvDiskProblem.None && theirs is not null; i++)
+        {
+            try
+            {
+                if (!VaultFiles.Exchanged(staged, path))
+                {
+                    break;
+                }
+            }
+            catch (FileNotFoundException)
+            {
+                PutBack(staged, path);
+                break;
+            }
+
+            if (Holds(staged, put))
+            {
+                File.Delete(staged);
+                break;
+            }
+
+            put = theirs;
+        }
+
+        return KeptEnvDiskProblem.ChangedMeanwhile;
+    }
+
+    /// <summary>Removes the file if it still holds <paramref name="expected"/>.</summary>
+    internal static KeptEnvDiskProblem Remove(string path, byte[] expected, Func<KeptEnvDiskProblem> ready)
+    {
+        var aside = Aside(path);
+        var before = Path.Combine(aside, _before);
 
         try
         {
@@ -196,43 +256,45 @@ internal static class KeptEnvDisk
                 return KeptEnvDiskProblem.ChangedMeanwhile;
             }
 
-            if (!log())
+            MakeAside(aside);
+
+            if (ready() is not KeptEnvDiskProblem.None and var problem)
             {
-                return KeptEnvDiskProblem.NotLogged;
+                return problem;
             }
 
-            File.Move(path, aside);
+            File.Move(path, before);
 
-            if (!Holds(aside, expected))
+            if (!Holds(before, expected))
             {
-                PutBack(aside, path);
+                PutBack(before, path);
                 return KeptEnvDiskProblem.ChangedMeanwhile;
             }
 
-            File.Delete(aside);
+            File.Delete(before);
             return KeptEnvDiskProblem.None;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return ProblemOf(ex);
         }
+        finally
+        {
+            Clear(aside, _ => false);
+        }
     }
 
-    /// <summary>Removes the copies beside the file that a keypaste which was stopped mid-write left, each holding values.</summary>
+    /// <summary>Settles what a keypaste that was stopped mid-write left beside the file: the file itself goes back where it is missing, and copies of keypaste's go.</summary>
     /// <param name="path">The file.</param>
-    /// <param name="isKeypastes">Whether a set-aside copy is what keypaste last wrote; one that isn't is somebody's edit, and stays.</param>
+    /// <param name="isKeypastes">Whether a copy holds only what keypaste wrote or the vault has; one that doesn't is somebody's edit, and stays.</param>
     internal static void ClearLeftovers(string path, Func<byte[], bool> isKeypastes)
     {
         try
         {
-            foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + _mark + "*"))
+            foreach (var aside in Directory.EnumerateDirectories(Path.GetDirectoryName(path)!, Path.GetFileName(path) + _mark + "*").Where(aside => DateTime.UtcNow - Directory.GetLastWriteTimeUtc(aside) > _leftoverAge))
             {
-                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > _leftoverAge
-                    && (file.EndsWith(_stagedEnd, StringComparison.Ordinal)
-                        || (file.EndsWith(_beforeEnd, StringComparison.Ordinal) && Read(file, out var bytes) == KeptEnvDiskProblem.None && bytes is not null && isKeypastes(bytes))))
-                {
-                    Discard(file);
-                }
+                PutBack(Path.Combine(aside, _before), path);
+                Clear(aside, file => Path.GetFileName(file) == _part || (Read(file, out var bytes) == KeptEnvDiskProblem.None && bytes is not null && isKeypastes(bytes)));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -241,7 +303,7 @@ internal static class KeptEnvDisk
         }
     }
 
-    /// <summary>Gives a set-aside copy its name back where nothing has taken it, as after a replacement Windows stopped halfway.</summary>
+    /// <summary>Gives a set-aside file its name back where nothing has taken it, as after a replacement Windows stopped halfway.</summary>
     private static void PutBack(string aside, string path)
     {
         try
@@ -270,8 +332,61 @@ internal static class KeptEnvDisk
         }
     }
 
-    // Named after the file, so an ignore rule such as .env.* covers it too.
-    private static string Beside(string path, string end) => path + _mark + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8)) + end;
+    private static FileStream? Open(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        }
+
+        return UnixFileFacts.TryOpenRegular(path, out var stream, out var missing, out var problem) ? stream
+            : missing ? null
+            : File.Exists(path) && new FileInfo(path).UnixFileMode.HasFlag(UnixFileMode.UserRead) ? throw new IOException(problem)
+            : throw new UnauthorizedAccessException(problem);
+    }
+
+    private static string Aside(string path) => path + _mark + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+
+    /// <summary>Makes the folder a write is prepared in, which tells Git to take nothing in it, whatever the project's own rules cover.</summary>
+    private static void MakeAside(string aside)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(aside);
+        }
+        else
+        {
+            Directory.CreateDirectory(aside, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        File.WriteAllText(Path.Combine(aside, _ignore), "*\n");
+    }
+
+    /// <summary>Removes the files in a folder of <see cref="MakeAside"/>'s that may go, and the folder once nothing else is in it.</summary>
+    private static void Clear(string aside, Func<string, bool> mayGo)
+    {
+        try
+        {
+            if (!Directory.Exists(aside))
+            {
+                return;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(aside).Where(file => Path.GetFileName(file) != _ignore && mayGo(file)).ToList())
+            {
+                File.Delete(file);
+            }
+
+            if (Directory.EnumerateFileSystemEntries(aside).All(file => Path.GetFileName(file) == _ignore))
+            {
+                Directory.Delete(aside, recursive: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // ClearLeftovers takes it at a later pass.
+        }
+    }
 
     private static bool Holds(string path, byte[]? expected) =>
         Read(path, out var now) == KeptEnvDiskProblem.None
@@ -311,16 +426,4 @@ internal static class KeptEnvDisk
         { HResult: _diskFullUnix or _diskFullWindows or _handleDiskFullWindows } => KeptEnvDiskProblem.Full,
         _ => KeptEnvDiskProblem.Failed,
     };
-
-    private static void Discard(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // ClearLeftovers takes it at a later pass.
-        }
-    }
 }

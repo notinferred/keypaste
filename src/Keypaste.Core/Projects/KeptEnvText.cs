@@ -1,12 +1,10 @@
-using System.Text.RegularExpressions;
-
 namespace Keypaste.Core.Projects;
 
 /// <summary>
 /// The text of a <c>.env</c> keypaste keeps up to date, taken apart into its lines so that a change touches only the lines it is about:
 /// every other line, with its comment, spacing, <c>export</c> and line ending, is written back exactly as it was read.
 /// </summary>
-internal sealed partial class KeptEnvText
+internal sealed class KeptEnvText
 {
     /// <summary>The first line of a <c>.env</c> keypaste makes where there was none.</summary>
     internal const string Header = "# Written by keypaste. Don't commit it.\n";
@@ -18,42 +16,38 @@ internal sealed partial class KeptEnvText
 
     private readonly IReadOnlyList<Block> _blocks;
     private readonly bool _marked;
+    private readonly KeptEnvReader _reader;
 
-    private KeptEnvText(IReadOnlyList<Block> blocks, bool marked)
+    private KeptEnvText(IReadOnlyList<Block> blocks, bool marked, KeptEnvReader reader)
     {
         _blocks = blocks;
         _marked = marked;
+        _reader = reader;
         Values = blocks.Where(block => block.Value is not null).ToDictionary(block => block.Name!, block => block.Value!, StringComparer.Ordinal);
     }
 
     /// <summary>A file holding nothing but <see cref="Header"/>.</summary>
-    internal static KeptEnvText Empty { get; } = new([new Block(Header)], marked: false);
+    internal static KeptEnvText Empty { get; } = new([new Block(Header)], marked: false, KeptEnvReader.Any);
 
-    /// <summary>Its variables by name.</summary>
+    /// <summary>Its variables by name, as its reader reads them.</summary>
     internal IReadOnlyDictionary<string, string> Values { get; }
 
     /// <summary>Its variables' names in the file's order.</summary>
     internal IEnumerable<string> Names => _blocks.Where(block => block.Value is not null).Select(block => block.Name!);
 
     /// <summary>How a variable's value is written, or null when the file doesn't hold it.</summary>
-    internal string? WrittenOf(string name) => _blocks.FirstOrDefault(block => block.Value is not null && string.Equals(block.Name, name, StringComparison.Ordinal))?.Written;
+    internal string? WrittenOf(string name) => Find(name)?.Written;
 
     /// <summary>Whether it holds a <c>kp://</c> reference, so it is a file of references and not of values.</summary>
     internal bool HoldsReferences => Values.Values.Any(value => value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal));
-
-    /// <summary>How each value is written, where writing it again exactly takes more than the value: a letter of <see cref="KeptEnvForm.KindOf"/> by name.</summary>
-    internal IReadOnlyDictionary<string, char> OwnForms(KeptEnvReader reader) => _blocks
-        .Where(block => block.Value is { } value && !(KeptEnvForm.TryWrite(value, reader, out var written, out _) && string.Equals(written, block.Written, StringComparison.Ordinal)))
-        .Select(block => (block.Name, Kind: KeptEnvForm.KindOf(block.Value!, block.Written!)))
-        .Where(own => own.Kind is not null)
-        .ToDictionary(own => own.Name!, own => own.Kind!.Value, StringComparer.Ordinal);
 
     /// <summary>Takes a file's bytes apart.</summary>
     /// <param name="bytes">The bytes.</param>
     /// <param name="text">Its lines.</param>
     /// <param name="problem">Why it could not be read, naming lines and never a value; otherwise empty.</param>
+    /// <param name="reader">What reads the file.</param>
     /// <returns>Whether every line could be read.</returns>
-    internal static bool TryRead(ReadOnlySpan<byte> bytes, out KeptEnvText? text, out string problem)
+    internal static bool TryRead(ReadOnlySpan<byte> bytes, out KeptEnvText? text, out string problem, KeptEnvReader reader = KeptEnvReader.Any)
     {
         text = null;
 
@@ -68,7 +62,7 @@ internal sealed partial class KeptEnvText
             return false;
         }
 
-        text = new KeptEnvText(Blocks(decoded.TrimStart(DotEnv.ByteOrderMark), document), bytes.StartsWith(Encoding.UTF8.Preamble));
+        text = new KeptEnvText(Blocks(decoded.TrimStart(DotEnv.ByteOrderMark), document, reader), bytes.StartsWith(Encoding.UTF8.Preamble), reader);
         return true;
     }
 
@@ -79,16 +73,22 @@ internal sealed partial class KeptEnvText
         return _marked ? [.. Encoding.UTF8.Preamble, .. bytes] : bytes;
     }
 
-    /// <summary>The file holding these values and no others.</summary>
+    /// <summary>Whether the file gives a variable this value, to a reader that keypaste wrote it for or in the person's own way of writing it.</summary>
+    /// <param name="name">The variable.</param>
+    /// <param name="isIt">Whether a value is the one asked about.</param>
+    /// <param name="wrote">Whether keypaste wrote the file, so that a line in its form for the reader is read as that reader reads it alone; otherwise any reader's reading counts.</param>
+    internal bool Gives(string name, Func<string, bool> isIt, bool wrote) => Find(name) is { } block && Gives(block, isIt, _reader, wrote);
+
+    /// <summary>The file holding these values and no others. A line that gives its value already stays as it is.</summary>
     /// <param name="values">Every variable the file holds, in the order new ones are added.</param>
-    /// <param name="gone">The names that have no value here now and may have one again: each keeps its place, as a comment naming it.</param>
+    /// <param name="reader">What reads it.</param>
     /// <param name="leaving">The secret values of the stage the file leaves, whose copies in comments go with it; empty otherwise.</param>
     /// <param name="leftOut">Each name with no form, which the file doesn't hold.</param>
     /// <param name="commentsRemoved">How many comments went for holding a value that left.</param>
     /// <returns>The file.</returns>
     internal KeptEnvText With(
         IReadOnlyList<KeptEnvLine> values,
-        IReadOnlySet<string> gone,
+        KeptEnvReader reader,
         IReadOnlyCollection<string> leaving,
         out IReadOnlyList<(string Name, KeptEnvFormProblem Problem)> leftOut,
         out int commentsRemoved)
@@ -105,53 +105,46 @@ internal sealed partial class KeptEnvText
 
         foreach (var block in _blocks)
         {
+            var comment = block.Name is null ? block.Raw : block.Tail ?? string.Empty;
+            var leaks = secrets.Exists(secret => HoldsWhole(comment, secret));
+            removed += leaks ? 1 : 0;
+
             if (block.Name is not { } name)
             {
-                if (secrets.Exists(secret => block.Raw.Contains(secret, StringComparison.Ordinal)))
+                if (!leaks)
                 {
-                    removed++;
-                    continue;
+                    next.Add(block);
                 }
 
-                next.Add(block);
                 continue;
             }
 
-            // A place whose variable is back, by keypaste or by hand, is done.
-            if (block.Value is null && (Values.ContainsKey(name) || placed.Contains(name)))
-            {
-                continue;
-            }
-
-            var tail = block.Tail ?? string.Empty;
-
-            if (secrets.Exists(secret => tail.Contains(secret, StringComparison.Ordinal)))
-            {
-                removed++;
-                tail = string.Empty;
-            }
+            var tail = leaks ? string.Empty : comment;
 
             if (wanted.TryGetValue(name, out var line))
             {
-                if (block.Value is not null && string.Equals(block.Value, line.Value, StringComparison.Ordinal)
-                    && (line.Replaces is null || !string.Equals(block.Written, line.Replaces, StringComparison.Ordinal)) && tail == (block.Tail ?? string.Empty))
+                var stays = Gives(block, value => string.Equals(value, line.Value, StringComparison.Ordinal), reader, wrote: true)
+                    && (line.Replaces is null || !string.Equals(block.Written, line.Replaces, StringComparison.Ordinal));
+
+                if (stays && !leaks)
                 {
                     placed.Add(name);
-                    next.Add(block);
+                    next.Add(block with { Value = line.Value });
                     continue;
                 }
 
-                if (line.Written is { } written)
+                if ((stays ? block.Written : line.Written) is { } written)
                 {
                     placed.Add(name);
-                    next.Add(Block.Assign(block.Prefix ?? $"{prefix}{name}=", name, line.Value, written, tail, block.LineEnd(lineEnd)));
+                    next.Add(Block.Assign(block.Prefix!, name, line.Value, written, tail, block.LineEnd(lineEnd)));
                     continue;
                 }
             }
 
-            if (wanted.ContainsKey(name) || gone.Contains(name))
+            // The variable goes, and a note beside it stays, since it is the person's.
+            if (tail.IndexOf('#', StringComparison.Ordinal) is >= 0 and var at)
             {
-                next.Add(Block.Place(name, tail, block.LineEnd(lineEnd)));
+                next.Add(new Block(tail[at..] + block.LineEnd(lineEnd)));
             }
         }
 
@@ -167,10 +160,36 @@ internal sealed partial class KeptEnvText
 
         leftOut = [.. values.Where(line => !placed.Contains(line.Name)).Select(line => (line.Name, line.Problem))];
         commentsRemoved = removed;
-        return new KeptEnvText(next, _marked);
+        return new KeptEnvText(next, _marked, reader);
     }
 
-    private static List<Block> Blocks(string original, DotEnvDocument document)
+    private static bool Gives(Block block, Func<string, bool> isIt, KeptEnvReader reader, bool wrote)
+    {
+        var read = KeptEnvForm.ReadAs(block.Parsed!, block.Written!, reader);
+
+        // A person's own line may be written in a way only their program explains, so the text itself counts too.
+        return isIt(read)
+            || (wrote ? !(KeptEnvForm.TryWrite(read, reader, out var written, out _) && string.Equals(written, block.Written, StringComparison.Ordinal)) && isIt(block.Parsed!)
+                : Enum.GetValues<KeptEnvReader>().Any(other => isIt(KeptEnvForm.ReadAs(block.Parsed!, block.Written!, other))));
+    }
+
+    /// <summary>Whether a comment holds a value by itself and not as a part of a longer word.</summary>
+    private static bool HoldsWhole(string comment, string value)
+    {
+        for (var at = comment.IndexOf(value, StringComparison.Ordinal); at >= 0; at = comment.IndexOf(value, at + 1, StringComparison.Ordinal))
+        {
+            if ((at == 0 || !char.IsLetterOrDigit(comment[at - 1])) && (at + value.Length == comment.Length || !char.IsLetterOrDigit(comment[at + value.Length])))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private Block? Find(string name) => _blocks.FirstOrDefault(block => block.Value is not null && string.Equals(block.Name, name, StringComparison.Ordinal));
+
+    private static List<Block> Blocks(string original, DotEnvDocument document, KeptEnvReader reader)
     {
         var text = DotEnv.Normalize(original);
         var lines = Lines(original);
@@ -182,17 +201,19 @@ internal sealed partial class KeptEnvText
         {
             while (at < span.Line - 1)
             {
-                blocks.Add(Comment(lines[at++]));
+                blocks.Add(new Block(lines[at++]));
             }
 
             var raw = string.Concat(lines.Skip(at).Take(span.LastLine - at));
             var end = span.LastLine < starts.Count ? starts[span.LastLine] - 1 : text.Length;
+            var written = text[span.ValueStart..span.ValueEnd];
             blocks.Add(new Block(raw)
             {
                 Name = variable.Key,
-                Value = variable.Value,
+                Value = KeptEnvForm.ReadAs(variable.Value, written, reader),
+                Parsed = variable.Value,
                 Prefix = text[starts[span.Line - 1]..span.ValueStart],
-                Written = text[span.ValueStart..span.ValueEnd],
+                Written = written,
                 Tail = text[span.ValueEnd..end].TrimEnd('\r'),
             });
             at = span.LastLine;
@@ -200,16 +221,11 @@ internal sealed partial class KeptEnvText
 
         while (at < lines.Count)
         {
-            blocks.Add(Comment(lines[at++]));
+            blocks.Add(new Block(lines[at++]));
         }
 
         return blocks;
     }
-
-    private static Block Comment(string line) =>
-        PlaceLine().Match(line) is { Success: true } match
-            ? new Block(line) { Name = match.Groups["name"].Value, Tail = match.Groups["tail"].Value }
-            : new Block(line);
 
     /// <summary>The lines, each with its own line ending.</summary>
     private static List<string> Lines(string text)
@@ -234,15 +250,15 @@ internal sealed partial class KeptEnvText
         return starts;
     }
 
-    [GeneratedRegex(@"^# (?<name>[A-Za-z_][A-Za-z0-9_]*) has no value here \(keypaste\)(?<tail> #[^\r\n]*)?\r?\n?$", RegexOptions.CultureInvariant)]
-    private static partial Regex PlaceLine();
-
-    /// <summary>One line of the file, or one variable's lines: a comment has no name, and a place kept for a variable has a name and no value.</summary>
+    /// <summary>One line of the file, or one variable's lines; a comment or an empty line has no name.</summary>
     private sealed record Block(string Raw)
     {
         internal string? Name { get; init; }
 
         internal string? Value { get; init; }
+
+        /// <summary>The value as keypaste itself reads the line, before what reads the file is thought of.</summary>
+        internal string? Parsed { get; init; }
 
         /// <summary>Up to and with the <c>=</c> and any spaces after it.</summary>
         internal string? Prefix { get; init; }
@@ -259,13 +275,7 @@ internal sealed partial class KeptEnvText
         {
             // A comment right against an empty value would become part of the new one.
             var after = tail.StartsWith('#', StringComparison.Ordinal) ? " " + tail : tail;
-            return new Block(prefix + written + after + lineEnd) { Name = name, Value = value, Prefix = prefix, Written = written, Tail = after };
-        }
-
-        internal static Block Place(string name, string tail, string lineEnd)
-        {
-            var comment = tail.IndexOf('#', StringComparison.Ordinal) is >= 0 and var at ? " " + tail[at..] : string.Empty;
-            return new Block($"# {name} has no value here (keypaste){comment}{lineEnd}") { Name = name, Tail = comment };
+            return new Block(prefix + written + after + lineEnd) { Name = name, Value = value, Parsed = value, Prefix = prefix, Written = written, Tail = after };
         }
     }
 }

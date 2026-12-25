@@ -147,6 +147,7 @@ internal sealed class EnvFileKeeper : IDisposable
                     _busy = _again = false;
                 }
 
+                Changed?.Invoke(this, EventArgs.Empty);
                 throw;
             }
 

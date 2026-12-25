@@ -48,6 +48,9 @@ internal sealed class KeptEnvValues
     internal static KeptEnvValues Of(EnvSnapshot all, EnvSnapshot snapshot, string project, string stage, DateTimeOffset now)
     {
         var members = EnvResolution.Members(snapshot, project, stage, out _, files: true);
+        var privateKeys = members.Where(IsPrivateKey).Select(member => member.Key).ToHashSet(StringComparer.Ordinal);
+        snapshot = snapshot with { Entries = [.. snapshot.Entries.Select(WithPrivateKeys)] };
+        members = EnvResolution.Members(snapshot, project, stage, out _, files: true);
         var names = members.Select(member => member.Key).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         List<KeptEnvValue> values = [];
         List<KeptEnvLeftOut> leftOut =
@@ -76,7 +79,7 @@ internal sealed class KeptEnvValues
 
             if (followed is null && members.TrueForAll(each => each.Value.Length == 0 || !string.Equals(each.Key, name, StringComparison.Ordinal)))
             {
-                values.Add(new KeptEnvValue(name, string.Empty, IsSecret: false) { NeverWritten = "has no value yet" });
+                values.Add(new KeptEnvValue(name, string.Empty, IsSecret: false) { IsUnfilled = true });
                 continue;
             }
 
@@ -84,23 +87,16 @@ internal sealed class KeptEnvValues
 
             if (resolved.VariableOf(name) is { } variable && resolved.Outcome == EnvOutcome.Resolved)
             {
-                values.Add(new KeptEnvValue(name, variable.Value, FieldTypes.Of(type).Group != FieldMenuGroup.CanBeShown));
+                values.Add(new KeptEnvValue(name, variable.Value, FieldTypes.Of(type).Group != FieldMenuGroup.CanBeShown && FieldTypeGuesser.ShowsSecret(name, variable.Value)) { IsPrivateKey = privateKeys.Contains(name) });
                 continue;
             }
 
             var reason = resolved.Problems.Count > 0 ? string.Join("; ", resolved.Problems.Select(problem => problem.Reason)) : resolved.Refusal;
 
-            // The person's own line may hold a value keypaste gives nobody, such as a private key: it may stay there, and is never written.
-            if (type == FieldType.PrivateKey && followed is null)
-            {
-                values.Add(new KeptEnvValue(name, member.Value, IsSecret: true) { NeverWritten = reason });
-                continue;
-            }
-
             leftOut.Add(new KeptEnvLeftOut(name, reason));
         }
 
-        var unfilled = values.Where(value => value.Value.Length == 0).Select(value => value.Name);
+        var unfilled = values.Where(value => value.IsUnfilled || value.Value.Length == 0).Select(value => value.Name);
         var elsewhere = snapshot.Entries
             .Where(entry => !entry.IsInReservedGroup && entry.IsTaggedInto(project))
             .SelectMany(entry => entry.VariableFields(project).Select(field => field.Key).Concat(entry.VariableFiles(project).Select(file => file.Name)))
@@ -109,16 +105,29 @@ internal sealed class KeptEnvValues
 
         return new KeptEnvValues(values, leftOut, new SortedSet<string>(elsewhere.Concat(unfilled), StringComparer.Ordinal));
     }
+
+    private static bool IsPrivateKey(EnvMember member) =>
+        (member.Entry.References.GetValueOrDefault(member.Field)?.Type ?? member.Entry.TypeOf(member.Field)) == FieldType.PrivateKey;
+
+    /// <summary>The entry with its private keys as secrets, since this file alone holds them as they are, by every other rule for a value.</summary>
+    private static EnvEntry WithPrivateKeys(EnvEntry entry) => entry with
+    {
+        FieldTypes = entry.FieldTypes.ToDictionary(each => each.Key, each => each.Value == FieldType.PrivateKey ? FieldType.Secret : each.Value, StringComparer.Ordinal),
+        References = entry.References.ToDictionary(each => each.Key, each => each.Value.Type == FieldType.PrivateKey ? each.Value.As(FieldType.Secret) : each.Value, StringComparer.Ordinal),
+    };
 }
 
 /// <summary>One variable's value for a folder's <c>.env</c>.</summary>
 /// <param name="Name">The variable.</param>
 /// <param name="Value">Its value, with a linked field followed.</param>
-/// <param name="IsSecret">Whether its type hides it, so a comment holding it goes with it.</param>
+/// <param name="IsSecret">Whether it is seen to be a secret, so a comment holding it goes with it.</param>
 internal sealed record KeptEnvValue(string Name, string Value, bool IsSecret)
 {
-    /// <summary>Why keypaste never writes it, or null when it does.</summary>
-    internal string? NeverWritten { get; init; }
+    /// <summary>Whether its item has no value yet, so it is never written.</summary>
+    internal bool IsUnfilled { get; init; }
+
+    /// <summary>Whether it is a private key, which the person is told of once.</summary>
+    internal bool IsPrivateKey { get; init; }
 
     /// <summary>Its name only, so a log line or a debugger never shows its value.</summary>
     public override string ToString() => Name;

@@ -34,7 +34,7 @@ public enum KeptEnvStatus
     /// <summary>The project or the stage is gone from the vault; the file stays as it was until the person switches it or turns it off.</summary>
     StageGone = 4,
 
-    /// <summary>Git would now commit the file and the person hasn't been told; nothing is written until they are.</summary>
+    /// <summary>Git would now commit the file and the person hasn't been told; nothing more is written until they are.</summary>
     GitWouldCommit = 5,
 
     /// <summary>It couldn't be read or written, for the reason <see cref="KeptEnvState.Problem"/> gives; keypaste tries again by itself, within a minute.</summary>
@@ -42,7 +42,46 @@ public enum KeptEnvStatus
 
     /// <summary>The vault has a change that isn't saved or merged yet; the file follows once it is.</summary>
     Waiting = 7,
+
+    /// <summary>
+    /// The vault says this file is on, and this computer doesn't remember the person choosing it so, for the reason
+    /// <see cref="KeptEnvState.Doubt"/> gives; nothing is read or written until they confirm it or turn it off.
+    /// </summary>
+    NotConfirmed = 8,
+
+    /// <summary>
+    /// The variables in <see cref="KeptEnvState.Unanswered"/> have a value the file can't be given. Where one of them has a line in the
+    /// file, the whole file stays as it was (<see cref="KeptEnvState.IsBehind"/>), so that no program loses a value unasked. The person says
+    /// what reads the file, changes the value, or goes on without them.
+    /// </summary>
+    LeavesOut = 9,
 }
+
+/// <summary>Why this computer can't tell that the person chose a file that the vault says is on.</summary>
+public enum KeptEnvDoubt
+{
+    /// <summary>It can.</summary>
+    None = 0,
+
+    /// <summary>Nothing here says so, as with a copy of the vault, a restored one, or one that was moved.</summary>
+    NoRecord = 1,
+
+    /// <summary>The person last chose another stage here, <see cref="KeptEnvState.FileStage"/>, as with a restored vault.</summary>
+    OtherStage = 2,
+
+    /// <summary>Another folder, or a link to one, is at the folder's path.</summary>
+    OtherFolder = 3,
+}
+
+/// <summary>What the folder's files suggest reads the file, where that isn't sure enough to go by.</summary>
+/// <param name="Reader">The reader to set (<see cref="KeptEnvFiles.SetReader"/>).</param>
+/// <param name="Readers">The programs found, such as Vite.</param>
+public sealed record KeptEnvSuggestion(KeptEnvReader Reader, IReadOnlyList<string> Readers);
+
+/// <summary>Another <c>.env</c> file in the folder that some programs, such as Vite and Next.js, read after this one.</summary>
+/// <param name="File">Its name.</param>
+/// <param name="Names">The variables it gives another value than this file does.</param>
+public sealed record KeptEnvOverride(string File, IReadOnlyList<string> Names);
 
 /// <summary>Variables no form suits everywhere, written for the programs the folder's own files name. Another program may read them differently.</summary>
 /// <param name="Readers">The programs, such as Vite.</param>
@@ -60,8 +99,17 @@ public sealed record KeptEnvState(string Folder, string Name, string? Project, s
     /// <summary>Why it couldn't be written, for <see cref="KeptEnvStatus.CannotWrite"/>.</summary>
     public KeptEnvDiskProblem Problem { get; init; }
 
+    /// <summary>Why the person is asked to confirm it, for <see cref="KeptEnvStatus.NotConfirmed"/>.</summary>
+    public KeptEnvDoubt Doubt { get; init; }
+
+    /// <summary>The stage whose values the file holds, which is another than <see cref="Stage"/> until a switch is written; null when there is none.</summary>
+    public string? FileStage { get; init; }
+
     /// <summary>What reads the file, as the person said.</summary>
     public KeptEnvReader Reader { get; init; }
+
+    /// <summary>What to offer the person as what reads the file, when a variable is left out that it would give a form; otherwise null.</summary>
+    public KeptEnvSuggestion? Suggestion { get; init; }
 
     /// <summary>What the folder's own files say reads it and which variables were written for that, or null when none needed it or the person said.</summary>
     public KeptEnvGuess? Guess { get; init; }
@@ -75,7 +123,19 @@ public sealed record KeptEnvState(string Folder, string Name, string? Project, s
     /// <summary>The stage's variables the file doesn't hold, and why.</summary>
     public IReadOnlyList<KeptEnvLeftOut> LeftOut { get; init; } = [];
 
-    /// <summary>What Git would do with it now; read when keypaste is about to write.</summary>
+    /// <summary>Those of <see cref="LeftOut"/> the person wasn't told of yet, for <see cref="KeptEnvStatus.LeavesOut"/>.</summary>
+    public IReadOnlyList<string> Unanswered { get; init; } = [];
+
+    /// <summary>Whether the file holds the values from before a change, until <see cref="Unanswered"/> is settled.</summary>
+    public bool IsBehind { get; init; }
+
+    /// <summary>Files in the folder that give a program that reads them too another value.</summary>
+    public IReadOnlyList<KeptEnvOverride> Overrides { get; init; } = [];
+
+    /// <summary>The private keys the file holds that the person hasn't been told of; told once, by <see cref="KeptEnvFiles.ToldOfPrivateKeys"/>.</summary>
+    public IReadOnlyList<string> NewPrivateKeys { get; init; } = [];
+
+    /// <summary>What Git would do with it now.</summary>
     public KeptEnvGit Git { get; init; }
 
     /// <summary>How many comments went at a switch because each held a value of the stage left.</summary>
@@ -130,6 +190,18 @@ public sealed record KeptEnvPreview(string Folder, string Name, string Project, 
 
     /// <summary>The stage's variables it won't, and why.</summary>
     public IReadOnlyList<KeptEnvLeftOut> LeftOut { get; init; } = [];
+
+    /// <summary>What to offer the person as what reads the file, when a variable is left out that it would give a form; otherwise null.</summary>
+    public KeptEnvSuggestion? Suggestion { get; init; }
+
+    /// <summary>Those of <see cref="LeftOut"/> that have a line in the folder's file now.</summary>
+    internal IReadOnlyList<string> Losing { get; init; } = [];
+
+    /// <summary>Those of <see cref="Names"/> that are private keys.</summary>
+    public IReadOnlyList<string> PrivateKeys { get; init; } = [];
+
+    /// <summary>Files in the folder that give a program that reads them too another value.</summary>
+    public IReadOnlyList<KeptEnvOverride> Overrides { get; init; } = [];
 }
 
 /// <summary>What happened to one variable in a file changed by hand.</summary>

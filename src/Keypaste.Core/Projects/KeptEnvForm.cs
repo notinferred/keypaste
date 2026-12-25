@@ -27,7 +27,7 @@ public enum KeptEnvFormProblem
     /// <summary>It has one.</summary>
     None = 0,
 
-    /// <summary>It holds <c>$</c> before a name, which some readers fill in; saying what reads the file settles most of these.</summary>
+    /// <summary>It holds <c>$</c> where some readers fill something in or drop the <c>\</c> before it; saying what reads the file settles most of these.</summary>
     Dollar = 1,
 
     /// <summary>It holds two backslashes together, or ends with one; saying what reads the file settles some of these.</summary>
@@ -113,13 +113,18 @@ internal static class KeptEnvForm
             return KeptEnvFormProblem.Quotes;
         }
 
-        var dollars = HoldsName(value) && reader switch
+        var escaped = value.Contains("\\$", StringComparison.Ordinal);
+        var braces = value.Contains("${", StringComparison.Ordinal);
+
+        // In double quotes a shell also takes $ before most signs, such as $$ and $!.
+        var quoted = apostrophe && HoldsDollarBefore(value, next => !char.IsWhiteSpace(next));
+        var dollars = reader switch
         {
-            KeptEnvReader.Literal => apostrophe,
-            KeptEnvReader.Expanding => value.Contains("\\$", StringComparison.Ordinal),
-            KeptEnvReader.Python => value.Contains("${", StringComparison.Ordinal),
-            KeptEnvReader.LiteralAndPython => apostrophe || value.Contains("${", StringComparison.Ordinal),
-            _ => true,
+            KeptEnvReader.Literal => quoted,
+            KeptEnvReader.Expanding => escaped,
+            KeptEnvReader.Python => braces,
+            KeptEnvReader.LiteralAndPython => quoted || braces,
+            _ => quoted || escaped || HoldsName(value),
         };
 
         // In double quotes a shell and Ruby run $( ).
@@ -135,11 +140,13 @@ internal static class KeptEnvForm
     }
 
     /// <summary>Whether a <c>$</c> stands before what some reader takes as a variable's name.</summary>
-    private static bool HoldsName(string value)
+    private static bool HoldsName(string value) => HoldsDollarBefore(value, next => char.IsAsciiLetterOrDigit(next) || next is '_' or '{');
+
+    private static bool HoldsDollarBefore(string value, Func<char, bool> isIt)
     {
         for (var i = 0; i + 1 < value.Length; i++)
         {
-            if (value[i] == '$' && (char.IsAsciiLetterOrDigit(value[i + 1]) || value[i + 1] is '_' or '{'))
+            if (value[i] == '$' && isIt(value[i + 1]))
             {
                 return true;
             }
@@ -147,33 +154,4 @@ internal static class KeptEnvForm
 
         return false;
     }
-
-    /// <summary>The ways a person's own line writes a value that keypaste can write again exactly, by the letter each is kept as.</summary>
-    private static readonly (char Kind, Func<string, string> Write)[] _own =
-    [
-        ('b', value => value),
-        ('s', value => $"'{value}'"),
-        ('d', value => $"\"{value}\""),
-        ('k', value => $"`{value}`"),
-        ('n', value => $"\"{value.Replace("\n", "\\n", StringComparison.Ordinal)}\""),
-        ('q', value => $"\"{value.Replace("\"", "\\\"", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal)}\""),
-        ('e', value => $"\"{value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal).Replace("\r", "\\r", StringComparison.Ordinal).Replace("\t", "\\t", StringComparison.Ordinal)}\""),
-    ];
-
-    /// <summary>The letter for how a line writes its value, or null when no letter writes it again exactly.</summary>
-    internal static char? KindOf(string value, string written)
-    {
-        foreach (var (kind, write) in _own)
-        {
-            if (string.Equals(write(value), written, StringComparison.Ordinal))
-            {
-                return kind;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>The value written the way a letter from <see cref="KindOf"/> says.</summary>
-    internal static string? WriteAs(char kind, string value) => _own.FirstOrDefault(own => own.Kind == kind).Write?.Invoke(value);
 }

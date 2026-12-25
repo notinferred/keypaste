@@ -26,6 +26,10 @@ public sealed class EnvReadersTests
         "-----BEGIN K-----\nAbC+/=\nx y\n-----END K-----", "-----BEGIN K-----\nAbC+/=\n-----END K-----\n", "it's\ntwo", "say \"x\"\ntwo", "a\n#b\nC=d", "a$b\nc", "a\\nb\nc", "a`b\nc",
         "a\rb", "a\r\nb", "a\tb", "h\u00e9 \u2603", "k\U0001F511y", "{\"a\":\"b\",\"n\":1}", "{\"a\":\"it's\"}", "a!b*c?d", "a;b|c&d<e>", "~/x", "a=b==", "a: b",
         "\u00a0a\u00a0", "50%s", "(a)[b]{c}", "a,b;c", "@x", "-x", "export X", "^a^", "true", "null", "007",
+        "it's$!x", "it's $$ x", "it's$#1", "it's$?", "it's$*", "it's$@x", "it's$-x", "it's$", "it's a!b", "it's !!", @"a\$!", @"cost\$", @"a\$ b", "$!", "pw$$", "a$-b", "$$", "$", "a$&b", "a$`b", "a$'b",
+        "a\u0085b", "a\u2028b", "a\vb", "a\fb", "\uFEFFx", "x\uFEFF", "\n", "\n\nx", "x\n", "a\u0001b", "a\u007fb", "a\u001bb", "it's\u0001", "''", "it's\n\nKEY=2", "'\n#", "a\\\nb", "e\u0301",
+        "it's\ttab", "#", " #", "=", "=a", "a =b", "%VAR%", "!!", "a\u3000b", "\u3000", " ", "\t", "\\'", "`", "``", "\"", "\"\"", "\\\"", "it's\\", "{{x}}", "a\nexport B=1",
+        new string('x', 100_000), string.Concat(Enumerable.Repeat("h\u00e9 #", 20_000)), string.Concat(Enumerable.Repeat("line of text=\n", 5_000)),
     ];
 
     [Fact]
@@ -68,15 +72,18 @@ public sealed class EnvReadersTests
 
             Assert.Equal(ReadersOf(KeptEnvReader.Any).Order(StringComparer.Ordinal), read.Keys.Order(StringComparer.Ordinal));
             Assert.All(_expanding, reader => Assert.NotEqual("pa$word1", read[reader]["misread"].ElementAtOrDefault(1)));
-            Assert.Empty(written
+            List<string> wrong = [.. written
                 .SelectMany(each => each.Value.Readers.Where(reader => !read[reader][each.Key].SequenceEqual(["1", each.Value.Value, "2"]))
-                    .Select(reader => $"{reader} read {JsonSerializer.Serialize(read[reader][each.Key])} from {JsonSerializer.Serialize(File.ReadAllText(Path.Combine(cases, each.Key, ".env")))}")));
+                    .Select(reader => $"{reader} read {Short(JsonSerializer.Serialize(read[reader][each.Key]))} from {Short(JsonSerializer.Serialize(File.ReadAllText(Path.Combine(cases, each.Key, ".env"))))}"))];
+            Assert.True(wrong.Count == 0, string.Join("\n", wrong.Distinct()));
         }
         finally
         {
             Directory.Delete(directory, recursive: true);
         }
     }
+
+    private static string Short(string text) => text.Length > 160 ? text[..160] + "…" : text;
 
     private static string[] ReadersOf(KeptEnvReader reader) => reader switch
     {
@@ -87,9 +94,9 @@ public sealed class EnvReadersTests
         _ => [.. _literal, .. _expanding, .. _python],
     };
 
-    /// <summary>The files a value is written into: one keypaste makes, one with export, Windows line endings and a comment behind it, and one where the name had no value.</summary>
+    /// <summary>The files a value is written into: one keypaste makes, one with export, Windows line endings and a comment behind it, and one it is added to.</summary>
     private static IEnumerable<string> Files() =>
-        ["", "# mine\r\nexport BEFORE=1\r\n\r\nexport KEY=old # why\r\nexport AFTER=2\r\n", "BEFORE=1\n# KEY has no value here (keypaste)\nAFTER=2\n"];
+        ["", "# mine\r\nexport BEFORE=1\r\n\r\nexport KEY=old # why\r\nexport AFTER=2\r\n", "BEFORE=1\nAFTER=2"];
 
     private static byte[] With(string before, string value, KeptEnvReader reader)
     {
@@ -97,6 +104,6 @@ public sealed class EnvReadersTests
         return text!.With(
             [.. new[] { ("BEFORE", "1"), ("KEY", value), ("AFTER", "2") }.Select(each => new KeptEnvLine(
                 each.Item1, each.Item2, KeptEnvForm.TryWrite(each.Item2, reader, out var form, out var none) ? form : null, none))],
-            new HashSet<string>(), [], out _, out _).ToBytes();
+            reader, [], out _, out _).ToBytes();
     }
 }

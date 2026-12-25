@@ -6,16 +6,19 @@ namespace Keypaste.Core.Projects;
 
 /// <summary>The programs a folder's own files say read its <c>.env</c>. The files are only read; nothing in the folder is run.</summary>
 /// <param name="Reader">The one form they all take, or <see cref="KeptEnvReader.Any"/> when they disagree, there are none, or one isn't known.</param>
-/// <param name="Names">What they are, or none with <see cref="KeptEnvReader.Any"/>.</param>
+/// <param name="Suggested">The one form the known ones take, where <paramref name="Reader"/> can't be relied on, for the person to confirm.</param>
+/// <param name="Names">The known ones.</param>
 /// <remarks>
 /// Only programs and versions seen to read these forms count (<c>EnvReadersTests</c>). Anything else that may read the file, such as
 /// another language's project, makes the answer <see cref="KeptEnvReader.Any"/>: a Laravel app has Vite too, and PHP reads its <c>.env</c>.
 /// </remarks>
-internal sealed partial record FolderReaders(KeptEnvReader Reader, IReadOnlyList<string> Names)
+internal sealed partial record FolderReaders(KeptEnvReader Reader, KeptEnvReader Suggested, IReadOnlyList<string> Names)
 {
     private const long _largest = 4 * 1024 * 1024;
 
-    private static readonly FolderReaders _none = new(KeptEnvReader.Any, []);
+    private static readonly FolderReaders _none = new(KeptEnvReader.Any, KeptEnvReader.Any, []);
+
+    private static readonly Found _unknown = new(null, KeptEnvReader.Any, IsSeen: false);
 
     /// <summary>Files of projects and tools whose reading of a <c>.env</c> keypaste hasn't seen.</summary>
     private static readonly string[] _unknownFiles =
@@ -50,14 +53,14 @@ internal sealed partial record FolderReaders(KeptEnvReader Reader, IReadOnlyList
     /// <returns>What was found.</returns>
     internal static FolderReaders Of(string folder)
     {
-        List<(string Name, KeptEnvReader Reader)?> found = [];
+        List<Found> found = [];
 
         try
         {
             if (_unknownFiles.Any(pattern => Directory.EnumerateFileSystemEntries(folder, pattern).Any())
                 || _commandFiles.Any(name => Text(folder, name).Contains(".env", StringComparison.Ordinal)))
             {
-                return _none;
+                found.Add(_unknown);
             }
 
             found.AddRange(OfPackages(folder));
@@ -67,7 +70,7 @@ internal sealed partial record FolderReaders(KeptEnvReader Reader, IReadOnlyList
 
             if (_composeFiles.Any(name => File.Exists(Path.Combine(folder, name))))
             {
-                found.Add(("Docker Compose", KeptEnvReader.Literal));
+                found.Add(new Found("Docker Compose", KeptEnvReader.Literal));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
@@ -75,19 +78,19 @@ internal sealed partial record FolderReaders(KeptEnvReader Reader, IReadOnlyList
             return _none;
         }
 
-        var kinds = found.Select(each => each?.Reader ?? KeptEnvReader.Any).ToHashSet();
-        var reader = kinds switch
+        var known = found.Where(each => each.Name is not null).ToList();
+        var kinds = known.Select(each => each.Reader).ToHashSet();
+        var agreed = kinds switch
         {
             { Count: 1 } => kinds.Single(),
             { Count: 2 } when kinds.SetEquals([KeptEnvReader.Literal, KeptEnvReader.Python]) => KeptEnvReader.LiteralAndPython,
             _ => KeptEnvReader.Any,
         };
 
-        return reader == KeptEnvReader.Any ? _none : new FolderReaders(reader, [.. found.Select(each => each!.Value.Name).Distinct(StringComparer.Ordinal)]);
+        return new FolderReaders(found.TrueForAll(each => each.IsSeen) ? agreed : KeptEnvReader.Any, agreed, [.. known.Select(each => each.Name!).Distinct(StringComparer.Ordinal)]);
     }
 
-    // A null is a reader keypaste hasn't seen.
-    private static IEnumerable<(string Name, KeptEnvReader Reader)?> OfPackages(string folder)
+    private static IEnumerable<Found> OfPackages(string folder)
     {
         if (Text(folder, "package.json") is not { Length: > 0 } text)
         {
@@ -100,53 +103,54 @@ internal sealed partial record FolderReaders(KeptEnvReader Reader, IReadOnlyList
         {
             if (_packages.TryGetValue(name, out var known))
             {
-                yield return Major(folder, name, range) is { } major && major >= known.Oldest && major <= known.Newest ? (known.Name, known.Reader) : null;
+                yield return Major(folder, name, range) is { } major && major >= known.Oldest && major <= known.Newest
+                    ? new Found(known.Name, known.Reader) : new Found(known.Name, known.Reader, IsSeen: false);
             }
             else if (_unknownPackages.Contains(name) || name.Contains("dotenv", StringComparison.OrdinalIgnoreCase))
             {
-                yield return null;
+                yield return _unknown;
             }
         }
 
         foreach (var (_, script) in Pairs(package.RootElement, "scripts").Where(script => ReadsEnv().IsMatch(script.Value)))
         {
-            yield return NodeEnvFile().IsMatch(script) ? ("node --env-file", KeptEnvReader.Literal) : null;
+            yield return NodeEnvFile().IsMatch(script) ? new Found("node --env-file", KeptEnvReader.Literal) : _unknown;
         }
     }
 
-    private static IEnumerable<(string Name, KeptEnvReader Reader)?> OfPython(string folder)
+    private static IEnumerable<Found> OfPython(string folder)
     {
         foreach (var text in Directory.EnumerateFiles(folder, "requirements*.txt").Append(Path.Combine(folder, "pyproject.toml")).Select(file => Text(folder, Path.GetFileName(file))))
         {
             if (UnknownPython().IsMatch(text))
             {
-                yield return null;
+                yield return _unknown;
             }
             else if (PythonDotenv().IsMatch(text))
             {
-                yield return ("python-dotenv", KeptEnvReader.Python);
+                yield return new Found("python-dotenv", KeptEnvReader.Python);
             }
         }
     }
 
-    private static IEnumerable<(string Name, KeptEnvReader Reader)?> OfGems(string text)
+    private static IEnumerable<Found> OfGems(string text)
     {
         foreach (Match gem in EnvGem().Matches(text))
         {
-            yield return gem.Groups["name"].Value is "dotenv" or "dotenv-rails" ? ("Ruby's dotenv", KeptEnvReader.Literal) : null;
+            yield return gem.Groups["name"].Value is "dotenv" or "dotenv-rails" ? new Found("Ruby's dotenv", KeptEnvReader.Literal) : _unknown;
         }
     }
 
-    private static IEnumerable<(string Name, KeptEnvReader Reader)?> OfModules(string text)
+    private static IEnumerable<Found> OfModules(string text)
     {
         if (text.Contains("github.com/joho/godotenv ", StringComparison.Ordinal))
         {
-            yield return ("godotenv", KeptEnvReader.Literal);
+            yield return new Found("godotenv", KeptEnvReader.Literal);
         }
 
         if (text.Contains("github.com/spf13/viper ", StringComparison.Ordinal) || text.Contains("/gotenv ", StringComparison.Ordinal))
         {
-            yield return null;
+            yield return _unknown;
         }
     }
 
@@ -169,8 +173,8 @@ internal sealed partial record FolderReaders(KeptEnvReader Reader, IReadOnlyList
     /// <summary>A file's text, or empty when there is none.</summary>
     private static string Text(string folder, string name)
     {
-        var file = new FileInfo(Path.Combine(folder, name));
-        return !file.Exists ? string.Empty : file.Length <= _largest ? File.ReadAllText(file.FullName) : throw new IOException($"{name} is too large to be a project's own");
+        var problem = KeptEnvDisk.Read(PathIdentity.Canonical(Path.Combine(folder, name)), out var bytes, _largest);
+        return problem == KeptEnvDiskProblem.None ? Encoding.UTF8.GetString(bytes ?? []) : throw new IOException($"{name} can't be read");
     }
 
     // An exact version, or a range that stays within one major version.
@@ -192,4 +196,7 @@ internal sealed partial record FolderReaders(KeptEnvReader Reader, IReadOnlyList
 
     [GeneratedRegex(@"^\s*gem\s*\(?\s*['""](?<name>[\w-]*dotenv[\w-]*|foreman|overmind|figaro)['""]", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex EnvGem();
+
+    /// <summary>One program that may read the file: its name where it is known, the form it takes, and whether that version was seen to.</summary>
+    private sealed record Found(string? Name, KeptEnvReader Reader, bool IsSeen = true);
 }
