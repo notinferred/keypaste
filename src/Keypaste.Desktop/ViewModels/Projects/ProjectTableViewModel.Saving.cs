@@ -381,7 +381,7 @@ internal sealed partial class ProjectTableViewModel
                 {
                     var rules = _session.ReadAgentRules(vault);
                     return NotSecretKeys.Shown(vault, Project, new HashSet<string>(StringComparer.Ordinal) { row.Name })
-                        .Any(shown => shown.Item.Uuid is { } item && rules.ConfirmedFor(item, shown.Field) is { } recorded && FieldTypes.Strictness(recorded) > FieldTypes.Strictness(shown.Type));
+                        .Any(shown => shown.Item.Uuid is { } item && rules.WaitsFor(item, shown.Field, shown.Type));
                 },
                 false);
         }

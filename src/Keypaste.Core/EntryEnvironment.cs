@@ -67,8 +67,13 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
         DecidedRule Decided(AgentRules held, EntryField field, string project)
         {
             var type = FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected);
-            var decided = held.DecideHeld(null, item, field.Name, vault.FilledType(entry, field.Name) is { } filled ? FieldTypes.Stricter(type, filled) : type, [project]);
-            return vault.ShowsAsNotSecret(entry, field.Name) ? decided.ForNotSecret() : decided;
+            type = vault.FilledType(entry, field.Name) is { } filled ? FieldTypes.Stricter(type, filled) : type;
+
+            return vault.ShowsAsNotSecret(entry, field.Name)
+                ? AgentRules.DecideMarked(vault.MarkWaits(held, entry, field.Name), type, Decide)
+                : Decide(type);
+
+            DecidedRule Decide(FieldType decidedAs) => held.DecideHeld(null, item, field.Name, decidedAs, [project]);
         }
 
         var snapshot = vault.ReadEnvSnapshot();

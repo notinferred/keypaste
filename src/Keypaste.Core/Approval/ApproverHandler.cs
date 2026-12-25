@@ -268,9 +268,13 @@ public sealed partial class ApproverHandler
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(subject);
 
-        var decided = rules.Decide(agent, _source.ItemId(name), subject, TypeOf(name, subject), ProjectTag.ProjectsOf(_source.Tags(name)));
-        return !subject.IsAttachment && !CredentialFields.IsRequestWord(subject.Name) && _source.IsNotSecret(name, subject.Name) ? decided.ForNotSecret() : decided;
+        var isMarked = !subject.IsAttachment && !CredentialFields.IsRequestWord(subject.Name) && _source.IsNotSecret(name, subject.Name);
+        return DecideMarked(rules, name, subject.Name, isMarked, TypeOf(name, subject), type => rules.Decide(agent, _source.ItemId(name), subject, type, ProjectTag.ProjectsOf(_source.Tags(name))));
     }
+
+    /// <summary>Decides a value by its type, and for a key marked "not secret" by its mark too.</summary>
+    private DecidedRule DecideMarked(AgentRules rules, EntryName name, string field, bool isMarked, FieldType type, Func<FieldType, DecidedRule> decide) =>
+        isMarked ? AgentRules.DecideMarked(_source.MarkWaits(rules, name, field), type, decide) : decide(type);
 
     /// <summary>How the rules decide one text variable of a run's set for one agent: its own field, even one called <c>totp</c> or <c>attachment</c>.</summary>
     /// <param name="rules">The rules now.</param>
@@ -289,8 +293,7 @@ public sealed partial class ApproverHandler
             return Decide(rules, agent, name, field);
         }
 
-        var decided = rules.DecideHeld(agent, _source.ItemId(name), field, HeldType(name, field), ProjectTag.ProjectsOf(_source.Tags(name)));
-        return _source.IsNotSecret(name, field) ? decided.ForNotSecret() : decided;
+        return DecideMarked(rules, name, field, _source.IsNotSecret(name, field), HeldType(name, field), type => rules.DecideHeld(agent, _source.ItemId(name), field, type, ProjectTag.ProjectsOf(_source.Tags(name))));
     }
 
     /// <summary>Where a field whose whole value is a reference leads, as a run's set decides it: the source, or why it leads nowhere.</summary>
