@@ -1,4 +1,5 @@
 using System.Reflection;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
@@ -7,6 +8,10 @@ using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -52,6 +57,46 @@ public sealed class BrowserTakenTests : IDisposable
             WindowInput.Drain();
             Assert.Single(system.Posts);
             Assert.Equal(HostState.Other, _browsers.Hosts().Read(HostBrowser.Edge).State);
+        });
+
+    /// <summary>With every vault locked there is no window to say it in, and the system may refuse the notification, so the next unlock says it.</summary>
+    [Fact]
+    public Task A_browser_taken_while_locked_is_said_in_the_window_at_the_next_unlock_even_when_notifications_are_refused() =>
+        HeadlessSession.On(async () =>
+        {
+            using var vault = new TempVault();
+            _browsers.Profile(HostBrowser.Edge, withExtension: true);
+            using var system = FakeNotifications.NeverAllowed();
+            using var home = new TempHome();
+            using var claim = Claim(home);
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            Attach(lifetime);
+            using var app = App(home, claim, system, setsUp: true);
+            app.Launch(lifetime, background: true);
+            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+            _clock.Advance(TimeSpan.Zero);
+            Until(() => _browsers.Hosts().Read(HostBrowser.Edge).State == HostState.Keypaste, "the app never set Edge up");
+
+            _browsers.PlantOther(HostBrowser.Edge, "/opt/other/host");
+            _clock.Advance(BrowserHostWatch.Every);
+            Until(() => system.PermissionAsks == 1, "macOS was never asked about the first notification");
+            system.AnswerPermission(allows: false);
+
+            app.OpenWindow();
+            var root = app.Main!.FindControl<ContentControl>("Root")!;
+            var form = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(root.Content).DataContext);
+            Assert.True(form.Offer(vault.Path_));
+
+            foreach (var c in TempVault.Password)
+            {
+                form.Type(c);
+            }
+
+            await form.UnlockAsync();
+            Until(() => root.Content is ShellView, "the vault never opened");
+
+            Assert.Contains("/opt/other/host", Assert.IsType<ShellViewModel>(((ShellView)root.Content!).DataContext).Notice, StringComparison.Ordinal);
+            Assert.Empty(system.Posts);
         });
 
     [Fact]

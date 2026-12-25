@@ -23,10 +23,11 @@ internal sealed class RaisedNotice
     /// <param name="notifications">The platform's notifications.</param>
     /// <param name="notice">What it says.</param>
     /// <param name="pressed">Called on the UI thread when the person presses it, until it is removed.</param>
-    internal static RaisedNotice Raise(ISystemNotifications notifications, SystemNotice notice, Action pressed)
+    /// <param name="permission">Asks the person to allow notifications where they never answered, the notice waiting for that; null posts it only where it may be already.</param>
+    internal static RaisedNotice Raise(ISystemNotifications notifications, SystemNotice notice, Action pressed, PermissionAsk? permission = null)
     {
         var raised = new RaisedNotice(pressed);
-        raised.Accepted = raised.PostAsync(notifications, notice);
+        raised.Accepted = raised.PostAsync(notifications, notice, permission);
         return raised;
     }
 
@@ -58,12 +59,12 @@ internal sealed class RaisedNotice
         TakeDown(posted);
     }
 
-    private async Task<bool> PostAsync(ISystemNotifications notifications, SystemNotice notice)
+    private async Task<bool> PostAsync(ISystemNotifications notifications, SystemNotice notice, PermissionAsk? permission)
     {
         try
         {
             // Off the UI thread, whatever the platform's call does before it first waits: a stalled system holds back no prompt.
-            if (await Task.Run(() => notifications.PostAsync(notice, Press)).ConfigureAwait(false) is not { } posted)
+            if (await Task.Run(() => PostOnceAllowedAsync(notifications, notice, permission)).ConfigureAwait(false) is not { } posted)
             {
                 return false;
             }
@@ -86,17 +87,38 @@ internal sealed class RaisedNotice
         }
     }
 
-    private void Press() => UiThread.Post(() =>
+    private async Task<IPostedNotice?> PostOnceAllowedAsync(ISystemNotifications notifications, SystemNotice notice, PermissionAsk? permission)
     {
-        lock (_gate)
+        if (permission is not null)
         {
-            if (_removed)
+            await permission.AnsweredAsync(() => !IsRemoved).ConfigureAwait(false);
+
+            if (IsRemoved)
             {
-                return;
+                return null;
             }
         }
 
-        _pressed();
+        return await notifications.PostAsync(notice, Press).ConfigureAwait(false);
+    }
+
+    private bool IsRemoved
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _removed;
+            }
+        }
+    }
+
+    private void Press() => UiThread.Post(() =>
+    {
+        if (!IsRemoved)
+        {
+            _pressed();
+        }
     });
 
     private static void TakeDown(IPostedNotice? posted)

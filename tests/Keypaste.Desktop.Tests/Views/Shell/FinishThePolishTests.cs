@@ -6,18 +6,14 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Navigation;
-using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
-using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Security;
@@ -386,67 +382,6 @@ public sealed class FinishThePolishTests
         // The toolbar over Projects has its own More actions, so look only inside the screen's stage header.
         Button Named(string name) => shell.Window.GetVisualDescendants().OfType<EnvSetsView>().Single().GetVisualDescendants().OfType<Button>()
             .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
-    });
-
-    [Fact]
-    public void Permission_is_asked_once_at_a_calm_moment_and_never_beside_a_prompt()
-    {
-        using var notifications = new FakeNotifications();
-        var waiting = true;
-        var calm = new CalmPermission(notifications, () => waiting);
-
-        calm.Offer();
-        Assert.Equal(0, notifications.PermissionAsks);
-
-        waiting = false;
-        calm.Offer();
-        calm.Offer();
-        Assert.Equal(1, notifications.PermissionAsks);
-    }
-
-    /// <summary>A request the UI thread has not taken up yet is a prompt about to appear, and the system's dialog must not land beside it.</summary>
-    [Fact]
-    public Task A_request_on_its_way_to_the_screen_holds_the_permission_back() => HeadlessSession.On(async () =>
-    {
-        using var notifications = new FakeNotifications();
-        using var withdraw = new CancellationTokenSource();
-        var clock = new ManualClock(AppClock.Start);
-        var screen = new SharedPromptScreen(clock);
-        var channel = new WindowApprovalChannel(clock, TimeSpan.FromSeconds(45), screen: screen);
-        var calm = new CalmPermission(notifications, () => screen.IsAsking);
-
-        var answer = channel.AskAsync(ApprovalPrompt.For("claude-code", new EntryName("env/ci", "DEPLOY_KEY"), "password", "deploying", "work laptop"), withdraw.Token);
-
-        Assert.True(screen.IsAsking);
-        calm.Offer();
-        Assert.Equal(0, notifications.PermissionAsks);
-
-        WindowInput.Drain();
-        Assert.True(screen.IsAsking);
-        calm.Offer();
-        Assert.Equal(0, notifications.PermissionAsks);
-
-        await withdraw.CancelAsync();
-        await answer;
-        WindowInput.Drain();
-        Assert.False(screen.IsAsking);
-        calm.Offer();
-        Assert.Equal(1, notifications.PermissionAsks);
-    });
-
-    [Theory]
-    [InlineData(nameof(DestinationKind.AgentActivity), true)]
-    [InlineData(nameof(DestinationKind.Settings), true)]
-    [InlineData(nameof(DestinationKind.Trash), false)]
-    public Task Opening_Agents_or_Settings_is_a_calm_moment(string kind, bool asks) => HeadlessSession.On(() =>
-    {
-        var told = 0;
-        using var context = new RenderedShell("keypaste-calm-");
-        using var shell = new ShellViewModel(context.Session, context.Home, null, clock: new ManualClock(AppClock.Start)) { CalmMoment = () => told++ };
-
-        shell.Current = Destinations.Of(Enum.Parse<DestinationKind>(kind));
-
-        Assert.Equal(asks ? 1 : 0, told);
     });
 
     /// <summary>The system's scroll bar setting, as a test sets it, restored at the end, since the app outlives the test.</summary>

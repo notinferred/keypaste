@@ -91,6 +91,7 @@ internal sealed partial class App : Application, IDisposable
     private AppUpdates? _updates;
     private BrowserHostWatch? _browserWatch;
     private RaisedNotice? _browserTaken;
+    private readonly List<Core.Browser.HostCheck> _browsersUnsaid = [];
     private bool _windowWasShown;
     private int _locks;
     private IActivatableLifetime? _activatable;
@@ -558,7 +559,8 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Shows the window from the menu bar or tray.</summary>
     /// <summary>
     /// What the app's check of the browsers did: Settings' browsers are read again, and a browser another program took from
-    /// keypaste is said in the window and in a notification, which opens Settings › Browser; nothing once the app is disposed.
+    /// keypaste is said in a notification, which opens Settings › Browser, and in the window, where one found with every vault locked is
+    /// said at the next unlock; nothing once the app is disposed.
     /// </summary>
     private void TakeBrowserCheck(Core.Browser.HostCheck check)
     {
@@ -567,7 +569,14 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        _shell?.TakeBrowserCheck(check);
+        if (_shell is { } shell)
+        {
+            shell.TakeBrowserCheck(check);
+        }
+        else if (check.TakenOver.Count > 0)
+        {
+            _browsersUnsaid.Add(check);
+        }
 
         if (check.GaveUp is { } gaveUp)
         {
@@ -577,7 +586,11 @@ internal sealed partial class App : Application, IDisposable
         if (check.TakenOver.Count > 0 && _notifications is { } notifications)
         {
             _browserTaken?.Remove();
-            _browserTaken = RaisedNotice.Raise(notifications, SystemNotice.BrowserTaken, () => UiThread.Post(OpenBrowserSettings));
+            _browserTaken = RaisedNotice.Raise(
+                notifications,
+                SystemNotice.BrowserTaken,
+                () => UiThread.Post(OpenBrowserSettings),
+                new PermissionAsk(notifications, () => _vaults?.IsAsking == true || _requested?.Card is { IsVisible: true }, Clock, UiThread.Post));
         }
     }
 
@@ -1969,7 +1982,6 @@ internal sealed partial class App : Application, IDisposable
             CaptureWarning = _captureWarning,
             ShareTransport = ShareTransport,
             SiteIcons = SiteIconsFor?.Invoke(_preferences!, _siteIconLimits, Clock, UiThread.Post),
-            CalmMoment = _notifications is { } notifications ? new CalmPermission(notifications, () => _vaults?.IsAsking == true).Offer : null,
             LoginItem = LoginItemFor(),
             CliLink = CliLinkFor(),
             CliProgram = CliLinks.TargetFor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppContext.BaseDirectory, null, null)?.Program,
@@ -1998,6 +2010,8 @@ internal sealed partial class App : Application, IDisposable
             new ShellView { DataContext = _shell, Commands = _commands };
 
         _shell.ShowDroppedEdits();
+        _browsersUnsaid.ForEach(_shell.TakeBrowserCheck);
+        _browsersUnsaid.Clear();
         _shell.LookForSuggestions();
 
         if (_heldLink is { } held)
