@@ -81,7 +81,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     /// <summary>What an agent is called: the name keypaste knows its tool by, or the one it gave itself, which is never taken for keypaste's.</summary>
     /// <param name="agent">The name.</param>
     /// <returns>The name as shown.</returns>
-    public static string AgentName(string agent) => string.IsNullOrWhiteSpace(agent) ? "An agent" : ShownName.Of(agent, _agentLength);
+    public static string AgentName(string agent) => string.IsNullOrWhiteSpace(agent) ? "An agent" : ShownName.OfAgent(agent, _agentLength);
 
     /// <summary>The place a request is about in a question, such as <c>shopfront dev</c>.</summary>
     internal static string AtText(AgentAsk ask) => ask.In is { } at ? $"{ShownName.Of(at.Project, _projectLength)} {ShownName.Of(at.Environment)}" : "your vault";
