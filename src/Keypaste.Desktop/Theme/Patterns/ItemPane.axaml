@@ -98,8 +98,8 @@
     <Setter Property="Height" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Padding" Value="0" />
   </Style>
-  <!-- A favorite's star takes the accent, as Mail's flag marks a message. -->
-  <Style Selector="Button.favorite > ctl|KpIcon">
+  <!-- A favorite's star takes the accent, as Mail's flag marks a message, and while it can't be changed the dim of any button that is off. -->
+  <Style Selector="Button.favorite:not(:disabled) > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
 

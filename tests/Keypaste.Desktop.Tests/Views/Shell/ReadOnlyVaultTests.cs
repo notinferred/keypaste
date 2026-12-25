@@ -117,6 +117,44 @@ public sealed class ReadOnlyVaultTests
         Assert.False(weak.ChangePasswordCommand.CanExecute(null));
     });
 
+    /// <summary>A star that is off is as dim as Share beside it, whether or not the item is a favorite.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_star_looks_off_while_it_is(bool starred) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        var detail = Select(shell).Detail!;
+
+        if (starred)
+        {
+            detail.ToggleFavoriteCommand.Execute(null);
+            shell.Settle();
+        }
+
+        Assert.Equal(starred, detail.IsFavorite);
+        var on = Drawn("FavoriteItem");
+        Assert.True(on.On);
+
+        using (Marked(shell))
+        {
+            var off = Drawn("FavoriteItem");
+            Assert.False(off.On);
+            Assert.NotEqual(on.Icon, off.Icon);
+            Assert.Equal(Drawn("ShareItem"), off);
+        }
+
+        Look(shell);
+        Assert.Equal(on, Drawn("FavoriteItem"));
+
+        (bool On, Avalonia.Media.Color Icon) Drawn(string name)
+        {
+            var button = shell.Named<Button>(name);
+            var icon = button.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.KpIcon>().Single();
+            return (button.IsEffectivelyEnabled, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(icon.Foreground).Color);
+        }
+    });
+
     /// <summary>What adds a field or a note goes off where it stands, so nothing moves under the person as the file is marked.</summary>
     [Fact]
     public Task Add_field_and_Add_a_note_stay_in_place_while_they_are_off() => HeadlessSession.On(() =>
