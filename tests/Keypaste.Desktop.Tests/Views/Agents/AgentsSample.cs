@@ -26,7 +26,15 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     internal static readonly ToolQuestion OwnQuestion = new(
         "~/.claude/settings.json",
         new McpOwnQuestion(McpOwnQuestionFormat.AllowedTools, "/Users/sam/.claude/settings.json", IsStopped: false).Lines,
+        IsStopped: false,
         () => Task.FromResult<string?>(null));
+
+    /// <summary>The same question while Claude Code's file stops it.</summary>
+    internal static readonly ToolQuestion StoppedQuestion = OwnQuestion with
+    {
+        Lines = new McpOwnQuestion(McpOwnQuestionFormat.AllowedTools, "/Users/sam/.claude/settings.json", IsStopped: true).Removed,
+        IsStopped = true,
+    };
 
     internal static readonly DateTimeOffset Now = new(2026, 12, 24, 14, 20, 0, TimeSpan.Zero);
 
@@ -109,7 +117,7 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     /// <summary>The agents connected in the vault, in order.</summary>
     internal List<string> Connected { get; } = [];
 
-    /// <summary>The question a tool asks by itself, or null for one stopped.</summary>
+    /// <summary>The question a tool asks by itself, or null for one that can't be stopped.</summary>
     internal ToolQuestion? Question { get; set; }
 
     /// <summary>The link the tools are to start keypaste through and that isn't made yet, or null for none.</summary>
@@ -121,7 +129,10 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
 
     public (ToolPlan? Plan, string? Problem) PlanByHand(string name) => (AgentTools.ByHand(Registration(name), Link), null);
 
-    public Task<ToolQuestion?> QuestionAsync(AgentTool tool) => Task.FromResult(Question);
+    public Task<ToolQuestion?> QuestionAsync(AgentTool tool) => Reading ?? Task.FromResult(Question);
+
+    /// <summary>A look at a tool's file that is still under way, or null for one that ends at once.</summary>
+    internal Task<ToolQuestion?>? Reading { get; set; }
 
     // Made by the real engine for a made-up Mac with every tool on it, and running it only notes that it ran.
     private Task<(ToolPlan? Plan, string? Problem)> PlanAsync(AgentTool tool, bool repairs)

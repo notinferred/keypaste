@@ -1903,6 +1903,9 @@ This vault shows it nothing until you connect it.</value></data>
 What you set to Never stays.</value></data>
   <data name="RemoveItForMe" xml:space="preserve"><value>Remove it for me</value></data>
   <data name="StopIt" xml:space="preserve"><value>Stop it</value></data>
+  <data name="DoesntAsk" xml:space="preserve"><value>Doesn’t ask</value></data>
+  <data name="AskAgain" xml:space="preserve"><value>Ask again</value></data>
+  <data name="TakeTheseLinesOutAndValueMayAskAgain" xml:space="preserve"><value>Take these lines out, and {0} may ask you again before finding and asking.</value></data>
   <data name="AddTheseLinesToTheToolsSettings" xml:space="preserve"><value>Add these lines to the tool’s settings.</value></data>
   <data name="YourSettings" xml:space="preserve"><value>your settings</value></data>
   <data name="RestartTheTool" xml:space="preserve"><value>restart the tool</value></data>

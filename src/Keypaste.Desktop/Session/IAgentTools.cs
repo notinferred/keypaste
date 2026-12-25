@@ -23,7 +23,7 @@ internal interface IAgentTools
 
     /// <summary>Looks for the question a tool asks by itself before it uses keypaste.</summary>
     /// <param name="tool">The tool.</param>
-    /// <returns>What stops it, or null where it is stopped already or can't be.</returns>
+    /// <returns>Whether it is stopped and what changes that, or null where it can't be stopped.</returns>
     Task<ToolQuestion?> QuestionAsync(AgentTool tool);
 
     /// <summary>Works out what taking keypaste out of a tool would change, and changes nothing.</summary>

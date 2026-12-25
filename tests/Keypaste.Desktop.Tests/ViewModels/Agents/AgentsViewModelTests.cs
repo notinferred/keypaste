@@ -553,30 +553,117 @@ public sealed class AgentsViewModelTests
     }
 
     [Fact]
-    public void A_tools_own_question_has_a_row_until_it_is_stopped()
+    public void A_tools_own_question_is_stopped_and_asked_again_from_the_same_row()
     {
         using var on = new AgentsSample().WithClaude();
-        List<string> stopped = [];
-        on.Question = new ToolQuestion("~/.claude/settings.json", "\"permissions\": {\n}", () =>
-        {
-            stopped.Add("stopped");
-            on.Question = null;
-            return Task.FromResult<string?>(null);
-        });
+        List<string> changed = [];
+        var stopped = AgentsSample.StoppedQuestion with { ChangeAsync = () => Change("asks", AgentsSample.OwnQuestion) };
+        on.Question = AgentsSample.OwnQuestion with { ChangeAsync = () => Change("stopped", stopped) };
         using var screen = Screen(on);
         var row = screen.Page!.Others[^1];
-        Assert.Equal(("Claude Code’s own question", "Asks"), (Word.Join(row.Name), row.Value));
+        Assert.Equal(("Claude Code’s own question", "Asks", true), (Word.Join(row.Name), row.Value, row.Words.Signs.IsAsk));
         row.PressCommand.Execute(null);
         var sheet = screen.OwnQuestion!;
-        Assert.Equal(("Claude Code’s own question", "+ \"permissions\": {\n+ }"), (sheet.Title, sheet.Lines));
+        Assert.Equal(("Claude Code’s own question", "Stop it", false), (sheet.Title, sheet.ChangeLabel, sheet.IsStopped));
+        Assert.StartsWith("+ \"permissions\": {", sheet.Lines, StringComparison.Ordinal);
         sheet.CloseCommand.Execute(null);
-        Assert.Empty(stopped);
-        Assert.Equal("own-question", screen.Page.Others[^1].Words.Key);
+        Assert.Empty(changed);
+
+        row.PressCommand.Execute(null);
+        screen.OwnQuestion!.ChangeCommand.Execute(null);
+        Assert.Equal((null, "Doesn’t ask", true), (screen.Sheet, screen.Page.Others[^1].Value, screen.Page.Others[^1].Words.Signs.IsFree));
+
         screen.Page.Others[^1].PressCommand.Execute(null);
-        screen.OwnQuestion!.StopCommand.Execute(null);
-        Assert.Single(stopped);
-        Assert.Null(screen.Sheet);
-        Assert.DoesNotContain(screen.Page.Others, each => each.Words.Key == "own-question");
+        sheet = screen.OwnQuestion!;
+        Assert.Equal(("Claude Code’s own question", "Ask again", true), (sheet.Title, sheet.ChangeLabel, sheet.IsStopped));
+        Assert.Equal("Take these lines out, and Claude Code may ask you again before finding and asking.", sheet.Offer);
+        Assert.Equal("- \"mcp__keypaste__find\"\n- \"mcp__keypaste__ask\"", sheet.Lines);
+        sheet.ChangeCommand.Execute(null);
+        Assert.Equal((null, "Asks"), (screen.Sheet, screen.Page.Others[^1].Value));
+        Assert.Equal(["stopped", "asks"], changed);
+
+        Task<string?> Change(string what, ToolQuestion then)
+        {
+            changed.Add(what);
+            on.Question = then;
+            return Task.FromResult<string?>(null);
+        }
+    }
+
+    [Fact]
+    public void A_tools_own_question_shows_as_its_file_has_it_now()
+    {
+        using var on = new AgentsSample { Question = AgentsSample.OwnQuestion }.WithClaude();
+        using var screen = Screen(on);
+        on.Question = AgentsSample.StoppedQuestion;
+        screen.Page!.Others[^1].PressCommand.Execute(null);
+        Assert.Equal((true, "Doesn’t ask"), (screen.OwnQuestion!.IsStopped, screen.Page.Others[^1].Value));
+        screen.OwnQuestion.CloseCommand.Execute(null);
+        on.Question = AgentsSample.OwnQuestion;
+        on.WithClaude();
+        Assert.Equal("Asks", screen.Page.Others[^1].Value);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_question_whose_file_cant_be_changed_keeps_its_sheet_open_and_says_why(bool isStopped)
+    {
+        using var on = new AgentsSample().WithClaude();
+        on.Question = (isStopped ? AgentsSample.StoppedQuestion : AgentsSample.OwnQuestion) with { ChangeAsync = () => Task.FromResult<string?>("It can’t be read.") };
+        using var screen = Screen(on);
+        screen.Page!.Others[^1].PressCommand.Execute(null);
+        screen.OwnQuestion!.ChangeCommand.Execute(null);
+        Assert.Equal(("It can’t be read.", isStopped ? "Doesn’t ask" : "Asks"), (screen.OwnQuestion!.Problem, screen.Page.Others[^1].Value));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Beside_other_agents_a_tools_own_question_is_last_in_its_own_table_and_no_override(bool hasOverride)
+    {
+        using var on = new AgentsSample { Question = AgentsSample.OwnQuestion }.WithThree();
+
+        if (hasOverride)
+        {
+            on.Keep(Who.Agent("codex"), "prod", AccessRule.Block);
+        }
+
+        using var screen = Screen(on);
+        Assert.Empty(screen.Page!.Own);
+        Assert.DoesNotContain(screen.Page.Others, row => row.Words.Key == "own-question");
+        screen.OpenAgent("codex");
+        Assert.Equal((hasOverride ? 2 : 1, "own-question"), (screen.Page.Own.Count, screen.Page.Own[^1].Words.Key));
+        Assert.Equal("The rest follows All agents", screen.Page.RestWords);
+        Assert.Equal(hasOverride ? 1 : 0, screen.Chosen!.Overrides);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_question_still_read_as_its_page_is_left_opens_nothing(bool closes)
+    {
+        using var on = new AgentsSample { Question = AgentsSample.OwnQuestion }.WithThree();
+        using var screen = Screen(on);
+        screen.OpenAgent("codex");
+        var page = screen.Page!;
+        TaskCompletionSource<ToolQuestion?> reading = new();
+        on.Reading = reading.Task;
+        page.Own[^1].PressCommand.Execute(null);
+        on.Reading = null;
+
+        if (closes)
+        {
+            screen.Dispose();
+        }
+        else
+        {
+            screen.OpenAgent("cursor");
+        }
+
+        reading.SetResult(AgentsSample.StoppedQuestion);
+        await page.Looking;
+        Assert.Equal((null, "Asks"), (screen.Sheet, page.Own[^1].Value));
     }
 
     [Fact]
