@@ -4,6 +4,7 @@ using KeePass::KeePassLib;
 using KeePass::KeePassLib.Interfaces;
 using KeePass::KeePassLib.Security;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Upgrades;
 
 namespace Keypaste.Core.Internal;
 
@@ -459,8 +460,19 @@ internal sealed partial class KeePassInterop
             PwGroup target = _groups[mine.ParentGroup.Uuid];
             bool binned = IsRecycled(theirs, _theirBin);
 
-            if (ReferenceEquals(theirs.ParentGroup, target) || (recycled && binned) || IsBin(theirs.Uuid) || IsReservedPlace(mine, theirs))
+            if (IsBin(theirs.Uuid) || IsReservedPlace(mine, theirs))
             {
+                return;
+            }
+
+            if (ReferenceEquals(theirs.ParentGroup, target) || (recycled && binned))
+            {
+                // The later move there stays known, as one of an old .env item to the bin is listed for the person by its date.
+                if (Second(mine.LocationChanged) > Second(theirs.LocationChanged))
+                {
+                    MovedWhen(theirs, mine);
+                }
+
                 return;
             }
 
@@ -470,8 +482,8 @@ internal sealed partial class KeePassInterop
 
             // Where the copy recycled it from is where the file has it, or the file's last move of it is older than what both share.
             bool follows = later && (recycled
-                ? seen && _result.RecycleBinEnabled
-                    && (mine.PreviousParentGroup.Equals(theirs.ParentGroup.Uuid) || Second(theirs.LocationChanged) < _sharedUntil)
+                ? _result.RecycleBinEnabled
+                    && (IsOldEnvItem(theirs) || (seen && (mine.PreviousParentGroup.Equals(theirs.ParentGroup.Uuid) || Second(theirs.LocationChanged) < _sharedUntil)))
                 : !ReferenceEquals(target, _theirBin) && !IsRecycled(target, _theirBin));
 
             // A move that would put a group inside itself keeps the file's place.
@@ -486,19 +498,38 @@ internal sealed partial class KeePassInterop
             {
                 group.ParentGroup.Groups.Remove(group);
                 target.AddGroup(group, true, false);
-                group.LocationChanged = mine.LocationChanged;
-                group.PreviousParentGroup = mine.PreviousParentGroup;
             }
             else if (theirs is PwEntry entry)
             {
                 entry.ParentGroup.Entries.Remove(entry);
                 target.AddEntry(entry, true, false);
-                entry.LocationChanged = mine.LocationChanged;
-                entry.PreviousParentGroup = mine.PreviousParentGroup;
             }
+
+            MovedWhen(theirs, mine);
 
             NotePlace(theirs, before, recycled ? MergePlaceOutcome.Recycled : MergePlaceOutcome.Moved);
         }
+
+        private static void MovedWhen(IStructureItem item, IStructureItem moved)
+        {
+            if (item is PwGroup group)
+            {
+                group.LocationChanged = moved.LocationChanged;
+                group.PreviousParentGroup = moved.PreviousParentGroup;
+            }
+            else if (item is PwEntry entry)
+            {
+                entry.LocationChanged = moved.LocationChanged;
+                entry.PreviousParentGroup = moved.PreviousParentGroup;
+            }
+        }
+
+        /// <summary>
+        /// Whether it is a .env item from before the upgrade, whose variables have items of their own that stay. Recycling it in a copy is then
+        /// listed for the person as each variable's removal, which leaving it in place would hide.
+        /// </summary>
+        private static bool IsOldEnvItem(IStructureItem item) =>
+            item is PwEntry entry && entry.Strings.ReadSafe(PwDefs.TitleField) is var title && (HomeItems.IsHomeTitle(title) || HomeItems.IsRetiredTitle(title));
 
         /// <summary>Recycles each folder a forked copy recycled, once its items are merged, unless the file holds in it something the copy may not have seen.</summary>
         private void RecycleForkedGroups()
