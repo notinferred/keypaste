@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core.Settings;
@@ -344,9 +345,39 @@ internal sealed partial class MainWindow : Window
     private void CentreMacButtons() =>
         _macButtons?.Centre(WindowChrome.TitleBarRoom * InterfaceZoom.Factor, WindowChrome.BarPad, FlowDirection);
 
+    /// <summary>Drops what a hidden or minimized window no longer shows: Avalonia stops drawing it, and its list of what it draws would hold that until it shows again.</summary>
+    internal void LetGoOfWhatLeft()
+    {
+        if (IsVisible && WindowState != WindowState.Minimized)
+        {
+            return;
+        }
+
+        foreach (var visual in this.GetSelfAndVisualDescendants())
+        {
+            if (ElementComposition.GetElementVisual(visual) is not CompositionContainerVisual { Children.Count: > 0 } drawn)
+            {
+                continue;
+            }
+
+            var shown = visual.GetVisualChildren().Select(ElementComposition.GetElementVisual).Append(ElementComposition.GetElementChildVisual(visual)).ToHashSet();
+
+            foreach (var left in drawn.Children.Where(child => !shown.Contains(child)).ToList())
+            {
+                drawn.Children.Remove(left);
+            }
+        }
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+
+        // A screen that left just before the window went is still in its drawings.
+        if (_root is not null && (change.Property == IsVisibleProperty || change.Property == WindowStateProperty))
+        {
+            LetGoOfWhatLeft();
+        }
 
         // Full screen gives the buttons back to macOS, and leaving it takes them again.
         if (change.Property == FlowDirectionProperty || change.Property == WindowStateProperty)

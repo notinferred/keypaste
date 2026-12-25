@@ -1665,6 +1665,9 @@ internal sealed partial class App : Application, IDisposable
             KeepWindowLayout();
             ShowUnlock(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable), LockMessage(reason), reason);
         });
+
+        // After every screen has answered the lock.
+        UiThread.PostAfterInput(() => _window?.LetGoOfWhatLeft());
     }
 
     private void OnUnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e)
