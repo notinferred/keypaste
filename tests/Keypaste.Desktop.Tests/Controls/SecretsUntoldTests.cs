@@ -42,11 +42,11 @@ namespace Keypaste.Desktop.Tests.Controls;
 [Trait("Level", "UI")]
 public sealed class SecretsUntoldTests
 {
-    // No three of its characters stand together in any word, name or number the app draws.
-    private const string _typed = "zq7Kw9-Xv3Jp5Tn-uY8";
-    private const string _stored = "wQ4zXk-7Rj2Vb9-hTq6Zd";
-    private const string _older = "yG5vKx-3Pn8Wc1-kJz0Fs";
-    private const string _hiddenNote = "xB6nHq-9Dw4Lt7-pRv2Mc";
+    // No three of its characters stand together in any word, name or number the app draws, nor in the random name of a temporary folder, which has no "~"; Windows shortens one to end in "~1". A "~" also stays itself in an encoded address.
+    private const string _typed = "zq~Kw~Xv~Jp~Tn~uY~8";
+    private const string _stored = "wQ~zX~7R~2V~9h~q6~Zd";
+    private const string _older = "yG~vK~3P~8W~5k~z0~Fs";
+    private const string _hiddenNote = "xB~nH~9D~4L~7p~v2~Mc";
 
     private static readonly EntryName _item = new(string.Empty, "vault item");
 
@@ -96,6 +96,18 @@ public sealed class SecretsUntoldTests
         Assert.Equal(
             SecretControls.Declared.Select(declared => declared.Key).Distinct().Order(StringComparer.Ordinal),
             _places.Values.SelectMany(place => place.Draws).Distinct().Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>A screen shows the path of the vault, so a folder's random letters and digits must never make up part of a secret.</summary>
+    [Theory]
+    [InlineData(_typed)]
+    [InlineData(_stored)]
+    [InlineData(_older)]
+    [InlineData(_hiddenNote)]
+    public void No_part_of_a_secret_can_be_in_a_temporary_folder_s_name(string secret)
+    {
+        Assert.DoesNotContain("~1", secret, StringComparison.Ordinal);
+        Assert.All(Enumerable.Range(0, secret.Length - 2), start => Assert.Contains('~', secret.Substring(start, 3)));
     }
 
     [Theory]
