@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -246,9 +245,9 @@ internal sealed class TableCellView : Border
                 items.Add(Item("CellChoose", Strings.ChooseAValue, "layers", () => ShowValues(Strings.ChooseAValue, cell, held)));
             }
 
-            if (cell is { IsHidden: true, TakesEdits: true })
+            if (cell.TakesGenerated)
             {
-                items.Add(Item("CellGenerate", Strings.Generate, "wand-2", () => Generate(table, cell)));
+                items.Add(Item("CellGenerate", Strings.Generate, "wand-2", () => Generate(table, cell, _openedByKeyboard)));
             }
 
             if (cell.TakesEdits)
@@ -282,10 +281,10 @@ internal sealed class TableCellView : Border
         return menu;
     }
 
-    // The generator hangs from what has the keyboard, which is the cell's once its menu has closed.
-    private void Generate(ProjectTableViewModel table, TableCell cell)
+    // The generator hangs from what has the keyboard, which is the cell's once what asked for it has closed.
+    internal void Generate(ProjectTableViewModel table, TableCell cell, bool byKeyboard)
     {
-        var how = _openedByKeyboard ? NavigationMethod.Directional : NavigationMethod.Pointer;
+        var how = byKeyboard ? NavigationMethod.Directional : NavigationMethod.Pointer;
         Dispatcher.UIThread.Post(
             () =>
             {
@@ -309,7 +308,7 @@ internal sealed class TableCellView : Border
     {
         if (Cell is { HasValue: true, Row.IsRemoved: false } cell)
         {
-            _openedByKeyboard = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is StyledElement { Classes: var classes } && classes.Contains(":focus-visible");
+            _openedByKeyboard = _grid.ShowsKeyboard;
             Menu = MenuFor(cell);
             Menu.ShowAt(this);
         }

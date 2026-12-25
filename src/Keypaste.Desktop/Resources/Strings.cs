@@ -412,6 +412,7 @@ public static class Strings
     public static string DismissValue => Manager.GetString("DismissValue", CultureInfo.CurrentUICulture)!;
     public static string Dismissed => Manager.GetString("Dismissed", CultureInfo.CurrentUICulture)!;
     public static string Done => Manager.GetString("Done", CultureInfo.CurrentUICulture)!;
+    public static string DownForOtherWays => Manager.GetString("DownForOtherWays", CultureInfo.CurrentUICulture)!;
     public static string DownloadingKeypasteValue => Manager.GetString("DownloadingKeypasteValue", CultureInfo.CurrentUICulture)!;
     public static string DropYourEnvHere => Manager.GetString("DropYourEnvHere", CultureInfo.CurrentUICulture)!;
     public static string Duplicate => Manager.GetString("Duplicate", CultureInfo.CurrentUICulture)!;

@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Projects;
@@ -169,6 +170,107 @@ public sealed class ProjectTableTests(ITestOutputHelper output)
             Assert.All(said.TextLayout.TextLines, text => Assert.False(text.HasCollapsed || text.HasOverflowed, $"{said.Text} is cut off"));
             Assert.True(said.TextLayout.Height <= said.Bounds.Height + 0.5 && said.Bounds.Height <= line.Bounds.Height, $"{said.Text} has no room");
         }
+    });
+
+    /// <summary>A missing secret is where one is made most often, so the generator is offered where its value is typed. A setting is offered a login alone, as in a full cell's menu.</summary>
+    [Fact]
+    public Task A_missing_secret_is_offered_Generate_where_it_is_typed() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        var cell = Cell(shell, "STRIPE_SECRET_KEY", "prod");
+        WindowInput.Tap(shell.Window, cell);
+        shell.Settle();
+        var offer = shell.Named<Button>("GenerateValue");
+        Assert.Equal(Strings.Generate, ControlAutomationPeer.CreatePeerForElement(offer).GetName());
+        Assert.True(shell.Named<Button>("UseLogin").IsVisible);
+
+        WindowInput.Tap(shell.Window, offer);
+        shell.Settle();
+        Assert.Null(table.Editing);
+        Assert.False(table.HasChanges);
+        var made = shell.Shell.ProjectsInView!.OpenProject!.GeneratorPopover!.Reveal();
+        shell.Tap(shell.Named<Button>("UseGenerated"));
+        shell.Settle();
+
+        Assert.Equal(1, table.ChangeCount);
+        Assert.Equal(made, table.Find("STRIPE_SECRET_KEY")!["prod"].Read());
+        Assert.True(Cell(shell, "STRIPE_SECRET_KEY", "prod").IsFocused, "the keyboard didn't go back to the cell");
+
+        table.Clear(table.Find("NODE_ENV")!["dev"]);
+        table.BeginEdit(table.Find("NODE_ENV")!["dev"]);
+        shell.Settle();
+        Assert.True(shell.Named<Button>("UseLogin").IsVisible);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Button>(), button => button.Name == "GenerateValue");
+    });
+
+    /// <summary>Tab goes on to the next cell, so Down is the keyboard's way to what an empty cell offers, in the last row too.</summary>
+    [Theory]
+    [InlineData("STRIPE_SECRET_KEY", "prod")]
+    [InlineData("STRIPE_WEBHOOK_SECRET", "staging")]
+    public Task Down_goes_from_an_empty_cell_to_what_it_offers_and_Up_or_Escape_back(string key, string environment) => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        Cell(shell, key, environment).Focus();
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        var editor = shell.Named<Keypaste.Desktop.Controls.SecretEditor>("CellEditor");
+        Assert.True(editor.IsFocused);
+        Assert.Equal(Strings.DownForOtherWays, ControlAutomationPeer.CreatePeerForElement(editor).GetHelpText());
+
+        Press(shell, PhysicalKey.ArrowDown);
+        Assert.Equal("GenerateValue", Holder());
+        Press(shell, PhysicalKey.ArrowRight);
+        Assert.Equal("UseLogin", Holder());
+        Press(shell, PhysicalKey.ArrowRight);
+        Assert.Equal("UseLogin", Holder());
+        Press(shell, PhysicalKey.ArrowLeft);
+        Assert.Equal("GenerateValue", Holder());
+        Press(shell, PhysicalKey.ArrowUp);
+        Assert.Equal("CellEditor", Holder());
+        Press(shell, PhysicalKey.ArrowDown);
+        WindowInput.Escape(shell.Window);
+        Assert.Equal("CellEditor", Holder());
+        Assert.Same(table.Find(key)![environment], table.Editing);
+
+        Press(shell, PhysicalKey.ArrowDown);
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        Assert.NotNull(shell.Shell.ProjectsInView!.OpenProject!.GeneratorPopover);
+        Assert.Null(table.Editing);
+
+        string? Holder() => (shell.Window.FocusManager?.GetFocusedElement() as Control)?.Name;
+    });
+
+    [Fact]
+    public Task Down_stays_in_a_cell_once_something_is_typed_and_Tab_goes_on_from_its_offers() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        table.BeginEdit(table.Find("STRIPE_WEBHOOK_SECRET")!["staging"]);
+        shell.Settle();
+        var editor = shell.Named<Keypaste.Desktop.Controls.SecretEditor>("CellEditor");
+        WindowInput.Type(shell.Window, "typed");
+        Press(shell, PhysicalKey.ArrowDown);
+        Assert.True(editor.IsFocused);
+        Assert.True(string.IsNullOrEmpty(ControlAutomationPeer.CreatePeerForElement(editor).GetHelpText()));
+
+        table.CancelEdit();
+        table.BeginEdit(table.Find("STRIPE_WEBHOOK_SECRET")!["staging"]);
+        shell.Settle();
+        Press(shell, PhysicalKey.ArrowDown);
+        Press(shell, PhysicalKey.Tab);
+        Assert.Equal("prod", table.Editing?.Environment);
+    });
+
+    /// <summary>An input method's list takes Down to choose from it. None can open here, as a value being typed gives the system no input method to write to; were that to change, Down would have to wait for the list.</summary>
+    [Fact]
+    public Task No_input_method_opens_a_list_over_a_cell() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        table.BeginEdit(table.Find("STRIPE_SECRET_KEY")!["prod"]);
+        shell.Settle();
+        var asked = new Avalonia.Input.TextInput.TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
+        shell.Named<Keypaste.Desktop.Controls.SecretEditor>("CellEditor").RaiseEvent(asked);
+        Assert.Null(asked.Client);
     });
 
     [Fact]

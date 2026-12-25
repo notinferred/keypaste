@@ -1821,5 +1821,6 @@
   <data name="OnThisComputerNeedsYou" xml:space="preserve"><value>On this computer, needs you</value></data>
   <data name="EnvUpdatedInValue" xml:space="preserve"><value>.env updated in {0}.</value></data>
   <data name="SavedValuesOnly" xml:space="preserve"><value>Saved values only. Your unsaved changes aren't in it.</value></data>
+  <data name="DownForOtherWays" xml:space="preserve"><value>Press Down for other ways to fill it in.</value></data>
   <data name="NotThere" xml:space="preserve"><value>Not there</value></data>
 </root>

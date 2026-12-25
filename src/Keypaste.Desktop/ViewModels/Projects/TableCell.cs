@@ -77,6 +77,9 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
 
     internal bool TakesEdits => !Row.IsRemoved && !IsFile;
 
+    /// <summary>Whether a generated value makes sense here: a secret's, not a setting's.</summary>
+    internal bool TakesGenerated => IsHidden && TakesEdits;
+
     /// <summary>What a screen reader says of the cell. A secret's value is never in it.</summary>
     internal string Label
     {

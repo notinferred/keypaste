@@ -59,6 +59,13 @@ public sealed class ProjectScreensExport
         Draw("PR2-table-hover", on => on.Cell("SESSION_SECRET", "dev").Focus());
         Draw("PR2-table-menu", on => on.OpenCellMenu("SESSION_SECRET", "staging"));
         Draw("PR2-project-more", on => on.OpenFlyout("ProjectMore"));
+        Draw("PR2-table-missing", on => on.Table.BeginEdit(on.Table.Find("STRIPE_SECRET_KEY")!["prod"]));
+        Draw("PR2-table-missing-offers", on =>
+        {
+            on.Table.BeginEdit(on.Table.Find("STRIPE_SECRET_KEY")!["prod"]);
+            RenderedShell.Drain();
+            on.App.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        });
         Draw("PR2-table-generate", on =>
         {
             on.Choose(on.OpenCellMenu("SESSION_SECRET", "staging"), "CellGenerate");

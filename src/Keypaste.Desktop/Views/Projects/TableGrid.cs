@@ -146,6 +146,20 @@ internal sealed class TableGrid : Border
         }
     }
 
+    /// <summary>Whether what has the keyboard shows it, as it does when the keyboard and not the pointer took it there.</summary>
+    internal bool ShowsKeyboard => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is StyledElement { Classes: var classes } && classes.Contains(":focus-visible");
+
+    /// <summary>Opens the generator for a cell's value.</summary>
+    internal void OpenGenerator(TableCell cell, bool byKeyboard)
+    {
+        Focus(cell.Row.Name, cell.Environment);
+
+        if (_table is { } table)
+        {
+            _rows.CellOf(cell.Row.Name, cell.Environment)?.Generate(table, cell, byKeyboard);
+        }
+    }
+
     internal void Take(TableCell cell)
     {
         if (Spot is { } was && was != (cell.Row.Name, cell.Environment))
