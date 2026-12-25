@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Signs a published release's apt and dnf metadata with keypaste's repository key on the founder's own computer, so the
-# key never reaches CI or an agent, and hands the signatures to publish-linux-repo.yml, which uploads them (docs/RELEASE.md).
+# Signs a published release's apt and dnf metadata locally so the repository key stays out of CI.
+# Only the signatures go to publish-linux-repo.yml for upload (docs/RELEASE.md).
 #
 # What it refuses, before anything is signed:
 #   - a version release-targets.json does not record published for the app and advertised, or a prerelease;
@@ -13,7 +13,7 @@
 # The key is read from KEYPASTE_REPO_SIGNING_KEY, which `keypaste get` fills for this one command alone, imported into a
 # GnuPG home on that memory-backed folder, and removed with it on any exit. It writes three signatures, InRelease and
 # Release.gpg over dists/stable/Release and repomd.xml.asc over rpm/repodata/repomd.xml, checks each with the public key,
-# and dispatches publish-linux-repo.yml on main with them as inputs, with the person's own gh login. It holds no bucket
+# and dispatches publish-linux-repo.yml on main with those inputs through the local gh login. It holds no bucket
 # credential: the workflow checks each signature again and uploads with the release workflow's.
 #
 # After a withdrawal, with --back-to, it signs instead the last known good's metadata that publish-linux-repo.yml's
@@ -33,7 +33,7 @@ set -euo pipefail
 # The key leaves the environment first, so no program this script starts inherits it.
 signing_key="${KEYPASTE_REPO_SIGNING_KEY:-}"
 unset KEYPASTE_REPO_SIGNING_KEY
-# A GnuPG home the person's environment names is never this script's to use or delete.
+# Never use or delete a GnuPG home named by the environment.
 unset GNUPGHOME
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -52,7 +52,7 @@ case "${1:-}" in
   *) [ $# -eq 1 ] || die "usage: ... scripts/sign-linux-repo.sh <version>"; version="$1" ;;
 esac
 [ -z "$back_run" ] || [[ "$back_run" =~ ^[0-9]+$ ]] || die "$back_run is not a workflow run id"
-for tool in gpg gpgv curl jq tar gzip gh base64; do command -v "$tool" >/dev/null 2>&1 || die "no $tool on this computer"; done
+for tool in gpg gpgv curl jq tar gzip gh base64 python3; do command -v "$tool" >/dev/null 2>&1 || die "no $tool on this computer"; done
 [ -n "$signing_key" ] || die "KEYPASTE_REPO_SIGNING_KEY is unset; the usage at the top of this script fills it from keypaste get for this one command"
 [ -f "$PUBLIC_KEY" ] || die "no public key at $PUBLIC_KEY"
 gh auth status >/dev/null 2>&1 || die "gh has no login, so the signatures could not reach publish-linux-repo.yml; run gh auth login first"

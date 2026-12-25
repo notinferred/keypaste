@@ -61,7 +61,12 @@ public sealed class SameRowsTests
         ["03-security-shared-links"] = window =>
         {
             var rows = Shown<Border>(window).Where(row => row.Classes.Contains("share-row")).ToList();
-            Assert.Equal([54, 54, 54], rows.Select(row => row.Bounds.Height).Where(height => height < 60));
+            Assert.Equal(4, rows.Count);
+            // 54 at least, and where its words take more, those with 8 above and below; a row's divider is inside that height.
+            Assert.All(rows, row => Assert.Equal(Math.Max(54, row.BorderThickness.Top + 8 + WordsOf(row).Max(words => words.Bounds.Height) + 8), row.Bounds.Height, 0.5));
+            Assert.All(rows, row => Assert.Equal((14d, 12d), (In(row, WordsOf(row)[0]).Left, row.Bounds.Width - In(row, Shown<Grid>(row).Single(cells => cells.Classes.Contains("share-cells"))).Right)));
+            Assert.Equal(54, Assert.Single(rows, row => WordsOf(row).All(words => Lines(words) == 2)).Bounds.Height);
+            Assert.Contains(rows, row => WordsOf(row).Any(words => Lines(words) > 2));
             Assert.Equal([0, 1, 1, 1], rows.Select(row => row.BorderThickness.Top));
             Assert.All(rows, row => Assert.Equal(0, row.BorderThickness.Bottom));
             Assert.All(rows, row => Assert.Equal(12.5, Shown<TextBlock>(row).First(text => text.Classes.Contains("mono")).FontSize));
@@ -71,7 +76,8 @@ public sealed class SameRowsTests
             var rows = PoppedUp(window).SelectMany(Shown<Button>).Where(row => row.Classes.Contains("two")).ToList();
             Assert.Contains(rows, row => Shown<TextBlock>(row).Any(text => text.Classes.Contains("mono")));
             Assert.Contains(rows, row => !Shown<TextBlock>(row).Any(text => text.Classes.Contains("mono")));
-            Assert.All(rows, row => Assert.Equal(42, row.Bounds.Height));
+            // Lines of 18.2 and 16.8, each drawn on whole pixels, 1 apart with 5 above and below.
+            Assert.All(rows, row => Assert.Equal(5 + 19 + 1 + 17 + 5, row.Bounds.Height));
         },
         ["94-trash-confirm"] = window =>
         {
@@ -138,6 +144,11 @@ public sealed class SameRowsTests
 
     private static List<FieldRow> Holding(TopLevel window, params string[] names) =>
         [.. Shown<FieldRow>(window).Where(row => row.GetVisualDescendants().OfType<Control>().Any(part => names.Contains(part.Name)))];
+
+    // What a link's row says in each of its two columns.
+    private static List<StackPanel> WordsOf(Border row) => [.. Shown<StackPanel>(row).Where(words => words.Classes.Contains("share-lines"))];
+
+    private static int Lines(StackPanel words) => Shown<TextBlock>(words).Sum(text => text.TextLayout.TextLines.Count);
 
     private static TextBlock When(ListBoxItem row) => row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("revision-when"));
 

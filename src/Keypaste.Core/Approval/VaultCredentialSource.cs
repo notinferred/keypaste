@@ -168,6 +168,23 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <inheritdoc/>
+    /// <remarks>What cannot be read counts as a Secret, so a doubt asks.</remarks>
+    public FieldType? FilledType(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        try
+        {
+            return _unlockedVault()?.FilledType(name, field);
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return FieldType.Secret;
+        }
+    }
+
+    /// <inheritdoc/>
     public FieldType? StoredType(EntryName name, string field)
     {
         ArgumentNullException.ThrowIfNull(name);

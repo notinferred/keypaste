@@ -2,7 +2,7 @@
 
 Put the keypaste app on your Mac, Windows PC or Linux computer.
 
-**Before you start:** a Mac with Apple silicon, or a 64-bit Windows or Linux PC with an Intel or AMD processor. From keypaste 1.1.0, an Intel Mac or a Windows PC with an Arm processor works too.
+**Before you start:** a Mac with Apple silicon, or a 64-bit Windows or Linux PC with an Intel or AMD processor. From keypaste 1.1.0, an Intel Mac, or a Windows or Linux PC with an Arm processor, works too.
 
 ## On a Mac
 
@@ -20,7 +20,7 @@ Or download it:
 
 ## On Windows
 
-1. Download the Windows installer from [keypaste.com/download](https://keypaste.com/download/).
+1. Download the Windows installer from [keypaste.com/download](https://keypaste.com/download/). Choose `win-x64` for an Intel or AMD processor or `win-arm64` for an Arm processor. The Arm installer requires Windows 11 or later.
 2. Open it. If Windows warns that it doesn't recognize the app, [check the installer](#check-the-windows-installer) before you go on.
 3. Wait while it installs. It asks nothing, and keypaste opens when it finishes. After that, open keypaste from the Start menu.
 
@@ -57,7 +57,7 @@ Before you go on, check the signature:
 2. Open **Digital Signatures**. The signer is **Dan Ochoa Barrios**.
 3. Select it and click **Details**. Windows says the signature is OK.
 
-Or, in PowerShell, in the folder that holds the installer:
+You can also check the signature in PowerShell. Open PowerShell in the folder that holds the installer. Replace `<version>` with the version in the filename. For the Arm installer, replace `win-x64` with `win-arm64`.
 
 ```powershell
 $signature = Get-AuthenticodeSignature .\keypaste-app-<version>-win-x64.msi

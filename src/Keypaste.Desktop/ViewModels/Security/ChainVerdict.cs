@@ -101,11 +101,11 @@ internal sealed class ChainVerdict
             // A chain found broken with no record marked as the break still had one edited.
             Headline = UseText.RecordsWereEdited(Math.Max(1, breaks.Count)),
             Sentence = at is { } when
-                ? $"The record at {when.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} doesn't match what keypaste wrote. The records before it are intact."
+                ? $"The record at {Day(when, today)} {Globalization.PersonTime.ClockWithSeconds(when)} doesn't match what keypaste wrote. The records before it are intact."
                 : Strings.ARecordDoesntMatch,
             // As the activity log's rows say it: the day and the minute, "15 Dec 09:02", with the year when it isn't this one.
             EditedAt = at is { } edited
-                ? $"{(edited.Year == today.Year ? Globalization.PersonTime.DayMonth(edited.DateTime) : Globalization.PersonTime.DayMonthYear(edited))} {Globalization.PersonTime.Clock(edited)}"
+                ? $"{Day(edited, today)} {Globalization.PersonTime.Clock(edited)}"
                 : null,
             Breaks = [.. breaks.Select(finding => Break(finding, zone))],
             Paragraphs =
@@ -137,6 +137,10 @@ internal sealed class ChainVerdict
                 .. Forgiven(report),
             ],
         };
+
+    /// <summary>A record's day as the log's rows say it, with the year when it isn't this one.</summary>
+    private static string Day(DateTimeOffset at, DateTime today) =>
+        at.Year == today.Year ? Globalization.PersonTime.DayMonth(at.DateTime) : Globalization.PersonTime.DayMonthYear(at);
 
     private static string Break(AuditChainFinding finding, TimeZoneInfo zone)
     {

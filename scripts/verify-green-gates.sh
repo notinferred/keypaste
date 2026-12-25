@@ -14,6 +14,7 @@
 #   - the tag's ci run counts only whole: one whose tools jobs were skipped or one failed, whose desktop jobs were
 #     skipped or absent, that packaged unsigned or lists no package-signed job, that skipped scripts + workflows, or
 #     where any other blocking job failed or was skipped refuses; a failed advisory job does not;
+#   - only explicit deferral of the musl target permits its one Alpine job to skip, even on a candidate;
 #   - the required set is read from release-targets.json, so a component with its own gate is
 #     required at the tag without an edit here, and the release workflow never requires itself;
 #   - --wait waits for the tag's own run: one still going that then succeeds is accepted, and one still going
@@ -156,12 +157,12 @@ readonly EXTRA_DISPATCHED="[$CI_MAIN,$CI_TAG"',{"name":"extra","conclusion":"suc
 
 # The jobs of a whole tag run: every blocking job green on every runner, the tools, desktop and package-signed jobs among
 # them, and the jobs a tag's run skips by design listed once, unexpanded, as skipped. Then the shapes that must not count.
-readonly BLOCKING='{"name":"plan","conclusion":"success"},{"name":"scripts + workflows","conclusion":"success"},{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"test (windows-2025)","conclusion":"success"},{"name":"aot publish (linux-x64)","conclusion":"success"},{"name":"ci ok","conclusion":"success"}'
-readonly DESKTOP='{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests, gates and clipboard markers (macos-15)","conclusion":"success"}'
-readonly SIGNED='{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"package-signed (win-x64)","conclusion":"success"}'
+readonly BLOCKING='{"name":"plan","conclusion":"success"},{"name":"scripts + workflows","conclusion":"success"},{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"test (windows-2025)","conclusion":"success"},{"name":"aot publish (linux-x64)","conclusion":"success"},{"name":"aot publish and KeePassXC (linux-musl-x64)","conclusion":"success"},{"name":"ci ok","conclusion":"success"}'
+readonly DESKTOP='{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests of the drawn screens (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests, gates and clipboard markers (macos-15)","conclusion":"success"}'
+readonly SIGNED='{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"package-signed (linux-arm64)","conclusion":"success"},{"name":"package-signed (win-x64)","conclusion":"success"},{"name":"package-signed (linux repository)","conclusion":"success"}'
 readonly TOOLS='{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (windows-2025)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"success"}'
 # shellcheck disable=SC2016 # the fixtures hold workflow ${{ }} text literally
-readonly SKIPPED_BY_DESIGN='{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts","conclusion":"skipped"},{"name":"branded-browsers (${{ matrix.os }})","conclusion":"skipped"},{"name":"advisory-report","conclusion":"skipped"}'
+readonly SKIPPED_BY_DESIGN='{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"package (linux repository)","conclusion":"skipped"},{"name":"install-acts","conclusion":"skipped"},{"name":"branded-browsers (${{ matrix.os }})","conclusion":"skipped"},{"name":"advisory-report","conclusion":"skipped"}'
 # shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
 readonly WEEKLY_ONLY_SKIPPED='{"name":"cultures-full","conclusion":"skipped"},{"name":"scaled-tests (${{ matrix.os }})","conclusion":"skipped"}'
 readonly WHOLE="$BLOCKING,$DESKTOP,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN"
@@ -173,6 +174,7 @@ TOOLS_SKIPPED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$SKIPPED_BY_DES
 TOOLS_ONE_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$SKIPPED_BY_DESIGN"',{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"failure"}')"
 # shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
 DESKTOP_SKIPPED="$(jobs_of_the_tag_run "$BLOCKING,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN"',{"name":"desktop tests and gates (${{ matrix.os }})","conclusion":"skipped"}')"
+DESKTOP_SCREENS_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN"',{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests of the drawn screens (ubuntu-24.04)","conclusion":"failure"}')"
 NO_DESKTOP_JOB="$(jobs_of_the_tag_run "$BLOCKING,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN")"
 # shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
 PACKAGED_UNSIGNED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$TOOLS"',{"name":"package (linux-x64)","conclusion":"success"},{"name":"package-signed (${{ matrix.rid }})","conclusion":"skipped"},{"name":"workflow rules","conclusion":"skipped"}')"
@@ -186,8 +188,10 @@ PUSH_RUN_FAILED="$(jobs_of_the_tag_run "$WHOLE,$WEEKLY_ONLY_SKIPPED"',{"name":"p
 AN_UNKNOWN_JOB_SKIPPED="$(jobs_of_the_tag_run "$WHOLE,$WEEKLY_ONLY_SKIPPED"',{"name":"nightly-depth (${{ matrix.os }})","conclusion":"skipped"}')"
 A_BLOCKING_JOB_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"aot publish (linux-x64)","conclusion":"success"/"aot publish (linux-x64)","conclusion":"skipped"/')")"
 # shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
-ADVISORY_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$TOOLS"',{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts / install and acts (linux-x64)","conclusion":"failure"},{"name":"branded-browsers (macos-15)","conclusion":"failure"},{"name":"advisory-report","conclusion":"skipped"}')"
-readonly WHOLE_RUN TOOLS_SKIPPED TOOLS_ONE_FAILED DESKTOP_SKIPPED NO_DESKTOP_JOB PACKAGED_UNSIGNED \
+ADVISORY_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$TOOLS"',{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts / install and acts (linux-x64)","conclusion":"failure"},{"name":"branded-browsers (macos-15)","conclusion":"failure"},{"name":"macos-card (macos-26)","conclusion":"failure"},{"name":"advisory-report","conclusion":"skipped"}')"
+# The repository metadata's signed job skipped, as when a Linux package-signed job failed before it.
+REPOSITORY_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"package-signed (linux repository)","conclusion":"success"/"package-signed (linux repository)","conclusion":"skipped"/')")"
+readonly WHOLE_RUN TOOLS_SKIPPED TOOLS_ONE_FAILED DESKTOP_SKIPPED DESKTOP_SCREENS_FAILED NO_DESKTOP_JOB PACKAGED_UNSIGNED REPOSITORY_SKIPPED \
   NO_SIGNED_JOB CHECKS_SKIPPED A_BLOCKING_JOB_FAILED WEEKLY_ONLY_JOBS_SKIPPED AN_UNKNOWN_JOB_SKIPPED \
   A_BLOCKING_JOB_SKIPPED ADVISORY_FAILED
 JOBS="$WHOLE_RUN"
@@ -231,10 +235,14 @@ JOBS="$TOOLS_ONE_FAILED"
 run_case "tools-one-failed"     ok "$GREEN" "$SUBJECT" 1 "its tools jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$DESKTOP_SKIPPED"
 run_case "desktop-skipped"      ok "$GREEN" "$SUBJECT" 1 "its desktop jobs did not all run and pass" "$SHA" "$REF"
+JOBS="$DESKTOP_SCREENS_FAILED"
+run_case "screens-failed"       ok "$GREEN" "$SUBJECT" 1 "its desktop jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$NO_DESKTOP_JOB"
 run_case "lists-no-desktop-job" ok "$GREEN" "$SUBJECT" 1 "its desktop jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$PACKAGED_UNSIGNED"
 run_case "packaged-unsigned"    ok "$GREEN" "$SUBJECT" 1 "its package-signed jobs did not all run and pass" "$SHA" "$REF"
+JOBS="$REPOSITORY_SKIPPED"
+run_case "repository-metadata-skipped" ok "$GREEN" "$SUBJECT" 1 "its package-signed jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$NO_SIGNED_JOB"
 run_case "lists-no-package-signed-job" ok "$GREEN" "$SUBJECT" 1 "its package-signed jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$CHECKS_SKIPPED"
@@ -256,6 +264,52 @@ run_case "advisory-jobs-failed" ok "$GREEN" "$SUBJECT" 0 "every required gate is
 JOBS="$WHOLE_RUN"
 run_case "jobs-empty"   jobs-empty   "$GREEN" "$SUBJECT" 1 "refusing without a verified answer" "$SHA" "$REF"
 run_case "jobs-garbage" jobs-garbage "$GREEN" "$SUBJECT" 1 "refusing without a verified answer" "$SHA" "$REF"
+
+echo "== the Alpine check can skip only when the CLI definition defers this target"
+readonly ALPINE="aot publish and KeePassXC (linux-musl-x64)"
+# Change only run 22, leaving a successful Alpine job on main at the same commit.
+musl_jobs() {
+  jq -c '.["22"] |= map(if .name == "'"$ALPINE"'" then ('"$1"') else . end)' <<< "$WHOLE_RUN" | tr -d '\r'
+}
+MUSL_SKIPPED="$(musl_jobs '.conclusion = "skipped"')"
+MUSL_FAILED="$(musl_jobs '.conclusion = "failure"')"
+MUSL_ABSENT="$(musl_jobs 'empty')"
+KEYPASTE_RELEASE_DEFINITION="$WORK/enabled.json"
+jq '(.components.cli.targets[] | select(.rid == "linux-musl-x64")).publish = "release"' release-targets.json > "$KEYPASTE_RELEASE_DEFINITION"
+JOBS="$MUSL_ABSENT"
+run_case "alpine-missing" ok "$GREEN" "$SUBJECT" 1 "expected exactly one linux-musl-x64 job" "$SHA" "$REF"
+JOBS="$(musl_jobs '., .')"
+run_case "alpine-duplicate" ok "$GREEN" "$SUBJECT" 1 "expected exactly one linux-musl-x64 job" "$SHA" "$REF"
+JOBS="$MUSL_FAILED"
+run_case "alpine-failed" ok "$GREEN" "$SUBJECT" 1 "$ALPINE ended failure" "$SHA" "$REF"
+JOBS="$MUSL_SKIPPED"
+run_case "alpine-skipped" ok "$GREEN" "$SUBJECT" 1 "$ALPINE ended skipped" "$SHA" "$REF"
+run_case "alpine-skipped-on-candidate" ok "${GREEN/v9.9.9/v9.9.9-rc.1}" "$SUBJECT" 1 "$ALPINE ended skipped" "$SHA" "$REF-rc.1"
+KEYPASTE_RELEASE_DEFINITION="$WORK/default.json"
+jq 'del(.components.cli.targets[] | select(.rid == "linux-musl-x64") | .publish)' "$WORK/enabled.json" > "$KEYPASTE_RELEASE_DEFINITION"
+run_case "alpine-no-publish-field" ok "$GREEN" "$SUBJECT" 1 "$ALPINE ended skipped" "$SHA" "$REF"
+KEYPASTE_RELEASE_DEFINITION="$WORK/absent.json"
+jq 'del(.components.cli.targets[] | select(.rid == "linux-musl-x64"))' "$WORK/enabled.json" > "$KEYPASTE_RELEASE_DEFINITION"
+run_case "alpine-not-declared" ok "$GREEN" "$SUBJECT" 1 "$ALPINE ended skipped" "$SHA" "$REF"
+KEYPASTE_RELEASE_DEFINITION="$WORK/other-deferred.json"
+jq '(.components.cli.targets[] | select(.rid == "linux-arm64")).publish = "none"' "$WORK/enabled.json" > "$KEYPASTE_RELEASE_DEFINITION"
+run_case "alpine-other-target-deferred" ok "$GREEN" "$SUBJECT" 1 "$ALPINE ended skipped" "$SHA" "$REF"
+KEYPASTE_RELEASE_DEFINITION="$WORK/duplicate.json"
+jq '.components.cli.targets += [.components.cli.targets[] | select(.rid == "linux-musl-x64") | .publish = "none"]' "$WORK/enabled.json" > "$KEYPASTE_RELEASE_DEFINITION"
+run_case "alpine-duplicate-target" ok "$GREEN" "$SUBJECT" 1 "duplicate linux-musl-x64 target" "$SHA" "$REF"
+KEYPASTE_RELEASE_DEFINITION="$WORK/deferred.json"
+jq '(.components.cli.targets[] | select(.rid == "linux-musl-x64")).publish = "none"' "$WORK/enabled.json" > "$KEYPASTE_RELEASE_DEFINITION"
+run_case "alpine-deferred" ok "$GREEN" "$SUBJECT" 0 "every required gate is green" "$SHA" "$REF"
+JOBS="$MUSL_FAILED"
+run_case "alpine-deferred-failed" ok "$GREEN" "$SUBJECT" 1 "$ALPINE ended failure" "$SHA" "$REF"
+JOBS="$MUSL_ABSENT"
+run_case "alpine-deferred-missing" ok "$GREEN" "$SUBJECT" 1 "expected exactly one linux-musl-x64 job" "$SHA" "$REF"
+JOBS="$(jq -c '.["22"] += [{name:"aot publish and KeePassXC (linux-musl-arm64)",conclusion:"skipped"}]' <<< "$MUSL_SKIPPED")"
+run_case "alpine-deferred-unknown-skip" ok "$GREEN" "$SUBJECT" 1 "aot publish and KeePassXC (linux-musl-arm64) ended skipped" "$SHA" "$REF"
+JOBS="$(jq -c '(.["22"][] | select(.name == "aot publish (linux-x64)")).conclusion = "skipped"' <<< "$MUSL_SKIPPED")"
+run_case "alpine-deferred-glibc-skipped" ok "$GREEN" "$SUBJECT" 1 "aot publish (linux-x64) ended skipped" "$SHA" "$REF"
+KEYPASTE_RELEASE_DEFINITION=''
+JOBS="$WHOLE_RUN"
 
 echo "== which ci run built this commit's packages on the tag"
 run_case "run-id-resolved"       ok "$GREEN"     "$SUBJECT" 0 "run_id=22" --run-id ci "$SHA" "$REF"
@@ -308,13 +362,13 @@ echo "  the widened copy accepts a green dispatch with no tag run, so taking onl
 DECLARED="$(declared_cases)"
 [ -n "$DECLARED" ] || die "no case lines found in $SELF; the count this gate checks itself against is derived from them"
 [ "$cases_run" -eq "$DECLARED" ] || die "$cases_run cases ran, but $DECLARED are written in $SELF; a case is defined and not driven"
-[ "$accepted" -eq 10 ] \
-  || die "$accepted cases were accepted, expected exactly 10 (the tag run green, ci and extra green at the tag, the tag run whose weekly-only jobs were skipped, the tag run whose push-run was skipped, the tag run whose advisory jobs failed, the resolved run id, the wait that ended green, and the three weakened controls)"
+[ "$accepted" -eq 11 ] \
+  || die "$accepted cases were accepted, expected exactly 11 (the tag run green, the Alpine job explicitly deferred, ci and extra green at the tag, the tag run whose weekly-only jobs were skipped, the tag run whose push-run was skipped, the tag run whose advisory jobs failed, the resolved run id, the wait that ended green, and the three weakened controls)"
 
 cat <<EOF
 ok: $cases_run cases. One shape was accepted by the real script - each required workflow's own push run
     at the tag green, ci's whole: its tools, desktop, package-signed and scripts + workflows jobs all
-    green, and every other job green, skipped by design or advisory. A missing, red or doubled tag run, a
+    green, one Alpine job when declared, and every other job green, skipped by design or advisory. A missing, red or doubled tag run, a
     green run on main, a dispatch (on main or at the tag), the schedule or a pull request named like the tag
     with no tag run, a ref that is not a tag, a tag run whose tools jobs were skipped or one failed, whose
     desktop jobs were skipped or absent, that packaged unsigned or lists no package-signed job, that

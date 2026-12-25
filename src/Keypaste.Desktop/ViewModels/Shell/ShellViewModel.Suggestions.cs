@@ -17,6 +17,7 @@ internal sealed partial class ShellViewModel
     /// <summary>A vault of fewer items than this, project variables counted and Trash not, has had nothing brought in to speak of, so Import is offered.</summary>
     internal const int FewItems = 5;
 
+    private readonly CancellationTokenSource _looking = new();
     private bool _looked;
     private int _looks;
     private int _looksWhenToolsTaken = -1;
@@ -33,26 +34,27 @@ internal sealed partial class ShellViewModel
     internal Task LookingForSuggestions { get; private set; } = Task.CompletedTask;
 
     /// <summary>Looks, off the UI thread, at what only the computer can answer: whether quick unlock can be asked, whether a browser the extension runs in is here, and which AI tools are, starting none (THREATS T-40).</summary>
-    /// <remarks>Until the first look ends nothing is listed, so the sidebar's row appears once, with its whole count.</remarks>
+    /// <remarks>
+    /// Until the first look ends nothing is listed, so the sidebar's row appears once, with its whole count. Disposing the shell ends its wait
+    /// at once, so a computer slow to answer keeps nothing of a locked vault.
+    /// </remarks>
     internal void LookForSuggestions()
     {
         if (!_disposed)
         {
-            LookingForSuggestions = LookForSuggestionsAsync(++_looks);
+            LookingForSuggestions = LookForSuggestionsAsync(++_looks, _looking.Token);
         }
     }
 
-    private async Task LookForSuggestionsAsync(int look)
+    private async Task LookForSuggestionsAsync(int look, CancellationToken cancellationToken)
     {
-        var copies = _session.QuickUnlock;
-        var browsers = BrowserHosts?.Hosts;
         var tools = Tools();
-        var (canBeOffered, browserFound) = await Task.Run(() => (copies?.CanBeOffered() == true, browsers?.Read().Any(browser => browser.Extension != ExtensionState.BrowserNotFound) == true)).ConfigureAwait(false);
-        var found = tools is null ? [] : await McpToolSurvey.LookAsync(tools.Machine, CancellationToken.None).ConfigureAwait(false);
+        var (canBeOffered, browserFound) = await AskAsync(_session.QuickUnlock, BrowserHosts?.Hosts).WaitAsync(cancellationToken).ConfigureAwait(false);
+        var found = tools is null ? [] : await McpToolSurvey.LookAsync(tools.Machine, cancellationToken).ConfigureAwait(false);
 
         Post(() =>
         {
-            if (_disposed || look != _looks)
+            if (look != _looks)
             {
                 return;
             }
@@ -69,6 +71,10 @@ internal sealed partial class ShellViewModel
             ListSuggestions();
         });
     }
+
+    // Static, so an answer still awaited after the shell is gone keeps none of it.
+    private static Task<(bool CanBeOffered, bool BrowserFound)> AskAsync(QuickUnlockCopies? copies, BrowserHosts? browsers) =>
+        Task.Run(() => (copies?.CanBeOffered() == true, browsers?.Read().Any(browser => browser.Extension != ExtensionState.BrowserNotFound) == true));
 
     /// <summary>Takes what Agents' own look found. Agents looks as it opens, so a look still running here began before it and leaves this as it is.</summary>
     private void TakeToolsFound(IReadOnlyList<McpToolFinding> found)

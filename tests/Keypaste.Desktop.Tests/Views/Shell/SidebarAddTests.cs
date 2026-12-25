@@ -232,6 +232,17 @@ public sealed class SidebarAddTests
         Assert.Equal("acme", shell.Shell.VaultHeading.Title);
         Assert.Equal("acme", heading.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "VaultTitle").Text);
 
+        // Whichever vault is in view, the menu opens with its row alone lit, and near the name it hangs from.
+        (menu, var drawn) = shell.OpenMenu("VaultHeading");
+        vaults = [.. menu.Items.OfType<MenuItem>().Where(item => item.Name == "VaultChoice")];
+        Assert.Equal([false, true], vaults.Select(item => item.IsFocused));
+        Assert.Equal([false, true], vaults.Select(item => item.IsSelected));
+        var name = heading.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "VaultTitle");
+        var gap = Menus.Presenter(menu).PointToScreen(default).Y - name.PointToScreen(new Point(0, name.Bounds.Height)).Y;
+        Assert.InRange(gap, -6, 6);
+        menu.Hide();
+        RenderedShell.Drain();
+
         var file = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries.OfType<AppCommand>();
         Assert.Contains(file, command => command.Header == Strings.AddVaultLabel);
     });

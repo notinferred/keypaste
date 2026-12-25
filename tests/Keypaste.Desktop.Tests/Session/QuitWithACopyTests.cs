@@ -76,14 +76,92 @@ public sealed class QuitWithACopyTests
         await running.App.Authority!.Session.LockAsync(VaultLockReason.Manual);
         await Until(() => running.Root.Content is UnlockView);
 
-        await Until(() =>
-        {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            return !shell.IsAlive;
-        });
+        await Freed(shell);
 
         Assert.Equal(refused, running.Clipboard.Content is not null);
+    });
+
+    /// <summary>The shell's status tick can be waiting behind the unlock screen when the vault locks, and must not bring the shell back.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_status_tick_after_the_lock_leaves_the_shell_gone(bool refused) => HeadlessSession.On(async () =>
+    {
+        using var running = await Running.StartAsync();
+        running.Clipboard.ClearFails = refused;
+        var shell = running.Shell();
+
+        // A tick of its own would see the lock before the shell goes, and what it builds then goes with the shell.
+        StopTicks(shell);
+        WindowInput.Drain();
+
+        // Raised off this thread once the unlock screen is queued, so the tick waits behind it.
+        using var ticked = new ManualResetEventSlim();
+        running.App.Vaults!.Locked += (_, _) =>
+        {
+            Tick(shell);
+            ticked.Set();
+        };
+
+        var locking = running.App.Authority!.Session.LockAsync(VaultLockReason.Manual);
+        Assert.True(ticked.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken), "the vault never locked");
+        Assert.IsType<ShellView>(running.Root.Content);
+
+        await locking;
+        await Until(() => running.Root.Content is UnlockView);
+        await Freed(shell);
+
+        Assert.Equal(refused, running.Clipboard.Content is not null);
+    });
+
+    [Fact]
+    public Task A_lock_lets_go_of_the_shell_while_the_computer_is_still_asked_what_to_suggest() => HeadlessSession.On(async () =>
+    {
+        using var asked = new ManualResetEventSlim();
+        using var answer = new ManualResetEventSlim();
+        var keys = new FakeQuickUnlockKeys { Available = false };
+        using var running = await Running.StartAsync(keys);
+
+        // Only the look waits; the unlock screen checks the keys too.
+        keys.WhileChecking = () =>
+        {
+            keys.WhileChecking = null;
+            asked.Set();
+            answer.Wait();
+        };
+
+        try
+        {
+            var shell = running.LookingShell();
+            Assert.True(asked.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken), "the look never asked");
+
+            await running.App.Authority!.Session.LockAsync(VaultLockReason.Manual);
+            await Until(() => running.Root.Content is UnlockView);
+            await Freed(shell);
+        }
+        finally
+        {
+            answer.Set();
+        }
+    });
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void StopTicks(WeakReference shell) =>
+        Assert.True(((ITimer)typeof(ShellViewModel).GetField("_statusTimer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(shell.Target)!).Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan));
+
+    /// <summary>What the shell's status timer does each second: posts the tick.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Tick(WeakReference shell)
+    {
+        var tick = typeof(ShellViewModel).GetMethod("OnStatusTick", BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate<Action>(shell.Target);
+        typeof(ShellViewModel).GetMethod("Post", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(shell.Target, [tick]);
+    }
+
+    private static Task Freed(WeakReference shell) => Until(() =>
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        return !shell.IsAlive;
     });
 
     private static Task Until(Func<bool> condition) =>
@@ -96,8 +174,9 @@ public sealed class QuitWithACopyTests
         private readonly TempVault _fixture = new();
         private bool _held;
 
-        private Running() => App = new App
+        private Running(IQuickUnlockKeys? keys) => App = new App
         {
+            QuickUnlockKeys = keys is null ? null : () => keys,
             KeyDerivation = CheapKeyDerivation.Policy,
             Preferences = new DesktopPreferences(_fixture.Home),
             Clipboards = _ => Clipboard,
@@ -111,9 +190,9 @@ public sealed class QuitWithACopyTests
 
         internal ContentControl Root => Main.FindControl<ContentControl>("Root")!;
 
-        internal static async Task<Running> StartAsync()
+        internal static async Task<Running> StartAsync(IQuickUnlockKeys? keys = null)
         {
-            var running = new Running();
+            var running = new Running(keys);
             typeof(ClassicDesktopStyleApplicationLifetime).GetMethod("SubscribeGlobalEvents", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(running._lifetime, null);
             running.App.Launch(running._lifetime);
             running._lifetime.ShutdownRequested += (_, e) =>
@@ -144,6 +223,15 @@ public sealed class QuitWithACopyTests
         // Not inlined, so no caller's frame keeps the shell.
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal WeakReference Shell() => new(((ShellView)Root.Content!).DataContext);
+
+        /// <summary>The shell, looking again for what to suggest.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal WeakReference LookingShell()
+        {
+            var shell = (ShellViewModel)((ShellView)Root.Content!).DataContext!;
+            shell.LookForSuggestions();
+            return new WeakReference(shell);
+        }
 
         /// <summary>Asks the app to quit, and whether it said not yet.</summary>
         internal bool HoldsTheQuit()

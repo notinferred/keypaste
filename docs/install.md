@@ -2,6 +2,9 @@
 
 `v1.0.2` is the `keypaste` command-line tool, which is also the bridge that connects AI tools, as `keypaste mcp`. On each system below, one command installs it with a package manager, and that package manager updates it, as each section says; the block after it downloads it by hand from `https://dl.keypaste.com/v1.0.2/`, checks the checksum and extracts the binary. It needs no .NET runtime. From 1.0.3, on x64 it needs a processor with the x86-64-v2 instruction set, as .NET 11 does, which every x64 processor Windows 10 supports has ([Microsoft's notice](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)); on Arm nothing changes. The desktop app includes the command: [download it](https://keypaste.com/download/), or install it with the same package manager.
 
+<!-- defects:1.0.2 -->
+**Known defect in 1.0.1 and 1.0.2.** A custom field whose type is One-time code, under a name such as `GITHUB_2FA`, gives its setup key rather than its current code to whatever reads it: an agent you approved, any agent you set to Allow for custom fields, `keypaste run`, a share link, `keypaste get --field` or `keypaste show --reveal`. Whoever has that key can make every later code. If you shared the item, used the field in a run or let an agent read it, set the code up again at its site. Until 1.1.0, which fixes this, keep the new key on a login item of its own, with **Add one-time code…** in the item's menu in the app: agents and share links never get that key, but `keypaste show --reveal` and `keypaste get --field otp` still print it. [SECURITY](../SECURITY.md#supported-versions) lists the defect.
+
 ## macOS
 
 Apple Silicon, and from 1.1.0 Intel Macs. **macOS 15 or later.** The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. Before 1.1.0, Intel Macs need a [source build](#building-from-source).
@@ -38,7 +41,7 @@ To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#by-hand), w
 
 ## Linux
 
-x64 and arm64.
+The desktop app needs glibc 2.39 or later. The AppImage, `.deb` and `.rpm` support x64, with arm64 added in 1.1.0. The AppImage is not signed. Check its SHA-256 and [build attestation](../SECURITY.md#verifying-a-release) before running it. The command installed on its own has a lower glibc requirement.
 
 ```sh
 brew install notinferred/keypaste/keypaste
@@ -48,7 +51,7 @@ brew install notinferred/keypaste/keypaste
 
 ### Ubuntu and Debian
 
-On x64 Ubuntu 24.04 or later and Debian 13 or later, keypaste's apt repository installs the desktop app with the `keypaste` command, and your system's updates keep both up to date. The repository is signed with keypaste's repository key. Download the key and show its fingerprint. If `gpg` is missing, run `sudo apt install gpg` first.
+On x64 Ubuntu 24.04 or later and Debian 13 or later, and from 1.1.0 on arm64, keypaste's apt repository installs the desktop app with the `keypaste` command, and your system's updates keep both up to date. The repository is signed with keypaste's repository key. Download the key and show its fingerprint. If `gpg` is missing, run `sudo apt install gpg` first.
 
 ```sh
 curl -fsSLO https://dl.keypaste.com/keypaste.gpg
@@ -68,7 +71,7 @@ To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md) to remove 
 
 ### Fedora
 
-On x64 Fedora releases that Fedora still supports, keypaste's dnf repository installs the desktop app with the `keypaste` command, and your system's updates keep both up to date:
+On x64 Fedora releases that Fedora still supports, and from 1.1.0 on arm64, keypaste's dnf repository installs the desktop app with the `keypaste` command, and your system's updates keep both up to date:
 
 ```sh
 sudo curl -fsSLo /etc/yum.repos.d/keypaste.repo https://dl.keypaste.com/keypaste.repo
@@ -91,7 +94,7 @@ sha256sum -c keypaste-1.0.2-linux-x64.tar.gz.sha256 &&
 ```
 <!-- /install:linux -->
 
-For arm64, substitute `linux-arm64` in all three filenames. Both are built against glibc 2.35. The x64 binary is checked on a clean Debian 12 container; the equivalent container check is not implemented for arm64. Alpine and other musl distributions need a [source build](#building-from-source).
+For arm64, substitute `linux-arm64` in all three filenames. Both are built against glibc 2.35. The x64 binary is checked on a clean Debian 12 container; the equivalent container check is not implemented for arm64. On x64 Alpine, the advertised version needs a [source build](#building-from-source). The separate x64 musl CLI archive planned for 1.1.0 stable is tested in a clean Alpine 3.23 container. For a version that publishes it, substitute `linux-musl-x64` for `linux-x64` in all three filenames. The 1.1.0 release candidate omits this archive.
 
 Many distributions put `~/.local/bin` on `PATH` at your next login once the folder exists. If a terminal still can't find `keypaste`, add it and log in again:
 
@@ -134,7 +137,7 @@ On Windows, `keypaste.exe` is signed with keypaste's Authenticode identity. On m
 
 ## Building from source
 
-Build from source to inspect the code you run, on musl distributions such as Alpine, or, before 1.1.0, on Intel Macs and Windows on ARM. With the .NET SDK pinned in [`global.json`](../global.json):
+Build from source to inspect the code you run, or, before 1.1.0, on Intel Macs, Windows on ARM and musl distributions such as Alpine. With the .NET SDK pinned in [`global.json`](../global.json):
 
 ```sh
 git clone --recurse-submodules https://github.com/notinferred/keypaste

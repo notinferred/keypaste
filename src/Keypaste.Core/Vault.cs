@@ -364,7 +364,7 @@ public sealed class Vault : IDisposable
         lock (_state)
         {
             _interop.ConvertShapes(into._interop);
-            _base = _interop.TakeBase(_baseKey) with { OfAnotherCopy = true };
+            _base = _interop.TakeBase(_baseKey);
         }
     }
 
@@ -662,10 +662,11 @@ public sealed class Vault : IDisposable
     /// and saved under the stale-write check against the file it was opened from.
     /// </param>
     /// <param name="report">What the merge did, by name and never by value, when it merged.</param>
+    /// <param name="forked">Whether this is a conflicted copy, a second file whose own base says nothing of what <paramref name="file"/> had seen.</param>
     /// <returns>Whether it merged, or why not; a refusal changes neither copy.</returns>
     /// <exception cref="ArgumentException"><paramref name="file"/> is this vault.</exception>
     /// <remarks>Lineage comes from the base this vault took of its file when it opened it and at each save since.</remarks>
-    internal VaultMergeOutcome MergeInto(Vault file, out VaultMergeReport? report)
+    internal VaultMergeOutcome MergeInto(Vault file, out VaultMergeReport? report, bool forked = false)
     {
         ArgumentNullException.ThrowIfNull(file);
 
@@ -684,7 +685,7 @@ public sealed class Vault : IDisposable
                 ObjectDisposedException.ThrowIf(file._disposed, file);
                 file.ThrowIfRekeyed();
 
-                var outcome = file._interop.MergeFrom(_interop, _base, out report);
+                var outcome = file._interop.MergeFrom(_interop, _base, out report, forked);
 
                 // What the merge brought back from a copy an earlier keypaste saved is converted too.
                 var converted = outcome == VaultMergeOutcome.Merged && file._interop.ConvertShapes().Changed;
@@ -749,7 +750,7 @@ public sealed class Vault : IDisposable
 
             // A test holds this save as it holds the open copy's.
             file._interop.WhileWriting = _interop.WhileWriting;
-            var merged = copy.MergeInto(file, out var report);
+            var merged = copy.MergeInto(file, out var report, forked: true);
 
             if (merged != VaultMergeOutcome.Merged)
             {
@@ -1602,6 +1603,33 @@ public sealed class Vault : IDisposable
         var entry = Find(name);
         var held = Fields(name)?.FirstOrDefault(custom => string.Equals(custom.Name, field, StringComparison.Ordinal));
         return Types.Effective(entry?.Uuid, field, FieldTypes.OfCustom(field, entry?.Kind ?? ItemKind.None, held is null ? null : ReadTypeOrShape(name, field), held?.IsProtected ?? true));
+    }
+
+    /// <summary>The strictest type among the item's own fields a value's placeholders fill in, since what leaves then holds them; null when it fills in none.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field as a request names it: <c>username</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal FieldType? FilledType(EntryName name, string field)
+    {
+        IReadOnlySet<string> read;
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            var stored = field switch { "username" => "UserName", "password" => "Password", "url" => "URL", "notes" => "Notes", _ => field };
+
+            if (_interop.ReadStoredField(name, stored) is not { } value || !KeePassPlaceholders.HoldsPlaceholder(value) || _interop.ReadPlaceholderFields(name) is not { } fields)
+            {
+                return null;
+            }
+
+            read = KeePassPlaceholders.Reads(value, () => fields);
+        }
+
+        return read.Count == 0 ? null : read
+            .Select(filled => FieldTypes.OfStandard(filled) ?? (string.Equals(filled, "Title", StringComparison.Ordinal) ? FieldType.Text : TypeOfCustom(name, filled)))
+            .Aggregate(FieldTypes.Stricter);
     }
 
     private FieldType? ReadTypeOrShape(EntryName name, string field)
@@ -3285,9 +3313,10 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>Whether a mark shows a field of an item now, which it never does to a private key, a one-time code, a link or a field another app protected.</summary>
+    /// <summary>Whether a mark shows a field of an item now, which it never does to a private key, a one-time code, a link, a field another app protected or one that fills in a hidden field.</summary>
     internal bool ShowsAsNotSecret(EntryName name, string field) =>
-        IsNotSecret(name, field) && Fields(name)?.Any(held => !held.IsProtected && string.Equals(held.Name, field, StringComparison.Ordinal)) == true;
+        IsNotSecret(name, field) && Fields(name)?.Any(held => !held.IsProtected && string.Equals(held.Name, field, StringComparison.Ordinal)) == true
+        && !(FilledType(name, field) is { } filled && FieldTypes.Strictness(filled) > 0);
 
     /// <summary>What each item is to each project, as this vault holds it now, saved or not (<see cref="Projects.ProjectMemberships.Read"/>).</summary>
     internal Projects.ProjectMemberships ReadMemberships()

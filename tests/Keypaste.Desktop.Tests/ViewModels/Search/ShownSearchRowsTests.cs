@@ -67,7 +67,7 @@ public sealed class ShownSearchRowsTests : IDisposable
         entries.Search = "north";
         AssertReason(Row("Archive"), "Region", marked: []);
         AssertReason(Row("Backup"), "field Northern site", marked: ["North"]);
-        AssertReason(Row("Zoo"), "north@example.test", marked: ["north"]);
+        AssertReason(Row("Zoo"), "username north@example.test", marked: ["north"]);
 
         entries.Search = "map";
         AssertReason(Row("Zoo"), "attachment north map.pdf", marked: ["map"]);
@@ -76,7 +76,7 @@ public sealed class ShownSearchRowsTests : IDisposable
         AssertReason(Row("Zoo"), "attachment north map.pdf", marked: ["map"]);
 
         entries.Search = "example map";
-        AssertReason(Row("Zoo"), "north@example.test · attachment north map.pdf", marked: ["example", "map"]);
+        AssertReason(Row("Zoo"), "username north@example.test · attachment north map.pdf", marked: ["example", "map"]);
 
         // A hidden value finds nothing, beside a word that does find the item too.
         entries.Search = "north-pin";
@@ -88,8 +88,8 @@ public sealed class ShownSearchRowsTests : IDisposable
 
         static void AssertReason(EntryRow row, string says, string[] marked)
         {
-            Assert.True(row.ShowsDetailAtEnd);
-            Assert.Equal(says, row.SecondLine);
+            Assert.True(row.TellsBelow);
+            Assert.Equal((says, says), (row.SecondLine, row.BelowLine));
             Assert.Equal(marked, row.SecondLineMarks.Select(span => row.SecondLine.Substring(span.Start, span.Length)));
             Assert.Contains(row.Why, row.ToString(), StringComparison.Ordinal);
             Assert.DoesNotContain(_value, row.ToString(), StringComparison.Ordinal);

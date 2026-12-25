@@ -33,10 +33,11 @@ internal sealed class LinuxNotifications(string address) : ISystemNotifications
     public async Task<IPostedNotice?> PostAsync(SystemNotice notice, Action pressed)
     {
         ArgumentNullException.ThrowIfNull(notice);
+        DBusConnection? connection = null;
 
         try
         {
-            var connection = await ConnectedAsync().ConfigureAwait(false);
+            connection = await ConnectedAsync().ConfigureAwait(false);
 
             var capabilities = await CapabilitiesAsync(connection).ConfigureAwait(false);
 
@@ -51,6 +52,12 @@ internal sealed class LinuxNotifications(string address) : ISystemNotifications
         }
         catch (Exception ex) when (ex is DBusExceptionBase or ObjectDisposedException or IOException)
         {
+            // A post can meet the drop before the watcher is told of it, and the next one must not meet it again.
+            if (ex is DBusConnectionException && connection is not null)
+            {
+                Forget(connection);
+            }
+
             return null;
         }
     }
@@ -121,15 +128,20 @@ internal sealed class LinuxNotifications(string address) : ISystemNotifications
     {
         if (!signal.HasValue)
         {
-            // A dropped bus takes its notices and signals with it; the next post connects again.
-            if (Interlocked.CompareExchange(ref _connection, null, from) == from)
-            {
-                _live.Clear();
-            }
+            Forget(from);
         }
         else if (_live.TryGetValue(signal.Value, out var pressed))
         {
             pressed();
+        }
+    }
+
+    // A dropped bus takes its notices and signals with it; the next post connects again.
+    private void Forget(DBusConnection dropped)
+    {
+        if (Interlocked.CompareExchange(ref _connection, null, dropped) == dropped)
+        {
+            _live.Clear();
         }
     }
 

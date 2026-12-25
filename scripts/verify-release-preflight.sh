@@ -44,6 +44,9 @@ command -v jq >/dev/null 2>&1 || die "no jq; this gate reads the definition and 
 
 WORK="$(mktemp -d)"
 trap 'chmod -R u+w "$WORK" 2>/dev/null || true; rm -rf "$WORK"' EXIT
+# The weakened copies of the asset check below read its library from beside them, as it does in scripts/.
+mkdir -p "$WORK/lib"
+cp "$(dirname "$ASSETS_CHECK")/lib/published-by.jq" "$WORK/lib/"
 
 CR="$(printf '\r')"
 
@@ -86,27 +89,27 @@ echo "== a staged directory is a whole release, or it is not published"
 readonly V='9.9.9'
 
 archives_for() {
-  jq -r --arg v "$V" '.components.cli as $c | $c.targets[] | . as $t | $c.archive_pattern
+  jq -r --arg v "${2:-$V}" '.components.cli as $c | $c.targets[] | select(.publish != "none") | . as $t | $c.archive_pattern
     | split("{version}") | join($v) | split("{rid}") | join($t.rid) | split("{ext}") | join($t.archive)' "$1"     | tr -d "$CR"
 }
 
 stage() {
-  local dir="$1" def="${2:-$DEFINITION}" a f
+  local dir="$1" def="${2:-$DEFINITION}" v="${3:-$V}" a f
   rm -rf "$dir"; mkdir -p "$dir"
   while IFS= read -r a; do
     [ -n "$a" ] || continue
     printf 'archive %s\n' "$a" > "$dir/$a"
-  done < <(archives_for "$def")
-  printf 'source\n' > "$dir/keypaste-${V}-source.tar.gz"
+  done < <(archives_for "$def" "$v")
+  printf 'source\n' > "$dir/keypaste-${v}-source.tar.gz"
   (
     cd "$dir"
     for f in keypaste-*; do sha256sum "$f" > "$f.sha256"; done
     sha256sum keypaste-* > SHA256SUMS
   )
   printf '{"assets":[]}
-' > "$dir/keypaste-${V}-manifest.json"
+' > "$dir/keypaste-${v}-manifest.json"
   printf '{}
-' > "$dir/keypaste-${V}-provenance.sigstore.jsonl"
+' > "$dir/keypaste-${v}-provenance.sigstore.jsonl"
 }
 
 GOOD="$WORK/good"; stage "$GOOD"
@@ -155,6 +158,32 @@ WEAK_ASSETS="$WORK/weak-assets.sh"
 sed '/a release cannot shrink/d' "$ASSETS_CHECK" > "$WEAK_ASSETS"
 grep -q 'a release cannot shrink' "$WEAK_ASSETS" && die "the weakened asset check still holds the floor"
 run_case "weakened-takes-a-dropped-target" 0 "advertised assets, their checksums" -- env KEYPASTE_RELEASE_DEFINITION="$DROPPED" bash "$WEAK_ASSETS" "$V" "$D"
+
+echo "== a candidate builds a target only a release publishes, and leaves it out"
+bash scripts/require-musl-candidate.sh --selftest
+readonly RC="$V-rc.1"
+HELD="$WORK/held.json"
+jq 'del(.components.cli.targets[].publish)
+    | .components.cli.targets += [{"rid": "linux-musl-arm64", "archive": "tar.gz", "publish": "release"}]' "$DEFINITION" > "$HELD"
+held_out() { rm -f "$1"/keypaste-*-linux-musl-arm64.tar.gz*; }
+
+D="$WORK/held-candidate"; stage "$D" "$HELD" "$RC"; held_out "$D"
+run_case "candidate-leaves-it-out" 0 "advertised assets, their checksums" -- env KEYPASTE_RELEASE_DEFINITION="$HELD" bash "$ASSETS_CHECK" "$RC" "$D"
+
+D="$WORK/held-candidate-publishes"; stage "$D" "$HELD" "$RC"
+run_case "candidate-may-not-publish-it" 1 "is not a release asset" -- env KEYPASTE_RELEASE_DEFINITION="$HELD" bash "$ASSETS_CHECK" "$RC" "$D"
+
+D="$WORK/held-release"; stage "$D" "$HELD"; held_out "$D"
+run_case "release-publishes-it" 1 "advertised and missing" -- env KEYPASTE_RELEASE_DEFINITION="$HELD" bash "$ASSETS_CHECK" "$V" "$D"
+
+DROPPED_HELD="$WORK/dropped-held.json"
+jq '(.components.cli.targets[] | select(.rid == "linux-musl-arm64")).publish = "none"' "$HELD" > "$DROPPED_HELD"
+run_case "none-is-left-out-of-a-release" 0 "advertised assets, their checksums" -- env KEYPASTE_RELEASE_DEFINITION="$DROPPED_HELD" bash "$ASSETS_CHECK" "$V" "$D"
+
+HELD_PUBLISHED="$WORK/held-published.json"
+jq '(.components.cli.targets[] | select(.rid == "win-x64")).publish = "release"' "$HELD" > "$HELD_PUBLISHED"
+D="$WORK/held-published"; stage "$D" "$HELD_PUBLISHED" "$RC"; held_out "$D"; rm -f "$D"/keypaste-*-win-x64.zip*
+run_case "candidate-still-holds-the-floor" 1 "a release cannot shrink" -- env KEYPASTE_RELEASE_DEFINITION="$HELD_PUBLISHED" bash "$ASSETS_CHECK" "$RC" "$D"
 
 echo "== a desktop package is published signed, or it is not published"
 
@@ -255,15 +284,17 @@ D="$WORK/desktop-not-asked-for"; stage "$D" "$SIGNED"; stage_desktop "$D" "$SIGN
 run_case "assets-desktop-not-asked-for" 1 "is not a release asset" \
   -- env KEYPASTE_RELEASE_DEFINITION="$SIGNED" bash "$ASSETS_CHECK" "$V" "$D"
 
-# The unsigned packages that publish are the linux-x64 AppImage on its attestation, as the Linux CLI does, and the
-# linux-x64 .deb, .rpm and repository metadata on the signed repository. Either basis claimed by the MSI, or the
-# AppImage without its own, is refused.
+# The unsigned packages that publish are the linux-x64 and linux-arm64 AppImages on their attestation, as the Linux CLI
+# does, and their .deb and .rpm with the one linux-x64 repository metadata on the signed repository. Either basis
+# claimed by the MSI, the AppImage without its own, or a second repository metadata archive on linux-arm64, is refused.
 unsign() { jq --arg rid "$2" "(.components.app.targets[] | select(.rid == \$rid) | .packages[0]) |= ($3)" "$SIGNED" > "$WORK/$1.json"; echo "$WORK/$1.json"; }
 MSI_UNSIGNED="$(unsign msi-unsigned win-x64 '.signed = false')"
 DMG_UNSIGNED="$(unsign dmg-unsigned osx-arm64 '.signed = false')"
 MSI_ATTESTED="$(unsign msi-attested win-x64 '.signed = false | .unsigned_basis = "attestation"')"
 MSI_REPOSITORY="$(unsign msi-repository win-x64 '.signed = false | .unsigned_basis = "repository"')"
 APPIMAGE_BARE="$(unsign appimage-bare linux-x64 'del(.unsigned_basis)')"
+ARM_REPOSITORY="$WORK/arm-repository.json"
+jq '(.components.app.targets[] | select(.rid == "linux-arm64") | .packages) += [.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == "repository")]' "$SIGNED" > "$ARM_REPOSITORY"
 APPIMAGE_UNATTESTED="$WORK/appimage-unattested.json"
 jq 'del(.components.app.provenance.workflow)' "$SIGNED" > "$APPIMAGE_UNATTESTED"
 
@@ -280,11 +311,14 @@ D="$WORK/unsigned-dmg"; stage "$D" "$DMG_UNSIGNED"; stage_desktop "$D" "$DMG_UNS
 run_case "assets-unsigned-dmg" 1 "the dmg package is offered for publication and is not recorded signed" \
   -- env KEYPASTE_RELEASE_DEFINITION="$DMG_UNSIGNED" bash "$ASSETS_CHECK" --component cli --component app "$V" "$D"
 D="$WORK/attested-msi"; stage "$D" "$MSI_ATTESTED"; stage_desktop "$D" "$MSI_ATTESTED"
-run_case "assets-msi-claims-attestation" 1 "which only the attested linux-x64 AppImage and" \
+run_case "assets-msi-claims-attestation" 1 "which only the attested linux-x64 and linux-arm64 AppImages" \
   -- env KEYPASTE_RELEASE_DEFINITION="$MSI_ATTESTED" bash "$ASSETS_CHECK" --component cli --component app "$V" "$D"
 D="$WORK/repository-msi"; stage "$D" "$MSI_REPOSITORY"; stage_desktop "$D" "$MSI_REPOSITORY"
 run_case "assets-msi-claims-repository" 1 "the msi package claims repository in place of a signature" \
   -- env KEYPASTE_RELEASE_DEFINITION="$MSI_REPOSITORY" bash "$ASSETS_CHECK" --component cli --component app "$V" "$D"
+D="$WORK/arm-repository"; stage "$D" "$ARM_REPOSITORY"; stage_desktop "$D" "$ARM_REPOSITORY"
+run_case "assets-arm64-repository-metadata" 1 "app/linux-arm64: the repository package claims repository in place of a signature" \
+  -- env KEYPASTE_RELEASE_DEFINITION="$ARM_REPOSITORY" bash "$ASSETS_CHECK" --component cli --component app "$V" "$D"
 D="$WORK/appimage-bare"; stage "$D" "$APPIMAGE_BARE"; stage_desktop "$D" "$APPIMAGE_BARE"
 run_case "assets-appimage-without-basis" 1 "the appimage package is offered for publication and is not recorded signed" \
   -- env KEYPASTE_RELEASE_DEFINITION="$APPIMAGE_BARE" bash "$ASSETS_CHECK" --component cli --component app "$V" "$D"
@@ -299,8 +333,8 @@ run_case "publishable-app-half-signed" 1 "neither publishable nor in the one rec
   -- env KEYPASTE_RELEASE_DEFINITION="$HALF" bash "$ASSETS_CHECK" --component app --publishable
 run_case "publishable-app-msi-claims-attestation" 1 "1 of those unsigned" \
   -- env KEYPASTE_RELEASE_DEFINITION="$MSI_ATTESTED" bash "$ASSETS_CHECK" --component app --publishable
-# The AppImage, .deb, .rpm and repository metadata all rest on the provenance, so all four become unsigned.
-run_case "publishable-app-appimage-unattested" 1 "4 of those unsigned" \
+# Both AppImages, .debs and .rpms and the repository metadata all rest on the provenance, so all seven become unsigned.
+run_case "publishable-app-appimage-unattested" 1 "7 of those unsigned" \
   -- env KEYPASTE_RELEASE_DEFINITION="$APPIMAGE_UNATTESTED" bash "$ASSETS_CHECK" --component app --publishable
 
 WEAK_SIGNED="$WORK/weak-signed.sh"
@@ -321,7 +355,7 @@ run_case "weakened-publishes-an-attested-msi" 0 "advertised assets, their checks
 DECLARED="$(declared_cases)"
 [ -n "$DECLARED" ] || die "no case lines found in $SELF; the count this gate checks itself against is derived from them"
 [ "$cases" -eq "$DECLARED" ] || die "$cases cases ran, but $DECLARED are written in $SELF; a case is defined and not driven"
-[ "$accepted" -eq 13 ] || die "$accepted cases were accepted, expected exactly 13"
+[ "$accepted" -eq 15 ] || die "$accepted cases were accepted, expected exactly 15"
 
 echo "ok: $cases cases across three decisions a tag used to be the first thing to run."
 echo "    A version with no section of its own, a tag naming a version the source does not"
@@ -330,7 +364,7 @@ echo "    a checksum with no asset, an asset with no checksum and a release miss
 echo "    or attestation bundle all refuse. So does a desktop package offered for publication"
 echo "    while nothing signs it, recorded unsigned, missing, left over under its old internal"
 echo "    name, or staged for a component the call never named; an unsigned MSI or DMG refuses"
-echo "    while the attested linux-x64 AppImage and the repository's .deb and .rpm publish, and"
+echo "    while the attested Linux AppImages and the repository's .deb and .rpm publish, and"
 echo "    no other package can claim their bases. All four weakened copies accept what the"
 echo "    repaired ones refuse."
 echo "not proved here: that release.yml reaches these on a tag, which only a tag shows; and that"

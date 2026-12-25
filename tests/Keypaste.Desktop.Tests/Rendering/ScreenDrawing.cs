@@ -1,5 +1,5 @@
-using System.Runtime.InteropServices;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -753,7 +753,7 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>What the title bar says of the vault, the banners under it and the two countdowns.</summary>
-    private static void DrawVaultStates(Window window, ShellViewModel shell, string output)
+    private static void DrawVaultStates(Window window, ShellViewModel shell, string vault, string output)
     {
         shell.Current = Destinations.Of(DestinationKind.Entries);
         var entries = (EntriesViewModel)shell.Content!;
@@ -779,7 +779,6 @@ internal static partial class ScreenDrawing
         Words("changed on disk", StatusTone.Danger);
         SetDrawnState(shell, nameof(shell.VaultChanged), UseText.ChangedElsewhere("acme.kdbx"));
         Save(window, output, "61-title-changed-on-disk");
-
 
         var width = window.Width;
         window.Width = 720;
@@ -813,6 +812,28 @@ internal static partial class ScreenDrawing
         LetTheToastFadeIn();
         Save(window, output, "61-clipboard-countdown");
         shell.Clipboard.ClearNowCommand.Press();
+        WindowInput.Drain();
+
+        // An item's save refused while it is edited: what was typed stays, with the reason (213, 405).
+        entries.Detail!.EditCommand.Press();
+        entries.Detail.DraftUsername = "maya.ortiz@acme.dev";
+        var letSavesThrough = RefuseSaves(vault);
+
+        try
+        {
+            Wait(entries.Detail.SaveCommand.PressAsync());
+        }
+        finally
+        {
+            letSavesThrough();
+        }
+
+        WindowInput.Drain();
+        Assert.NotNull(entries.Error);
+        Assert.True(entries.Detail.IsEditing);
+        Save(window, output, "61-save-refused");
+        entries.Detail.CancelCommand.Press();
+        SetDrawnState(entries, nameof(EntriesViewModel.Error), null);
         WindowInput.Drain();
     }
 
@@ -1870,6 +1891,13 @@ internal static partial class ScreenDrawing
         popover.Generator.UseWords = false;
         popover.Generator.AvoidsLookalikes = true;
         Save(window, output, "20f-generator-more");
+
+        // Settings nothing meets: the reason, and no value to use.
+        var (uppercase, lowercase, digits, symbols) = (popover.Generator.Uppercase, popover.Generator.Lowercase, popover.Generator.Digits, popover.Generator.Symbols);
+        popover.Generator.Uppercase = popover.Generator.Lowercase = popover.Generator.Digits = popover.Generator.Symbols = false;
+        Assert.NotNull(popover.Generator.Error);
+        Save(window, output, "20g-generator-nothing-chosen");
+        (popover.Generator.Uppercase, popover.Generator.Lowercase, popover.Generator.Digits, popover.Generator.Symbols) = (uppercase, lowercase, digits, symbols);
         popover.UseCommand.Press();
         LetThePopoverSettle();
         entries.Detail.SaveCommand.Press();
@@ -2913,7 +2941,7 @@ internal static partial class ScreenDrawing
         window.Width = _width;
         window.Height = _height;
 
-        DrawVaultStates(window, shell, output);
+        DrawVaultStates(window, shell, demo.Path, output);
         DrawActivityStates(shell, window, demo.Home, output);
 
         shell.Current = Destinations.Of(DestinationKind.Entries);
@@ -3141,6 +3169,7 @@ internal static partial class ScreenDrawing
     /// <summary>
     /// Four links as the vault would remember them, one per status, and a share server that knows
     /// the two still open: one untouched, one opened once, whose receipt names who opened it.
+    /// The expired one's words are short enough to stay on one line each.
     /// </summary>
     private static FakeShareServer DemoShares(Vault vault, ManualClock clock)
     {
@@ -3167,7 +3196,7 @@ internal static partial class ScreenDrawing
         Add("env/acme-api/.env", "STRIPE_SECRET_KEY", "maya@acme.dev", TimeSpan.FromHours(24), TimeSpan.FromHours(2), 1, true, viewsLeft: null);
         Add("Work/aws-console", "login", null, TimeSpan.FromDays(7), TimeSpan.FromDays(1), 3, true, viewsLeft: 2);
         Add("Personal/home wifi", "password", "sam", TimeSpan.FromHours(24), TimeSpan.FromMinutes(20), 1, false, viewsLeft: 1);
-        Add("Work/github", "password", "jordan@acme.dev", TimeSpan.FromHours(1), TimeSpan.FromHours(3), 1, false, viewsLeft: null);
+        Add("Work/github", "password", null, TimeSpan.FromHours(1), TimeSpan.FromHours(3), 1, true, viewsLeft: null);
         vault.Save();
 
         return server;
@@ -3201,6 +3230,11 @@ internal static partial class ScreenDrawing
         shell.ShareCommand.Press(new EntryName("Work", "aws-console"));
         var dialog = shell.Share!;
         Save(window, output, "12-items-share");
+
+        // A passphrase of the person's own, which its field asks for.
+        dialog.PassphraseChoice = SharePassphraseChoice.Typed;
+        Save(window, output, "12-items-share-passphrase");
+        dialog.PassphraseChoice = SharePassphraseChoice.None;
 
         shares.Answer = _ => FakeShareServer.Json(System.Net.HttpStatusCode.NotFound, "{\"error\":\"not found\"}");
         var creating = new TaskCompletionSource();

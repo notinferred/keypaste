@@ -14,7 +14,9 @@ using Keypaste.Core.Clients;
 using Keypaste.Core.Ownership;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -310,6 +312,7 @@ public sealed class PaneWidthsTests
             shell.Settle();
             Assert.Equal(width == 1100 ? 232 : 320, list.Bounds.Width);
             Assert.True(Bounds(shell, name).Right < Bounds(shell, mark).Left);
+            Assert.InRange(Bounds(shell, mark).Left - (Bounds(shell, name).Left + name.TextLayout.WidthIncludingTrailingWhitespace), 0, 12);
             Assert.Equal(width == 1100, name.TextLayout.TextLines.Any(line => line.HasCollapsed));
             Assert.True(mark.IsEffectivelyVisible && dot.IsEffectivelyVisible);
             Assert.True(Bounds(shell, list).Contains(Bounds(shell, mark)), $"the agent mark {Bounds(shell, mark)} leaves {Bounds(shell, list)}");
@@ -407,11 +410,11 @@ public sealed class PaneWidthsTests
     });
 
     [Theory]
-    [InlineData("VaultHeading", false)]
-    [InlineData("KindMenu", false)]
-    [InlineData("SortMenu", true)]
-    [InlineData("EntryMenu", true)]
-    public Task Menus_follow_their_buttons_as_the_sidebar_yields(string name, bool right) => HeadlessSession.On(() =>
+    [InlineData("VaultHeading", false, -11)]
+    [InlineData("KindMenu", false, 0)]
+    [InlineData("SortMenu", true, 0)]
+    [InlineData("EntryMenu", true, 0)]
+    public Task Menus_follow_their_buttons_as_the_sidebar_yields(string name, bool right, int gap) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-kind-position-", Seed);
         Open(shell);
@@ -439,15 +442,21 @@ public sealed class PaneWidthsTests
             var under = button.PointToScreen(new Point(right ? button.Bounds.Width : 0, button.Bounds.Height));
             var top = chrome.PointToScreen(new Point(right ? chrome.Bounds.Width : 0, 0));
             Assert.InRange(top.X, under.X - 1, under.X + 1);
-            Assert.Equal(under.Y, top.Y);
+            Assert.Equal(under.Y + gap, top.Y);
         }
     });
 
+    /// <summary>Centred on the window at its width; in a window too narrow for that, in the room between the title bar's ends, which Windows' wider buttons take more of.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task A_filled_search_and_its_menu_keep_their_focus_and_alignment(bool filter) => HeadlessSession.On(() =>
+    [InlineData(false, DesktopSystem.MacOS)]
+    [InlineData(true, DesktopSystem.MacOS)]
+    [InlineData(false, DesktopSystem.Windows)]
+    [InlineData(true, DesktopSystem.Windows)]
+    [InlineData(false, DesktopSystem.Linux)]
+    [InlineData(true, DesktopSystem.Linux)]
+    public Task A_filled_search_and_its_menu_keep_their_focus_and_alignment(bool filter, object system) => HeadlessSession.On(() =>
     {
+        using var restore = new DrawnAs((DesktopSystem)system);
         using var shell = new RenderedShell("keypaste-search-position-", Seed);
         Open(shell);
         var search = shell.Named<TextBox>("TitleSearch");
@@ -469,10 +478,21 @@ public sealed class PaneWidthsTests
             Assert.Equal("news", search.Text);
             var field = Bounds(shell, search.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "PART_BorderElement"));
             var menu = Bounds(shell, popup.Child!);
-            Assert.InRange(Math.Abs((width / 2d) - field.Center.X), 0, 0.5);
             var place = $"at {width}, field {field}, menu {menu}";
+            if (width > 860 || Math.Abs(field.Width - WindowChrome.SearchWidth) < 0.5)
+            {
+                Assert.Equal(WindowChrome.SearchWidth, field.Width, 0.5);
+                Assert.InRange(Math.Abs((width / 2d) - field.Center.X), 0, 0.5);
+            }
+            else
+            {
+                var start = WindowChrome.ActionsAtStart ? Bounds(shell, shell.Named<StackPanel>("TitleActions")).Right : Bounds(shell, shell.Named<Grid>("TitleColumns")).Left;
+                Assert.Equal(start + Token.Of<double>("KpSearchSideGap") + WindowChrome.SearchRingInset, field.Left, 0.5);
+                Assert.True(field.Right < Bounds(shell, shell.Named<StackPanel>("TitleEnd")).Left, place);
+            }
+
             Assert.True(Math.Abs(field.Left - SearchBarView.MenuReach - menu.Left) < 0.01, place);
-            Assert.True(Math.Abs(field.Right + SearchBarView.MenuReach - menu.Right) < 0.01, place);
+            Assert.True(Math.Abs(Math.Min(SearchBarView.MenuWidth, field.Width + (2 * SearchBarView.MenuReach)) - menu.Width) < 0.01, place);
         }
     });
 

@@ -36,7 +36,7 @@ internal static class LockedApp
             return answer;
         }
 
-        var (recorded, pending) = notice is null ? default : await notice.CancelAsync().ConfigureAwait(false);
+        var (recorded, pending) = notice is null ? default : await notice.CancelAsync(answer.Route.Connection.WithdrawalBound).ConfigureAwait(false);
         var listing = pending
             ? new EntryNameListing(VaultAvailability.Failed, [], ToolText.AuditPending, true) { Recording = true }
             : recorded is false

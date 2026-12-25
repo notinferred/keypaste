@@ -589,9 +589,13 @@ public sealed class LockedAppEndpointTests : IDisposable
     {
         using var log = new OwnerLog(_home);
         var waiting = new WaitingToUnlock(_clock, () => log.Log);
-        using var app = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { });
+        var added = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = LockedAppEndpoint.Listen(_name, _vault, waiting, _ => added.TrySetResult(), _ => { });
         var (_, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
         Assert.NotNull(receipts);
+
+        // The app looks at its waits once more after replying, and one it finds expired then is recorded on another thread.
+        await added.Task.WaitAsync(_wait, Token);
         if (closing)
         {
             await Task.Run(waiting.Close, Token).WaitAsync(_wait, Token);

@@ -40,6 +40,10 @@ internal static class Program
     /// </remarks>
     internal const string SelfTestFlag = "--selftest";
 
+    /// <summary>The flag that makes the unlock card without showing it and says whether macOS made it a window that can take the keyboard.</summary>
+    /// <remarks>Apart from <see cref="SelfTestFlag"/>, which must pass where there is no display.</remarks>
+    internal const string CardCheckFlag = "--selftest-card";
+
     /// <summary>The flag that prints the version and exits, so a release can be checked against its tag.</summary>
     internal const string VersionFlag = "--version";
 
@@ -261,6 +265,12 @@ internal static class Program
         if (Array.Exists(args, a => string.Equals(a, SelfTestFlag, StringComparison.Ordinal)))
         {
             exitCode = SelfTest.Run(stdout, stderr);
+            return true;
+        }
+
+        if (Array.Exists(args, a => string.Equals(a, CardCheckFlag, StringComparison.Ordinal)))
+        {
+            exitCode = SelfTest.RunCard(stdout, stderr);
             return true;
         }
 

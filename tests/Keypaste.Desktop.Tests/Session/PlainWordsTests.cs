@@ -500,6 +500,13 @@ public sealed partial class PlainWordsTests
         var said = new List<(string Where, string Text)>
         {
             ("a saved merge", MergeNotice.Saved(new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, carried, true, DateTimeOffset.UnixEpoch), "billing.kdbx")),
+            ("a merged conflicted copy", MergeNotice.DifferencesOfConflictedCopy(report with
+            {
+                Removed = [new MergeRemovedItem(item, true), new MergeRemovedItem(item, false)],
+                Places = [.. Enum.GetValues<MergePlaceOutcome>().Select(outcome => new MergePlace(item, outcome))],
+                SmartGroups = [.. Enum.GetValues<MergeSmartGroupOutcome>().Select(outcome => new MergeSmartGroup("Work logins", outcome))],
+                ReplacedSmartGroups = ["Work logins"],
+            })),
         };
 
         foreach (var outcome in Enum.GetValues<VaultMergeSaveOutcome>())

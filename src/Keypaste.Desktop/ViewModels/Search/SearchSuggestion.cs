@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Search;
 
@@ -84,6 +85,15 @@ internal sealed partial class SearchSuggestion : ObservableObject
     /// <summary>The one the arrows rest on, which Return chooses.</summary>
     [ObservableProperty]
     internal partial bool IsActive { get; set; }
+
+    /// <summary>Whether <paramref name="other"/>, from an earlier reading, stands for the same item, place or search.</summary>
+    internal bool IsSameAs(SearchSuggestion other) => Kind == other.Kind && (Item, Place, other.Item, other.Place) switch
+    {
+        ({ } item, _, { } earlier, _) => item.IsSameItem(earlier),
+        (_, FolderRow folder, _, FolderRow earlier) => folder.Vault == earlier.Vault && string.Equals(folder.GroupPath, earlier.GroupPath, StringComparison.Ordinal),
+        (_, SmartGroupRow smart, _, SmartGroupRow earlier) => smart.Vault == earlier.Vault && string.Equals(smart.Group.Id, earlier.Group.Id, StringComparison.Ordinal),
+        _ => string.Equals(Text, other.Text, StringComparison.Ordinal),
+    };
 
     /// <summary>What a screen reader says of it: its words and second line, which hold no value.</summary>
     public override string ToString() => string.Join(", ", new[] { Text, Detail, Trail }.Where(part => part.Length > 0));

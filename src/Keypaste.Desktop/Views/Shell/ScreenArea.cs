@@ -11,4 +11,12 @@ internal readonly record struct ScreenArea(PixelRect WorkingArea, double Scaling
 
     /// <summary>The working area in device-independent pixels.</summary>
     internal Size Size => new(WorkingArea.Width / Scaling, WorkingArea.Height / Scaling);
+
+    /// <summary>What is left of it for a window whose system draws <paramref name="frame"/> around it, in device-independent pixels, since a window's position is its frame's.</summary>
+    internal ScreenArea Within(Size frame) => this with
+    {
+        WorkingArea = WorkingArea
+            .WithWidth(WorkingArea.Width - (int)Math.Ceiling(frame.Width * Scaling))
+            .WithHeight(WorkingArea.Height - (int)Math.Ceiling(frame.Height * Scaling)),
+    };
 }

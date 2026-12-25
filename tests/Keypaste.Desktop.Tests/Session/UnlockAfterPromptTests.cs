@@ -50,9 +50,8 @@ public sealed class UnlockAfterPromptTests : IDisposable
         using var prompt = new HeldPrompt(_touchId);
 
         var unlocking = UnlockAsync(form);
-        await Until(() => prompt.IsUp);
+        await Until(() => prompt.IsUp && form.IsKeepingQuickUnlock);
 
-        Assert.True(form.IsKeepingQuickUnlock);
         Assert.Equal((0, 0, false), (Volatile.Read(ref opened), landed, session.IsUnlocked));
         Assert.Empty(vaults.Unlocked);
         Assert.IsType<AuthorityStatus.Locked>(vaults.InView.Authority.Status);

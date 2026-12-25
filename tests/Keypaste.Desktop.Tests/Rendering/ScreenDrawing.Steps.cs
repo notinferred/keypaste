@@ -18,8 +18,8 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Theme.Controls;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.ViewModels.Suggestions;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -156,7 +156,7 @@ internal static partial class ScreenDrawing
         ["405-save-failed"] = new(BeforeTyping, Show: drawing =>
         {
             TypeSender(drawing);
-            RefuseSaves(drawing);
+            drawing.Ended.Add(RefuseSaves(drawing.VaultPath));
             SaveEdit(drawing);
         }),
         ["407-read-only"] = new(Vault: (path, _) => File.SetAttributes(path, FileAttributes.ReadOnly), Show: drawing => drawing.Ended.Add(() => File.SetAttributes(drawing.VaultPath, FileAttributes.Normal))),
@@ -666,25 +666,25 @@ internal static partial class ScreenDrawing
         WindowInput.Drain();
     }
 
-    // A vault's save lands beside it and replaces it, so its folder refuses both where a folder can.
-    private static void RefuseSaves(Drawing drawing)
+    // A vault's save lands beside it and replaces it, so its folder refuses both where a folder can. Gives what lets saves through again.
+    private static Action RefuseSaves(string vault)
     {
         if (OperatingSystem.IsWindows())
         {
-            File.SetAttributes(drawing.VaultPath, FileAttributes.ReadOnly);
-            drawing.Ended.Add(() => File.SetAttributes(drawing.VaultPath, FileAttributes.Normal));
-            return;
+            File.SetAttributes(vault, FileAttributes.ReadOnly);
+            return () => File.SetAttributes(vault, FileAttributes.Normal);
         }
 
-        var usual = File.GetUnixFileMode(drawing.Directory);
-        File.SetUnixFileMode(drawing.Directory, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        drawing.Ended.Add(() =>
+        var directory = Path.GetDirectoryName(vault)!;
+        var usual = File.GetUnixFileMode(directory);
+        File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        return () =>
         {
             if (!OperatingSystem.IsWindows())
             {
-                File.SetUnixFileMode(drawing.Directory, usual);
+                File.SetUnixFileMode(directory, usual);
             }
-        });
+        };
     }
 
     // While the item is being edited, a sync tool leaves another device's copy beside the vault and leaves half a file in the vault's place, the change

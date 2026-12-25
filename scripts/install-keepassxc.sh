@@ -4,12 +4,13 @@
 # One owner for the versions and the digests: every workflow that needs KeePassXC calls this, so no copy can drift from
 # the one the compat gate proves. Windows and macOS take upstream's 2.8.0; Linux takes ubuntu-24.04's own package at
 # 2.7.6, so CI also reads with SECURITY.md law 14's oldest 2.7. ubuntu-22.04 packages 2.6.6, below the law, so none is
-# pinned there: a job that builds on 22.04 for its glibc floor has its binary read by KeePassXC on 24.04.
+# pinned there: a job that builds on 22.04 for its glibc floor has its binary read by KeePassXC on 24.04. Alpine 3.23, the
+# musl CLI's floor, takes its own package at 2.7.11.
 #
 # Install logs go to stderr; the path of keepassxc-cli is the only line on stdout.
 #
 # Usage: install-keepassxc.sh [dest-dir]   (default: the working directory; on macOS the app goes to /Applications,
-#        on Linux apt installs it)
+#        on Linux apt or apk installs it)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,6 +23,7 @@ readonly MACOS_SHA256='85f0e75e258ef513f0fc7f5bf470cad0943b7d7e8191b2171f9898ad3
 readonly MACOS_INTEL_SHA256='28492c5535570020179150b2871b3c54abd032cbb8cdee2f1b3fa7c46cdba43e'
 readonly RELEASE="https://github.com/keepassxreboot/keepassxc/releases/download/$VERSION"
 readonly UBUNTU_2404_PACKAGE='2.7.6+dfsg.1-1build3'
+readonly ALPINE_323_PACKAGE='2.7.11-r0'
 
 die() { echo "::error::$*" >&2; exit 1; }
 
@@ -65,15 +67,23 @@ case "$(uname -s)" in
     # Read, not sourced: os-release sets VERSION, which this script holds read-only, even in a subshell.
     os_field() { sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}\$/\1/p" /etc/os-release; }
     release="$(os_field ID)-$(os_field VERSION_ID)"
+    # Alpine's VERSION_ID names its patch release, such as 3.23.2.
     case "$release" in
-      ubuntu-24.04) package=$UBUNTU_2404_PACKAGE ;;
-      *) die "no KeePassXC package is pinned for $release; law 14's 2.7 is pinned for ubuntu-24.04" ;;
+      ubuntu-24.04)
+        package=$UBUNTU_2404_PACKAGE
+        "$ROOT/scripts/apt-install.sh" --no-install-recommends "keepassxc=$package" >&2
+        expected=${package%%+*}
+        ;;
+      alpine-3.23.*)
+        package=$ALPINE_323_PACKAGE
+        apk add --no-cache "keepassxc=$package" >&2
+        expected=${package%%-r*}
+        ;;
+      *) die "no KeePassXC package is pinned for $release; law 14's 2.7 is pinned for ubuntu-24.04 and alpine-3.23" ;;
     esac
-    "$ROOT/scripts/apt-install.sh" --no-install-recommends "keepassxc=$package" >&2
     cli="$(command -v keepassxc-cli)" || die "keepassxc=$package installed no keepassxc-cli"
-    expected=${package%%+*}
     ;;
-  *) die 'this installs KeePassXC on Windows, macOS or Ubuntu' ;;
+  *) die 'this installs KeePassXC on Windows, macOS, Ubuntu or Alpine' ;;
 esac
 
 [ -x "$cli" ] || die "the pinned build holds no keepassxc-cli at $cli"

@@ -65,6 +65,7 @@ internal static class HeadlessSession
             () =>
             {
                 _isUIThread = true;
+                IsolatedHome.StartAfresh();
                 using var windows = new MainWindows();
                 PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
                 Keypaste.Desktop.Platform.InterfaceZoom.Set(Core.Settings.WindowLayout.ActualSizePercent);
@@ -102,6 +103,7 @@ internal static class HeadlessSession
             {
                 ArgumentNullException.ThrowIfNull(body);
                 _isUIThread = true;
+                IsolatedHome.StartAfresh();
                 using var windows = new MainWindows();
                 PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
                 Keypaste.Desktop.Platform.InterfaceZoom.Set(Core.Settings.WindowLayout.ActualSizePercent);

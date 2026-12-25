@@ -105,7 +105,6 @@ public sealed class TerminalLinkJourneyTests
             using var fixture = new TempVault();
             using var home = new TempHome();
             var link = FakeCliLink.At(CliLinkState.Absent);
-            VaultScreenJourneyTests.NoVaultOpenedHere();
 
             // Its own app.toml, which no test running beside it rewrites.
             var preferences = new DesktopPreferences(home.Path);

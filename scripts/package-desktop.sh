@@ -4,11 +4,11 @@
 # Package and hash, the MSI before any upload.
 #
 #   payload   The locked restore, the self-contained app with the libargon2 it carries and the NativeAOT bridge, and
-#             the checks before anything signs it: its native assets, its start with no ICU on linux-x64, its selftest,
+#             the checks before anything signs it: its native assets, its start with no ICU on Linux, its selftest,
 #             the bridge's doctor and the version it reports.
-#   package   The archive and its .sha256, the publisher metadata and notices checks, and the AppImage, .deb, .rpm and
-#             unsigned repository metadata, or the app bundle, its terminal link and the DMG, that the target declares.
-#             The workflow builds and signs the MSI.
+#   package   The archive and its .sha256, the publisher metadata and notices checks, and the AppImage, .deb and .rpm,
+#             or the app bundle, its terminal link and the DMG, that the target declares. The workflow builds and signs
+#             the MSI, and builds the one repository metadata archive from every Linux target's .deb and .rpm.
 #
 # With no phase it runs both, unsigned, as on a development machine; a runner must name the phase. <rid> must be this
 # machine's.
@@ -99,7 +99,7 @@ publish_payload() {
   echo "native asset files: $found"
   [ "$found" -ge 2 ] || die "Skia/HarfBuzz natives missing from $payload"
 
-  if [ "$rid" = linux-x64 ]; then bash scripts/verify-no-icu.sh "$payload"; fi
+  case "$rid" in linux-*) bash scripts/verify-no-icu.sh "$payload" ;; esac
 
   # The headless selftest cannot exercise native libraries that load on first render. It does derive a vault's key,
   # and names the libargon2 it derived with: the payload's on Windows and macOS, the system's on Linux.
@@ -182,11 +182,11 @@ package_payload() {
 
   if declares deb; then
     if [ "${GITHUB_ACTIONS:-}" = true ]; then
-      bash scripts/apt-install.sh --no-install-recommends apt-utils createrepo-c rpm cpio
+      bash scripts/apt-install.sh --no-install-recommends rpm cpio
     fi
     linux_packages=()
     while IFS= read -r package; do linux_packages+=("$package"); done < <(bash scripts/build-linux-packages.sh "$stage" "$VERSION" "$out")
-    [ "${#linux_packages[@]}" -eq 3 ] || die "build-linux-packages.sh named ${#linux_packages[@]} files, not the .deb, the .rpm and the repository"
+    [ "${#linux_packages[@]}" -eq 2 ] || die "build-linux-packages.sh named ${#linux_packages[@]} files, not the .deb and the .rpm"
     bash scripts/verify-linux-packages.sh "${linux_packages[@]}" "$VERSION" "$REPORTED" "$stage"
     for package in "${linux_packages[@]}"; do write_sha256 "$out" "$(basename "$package")"; done
   fi
