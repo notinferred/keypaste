@@ -56,6 +56,43 @@ public sealed class FieldFactsTests
         Assert.False(FieldFacts.TryReadCertificate("not a certificate", out _));
     }
 
+    /// <summary>Only a certificate for a server or client connection, or one that names no purpose, is a TLS one; an authority's signs others, whatever purpose it names.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, false, "1.3.6.1.5.5.7.3.1")]
+    [InlineData(true, false, "1.3.6.1.5.5.7.3.2")]
+    [InlineData(true, false, "2.5.29.37.0")]
+    [InlineData(true, false, "1.3.6.1.5.5.7.3.4", "1.3.6.1.5.5.7.3.1")]
+    [InlineData(false, false, "1.3.6.1.5.5.7.3.3")]
+    [InlineData(false, false, "1.3.6.1.5.5.7.3.4")]
+    [InlineData(false, true)]
+    [InlineData(false, true, "1.3.6.1.5.5.7.3.1", "1.3.6.1.5.5.7.3.2")]
+    public void A_certificate_says_whether_it_is_for_TLS(bool expected, bool isAuthority, params string[] purposes)
+    {
+        Assert.True(FieldFacts.TryReadCertificate(CertificateFor(isAuthority, purposes), out var facts));
+        Assert.Equal(expected, facts.IsForTls);
+    }
+
+    /// <summary>A self-signed certificate naming <paramref name="purposes"/>, or an authority's.</summary>
+    internal static string CertificateFor(bool isAuthority, params string[] purposes)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=acme", key, HashAlgorithmName.SHA256);
+
+        if (isAuthority)
+        {
+            request.CertificateExtensions.Add(new X509BasicConstraintsExtension(certificateAuthority: true, hasPathLengthConstraint: false, 0, critical: true));
+        }
+
+        if (purposes.Length > 0)
+        {
+            request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([.. purposes.Select(purpose => new Oid(purpose))], critical: false));
+        }
+
+        using var certificate = request.CreateSelfSigned(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2036, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        return certificate.ExportCertificatePem();
+    }
+
     [Fact]
     public void A_bundle_gives_its_certificates_alone_never_its_private_key()
     {

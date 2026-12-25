@@ -200,6 +200,7 @@ internal static partial class ScreenDrawing
         ["1101b-add-field-row"] = new(WithoutAdded, Show: drawing => AddField(drawing, "Live key")),
         ["1102-add-field-guess"] = new(WithoutAdded, Show: drawing => AddKey(drawing)),
         ["1104-add-field-recommended"] = new(WithoutAdded, Show: OpenTypeMenu),
+        ["A10-login-item--delete-field"] = new(Show: drawing => drawing.Entries.Detail!.UrlField.RemoveCommand!.Press()),
         ["A10-login-item--rotate"] = new(Show: drawing => drawing.Entries.Detail!.RotateCommand.Press()),
         ["A10-login-item--paste-env-one"] = new(WithoutPasted, Show: PasteLines),
         ["A10-login-item--paste-env-lines"] = new(WithoutPasted, Show: PasteLines),
@@ -313,6 +314,9 @@ internal static partial class ScreenDrawing
 
             entry.History.Insert(0, version);
         }
+
+        // The oldest is the version the item was made as.
+        entry.CreationTime = version.LastModificationTime;
     });
 
     private static void OpenHistory(Drawing drawing)

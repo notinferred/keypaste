@@ -266,6 +266,7 @@ public sealed class SecretEditorTests
         using var shell = new RenderedShell();
         var (detail, _) = EditPassword(shell);
         var notes = NotesEditor(shell, detail);
+        notes.SetCurrentValue(SecretEditor.ReadsAtRestProperty, false);
         detail.NewNotes.Replace("one");
         shell.Settle();
         var single = notes.DesiredSize;

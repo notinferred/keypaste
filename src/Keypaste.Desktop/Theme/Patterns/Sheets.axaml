@@ -26,15 +26,15 @@
       Grid.sheets-group                 a group of the file and where it lands: tick, name and count, arrow and destination, 8 apart
       ScrollViewer.sheets-scroll        what scrolls between the title and the footer at a large zoom, with room for its bar at the card's edge
                                         in a ctl:WholeLines, ending between two lines
-      TextBlock.sheets-shared-title     a received item's title: 15 in the monospace at the body's weight, 20 under the sub line
+      TextBlock.sheets-shared-title     a received item's title: 15 in the monospace at the body's weight, beside its icon in Grid.sheets-shared-item,
+                                        20 under the sub line
       TextBlock.sheets-ask              a question the footer asks before its buttons, meta size in the ink at the body's weight
       ScrollViewer.sheets-rows          a list of rows in a boxed table, 200 high at most
       TextBlock.sheets-amount           a boxed row's count of what an import brings, at the value's end
       Grid.sheets-lands                 an item and where it lands, as a group's row, its name TextBlock.words when it is words, TextBlock.path when it is a folder's path; StackPanel.sheets-loss an item left out and why
-      TextBlock.sheets-warning-head     a warning's first words, in the ink at the body's weight
       StackPanel.sheets-options         Import's kinds of file, 2 apart, 16 under the sub line: each 40 high, a RadioButton.radio-row
                                         on the selection fill once chosen, its Grid.sheets-option the kind in words and its extensions in the
-                                        monospace in dim at the end; Border.sheets-format Export's one format, on the selection fill
+                                        monospace in dim at the end; Border.sheets-format Export's one format, on the selection fill, its Ellipse.sheets-chosen a chosen radio's mark
       Border.sheets-field               a chosen file and its Choose…, on a form field's line
       Grid.sheets-foot                  the footer, 20 under the sheet's body
   -->
@@ -178,6 +178,9 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
+  <Style Selector="ctl|BoxedTable.sheets-line">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsLineMargin}" />
+  </Style>
   <Style Selector="ctl|Note.sheets-warning">
     <Setter Property="Margin" Value="{StaticResource KpSheetsLineMargin}" />
   </Style>
@@ -248,6 +251,10 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
     <Setter Property="MinHeight" Value="{StaticResource KpSheetsDestinationHeight}" />
   </Style>
+  <!-- A destination reads as words until it is pointed at, typed in or refused. -->
+  <Style Selector="Grid.sheets-group > TextBox.field:not(:pointerover):not(:focus):not(.wrong) /template/ Border#PART_BorderElement">
+    <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
+  </Style>
   <Style Selector="Grid.sheets-group > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
@@ -279,6 +286,10 @@
     <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.sheets-shared-item">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsFileGap}" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsSharedTitleMargin}" />
   </Style>
   <Style Selector="Grid.sheet-foot > TextBlock.sheets-ask">
@@ -345,12 +356,6 @@
     <Setter Property="Spacing" Value="{StaticResource KpSheetsLossGap}" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsLossPad}" />
   </Style>
-  <Style Selector="TextBlock.sheets-warning-head">
-    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
-  </Style>
-  <Style Selector="ctl|Note.sheets-warning > Grid > StackPanel > TextBlock.sheets-warning-head">
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
   <Style Selector="ToggleButton.sheets-disclosure.sheets-left-out">
     <Setter Property="Margin" Value="{StaticResource KpSheetsLeftOutMargin}" />
     <Setter Property="Padding" Value="{StaticResource KpSheetsLeftOutPad}" />
@@ -362,6 +367,10 @@
   <Style Selector="StackPanel.sheets-options">
     <Setter Property="Spacing" Value="{StaticResource KpSheetsOptionsGap}" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsOptionsMargin}" />
+  </Style>
+  <!-- The field a share would carry is quiet until One field is chosen. -->
+  <Style Selector="RadioButton.radio-row:not(:checked) ComboBox.quiet /template/ ContentControl#ContentPresenter TextBlock.mono">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="StackPanel.sheets-options > RadioButton.radio-row">
     <Setter Property="MinHeight" Value="{StaticResource KpSheetsOptionHeight}" />
@@ -389,8 +398,20 @@
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />
   </Style>
-  <Style Selector="Border.sheets-format > StackPanel > TextBlock.sheets-line">
-    <Setter Property="Margin" Value="0" />
+  <Style Selector="Border.sheets-format > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsFileGap}" />
+  </Style>
+  <Style Selector="Ellipse.sheets-chosen">
+    <Setter Property="Width" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="Height" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="Stroke" Value="{DynamicResource KpAccent}" />
+    <Setter Property="StrokeThickness" Value="{StaticResource KpRadioSelectedStroke}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsFileIconMargin}" />
+  </Style>
+  <Style Selector="Border.sheets-format TextBlock.sheets-line">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsFileSubMargin}" />
   </Style>
   <Style Selector="Grid.sheets-code > TextBlock.sheets-file-name">
     <Setter Property="VerticalAlignment" Value="Center" />

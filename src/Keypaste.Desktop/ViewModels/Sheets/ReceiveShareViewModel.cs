@@ -238,7 +238,11 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     internal partial string SharedTitle { get; private set; } = string.Empty;
 
-    /// <summary>Once open: whether the link opens again, and what to do before closing.</summary>
+    /// <summary>The icon beside its title: a login's where it holds a password, else a note's.</summary>
+    [ObservableProperty]
+    internal partial string SharedIcon { get; private set; } = "sticky-note";
+
+    /// <summary>Once open: who sent it, whether the link opens again, and what to do before closing.</summary>
     [ObservableProperty]
     internal partial string ViewsLeftText { get; private set; } = string.Empty;
 
@@ -636,8 +640,10 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         IsReady = false;
         SharedTitle = EntryNameSanitizer.Sanitize(_payload.Title).Text;
         ViewsLeft = opened.ViewsLeft;
-        ViewsLeftText = UseText.ShareOpenedNote(opened.ViewsLeft ?? 0);
-        UsedUpWarning = opened.ViewsLeft > 0 ? string.Empty : UseText.ShareUsedUp(_payload.Fields.Any(field => field.Name == "password"));
+        var isLogin = _payload.Fields.Any(field => field.Name == "password");
+        SharedIcon = isLogin ? "globe" : "sticky-note";
+        ViewsLeftText = UseText.ShareOpenedNote(opened.ViewsLeft ?? 0, SenderText);
+        UsedUpWarning = opened.ViewsLeft > 0 ? string.Empty : UseText.ShareUsedUp(isLogin);
         Fields = [.. _payload.Fields.Select(field => new ReceivedFieldRow(field, _clipboard))];
         SaveIn = _place();
         IsOpened = true;

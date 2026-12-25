@@ -248,7 +248,7 @@ internal static partial class ScreenDrawing
         throw new UnseededException("its received link's step isn't one the seeder walks to");
     }
 
-    // The item a received link holds, from the sheet's words: its title over its kind, then each field's label and value.
+    // The item a received link holds, from the sheet's words: its title, over its kind where the sheet draws one, then each field's label and value.
     private static (string Title, IReadOnlyList<ShareField> Fields) SharedItem(DrawnSample sample)
     {
         var text = sample.Text;
@@ -279,7 +279,7 @@ internal static partial class ScreenDrawing
             }
         }
 
-        return (text[first - 2], fields);
+        return (text[first - 1] == Strings.Login ? text[first - 2] : text[first - 1], fields);
     }
 
     // A KeePass database's import, of the file the sheet names, walked to the step its buttons name.

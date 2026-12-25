@@ -1,12 +1,18 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Shell;
@@ -80,6 +86,106 @@ public sealed class QuitWithACopyTests
 
         Assert.Equal(refused, running.Clipboard.Content is not null);
     });
+
+    /// <summary>A window that is hidden or minimized isn't drawn, and still holds nothing of the vault that locks behind it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_lock_behind_a_window_out_of_sight_lets_go_of_the_shell(bool minimized) => HeadlessSession.On(async () =>
+    {
+        using var running = await Running.StartAsync();
+        var shell = running.Shell();
+        PutAway(running, minimized);
+
+        await running.App.Authority!.Session.LockAsync(VaultLockReason.Idle);
+        await Until(() => running.Root.Content is UnlockView);
+        await Freed(shell);
+
+        await BringBack(running, minimized);
+    });
+
+    /// <summary>The shell stays for the vault still open, and the hidden window holds none of the items of the one that locked.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task One_vault_locking_behind_a_window_out_of_sight_leaves_none_of_its_items(bool minimized) => HeadlessSession.On(async () =>
+    {
+        using var running = await Running.StartAsync();
+        using var second = new TempVault();
+        var other = running.App.Vaults!.Add(second.Path_);
+
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, other.Session.TryUnlock(second.Path_, master.Value));
+        }
+
+        var item = running.FirstItemOf(other);
+        PutAway(running, minimized);
+
+        running.App.Vaults.LockAlone(other);
+        await Freed(item);
+
+        Assert.IsType<ShellView>(running.Root.Content);
+    });
+
+    /// <summary>The window can go before it has drawn the unlock screen a lock put up.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_window_put_away_right_after_a_lock_lets_go_of_the_shell(bool minimized) => HeadlessSession.On(async () =>
+    {
+        using var running = await Running.StartAsync();
+        var shell = running.Shell();
+
+        // The unlock screen is up but not drawn yet, and the window goes before it is.
+        running.Root.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == ContentControl.ContentProperty && change.NewValue is UnlockView)
+            {
+                Dispatcher.UIThread.Post(() => PutAway(running, minimized), DispatcherPriority.Send);
+            }
+        };
+
+        await running.App.Authority!.Session.LockAsync(VaultLockReason.Manual);
+        await Until(() => running.Root.Content is UnlockView);
+        await Freed(shell);
+
+        await BringBack(running, minimized);
+    });
+
+    private static void PutAway(Running running, bool minimized)
+    {
+        if (minimized)
+        {
+            Turn(running.Main, WindowState.Minimized);
+        }
+        else
+        {
+            running.Main.Hide();
+        }
+    }
+
+    // A headless window keeps its new state to itself, where a real one reports it back, and Avalonia stops or starts drawing on that report.
+    private static void Turn(Window window, WindowState state)
+    {
+        window.WindowState = state;
+        typeof(Window).GetMethod("HandleWindowStateChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [state]);
+    }
+
+    // What the window draws is what a press lands on, so a press on the unlock screen's middle shows it is drawn again.
+    private static async Task BringBack(Running running, bool minimized)
+    {
+        if (minimized)
+        {
+            Turn(running.Main, WindowState.Normal);
+        }
+        else
+        {
+            running.Main.Show();
+        }
+
+        await Until(() => running.Main.InputHitTest(new Point(running.Main.Bounds.Width / 2, running.Main.Bounds.Height / 2)) is Visual at && at.FindAncestorOfType<UnlockView>(true) is not null);
+    }
 
     /// <summary>The shell's status tick can be waiting behind the unlock screen when the vault locks, and must not bring the shell back.</summary>
     [Theory]
@@ -172,6 +278,7 @@ public sealed class QuitWithACopyTests
     {
         private readonly ClassicDesktopStyleApplicationLifetime _lifetime = new();
         private readonly TempVault _fixture = new();
+        private ClipboardCountdown? _copy;
         private bool _held;
 
         private Running(IQuickUnlockKeys? keys) => App = new App
@@ -213,7 +320,8 @@ public sealed class QuitWithACopyTests
 
             await unlock.UnlockCommand.PressAsync();
             await Until(() => running.Root.Content is ShellView);
-            await Assert.IsType<ShellViewModel>(((ShellView)running.Root.Content!).DataContext).Clipboard.CopyAsync(_secret, "Password");
+            running._copy = Assert.IsType<ShellViewModel>(((ShellView)running.Root.Content!).DataContext).Clipboard;
+            await running._copy.CopyAsync(_secret, "Password");
             Assert.Equal(_secret, running.Clipboard.Content);
 
             typeof(App).GetField("_desktop", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(running.App, null);
@@ -223,6 +331,19 @@ public sealed class QuitWithACopyTests
         // Not inlined, so no caller's frame keeps the shell.
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal WeakReference Shell() => new(((ShellView)Root.Content!).DataContext);
+
+        /// <summary>The first row of <paramref name="vault"/>'s list, which the window has drawn.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal WeakReference FirstItemOf(OpenVault vault)
+        {
+            var shell = (ShellViewModel)((ShellView)Root.Content!).DataContext!;
+            shell.CountWhenAVaultChanged();
+            shell.ShowVaultOf(vault.Session);
+            WindowInput.Drain();
+            var list = Assert.IsType<EntriesViewModel>(shell.Content);
+            Assert.Same(vault.Session, list.Home);
+            return new WeakReference(list.Rows[0]);
+        }
 
         /// <summary>The shell, looking again for what to suggest.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -242,6 +363,9 @@ public sealed class QuitWithACopyTests
 
         public void Dispose()
         {
+            // A clear still refused would be tried again for as long as the tests run.
+            Clipboard.ClearFails = false;
+            _ = _copy?.ClearNowAsync();
             App.Dispose();
             _lifetime.Dispose();
             _fixture.Dispose();

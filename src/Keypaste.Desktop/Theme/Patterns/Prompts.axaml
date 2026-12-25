@@ -20,6 +20,10 @@
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="BoxShadow" Value="{DynamicResource KpShadowClaim}" />
   </Style>
+  <!-- A card's few controls are each a Tab stop, its eye too. -->
+  <Style Selector="Border.claim ctl|MaskedInput /template/ Button#PART_Eye">
+    <Setter Property="ctl:BoxMenu.IsAction" Value="False" />
+  </Style>
   <Style Selector="Border.claim.agent">
     <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
   </Style>

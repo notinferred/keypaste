@@ -38,6 +38,20 @@ internal static class AutomationSurface
         }
     }
 
+    /// <summary>Fails if anything the sweep reaches contains any <paramref name="length"/> characters of <paramref name="secret"/> in a row; a shorter secret is looked for whole.</summary>
+    internal static void AssertNoPartExposes(Control control, string secret, int length)
+    {
+        var runs = secret.Length <= length ? [secret] : Enumerable.Range(0, secret.Length - length + 1).Select(start => secret.Substring(start, length)).ToList();
+
+        foreach (var (source, text) in Of(control))
+        {
+            if (runs.Exists(run => text.Contains(run, StringComparison.Ordinal)))
+            {
+                Assert.Fail($"{source} gives assistive technology part of a secret");
+            }
+        }
+    }
+
     /// <summary>
     /// The field is announced by what it is for: a non-empty name its view sets as a literal, which
     /// <see cref="Views.Shell.InteractionRulesTests"/> holds every view to, so the name cannot move with what is typed.
@@ -106,6 +120,7 @@ internal static class AutomationSurface
 
         Add(found, $"{what}.GetName", peer.GetName());
         Add(found, $"{what}.GetHelpText", peer.GetHelpText());
+        Add(found, $"{what}.GetPlaceholderText", peer.GetPlaceholderText());
         Add(found, $"{what}.GetItemStatus", peer.GetItemStatus());
         Add(found, $"{what}.GetItemType", peer.GetItemType());
         Add(found, $"{what}.GetAutomationId", peer.GetAutomationId());

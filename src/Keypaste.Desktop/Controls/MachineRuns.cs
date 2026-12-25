@@ -7,7 +7,7 @@ using Avalonia.Media;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// Sets what is machine-readable inside a sentence in the system's monospace, as runs of the same text.
+/// Sets what is machine-readable inside a sentence in the system's monospace, and the part that stands out in the ink, as runs of the same text.
 /// </summary>
 /// <remarks>
 /// <see cref="InTextProperty"/> finds what has a machine's shape, for sentences that come from core and the system: a path, a flag, a scope, a tag or a
@@ -23,8 +23,18 @@ internal sealed partial class MachineRuns : AvaloniaObject
     public static readonly AttachedProperty<string?> WordsProperty =
         AvaloniaProperty.RegisterAttached<MachineRuns, TextBlock, string?>("Words");
 
+    /// <summary>The part of the sentence that stands out in the ink, such as the address a link was sent to; the rest keeps the block's colour.</summary>
+    public static readonly AttachedProperty<string?> InkProperty =
+        AvaloniaProperty.RegisterAttached<MachineRuns, TextBlock, string?>("Ink");
+
+    /// <summary>The weight of <see cref="InkProperty"/>'s part, the block's own unless set.</summary>
+    public static readonly AttachedProperty<FontWeight?> InkWeightProperty =
+        AvaloniaProperty.RegisterAttached<MachineRuns, TextBlock, FontWeight?>("InkWeight");
+
     static MachineRuns()
     {
+        InkProperty.Changed.AddClassHandler<TextBlock>((block, _) => Split(block));
+        InkWeightProperty.Changed.AddClassHandler<TextBlock>((block, _) => Split(block));
         InTextProperty.Changed.AddClassHandler<TextBlock>((block, _) => Split(block));
         WordsProperty.Changed.AddClassHandler<TextBlock>((block, _) => Split(block));
         TextBlock.TextProperty.Changed.AddClassHandler<TextBlock>((block, _) => Split(block));
@@ -42,6 +52,14 @@ internal sealed partial class MachineRuns : AvaloniaObject
 
     public static void SetWords(TextBlock block, string? value) => block.SetValue(WordsProperty, value);
 
+    public static string? GetInk(TextBlock block) => block.GetValue(InkProperty);
+
+    public static void SetInk(TextBlock block, string? value) => block.SetValue(InkProperty, value);
+
+    public static FontWeight? GetInkWeight(TextBlock block) => block.GetValue(InkWeightProperty);
+
+    public static void SetInkWeight(TextBlock block, FontWeight? value) => block.SetValue(InkWeightProperty, value);
+
     /// <summary>
     /// A path from the root, the home or a drive, a flag, a scope, a tag or a keypaste command, without the punctuation that ends a sentence. A space stays in
     /// a path when what follows it goes on being one: it holds a separator or ends in a file's extension (Application Support/Claude, my vault.kdbx).
@@ -57,7 +75,9 @@ internal sealed partial class MachineRuns : AvaloniaObject
     {
         var words = GetWords(block);
 
-        if (!GetInText(block) && string.IsNullOrEmpty(words))
+        var ink = GetInk(block);
+
+        if (!GetInText(block) && string.IsNullOrEmpty(words) && string.IsNullOrEmpty(ink))
         {
             return;
         }
@@ -69,7 +89,10 @@ internal sealed partial class MachineRuns : AvaloniaObject
             .ThenByDescending(span => span.Length)
             .ToList();
 
-        if (found.Count == 0)
+        var inkFrom = string.IsNullOrEmpty(ink) ? -1 : text.LastIndexOf(ink, StringComparison.Ordinal);
+        var inkTo = inkFrom < 0 ? -1 : inkFrom + ink!.Length;
+
+        if (found.Count == 0 && inkFrom < 0)
         {
             block.Inlines = null;
             return;
@@ -88,19 +111,51 @@ internal sealed partial class MachineRuns : AvaloniaObject
 
             if (index > at)
             {
-                runs.Add(new Run(text[at..index]));
+                Add(at, index, null);
             }
 
-            runs.Add(new Run(Flag().Replace(text.Substring(index, length), flag => flag.Value.Replace("-", "-\u2060", StringComparison.Ordinal))) { FontFamily = mono ?? FontFamily.Default });
+            Add(index, index + length, mono ?? FontFamily.Default);
             at = index + length;
         }
 
         if (at < text.Length)
         {
-            runs.Add(new Run(text[at..]));
+            Add(at, text.Length, null);
         }
 
         block.Inlines = runs;
+
+        // One run for each stretch in one family, in or out of the ink's part.
+        void Add(int from, int to, FontFamily? family)
+        {
+            foreach (var (start, end) in new[] { (from, Math.Min(to, inkFrom)), (Math.Max(from, inkFrom), Math.Min(to, inkTo)), (Math.Max(from, inkTo), to) })
+            {
+                if (start >= end)
+                {
+                    continue;
+                }
+
+                var stretch = text[start..end];
+                var run = new Run(family is null ? stretch : Flag().Replace(stretch, flag => flag.Value.Replace("-", "-\u2060", StringComparison.Ordinal)));
+
+                if (family is not null)
+                {
+                    run.FontFamily = family;
+                }
+
+                if (start >= inkFrom && end <= inkTo && inkFrom >= 0)
+                {
+                    run.Bind(TextElement.ForegroundProperty, block.GetResourceObservable("KpInk"));
+
+                    if (GetInkWeight(block) is { } weight)
+                    {
+                        run.FontWeight = weight;
+                    }
+                }
+
+                runs.Add(run);
+            }
+        }
     }
 
     private static List<(int Index, int Length)> Named(string text, string? words)

@@ -428,7 +428,7 @@ public sealed class LongValueTests
         var text = view.GetVisualDescendants().OfType<SelectableValueText>().Single(part => part.IsEffectivelyVisible && part.Text == _long);
         var (folded, key) = (text.FindAncestorOfType<FoldedLines>()!, view.GetVisualDescendants().OfType<RevealedValue>().Single(part => part.IsEffectivelyVisible).FindAncestorOfType<FoldedLines>()!);
         Assert.Equal(6 * _line, Shown(folded), 1);
-        var (card, inset) = (view.GetVisualDescendants().OfType<BoxedTable>().Single(table => table.IsEffectivelyVisible), Token.Of<Thickness>("KpBoxedRowInset"));
+        var (card, inset) = (view.GetVisualDescendants().OfType<BoxedTable>().Single(table => table.IsEffectivelyVisible), Token.Of<Thickness>("KpSheetsPlainRowPad"));
         Assert.All(card.GetVisualDescendants().OfType<FieldRow>(), row => Assert.Equal(inset.Left, row.GetVisualDescendants().OfType<TextBlock>().Single(part => part.Name == "Label").TranslatePoint(default, card)!.Value.X));
         shell.Tap(Link(folded));
         Assert.True(Shown(folded) > 12 * _line);
@@ -690,7 +690,7 @@ public sealed class LongValueTests
     {
         var cell = hidden.FindAncestorOfType<CopyableValue>()!;
         WindowInput.Reveal(shell.Window, cell);
-        shell.Toggle(cell.RevealToggle);
+        shell.Toggle(cell.FindAncestorOfType<FieldRow>()?.GetVisualDescendants().OfType<RevealButton>().Single(reveal => reveal.IsVisible) ?? cell.RevealToggle);
         shell.Settle();
     }
 

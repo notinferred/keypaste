@@ -342,7 +342,7 @@ internal sealed class AppCommands : IShellMenus
         var copyField = Routed(Strings.CopyValueMenu, Field, field => field.CopyValueCommand) with { Icon = "copy" };
         var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand) with { Icon = "wand-2" };
         var typeAndRules = Routed(Strings.TypeAndRulesMenu, () => Items() is not null && Target<ItemField>() is { TypeAndRulesCommand: not null } field ? field : null, field => field.TypeAndRulesCommand!) with { Icon = "sliders" };
-        var removeField = Routed(Strings.RemoveField, Field, field => field.RemoveCommand) with { Icon = "trash", IsDestructive = true };
+        var removeField = Routed(Strings.RemoveField, RemovableField, field => field.RemoveCommand!) with { Icon = "trash", IsDestructive = true };
         var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand) with { Icon = "download" };
         var replaceAttachment = Routed(Strings.ReplaceAttachmentLabel, Attachment, attachment => attachment.ReplaceCommand) with { Icon = "refresh-cw" };
         var removeAttachment = Routed(Strings.RemoveAttachment, Attachment, attachment => attachment.RemoveCommand) with { Icon = "trash", IsDestructive = true };
@@ -929,6 +929,8 @@ internal sealed class AppCommands : IShellMenus
 
     private EntryFieldRow? Field() => Items() is not null ? Target<EntryFieldRow>() : null;
 
+    private ItemField? RemovableField() => Items() is not null && Target<ItemField>() is { RemoveCommand: not null } field ? field : null;
+
     private EntryAttachmentRow? Attachment() => Items() is not null ? Target<EntryAttachmentRow>() : null;
 
     private AgentRow? AgentWithoutPane() => Agents() is { HasSheet: false } ? Target<AgentRow>() : null;
@@ -998,17 +1000,19 @@ internal sealed class AppCommands : IShellMenus
     // Delete and Duplicate act on one item, so with several highlighted their keys would change one and leave the rest.
     private EntriesViewModel? OneItemInView() => ItemsInView() is { Chosen.Count: 1 } items ? items : null;
 
-    // Delete acts on what has the keyboard: a field's row asks to remove that field, and while the item is edited only text is deleted, never the item.
+    // Delete acts on what has the keyboard: a field's row asks to remove that field, or does nothing where that field stays, and while the item is edited only text is deleted, never the item.
     private bool CanDelete() =>
         !InField() && Pane() is not { IsEditing: true }
-        && (Field() is { } field ? field.RemoveCommand.CanExecute(null) : OneItemInView() is { } items && items.DeleteCommand.CanExecute(null));
+        && (RemovableField() is { } field ? field.RemoveCommand!.CanExecute(null) : !OnFieldRow() && OneItemInView() is { } items && items.DeleteCommand.CanExecute(null));
+
+    private bool OnFieldRow() => _context is null && (Focus() as Visual)?.FindAncestorOfType<FieldRow>(includeSelf: true) is not null;
 
     // Asks first only where nothing could put the item back; a field always asks.
     private void Delete()
     {
-        if (Field() is { } field)
+        if (RemovableField() is { } field)
         {
-            field.RemoveCommand.Press();
+            field.RemoveCommand!.Press();
         }
         else
         {

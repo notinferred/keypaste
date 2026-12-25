@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using Avalonia.Threading;
+using Keypaste.Desktop.Platform;
 
 namespace Keypaste.Desktop.GlobalShortcuts;
 
@@ -239,7 +239,7 @@ internal sealed class X11GlobalShortcut : IGlobalShortcut
 
                     if (Marshal.ReadInt32(buffer) == _keyPress)
                     {
-                        Dispatcher.UIThread.Post(() => Pressed?.Invoke(this, EventArgs.Empty));
+                        UiThread.Post(() => Pressed?.Invoke(this, EventArgs.Empty));
                     }
                 }
             }

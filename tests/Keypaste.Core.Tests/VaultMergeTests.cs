@@ -453,6 +453,33 @@ public sealed class VaultMergeTests : IDisposable
     }
 
     /// <summary>
+    /// A known limit: which versions a merge kept is marked only until the item's next edit, so from then on a version is compared with the one
+    /// before it in the history, which may come from the other copy, and a field only one copy had reads as removed though nobody removed it.
+    /// </summary>
+    [Fact]
+    public void AfterAMergeAndAnEdit_AVersionIsComparedWithTheOtherCopys_AndNothingIsLost()
+    {
+        Seed("stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        Assert.True(open.SetFields(_stripe, [new FieldWrite("MINE", "mine", Protect: false)]));
+        InFile(FilePath, database =>
+        {
+            Edit(database, "stripe", _later, entry => entry.Strings.Set("THEIRS", new ProtectedString(false, "1")));
+            Edit(database, "stripe", _later.AddMinutes(1), entry => entry.Strings.Set("THEIRS", new ProtectedString(false, "2")));
+        });
+        Merge(open);
+
+        using var merged = ClaimedVault.Open(FilePath, _password, new ManualClock(new DateTimeOffset(_later.AddHours(1))));
+        Assert.Equal(["Added MINE, Changed THEIRS", "merge", "merge", "Added THEIRS", "oldest"], Said());
+
+        Assert.True(merged.SetFields(_stripe, [new FieldWrite("NEXT", "1", Protect: false)]));
+        Assert.Equal(["Added NEXT", "Added MINE", "Added THEIRS, Removed MINE", "Added MINE, Removed THEIRS", "Added THEIRS", "oldest"], Said());
+
+        IEnumerable<string> Said() => merged.ReadVersions(_stripe)!.Select(version => version.IsFromMerge ? "merge" : version.IsOldest ? "oldest"
+            : string.Join(", ", version.Changes.Select(change => $"{change.Kind} {change.Name}")));
+    }
+
+    /// <summary>
     /// Versions a merge kept under keypaste 1.0.0's mark, under the current one, or one of each, are spared by the vault's trimming
     /// through an open and a save, which renames neither, and the entry's next edit hands them all back to it.
     /// </summary>

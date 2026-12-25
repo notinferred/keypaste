@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Clipboard;
+using Keypaste.Desktop.ViewModels.Items;
 
 namespace Keypaste.Desktop.Clipboard;
 
@@ -135,6 +136,9 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
 
     /// <summary>What was copied — a field name, never a value.</summary>
     internal string Label => _label;
+
+    /// <summary>The copied field's name where it is a machine name, which the toast draws in the monospace.</summary>
+    internal string? MachineLabel => EntryRow.IsMachineTitle(Label) ? Label : null;
 
     /// <summary>Whole seconds before the clipboard is cleared.</summary>
     internal int SecondsLeft => Math.Max(0, (int)Math.Ceiling(Remaining.TotalSeconds));
@@ -532,6 +536,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsVisible));
         OnPropertyChanged(nameof(ShowsLabel));
         OnPropertyChanged(nameof(Label));
+        OnPropertyChanged(nameof(MachineLabel));
         OnPropertyChanged(nameof(Message));
         OnPropertyChanged(nameof(Details));
         OnPropertyChanged(nameof(SecondsLeft));

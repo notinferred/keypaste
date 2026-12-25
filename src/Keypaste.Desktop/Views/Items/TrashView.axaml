@@ -196,7 +196,7 @@
 
   <!-- KpDanger marks the two ways to erase. Each asks in DESIGN's confirmation form, a sheet over the window: the action as its title,
        one boxed statement, up to three items with what tells them apart and their age, then Cancel, the default, and the action named for what it does. -->
-  <ctl:WindowSheet Name="TrashConfirmation" TakesKeyboard="True" Foot="{Binding #TrashConfirmationFoot}" IsOpen="{Binding IsConfirming}">
+  <ctl:WindowSheet Name="TrashConfirmation" TakesKeyboard="True" Foot="{Binding #TrashConfirmationFoot}" IsOpen="{Binding IsConfirming}" IsWaiting="{Binding IsErasing}">
     <ctl:SheetBox Name="TrashConfirmationForm" Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CancelConfirmCommand}">
       <StackPanel Spacing="{StaticResource KpSheetBodySpacing}">
@@ -234,7 +234,13 @@
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
           <StackPanel Name="TrashConfirmationFoot" Grid.Column="1">
             <Button Name="CancelTrashConfirmation" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelConfirmCommand}" />
-            <Button Name="ConfirmTrashConfirmation" Classes="danger" Content="{Binding ConfirmAction}" Command="{Binding ConfirmCommand}" />
+            <Button Name="ConfirmTrashConfirmation" Classes="danger" Classes.busy="{Binding IsErasing}" Command="{Binding ConfirmCommand}" AutomationProperties.Name="{Binding ConfirmAction}">
+              <StackPanel Classes="face">
+                <ctl:Spinner IsVisible="{Binding IsErasing}" />
+                <TextBlock Text="{Binding ConfirmAction}" IsVisible="{Binding !IsErasing}" />
+                <TextBlock Text="{x:Static res:Strings.Deleting}" IsVisible="{Binding IsErasing}" ctl:Announcer.Says="{x:Static res:Strings.Deleting}" />
+              </StackPanel>
+            </Button>
           </StackPanel>
         </Grid>
       </StackPanel>

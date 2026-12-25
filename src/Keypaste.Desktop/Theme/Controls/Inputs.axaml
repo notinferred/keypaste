@@ -186,6 +186,10 @@
         <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
         <Setter Property="MinHeight" Value="{StaticResource KpInputHeight}" />
       </Style>
+      <!-- The keyboard is in the text box, so that is what a screen reader names. -->
+      <Style Selector="^ /template/ TextBox#PART_TextBox">
+        <Setter Property="AutomationProperties.Name" Value="{Binding $parent[CalendarDatePicker].(AutomationProperties.Name)}" />
+      </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type NumericUpDown}" TargetType="NumericUpDown" BasedOn="{StaticResource {x:Type NumericUpDown}}">
@@ -413,14 +417,16 @@
   </Style>
 
   <Styles.Resources>
-    <!-- Every text field's menu, as text edits everywhere: Cut, Copy, Paste and Select all, each off while it cannot act (DESIGN Interaction 25). -->
-    <ctl:PointerMenu x:Key="KpTextMenu">
+    <!-- Every text field's menu, as text edits everywhere: what the buttons beside it do, then Cut, Copy, Paste and Select all, each off while it cannot act (DESIGN Interaction 25). -->
+    <ctl:BoxMenu x:Key="KpTextMenu">
       <MenuItem Header="{x:Static res:Strings.Cut}" Command="{Binding $parent[TextBox].Cut}" IsEnabled="{Binding $parent[TextBox].CanCut}" InputGesture="{x:Static TextBox.CutGesture}" />
       <MenuItem Header="{x:Static res:Strings.Copy}" Command="{Binding $parent[TextBox].Copy}" IsEnabled="{Binding $parent[TextBox].CanCopy}" InputGesture="{x:Static TextBox.CopyGesture}" />
       <MenuItem Header="{x:Static res:Strings.Paste}" Command="{Binding $parent[TextBox].Paste}" IsEnabled="{Binding $parent[TextBox].CanPaste}" InputGesture="{x:Static TextBox.PasteGesture}" />
       <Separator />
       <MenuItem Header="{x:Static res:Strings.SelectAll}" Command="{Binding $parent[TextBox].SelectAll}" />
-    </ctl:PointerMenu>
+    </ctl:BoxMenu>
+    <!-- A box with no text to cut or paste, such as a checkbox, has only what its row's buttons do. -->
+    <ctl:BoxMenu x:Key="KpChoiceMenu" />
   </Styles.Resources>
 
   <!-- Fields share one line. A border with unequal sides would hide its inset shadow. -->
@@ -470,7 +476,8 @@
                    ComboBox.field:disabled /template/ Border#Background">
     <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
   </Style>
-  <Style Selector="TextBox.field:error /template/ Border#PART_BorderElement,
+  <!-- A field that is refused as it first shows is wrong by class, since its text's own validation then clears an error set beside it. -->
+  <Style Selector="TextBox.field:error /template/ Border#PART_BorderElement, TextBox.field.wrong /template/ Border#PART_BorderElement,
                    NumericUpDown.field /template/ TextBox#PART_TextBox:error /template/ Border#PART_BorderElement,
                    ctl|MaskedInput.field:error /template/ Border#Frame,
                    ComboBox.field:error /template/ Border#Background">
@@ -478,6 +485,7 @@
   </Style>
   <!-- Either line rises a pixel from the hairline's place, and the field's size and content stay as they were. -->
   <Style Selector="TextBox.field:focus /template/ Border#PART_BorderElement, TextBox.field:error /template/ Border#PART_BorderElement,
+                   TextBox.field.wrong /template/ Border#PART_BorderElement,
                    NumericUpDown.field /template/ TextBox#PART_TextBox:focus /template/ Border#PART_BorderElement,
                    NumericUpDown.field /template/ TextBox#PART_TextBox:error /template/ Border#PART_BorderElement,
                    ComboBox.field:focus /template/ Border#Background, ComboBox.field:dropdownopen /template/ Border#Background,
@@ -497,6 +505,11 @@
   </Style>
   <Style Selector="ctl|MaskedInput.field /template/ ctl|SecretEditor#PART_Editor">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <!-- One that shows its value while it is typed draws it as Edit does. -->
+  <Style Selector="ctl|MaskedInput.field[ShowsWhileInFront=True] /template/ ctl|SecretEditor#PART_Editor">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
   </Style>
   <!-- A box for a secret or a card's value, in a window that may come up over another app, stays at rest while what is typed lands
        elsewhere (KeyboardHold): no line to type on and no caret. Its focus is kept, and a refusal's red line stays. -->

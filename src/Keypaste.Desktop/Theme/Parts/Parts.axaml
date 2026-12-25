@@ -80,7 +80,9 @@
                                   PlaceholderText="{TemplateBinding PlaceholderText}"
                                   FontFamily="{TemplateBinding FontFamily}"
                                   FontSize="{TemplateBinding FontSize}"
-                                  AlwaysMasked="True"
+                                  AlwaysMasked="{Binding !ShowsWhileInFront, RelativeSource={RelativeSource TemplatedParent}}"
+                                  ShowsWhileInFront="{TemplateBinding ShowsWhileInFront}"
+                                  Masked="{TemplateBinding Masked}"
                                   DrawsLines="{TemplateBinding DrawsLines}"
                                   Foreground="{DynamicResource KpInk}" />
                 <!-- Draws nothing until its eye shows the value, which then stands where the dots stood, starting where they started. -->
@@ -111,6 +113,8 @@
       <Setter Property="Width" Value="{StaticResource KpEyeTarget}" />
       <Setter Property="Height" Value="{StaticResource KpEyeTarget}" />
       <Setter Property="MinHeight" Value="{StaticResource KpEyeTarget}" />
+      <Setter Property="ctl:BoxMenu.IsAction" Value="True" />
+      <Setter Property="ctl:BoxMenu.Leads" Value="True" />
     </Style>
 
     <Style Selector="^:pointerover /template/ Border#Frame">
@@ -719,6 +723,7 @@
                                   IsVisible="{TemplateBinding InnerRightContent, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <Button Name="PART_Clear"
                         Classes="icon ghost xs"
+                        ctl:BoxMenu.IsAction="True"
                         ToolTip.Tip="{x:Static res:Strings.ClearSearch}"
                         AutomationProperties.Name="{x:Static res:Strings.ClearSearch}">
                   <ctl:KpIcon Icon="x" />
@@ -913,7 +918,7 @@
                       <TextBlock Text="{Binding Written}" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                   </ctl:TagChip>
-                  <Button Classes="chip-remove" Command="{Binding RemoveCommand}"
+                  <Button Classes="chip-remove" Command="{Binding RemoveCommand}" ctl:BoxMenu.IsAction="True"
                           AutomationProperties.Name="{Binding RemoveLabel}" ToolTip.Tip="{Binding RemoveLabel}">
                     <ctl:KpIcon Icon="x" />
                   </Button>

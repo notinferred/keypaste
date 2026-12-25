@@ -43,7 +43,12 @@ internal static partial class ShortcutText
     private static string Marks(KeyGesture keys)
     {
         string? Mark(KeyModifiers modifier, string mark) => keys.KeyModifiers.HasFlag(modifier) ? mark : null;
-        var key = keys.Key == Key.Back ? "⌫" : new KeyGesture(keys.Key).ToString("p", null);
+        var key = keys.Key switch
+        {
+            Key.Back => "⌫",
+            Key.Enter => ReturnKey,
+            _ => new KeyGesture(keys.Key).ToString("p", null),
+        };
         return string.Concat(Mark(KeyModifiers.Control, "⌃"), Mark(KeyModifiers.Alt, "⌥"), Mark(KeyModifiers.Shift, "⇧"), Mark(KeyModifiers.Meta, "⌘")) + key;
     }
 

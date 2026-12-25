@@ -173,7 +173,7 @@ public sealed class EachFactOnceTests
             "keypaste-empty-rows-",
             seed: vault =>
             {
-                vault.AddEntry(new VaultEntry { Title = "bare" });
+                vault.AddEntry(new VaultEntry { Title = "bare", Kind = ItemKind.Login });
                 vault.SetFields(new EntryName(string.Empty, "bare"), [new FieldWrite("KEY", RenderedShell.FieldValue)]);
             });
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -290,7 +290,7 @@ public sealed class EachFactOnceTests
         Assert.DoesNotContain(shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>(), text => text.Classes.Contains("place-count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
     });
 
-    /// <summary>The chosen revision's card shows only what changed, and the revision's row names it; a custom field's value is never read to say so.</summary>
+    /// <summary>The chosen revision's card shows only what differs from now, and the row of the version that replaced it names what changed; a custom field's value is never read to say so.</summary>
     [Fact]
     public Task History_compares_only_what_changed() => HeadlessSession.On(() =>
     {
@@ -304,12 +304,13 @@ public sealed class EachFactOnceTests
         Assert.True(revision.PasswordDiffers);
         Assert.False(revision.UsernameDiffers);
         Assert.False(revision.TitleDiffers);
-        Assert.Equal("Password", revision.Changes);
+        Assert.Equal("Changed Password", history.CurrentVersion!.What);
+        Assert.Equal("Changed Password", shell.Named<TextBlock>("CurrentChanges").Text);
         Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Name == "RevisionFields" && text.IsEffectivelyVisible);
         Assert.True(shell.Named<RevealedValue>("RevisionPassword").IsEffectivelyVisible);
     });
 
-    /// <summary>A revision differing only in what drawing leaves out still counts as changed, and one differing only in a field's value names nothing.</summary>
+    /// <summary>A revision differing only in what drawing leaves out still counts as changed, and one differing only in a field's value has nothing to compare, while its row names the field.</summary>
     [Fact]
     public Task History_compares_what_is_stored_and_says_what_it_does_not_compare() => HeadlessSession.On(() =>
     {
@@ -335,7 +336,7 @@ public sealed class EachFactOnceTests
         Assert.False(replaced.PasswordDiffers);
         Assert.False(replaced.NotesDiffer);
         Assert.False(replaced.FieldNamesDiffer);
-        Assert.Empty(replaced.Changes);
+        Assert.Equal(("Changed Region", "Added Notes"), (detail.History.CurrentVersion!.What, replaced.Words.What));
     });
 
     /// <summary>What was typed in the one-time code form is not lost to editing a field in place or to another act opened from a row's menu.</summary>
@@ -353,7 +354,7 @@ public sealed class EachFactOnceTests
 
         foreach (var (name, press) in new (string, Action)[]
         {
-            ("Remove", () => token.RemoveCommand.Press()),
+            ("Remove", () => token.RemoveCommand!.Press()),
             ("Generate", () => token.GenerateCommand.Press()),
             ("Edit", () => detail.EditCommand.Press()),
         })

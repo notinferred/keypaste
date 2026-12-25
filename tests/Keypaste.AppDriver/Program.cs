@@ -436,7 +436,10 @@ internal sealed class Driver(string home)
         {
             var detail = Select(entries, entry);
 
-            Press(Field(detail, name).RemoveCommand, "Remove");
+            var remove = Field(detail, name).RemoveCommand
+                ?? throw new DriverException($"'{name}' of '{entry}' can't be removed");
+
+            Press(remove, "Remove");
             Press(detail.ConfirmRemoveFieldCommand, "Remove");
             return detail.IsRemovingField || entries.Error is not null ? Refused(entries.Error) : Did($"removed {name} from {entry}");
         });

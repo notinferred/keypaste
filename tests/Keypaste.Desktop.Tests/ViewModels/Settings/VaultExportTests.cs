@@ -1,8 +1,13 @@
+using System.Security.Cryptography;
 using Keypaste.Core;
+using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Tests;
+using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Sheets;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Settings;
@@ -37,6 +42,53 @@ public sealed class VaultExportTests
         using var copy = ClaimedVault.Open(picker.ExportPath, TempVault.Password);
         Assert.Equal(TempVault.ExamplePassword, copy.Find("example")?.Password);
         Assert.Contains("elsewhere.kdbx", _said.Last, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, false, false, "master password")]
+    [InlineData(false, true, false, "key file")]
+    [InlineData(false, false, true, "hardware key")]
+    [InlineData(true, true, false, "master password and key file")]
+    [InlineData(true, false, true, "master password and hardware key")]
+    [InlineData(false, true, true, "key file and hardware key")]
+    [InlineData(true, true, true, "master password, key file and hardware key")]
+    public async Task The_sheet_and_the_notice_name_everything_the_copy_needs_to_open(bool password, bool keyfile, bool hardwareKey, string needs)
+    {
+        using var fixture = new TempVault();
+        var device = new SoftwareYubiKey(RandomNumberGenerator.GetBytes(20));
+        var path = Path.Combine(fixture.Home, "factors.kdbx");
+        var typed = password ? TempVault.Password : string.Empty;
+        var keyfilePath = keyfile ? Path.Combine(fixture.Home, "factors.key") : null;
+
+        if (keyfilePath is not null)
+        {
+            File.WriteAllBytes(keyfilePath, RandomNumberGenerator.GetBytes(32));
+        }
+
+        using (var key = hardwareKey ? new HardwareKey(device, 2) : null)
+        using (var made = ClaimedVault.CreateWith(path, typed, keyfilePath, key))
+        {
+            made.Save();
+        }
+
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), hardwareKeys: device);
+        using (var master = TempVault.Secret(typed))
+        {
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value, keyfilePath, hardwareKey ? 2 : null));
+        }
+
+        var picker = new FakeVaultFilePicker { ExportPath = Path.Combine(fixture.Home, "elsewhere.kdbx") };
+        using var model = Screen(session, fixture, picker);
+        var sheet = new ExportSheetViewModel("factors", 0, UseText.FactorsOf(session.Unlocked!), () => { }, () => { });
+
+        await model.ExportAsync();
+
+        Assert.Equal($"Opens with this vault's {needs}.", sheet.OpensWith);
+        Assert.Equal($"An encrypted copy is at {picker.ExportPath}. It opens with this vault's {needs}.", _said.Last);
+
+        using var again = hardwareKey ? new HardwareKey(device, 2) : null;
+        using var copy = ClaimedVault.Open(picker.ExportPath, typed, keyfilePath, again);
+        Assert.Equal((password, keyfile, hardwareKey), (copy.HasPassword, copy.KeyfilePath is not null, copy.HardwareKey is not null));
     }
 
     [Fact]

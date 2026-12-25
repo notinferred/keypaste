@@ -27,7 +27,7 @@
             <TextBlock Grid.Column="1"
                        Name="ShareWhat"
                        Classes="dialog-title sheets-title-name"
-                       ctl:MachineRuns.InText="True"
+                       Classes.mono="{Binding TitleIsMachineName}"
                        Text="{Binding ItemTitle}"
                        ToolTip.Tip="{Binding SelectedWhat}" />
           </Grid>

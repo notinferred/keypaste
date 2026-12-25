@@ -51,6 +51,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         IsReadOnly = field.IsReadOnly;
         StoredType = field.Type;
         IsTypeGuessed = field.IsTypeGuessed;
+        IsMarkedHidden = field.IsMarkedHidden;
         var shownAs = field.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal) ? FieldType.Passkey : FieldTypes.ShownAs(field, owner.Layout.Kind);
         Type = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Note : shownAs;
         StartsHidden = IsMultiline ? FieldTypes.StartsHidden(field, owner.Layout.Kind) : FieldTypes.Of(Type).StartsHidden;
@@ -113,6 +114,9 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     /// <summary>Whether keypaste guessed the type and the person has not confirmed it.</summary>
     internal bool IsTypeGuessed { get; }
 
+    /// <summary>Whether the person hid it.</summary>
+    internal bool IsMarkedHidden { get; }
+
     /// <summary>How the field shows: its stored type, or what its protection and name say when it has none.</summary>
     internal override FieldType Type { get; }
 
@@ -174,10 +178,20 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         : string.Empty;
 
     /// <summary>Days until the certificate expires; negative once it has.</summary>
-    internal int DaysLeft => Certificate is { } facts ? FieldFacts.DaysLeft(facts, Owner.Now) : int.MaxValue;
+    internal int DaysLeft => Certificate is { } facts ? FieldFacts.DaysLeft(facts, Owner.CertificatesCountedAt) : int.MaxValue;
 
     /// <summary>Whether the certificate expires inside the warning window, which turns its expiry the warning colour.</summary>
     internal bool ExpiresSoon => Certificate is not null && Owner.CertificateWarnDays > 0 && DaysLeft <= Owner.CertificateWarnDays;
+
+    /// <summary>Says anew what follows from <see cref="DaysLeft"/>.</summary>
+    internal void CertificateDaysCounted()
+    {
+        if (HasCertificateFacts)
+        {
+            OnPropertyChanged(nameof(CertificateExpires));
+            OnPropertyChanged(nameof(ExpiresSoon));
+        }
+    }
 
     /// <summary>The window's words beside a soon expiry, such as "warns at 30 days".</summary>
     internal string WarnWindow => UseText.WarnsAt(Owner.CertificateWarnDays);
@@ -275,7 +289,13 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     /// <summary>Generate, on a protected field: Edit with a generated value for it.</summary>
     internal RelayCommand GenerateCommand { get; }
 
-    internal RelayCommand RemoveCommand { get; }
+    internal override RelayCommand? RemoveCommand { get; }
+
+    internal override IReadOnlyList<string> ReadNames => [Name];
+
+    internal override bool IsVariable => EnvConvention.IsVariableField(Name, Owner.Name.Title);
+
+    internal override bool RemoveFrom(Vault vault, EntryName item) => vault.RemoveField(item, Name);
 
     internal override RelayCommand TypeAndRulesCommand { get; }
 

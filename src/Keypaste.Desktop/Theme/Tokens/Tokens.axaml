@@ -222,6 +222,7 @@
   <x:Double x:Key="KpMenuIconSize">14</x:Double>
   <Thickness x:Key="KpMenuIconMargin">0,0,9,0</Thickness>
   <x:Double x:Key="KpNewMenuMinWidth">232</x:Double>
+  <x:Double x:Key="KpItemMenuMinWidth">240</x:Double>
   <x:Double x:Key="KpNewMenuGap">4</x:Double>
   <!-- KpShadow reaches its blur past each edge, shifted by its vertical offset. -->
   <Thickness x:Key="KpMenuShadowRoom">60,36,60,84</Thickness>
@@ -458,6 +459,8 @@
   <x:Double x:Key="KpHealthHeight">17</x:Double>
   <!-- The item pane's column, its header and the note above the rows: the pane's 36 at each side, the header 30 down and 18 over the rows. -->
   <Thickness x:Key="KpItemHeaderPad">36,30,36,18</Thickness>
+  <Thickness x:Key="KpItemHeaderBackRoom">32,0,0,0</Thickness>
+  <Thickness x:Key="KpBackArrowMargin">28,40,0,0</Thickness>
   <x:Double x:Key="KpItemHeaderSpacing">14</x:Double>
   <x:Double x:Key="KpItemToolbarSpacing">6</x:Double>
   <x:Double x:Key="KpItemSaveStateSpacing">8</x:Double>
@@ -494,7 +497,7 @@
   <!-- The @ picker opens under an edited value, with its note below the choices. -->
   <x:Double x:Key="KpFieldPickerWidth">420</x:Double>
   <Thickness x:Key="KpPickerNoteMargin">10,6,10,4</Thickness>
-  <x:Double x:Key="KpMoveBoxWidth">280</x:Double>
+  <x:Double x:Key="KpMoveBoxWidth">260</x:Double>
   <!-- A one-time code: its ring 8 after its Copy. -->
   <x:Double x:Key="KpCodeRingGap">8</x:Double>
   <Thickness x:Key="KpCertFactsMargin">0,10,0,14</Thickness>
@@ -514,13 +517,16 @@
   <x:Double x:Key="KpHistoryColumnSpacing">8</x:Double>
   <x:Double x:Key="KpHistoryRowHeight">44</x:Double>
   <x:Double x:Key="KpRevisionsMaxHeight">420</x:Double>
-  <x:Double x:Key="KpRevisionWhenMinWidth">150</x:Double>
   <!-- Words or an action inside a box, 14 from its sides and 8 from its top and bottom. -->
   <Thickness x:Key="KpBoxInset">14,8</Thickness>
   <!-- A Details line of its own, 2 above and below; a generated password's parts 2 apart. -->
   <Thickness x:Key="KpDetailsValueLineMargin">0,2</Thickness>
-  <x:Double x:Key="KpTotpSetupWidth">420</x:Double>
   <x:Double x:Key="KpLetterSpacingSetupCode">0.96</x:Double>
+  <!-- The question before a field is deleted, 300 wide: its lines 4 apart, its buttons 12 under them. -->
+  <x:Double x:Key="KpDeleteAskWidth">300</x:Double>
+  <Thickness x:Key="KpDeleteAskPad">14,12</Thickness>
+  <x:Double x:Key="KpDeleteAskSpacing">4</x:Double>
+  <Thickness x:Key="KpDeleteAskButtonsMargin">0,8,0,0</Thickness>
   <x:Double x:Key="KpTypeAndRulesWidth">460</x:Double>
   <Thickness x:Key="KpTypeAndRulesPad">16,14</Thickness>
   <x:Double x:Key="KpTypeAndRulesSpacing">10</x:Double>
@@ -1168,7 +1174,9 @@
   <x:Double x:Key="KpSheetsOptionsGap">2</x:Double>
   <Thickness x:Key="KpSheetsOptionsMargin">0,16,0,0</Thickness>
   <x:Double x:Key="KpSheetsOptionHeight">40</x:Double>
-  <Thickness x:Key="KpSheetsFormatPad">10,8</Thickness>
+  <Thickness x:Key="KpSheetsFormatPad">12</Thickness>
+  <Thickness x:Key="KpSheetsPlainRowPad">0,5</Thickness>
+  <Thickness x:Key="KpSheetsPlainRowsRule">0,0,0,1</Thickness>
   <Thickness x:Key="KpSheetsScrollOutset">-4,-4,-12,-4</Thickness>
   <Thickness x:Key="KpSheetsScrollInset">4,4,12,4</Thickness>
   <Thickness x:Key="KpSheetsScrollRingMargin">-8,4,-8,0</Thickness>

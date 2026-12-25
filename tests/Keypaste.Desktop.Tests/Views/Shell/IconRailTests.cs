@@ -244,12 +244,10 @@ public sealed class IconRailTests
         entries.Detail.NewTotp.Type('t');
         RenderedShell.Drain();
 
+        // The one-time code is set up in a sheet over the window, so the rail behind it can't be pressed.
         shell.Tap(FootRow(shell, DestinationKind.Settings));
-        Assert.True(shell.Shell.HasDiscardPrompt, "the rail left a form's draft without asking");
-        shell.Shell.KeepDraftCommand.Press();
-        RenderedShell.Drain();
-
-        Assert.True(entries.Detail.NewTotp.HasValue, "Keep lost the draft");
+        Assert.False(shell.Shell.HasDiscardPrompt);
+        Assert.True(entries.Detail.NewTotp.HasValue, "a click beside the sheet lost the draft");
         Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
         Assert.True(PlaceRow(shell, ItemPlace.All).IsSelected);
         Assert.False(FootRow(shell, DestinationKind.Settings).IsSelected);

@@ -125,7 +125,7 @@ Laws 1, 2, 3, 8, 13 and 14 re-ratified 2026-12-11. Laws 2 and 4 re-ratified 2026
 *Needs legal review before it is relied on.*
 
 - keypaste can't read a vault. The master key never leaves the person's computer, and a keypaste server holds ciphertext at most.
-- For a share link, keypaste's service keeps the ciphertext, the sender's account until the link is deleted, the time of each open and, when the opener is signed in, their account and email address; the sender reads those times and email addresses for 30 days. It sees each opener's IP address as they open the link [T-33].
+- For a share link, keypaste's service keeps the ciphertext until the link's last view, its expiry or a revoke. For 30 days from when the link was made, whichever of these ended it, the service also keeps the sender's account and email address, the time of each open and, when the opener is signed in, their account and email address; the sender reads those times and the openers' addresses for the same 30 days. Deleting the sender's account removes all of this at once, and deleting an opener's removes their account and address. The service sees each opener's IP address as they open the link [T-33].
 - The update channel is a trust point. Whoever publishes an update can ship code that reads future vaults, until builds anyone can check exist [T-21] [T-67].
 - An update installs only when the person chooses Update now, unless they turn on installing at a quit after a 48-hour hold, as [the desktop app's guarantees](#the-desktop-app-100) say.
 - keypaste makes no promise about resisting or announcing legal orders, or about a change of control.

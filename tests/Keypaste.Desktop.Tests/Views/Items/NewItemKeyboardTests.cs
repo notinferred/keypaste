@@ -14,8 +14,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views.Items;
 
 /// <summary>
-/// New item from the keyboard (final 1105, A18): the title takes the keyboard as it opens, and Tab walks the header's Cancel, then each row
-/// in reading order, its value before its row's buttons, Add field, the kind's tile and back to the title, every stop named.
+/// New item from the keyboard (final 1105, A18): the title takes the keyboard as it opens, Save gives it to what it refuses, and it stays in a row whose
+/// box changes. <see cref="BoxTabTests"/> holds where Tab goes.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class NewItemKeyboardTests
@@ -57,35 +57,6 @@ public sealed class NewItemKeyboardTests
             ? shell.Named<Control>(input)
             : shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Classes.Contains("field-name") && ReferenceEquals(box.DataContext, form.CustomFields[^1]));
         Assert.True(refused.IsKeyboardFocusWithin, $"refused for {why}, the keyboard did not reach it");
-    });
-
-    [Fact]
-    public Task Tab_walks_the_header_then_each_row_in_reading_order_every_stop_named() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-new-item-keys-");
-        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        items.BeginAddCommand.Execute(null);
-        RenderedShell.Drain();
-
-        Assert.Equal("NewItemTitle", Focused(shell).Name);
-        List<string> names = [];
-
-        for (var step = 0; step < 40 && (names.Count == 0 || names[^1] != Resources.Strings.Title); step++)
-        {
-            shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
-            shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
-            RenderedShell.Drain();
-            names.Add(Spoken(Focused(shell)) ?? string.Empty);
-        }
-
-        Assert.All(names, name => Assert.False(string.IsNullOrEmpty(name), "a stop has no name: " + string.Join(" → ", names)));
-        string[] order =
-        [
-            Resources.Strings.Cancel, Resources.Strings.Username, Resources.Strings.Password, Resources.Strings.GenerateAPassword, Resources.Strings.URL,
-            Resources.Strings.OneTimeCode, Resources.Strings.AddSetupKey, Resources.Strings.Notes, Resources.Strings.AddField, Resources.Strings.Title,
-        ];
-        Assert.Equal(order, order.Where(names.Contains));
-        Assert.True(order.Select(name => names.IndexOf(name)).SequenceEqual(order.Select(name => names.IndexOf(name)).Order()), string.Join(" → ", names));
     });
 
     /// <summary>A pasted token swaps the value's plain box for the masked one, which takes the keyboard with it, its caret after the token.</summary>

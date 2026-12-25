@@ -5,6 +5,7 @@
   <!--
     Items' item pane (Views/Items/EntriesView): the open item's header, its field rows, the password's health line and Details.
     Classes:
+      DockPanel.item-form      an open item, editing while it is filled in, as New item always is: then Tab goes from box to box
       TextBlock.item-sub       the line under the title, the kind and folder or a project's name; mono for a project's
       Grid.variable-line       the line under a project variable's title: its kind, then a link (Button.link.stage) to the stage it is in, or how many it is in
       Border.fields            the item's rows: plain text on the pane, split by hairlines, no card behind them
@@ -41,8 +42,8 @@
   <Style Selector="Panel.title-cells > ctl|FieldCell /template/ ctl|HoverActions#Slot">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <!-- A saved item's title has no line until it holds the keyboard. A new title stays on its edit line. -->
-  <Style Selector="Panel.title-cells > ctl|FieldCell.in-place:not(.new-title):not(:focus-within):not(:error) /template/ Border#Cell">
+  <!-- A title, saved or new, has no line until it holds the keyboard. -->
+  <Style Selector="Panel.title-cells > ctl|FieldCell.in-place:not(:focus-within):not(:error) /template/ Border#Cell">
     <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
   </Style>
   <!-- The rows under the edit hint, 6 under it at the pane's right; the health line 14 under the rows. -->
@@ -161,6 +162,37 @@
     <Setter Property="Margin" Value="0" />
     <Setter Property="Focusable" Value="True" />
   </Style>
+  <!-- While an item is filled in, Tab goes from box to box: the title, each row's boxes, Add field, then Cancel and Save, which stand above the
+       rows but end the form. The buttons beside a box are in its menu (ctl:BoxMenu). What else can be pressed has no place set here, so it follows
+       Save in the order it stands: a variable's stage, a value only read, Change password…, Save… and Details' choices. -->
+  <Style Selector="DockPanel.item-form.editing, DockPanel.item-form.editing StackPanel.item-toolbar, DockPanel.item-form.editing ctl|FieldRow.editing,
+                   DockPanel.item-form.editing ctl|FieldRow.draft, DockPanel.item-form.editing ctl|FieldRow.add-row, DockPanel.item-form.editing ScrollViewer.item-rows ctl|Note,
+                   DockPanel.item-form.editing ScrollViewer.item-rows ctl|Card, DockPanel.item-form.editing StackPanel.pasted">
+    <Setter Property="KeyboardNavigation.TabNavigation" Value="Local" />
+  </Style>
+  <Style Selector="DockPanel.item-form.editing Button.change-kind">
+    <Setter Property="KeyboardNavigation.TabIndex" Value="1" />
+  </Style>
+  <Style Selector="DockPanel.item-form.editing TextBox.item-title">
+    <Setter Property="KeyboardNavigation.TabIndex" Value="2" />
+  </Style>
+  <!-- A question or a small form among the rows counts as one of them. -->
+  <Style Selector="DockPanel.item-form.editing ctl|FieldRow.editing, DockPanel.item-form.editing ctl|FieldRow.draft, DockPanel.item-form.editing Border.fields ctl|FieldRow.add-row,
+                   DockPanel.item-form.editing ScrollViewer.item-rows ctl|Note, DockPanel.item-form.editing ScrollViewer.item-rows ctl|Card, DockPanel.item-form.editing StackPanel.pasted">
+    <Setter Property="KeyboardNavigation.TabIndex" Value="3" />
+  </Style>
+  <Style Selector="DockPanel.item-form.editing StackPanel.item-toolbar">
+    <Setter Property="KeyboardNavigation.TabIndex" Value="4" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field.editing, DockPanel.item-form.editing ctl|FieldRow.item-field">
+    <Setter Property="KeyboardNavigation.IsTabStop" Value="False" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field.editing:not(.pasted-line) Button.type-chip, ctl|FieldRow.item-field.draft Button.type-chip">
+    <Setter Property="ctl:BoxMenu.IsAction" Value="True" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field.editing CheckBox, ctl|FieldRow.item-field.draft CheckBox, ctl|FieldRow.item-field.draft ComboBox">
+    <Setter Property="ContextFlyout" Value="{StaticResource KpChoiceMenu}" />
+  </Style>
   <!-- Selectable text has no control radius. -->
   <Style Selector="ctl|FieldRow.item-field SelectableTextBlock.value">
     <Setter Property="FocusAdorner">
@@ -233,8 +265,9 @@
   <Style Selector="Border.fields ctl|FieldRow.item-field:not(.editing):not(.draft):pointerover /template/ Border#Fill">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>
-  <!-- A row whose menu is open keeps its focus ring, which the menu's own focus would take. -->
-  <Style Selector="Border.fields ctl|FieldRow.item-field:under-menu /template/ Border#Fill">
+  <!-- A row whose menu is open, or which a question is about, has the focus ring, which the menu's or the question's own focus would take. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field:under-menu /template/ Border#Fill,
+                   Border.fields ctl|FieldRow.item-field.asked /template/ Border#Fill">
     <Setter Property="BoxShadow" Value="{DynamicResource KpFocusRow}" />
   </Style>
   <!-- A row keeps its error line, with the keyboard cue just above it as on a password field. -->
@@ -417,6 +450,15 @@
   <Style Selector="Border.item-header">
     <Setter Property="Padding" Value="{StaticResource KpItemHeaderPad}" />
   </Style>
+  <!-- Narrow, the way back stands before the tile, on its middle line. -->
+  <Style Selector="Panel.item-pane.has-back Border.item-header > Grid">
+    <Setter Property="Margin" Value="{StaticResource KpItemHeaderBackRoom}" />
+  </Style>
+  <Style Selector="Button.back-arrow">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpBackArrowMargin}" />
+  </Style>
   <Style Selector="Border.item-header > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpItemHeaderSpacing}" />
   </Style>
@@ -424,12 +466,32 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpItemToolbarSpacing}" />
   </Style>
+  <!-- While a save runs its controls are off, but what is being saved reads as it did: only Save looks off. -->
+  <Style Selector="DockPanel.saving TextBox:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="DockPanel.saving Button:disabled:not(.primary) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
+  </Style>
+  <Style Selector="DockPanel.saving ctl|BoxedTable Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="DockPanel.saving ctl|BoxedTable ComboBox:disabled /template/ ContentControl#ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
   <!-- A save in progress beside the header's buttons, as high as they are: the spinner 8 from its words, and the words 16 from the next button, clear of its focus ring. -->
   <Style Selector="StackPanel.item-save-state">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpItemSaveStateSpacing}" />
     <Setter Property="Margin" Value="{StaticResource KpItemSaveStateGap}" />
     <Setter Property="Height" Value="{StaticResource KpButtonHeight}" />
+  </Style>
+  <Style Selector="StackPanel.item-save-state > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="StackPanel.item-save-state > TextBlock.ok">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
   </Style>
   <!-- A read-only vault's note across the pane, above the column: its lock 10 from its words. -->
   <Style Selector="ctl|Note.read-only-note">
@@ -453,6 +515,9 @@
   <!-- A form's lines and its buttons, 8 apart. -->
   <Style Selector="StackPanel.form-body">
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
+  </Style>
+  <Style Selector="DockPanel.ask-line">
+    <Setter Property="HorizontalSpacing" Value="{StaticResource KpItemHeaderSpacing}" />
   </Style>
   <Style Selector="StackPanel.form-buttons">
     <Setter Property="Orientation" Value="Horizontal" />
@@ -581,15 +646,33 @@
   <Style Selector="Border.move-box">
     <Setter Property="Width" Value="{StaticResource KpMoveBoxWidth}" />
   </Style>
-  <!-- History's heading and rows: its columns 8 apart, its list capped so the pane scrolls past it, a revision's time in a column of its own. -->
-  <Style Selector="Grid.history-heading, Grid.revision-row">
+  <!-- History's heading and rows: the current version, then the earlier ones, capped so the pane scrolls past them; a chosen row's fill reaches past the words as a field's does. -->
+  <Style Selector="Grid.history-heading">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpHistoryColumnSpacing}" />
   </Style>
   <Style Selector="ListBox.revisions">
     <Setter Property="MaxHeight" Value="{StaticResource KpRevisionsMaxHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpFieldRowReach}" />
   </Style>
-  <Style Selector="TextBlock.revision-when">
-    <Setter Property="MinWidth" Value="{StaticResource KpRevisionWhenMinWidth}" />
+  <!-- A version's names have the whole row, and give way only while its Restore shows; it stays there for a screen reader, whose focus shows it. -->
+  <Style Selector="Grid.version-row ctl|HoverActions:not(:revealed)">
+    <Setter Property="Width" Value="0" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <!-- Words laid out in no room would count as cut off. -->
+  <Style Selector="Grid.version-row ctl|HoverActions:not(:revealed) TextBlock">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Border.current-version">
+    <Setter Property="Height" Value="{StaticResource KpHistoryRowHeight}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineUnder}" />
+  </Style>
+  <Style Selector="Grid.version-row TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.version-row TextBlock.version-when">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- Restore this revision under the chosen revision's rows, 14 in and 8 down. -->
   <Style Selector="Button.restore-revision">
@@ -599,10 +682,7 @@
   <Style Selector="TextBlock.origin-line">
     <Setter Property="Margin" Value="{StaticResource KpDetailsValueLineMargin}" />
   </Style>
-  <!-- The one-time code's setup: its key and the code it gives now, at one width, the code large enough to read across to the site and its seconds dim. -->
-  <Style Selector="ctl|MaskedInput.setup-key, ctl|BoxedTable.setup-check">
-    <Setter Property="Width" Value="{StaticResource KpTotpSetupWidth}" />
-  </Style>
+  <!-- The one-time code's setup: the code its key gives now, large enough to read across to the site and its seconds dim. -->
   <Style Selector="ctl|BoxedTable.setup-check TextBlock.cell">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSheetTitle}" />
     <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
@@ -615,6 +695,19 @@
     <Setter Property="ctl:ShadowRoom.Of" Value="{StaticResource KpMenuShadowRoom}" />
     <Setter Property="Padding" Value="{StaticResource KpFormPad}" />
     <Setter Property="MaxWidth" Value="{StaticResource KpCardWidth}" />
+  </Style>
+
+  <!-- Whether to delete a field: the question, that its history keeps it, and Cancel and Delete at the right. -->
+  <Style Selector="Border.delete-ask">
+    <Setter Property="ctl:ShadowRoom.Of" Value="{StaticResource KpMenuShadowRoom}" />
+    <Setter Property="Width" Value="{StaticResource KpDeleteAskWidth}" />
+    <Setter Property="Padding" Value="{StaticResource KpDeleteAskPad}" />
+  </Style>
+  <Style Selector="Border.delete-ask > StackPanel">
+    <Setter Property="Spacing" Value="{StaticResource KpDeleteAskSpacing}" />
+  </Style>
+  <Style Selector="Border.delete-ask StackPanel.form-buttons">
+    <Setter Property="Margin" Value="{StaticResource KpDeleteAskButtonsMargin}" />
   </Style>
 
   <!-- Type and rules: a surface popover, the field's name as its title, its parts 10 apart. -->

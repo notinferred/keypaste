@@ -114,7 +114,7 @@ public sealed partial class PlainWordsTests
         foreach (var (state, open, close) in new (string, IRelayCommand, IRelayCommand)[]
         {
             ("an item's rotate confirmation", detail.RotateCommand, detail.CancelRotateCommand),
-            ("an item's remove-field confirmation", field.RemoveCommand, detail.CancelRemoveFieldCommand),
+            ("an item's remove-field confirmation", field.RemoveCommand!, detail.CancelRemoveFieldCommand),
             ("an item's remove-attachment confirmation", attachment.RemoveCommand, detail.Attachments.CancelRemoveCommand),
         })
         {

@@ -148,6 +148,66 @@ internal sealed partial class KeePassInterop
         return uses;
     }
 
+    /// <summary>The certificate of each live entry outside keypaste's own groups that is a certificate's item, by the entry's UUID as hex.</summary>
+    internal IReadOnlyDictionary<string, CertificateFacts> ReadCertificateItems()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        PwGroup? bin = Bin();
+        Dictionary<string, CertificateFacts> certificates = new(StringComparer.Ordinal);
+
+        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        {
+            if (!IsRecycled(entry, bin) && !ReservedGroups.IsReserved(PathOf(entry.ParentGroup) ?? string.Empty) && CertificateOf(entry) is { } facts)
+            {
+                certificates[entry.Uuid.ToHexString()] = facts;
+            }
+        }
+
+        return certificates;
+    }
+
+    /// <summary>The certificate the one entry with this name is the item of, or null.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal CertificateFacts? ReadCertificateItem(EntryName name)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Locate(name) is { } found ? CertificateOf(found.Entry) : null;
+    }
+
+    /// <summary>
+    /// The certificate that expires first among the entry's Certificate fields, for an entry that is nothing else: one of no kind, or a note
+    /// with nothing written in it, and no password, one-time code or filled Secret field; the certificate's private key may stand beside it.
+    /// Only the Certificate fields are read, and only what the certificate says of itself is kept.
+    /// </summary>
+    private static CertificateFacts? CertificateOf(PwEntry entry)
+    {
+        if (entry.Strings.All(field => PwDefs.IsStandardField(field.Key)) || Holds(entry, PwDefs.PasswordField))
+        {
+            return null;
+        }
+
+        ItemKind kind = KindOf(entry);
+
+        if (kind != ItemKind.None && (kind != ItemKind.SecureNote || Holds(entry, PwDefs.NotesField)))
+        {
+            return null;
+        }
+
+        List<EntryField> fields = FieldsOf(entry);
+
+        return fields.Exists(field => IsOwnSecret(entry, field, kind)) ? null : fields
+            .Where(field => field.Type == FieldType.Certificate)
+            .Select(field => FieldFacts.TryReadCertificate(Uncached(entry.Strings.GetSafe(field.Name)), out CertificateFacts? facts) ? facts : null)
+            .OfType<CertificateFacts>()
+            .MinBy(facts => facts.Expires);
+    }
+
+    // A password, a code or a passkey, which signs in on its own, unlike a private key, which is the certificate's other half.
+    private static bool IsOwnSecret(PwEntry entry, EntryField field, ItemKind kind) => Holds(entry, field.Name)
+        && (Totp.TotpSpec.IsSeedField(field.Name) || FieldTypes.ShownAs(field, kind) is FieldType.Secret or FieldType.OneTimeCode or FieldType.Passkey);
+
     /// <summary>The names of each live entry's fields that hold something, by its UUID as hex, as a listing names them; no value is read.</summary>
     internal IReadOnlyDictionary<string, IReadOnlyList<string>> ReadFieldNames()
     {

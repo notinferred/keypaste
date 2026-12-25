@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -145,7 +146,7 @@ internal sealed class RenderedShell : IDisposable
     }
 
     /// <summary>Runs the window's work, idle between jobs rather than spinning, until <paramref name="task"/> completes or <paramref name="limit"/> passes.</summary>
-    private static bool RunUntil(Task task, TimeSpan limit)
+    internal static bool RunUntil(Task task, TimeSpan limit)
     {
         // Read here, on the session's thread: read on a pool thread between tests, UIThread binds a new dispatcher to that thread.
         var dispatcher = Dispatcher.UIThread;
@@ -271,6 +272,18 @@ internal sealed class RenderedShell : IDisposable
         return editor;
     }
 
+    /// <summary>Lets one agent have every Secret without asking, by this computer's rules for the vault, which only a session with a home keeps.</summary>
+    internal void LetHaveSecrets(string agent)
+    {
+        var rules = new SealedAgentRules(
+            AgentRulesFile.For(_directory, Session.Identity!),
+            () => Session.Unlocked,
+            edit => SessionHost.Saved(Session.Write(edit, changed => changed)));
+        var scope = new TypeRule(new RuledType(FieldType.Secret), agent, ThisVault: false, Project: null, AccessRule.Allow);
+
+        Assert.True(rules.TryChange(held => held.Setting(scope, AccessRule.Allow, confirmed: true), out var problem), problem);
+    }
+
     internal T Show<T>(DestinationKind kind)
     {
         Shell.Current = Destinations.All.Single(d => d.Kind == kind);
@@ -337,9 +350,15 @@ internal sealed class RenderedShell : IDisposable
 
     internal void PressLock()
     {
-        Window.KeyPressQwerty(PhysicalKey.L, _command);
-        Window.KeyReleaseQwerty(PhysicalKey.L, _command);
+        PressCommand(PhysicalKey.L);
         UntilLocked();
+    }
+
+    /// <summary>Presses <paramref name="key"/> with this system's command key, ⌘ or Ctrl.</summary>
+    internal void PressCommand(PhysicalKey key)
+    {
+        Window.KeyPressQwerty(key, _command);
+        Window.KeyReleaseQwerty(key, _command);
     }
 
     /// <summary>Runs the window's work until a person's lock, which runs off the UI thread, has put the unlock screen up.</summary>

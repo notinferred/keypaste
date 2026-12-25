@@ -262,6 +262,35 @@ public sealed class VaultHistoryTests : IDisposable
         Assert.Equal(3, other.ReadHistory(_production)?.Count);
     }
 
+    /// <summary>Whether the next edit is kept is answered as that edit then goes, by the vault's count and by its size, and asking leaves the item as it was.</summary>
+    [Theory]
+    [InlineData(10, 0, true)]
+    [InlineData(0, 0, false)]
+    [InlineData(10, 7_000_000, false)]
+    public void Whether_the_next_edit_is_kept_is_known_before_it(int historyMaxItems, int attached, bool kept)
+    {
+        var path = NewVaultPath();
+        WriteRevisions(path, [_written], historyMaxItems);
+        using var vault = ClaimedVault.Open(path, MasterPassword);
+
+        foreach (var part in Enumerable.Range(0, attached == 0 ? 0 : 2))
+        {
+            var bytes = new byte[attached / 2];
+            new Random(part).NextBytes(bytes);
+            using var content = new MemoryStream(bytes);
+            Assert.True(vault.AddAttachment(_production, $"{part}.bin", content, out _));
+        }
+
+        var before = vault.ReadHistory(_production)!.Count;
+
+        Assert.Equal(kept, vault.KeepsNextRevision(_production));
+        Assert.Equal(before, vault.ReadHistory(_production)!.Count);
+
+        Assert.True(vault.SetFields(_production, [new FieldWrite("Region", "eu")]));
+        Assert.Equal(kept ? before + 1 : 0, vault.ReadHistory(_production)!.Count);
+        Assert.False(vault.KeepsNextRevision(new EntryName("servers", "gone")));
+    }
+
     /// <summary>
     /// A restore costs a history item like any other edit, so at the cap it evicts one — and the one
     /// it evicts is the revision being restored, because that is the oldest. Surprising in a list,

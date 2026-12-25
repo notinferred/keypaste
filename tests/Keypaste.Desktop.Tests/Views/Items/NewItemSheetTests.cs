@@ -40,6 +40,35 @@ public sealed class NewItemSheetTests
         Assert.True(shell.Named<Button>("CancelNewItem").IsEffectivelyVisible);
     });
 
+    /// <summary>One place looks typed in: Name's edit line leaves with the keyboard, also while a menu is open on another box, and comes back with it.</summary>
+    [Fact]
+    public Task Only_a_name_holding_the_keyboard_has_the_edit_line() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-line-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries).BeginAddCommand.Press();
+        shell.Settle();
+        var title = shell.Named<TextBox>("NewItemTitle");
+        var line = title.FindAncestorOfType<FieldCell>()!.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Cell");
+        var edit = title.FindResource(title.ActualThemeVariant, "KpEditLine");
+        Assert.True(title.IsKeyboardFocusWithin);
+        Assert.Equal(edit, line.BoxShadow);
+
+        var password = shell.Named<MaskedInput>("NewEntryPassword").Editor!;
+        password.Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        Assert.Equal(0, line.BoxShadow.Count);
+        password.RaiseEvent(new ContextRequestedEventArgs());
+        shell.Settle();
+        Assert.True(password.ContextFlyout!.IsOpen);
+        Assert.Equal(0, line.BoxShadow.Count);
+        password.ContextFlyout.Hide();
+        Menus.WaitOutTheExit((MenuFlyout)password.ContextFlyout);
+
+        title.Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        Assert.Equal(edit, line.BoxShadow);
+    });
+
     /// <summary>What one form was typed is gone with it: Undo in the next one brings back nothing, whichever field it was typed in.</summary>
     [Theory]
     [InlineData("NewItemTitle")]
