@@ -473,6 +473,10 @@ internal sealed partial class EntriesView : UserControl
                 _entries.CopyRowCommand.Execute(copied);
                 e.Handled = true;
                 break;
+            case Key.Enter when ReferenceEquals(e.Source, focused) && !_split.ListStandsAlone && focused?.DataContext is EntryRow:
+                // The list may leave this row chosen alone, which a held key would then copy.
+                RowKeys.WaitForRelease(focused);
+                break;
             case Key.Enter or Key.Space when _split.ListStandsAlone && focused?.DataContext is EntryRow row:
                 _entries.Selected = row;
                 e.Handled = true;
