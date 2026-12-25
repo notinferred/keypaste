@@ -631,12 +631,22 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             {
                 OnPropertyChanged(nameof(HasOpenPane));
                 OnPropertyChanged(nameof(ShowsPlaceholder));
+                OnPropertyChanged(nameof(OffersRowCopy));
                 // Disposed on the way out, not left to a collection: it holds a username, a URL and
                 // a notes field read from an open vault, and the lock has to mean something.
                 LetGo(previous);
             }
         }
     }
+
+    /// <summary>Whether Return on the chosen row copies its password: one item is chosen, and the pane beside the list shows it holding one.</summary>
+    internal bool OffersRowCopy => _detail is { HasPassword: true, IsEditing: false } && Chosen.Count == 1;
+
+    /// <summary>Copies the chosen item's password from its row, as the pane's own Copy does.</summary>
+    [RelayCommand(CanExecute = nameof(CanCopyRow))]
+    private void CopyRow(EntryRow? row) => _detail?.CopyPasswordCommand.Execute(null);
+
+    private bool CanCopyRow(EntryRow? row) => OffersRowCopy && row is not null && ReferenceEquals(row, Selected) && row.Is(_detail!.Name);
 
     /// <summary>Whether the pane's place says to choose an entry: nothing is open and nothing is being made.</summary>
     internal bool ShowsPlaceholder => _detail is null && !IsAdding && Rows.Count > 0;
@@ -855,8 +865,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     private void OnDetailChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(EntryDetailViewModel.HasOwnPrimary))
+        if (e.PropertyName is nameof(EntryDetailViewModel.HasPassword) or nameof(EntryDetailViewModel.IsViewing))
         {
+            OnPropertyChanged(nameof(OffersRowCopy));
         }
     }
 

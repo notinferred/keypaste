@@ -41,6 +41,13 @@ internal sealed partial class EntriesView : UserControl
         _rows = list.Rows;
         _rows.SelectionChanged += OnRowsSelectionChanged;
         _rows.AddHandler(KeyDownEvent, OnRowsKeyDown, RoutingStrategies.Tunnel);
+        _rows.GotFocus += (_, e) =>
+        {
+            if (e.Source is ListBoxItem row)
+            {
+                RowKeys.WaitForHeld(row);
+            }
+        };
         _rows.AddHandler(PointerPressedEvent, OnRowPressed, RoutingStrategies.Tunnel);
         _rows.AddHandler(PointerMovedEvent, OnRowDragged, RoutingStrategies.Tunnel);
         _rows.AddHandler(PointerReleasedEvent, OnRowReleased, RoutingStrategies.Tunnel);
@@ -458,6 +465,12 @@ internal sealed partial class EntriesView : UserControl
             case Key.Enter or Key.Space or Key.Left or Key.Right when focused?.DataContext is ListSection section && Folds(e.Key, !section.IsCollapsed):
                 _entries.ToggleSectionCommand.Execute(section);
                 FocusAfterFold(row => row is ListSection folded && folded.Key == section.Key);
+                e.Handled = true;
+                break;
+            case Key.Enter when e.KeyModifiers == KeyModifiers.None && ReferenceEquals(e.Source, focused) && !_split.ListStandsAlone && focused?.DataContext is EntryRow copied && _entries.CopyRowCommand.CanExecute(copied):
+                // A held key would copy again and again.
+                RowKeys.WaitForRelease(focused);
+                _entries.CopyRowCommand.Execute(copied);
                 e.Handled = true;
                 break;
             case Key.Enter or Key.Space when _split.ListStandsAlone && focused?.DataContext is EntryRow row:

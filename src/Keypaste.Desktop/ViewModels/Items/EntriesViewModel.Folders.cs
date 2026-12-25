@@ -23,6 +23,7 @@ internal sealed partial class EntriesViewModel
             _chosen = [.. value];
             OnPropertyChanged();
             OnPropertyChanged(nameof(ChosenVault));
+            OnPropertyChanged(nameof(OffersRowCopy));
             OnPropertyChanged(nameof(MoveChoices));
             OnPropertyChanged(nameof(MoveMatches));
             OnPropertyChanged(nameof(MoveTitle));

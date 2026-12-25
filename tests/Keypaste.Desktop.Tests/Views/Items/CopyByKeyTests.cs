@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -68,6 +69,69 @@ public sealed class CopyByKeyTests
         Assert.Null(shell.Commands.ForChord(Key.C, OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control));
         Chord(shell, PhysicalKey.C, _command);
         Assert.Equal(sets, shell.Clipboard.SetCount);
+    });
+
+    /// <summary>Return on the chosen row copies its password once however long it is held, and says so on the row only while the row has the keyboard.</summary>
+    [Fact]
+    public Task Return_on_the_chosen_row_copies_its_password_once() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-copy-row-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var list = shell.Named<ListBox>("Rows");
+        entries.Selected = entries.Rows.OfType<EntryRow>().Single(row => row.Title == "box");
+        shell.Settle();
+        Assert.False(Hinted(), "a row without the keyboard says Return copies");
+
+        list.ContainerFromItem(entries.Selected!)!.Focus(NavigationMethod.Directional);
+        shell.Settle();
+        Assert.True(Hinted(), "the row with the keyboard does not say Return copies");
+
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Copied(shell, 0, "Return on the row copied nothing");
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        RenderedShell.Drain();
+        Assert.Equal(1, shell.Clipboard.SetCount);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.Equal(_password, shell.Clipboard.Content);
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.True(shell.Shell.Clipboard.IsCounting, "the copied password is not counting down");
+
+        bool Hinted() => shell.Window.GetVisualDescendants().OfType<StackPanel>().Any(hint => hint.Name == "ReturnCopies" && hint.IsEffectivelyVisible);
+    });
+
+    /// <summary>Return copies nothing from a row while Edit is open, with a modifier, or for an item with no password.</summary>
+    [Fact]
+    public Task Return_on_a_row_copies_nothing_it_should_not() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-copy-row-none-", vault =>
+        {
+            Seed(vault);
+            vault.AddEntry(new VaultEntry { Title = "empty", Username = "ops" });
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+
+        Choose("empty");
+        Chord(shell, PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.False(entries.OffersRowCopy);
+
+        Choose("box");
+        Chord(shell, PhysicalKey.Enter, RawInputModifiers.Shift);
+
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        Assert.False(entries.OffersRowCopy);
+        shell.Named<ListBox>("Rows").ContainerFromItem(entries.Selected!)!.Focus(NavigationMethod.Directional);
+        Chord(shell, PhysicalKey.Enter, RawInputModifiers.None);
+
+        Assert.Equal(0, shell.Clipboard.SetCount);
+
+        void Choose(string title)
+        {
+            entries.Selected = entries.Rows.OfType<EntryRow>().Single(row => row.Title == title);
+            shell.Settle();
+            shell.Named<ListBox>("Rows").ContainerFromItem(entries.Selected!)!.Focus(NavigationMethod.Directional);
+            shell.Settle();
+        }
     });
 
     [Fact]

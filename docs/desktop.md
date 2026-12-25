@@ -134,7 +134,7 @@ The search field is 480 pixels wide and centred on the window. In a narrower tit
 
 ### Copy and reveal
 
-Select an item, then point at a field's row: a copy icon shows at its end, and for a hidden value an eye before it. Tab reaches them too, and they show while the keyboard is in the row. The copy icon copies the whole value, even under the dots. On a password or Secret row, `Ctrl/Cmd C` works only while its value is visible. From the item list, `Ctrl/Cmd C` copies the chosen item's password. `Ctrl/Cmd Shift C` copies its username and `Ctrl/Cmd T` its one-time code. Each icon is named by what it does and the field's label, such as Copy Password, never by the value.
+Select an item, then point at a field's row: a copy icon shows at its end, and for a hidden value an eye before it. Tab reaches them too, and they show while the keyboard is in the row. The copy icon copies the whole value, even under the dots. On a password or Secret row, `Ctrl/Cmd C` works only while its value is visible. From the item list, `Ctrl/Cmd C` or `Return` copies the chosen item's password, and the row says so while it has the keyboard; in a window too narrow to show the item beside the list, `Return` opens the item instead. `Ctrl/Cmd Shift C` copies its username and `Ctrl/Cmd T` its one-time code. Each icon is named by what it does and the field's label, such as Copy Password, never by the value.
 
 The eye shows a password, one-time code or hidden field, and its name, tooltip and icon change to Hide. A shown value stays until you press Hide, leave the item, the window stops being in front, is minimized or closed, a menu opens, keypaste locks, or a minute passes; Settings › Locking and privacy › Hide a revealed value after changes the minute. One value shows at a time: showing another hides the first. A shown value is drawn, never text, so screen readers and the accessibility tree never carry it.
 
@@ -417,6 +417,7 @@ Every command is also in the menus.
 | `Ctrl/Cmd Return` in the search | Copy the chosen suggestion's password |
 | `Ctrl/Cmd N` | Open New's menu, with Login chosen |
 | `Ctrl/Cmd C` | On a password or Secret row, copy its whole value only while visible. In Edit this takes the current draft. From the list or the search with no text selected, copy the chosen item's password |
+| `Return` in the list | Copy the chosen item's password, or open the item where the window shows one at a time |
 | `Ctrl/Cmd Shift C` | Copy the chosen item's username |
 | `Ctrl/Cmd T` | Copy the chosen item's one-time code |
 | `Cmd D` on a Mac, `Ctrl D` elsewhere | Duplicate the chosen item |

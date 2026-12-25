@@ -122,6 +122,13 @@
                                        TextTrimming="CharacterEllipsis" />
                         <!-- The accent's dot while Security found a problem with the password; a result's vault. -->
                         <StackPanel Grid.Column="2" Grid.RowSpan="2" Classes="row-marks">
+                          <!-- What Return does on the row that has the keyboard, once the pane beside it holds a password. -->
+                          <Panel IsVisible="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).OffersRowCopy, FallbackValue=False}">
+                            <StackPanel Name="ReturnCopies" Classes="return-copies">
+                              <ctl:KpIcon Classes="small" Icon="return" />
+                              <TextBlock Text="{x:Static res:Strings.Copy}" />
+                            </StackPanel>
+                          </Panel>
                           <!-- The days a certificate has left, once they are few. -->
                           <TextBlock Name="RowExpiry" Classes="caption expires-soon" IsVisible="{Binding ExpiresSoon}" Text="{Binding ExpiryText}" ToolTip.Tip="{Binding ExpirySpoken}" />
                           <Border Name="AttentionDot" Classes="dot attention" IsVisible="{Binding NeedsAttention}" ToolTip.Tip="{x:Static res:Strings.NeedsReview}" />
