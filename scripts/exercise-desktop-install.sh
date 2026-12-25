@@ -356,14 +356,14 @@ first_session() {
   act items go PlaceAll || return 0
   act entry-listed drive find "$ENTRY_TITLE" || return 0
 
-  # A click on the username edits that field alone, in place, its box taking the keyboard; Return keeps it with one save.
+  # Edit opens every field of the item, and Save keeps them with one save.
   NONCE="edited-in-app-$RANDOM$RANDOM"
   fact nonce "$NONCE"
   before="$(sha256_of "$VAULT")"
   act select-entry drive select "$ENTRY_TITLE" \
-    && act edit-entry drive click id:UsernameText \
+    && act edit-entry drive invoke id:EditItem \
     && act username drive set-named id:DraftUsername "$NONCE" \
-    && act save-entry drive key Return \
+    && act save-entry drive invoke id:SaveEdit \
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_edit true; else fact vault_changed_by_edit false; return 0; fi
 
@@ -515,7 +515,7 @@ selftest() {
       '{"action":"screenshot","status":"ok","detail":"colours=412 size=1000x680"}' \
       '{"action":"unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"entry-listed","status":"ok","detail":"found install-check"}' \
-      '{"action":"save-entry","status":"ok","detail":"sent Return"}' \
+      '{"action":"save-entry","status":"ok","detail":"invoked id:SaveEdit"}' \
       '{"action":"add-variable","status":"ok","detail":"invoked Add"}' \
       '{"action":"second-unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"request","status":"ok","detail":"{}"}' \
@@ -775,15 +775,17 @@ selftest() {
         'wait id:Nav 0') [ "$list" = Nav ] ;;
         'click id:Project:install') [ "$list" = Nav ] && page=install ;;
         'click id:PlaceEnvironments') [ "$list" = RailNav ] && page="$first" ;;
-        'wait id:ProjectTitle 30') [ -n "$page" ] ;;
-        'read id:ProjectTitle') printf '%s\r\n' "$page" ;;
+        'wait id:ProjectTitle 30') [ "$list" = Nav ] && [ -n "$page" ] ;;
+        'read id:ProjectTitle') [ "$list" = Nav ] && printf '%s\r\n' "$page" ;;
+        'wait id:ProjectMenu 30') [ "$list" = RailNav ] && [ -n "$page" ] ;;
+        'read id:ProjectMenu') [ "$list" = RailNav ] && printf '%s, Projects menu\r\n' "$page" ;;
         *) return 1 ;;
       esac
     }
     open_project install
   )
   cases=$((cases + 1))
-  if ! project_page Nav other || ! project_page RailNav install || project_page RailNav other >/dev/null; then
+  if ! project_page Nav other || ! project_page RailNav install || project_page RailNav other >/dev/null || project_page RailNav install-2 >/dev/null; then
     echo '::error::selftest project navigation must open the requested project or refuse' >&2
     failures=$((failures + 1))
   fi

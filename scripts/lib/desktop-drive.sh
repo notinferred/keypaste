@@ -95,17 +95,19 @@ sha256_of() { if command -v sha256sum >/dev/null; then sha256sum < "$1"; else sh
 # RailRecommendations and RailSettings on the rail; Place<place> and Project:<name> in the sidebar.
 go() { drive click "id:$1"; }
 
-# The rail omits project rows and opens the first project, so check the title before editing.
+# The rail omits project rows and opens the first project, so check the title before editing. Beside the rail the title
+# is the button that opens the projects' menu, which says so after the project's name.
 open_project() {
-  local title
+  local title heading=ProjectTitle expected="$1"
   if drive wait id:Nav 0 >/dev/null 2>&1; then
     go "Project:$1" || return 1
   else
     go PlaceEnvironments || return 1
+    heading=ProjectMenu expected="$1, Projects menu"
   fi
-  drive wait id:ProjectTitle 30 || return 1
-  title="$(drive read id:ProjectTitle | tr -d '\r')" || return 1
-  if [ "$title" != "$1" ]; then
+  drive wait "id:$heading" 30 || return 1
+  title="$(drive read "id:$heading" | tr -d '\r')" || return 1
+  if [ "$title" != "$expected" ]; then
     echo 'The open project does not match the requested project.'
     return 1
   fi
