@@ -270,6 +270,13 @@ internal sealed class WindowApprovalChannel(
                 return;
             }
 
+            // A lock can empty the line between the card being held and this.
+            if (entry is not null && _screen.Turns?.PlaceOf(entry).Place == 0)
+            {
+                TakeDown();
+                return;
+            }
+
             held = true;
             raised?.Remove();
             raised = null;
@@ -303,7 +310,7 @@ internal sealed class WindowApprovalChannel(
 
             if (expired && entry is not null && _screen.Turns is { } line)
             {
-                line.Hold(entry);
+                expired = line.Hold(entry);
             }
 
             // Before the answer, so the card is held before anything waiting on the answer takes it down.
