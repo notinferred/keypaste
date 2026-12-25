@@ -857,27 +857,39 @@ internal sealed partial class EntriesView : UserControl
             Dispatcher.UIThread.Post(ReturnKeyboard, DispatcherPriority.Loaded);
         }
 
+        if (e.PropertyName == nameof(EntryDetailViewModel.TypeAndRules))
+        {
+            OpenUnder("TypeAndRulesPopup", _detail?.TypeAndRules?.Anchor);
+        }
+
+        if (e.PropertyName == nameof(EntryDetailViewModel.RemovingField))
+        {
+            OpenUnder("DeleteFieldPopup", _detail?.RemovingField);
+        }
+    }
+
+    /// <summary>Opens one of the pane's popups under a field's row, or closes it when there is no field.</summary>
+    private void OpenUnder(string name, object? field)
+    {
         // The popup sits in the pane's template, a name scope of its own.
-        if (e.PropertyName != nameof(EntryDetailViewModel.TypeAndRules)
-            || this.GetVisualDescendants().OfType<Popup>().FirstOrDefault(found => found.Name == "TypeAndRulesPopup") is not { } popup)
+        if (this.GetVisualDescendants().OfType<Popup>().FirstOrDefault(found => found.Name == name) is not { } popup)
         {
             return;
         }
 
-        if (_detail?.TypeAndRules is { Anchor: { } anchor })
+        if (field is not null)
         {
-            popup.PlacementTarget = this.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => ReferenceEquals(row.DataContext, anchor))
-                ?? popup.PlacementTarget;
-            popup.IsOpen = true;
+            popup.PlacementTarget = RowOf(field) ?? popup.PlacementTarget;
         }
-        else
-        {
-            popup.IsOpen = false;
-        }
+
+        popup.IsOpen = field is not null;
     }
 
     // Over the window, outside this view's own tree.
     private SheetBox TotpSetup => this.FindControl<SheetBox>("TotpSetupBox")!;
+
+    private FieldRow? RowOf(object field) =>
+        this.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => ReferenceEquals(row.DataContext, field));
 
     private void HoldKeyboard()
     {
@@ -886,9 +898,7 @@ internal sealed partial class EntriesView : UserControl
             return;
         }
 
-        // Asking to remove a field holds the keyboard under the fields, for the field it asks about.
-        var field = keyboard.Control.GetSelfAndVisualAncestors().OfType<FieldRow>().Select(row => row.DataContext).OfType<EntryFieldRow>().FirstOrDefault()?.Name
-            ?? _detail?.RemovingField?.Name;
+        var field = keyboard.Control.GetSelfAndVisualAncestors().OfType<FieldRow>().Select(row => row.DataContext).OfType<EntryFieldRow>().FirstOrDefault()?.Name;
         _held = (keyboard, DrawnFields().FindIndex(row => ((EntryFieldRow)row.DataContext!).Name == field), field);
     }
 
@@ -925,6 +935,40 @@ internal sealed partial class EntriesView : UserControl
     private static Control? ActionOf(FieldRow row) =>
         row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault()?.CopyButton
             ?? (Control?)row.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault();
+
+    // Cancel holds the keyboard, so a second press of Return deletes nothing.
+    private void OnDeleteFieldOpened(object? sender, EventArgs e)
+    {
+        if (sender is Popup { Child: { } ask, PlacementTarget: { } row } popup)
+        {
+            Popover.FollowResize(popup, this);
+            var drawn = row.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Pointer;
+
+            // The keyboard's move would otherwise scroll the pane, and its row away from the question.
+            ask.AddHandler(RequestBringIntoViewEvent, StayInPlace);
+
+            // Its command turns on only after the popup opened.
+            Dispatcher.UIThread.Post(() => ask.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "KeepField")?.Focus(drawn), DispatcherPriority.Loaded);
+        }
+    }
+
+    private static void StayInPlace(object? sender, RequestBringIntoViewEventArgs e) => e.Handled = true;
+
+    private void OnDeleteFieldClosed(object? sender, EventArgs e)
+    {
+        if (sender is not Popup { PlacementTarget: { } row, DataContext: EntryDetailViewModel detail } popup)
+        {
+            return;
+        }
+
+        popup.Child?.RemoveHandler(RequestBringIntoViewEvent, StayInPlace);
+        detail.CancelRemoveFieldCommand.Execute(null);
+
+        if (row.DataContext is { } field)
+        {
+            ReturnToField(row, field, detail);
+        }
+    }
 
     /// <summary>Type and rules dismissed by a click outside it or Esc closes in the pane too, so it opens again from the field's menu.</summary>
     private void OnTypeAndRulesClosed(object? sender, EventArgs e)

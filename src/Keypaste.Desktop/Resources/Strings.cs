@@ -715,6 +715,7 @@ public static class Strings
     public static string ItsSettingsFile => Manager.GetString("ItsSettingsFile", CultureInfo.CurrentUICulture)!;
     public static string ItsSourceField => Manager.GetString("ItsSourceField", CultureInfo.CurrentUICulture)!;
     public static string ItsSourceIsGone => Manager.GetString("ItsSourceIsGone", CultureInfo.CurrentUICulture)!;
+    public static string ItStaysInTheItemsHistory => Manager.GetString("ItStaysInTheItemsHistory", CultureInfo.CurrentUICulture)!;
     public static string ItsTypeDecidesWhetherItStartsHidden => Manager.GetString("ItsTypeDecidesWhetherItStartsHidden", CultureInfo.CurrentUICulture)!;
     public static string KdbxExtension => Manager.GetString("KdbxExtension", CultureInfo.CurrentUICulture)!;
     public static string KeePassFile => Manager.GetString("KeePassFile", CultureInfo.CurrentUICulture)!;

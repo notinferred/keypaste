@@ -290,7 +290,9 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     /// <summary>Generate, on a protected field: Edit with a generated value for it.</summary>
     internal RelayCommand GenerateCommand { get; }
 
-    internal RelayCommand RemoveCommand { get; }
+    internal override RelayCommand? RemoveCommand { get; }
+
+    internal override bool RemoveFrom(Vault vault, EntryName item) => vault.RemoveField(item, Name);
 
     internal override RelayCommand TypeAndRulesCommand { get; }
 

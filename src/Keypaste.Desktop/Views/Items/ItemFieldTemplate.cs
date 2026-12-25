@@ -83,8 +83,6 @@ internal sealed class ItemFieldTemplate : IRecyclingDataTemplate
         if (field is EntryFieldRow custom)
         {
             ToolTip.SetTip(row, custom.Kind);
-            RowKeys.SetPart(row, custom);
-            RowKeys.SetDelete(row, custom.Owner.DeleteFieldCommand);
 
             if (custom.IsHeld)
             {

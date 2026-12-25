@@ -69,6 +69,13 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
     /// <summary>Opens Type and rules for the field, or null where nothing in it is the person's to choose.</summary>
     internal virtual RelayCommand? TypeAndRulesCommand => null;
 
+    /// <summary>Asks before removing the field, or null where nothing of it can be removed.</summary>
+    internal virtual RelayCommand? RemoveCommand => null;
+
+    /// <summary>Takes the field's value out of the item, as one revision.</summary>
+    /// <returns>Whether the item changed.</returns>
+    internal virtual bool RemoveFrom(Vault vault, EntryName item) => false;
+
     internal string ClickIcon => Type switch
     {
         FieldType.Email => "mail",

@@ -470,20 +470,20 @@ internal sealed partial class EntryDetailViewModel
     }
 
     /// <summary>The Delete key on a selected field outside Edit: asks "Delete <i>field</i>?" first.</summary>
-    internal void AskDeleteField(EntryFieldRow row)
+    internal void AskDeleteField(ItemField row)
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        if (!row.IsReadOnly && !IsEditing)
+        if (!IsEditing)
         {
-            BeginRemoveField(row);
+            row.RemoveCommand?.Press();
         }
     }
 
     /// <summary>The Delete key on a selected field: asks first, then deletes it with Undo.</summary>
-    internal RelayCommand<EntryFieldRow> DeleteFieldCommand => _deleteField ??= new RelayCommand<EntryFieldRow>(row => AskDeleteField(row!), row => row is { IsReadOnly: false } && !IsEditing);
+    internal RelayCommand<ItemField> DeleteFieldCommand => _deleteField ??= new RelayCommand<ItemField>(row => AskDeleteField(row!), row => row?.RemoveCommand?.CanExecute(null) == true && !IsEditing);
 
-    private RelayCommand<EntryFieldRow>? _deleteField;
+    private RelayCommand<ItemField>? _deleteField;
 
     /// <summary>How the screen offers Undo for a field this pane deleted: the notice's words, and the write that puts the item back as it was.</summary>
     internal Action<string, Func<Vault, bool>>? OfferUndo { get; set; }

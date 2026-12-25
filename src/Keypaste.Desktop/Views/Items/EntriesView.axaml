@@ -231,7 +231,8 @@
           <ctl:FieldRow Classes="item-field" IsVisible="{Binding IsShown}" Classes.editing="{Binding IsEditing}" Classes.top-label="{Binding HasLinesUnder}"
                         Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}" Classes.mono-dots="{Binding Owner.DotsInMonospace}"
                         Label="{Binding DisplayName}" HasAgentMark="{Binding HasAgentMark}" AgentMarkWords="{Binding AgentMarkWords}"
-                        ctl:RowClick.Command="{Binding RowCommand}" ctl:RowKeys.Edit="{Binding Owner.EditCommand}">
+                        ctl:RowClick.Command="{Binding RowCommand}" ctl:RowKeys.Edit="{Binding Owner.EditCommand}"
+                        ctl:RowKeys.Part="{Binding}" ctl:RowKeys.Delete="{Binding Owner.DeleteFieldCommand}">
             <StackPanel Classes="field-lines">
               <StackPanel x:Name="AgentsGetLine" Classes="mark-words agents-get" IsVisible="{Binding HasAgentsGet}">
                 <ctl:KpIcon Classes="muted small" Icon="info" VerticalAlignment="Center" />
@@ -1398,7 +1399,7 @@
                       </ctl:GroupedRows>
                     </ctl:BoxedTable>
                   </StackPanel>
-                  <!-- The pane's smaller forms: an attachment's removal, a kind change, a field's removal and the one-time code's removal. -->
+                  <!-- The pane's smaller forms: an attachment's removal, a kind change and the one-time code's removal. -->
                   <ctl:Card Classes="danger" IsVisible="{Binding Attachments.IsRemoving}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding Attachments.CancelRemoveCommand}">
                     <StackPanel Classes="form-body">
                       <TextBlock Text="{Binding Attachments.RemovePrompt}" TextWrapping="Wrap" />
@@ -1425,16 +1426,6 @@
                       </StackPanel>
                     </StackPanel>
                   </ctl:Card>
-                  <ctl:Card Classes="danger" IsVisible="{Binding IsRemovingField}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveFieldCommand}">
-                    <StackPanel Classes="form-body">
-                      <TextBlock Text="{Binding RemoveFieldPrompt}" TextWrapping="Wrap" />
-                      <StackPanel Classes="form-buttons">
-                        <Button x:Name="KeepField" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveFieldCommand}" />
-                        <Button Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding ConfirmRemoveFieldCommand}" />
-                      </StackPanel>
-                    </StackPanel>
-                  </ctl:Card>
-
                   <ctl:Card Classes="danger" IsVisible="{Binding IsRemovingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveTotpCommand}">
                     <StackPanel Classes="form-body">
                       <TextBlock Text="{x:Static res:Strings.RemoveTheOneTimeCodeFromThisItem}" TextWrapping="Wrap" />
@@ -1473,6 +1464,27 @@
                               AutomationProperties.HelpText="{Binding HelpText}" />
                       <Button x:Name="ConfirmEmptyEdit" Classes="primary" Content="{x:Static res:Strings.Edit}" Click="OnConfirmEmptyEdit"
                               AutomationProperties.HelpText="{Binding HelpText}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </Popup>
+              <!-- Asks whether to delete a field, under its row. Return deletes only on Delete itself. -->
+              <Popup x:Name="DeleteFieldPopup"
+                     PlacementTarget="{Binding #ItemFields}"
+                     Placement="Bottom"
+                     IsLightDismissEnabled="True"
+                     ShouldUseOverlayLayer="True"
+                     Opened="OnDeleteFieldOpened"
+                     Closed="OnDeleteFieldClosed">
+                <Border x:Name="DeleteField" Classes="popover delete-ask" KeyboardNavigation.TabNavigation="Cycle"
+                        AutomationProperties.Name="{Binding RemoveFieldPrompt}"
+                        ctl:FormKeys.Cancel="{Binding CancelRemoveFieldCommand}">
+                  <StackPanel>
+                    <TextBlock Text="{Binding RemoveFieldPrompt}" TextWrapping="Wrap" />
+                    <TextBlock Classes="caption" Text="{x:Static res:Strings.ItStaysInTheItemsHistory}" TextWrapping="Wrap" />
+                    <StackPanel Classes="form-buttons end">
+                      <Button x:Name="KeepField" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveFieldCommand}" />
+                      <Button x:Name="ConfirmDeleteField" Classes="danger" Content="{x:Static res:Strings.Delete}" Command="{Binding ConfirmRemoveFieldCommand}" />
                     </StackPanel>
                   </StackPanel>
                 </Border>

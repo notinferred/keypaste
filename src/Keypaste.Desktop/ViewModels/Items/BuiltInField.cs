@@ -27,6 +27,7 @@ internal sealed class BuiltInField : ItemField
             : FieldTypes.OfStandard(_storedName) ?? throw new ArgumentOutOfRangeException(nameof(part));
 
         TypeAndRulesCommand = part == NewItemField.Notes ? new RelayCommand(() => Owner.OpenTypeAndRules(this), () => ShowsValue) : null;
+        RemoveCommand = part is NewItemField.Username or NewItemField.Url or NewItemField.Notes ? new RelayCommand(() => Owner.BeginRemoveField(this), () => ShowsValue) : null;
         Refresh();
     }
 
@@ -109,6 +110,24 @@ internal sealed class BuiltInField : ItemField
     internal override ICommand? ClickCommand => Part == NewItemField.Url && ShowsValue ? Owner.OpenUrlCommand : null;
 
     internal override RelayCommand? TypeAndRulesCommand { get; }
+
+    internal override RelayCommand? RemoveCommand { get; }
+
+    /// <summary>KeePass keeps its standard fields on every entry, so removing one empties it.</summary>
+    internal override bool RemoveFrom(Vault vault, EntryName item)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        ItemEdit? emptied = Part switch
+        {
+            NewItemField.Username => new() { Username = string.Empty },
+            NewItemField.Url => new() { Url = string.Empty },
+            NewItemField.Notes => new() { Notes = string.Empty },
+            _ => null,
+        };
+
+        return emptied is not null && vault.EditItem(item, emptied).Outcome == ItemEditOutcome.Edited;
+    }
 
     internal override EntryTotpRow? Code => Part == NewItemField.OneTimeCode ? Owner.Totp : null;
 
