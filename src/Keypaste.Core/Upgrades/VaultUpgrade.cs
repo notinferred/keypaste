@@ -26,8 +26,11 @@ internal sealed record VaultShapeChanges(bool FormatUpgraded, int TokensRenamed,
     /// <summary>Whether another copy's Trash became this one's.</summary>
     public bool TrashAdopted { get; init; }
 
+    /// <summary>How many variables are on two items now, since nothing tells which value is the later one, so a run asks for one of them.</summary>
+    public int ValuesToPick { get; init; }
+
     /// <summary>Whether anything changed, the version included.</summary>
-    public bool Changed => FormatUpgraded || TrashAdopted || RemovalsRecorded > 0 || InTrash.Count > 0 || TokensRenamed > 0 || KindsRenamed > 0 || FieldsTyped > 0 || VariablesSplit > 0 || HomeItemsRetired > 0 || ReferencesFollowed > 0;
+    public bool Changed => FormatUpgraded || TrashAdopted || ValuesToPick > 0 || RemovalsRecorded > 0 || InTrash.Count > 0 || TokensRenamed > 0 || KindsRenamed > 0 || FieldsTyped > 0 || VariablesSplit > 0 || HomeItemsRetired > 0 || ReferencesFollowed > 0;
 
     /// <summary>Whether a shape only an earlier format wrote was converted, which the person is told about.</summary>
     public bool ConvertedEarlierShapes => TokensRenamed > 0 || KindsRenamed > 0 || VariablesSplit > 0;

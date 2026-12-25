@@ -92,17 +92,42 @@ internal sealed partial class KeePassInterop
 
         foreach (PwEntry home in splitBefore)
         {
-            foreach (EntryField variable in WithoutPlaceholders(home, FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name))))
+            if (IsRead(home))
             {
-                Settle(tally, home, variable.Name, ProjectOf(TagsWhenStaged(home)), group: null, returned: false);
+                SettleRead(tally, home);
+                continue;
+            }
+
+            HashSet<string> placeholders = [.. FieldsOf(home).Select(field => field.Name).Except(WithoutPlaceholders(home, FieldsOf(home)).Select(field => field.Name))];
+
+            foreach (string name in VariablesEverIn(home).Where(name => !placeholders.Contains(name)))
+            {
+                Settle(tally, home, name, ProjectOf(TagsWhenStaged(home)), group: null, returned: false);
             }
         }
 
-        return new HomeItemSplit(tally.Moved, tally.Settled, retired, tally.InTrash) { Removed = removed };
+        foreach (PwEntry home in splitBefore.Concat(found.Select(home => home.Entry)))
+        {
+            MarkRead(home);
+        }
+
+        return new HomeItemSplit(tally.Moved, tally.Settled, retired, tally.InTrash) { Removed = removed, Asked = tally.Asked };
     }
 
     /// <summary>The custom data of a home item's version naming, space-separated, each variable the upgrade took out of it, which no person removed.</summary>
     private const string _splitVariables = "keypaste.split";
+
+    /// <summary>The custom data of a home item saying which state of it the upgrade read, so it reads one again only once an edit or a merge made it another.</summary>
+    private const string _splitRead = "keypaste.split-read";
+
+    private static string ReadState(PwEntry home) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Second(home.LastModificationTime)} {home.History.UCount}");
+
+    private static bool IsRead(PwEntry home) => string.Equals(home.CustomData.Get(_splitRead), ReadState(home), StringComparison.Ordinal);
+
+    private static void MarkRead(PwEntry home) => home.CustomData.Set(_splitRead, ReadState(home));
+
+    private static IEnumerable<string> VariablesEverIn(PwEntry home) =>
+        home.History.Append(home).SelectMany(version => version.Strings).Select(field => field.Key).Distinct(StringComparer.Ordinal).Where(HomeItems.IsVariable);
 
     /// <summary>The UUID of a Trash the upgrade makes, the same in every copy of the vault, so a merge finds one Trash and not two.</summary>
     private PwUuid UpgradeBinId => ToPwUuid(Agents.AcafIds.NameBased(new Guid(_database.RootGroup.Uuid.UuidBytes, bigEndian: true), "keypaste.recycle-bin"));
@@ -158,6 +183,12 @@ internal sealed partial class KeePassInterop
             {
                 PwUuid id = SplitId(home, name);
 
+                // A merge of two copies each read on its own changes nothing a removal is known by, but its deletion.
+                if (IsRead(home) && !(tally.Deletions.TryGetValue(id, out DateTime known) && Second(known) == Second(at)))
+                {
+                    continue;
+                }
+
                 // Another app's merge applies no deletion, so the item of a value removed in another copy goes here, unless it was changed or moved since. The home item's history has the value.
                 if (tally.Entries.TryGetValue(id, out PwEntry? own)
                     && (IsInBin(own.ParentGroup) || Second(own.LastModificationTime) >= Second(at) || Second(own.LocationChanged) > Second(home.LocationChanged)))
@@ -196,21 +227,16 @@ internal sealed partial class KeePassInterop
             return removals;
         }
 
-        List<PwEntry> versions = [.. VersionsByDate(home)];
-        List<int?> parents = ParentsOf(versions);
-
-        foreach (string name in versions.SelectMany(version => version.Strings).Select(field => field.Key).Distinct(StringComparer.Ordinal).Where(HomeItems.IsVariable))
+        foreach (string name in VariablesEverIn(home))
         {
-            // The version the last removal was made from; what the item holds now was not removed, but for a deletion of the whole.
-            int? from = home.Strings.Exists(name)
-                ? isDeleted ? versions.Count - 1 : null
-                : Enumerable.Range(0, versions.Count).Reverse()
-                    .Where(at => !versions[at].Strings.Exists(name) && parents[at] is { } parent && versions[parent].Strings.Exists(name) && !IsSplitOff(versions, parents, at, name))
-                    .Select(at => parents[at]).FirstOrDefault();
+            List<ValueTimes> values = TimesOf(home, name, [], out DateTime? removedAt);
+            ValueTimes? removed = home.Strings.Exists(name)
+                ? isDeleted ? values.Find(value => SameValue(value.Value, home.Strings.Get(name))) : null
+                : removedAt is { } at ? values.Where(value => Second(value.First) < Second(at)).MaxBy(value => value.First) : null;
 
-            if (from is { } last)
+            if (removed is not null)
             {
-                removals.Add((name, After([SetAt(versions, parents, last, name, [])])));
+                removals.Add((name, After([removed.First])));
             }
         }
 
@@ -256,6 +282,8 @@ internal sealed partial class KeePassInterop
 
         internal List<EntryName> InTrash { get; } = [];
 
+        internal int Asked { get; set; }
+
         internal bool Knows(PwUuid id) => Entries.ContainsKey(id) || Deletions.ContainsKey(id);
     }
 
@@ -299,6 +327,26 @@ internal sealed partial class KeePassInterop
             .ThenBy(entry => entry.Uuid.ToHexString(), StringComparer.Ordinal),
     ];
 
+    /// <summary>Names the own item of each variable a home item read before still holds, so what another copy still points at the home item follows it.</summary>
+    private void SettleRead(SplitTally tally, PwEntry home)
+    {
+        foreach (string name in home.Strings.Select(field => field.Key).Where(HomeItems.IsVariable))
+        {
+            if (tally.Entries.GetValueOrDefault(SplitId(home, name)) is { } own && !IsInBin(own.ParentGroup))
+            {
+                tally.Settled.Add(SplitOf(home, name, own, FieldHolding(own, name), ProjectOf(TagsWhenStaged(home))));
+            }
+        }
+    }
+
+    private SplitVariable SplitOf(PwEntry home, string name, PwEntry own, string field, string? project) => new(
+        new EntryName(project is null ? string.Empty : EnvConvention.GroupPath(project), home.Strings.ReadSafe(PwDefs.TitleField)) { Uuid = home.Uuid.ToHexString() },
+        name,
+        new EntryName(PathOf(own.ParentGroup) ?? string.Empty, own.Strings.ReadSafe(PwDefs.TitleField)) { Uuid = own.Uuid.ToHexString() })
+    {
+        OwnField = field,
+    };
+
     /// <summary>Puts one variable of a home item where it belongs: the item it has already, when the home item's value is later, or a new one.</summary>
     /// <param name="tally">What the split has found and done.</param>
     /// <param name="home">The home item.</param>
@@ -311,23 +359,18 @@ internal sealed partial class KeePassInterop
     private PwEntry? Settle(SplitTally tally, PwEntry home, string name, string? project, PwGroup? group, bool returned, bool isBack = false)
     {
         PwUuid id = SplitId(home, name);
-
-        if (!returned && tally.Entries.GetValueOrDefault(id) is { } same && !IsInBin(same.ParentGroup) && SameValue(same.Strings.Get(name), home.Strings.Get(name)))
-        {
-            // What every open finds of a home item whose variables nobody changed.
-            tally.Settled.Add(Split(same, name));
-            return same;
-        }
-
         List<VariableVersion> versions = VersionsOf(home, name);
-        DateTime set = SetAt(home, name, [.. new[] { tally.Entries.GetValueOrDefault(id), tally.Seen.GetValueOrDefault(id), tally.Seen.GetValueOrDefault(home.Uuid) }.OfType<PwEntry>()]);
-        VariableVersion latest = versions[^1] with { Since = set };
+        List<ValueTimes> values = TimesOf(home, name, [.. new[] { tally.Entries.GetValueOrDefault(id), tally.Seen.GetValueOrDefault(id), tally.Seen.GetValueOrDefault(home.Uuid) }.OfType<PwEntry>()], out DateTime? removedAt);
+        ValueTimes? current = values.Find(value => SameValue(value.Value, home.Strings.Get(name)));
 
-        if (versions[^1].IsFirst)
+        // What a person removed since is no value to go back to.
+        values.RemoveAll(value => value != current && removedAt is { } removed && Second(value.Last) < Second(removed));
+
+        if (current is not null && versions[^1].IsFirst)
         {
             // Nothing before it is left here to be dated by, so an earlier date another item knows is written too.
             DateTime since = versions[^1].Since;
-            versions = versions.ConvertAll(version => version.Since == since ? version with { Since = set } : version);
+            versions = versions.ConvertAll(version => version.Since == since ? version with { Since = current.First } : version);
         }
 
         PwGroup? folder = group ?? (project is null ? null : FolderOf(project));
@@ -339,15 +382,34 @@ internal sealed partial class KeePassInterop
         if (own is not null)
         {
             var field = FieldHolding(own, name);
-            var took = TakeIfLater(own, name, field, latest, keepsOther: returned);
+            DateTime since = SinceOf(own, name, field);
+            var inBin = IsInBin(own.ParentGroup);
+            ValueTimes? later = values.Where(value => Second(value.First) > Second(since)).MaxBy(value => value.First);
 
-            if (!IsInBin(own.ParentGroup))
+            if (later is null && inBin)
             {
-                (returned || took ? tally.Moved : tally.Settled).Add(Split(own, field));
+                // Which of the two is later can't be told, and both stay: this one in use there, the other in its history.
+                later = values.Where(value => Second(value.Last) > Second(since)).MaxBy(value => value.Last) is { } maybe ? maybe with { First = maybe.Last } : null;
             }
-            else if (took)
+
+            var took = (later ?? current) is { } other && TakeIfLater(own, name, field, Version(other), keepsOther: returned);
+
+            if (inBin)
             {
-                tally.InTrash.Add(Split(own, field).Own);
+                if (took)
+                {
+                    tally.InTrash.Add(Split(own, field).Own);
+                }
+
+                return own;
+            }
+
+            (returned || took ? tally.Moved : tally.Settled).Add(Split(own, field));
+            since = later?.First ?? since;
+
+            if (values.Where(value => Second(value.Last) > Second(since) && !SameValue(value.Value, own.Strings.Get(field))).MaxBy(value => value.Last) is { } unproven)
+            {
+                Ask(tally, own, name, field, Version(unproven));
             }
 
             return own;
@@ -355,8 +417,8 @@ internal sealed partial class KeePassInterop
 
         var deleted = tally.Deletions.TryGetValue(id, out DateTime at);
 
-        if (project is null
-            || (deleted && !isBack && Second(latest.Since) <= Second(at))
+        if (project is null || current is null
+            || (deleted && !isBack && Second(current.Last) <= Second(at))
             || (!deleted && !returned && !WasHomeItem(home)))
         {
             return null;
@@ -375,80 +437,119 @@ internal sealed partial class KeePassInterop
         tally.Moved.Add(Split(made, name));
         return made;
 
-        SplitVariable Split(PwEntry item, string field) => new(
-            new EntryName(project is null ? string.Empty : EnvConvention.GroupPath(project), home.Strings.ReadSafe(PwDefs.TitleField)) { Uuid = home.Uuid.ToHexString() },
-            name,
-            new EntryName(PathOf(item.ParentGroup) ?? string.Empty, item.Strings.ReadSafe(PwDefs.TitleField)) { Uuid = item.Uuid.ToHexString() })
-        {
-            OwnField = field,
-        };
+        VariableVersion Version(ValueTimes value) => versions.FindLast(version => SameValue(version.Value, value.Value))! with { Since = value.First };
+
+        SplitVariable Split(PwEntry item, string field) => SplitOf(home, name, item, field, project);
     }
 
+    /// <summary>One value a variable had on its home item, and when it can have been set last: at <paramref name="First"/>, or, where the history can't tell, as late as <paramref name="Last"/>.</summary>
+    private sealed record ValueTimes(ProtectedString Value, DateTime First, DateTime Last);
+
     /// <summary>
-    /// When a home item's current value of a variable was set, to compare it with a value or a deletion elsewhere: the date of the version that
-    /// brought it in, going back from each version to the one it was edited from (<see cref="EditedFrom"/>). Another app's merge lists two
-    /// copies' versions in one history, so a version beside it that has another value, or that the upgrade took the variable out of, says
-    /// nothing of when this value was set.
+    /// Every value a variable had on its home item, with when it was set. A value was set when the first version with it was saved. One that comes back
+    /// after another value or a removal was either set again then, or is what another copy still had when it changed something else, which a merge
+    /// that lists two copies' versions in one history leaves open, so both dates are given. Only a version that is the same in full as an earlier one
+    /// settles it: an edit changes something, so it was not edited from that one.
     /// </summary>
     /// <param name="home">The home item.</param>
     /// <param name="variable">The variable.</param>
     /// <param name="others">Items that may hold the value from before the history starts: the variable's own, and another copy's of both.</param>
-    private static DateTime SetAt(PwEntry home, string variable, List<PwEntry> others)
+    /// <param name="removedAt">When a person last removed the variable from the item, or null.</param>
+    private static List<ValueTimes> TimesOf(PwEntry home, string variable, List<PwEntry> others, out DateTime? removedAt)
     {
         List<PwEntry> versions = [.. VersionsByDate(home)];
-        return SetAt(versions, ParentsOf(versions), versions.Count - 1, variable, others);
-    }
+        List<ValueTimes> values = [];
+        ProtectedString? before = null;
+        DateTime? latest = null;
+        removedAt = null;
 
-    private static DateTime SetAt(List<PwEntry> versions, List<int?> parents, int at, string variable, List<PwEntry> others)
-    {
-        ProtectedString? value = versions[at].Strings.Get(variable);
-
-        while (parents[at] is { } from)
+        for (var at = 0; at < versions.Count; at++)
         {
-            if (!SameValue(versions[from].Strings.Get(variable), value))
-            {
-                if (IsSplitOff(versions, parents, from, variable))
-                {
-                    break;
-                }
+            PwEntry version = versions[at];
+            ProtectedString? value = version.Strings.Get(variable);
 
-                DateTime before = versions[from].LastModificationTime;
-                return Second(versions[at].LastModificationTime) > Second(before) ? versions[at].LastModificationTime : After([before]);
+            if (value is null && (before is null || !IsRemovedByPerson(versions, at, variable)))
+            {
+                continue;
             }
 
-            at = from;
+            DateTime set = latest is { } known && !SameValue(value, before) && Second(version.LastModificationTime) <= Second(known) ? After([known]) : version.LastModificationTime;
+            latest = latest is { } last && last > set ? last : set;
+
+            if (value is null)
+            {
+                removedAt = set;
+            }
+            else if (values.FindIndex(held => SameValue(held.Value, value)) is var index && index < 0)
+            {
+                DateTime first = before is null && values.Count == 0
+                    ? others.SelectMany(VersionsByDate).Where(other => SameValue(other.Strings.Get(variable), value)).Select(other => other.LastModificationTime).Append(set).Min()
+                    : set;
+                values.Add(new ValueTimes(value, first, first));
+            }
+            else if (!SameValue(value, before))
+            {
+                var isSetAgain = versions.Take(at).Any(earlier => HoldsTheSame(earlier, version));
+                values[index] = new ValueTimes(value, isSetAgain ? set : values[index].First, set);
+            }
+
+            before = value;
         }
 
-        return others.SelectMany(VersionsByDate).Where(version => SameValue(version.Strings.Get(variable), value))
-            .Append(versions[at]).Min(version => version.LastModificationTime);
+        return values;
     }
 
-    /// <summary>For each version of a history the one it was edited from (<see cref="EditedFrom"/>), by index.</summary>
-    private static List<int?> ParentsOf(List<PwEntry> versions) => [.. Enumerable.Range(0, versions.Count).Select(at => EditedFrom(versions, at))];
+    /// <summary>
+    /// Whether a version is without a variable because a person removed it, not the upgrade: it does not name it, and the upgrade had not taken it out
+    /// before, or the version still has another value from beside it, which the upgrade would have taken too. KeePassXC 2.7 keeps no custom data in a
+    /// history, so there the upgrade's version is known by its date, the second after the one it changed.
+    /// </summary>
+    private static bool IsRemovedByPerson(List<PwEntry> versions, int at, string variable)
+    {
+        List<PwEntry> holding = versions[..at].FindAll(version => version.Strings.Exists(variable));
+
+        return !SplitOff(versions[at]).Contains(variable, StringComparer.Ordinal)
+            && !IsUpgrades(versions[at])
+            && (!versions[..at].Exists(IsUpgrades)
+                || versions[at].Strings.Any(field => HomeItems.IsVariable(field.Key) && holding.Exists(version => SameValue(version.Strings.Get(field.Key), field.Value))));
+
+        bool IsUpgrades(PwEntry version) => !version.Strings.Exists(variable)
+            && (SplitOff(version).Contains(variable, StringComparer.Ordinal)
+                || holding.Exists(held => Second(version.LastModificationTime) == Second(held.LastModificationTime) + 1));
+    }
+
+    /// <summary>Whether two versions of an item hold the same fields and tags.</summary>
+    private static bool HoldsTheSame(PwEntry one, PwEntry other) =>
+        one.Strings.UCount == other.Strings.UCount && one.Strings.All(field => SameValue(field.Value, other.Strings.Get(field.Key)))
+        && TagsOf(one).SequenceEqual(TagsOf(other), StringComparer.Ordinal);
+
+    /// <summary>When a variable's own item got the value it holds.</summary>
+    private static DateTime SinceOf(PwEntry own, string name, string field) => Dated(own, version => version.Strings.Get(field) ?? version.Strings.Get(name)).Last().Since;
 
     /// <summary>
-    /// The version of a history, by index, that the one at <paramref name="at"/> was edited from, or null for the first: the latest of those before it that differ
-    /// from it in the fewest fields, one that differs in a single field before one that is the same, since an edit changes something. A variable the
-    /// upgrade took out of a version counts twice against it, since an edit of a version from before that is likelier than one that put it back.
+    /// Puts a value that may be the later one beside the variable's own item, as another item like it, so the variable is on two items and the person picks one.
+    /// Its UUID follows from the own item's and the value's date, so every copy makes the same one, and one the person took away is not made again.
     /// </summary>
-    private static int? EditedFrom(List<PwEntry> versions, int at) =>
-        at == 0 ? null : Enumerable.Range(0, at).Reverse().MinBy(before => (Differences(versions[before], versions[at]) + TakenOut(versions, before).Count(versions[at].Strings.Exists)) switch
+    private void Ask(SplitTally tally, PwEntry own, string name, string field, VariableVersion value)
+    {
+        PwUuid id = ToPwUuid(SplitVariable.IdOf(new Guid(own.Uuid.UuidBytes, bigEndian: true), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}/{Second(value.Since)}")));
+
+        if (tally.Knows(id))
         {
-            0 => 1,
-            1 => 0,
-            var many => many,
-        });
+            return;
+        }
 
-    /// <summary>The variables the upgrade took out of a version: those it names, or, dated the second after the one before it by date, those only that one has.</summary>
-    private static IEnumerable<string> TakenOut(List<PwEntry> versions, int at) => (at > 0 && Second(versions[at].LastModificationTime) == Second(versions[at - 1].LastModificationTime) + 1
-            ? versions[at - 1].Strings.Select(field => field.Key).Where(HomeItems.IsVariable)
-            : SplitOff(versions[at]))
-        .Where(name => !versions[at].Strings.Exists(name));
-
-    /// <summary>How many fields two versions of an item differ in, their tags counted as one.</summary>
-    private static int Differences(PwEntry one, PwEntry other) =>
-        one.Strings.Concat(other.Strings).Select(field => field.Key).Distinct(StringComparer.Ordinal).Count(name => !SameValue(one.Strings.Get(name), other.Strings.Get(name)))
-        + (TagsOf(one).SequenceEqual(TagsOf(other), StringComparer.Ordinal) ? 0 : 1);
+        PwEntry other = own.CloneDeep();
+        other.SetUuid(id, false);
+        other.History.Clear();
+        SetVariable(other, field, name, value);
+        SetField(other, PwDefs.TitleField, FreeTitle(own.ParentGroup, name));
+        other.CreationTime = value.Since;
+        other.LastModificationTime = value.Since;
+        own.ParentGroup.AddEntry(other, true);
+        tally.Entries[id] = other;
+        tally.Asked++;
+    }
 
     private PwEntry MakeOwnItem(PwGroup group, PwEntry home, PwUuid id, string name, List<VariableVersion> versions)
     {
@@ -574,16 +675,6 @@ internal sealed partial class KeePassInterop
             yield return (version, value, since, isFirst);
         }
     }
-
-    /// <summary>
-    /// Whether a version of a home item is without a variable because the upgrade took it out: it says so, or one edited from it does, or it is dated
-    /// the second after the version it was edited from, as the upgrade dates its change, since KeePassXC 2.7 keeps no custom data in a history.
-    /// </summary>
-    private static bool IsSplitOff(List<PwEntry> versions, List<int?> parents, int at, string variable) =>
-        !versions[at].Strings.Exists(variable)
-        && (SplitOff(versions[at]).Contains(variable, StringComparer.Ordinal)
-            || (parents[at] is { } from && versions[from].Strings.Exists(variable) && Second(versions[at].LastModificationTime) == Second(versions[from].LastModificationTime) + 1)
-            || Enumerable.Range(at + 1, versions.Count - at - 1).Any(next => parents[next] == at && IsSplitOff(versions, parents, next, variable)));
 
     /// <summary>The variables a version says the upgrade took out of its home item.</summary>
     private static string[] SplitOff(PwEntry version) => version.CustomData.Get(_splitVariables)?.Split(' ') ?? [];

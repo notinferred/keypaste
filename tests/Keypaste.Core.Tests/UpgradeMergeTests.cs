@@ -329,9 +329,14 @@ public sealed class UpgradeMergeTests : IDisposable
         Assert.Contains("foo-4", Values(A));
     }
 
-    /// <summary>Each copy changed another variable before one was upgraded, so KeePassXC lists both changes in one history.</summary>
-    [Fact]
-    public void A_value_set_before_the_upgrade_stays_when_KeePassXC_merges_a_later_edit_beside_it()
+    /// <summary>
+    /// KeePassXC lists both copies' versions of .env in one history. The later one has the first FOO again, which a person may have set again there or
+    /// never touched, so both values stay in use and a command asks, once.
+    /// </summary>
+    [Theory]
+    [InlineData("foo-1")]
+    [InlineData("foo-3")]
+    public void Two_values_whose_order_nothing_tells_are_both_kept_until_a_person_picks_one(string picked)
     {
         Seed(note: false);
         OldEdit(A, 3, "FOO", "foo-3");
@@ -341,7 +346,51 @@ public sealed class UpgradeMergeTests : IDisposable
         KeePassXcModel.Merge(A, B, _password);
         Upgrade(A, 6);
 
-        Assert.Equal("BAR=bar-5 FOO=foo-3", Run(A));
+        Assert.Contains("is on more than one item", Run(A), StringComparison.Ordinal);
+        Assert.Superset(new HashSet<string> { "foo-1", "foo-3", "bar-5" }, Live(A));
+
+        var other = ForeignEdit.Read(A, _password, database => database.RootGroup.GetEntries(true)
+            .Where(entry => entry.ParentGroup.Name == "shop" && entry.Strings.Exists("FOO") && entry.Strings.ReadSafe("FOO") != picked)
+            .Select(entry => new EntryName("env/shop", entry.Strings.ReadSafe(PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }).Single());
+        InKeypaste(A, 7, vault => Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(other, out _)));
+        Upgrade(A, 8);
+        MergeCopy(A, B, 9);
+
+        Assert.Equal($"BAR=bar-5 FOO={picked}", Run(A));
+    }
+
+    /// <summary>An older keypaste changed FOO in one copy, before its upgrade and after it, then BAR in the other.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_last_value_of_each_variable_stays_when_an_older_keypaste_changed_both_copies(bool trash)
+    {
+        Seed(note: false, -1, trash);
+        OldKeypasteSets(A, 2, "FOO", "foo-2");
+        Upgrade(A, 3);
+        OldKeypasteSets(A, 7, "FOO", "foo-7");
+        OldKeypasteSets(B, 8, "BAR", "bar-8");
+
+        MergeCopy(A, B, 10);
+        Upgrade(A, 11);
+
+        Assert.Equal("BAR=bar-8 FOO=foo-7", Run(A));
+    }
+
+    /// <summary>An older keypaste removed BAR and both copies have that; it then set FOO in one and BAR again in the other.</summary>
+    [Fact]
+    public void A_variable_set_again_in_one_copy_stays_when_the_other_changed_beside_its_removal()
+    {
+        Seed(note: true);
+        OldEdit(A, 2, "BAR", null);
+        KeePassXcModel.Merge(B, A, _password);
+        OldEdit(A, 5, "FOO", "foo-5");
+        OldEdit(B, 6, "BAR", "bar-6");
+
+        MergeCopy(A, B, 7);
+        Upgrade(A, 8);
+
+        Assert.Equal("BAR=bar-6 FOO=foo-5", Run(A));
     }
 
     /// <summary>KeePassXC 2.7 trims a history to its limit whatever keypaste marked in it, so the version from before the upgrade is gone.</summary>
@@ -562,9 +611,35 @@ public sealed class UpgradeMergeTests : IDisposable
         List<string> steps = [];
         HashSet<string> upgraded = [];
 
-        // The changes an older keypaste made on .env items that each copy holds. KeePassXC keeps one of two such items changed apart whole, as it did before any upgrade, so keypaste merges those.
+        // The changes an older keypaste made on .env items that each copy holds.
         Dictionary<string, HashSet<int>> held = new(StringComparer.Ordinal) { [A] = [], [B] = [] };
         bool KeepsBoth() => held[A].IsSubsetOf(held[B]) || held[B].IsSubsetOf(held[A]);
+
+        // Whether KeePassXC listed two copies' own changes in one history, where a value that comes back may be either copy's: only then may keypaste ask.
+        var mixed = false;
+
+        // KeePassXC keeps one of two .env items changed apart whole, and before any upgrade that is what each variable is, as it was in 1.0.2.
+        Dictionary<string, HashSet<string>> kept = new(StringComparer.Ordinal) { ["FOO"] = [], ["BAR"] = [] };
+        void MergeInKeePassXc(string into, string from)
+        {
+            var isApart = !KeepsBoth();
+            KeePassXcModel.Merge(into, from, _password);
+            held[into].UnionWith(held[from]);
+            mixed |= isApart;
+
+            if (isApart && !upgraded.Contains(into) && !upgraded.Contains(from))
+            {
+                foreach (var each in names)
+                {
+                    kept[each].Add(HomeValue(into, each));
+                }
+            }
+
+            if (upgraded.Contains(from))
+            {
+                upgraded.Add(into);
+            }
+        }
 
         // The copy a removal in the other has not reached: an older keypaste changing its .env item, still whole, is one setting the variable again.
         string? unaware = null;
@@ -589,6 +664,7 @@ public sealed class UpgradeMergeTests : IDisposable
                     madeHome |= OldKeypasteSets(path, day, name, value);
                     held[path].Add(step);
                     last[name] = value;
+                    kept[name].Clear();
                     set.Add(value);
                     break;
                 case 2:
@@ -600,6 +676,7 @@ public sealed class UpgradeMergeTests : IDisposable
                     {
                         InKeypaste(path, day, vault => Assert.True(vault.SetFields(item, [new FieldWrite(name, value, Protect: true)])));
                         last[name] = value;
+                        kept[name].Clear();
                         set.Add(value);
                     }
 
@@ -619,10 +696,9 @@ public sealed class UpgradeMergeTests : IDisposable
                     unaware = path == unaware ? null : unaware;
                     break;
 
-                case 6 or 7 when KeepsBoth():
+                case 6 or 7:
                     steps.Add($"{step} KeePassXC merges {Path.GetFileName(other)} into {Path.GetFileName(path)}");
-                    KeePassXcModel.Merge(path, other, _password);
-                    held[path].UnionWith(held[other]);
+                    MergeInKeePassXc(path, other);
                     unaware = path == unaware ? null : unaware;
                     break;
                 default:
@@ -633,10 +709,10 @@ public sealed class UpgradeMergeTests : IDisposable
             }
         }
 
-        if (KeepsBoth() && random.Next(2) == 0)
+        if (random.Next(2) == 0)
         {
             steps.Add("KeePassXC merges b.kdbx into a.kdbx");
-            KeePassXcModel.Merge(A, B, _password);
+            MergeInKeePassXc(A, B);
         }
         else
         {
@@ -651,7 +727,12 @@ public sealed class UpgradeMergeTests : IDisposable
         var got = Run(A);
 
         // A variable removed and set again on a .env item of its own is one the other copy may still have on the first, and the person then picks between the two.
-        Assert.True(expected == got || (madeHome && got.Contains("is on more than one item", StringComparison.Ordinal)), $"expected {expected}, got {got}, after {string.Join("; ", steps)}");
+        var live = Live(A);
+        var isAsked = (madeHome || mixed) && got.Contains("is on more than one item", StringComparison.Ordinal)
+            && last.All(pair => live.Contains(pair.Value) || kept[pair.Key].Overlaps(live));
+        var isKept = got.Contains('=', StringComparison.Ordinal) && got.Split(' ').Select(each => each.Split('=')).ToDictionary(each => each[0], each => each[1], StringComparer.Ordinal) is var inUse
+            && names.All(each => inUse.GetValueOrDefault(each) == last.GetValueOrDefault(each) || kept[each].Contains(inUse.GetValueOrDefault(each) ?? string.Empty));
+        Assert.True(expected == got || isAsked || isKept, $"expected {expected}, got {got}, after {string.Join("; ", steps)}");
         Assert.True(set.TrueForAll(values.Contains), $"lost {string.Join(' ', set.Where(value => !values.Contains(value)))}, after {string.Join("; ", steps)}");
     }
 
@@ -749,6 +830,10 @@ public sealed class UpgradeMergeTests : IDisposable
             bin.AddEntry(home, true);
             home.LocationChanged = Day(day).UtcDateTime;
         });
+
+    /// <summary>What a .env item no upgrade split has for a variable, or an empty text.</summary>
+    private static string HomeValue(string path, string name) =>
+        ForeignEdit.Read(path, _password, database => database.RootGroup.GetEntries(true).Where(IsHome).Select(home => home.Strings.ReadSafe(name)).FirstOrDefault() ?? string.Empty);
 
     private static bool IsHome(PwEntry entry) => entry.Strings.ReadSafe(PwDefs.TitleField) == ".env" && entry.ParentGroup.Name == "shop";
 

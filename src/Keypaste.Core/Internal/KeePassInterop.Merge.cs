@@ -161,6 +161,8 @@ internal sealed partial class KeePassInterop
         private readonly Dictionary<PwUuid, DateTime> _myDeletions;
         private readonly Dictionary<PwUuid, DateTime> _theirDeletions;
         private readonly HashSet<PwUuid> _theirPairs;
+        private readonly HashSet<PwUuid> _myRemovals;
+        private readonly HashSet<PwUuid> _theirRemovals;
         private readonly PwGroup? _myBin;
         private readonly PwGroup? _theirBin;
         private readonly List<(PwEntry Entry, bool MineCurrent)> _conflicts = [];
@@ -197,6 +199,8 @@ internal sealed partial class KeePassInterop
             _myDeletions = Deletions(_mine);
             _theirDeletions = Deletions(_result);
             _theirPairs = [.. _theirDeletions.Keys.Where(id => _theirGroups.Contains(id) || _theirEntries.ContainsKey(id))];
+            _myRemovals = RemovalsIn(_mine, _myDeletions);
+            _theirRemovals = RemovalsIn(_result, _theirDeletions);
             _myBin = open.Bin();
             _theirBin = file.Bin();
             _theirSmartGroups = _result.RootGroup.CustomData.Get(SmartGroups.CustomDataKey);
@@ -467,6 +471,7 @@ internal sealed partial class KeePassInterop
         private void Merge(PwEntry mine, PwEntry theirs)
         {
             _base.Entries.TryGetValue(theirs.Uuid, out BaseEntry? known);
+            bool areRead = IsRead(mine) && IsRead(theirs);
             byte[] myDigest = _digests.Of(mine);
             byte[] theirDigest = _unmergedDigests.Remove(theirs, out byte[]? unmerged) ? unmerged : _digests.Of(theirs);
             List<HistoryVersion> history = [.. theirs.History.Select(Held)];
@@ -555,6 +560,12 @@ internal sealed partial class KeePassInterop
             if (hiddenNotes is { } hidden)
             {
                 WriteHiddenNotes(theirs, hidden);
+            }
+
+            if (areRead)
+            {
+                // The upgrade read both, and the variables' own items merge by themselves.
+                MarkRead(theirs);
             }
 
             Place(mine, theirs, known);
@@ -812,7 +823,7 @@ internal sealed partial class KeePassInterop
                 return;
             }
 
-            if (IsRemoval(_file, mine.Uuid, deleted))
+            if (_theirRemovals.Contains(mine.Uuid))
             {
                 if (Second(mine.LastModificationTime) >= Second(deleted))
                 {
@@ -842,12 +853,26 @@ internal sealed partial class KeePassInterop
         }
 
         /// <summary>
-        /// Whether a deletion is the one the upgrade recorded for a variable a person had taken out of its home item (<see cref="RemovalsOf"/>),
-        /// which is of the value it had then: an item given a later one stays in use.
+        /// The variables whose deletion is the one the upgrade recorded for a value a person had taken out of its home item (<see cref="RemovalsOf"/>):
+        /// an item given a later value stays in use. Read before the merge, which puts both copies' versions of a home item in one history.
         /// </summary>
-        private static bool IsRemoval(KeePassInterop copy, PwUuid id, DateTime deleted) =>
-            copy._database.RootGroup.GetEntries(true).Any(home => RemovalsOf(home, isDeleted: true)
-                .Exists(removal => SplitId(home, removal.Name).Equals(id) && Second(removal.At) == Second(deleted)));
+        private static HashSet<PwUuid> RemovalsIn(PwDatabase copy, Dictionary<PwUuid, DateTime> deletions)
+        {
+            HashSet<PwUuid> removals = [];
+
+            foreach (PwEntry home in deletions.Count == 0 ? [] : copy.RootGroup.GetEntries(true))
+            {
+                foreach (var (name, at) in RemovalsOf(home, isDeleted: true))
+                {
+                    if (deletions.TryGetValue(SplitId(home, name), out DateTime deleted) && Second(deleted) == Second(at))
+                    {
+                        removals.Add(SplitId(home, name));
+                    }
+                }
+            }
+
+            return removals;
+        }
 
         /// <summary>An entry only the file holds: kept, unless the open copy deleted it and the file had not changed it since the base, or a deletion already written outdates it.</summary>
         private void KeepTheirs(PwEntry theirs)
@@ -857,7 +882,7 @@ internal sealed partial class KeePassInterop
                 return;
             }
 
-            if (IsRemoval(_open, theirs.Uuid, deleted))
+            if (_myRemovals.Contains(theirs.Uuid))
             {
                 if (Second(theirs.LastModificationTime) < Second(deleted))
                 {

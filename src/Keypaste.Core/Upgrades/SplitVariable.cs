@@ -43,4 +43,7 @@ internal sealed record HomeItemSplit(IReadOnlyList<SplitVariable> Moved, IReadOn
 {
     /// <summary>How many variables a person had removed before had their deletion recorded.</summary>
     internal int Removed { get; init; }
+
+    /// <summary>How many variables are on two items now, since nothing tells which value is the later one.</summary>
+    internal int Asked { get; init; }
 }

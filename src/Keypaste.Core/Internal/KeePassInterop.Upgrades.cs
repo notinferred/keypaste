@@ -67,7 +67,7 @@ internal sealed partial class KeePassInterop
             _database.RootGroup.LastModificationTime = After([_database.RootGroup.LastModificationTime]);
         }
 
-        return new VaultShapeChanges(earlier, renamed, typed, split.Moved.Count, split.Retired, references) { KindsRenamed = kinds, Moved = split.Moved, InTrash = split.InTrash, RemovalsRecorded = split.Removed, TrashAdopted = adopted };
+        return new VaultShapeChanges(earlier, renamed, typed, split.Moved.Count, split.Retired, references) { KindsRenamed = kinds, Moved = split.Moved, InTrash = split.InTrash, RemovalsRecorded = split.Removed, ValuesToPick = split.Asked, TrashAdopted = adopted };
     }
 
     /// <summary>Writes a project's record as the upgrade does (<see cref="WriteProjectRecord"/>), one it changes dated a second after the version before.</summary>
