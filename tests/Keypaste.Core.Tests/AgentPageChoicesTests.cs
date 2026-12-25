@@ -180,6 +180,20 @@ public sealed class AgentPageChoicesTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(null)]
+    public void SavingOnNever_IsRefusedWhateverTheKeyHolds(bool? hasValue)
+    {
+        Change(Page().Answer(Page().Doing(AccessActions.Save)[0], AccessRule.Block, null));
+
+        foreach (var key in new[] { _dev, _dev with { Item = null } })
+        {
+            Assert.Equal(AccessRule.Block, (Ask(AskedFor.Save) with { Keys = [key], KeyHasValue = hasValue }).Decide(_vault.Current, _now).Answer);
+        }
+    }
+
+    [Theory]
     [InlineData(AskedFor.Make)]
     [InlineData(AskedFor.Add)]
     [InlineData(AskedFor.Replace)]
