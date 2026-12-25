@@ -44,7 +44,7 @@ public sealed class CoreDumpTests
             McpRunTests.Answered(app, bridge, McpRunTests.Run(project, ["sh", "-c", "ulimit -S -c; ulimit -S -c \"$(ulimit -H -c)\" && ulimit -S -c"]), "once", 1),
             workspace,
             app);
-        Assert.Equal($"0\n{started}\n", run.GetProperty("stdout").GetString());
+        Assert.Equal($"0\n{started}\n", run.Stdout);
         Assert.Equal(0, bridge.Close());
     }
 }

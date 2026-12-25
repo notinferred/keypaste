@@ -241,7 +241,7 @@ exercise() {
     {
       printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"install-check","version":"1.0.0"}}}'
       printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-      printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"request_credential","arguments":{"entry":"env/proj/TOKEN","field":"TOKEN","reason":"install check with nobody to ask"}}}'
+      printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ask","arguments":{"ids":["env/proj/TOKEN#TOKEN"],"reason":"install check with nobody to ask"}}}'
       for _ in $(seq 1 60); do grep -q '"id":2' "$work/agent.jsonl" 2>/dev/null && break; sleep 0.5; done
     } | "$bin" mcp --vault "$KEYPASTE_VAULT" --expose 'env/**' --approver "install-check-$$" >"$work/agent.jsonl" 2>"$work/agent.err" \
       || die "$OS: keypaste mcp failed: $(cat "$work/agent.err")"

@@ -60,6 +60,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
 {
     private readonly Lock _seenLock = new();
     private readonly Dictionary<string, HashSet<VaultRoute>> _seen = new(StringComparer.Ordinal);
+    private readonly HashSet<(VaultRoute Route, EnvReference Key)> _seenKeys = [];
 
     /// <param name="routes">At least one route: one per vault, or the one with no vault.</param>
     /// <param name="inputEnded">Cancelled once the client has closed the bridge's standard input.</param>
@@ -207,6 +208,29 @@ internal sealed class BridgeVaults : IAsyncDisposable
 
                 routes.Add(route);
             }
+        }
+    }
+
+    /// <summary>Remembers the keys a search showed, so a request for one is not taken for a mistyped name.</summary>
+    /// <param name="route">The vault that holds them.</param>
+    /// <param name="keys">The keys.</param>
+    internal void SawKeys(VaultRoute route, IEnumerable<EnvReference> keys)
+    {
+        lock (_seenLock)
+        {
+            _seenKeys.UnionWith(keys.Select(key => (route, key)));
+        }
+    }
+
+    /// <summary>Whether a search has shown this key of this vault.</summary>
+    /// <param name="route">The vault.</param>
+    /// <param name="key">The key.</param>
+    /// <returns><see langword="true"/> if it has.</returns>
+    internal bool HasSeen(VaultRoute route, EnvReference key)
+    {
+        lock (_seenLock)
+        {
+            return _seenKeys.Contains((route, key));
         }
     }
 

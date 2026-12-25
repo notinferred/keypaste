@@ -14,7 +14,7 @@ namespace Keypaste.Mcp;
 
 /// <summary>
 /// The MCP bridge, which <c>keypaste mcp</c> enters through <see cref="RunAsync"/> before any vault
-/// access: eight tools, or nine with <c>--allow-run</c>, over stdio, denying everything.
+/// access: four tools, or five with <c>--allow-run</c>, over stdio, denying everything.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -121,41 +121,34 @@ public static class BridgeEntry
     /// <param name="options">How the bridge was started, which decides whether the run tool is served.</param>
     /// <param name="vaults">The vaults every tool reaches.</param>
     /// <param name="audit">Where each tool records the calls no owner recorded.</param>
-    /// <param name="listing">Where the listing tool reads entry names, when not from <paramref name="vaults"/>.</param>
+    /// <param name="listing">Where find's overview reads names, when not from <paramref name="vaults"/>.</param>
     internal static McpServerOptions McpOptionsFor(ServerOptions options, BridgeVaults vaults, AuditLog audit, BridgeVaults? listing = null)
     {
         var serverOptions = new McpServerOptions
         {
             ServerInfo = new Implementation { Name = "keypaste", Version = CoreInfo.Version },
             ServerInstructions = ToolText.ServerInstructions
-                + (vaults.Several ? ToolText.VaultsInstructions : string.Empty)
-                + (options.AllowRun ? ToolText.RunInstructions : string.Empty),
+                + (options.AllowRun ? ToolText.RunInstructions : string.Empty)
+                + (vaults.Several ? ToolText.VaultsInstructions : string.Empty),
             Capabilities = new ServerCapabilities { Tools = new ToolsCapability() },
             ToolCollection = [],
         };
 
-        // Registered explicitly rather than by scanning the assembly: these are the whole
-        // surface, and run another only when the person started this bridge with --allow-run, so
-        // no existing configuration gains command execution on upgrade.
-        serverOptions.ToolCollection.Add(new ListEntryNamesTool(listing ?? vaults, options, audit));
-        serverOptions.ToolCollection.Add(new FindAccessTool(vaults, options, audit));
-        serverOptions.ToolCollection.Add(new RequestCredentialTool(options, vaults, audit));
-        serverOptions.ToolCollection.Add(new RequestCredentialTool(options, vaults, audit, attachments: true));
-        serverOptions.ToolCollection.Add(new RequestLinkedSetTool(options, vaults, audit));
-
-        // Offered to every agent: each save is the person's, who enters the value, and the agent never receives one.
-        serverOptions.ToolCollection.Add(new SaveValueTool(options, vaults, audit));
-
-        // Offered to every agent: a value the person types for it is never sent back, only what became of it (SECURITY.md law 2).
-        serverOptions.ToolCollection.Add(new RequestValueTool(options, vaults, audit));
-
-        // Offered to every agent: each change is asked about every time and made only once the person allows it (T-57).
-        serverOptions.ToolCollection.Add(new RequestItemChangeTool(options, vaults, audit));
+        // Registered explicitly rather than by scanning the assembly: these are the whole surface, and run
+        // is another only when the person started this bridge with --allow-run, so no existing configuration
+        // gains command execution on upgrade.
+        serverOptions.ToolCollection.Add(new FindTool(vaults, listing ?? vaults, options, audit));
 
         if (options.AllowRun)
         {
             serverOptions.ToolCollection.Add(new RunTool(options, vaults, audit));
         }
+
+        // Offered to every agent: each asks the person, and a value they type is never sent back (SECURITY.md law 2).
+        serverOptions.ToolCollection.Add(new AskTool(options, vaults, audit));
+        serverOptions.ToolCollection.Add(new SaveTool(options, vaults, audit));
+        serverOptions.ToolCollection.Add(new ChangeTool(options, vaults, audit));
+        serverOptions.Handlers.CallToolHandler = RetiredTools.AnswerAsync;
 
         return serverOptions;
     }

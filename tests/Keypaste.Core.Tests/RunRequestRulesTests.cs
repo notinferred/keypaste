@@ -59,12 +59,12 @@ public sealed class RunRequestRulesTests
             { "env", References(("A", "literal-value")) },
             { "env", References(("A", "kp://acme api/dev/A")) },
             { "env", References(("A", "kp://acme-api/A")) },
-            { "profile", Set(profile: "Prod!") },
+            { "environment", Set(profile: "Prod!") },
             { "project", Set(project: "has/slash") },
             { "reason", Set(reason: string.Empty) },
             { "reason", Set(reason: new string('r', 2001)) },
-            { "timeout_seconds", Set(timeout: 0) },
-            { "timeout_seconds", Set(timeout: 601) },
+            { "timeout", Set(timeout: 0) },
+            { "timeout", Set(timeout: 601) },
         };
 
         if (OperatingSystem.IsWindows())

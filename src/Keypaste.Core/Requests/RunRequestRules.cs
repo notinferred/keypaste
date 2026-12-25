@@ -69,7 +69,7 @@ public static class RunRequestRules
                 ? new CredentialRequestProblem("reason", Length(CredentialRequestRules.MaximumReasonLength))
                 : null)
             ?? (run.TimeoutSeconds is < 1 or > MaximumTimeoutSeconds
-                ? new CredentialRequestProblem("timeout_seconds", string.Create(CultureInfo.InvariantCulture, $"must be between 1 and {MaximumTimeoutSeconds}"))
+                ? new CredentialRequestProblem("timeout", string.Create(CultureInfo.InvariantCulture, $"must be between 1 and {MaximumTimeoutSeconds}"))
                 : null);
     }
 
@@ -202,6 +202,11 @@ public static class RunRequestRules
             return new("command", string.Create(CultureInfo.InvariantCulture, $"items must be at most {MaximumArgumentLength} characters"));
         }
 
+        if (command.Any(item => item.AsSpan().ContainsAny('\n', '\r')))
+        {
+            return new("command", "holds a line break, which the person can't be shown on one line; put that text in a file and pass its path, or run it as separate commands");
+        }
+
         if (!command.All(Shown))
         {
             return new("command", "must hold no control character and nothing a prompt cannot show as it is");
@@ -240,7 +245,7 @@ public static class RunRequestRules
         {
             if (run.Profile is not null || run.Keys is not null)
             {
-                return new("env", "must not be given with profile or keys");
+                return new("env", "must not be given with environment or keys");
             }
 
             if (NameProblem([.. references.Select(reference => reference.Name)]) is { } names)
@@ -257,13 +262,13 @@ public static class RunRequestRules
 
                 if (reference.Parsed is null)
                 {
-                    return new("env", "values must be kp:// references to an env value or an item");
+                    return new("env", "values must be ids from find");
                 }
 
                 // An agent's run has no folder or terminal to choose a stage from, so the reference names its own.
                 if (reference.Parsed is StageFreeReference)
                 {
-                    return new("env", "an env value's reference names its stage: kp://<project>/<stage>/<KEY>");
+                    return new("env", "a project key's id names its environment: kp://<project>/<environment>/<KEY>");
                 }
             }
 
@@ -277,7 +282,7 @@ public static class RunRequestRules
 
         if (run.Profile is { } profile && !EnvProfileNames.IsValid(profile, out _))
         {
-            return new("profile", "must be a stage name: lowercase letters, digits and '-'");
+            return new("environment", "must be an environment's name: lowercase letters, digits and '-'");
         }
 
         if (run.Keys is { } keys)

@@ -93,18 +93,19 @@ ask() {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci-probe","version":"1.0.0"}}}'
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
     jq -cn --argjson id "$id" --arg entry "$entry" --arg field "$field" \
-      '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"request_credential",arguments:{entry:$entry,field:$field,reason:"ci mode probe"}}}'
+      '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"ask",arguments:{ids:[$entry + "#" + $field],reason:"ci mode probe"}}}'
     await_replies 20 "$out" "$id" || true
   } | "$CLI" mcp --vault "$VAULT" --audit-log "$AUDIT" --approver "$PIPE" ${label[@]+"${label[@]}"} ${expose[@]+"${expose[@]}"} "$@" \
         >"$out" 2>"$WORK/mcp-stderr.txt" || die "keypaste mcp exited non-zero"
 }
 
-released() { jq -e --argjson id "$1" --arg v "$2" 'select(.id == $id) | .result.isError == false and .result.structuredContent.value == $v' <"$3" >/dev/null; }
+released() { jq -e --argjson id "$1" --arg v "$2" 'select(.id == $id) | .result.isError == false and (.result.content[0].text | fromjson | .values | to_entries[0].value) == $v' <"$3" >/dev/null; }
 
 # Whether a call's result says something, and whether it was an error. Slurped, as verify-mcp-stdio.sh
 # explains, so the status means the same thing on every jq.
 says() { jq -se --argjson id "$1" --arg text "$3" 'any(.[]; .id == $id and (.result.content[0].text | contains($text)))' <"$2" >/dev/null; }
-refused() { jq -se --argjson id "$1" 'any(.[]; .id == $id and .result.isError == true)' <"$2" >/dev/null; }
+# A person's own no is an answer rather than an error, so a refusal is read by what it says of itself.
+refused() { jq -se --argjson id "$1" 'any(.[]; .id == $id and (.result.isError == true or .result._meta["keypaste/status"] == "denied"))' <"$2" >/dev/null; }
 
 agents_set() { "$CLI" agents set "$@" --vault "$VAULT" --approver "$PIPE"; }
 

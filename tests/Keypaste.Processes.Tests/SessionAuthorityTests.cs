@@ -22,15 +22,15 @@ public sealed class SessionAuthorityTests
         using var app = HeldApp.Hold(workspace);
         using var bridge = McpBridge.Start(workspace);
 
-        var listing = bridge.Call("list_entry_names");
-        var asked = bridge.Send("request_credential", Request());
+        var listing = bridge.Call("find");
+        var asked = bridge.Send("ask", Request());
         app.WaitFor("^prompt client");
         app.Send("deny");
         var denied = bridge.Reply(asked);
 
         Assert.False(McpBridge.IsError(listing));
         Assert.Contains("DEPLOY_KEY", listing.ToString(), StringComparison.Ordinal);
-        Assert.True(McpBridge.IsError(denied));
+        Assert.Contains("denied this request", denied.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(_secret, string.Join('\n', bridge.Process.Output), StringComparison.Ordinal);
         Assert.Equal(0, bridge.Close());
 
@@ -75,8 +75,8 @@ public sealed class SessionAuthorityTests
         app.WaitFor("^locked");
 
         using var bridge = McpBridge.Start(workspace);
-        Assert.True(McpBridge.IsError(bridge.Call("list_entry_names")));
-        Assert.True(McpBridge.IsError(bridge.Call("request_credential", Request())));
+        Assert.True(McpBridge.IsError(bridge.Call("find")));
+        Assert.True(McpBridge.IsError(bridge.Call("ask", Request())));
         Assert.Equal(0, bridge.Close());
 
         var lines = Workspace.Lines(workspace.BridgeLog);
@@ -101,7 +101,7 @@ public sealed class SessionAuthorityTests
 
             using (var bridge = McpBridge.Start(workspace))
             {
-                Assert.False(McpBridge.IsError(bridge.Call("list_entry_names")));
+                Assert.False(McpBridge.IsError(bridge.Call("find")));
                 Assert.Equal(0, bridge.Close());
             }
 
@@ -115,5 +115,5 @@ public sealed class SessionAuthorityTests
         Assert.Equal(0, after.WaitForExit());
     }
 
-    private static JsonObject Request() => new() { ["entry"] = _entry, ["field"] = "password", ["reason"] = "ci session probe" };
+    private static JsonObject Request() => new() { ["ids"] = new JsonArray(_entry + "#password"), ["reason"] = "ci session probe" };
 }

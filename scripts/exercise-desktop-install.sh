@@ -403,14 +403,14 @@ approval() {
   {
     printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"install-check","version":"1.0.0"}}}'
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-    printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"request_credential\",\"arguments\":{\"entry\":\"$ENTRY_GROUP/$ENTRY_TITLE\",\"field\":\"username\",\"reason\":\"4.7b reads back the username the installed app saved\"}}}"
+    printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"ask\",\"arguments\":{\"ids\":[\"$ENTRY_GROUP/$ENTRY_TITLE#username\"],\"reason\":\"4.7b reads back the username the installed app saved\"}}}"
     sleep 10
   } | "$KP" mcp --vault "$VAULT_NATIVE" --expose "$ENTRY_GROUP/**" --approver "$pipe" \
       --client-label install-check > "$response" 2> "$OUT/mcp-stderr.txt" || true
   act request jq -e 'select(.id == 2) | .result' "$response" || true
 
   fact mcp_error "$(jq -r 'select(.id == 2) | .result.isError' "$response" 2>/dev/null | tr -d '\r')"
-  fact username_readback "$(jq -r 'select(.id == 2) | .result.structuredContent.value // empty' "$response" 2>/dev/null | tr -d '\r')"
+  fact username_readback "$(jq -r 'select(.id == 2) | .result.content[0].text | fromjson? | .values.username // empty' "$response" 2>/dev/null | tr -d '\r')"
   fact audit_decision "$(jq -rs '[.[] | select(.decision != null)] | last | .decision // empty' "$audit" 2>/dev/null | tr -d '\r')"
   fact audit_method "$(jq -rs '[.[] | select(.decision != null)] | last | .method // empty' "$audit" 2>/dev/null | tr -d '\r')"
 

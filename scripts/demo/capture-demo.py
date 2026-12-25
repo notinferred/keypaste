@@ -205,7 +205,7 @@ def main():
         }))
         client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-        asked = client.ask(tool(2, "request_value", {"project": PROJECT, "stage": STAGE, "variable": KEY, "reason": REASON}))
+        asked = client.ask(tool(2, "ask", {"ids": [f"kp://{PROJECT}/{STAGE}/{KEY}"], "reason": REASON}))
         app.wait_for("value-prompt title=")
         frame("value-asked")
         time.sleep(2.2)
@@ -222,7 +222,7 @@ def main():
         used = client.reply(asked)
         time.sleep(3.0)
 
-        asked = client.ask(tool(3, "run", {"command": ["./deploy.sh"], "directory": project, "project": PROJECT, "profile": STAGE, "keys": [KEY], "reason": REASON}))
+        asked = client.ask(tool(3, "run", {"command": ["./deploy.sh"], "directory": project, "project": PROJECT, "environment": STAGE, "keys": [KEY], "reason": REASON}))
         app.wait_for("run-prompt title=")
         frame("run-asked")
         time.sleep(2.2)
@@ -237,9 +237,9 @@ def main():
         client.close()
     app.close()
 
-    if used["result"].get("isError") or used["result"]["structuredContent"]["outcome"] != "use_once":
+    if used["result"].get("isError") or json.loads(used["result"]["content"][0]["text"])["status"] != "typed for one run":
         sys.exit("capture: the typed value was not used once")
-    if ran["result"].get("isError") or ran["result"]["structuredContent"]["exit_code"] != 0:
+    if ran["result"].get("isError") or json.loads(ran["result"]["content"][0]["text"].splitlines()[0])["exit"] != 0:
         sys.exit("capture: the run did not deploy")
 
     recorded = json.dumps(tape.events) + "\n".join(app.lines)

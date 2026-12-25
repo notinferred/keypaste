@@ -13,8 +13,8 @@ using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol;
-using ModelContextProtocol.Protocol;
 using Xunit;
+using static Keypaste.Mcp.Tests.Answers;
 
 namespace Keypaste.Mcp.Tests;
 
@@ -55,11 +55,6 @@ public sealed class RunToolTests : IDisposable
         ["reason"] = "run the pending migration",
     };
 
-    private static string TextOf(CallToolResult result) =>
-        string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
-
-    private static JsonElement Structured(CallToolResult result) => Assert.IsType<JsonElement>(result.StructuredContent);
-
     private static string? Field(string line, string name)
     {
         using var parsed = JsonDocument.Parse(line);
@@ -93,8 +88,8 @@ public sealed class RunToolTests : IDisposable
         AssertNoValue(harness.Transcript);
         AssertNoValue(harness.AuditText);
         AssertNoValue(owner.Log.Text());
-        Assert.Equal(0, Structured(result).GetProperty("exit_code").GetInt32());
-        Assert.True(Structured(result).GetProperty("replacements").GetInt32() >= 10);
+        Assert.Equal(0, JsonOf(result).GetProperty("exit").GetInt32());
+        Assert.True(JsonOf(result).GetProperty("hidden").GetInt32() >= 10);
     }
 
     /// <summary>A text a placeholder filled into a value is scrubbed wherever it is printed on its own, under that value's name.</summary>
@@ -111,9 +106,9 @@ public sealed class RunToolTests : IDisposable
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
         Assert.False(result.IsError, TextOf(result));
-        Assert.Equal(["DATABASE_URL"], Structured(result).GetProperty("injected").EnumerateArray().Select(name => name.GetString()));
-        Assert.Equal("[keypaste:DATABASE_URL]", Structured(result).GetProperty("stdout").GetString()!.Trim());
-        Assert.Equal("[keypaste:DATABASE_URL]", Structured(result).GetProperty("stderr").GetString()!.Trim());
+        Assert.Equal(["DATABASE_URL"], Strings(JsonOf(result), "used"));
+        Assert.Equal("[keypaste:DATABASE_URL]", StdoutOf(result).Trim());
+        Assert.Equal("[keypaste:DATABASE_URL]", StderrOf(result).Trim());
         AssertNoValue(TextOf(result));
     }
 
@@ -133,7 +128,7 @@ public sealed class RunToolTests : IDisposable
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
         Assert.False(result.IsError, TextOf(result));
-        var stdout = Structured(result).GetProperty("stdout").GetString()!.ReplaceLineEndings("\n");
+        var stdout = StdoutOf(result).ReplaceLineEndings("\n");
         Assert.Contains("[keypaste:DEPLOY_KEY]\nsame=yes\n", stdout, StringComparison.Ordinal);
         var path = stdout.Split('\n').Single(line => line.StartsWith("path=", StringComparison.Ordinal))["path=".Length..];
         Assert.DoesNotContain(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("key-" + _core)), stdout, StringComparison.Ordinal);
@@ -142,6 +137,7 @@ public sealed class RunToolTests : IDisposable
         AssertNoValue(owner.Log.Text());
     }
 
+    /// <summary>How it ended and what it used come first, and what the command printed after, marked as its own words.</summary>
     [Fact]
     public async Task ExitCodeAndBothStreams_ComeBack()
     {
@@ -152,13 +148,8 @@ public sealed class RunToolTests : IDisposable
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--print", "hello", "--stderr", "oops", "--exit", "3"), cancellationToken: Token);
 
         Assert.False(result.IsError);
-        var structured = Structured(result);
-        Assert.Equal(3, structured.GetProperty("exit_code").GetInt32());
-        Assert.Equal("hello", structured.GetProperty("stdout").GetString()!.Trim());
-        Assert.Equal("oops", structured.GetProperty("stderr").GetString()!.Trim());
-        Assert.Equal(["DATABASE_URL", "TOKEN"], structured.GetProperty("injected").EnumerateArray().Select(name => name.GetString()));
-        Assert.StartsWith("keypaste: RAN.", TextOf(result), StringComparison.Ordinal);
-        Assert.Contains("A command can still reveal a value in another form", TextOf(result), StringComparison.Ordinal);
+        Assert.StartsWith("""{"exit":3,"used":["DATABASE_URL","TOKEN"]}""" + "\n" + ToolText.OutputFollows + "\n", TextOf(result), StringComparison.Ordinal);
+        Assert.Equal(("hello", "oops"), (StdoutOf(result).Trim(), StderrOf(result).Trim()));
     }
 
     [Fact]
@@ -171,7 +162,7 @@ public sealed class RunToolTests : IDisposable
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--touch", marker), cancellationToken: Token);
 
-        Assert.True(result.IsError);
+        Assert.Equal(ToolText.DeniedByHuman, TextOf(result));
         Assert.False(File.Exists(marker));
         Assert.Equal(1, owner.Asked);
 
@@ -189,7 +180,7 @@ public sealed class RunToolTests : IDisposable
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--has-line", owner.Log.Path, "\"tool\":\"run\""), cancellationToken: Token);
 
-        Assert.Contains("audit=found", Structured(result).GetProperty("stdout").GetString(), StringComparison.Ordinal);
+        Assert.Contains("audit=found", StdoutOf(result), StringComparison.Ordinal);
         Assert.Empty(harness.AuditLines());
 
         var root = Assert.Single(owner.Log.Lines());
@@ -232,7 +223,7 @@ public sealed class RunToolTests : IDisposable
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--read-stdin"), cancellationToken: Token);
 
-        Assert.Equal("stdin=0", Structured(result).GetProperty("stdout").GetString()!.Trim());
+        Assert.Equal("stdin=0", StdoutOf(result).Trim());
     }
 
     [Fact]
@@ -247,7 +238,7 @@ public sealed class RunToolTests : IDisposable
         {
             var result = await client.CallToolAsync(ToolText.RunToolName, Run("--stdout", "TOKEN", "KEYPASTE_RUN_TOOL_PROBE"), cancellationToken: Token);
 
-            var stdout = Structured(result).GetProperty("stdout").GetString()!.ReplaceLineEndings("\n");
+            var stdout = StdoutOf(result).ReplaceLineEndings("\n");
             Assert.Contains("TOKEN=[keypaste:TOKEN]\n", stdout, StringComparison.Ordinal);
             Assert.Contains("KEYPASTE_RUN_TOOL_PROBE=\n", stdout, StringComparison.Ordinal);
         }
@@ -272,11 +263,67 @@ public sealed class RunToolTests : IDisposable
             var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
             Assert.True(result.IsError);
-            Assert.Contains("\"directory\" argument", TextOf(result), StringComparison.Ordinal);
+            Assert.Contains("Nobody was asked: directory must", TextOf(result), StringComparison.Ordinal);
         }
 
         Assert.Equal(0, owner.Asked);
         Assert.All(harness.AuditLines(), line => Assert.Equal("invalid-request", Field(line, "method")));
+    }
+
+    /// <summary>S-0024: the refusal named neither the line break nor a way around it, and the agent tried the same command again.</summary>
+    [Fact]
+    public async Task ALineBreakInTheCommand_IsNamed_WithTheWayAroundIt()
+    {
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+
+        var result = await client.CallToolAsync(ToolText.RunToolName, Run("--print", "first\nsecond"), cancellationToken: Token);
+
+        Assert.True(result.IsError);
+        Assert.Contains("line break", TextOf(result), StringComparison.Ordinal);
+        Assert.Contains("put that text in a file and pass its path", TextOf(result), StringComparison.Ordinal);
+        Assert.Equal(0, owner.Asked);
+    }
+
+    /// <summary>A key named slightly wrong comes back with the right one, and one the project lacks with how the person can give it.</summary>
+    [Theory]
+    [InlineData("TOKENS", "Closest: kp://acme-api/dev/TOKEN")]
+    [InlineData("RESEND_KEY", "Call ask with kp://acme-api/dev/RESEND_KEY and the person can type it")]
+    public async Task AKeyTheProjectLacks_IsAnsweredWithTheNextStep(string key, string said)
+    {
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var run = Run("--print", "x");
+        run["keys"] = new[] { key };
+
+        var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
+
+        Assert.True(result.IsError);
+        Assert.Contains(said, TextOf(result), StringComparison.Ordinal);
+        Assert.Equal(0, owner.Asked);
+    }
+
+    /// <summary>The ids find gives are what env takes, for an item's field as for a project's key.</summary>
+    [Fact]
+    public async Task EnvTakesTheIdsFindGives()
+    {
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
+        await using var harness = new McpHarness(owner.PipeName, VaultPath);
+        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var found = JsonOf(await client.CallToolAsync(ToolText.FindToolName, new Dictionary<string, object?> { ["project"] = "acme-api" }, cancellationToken: Token));
+        var item = found.GetProperty("items").EnumerateArray().Single(each => each.GetProperty("name").GetString() == "env/acme-api/TOKEN").GetProperty("id").GetString();
+        var run = Run("--stdout", "API_TOKEN", "DB");
+        run.Remove("project");
+        run["env"] = new Dictionary<string, string> { ["API_TOKEN"] = $"{item}#password", ["DB"] = "kp://acme-api/dev/DATABASE_URL" };
+
+        var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
+
+        Assert.False(result.IsError, TextOf(result));
+        Assert.Contains("API_TOKEN=[keypaste:API_TOKEN]", StdoutOf(result), StringComparison.Ordinal);
+        Assert.Contains("DB=[keypaste:DB]", StdoutOf(result), StringComparison.Ordinal);
+        AssertNoValue(harness.Transcript);
     }
 
     [Fact]
@@ -303,14 +350,13 @@ public sealed class RunToolTests : IDisposable
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
         var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
         var run = Run("--sleep", "60");
-        run["timeout_seconds"] = 2;
+        run["timeout"] = 2;
 
         var result = await client.CallToolAsync(ToolText.RunToolName, run, cancellationToken: Token);
 
         Assert.False(result.IsError);
-        Assert.Equal(JsonValueKind.Null, Structured(result).GetProperty("exit_code").ValueKind);
-        Assert.True(Structured(result).GetProperty("timed_out").GetBoolean());
-        Assert.Contains("timed out after 2 s and was stopped", TextOf(result), StringComparison.Ordinal);
+        Assert.Equal(2, JsonOf(result).GetProperty("stopped_after_seconds").GetInt32());
+        Assert.False(JsonOf(result).TryGetProperty("exit", out _));
     }
 
     [Fact]
@@ -431,17 +477,6 @@ public sealed class RunToolTests : IDisposable
     }
 
     [Fact]
-    public async Task NoAllowRun_OmitsTheTool()
-    {
-        await using var harness = new McpHarness();
-        var client = await harness.StartAsync();
-
-        var tools = await client.ListToolsAsync(cancellationToken: Token);
-
-        Assert.Equal([ToolText.FindToolName, ToolText.ListToolName, ToolText.AttachmentToolName, ToolText.CredentialToolName, ToolText.ItemChangeToolName, ToolText.SetToolName, ToolText.SaveToolName, ToolText.ValueToolName], tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
-    }
-
-    [Fact]
     public async Task TheToolList_MarksRunDestructiveAndOpenWorld()
     {
         await using var harness = new McpHarness();
@@ -480,8 +515,8 @@ public sealed class RunToolTests : IDisposable
         var client = await harness.StartAsync("--expose", "env/**");
 
         await client.CallToolAsync(
-            ToolText.CredentialToolName,
-            new Dictionary<string, object?> { ["entry"] = "env/dev/STRIPE_KEY", ["field"] = "password", ["reason"] = "deploy" },
+            ToolText.AskToolName,
+            new Dictionary<string, object?> { ["ids"] = new[] { "env/dev/STRIPE_KEY#password" }, ["reason"] = "deploy" },
             cancellationToken: Token);
 
         var attached = Assert.Single(harness.Approver.Attached);
@@ -497,8 +532,8 @@ public sealed class RunToolTests : IDisposable
         var client = await harness.StartAsync("--expose", "env/**");
 
         await client.CallToolAsync(
-            ToolText.CredentialToolName,
-            new Dictionary<string, object?> { ["entry"] = "env/acme-api/TOKEN", ["field"] = "password", ["reason"] = "deploy" },
+            ToolText.AskToolName,
+            new Dictionary<string, object?> { ["ids"] = new[] { "env/acme-api/TOKEN#password" }, ["reason"] = "deploy" },
             cancellationToken: Token);
 
         Assert.Equal(

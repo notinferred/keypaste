@@ -38,7 +38,7 @@ public sealed partial class SessionLifecycleTests
         Assert.NotEqual(first.Session, second.Session);
         using (var bridge = McpBridge.Start(workspace))
         {
-            var waiting = bridge.Send("request_credential", Request());
+            var waiting = bridge.Send("ask", Request());
             app.WaitForOutput("^asking");
             app.CloseInput();
             app.WaitForOutput("^shut down");
@@ -60,7 +60,7 @@ public sealed partial class SessionLifecycleTests
         {
             killed = Serving(app, 1);
             using var bridge = McpBridge.Start(workspace);
-            var waiting = bridge.Send("request_credential", Request());
+            var waiting = bridge.Send("ask", Request());
             app.WaitForOutput("^asking");
             app.Kill();
             var reply = bridge.Reply(waiting);
@@ -161,7 +161,7 @@ public sealed partial class SessionLifecycleTests
 
         using (var bridge = McpBridge.Start(workspace, vault: chosen))
         {
-            var listing = bridge.Send("list_entry_names");
+            var listing = bridge.Send("find");
             app.WaitForOutput("^waiting row requester=ci-probe asked=item names");
             app.WaitForOutput("^card shown");
             Assert.DoesNotContain(app.Output, line => line == "window shown");
@@ -268,7 +268,7 @@ public sealed partial class SessionLifecycleTests
     private static void AssertListedBy(Workspace workspace, string session)
     {
         using var bridge = McpBridge.Start(workspace);
-        var listing = bridge.Call("list_entry_names");
+        var listing = bridge.Call("find");
         Assert.False(McpBridge.IsError(listing));
         Assert.Contains("DEPLOY_KEY", listing.ToString(), StringComparison.Ordinal);
         Assert.Equal(0, bridge.Close());
@@ -281,7 +281,7 @@ public sealed partial class SessionLifecycleTests
     private static List<JsonElement> Ask(Workspace workspace, string vault)
     {
         using var bridge = McpBridge.Start(workspace, vault: vault);
-        List<JsonElement> replies = [bridge.Call("list_entry_names"), bridge.Call("request_credential", Request())];
+        List<JsonElement> replies = [bridge.Call("find"), bridge.Call("ask", Request())];
         Assert.Equal(0, bridge.Close());
         return replies;
     }
@@ -289,7 +289,7 @@ public sealed partial class SessionLifecycleTests
     private static string Text(JsonElement reply) =>
         string.Join(' ', reply.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!.Split('\n'));
 
-    private static JsonObject Request() => new() { ["entry"] = _entry, ["field"] = "password", ["reason"] = "ci lifecycle probe" };
+    private static JsonObject Request() => new() { ["ids"] = new JsonArray(_entry + "#password"), ["reason"] = "ci lifecycle probe" };
 
     [GeneratedRegex("^status serving ([0-9a-f]+) as process [0-9]+ on (.*)$")]
     private static partial Regex ServingRegex();

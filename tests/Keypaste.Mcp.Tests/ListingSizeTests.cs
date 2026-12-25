@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
@@ -67,8 +68,8 @@ public sealed class ListingSizeTests
     }
 
     /// <summary>
-    /// A vault too big for one reply is listed with the names that fit, not as an empty listing, and the agent is told it
-    /// is not the whole list.
+    /// A vault too big for one reply is shown by the names that fit, not as an empty one, and the agent is told it
+    /// is not the whole list and how to find the rest.
     /// </summary>
     [Fact]
     public async Task AVaultTooBigForOneReply_StillListsTheNamesThatFit()
@@ -80,50 +81,20 @@ public sealed class ListingSizeTests
         var call = await ListingCall.ReadAsync(client, harness, Token);
 
         Assert.False(call.Result.IsError, call.Report());
-        Assert.True(call.Structured.GetProperty("count").GetInt32() > 0, call.Report());
+        Assert.Equal(FindTool.MaximumListed, call.Overview.GetProperty("items").GetArrayLength());
         Assert.Contains("SERVICE_ACCOUNT_ACCESS_TOKEN_AB_0000", call.Text, StringComparison.Ordinal);
-        Assert.True(call.Structured.GetProperty("truncated").GetBoolean());
-        Assert.Contains(ToolText.ListingIncomplete, call.Text, StringComparison.Ordinal);
+        Assert.Contains("search with text", call.Overview.GetProperty("more").GetString(), StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// A cut-off listing never presents itself as an inventory of the vault.
-    /// </summary>
-    /// <remarks>
-    /// The header is asserted, not only the trailer. It is the line a model summarizes from, and
-    /// "1000 items, within --expose env/**" reads as a complete count — the old trailer named a number
-    /// the bound no longer uses, and sat after a block of untrusted names long enough to be skimmed.
-    /// </remarks>
-    [Fact]
-    public async Task AListingThatWasCutOff_NeverClaimsToBeTheWholeVault()
-    {
-        var (approver, harness, client) = await ConnectedAsync(Crowd(1000));
-        await using var _ = approver;
-        await using var __ = harness;
-
-        var call = await ListingCall.ReadAsync(client, harness, Token);
-        var text = call.Text;
-        var header = text.Split('\n')[0];
-
-        // Reported on the failing path, because a bare sub-string failure says nothing about which
-        // refusal came back.
-        if (!header.Contains("not all of them", StringComparison.Ordinal))
-        {
-            Assert.Fail($"the header did not say the listing was cut off.{Environment.NewLine}{call.Report()}");
-        }
-
-        Assert.DoesNotContain("cut off at", text, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// A listing that nearly fills one message is not truncated, and does not say it was.
+    /// A listing that nearly fills one message is counted exactly, since its owner said it was whole.
     /// </summary>
     /// <remarks>
     /// Whether a listing is complete is the owner's claim, never a count the bridge compares with a
     /// cap. Seven hundred short names with their handles are most of the 711 that fit one frame.
     /// </remarks>
     [Fact]
-    public async Task AListingThatNearlyFillsAMessage_IsNotReportedAsTruncated()
+    public async Task AListingThatNearlyFillsAMessage_IsCountedExactly()
     {
         var (approver, harness, client) = await ConnectedAsync(
             [.. Enumerable.Range(0, 700).Select(i => new ListedEntry(new EntryName("env/dev", $"KEY_{i:D4}"), [], []))]);
@@ -133,9 +104,7 @@ public sealed class ListingSizeTests
 
         var call = await ListingCall.ReadAsync(client, harness, Token);
 
-        Assert.False(call.Structured.GetProperty("truncated").GetBoolean(), call.Report());
-        Assert.Equal(700, call.Structured.GetProperty("count").GetInt32());
-        Assert.DoesNotContain(ToolText.ListingIncomplete, call.Text, StringComparison.Ordinal);
+        Assert.Equal(700 - FindTool.MaximumListed, call.Overview.GetProperty("more").GetInt32());
     }
 
     /// <summary>
@@ -158,15 +127,13 @@ public sealed class ListingSizeTests
         await using var __ = harness;
 
         var call = await ListingCall.ReadAsync(client, harness, Token);
-        var structured = call.Structured;
 
-        Assert.True(structured.GetProperty("truncated").GetBoolean(), call.Report());
-        Assert.NotEqual(1000, structured.GetProperty("count").GetInt32());
+        Assert.Equal(JsonValueKind.String, call.Overview.GetProperty("more").ValueKind);
         Assert.DoesNotContain("personal/banking", call.Text, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// One name too big for any frame leaves an empty listing that says why, not one that reads as
+    /// One name too big for any frame leaves an answer that says something is missing, not one that reads as
     /// an empty vault.
     /// </summary>
     [Fact]
@@ -181,13 +148,12 @@ public sealed class ListingSizeTests
         var call = await ListingCall.ReadAsync(client, harness, Token);
 
         Assert.False(call.Result.IsError, call.Report());
-        Assert.Equal(0, call.Structured.GetProperty("count").GetInt32());
-        Assert.True(call.Structured.GetProperty("truncated").GetBoolean());
-        Assert.Contains(ToolText.ListingIncomplete, call.Text, StringComparison.Ordinal);
+        Assert.Empty(call.Overview.GetProperty("items").EnumerateArray());
+        Assert.Contains("search with text", call.Overview.GetProperty("more").GetString(), StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// A listing that came back without structured content says which refusal it was.
+    /// An answer that is not an overview says which refusal it was.
     /// </summary>
     /// <remarks>
     /// This is the shape a failure once seen on <c>windows-2025</c> had — an error result where a
@@ -197,7 +163,7 @@ public sealed class ListingSizeTests
     /// separate three of them.
     /// </remarks>
     [Fact]
-    public async Task AListingThatCameBackWithoutStructuredContent_SaysWhatCameBackInstead()
+    public async Task AnAnswerThatIsNotAnOverview_SaysWhatCameBackInstead()
     {
         var (approver, harness, client) = await UnansweredAsync();
         await using var _ = approver;
@@ -205,11 +171,11 @@ public sealed class ListingSizeTests
 
         var call = await ListingCall.ReadAsync(client, harness, Token);
 
-        var complaint = Assert.Throws<InvalidOperationException>(() => call.Structured).Message;
+        var complaint = Assert.Throws<InvalidOperationException>(() => call.Overview).Message;
 
         // The whole constant, not a fragment: the quoted bound has to hold a refusal entire, or the
         // two Failed causes stop being distinguishable at exactly the point somebody needs them.
-        Assert.Contains(ToolText.NoApproverForListing, complaint, StringComparison.Ordinal);
+        Assert.Contains(ToolText.NoApprover, complaint, StringComparison.Ordinal);
         Assert.Contains("no-approver", complaint, StringComparison.Ordinal);
         Assert.Contains("isError: True", complaint, StringComparison.Ordinal);
 
@@ -241,11 +207,10 @@ public sealed class ListingSizeTests
         await using var __ = harness;
 
         var released = await client.CallToolAsync(
-            ToolText.CredentialToolName,
+            ToolText.AskToolName,
             new Dictionary<string, object?>
             {
-                ["entry"] = "env/dev/STRIPE_KEY",
-                ["field"] = "password",
+                ["ids"] = new[] { "env/dev/STRIPE_KEY#password" },
                 ["reason"] = "deploy the billing service to staging",
             },
             cancellationToken: Token);

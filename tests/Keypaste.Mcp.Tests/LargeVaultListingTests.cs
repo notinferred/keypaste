@@ -96,8 +96,7 @@ public sealed class LargeVaultListingTests : IAsyncLifetime
     private static Dictionary<string, object?> Ask() =>
         new()
         {
-            ["entry"] = "env/dev/STRIPE_KEY",
-            ["field"] = "password",
+            ["ids"] = new[] { "env/dev/STRIPE_KEY#password" },
             ["reason"] = "deploy the billing service to staging",
         };
 
@@ -131,13 +130,11 @@ public sealed class LargeVaultListingTests : IAsyncLifetime
         var text = call.Text;
 
         Assert.False(call.Result.IsError, call.Report());
-        Assert.True(call.Structured.GetProperty("truncated").GetBoolean());
-        Assert.True(call.Structured.GetProperty("count").GetInt32() > 0);
-        Assert.Contains(ToolText.ListingIncomplete, text, StringComparison.Ordinal);
+        Assert.Contains("search with text", call.Overview.GetProperty("more").GetString(), StringComparison.Ordinal);
 
         // The bridge may drop names from what the owner sent it, so the owner's line covers at least what the agent read.
         var shown = Assert.Single(_log!.Lines()).GetProperty("shown");
-        Assert.InRange(call.Structured.GetProperty("count").GetInt32(), 1, shown.GetProperty("count").GetInt32());
+        Assert.InRange(call.Overview.GetProperty("items").GetArrayLength(), 1, shown.GetProperty("count").GetInt32());
         Assert.Equal(shown.GetProperty("count").GetInt32(), shown.GetProperty("items").GetArrayLength());
 
         // A listing is names. Nothing about running out of room turns it into a credential path.
@@ -165,12 +162,12 @@ public sealed class LargeVaultListingTests : IAsyncLifetime
 
         _human.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var first = await client.CallToolAsync(ToolText.CredentialToolName, Ask(), cancellationToken: Token);
+        var first = await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token);
         Assert.Contains(_sentinel, TextOf(first), StringComparison.Ordinal);
 
-        await client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token);
+        await client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token);
 
-        var again = await client.CallToolAsync(ToolText.CredentialToolName, Ask(), cancellationToken: Token);
+        var again = await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token);
         Assert.Contains(_sentinel, TextOf(again), StringComparison.Ordinal);
 
         Assert.Equal(["prompt", "exposure", "prompt"], MethodsOf(harness));
