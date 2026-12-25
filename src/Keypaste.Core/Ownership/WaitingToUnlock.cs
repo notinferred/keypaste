@@ -443,9 +443,14 @@ public sealed class WaitingToUnlock
         AgentReceipts.Drain(_written.Task, WriteUnwritten);
     }
 
-    /// <summary>Tries every line still unwritten on the quit's own thread, since on a busy computer no other may come free within its second.</summary>
+    /// <summary>Tries the lines still unwritten on the quit's own thread, since on a busy computer no other may come free within its second.</summary>
+    /// <remarks>
+    /// A pass has a tenth of a second whenever it begins. On a disk that stalls it stops between two lines once their time is over: an agent's
+    /// goes back to its bridge, which would otherwise be told of a write under way and leave the line to the app, so agents' lines come first.
+    /// </remarks>
     private void WriteUnwritten()
     {
+        var began = Stopwatch.GetTimestamp();
         List<UnlockWait> unwritten;
         lock (_gate)
         {
@@ -453,7 +458,22 @@ public sealed class WaitingToUnlock
             unwritten.ForEach(request => Claim(request));
         }
 
-        Notify([.. unwritten.Select(Publish).OfType<UnlockWaitEnded>()]);
+        var agents = unwritten.Where(request => request.Kind == UnlockWaitKind.Agent).ToList();
+
+        // An agent's time can end while a later line is tried, and this pass may be the last, so each is looked at once more at its end.
+        Notify([
+            .. agents.Select(request => Publish(request, tries: !IsOver(_handedBackAtClose))).OfType<UnlockWaitEnded>(),
+            .. unwritten.Except(agents).Select(request => Publish(request, tries: !IsOver(AgentWaitReceipts.CloseGrace))).OfType<UnlockWaitEnded>(),
+            .. agents.Where(_ => IsOver(_handedBackAtClose)).Select(request => Publish(request, tries: false)).OfType<UnlockWaitEnded>(),
+        ]);
+
+        bool IsOver(TimeSpan limit)
+        {
+            lock (_gate)
+            {
+                return Stopwatch.GetElapsedTime(began) >= WriteAgain && _closingAt is { } at && Stopwatch.GetElapsedTime(at) >= limit;
+            }
+        }
     }
 
     // Under the gate.
@@ -562,8 +582,10 @@ public sealed class WaitingToUnlock
     }
 
     /// <summary>Records a claimed request's end and lets it go, trying the log once.</summary>
+    /// <param name="request">The request.</param>
+    /// <param name="tries">False once a quit's time for the line is over, which gives it up without trying the log.</param>
     /// <returns>What to tell of it, or null when it was told already, another thread has it, or an agent's line is still owed, which tells it once written.</returns>
-    private UnlockWaitEnded? Publish(UnlockWait request)
+    private UnlockWaitEnded? Publish(UnlockWait request, bool tries = true)
     {
         Ending? ending;
         lock (_gate)
@@ -577,7 +599,7 @@ public sealed class WaitingToUnlock
         }
 
         var busy = false;
-        bool? recorded = NeedsRecord(request, ending.Outcome) ? Record(request, ending.Outcome, ending.Owed, out busy) : null;
+        bool? recorded = NeedsRecord(request, ending.Outcome) ? tries && Record(request, ending.Outcome, ending.Owed, out busy) : null;
         lock (_gate)
         {
             ending.Trying = false;
@@ -713,9 +735,9 @@ public sealed class WaitingToUnlock
 
             return log.TryAppendNow(line, again, out busy);
         }
-        catch (ObjectDisposedException)
+        catch (Exception)
         {
-            // The log closed as keypaste quit. The requester still needs a record.
+            // Whatever failed, such as a log closed as keypaste quit, the line is still owed.
             return false;
         }
     }
