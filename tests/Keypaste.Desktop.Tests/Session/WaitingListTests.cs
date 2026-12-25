@@ -369,22 +369,31 @@ public sealed class WaitingListTests
             app.Main!.Close();
         });
 
-    /// <summary>A browser can start keypaste before any vault was made: the window opens on its own first page, with no card and nothing asked.</summary>
-    [Fact]
-    public Task A_start_by_a_request_with_no_vault_yet_opens_the_first_page_and_nothing_more_T81() =>
+    /// <summary>
+    /// A browser can start keypaste before any vault was made: the window opens on its own first page, the create form or the databases
+    /// KeePassXC last opened where there are any, with no card and nothing asked.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_start_by_a_request_with_no_vault_yet_opens_the_first_page_and_nothing_more_T81(bool keePassXcHasOne) =>
         HeadlessSession.On(() =>
         {
             using var home = new TempHome();
+            using var theirs = new TempVault();
             using var claim = Claim(home);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(home.Path), Claim = claim, Notifications = new NoSystemNotifications() };
+            var ini = Path.Combine(home.Path, "keepassxc.ini");
+            File.WriteAllText(ini, $"[General]\nLastOpenedDatabases={theirs.Path_.Replace('\\', '/')}\n");
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(home.Path), Claim = claim, Notifications = new NoSystemNotifications(), KeePassXcConfigs = () => keePassXcHasOne ? [ini] : [] };
             app.Launch(lifetime, forRequest: true);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             WindowInput.Drain();
 
             var screen = Screen(app);
-            Assert.True(screen.ShowsWelcome, "keypaste opened on something other than its first page");
+            Assert.NotNull(screen.FirstRun);
+            Assert.Equal((!keePassXcHasOne, keePassXcHasOne), (screen.IsCreating, screen.FirstRun.IsChoosing));
             Assert.Null(screen.SelectedPath);
             Assert.False(screen.Busy, "a start by a request asked Touch ID or Windows Hello");
             Assert.True(app.Main!.IsVisible);
