@@ -1,0 +1,72 @@
+# Runs chosen tests of the commit this branch adds to, on Linux. It lives on throwaway branches alone and is never merged.
+# The steps repeat what ci.yml's test and desktop jobs do on Linux.
+name: chosen tests
+on:
+  push:
+    branches: ['probe/run-**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chosen-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  NUGET_XMLDOC_MODE: skip
+  MSBUILDDISABLENODEREUSE: '1'
+
+jobs:
+  groups:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      names: ${{ steps.read.outputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: read
+        run: echo "names=$(jq -c '[.groups[].name]' .github/chosen-tests.json)" >> "$GITHUB_OUTPUT"
+
+  tests:
+    name: ${{ matrix.group }}
+    needs: groups
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.groups.outputs.names) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GROUP: ${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Put the older sources under the tests, for a group that asks
+        run: python3 .github/chosen-tests.py sources "$GROUP"
+
+      # Caches are only read, so these runs take no room from ci's.
+      - uses: ./.github/actions/setup
+        with:
+          native-libraries: restore
+
+      - name: Install what the group's tests need
+        run: python3 .github/chosen-tests.py tools "$GROUP"
+
+      - name: Build and test
+        run: python3 .github/chosen-tests.py test "$GROUP"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: result-${{ matrix.group }}
+          path: chosen-tests-result.json
+          if-no-files-found: ignore
+          retention-days: 3

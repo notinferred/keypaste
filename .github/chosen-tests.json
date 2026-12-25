@@ -1,0 +1,28 @@
+{
+ "candidate": "ecfd7256e2b07d4e9d52acefd90a28f8c39c6909",
+ "old": "ecfd7256e2b07d4e9d52acefd90a28f8c39c6909",
+ "old_tests": [],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "Level=Integration",
+   "name": "core"
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "Level=Unit",
+   "name": "core-unit"
+  },
+  {
+   "project": "tests/Keypaste.Mcp.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "Level=Integration",
+   "name": "mcp"
+  }
+ ]
+}
