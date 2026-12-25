@@ -99,10 +99,18 @@ public sealed class RowMenuButtonTests
 
     private static List<string> Headers(MenuFlyout menu) => [.. menu.Items.Select(item => item is MenuItem { Header: string header } ? header : "-")];
 
-    private static void Press(RenderedShell shell, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+    private static void Press(RenderedShell shell, PhysicalKey key)
     {
-        shell.Window.KeyPressQwerty(key, modifiers);
-        shell.Window.KeyReleaseQwerty(key, modifiers);
+        shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        RenderedShell.Drain();
+    }
+
+    private static void RightClick(RenderedShell shell, FieldRow row)
+    {
+        var at = row.TranslatePoint(new Point(20, 14), shell.Window)!.Value;
+        shell.Window.MouseDown(at, MouseButton.Right);
+        shell.Window.MouseUp(at, MouseButton.Right);
         RenderedShell.Drain();
     }
 
@@ -116,6 +124,21 @@ public sealed class RowMenuButtonTests
 
         shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
         RenderedShell.Drain();
+    }
+
+    // A pressed button is drawn a little smaller and grows back over a few frames.
+    private static void Rest(RowMenuButton more)
+    {
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Eventually.Holds(
+            () =>
+            {
+                RenderedShell.Drain();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                return more.RenderTransform?.Value.IsIdentity != false;
+            },
+            TimeSpan.FromSeconds(30),
+            "the pressed button never came to rest");
     }
 
     private static HoverActions Slot(RowMenuButton more) => more.FindAncestorOfType<HoverActions>()!;
@@ -133,10 +156,7 @@ public sealed class RowMenuButtonTests
         foreach (var label in _labels)
         {
             var row = Row(shell, label);
-            var at = row.TranslatePoint(new Point(20, 14), shell.Window)!.Value;
-            shell.Window.MouseDown(at, MouseButton.Right);
-            shell.Window.MouseUp(at, MouseButton.Right);
-            RenderedShell.Drain();
+            RightClick(shell, row);
             var menu = Opened(row);
             var offered = Headers(menu);
             menu.Hide();
@@ -191,6 +211,7 @@ public sealed class RowMenuButtonTests
             Assert.All(Rows(shell).Where(other => other != row), other => Assert.True(Slot(More(other)).Opacity == 0, $"{other.Label}'s buttons show while the pointer is on {label}"));
 
             WindowInput.Tap(shell.Window, more);
+            Rest(more);
             shell.Frame();
             Assert.Equal(still, Still());
             Opened(row).Hide();
@@ -292,24 +313,70 @@ public sealed class RowMenuButtonTests
         Assert.Equal((1, "LONG_SECRET"), (shell.Clipboard.SetCount, shell.Clipboard.Content));
     });
 
-    /// <summary>Escape held on the menu closes it and nothing behind it.</summary>
-    [Fact]
-    public Task Escape_held_on_the_menu_closes_the_menu_alone() => HeadlessSession.On(() =>
+    /// <summary>Escape held on the menu closes it and nothing behind it, however the menu was opened and whether or not the row has keys of its own.</summary>
+    [Theory]
+    [InlineData("Region", "keyboard")]
+    [InlineData("Region", "click")]
+    [InlineData("notes.txt", "keyboard")]
+    [InlineData("notes.txt", "click")]
+    [InlineData("notes.txt", "right-click")]
+    public Task Escape_held_on_the_menu_closes_the_menu_alone(string label, string by) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-row-more-escape-", Seed);
         var entries = Open(shell);
         shell.Shell.SearchBar.Text = "box";
         shell.Settle();
-        var row = Row(shell, "Region");
-        Assert.True(More(row).Focus(NavigationMethod.Tab));
-        Press(shell, PhysicalKey.Enter);
+        var row = Row(shell, label);
+
+        if (by == "keyboard")
+        {
+            Assert.True(More(row).Focus(NavigationMethod.Tab));
+            Press(shell, PhysicalKey.Enter);
+        }
+        else if (by == "click")
+        {
+            shell.Hover(row);
+            WindowInput.Tap(shell.Window, More(row));
+        }
+        else
+        {
+            RightClick(shell, row);
+        }
+
         var menu = Opened(row);
 
         Hold(shell, PhysicalKey.Escape);
         Assert.False(menu.IsOpen);
-        Assert.True(shell.Shell.SearchBar.HasSearch, "the held Escape cleared the search too");
+        Assert.Equal("box", shell.Shell.SearchBar.Text);
         Assert.Equal("box", entries.Selected?.Title);
-        Assert.True(More(row).IsFocused);
+        Assert.True(by == "keyboard" ? More(row).IsFocused : row.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+    });
+
+    /// <summary>The ring round the row whose menu is open reaches past the row at both sides, and nothing round it cuts it off.</summary>
+    [Theory]
+    [InlineData("Region", 100)]
+    [InlineData("notes.txt", 100)]
+    [InlineData("notes.txt", 200)]
+    public Task The_ring_round_an_open_menus_row_is_whole(string label, int zoom) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-row-more-ring-", Seed);
+        InterfaceZoom.Set(zoom);
+        Open(shell);
+        var row = Row(shell, label);
+        shell.Hover(row);
+        WindowInput.Tap(shell.Window, More(row));
+        Opened(row);
+        shell.Settle();
+
+        var fill = row.GetVisualDescendants().OfType<Border>().First(part => part.Name == "Fill");
+        Assert.True(fill.BoxShadow.Count > 0, "the row has no ring");
+        var (left, right) = Edges(fill);
+        Assert.True(left < Edges(row).Left && right > Edges(row).Right, "the ring is no wider than the row");
+        Assert.All(fill.GetVisualAncestors().OfType<Control>().Where(part => part.ClipToBounds), part =>
+            Assert.True(Edges(part).Left <= left && Edges(part).Right >= right, $"{part.GetType().Name} {part.Name} at {Edges(part)} cuts the ring at {(left, right)}"));
+
+        (double Left, double Right) Edges(Control part) =>
+            (part.TranslatePoint(default, shell.Window)!.Value.X, part.TranslatePoint(new Point(part.Bounds.Width, 0), shell.Window)!.Value.X);
     });
 
     /// <summary>A click gives the row the keyboard as a right-click does, and a second click closes the menu.</summary>
@@ -322,6 +389,7 @@ public sealed class RowMenuButtonTests
         shell.Hover(row);
         WindowInput.Tap(shell.Window, More(row));
         var menu = Opened(row);
+        Rest(More(row));
         var under = Place(More(row), shell.Window);
         var box = menu.Items.OfType<MenuItem>().First().FindAncestorOfType<MenuFlyoutPresenter>()!;
         var top = box.PointToScreen(default).Y - shell.Window.PointToScreen(default).Y;
@@ -385,17 +453,12 @@ public sealed class RowMenuButtonTests
         var detail = Open(shell).Detail!;
         detail.EditCommand.Execute(null);
         shell.Settle();
-        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<RowMenuButton>(), button => button.IsEffectivelyVisible && button.DataContext is ItemField);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<RowMenuButton>(), button => button.IsEffectivelyVisible);
     });
 
     private static void TabTo(RenderedShell shell, FieldRow row, RowMenuButton more)
     {
-        // An attachment's row takes no keyboard of its own.
-        if (!row.Focus(NavigationMethod.Tab))
-        {
-            shell.Named<Button>("SaveAttachment").Focus(NavigationMethod.Tab);
-            Press(shell, PhysicalKey.Tab, RawInputModifiers.Shift);
-        }
+        Assert.True(row.Focus(NavigationMethod.Tab));
 
         for (var step = 0; !more.IsFocused; step++)
         {

@@ -170,6 +170,12 @@ internal sealed class RowKeys : AvaloniaObject
             menu.Closed -= OnMenuClosed;
             ((IPseudoClasses)row.Classes).Set(_underMenu, false);
             ShowKeys(row, row.IsFocused);
+
+            // A row with no keys of its own, such as an attachment's, doesn't wait for a held key when the keyboard comes back to it.
+            if (!keepsKeyboard)
+            {
+                WaitForHeld(row);
+            }
         }
     }
 

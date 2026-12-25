@@ -1007,7 +1007,7 @@
                               <!-- Save… always shows, so it keeps the row's end and ⋯ comes before it; Replace and Remove are in the row's menu. -->
                               <ctl:FieldRow Classes="item-field mono-label" Label="{Binding DisplayName}">
                                 <ctl:FieldCell Classes="words">
-                                  <ctl:FieldCell.More><ctl:RowMenuButton x:Name="AttachmentMore" Subject="{Binding DisplayName}" /></ctl:FieldCell.More>
+                                  <ctl:FieldCell.More><ctl:RowMenuButton x:Name="AttachmentMore" Subject="{Binding DisplayName}" IsVisible="{Binding !$parent[ItemsControl].((itemsvm:EntryDetailViewModel)DataContext).IsEditing}" /></ctl:FieldCell.More>
                                   <TextBlock Classes="value" Text="{Binding SizeText}" VerticalAlignment="Center" />
                                 </ctl:FieldCell>
                                 <ctl:FieldRow.Actions>

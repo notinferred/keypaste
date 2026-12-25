@@ -155,6 +155,7 @@
   <Style Selector="Border.fields ctl|GroupedRows > ContentControl,
                    Border.fields ctl|GroupedRows > ItemsControl,
                    Border.fields ItemsControl#CustomFields,
+                   Border.fields ItemsControl#AttachmentRows,
                    Border.fields ctl|FieldRow.item-field">
     <Setter Property="ClipToBounds" Value="False" />
   </Style>
