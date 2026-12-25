@@ -63,7 +63,7 @@ public readonly record struct DecidedRule(AccessRule Rule, RuleLevel Level, Rule
     /// <summary>The rule that decided it at <see cref="RuleLevel.Rule"/>, otherwise null.</summary>
     public TypeRule? By { get; init; }
 
-    /// <summary>Whether a type confirmed in this computer's app decided it, stricter than the type the vault now stores, or the rules a person set can't be followed.</summary>
+    /// <summary>Whether this computer recorded a type that is stricter, or gives less, than the type the vault now stores, or the rules a person set can't be followed.</summary>
     public bool Unconfirmed { get; init; }
 
     /// <summary>The field's type as the request was decided for it, before any confirmed type, so a read can tell it changed since.</summary>
@@ -201,6 +201,33 @@ public sealed record AgentRules
     public FieldType? ConfirmedFor(string item, string field) =>
         Records.TryGetValue(RecordKey(item, field), out var type) ? FieldTypes.OfText(type) : RecordsFull ? FieldType.Secret : null;
 
+    /// <summary>Whether this computer recorded a stricter type for a field than the vault now stores, so a looser one set elsewhere waits for the person.</summary>
+    /// <param name="item">The item's UUID as hex.</param>
+    /// <param name="field">The custom field's name.</param>
+    /// <param name="type">The type the vault stores.</param>
+    /// <returns>True until the type is confirmed here.</returns>
+    public bool WaitsFor(string item, string field, FieldType type) => ConfirmedFor(item, field) is { } recorded && IsStricter(recorded, type);
+
+    /// <summary>Decides a value of a key marked "not secret": by its type and the mark, and while the mark waits for the person, no looser than a Secret.</summary>
+    /// <param name="waits">Whether the mark waits on this computer.</param>
+    /// <param name="type">The value's type.</param>
+    /// <param name="decide">The decision these rules give a type.</param>
+    /// <returns>The decision.</returns>
+    internal static DecidedRule DecideMarked(bool waits, FieldType type, Func<FieldType, DecidedRule> decide)
+    {
+        var decided = decide(type);
+
+        if (!waits)
+        {
+            return decided.ForNotSecret();
+        }
+
+        var asSecret = decide(FieldType.Secret);
+        return (asSecret.IsStricterThan(decided) ? asSecret : decided) with { Type = type, Unconfirmed = true };
+    }
+
+    private static bool IsStricter(FieldType recorded, FieldType type) => FieldTypes.Strictness(recorded) > FieldTypes.Strictness(type);
+
     /// <summary>The key a field's record is kept under: a short hash of its item and name, so the file names neither.</summary>
     /// <param name="item">The item's UUID as hex, in any case.</param>
     /// <param name="field">The field's name.</param>
@@ -267,7 +294,7 @@ public sealed record AgentRules
             var rule = DecidedRule.Strictness(held.Rule) > DecidedRule.Strictness(decided.Rule) ? held : decided;
             var release = FieldTypes.Strictness(held.Release) > FieldTypes.Strictness(decided.Release) ? held.Release : decided.Release;
 
-            if (rule.Rule != decided.Rule || release != decided.Release)
+            if (rule.Rule != decided.Rule || release != decided.Release || IsStricter(confirmed, type))
             {
                 return rule with { Release = release, Unconfirmed = true, Type = type };
             }

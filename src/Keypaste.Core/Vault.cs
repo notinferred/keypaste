@@ -3295,6 +3295,20 @@ public sealed class Vault : IDisposable
         IsNotSecret(name, field) && Fields(name)?.Any(held => !held.IsProtected && string.Equals(held.Name, field, StringComparison.Ordinal)) == true
         && !(FilledType(name, field) is { } filled && FieldTypes.Strictness(filled) > 0);
 
+    /// <summary>Whether a marked key waits for the person on this computer: it knew one of the key's values, in any environment, as a stricter type.</summary>
+    /// <param name="rules">What this computer recorded.</param>
+    /// <param name="name">An item holding the key.</param>
+    /// <param name="key">The key.</param>
+    internal bool MarkWaits(Agents.AgentRules rules, EntryName name, string key)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ShownAlongside(name, key).Any(shown => rules.WaitsFor(shown.Item, key, shown.Type));
+        }
+    }
+
     /// <summary>What each item is to each project, as this vault holds it now, saved or not (<see cref="Projects.ProjectMemberships.Read"/>).</summary>
     internal Projects.ProjectMemberships ReadMemberships()
     {

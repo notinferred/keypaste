@@ -50,6 +50,13 @@ public interface ICredentialSource
     /// <returns>False when it has no mark, no mark shows it, or it cannot be read.</returns>
     bool IsNotSecret(EntryName name, string field) => false;
 
+    /// <summary>Whether a marked key a custom field holds waits for the person on this computer, which knew one of its values as a stricter type.</summary>
+    /// <param name="rules">What this computer recorded.</param>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The custom field's name.</param>
+    /// <returns>True when it waits, or cannot be read.</returns>
+    bool MarkWaits(Agents.AgentRules rules, EntryName name, string field) => false;
+
     /// <summary>The strictest type among the fields of the same entry a field's value fills in, so an address built from a hidden value is decided as that value is.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The field as a request names it, or a custom field's name.</param>

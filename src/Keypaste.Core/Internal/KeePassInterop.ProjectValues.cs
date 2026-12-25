@@ -72,6 +72,29 @@ internal sealed partial class KeePassInterop
         return Locate(name) is { } found && ProjectValuesOf(found.Entry).GetValueOrDefault(field);
     }
 
+    /// <summary>Each value a mark shows under one field's name in the projects its item is in, the field's own among them, with the item's UUID as hex.</summary>
+    internal IReadOnlyList<(string Item, FieldType Type)> ShownAlongside(EntryName name, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Locate(name) is not { } found)
+        {
+            return [];
+        }
+
+        var projects = ProjectsOf(found.Entry);
+
+        return
+        [
+            .. from entry in _database.RootGroup.GetEntries(true)
+               where entry.Strings.Exists(field) && !IsInBin(entry.ParentGroup) && ProjectsOf(entry).Intersect(projects, StringComparer.Ordinal).Any()
+                   && ProjectValuesOf(entry).GetValueOrDefault(field)
+               from shown in ShownFieldsOf(entry, entry)
+               where string.Equals(shown.Name, field, StringComparison.Ordinal) && !shown.IsProtected
+               select (entry.Uuid.ToHexString(), shown.Type ?? FieldType.Text),
+        ];
+    }
+
     /// <summary>
     /// Carries each renamed key's mark to its new name in the projects where the item was the last to hold the old one and no other holds the
     /// new one, so the rename reached the whole project. Otherwise the value is hidden under its new name.
