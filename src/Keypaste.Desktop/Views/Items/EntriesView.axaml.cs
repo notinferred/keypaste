@@ -1008,12 +1008,37 @@ internal sealed partial class EntriesView : UserControl
                 if (popup.IsOpen)
                 {
                     var how = _heldBeforeRules is { IsShown: false } ? NavigationMethod.Pointer : NavigationMethod.Tab;
-                    _rulesTurn.Take(() => card.GetVisualDescendants().OfType<InputElement>()
-                        .FirstOrDefault(control => control is { Focusable: true, IsTabStop: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true })?.Focus(how));
+                    _rulesTurn.Take(() => StopsIn(card).FirstOrDefault(stop => stop.IsEffectivelyEnabled)?.Focus(how));
                 }
             },
             DispatcherPriority.Input);
     }
+
+    /// <summary>
+    /// A control of the open card that turns off, as Starts hidden does once the vault's file can't be written, hands the keyboard to the next one that is on.
+    /// Avalonia would leave it on the row behind the card.
+    /// </summary>
+    private void OnTypeAndRulesFocusLost(object? sender, FocusChangedEventArgs e)
+    {
+        if (sender is not Border card || e.Source is not InputElement { IsEffectivelyEnabled: false } off)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (card is { Parent: Popup { IsOpen: true }, IsKeyboardFocusWithin: false })
+                {
+                    var stops = StopsIn(card);
+                    _rulesTurn.Take(() => stops.SkipWhile(stop => stop != off).Concat(stops).FirstOrDefault(stop => stop.IsEffectivelyEnabled)?.Focus(NavigationMethod.Tab));
+                }
+            },
+            DispatcherPriority.Input);
+    }
+
+    private static List<InputElement> StopsIn(Control card) =>
+        [.. card.GetVisualDescendants().OfType<InputElement>().Where(control => control is { Focusable: true, IsTabStop: true, IsEffectivelyVisible: true })];
 
     /// <summary>
     /// The field has the keyboard again, with its ring when a key opened the card. A click outside leaves no ring, and closes Type and rules in the pane too,
