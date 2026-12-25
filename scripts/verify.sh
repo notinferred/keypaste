@@ -30,7 +30,7 @@ integration    Prepare the backend and exercise real CLI/MCP processes and the d
 desktop        Prepare the desktop solution and the consistency project, and run their tests: desktop-app's
                and desktop-screens' together.
 desktop-app    Desktop's tests but those that draw the screens.
-desktop-screens  Desktop's tests that draw the screens, which hosted CI runs in a job of their own on Linux.
+desktop-screens  Desktop's tests that draw the screens, which hosted CI runs in a job of their own on Linux and Windows.
 desktop-gates  Prepare as desktop does, and drive the app, the CLI and an agent as real processes: Processes.Tests, and
                the gates that need the app's own authority to answer, held by the app driver: approval, policy and,
                but on Windows, the shell hook. On Linux and macOS,
@@ -378,17 +378,18 @@ test_backend() {
   test_cultures
 }
 # One process drives one headless UI thread, so Desktop.Tests runs as processes split by the times its test reports measure
-# (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, views and controls, everything else and, on Linux
-# alone, the state checks. The rendering ones are the desktop-screens profile's and the others desktop-app's.
+# (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, the views, everything else and, on Linux alone, the
+# state checks. The rendering ones are the desktop-screens profile's and the others desktop-app's.
+# A trailing * takes the folders under a namespace too, whose tests would otherwise all fall to everything else.
 # No shard runs ScreenExport, which only writes files for export-screenshots.py and skips without its folder.
 # Four is the most the 3-core macOS runner takes before the shards slow each other more than they gain.
 app_test_shards=(
   "--filter-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer"
-  "--filter-namespace Keypaste.Desktop.Tests.Rendering --filter-not-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer Keypaste.Desktop.Tests.Rendering.StateChecks Keypaste.Desktop.Tests.Rendering.ScreenExport"
-  "--filter-namespace Keypaste.Desktop.Tests.Views Keypaste.Desktop.Tests.Controls Keypaste.Desktop.Tests.Clipboard"
-  "--filter-not-namespace Keypaste.Desktop.Tests.Rendering Keypaste.Desktop.Tests.Views Keypaste.Desktop.Tests.Controls Keypaste.Desktop.Tests.Clipboard"
+  "--filter-namespace Keypaste.Desktop.Tests.Rendering* --filter-not-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer Keypaste.Desktop.Tests.Rendering.StateChecks Keypaste.Desktop.Tests.Rendering.ScreenExport"
+  "--filter-namespace Keypaste.Desktop.Tests.Views*"
+  "--filter-not-namespace Keypaste.Desktop.Tests.Rendering* Keypaste.Desktop.Tests.Views*"
 )
-app_test_shard_names=(ScreenRenderer 'other rendering' 'views and controls' 'everything else')
+app_test_shard_names=(ScreenRenderer 'other rendering' views 'everything else')
 app_test_shard_parts=(screens screens app app)
 # StateChecks is marked Needs=LinuxOnly, so elsewhere its process would find no test to run.
 if [ "$(uname -s)" = Linux ]; then
