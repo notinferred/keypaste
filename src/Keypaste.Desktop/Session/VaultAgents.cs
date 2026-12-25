@@ -260,7 +260,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
     private static string WordsOf(Deed deed, int times) => deed switch
     {
-        Deed.Command => times == 1 ? Strings.ACommandUsed : UseText.CommandsUsed(times),
+        Deed.Command => UseText.CommandsUsed(times),
         Deed.Saved => Strings.SavedDeed,
         Deed.Changed => Strings.ChangedDeed,
         Deed.Denied => Strings.DeniedDeed,

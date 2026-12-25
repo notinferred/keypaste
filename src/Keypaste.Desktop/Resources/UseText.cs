@@ -812,7 +812,7 @@ internal static class UseText
     internal static string ShowOrHide(bool folded, string what) =>
         string.Format(CultureInfo.CurrentCulture, folded ? Strings.ShowValue : Strings.HideValue, what);
 
-    internal static string CommandsUsed(int count) => string.Format(CultureInfo.CurrentCulture, Strings.CommandsUsedValue, Count(count));
+    internal static string CommandsUsed(int count) => Plural(count, Strings.ACommandUsed, Strings.CommandsUsedValue);
 
     /// <summary>A count as the app shows it, in the person's culture and grouped as it groups thousands; nothing for zero where <paramref name="hideZero"/>, as a sidebar place shows no empty count.</summary>
     internal static string Count(long count, bool hideZero = false) =>
