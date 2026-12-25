@@ -31,6 +31,9 @@ internal static class PersonTime
         return Read(at.DateTime, pattern, "d MMM yyyy");
     }
 
+    /// <summary>The day and the time to the minute in the design's words: "12 Dec 2026, 18:20".</summary>
+    internal static string DayMonthYearAndClock(DateTimeOffset at) => UseText.DayAndClock(DayMonthYear(at), Clock(at));
+
     /// <summary>The time to the minute.</summary>
     internal static string Clock(DateTimeOffset at) => Read(at.DateTime, "t", "HH:mm");
 
@@ -56,10 +59,6 @@ internal static class PersonTime
     /// <summary>When something was replaced, as short as tells it apart: "Today, 14:02", "12 December", or with its year when that is another.</summary>
     internal static string DayOrClock(DateTimeOffset at, DateTimeOffset now) =>
         at.Date == now.Date ? DayAndClock(at, now) : at.Year == now.Year ? Read(at.DateTime, Culture.DateTimeFormat.MonthDayPattern, "d MMMM") : DayMonthYear(at);
-
-    /// <summary>The month and the day, the month abbreviated, in the culture's order.</summary>
-    internal static string MonthDay(DateTimeOffset at) =>
-        Read(at.DateTime, Culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal), "MM-dd");
 
     /// <summary>The day and the month abbreviated in the culture's own order, "8 Dec" or "Dec 8"; with no culture to follow, "8 Dec", as the design writes a day.</summary>
     internal static string DayMonth(DateTime day) =>

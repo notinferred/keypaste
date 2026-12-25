@@ -6,11 +6,11 @@
 #
 #   docs       nothing reads it but ci's checks job, which runs on every push
 #   backend    keypaste.slnx, what its gates build (the compat and aot gates' AppDriver) and every repository file its tests read
-#              at run time, all of src/ among them: ci's test, macOS, aot, aot-keepassxc and format jobs.
+#              at run time, all of src/ among them: ci's test, macOS, aot, aot-keepassxc, aot-musl and format jobs.
 #              WorkflowRulesTests, which also reads the workflows, the solutions, the project files and the scripts the
 #              workflows run, runs alone in ci's rules job for any change beyond documents that plans no backend.
 #   desktop    keypaste.app.slnx, the consistency project and what the desktop gates build (Processes.Tests' programs
-#              and the browser host's fake browser): ci's desktop, desktop-macos and format jobs
+#              and the browser host's fake browser): ci's desktop, desktop-screens, desktop-macos and format jobs
 #   extension  the extension's pin, everything the projects its scripts build (the CLI and AppDriver) compile, and the
 #              scripts that load and fill it: ci's extension job
 #   packaging  what ci's package jobs read beyond the desktop solution, and what install-acts runs on the package
@@ -178,6 +178,7 @@ scripts/make-compat-fixture.sh                    backend
 scripts/verify-keepassxc-*.sh                     backend
 scripts/lib/kpxc.sh                               backend,scripts
 scripts/install-keepassxc.sh                      backend,scripts,setup
+scripts/musl-cli.sh                               backend,scripts
 
 # The desktop's gates; the app gates, which need the app driver to hold the vault, also run in aot on the shipped binary.
 scripts/verify-approval-e2e.sh                    backend,desktop
@@ -186,6 +187,7 @@ scripts/verify-clipboard-markers.sh               desktop,scripts
 scripts/verify-no-icu.sh                          desktop,packaging
 scripts/exercise-desktop-install.sh               desktop,scripts
 scripts/exercise-desktop-upgrade.sh               desktop,scripts
+scripts/prepare-desktop-windows-arm64.ps1         desktop,scripts
 scripts/lib/desktop-checks.sh                     desktop,scripts
 scripts/lib/desktop-drive.sh                      desktop,scripts
 scripts/lib/macos-install.sh                      desktop,scripts
@@ -217,7 +219,9 @@ scripts/sign-linux-repo.sh                        scripts
 scripts/publish-linux-repo.sh                     scripts
 scripts/rehearse-linux-back-to.sh                 scripts
 scripts/lib/linux-repo.sh                         packaging,scripts
+scripts/lib/linux-repo-metadata.py                packaging,scripts
 scripts/build-macos-app.sh                        packaging
+scripts/check-macos-card.sh                       packaging
 scripts/build-macos-dmg.sh                        packaging
 scripts/macos-app-sdk.sh                          packaging,scripts
 scripts/macos-dmg-window.py                       packaging
@@ -246,13 +250,21 @@ scripts/dev.sh                                    scripts
 scripts/drive-desktop-*                           packaging,scripts
 scripts/exercise-desktop-acts.sh                  packaging,scripts
 scripts/publish-release.sh                        scripts
+scripts/publish-github-release.sh                 scripts
+scripts/github_release.py                         scripts
+scripts/verify-github-release.py                  scripts
 scripts/publish-update-feed.sh                    scripts
 scripts/publish-package-managers.sh               scripts
 scripts/exercise-package-managers.sh              scripts
+scripts/lib/installed-cpu.sh                      packaging,scripts
+scripts/plan-install.sh                           scripts
 scripts/release-completion.sh                     scripts
 scripts/lib/advertised-release.jq                 scripts
+scripts/lib/published-by.jq                       scripts
 scripts/lib/all-withdrawn.jq                      scripts
+scripts/lib/release-targets.jq                    scripts
 scripts/fixtures/release-matrix/*                 scripts
+scripts/fixtures/linux-repo.py                    scripts
 scripts/fixtures/winget-schemas/*                 scripts
 scripts/require-*.sh                              scripts
 scripts/slowest-tests.sh                          scripts

@@ -9,7 +9,8 @@
 # sign-macos.sh signs the bundle under the hardened runtime with KEYPASTE_MACOS_IDENTITY, ad hoc by default, and the
 # notarize.yml notarizes the zip. ditto zips the bundle, keeping its modes in a format notarytool also accepts, and the bundle is then
 # checked as unzipped from that archive: its seal holds and refuses a changed byte, and a --selftest started through
-# LaunchServices, like the keypaste's doctor, must derive with the libargon2.1.dylib beside it.
+# LaunchServices, like the keypaste's doctor, must derive with the libargon2.1.dylib beside it. check-macos-card.sh then holds
+# its unlock card to being a panel.
 #
 # Build logs go to stderr; the path of the archive is the only line on stdout.
 #
@@ -111,5 +112,7 @@ grep -q '^keypaste-app: notifications allowed$' "$work/launched" \
   || grep -Eq '^keypaste-app: notification add (accepted|refused)$' "$work/launched" \
   || die "the bundle's add to the notification center was never answered: $(cat "$work/launched")"
 cat "$work/launched" >&2
+
+"$ROOT/scripts/check-macos-card.sh" "$unzipped/keypaste.app" >&2
 
 echo "$out/$NAME"

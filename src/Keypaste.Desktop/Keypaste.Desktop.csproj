@@ -27,11 +27,11 @@
     <!--
       Declared in the plural, and never passed as `-r` to restore, because a
       RID on the restore command line narrows the project's set to one, which can never match a lock
-      file recording four, and locked mode then fails NU1004. Restore the solution whole, publish
-      per RID with no restore. ci.yml publishes three of these; the fourth is here so the set
-      matches the CLI's and a lock file does not have to be regenerated to add it later.
+      file recording them all, and locked mode then fails NU1004. Restore the solution whole, publish
+      per RID with no restore. ci.yml publishes the app's own; the rest, such as linux-musl-x64, are
+      here so the set matches the CLI's, which the app carries.
     -->
-    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64;win-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-x64;linux-arm64;osx-arm64;osx-x64;win-x64;win-arm64;linux-musl-x64</RuntimeIdentifiers>
 
     <!--
       Deliberately not set: PublishAot, IlcTreatWarningsAsErrors and ILLinkTreatWarningsAsErrors.

@@ -6,6 +6,7 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Items;
@@ -317,11 +318,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(DuplicateCommand))]
     internal partial IReadOnlyList<EntryRow> Rows { get; private set; } = [];
 
-    /// <summary>How many items the list shows, beside its title, as the sidebar counts a place; empty while it shows none of the vault's items.</summary>
-    internal string ListCount => Rows.Count > 0 || !ShowsListMenus ? Rows.Count.ToString(CultureInfo.InvariantCulture) : string.Empty;
+    /// <summary>How many items the list shows, beside its title, as the sidebar counts a place; empty while a place shows none of the vault's items.</summary>
+    internal string ListCount => Rows.Count > 0 || IsSearching || !ShowsListMenus ? Rows.Count.ToString(CultureInfo.InvariantCulture) : string.Empty;
 
-    /// <summary>Whether the header offers its menus to sort, group and narrow the list: not while All items has nothing of the vault's to list.</summary>
-    internal bool ShowsListMenus => !ListEmptyIsVaultEmpty && !HoldsOnlyVariables;
+    /// <summary>Whether the header offers its menus to sort, group and narrow the list: not while All items has nothing of the vault's to list, nor while a search found nothing of any kind.</summary>
+    internal bool ShowsListMenus => !ListEmptyIsVaultEmpty && !HoldsOnlyVariables && !(IsSearching && Rows.Count == 0 && _kind == ItemPlace.All);
 
     /// <summary>Whether the list has nothing to show, not even the item being made, so it says why instead of standing blank.</summary>
     internal bool ShowsListEmpty => Rows.Count == 0 && !IsAdding && _session.Unlocked is not null;
@@ -342,8 +343,21 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 ? Strings.OnlyProjectVariables
                 : Strings.NoItemsYet;
 
-    /// <summary>Whether a search found nothing, so clearing it is the next step.</summary>
-    internal bool ListEmptyOffersClearSearch => Search.Trim().Length > 0;
+    /// <summary>Whether a search found nothing, and searching every open vault is no wider, so clearing it is the next step.</summary>
+    internal bool ListEmptyOffersClearSearch => IsSearching && !ListEmptyOffersAllVaults;
+
+    /// <summary>Whether a search found nothing and other vaults are open that it left out.</summary>
+    internal bool ListEmptyOffersAllVaults => IsSearching && WidenSearch?.Invoke() is not null && _scope != SearchScope.AllVaults;
+
+    /// <summary>What runs the search in every open vault, read at each use since vaults open and lock; null while there is no other to search.</summary>
+    internal Func<Action?>? WidenSearch { get; init; }
+
+    /// <summary>Another vault opened, locked or closed, so what an empty search offers may have changed.</summary>
+    internal void OpenVaultsChanged()
+    {
+        OnPropertyChanged(nameof(ListEmptyOffersAllVaults));
+        OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
+    }
 
     /// <summary>Clears the search box, which the shell owns.</summary>
     internal Action? ClearSearchBox { get; set; }
@@ -354,13 +368,16 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     internal Action? EndReveals { get; init; }
 
     [RelayCommand]
+    private void SearchAllVaults() => WidenSearch?.Invoke()?.Invoke();
+
+    [RelayCommand]
     private void ClearSearch() => ClearSearchBox?.Invoke();
 
     /// <summary>
     /// Whether the list is empty because the vault holds no item at all, as a new one does, so it offers
     /// the two ways to a first item, New item and Import, and no menu to sort or narrow it.
     /// </summary>
-    internal bool ListEmptyIsVaultEmpty => TotalCount == 0 && !ListEmptyOffersClearSearch && Place == ItemPlace.All;
+    internal bool ListEmptyIsVaultEmpty => TotalCount == 0 && !IsSearching && Place == ItemPlace.All;
 
     /// <summary>The search box.</summary>
     /// <remarks>
@@ -386,6 +403,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 OnPropertyChanged(nameof(ListTitle));
                 OnPropertyChanged(nameof(ListEmptyNote));
                 OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
+                OnPropertyChanged(nameof(ListEmptyOffersAllVaults));
                 OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
                 OnPropertyChanged(nameof(ShowsListMenus));
                 OnPropertyChanged(nameof(ListCount));
@@ -1084,6 +1102,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(Search));
         OnPropertyChanged(nameof(ListEmptyNote));
         OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
+        OnPropertyChanged(nameof(ListEmptyOffersAllVaults));
         OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
         OnPropertyChanged(nameof(ShowsListMenus));
         OnPropertyChanged(nameof(ListCount));

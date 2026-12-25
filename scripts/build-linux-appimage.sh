@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Wraps a staged linux-x64 desktop payload in the AppImage release-targets.json declares.
+# Wraps a staged Linux desktop payload in the AppImage release-targets.json declares for this machine's RID, linux-x64 or
+# linux-arm64, since the payload is built on a runner of its own CPU.
 #
 # appimagetool and the type2 runtime are both fetched against the definition's SHA-256 pins, and the
 # runtime is always passed with --runtime-file: without it appimagetool downloads the unpinned
@@ -15,10 +16,19 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly ROOT
 readonly DEFINITION="${KEYPASTE_RELEASE_DEFINITION:-$ROOT/release-targets.json}"
-readonly RID='linux-x64'
 readonly ID='com.keypaste.app'
 
 die() { echo "::error::$*" >&2; exit 1; }
+# shellcheck source=scripts/lib/rid.sh
+. "$ROOT/scripts/lib/rid.sh"
+RID="$(host_rid)" || exit 1
+readonly RID
+# AppImage's own names for the CPU, in appimagetool's and the runtime's file names and its ARCH.
+case "$RID" in
+  linux-x64) arch=x86_64 ;;
+  linux-arm64) arch=aarch64 ;;
+  *) die "no AppImage is declared for $RID" ;;
+esac
 jqr() { command jq -r "$@" | tr -d '\r'; }
 
 [ $# -eq 3 ] || die "usage: build-linux-appimage.sh <staged-payload-dir> <version> <out-dir>"
@@ -28,13 +38,14 @@ for required in desktop-file-validate file; do
   command -v "$required" >/dev/null 2>&1 || die "appimagetool refuses to run without $required"
 done
 
-package='.components.app.targets[] | select(.rid == "linux-x64") | .packages[] | select(.kind == "appimage")'
-[ "$(jqr "[$package] | length" "$DEFINITION" 2>/dev/null || true)" = "1" ] || die "$DEFINITION does not declare exactly one appimage package for app/$RID"
-read_package() { jqr "$package | .$1 // empty" "$DEFINITION"; }
+# shellcheck disable=SC2016 # jq expands $rid, not bash.
+package='.components.app.targets[] | select(.rid == $rid) | .packages[] | select(.kind == "appimage")'
+[ "$(jqr --arg rid "$RID" "[$package] | length" "$DEFINITION" 2>/dev/null || true)" = "1" ] || die "$DEFINITION does not declare exactly one appimage package for app/$RID"
+read_package() { jqr --arg rid "$RID" "$package | .$1 // empty" "$DEFINITION"; }
 
 name="$(read_package pattern | sed -e "s/{version}/$version/g" -e "s/{rid}/$RID/g")"
-tool_url="https://github.com/AppImage/appimagetool/releases/download/$(read_package tool_version)/appimagetool-x86_64.AppImage"
-runtime_url="https://github.com/AppImage/type2-runtime/releases/download/$(read_package runtime_version)/runtime-x86_64"
+tool_url="https://github.com/AppImage/appimagetool/releases/download/$(read_package tool_version)/appimagetool-$arch.AppImage"
+runtime_url="https://github.com/AppImage/type2-runtime/releases/download/$(read_package runtime_version)/runtime-$arch"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -63,7 +74,7 @@ appstream=()
 command -v appstreamcli >/dev/null 2>&1 || appstream=(--no-appstream)
 
 mkdir -p "$out"
-ARCH=x86_64 VERSION="$version" "$work/squashfs-root/AppRun" "${appstream[@]}" \
+ARCH="$arch" VERSION="$version" "$work/squashfs-root/AppRun" "${appstream[@]}" \
   --runtime-file "$work/runtime" "$appdir" "$out/$name" >&2
 [ -f "$out/$name" ] || die "appimagetool produced no $out/$name"
 echo "$out/$name"

@@ -18,14 +18,20 @@ internal interface ISearchBarHost
     /// <summary>The names of the fields the items of a scope hold, never their values.</summary>
     IReadOnlyList<string> FieldNames(SearchScope scope);
 
-    /// <summary>The names the scopes give the place in view and the vault in view.</summary>
-    (string Place, string Vault) ScopeNames { get; }
+    /// <summary>How much a scope searches, as its menu says it: "9 items", or "2 open" for every vault.</summary>
+    string ScopeDetail(SearchScope scope);
 
     /// <summary>Whether a folder or smart group is in view, rather than a place of the whole vault, so This folder differs from This vault.</summary>
     bool FolderInView { get; }
 
     /// <summary>Whether more than one vault is unlocked, so All vaults differs from This vault.</summary>
     bool SeveralVaultsUnlocked { get; }
+
+    /// <summary>The place in view when it lists every open vault, as Favorites does, so a search from it starts over all of them; null for a place of one vault.</summary>
+    ItemPlace? SpanningPlace { get; }
+
+    /// <summary>Whether the vault in view is locked while the place in view lists the open ones, so This vault has nothing to search.</summary>
+    bool OnlyOtherVaultsOpen { get; }
 
     /// <summary>Checks for unsaved work before a search changes the list or replaces it with another scope.</summary>
     void BeforeSearch(Action change);

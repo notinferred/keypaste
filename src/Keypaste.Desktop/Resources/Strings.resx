@@ -5,7 +5,6 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="AddToFavorites" xml:space="preserve"><value>Add to Favorites</value></data>
-  <data name="AllAccounts" xml:space="preserve"><value>All Accounts</value></data>
   <data name="ApiKeys" xml:space="preserve"><value>API keys</value></data>
   <data name="AboutKeypaste" xml:space="preserve"><value>About keypaste…</value></data>
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
@@ -49,7 +48,7 @@
   <data name="Choose" xml:space="preserve"><value>Choose…</value></data>
   <data name="ChooseAFileToAttach" xml:space="preserve"><value>Choose a file to attach</value></data>
   <data name="ChooseAKeyFile" xml:space="preserve"><value>Choose a key file</value></data>
-  <data name="ChooseAnItemToSeeItHere" xml:space="preserve"><value>Choose an item to see it here.</value></data>
+  <data name="ChooseAnItem" xml:space="preserve"><value>Choose an item</value></data>
   <data name="ChooseAnotherFile" xml:space="preserve"><value>Choose another file…</value></data>
   <data name="ChooseKeyFile" xml:space="preserve"><value>Choose key file…</value></data>
   <data name="ChooseTheProjectsDirectory" xml:space="preserve"><value>Choose the project's folder</value></data>
@@ -295,7 +294,9 @@
   <data name="CopyLink" xml:space="preserve"><value>Copy link</value></data>
   <data name="CopyPassphrase" xml:space="preserve"><value>Copy passphrase</value></data>
   <data name="ThePassphraseCouldNotBeCopied" xml:space="preserve"><value>The passphrase could not be copied. Select it and copy it, or press Copy again.</value></data>
-  <data name="LinksCantBeShownAgain" xml:space="preserve"><value>A link can&apos;t be shown again: it holds its key, which keypaste doesn&apos;t keep. Revoke it and share again to send a new one.</value></data>
+  <data name="LinkCount" xml:space="preserve"><value>{0} links</value></data>
+  <data name="LinkCountOne" xml:space="preserve"><value>{0} link</value></data>
+  <data name="LinksHeading" xml:space="preserve"><value>Links</value></data>
   <data name="ShareLinks" xml:space="preserve"><value>Share links</value></data>
   <data name="ShowBrowserLookups" xml:space="preserve"><value>Show browser lookups</value></data>
   <data name="ShowAll" xml:space="preserve"><value>Show all</value></data>
@@ -884,6 +885,29 @@
   <data name="SavedSearchChangedInBothCopies" xml:space="preserve"><value>A saved search was changed in both copies. The one named {0} was not kept.</value></data>
   <data name="MoreMergedTheSameWay" xml:space="preserve"><value>{0} more were merged the same way.</value></data>
   <data name="MoreMergedTheSameWayOne" xml:space="preserve"><value>One more was merged the same way.</value></data>
+  <data name="ConflictedCopyDeletedInCopyKept" xml:space="preserve"><value>Deleted in the copy but maybe changed since in this vault, so kept: {0}.</value></data>
+  <data name="ConflictedCopyDeletedInCopyInTrash" xml:space="preserve"><value>Deleted in the copy but maybe changed since in this vault, so kept in Trash: {0}.</value></data>
+  <data name="ConflictedCopyDeletedHereKept" xml:space="preserve"><value>Deleted in this vault but maybe changed since in the copy, so kept: {0}.</value></data>
+  <data name="ConflictedCopyDeletedHereInTrash" xml:space="preserve"><value>Deleted in this vault but maybe changed since in the copy, so kept in Trash: {0}.</value></data>
+  <data name="ConflictedCopyDeletedHereLeftOut" xml:space="preserve"><value>Deleted in this vault, so left out: {0}.</value></data>
+  <data name="ConflictedCopyDeletedInCopyDeletedHere" xml:space="preserve"><value>Deleted in the copy, so deleted here: {0}.</value></data>
+  <data name="ConflictedCopyMoved" xml:space="preserve"><value>Moved in the copy, so moved here: {0}.</value></data>
+  <data name="ConflictedCopyPutInTrash" xml:space="preserve"><value>In Trash in the copy, so put in Trash here: {0}.</value></data>
+  <data name="ConflictedCopyLeftInPlace" xml:space="preserve"><value>In another place in the copy, but left where this vault has them: {0}.</value></data>
+  <data name="ConflictedCopyLeftOutOfTrash" xml:space="preserve"><value>In Trash in the copy but maybe changed here since, so left in place: {0}.</value></data>
+  <data name="ConflictedCopyNewFolders" xml:space="preserve"><value>New folders from the copy: {0}.</value></data>
+  <data name="ConflictedCopyEmptyFoldersRemoved" xml:space="preserve"><value>Empty folders one side deleted, so removed: {0}.</value></data>
+  <data name="ConflictedCopyEmptyFoldersKept" xml:space="preserve"><value>Empty folders one side deleted but the other maybe changed since, so kept: {0}.</value></data>
+  <data name="ConflictedCopyFolderDetailsKept" xml:space="preserve"><value>Folders whose details are older in the copy, so left as they are here: {0}.</value></data>
+  <data name="ConflictedCopyFolderDetailsTaken" xml:space="preserve"><value>Folders whose details are later in the copy, so taken from it: {0}.</value></data>
+  <data name="ConflictedCopyFolderNameNotKept" xml:space="preserve"><value>The folder {0} was named {1} on the other side, a name not kept.</value></data>
+  <data name="ConflictedCopyVersionOnlyInHistory" xml:space="preserve"><value>Changed on both sides, so the copy's version is only in the history: {0}.</value></data>
+  <data name="ConflictedCopySearchesAdded" xml:space="preserve"><value>Saved searches from the copy: {0}.</value></data>
+  <data name="ConflictedCopySearchesLeftOut" xml:space="preserve"><value>Saved searches deleted in this vault, so left out: {0}.</value></data>
+  <data name="ConflictedCopySearchesKept" xml:space="preserve"><value>Saved searches the copy doesn't have, kept here: {0}.</value></data>
+  <data name="ConflictedCopySearchesReplaced" xml:space="preserve"><value>Saved searches that differ, so the later is kept and not the one named: {0}.</value></data>
+  <data name="ConflictedCopyHoldsOnlyDetails" xml:space="preserve"><value>This copy has no items to bring in, only details such as an item's history or keypaste's own records, which merging takes.</value></data>
+  <data name="ConflictedCopyHoldsNothingNew" xml:space="preserve"><value>This copy has no item, folder or saved search your vault doesn't. Merging only moves it in with the backups.</value></data>
   <data name="NowReachesThisVault" xml:space="preserve"><value>{0} now reach this vault in its new place.</value></data>
   <data name="NowReachesThisVaultOne" xml:space="preserve"><value>{0} now reaches this vault in its new place.</value></data>
   <data name="WithFoldersInside" xml:space="preserve"><value>with the folders {0} inside it</value></data>
@@ -1085,6 +1109,9 @@
   <data name="TermWithOneValue" xml:space="preserve"><value>{1} · {0} item</value></data>
   <data name="MatchedTagValue" xml:space="preserve"><value>tag {0}</value></data>
   <data name="InFolderValue" xml:space="preserve"><value>in {0}</value></data>
+  <data name="MatchedUsernameValue" xml:space="preserve"><value>username {0}</value></data>
+  <data name="ValueOpen" xml:space="preserve"><value>{0} open</value></data>
+  <data name="SearchAllVaults" xml:space="preserve"><value>Search all vaults</value></data>
   <data name="MatchedTagsValue" xml:space="preserve"><value>tags {0}</value></data>
   <data name="MatchedFieldValue" xml:space="preserve"><value>field {0}</value></data>
   <data name="MatchedFieldsValue" xml:space="preserve"><value>fields {0}</value></data>

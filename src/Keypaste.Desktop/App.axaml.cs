@@ -29,8 +29,8 @@ using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.HardwareKeys;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
-using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
@@ -125,6 +125,11 @@ internal sealed partial class App : Application, IDisposable
         LightDismiss.Install();
         ChoiceWheel.Install();
         TextCopies.Install();
+
+        if (OperatingSystem.IsLinux())
+        {
+            ListRowChanges.Install();
+        }
 
         if (ReadingDirection.Of(CultureInfo.CurrentUICulture) == FlowDirection.RightToLeft)
         {
@@ -266,7 +271,9 @@ internal sealed partial class App : Application, IDisposable
         }
         else
         {
+            _window.PlaceFirst();
             _window.Opened += NoteUntouchedLayout;
+            _window.MadeRoom += NoteUntouchedLayout;
         }
 
         _activity = Observe(_window, _vaults, TimeProvider.System, () => _shell?.ClearCountdown());
@@ -2117,7 +2124,7 @@ internal sealed partial class App : Application, IDisposable
         NewForm = CardFormFor,
         NewCard = form =>
         {
-            var card = WindowKeyboard.Create(() => new UnlockCardWindow(form, Clock) { Keyboard = WindowKeyboard });
+            var card = UnlockCardWindow.MadeFor(WindowKeyboard, form, Clock);
             card.WatchCapture(_captureWarning);
             _desktop?.MainWindow ??= _window;
             return card;

@@ -81,6 +81,12 @@ internal sealed class McpHarness : IAsyncDisposable
     /// <summary>The clock for connection deadlines and polls of the locked app.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
+    /// <summary>
+    /// How long a withdrawn call waits for the locked app's answer, set before the server starts. Longer than the bridge's own, so a busy
+    /// computer isn't taken for an app that never answered; a test of a lost or late answer sets the bridge's own.
+    /// </summary>
+    internal TimeSpan WithdrawalBound { get; set; } = TimeSpan.FromSeconds(10);
+
     /// <summary>What starts the app when a request finds keypaste closed, set before the server starts; null starts nothing, as a command installed alone.</summary>
     internal ClosedApp? ClosedApp { get; set; }
 
@@ -277,6 +283,7 @@ internal sealed class McpHarness : IAsyncDisposable
         {
             InputEnded = _inputEnded.Token,
             Clock = Clock,
+            WithdrawalBound = WithdrawalBound,
             LockedAppName = lockedAppName,
             Home = InItsOwnHome ? options.Home : null,
             ClosedApp = closedApp,

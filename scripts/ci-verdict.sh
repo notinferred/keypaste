@@ -22,7 +22,7 @@
 # then passes on the same commit is quarantined or fixed, never left retried (CONTRIBUTING's Testing).
 # Each label is an ::error:: annotation and a line of the job summary. A failed advisory job, one that never fails ci ok,
 # gets its label as a ::warning:: titled advisory instead, with the reason it is advisory, unless it was cancelled, which
-# fails ci ok whatever the job. While install-acts is advisory and ran, a ::notice:: counts its green runs in a row on
+# fails ci ok whatever the job. While install-acts or macos-card is advisory and ran, a ::notice:: counts its green runs in a row on
 # release branches and main's schedule, up to the 10 that make it blocking.
 #
 # Environment: GITHUB_REPOSITORY (owner/name) and GH_TOKEN with actions: read and checks: read, for gh api;
@@ -58,6 +58,7 @@ advisory_job() {
 advisory_note() {
   case "$1" in
     install-acts*) echo "install-acts: advisory until it has 10 green runs in a row; plan's install_acts_blocks in ci.yml makes it block" ;;
+    macos-card*) echo "macos-card: advisory until it has 10 green runs in a row; plan's macos_card_blocks in ci.yml makes it block" ;;
     branded-browsers*) echo "branded-browsers: advisory, since the runner image's browsers change without a commit" ;;
     *) echo "advisory: it never fails ci ok" ;;
   esac
@@ -71,16 +72,16 @@ job_result() {
     | if length == 0 then "none" elif all(.conclusion == "success") then "passed" else "failed" end'
 }
 
-# How many of the latest ci runs that ran install-acts passed it in a row, up to 10: this run's own result first when
+# How many of the latest ci runs that ran job $1 passed it in a row, up to 10: this run's own result first when
 # it is one of them, then each finished run before it, newest first. They are a release branch's push runs, where each
 # release's changes land, and main's schedule runs.
 readonly STREAK_GOAL=10
-install_acts_streak() {
-  local run="$1" jobs="$2" n=0 result id ids release_runs main_runs
+green_streak() {
+  local job="$1" run="$2" jobs="$3" n=0 result id ids release_runs main_runs
   local runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=completed&per_page=50"
   case "${GITHUB_REF:-}" in
     refs/heads/main | refs/heads/release/*)
-      result="$(job_result install-acts < "$jobs")"
+      result="$(job_result "$job" < "$jobs")"
       case "$result" in failed) echo 0; return ;; passed) n=1 ;; esac
       ;;
   esac
@@ -95,7 +96,7 @@ install_acts_streak() {
   for id in $ids; do
     [ "$n" -lt "$STREAK_GOAL" ] || break
     [ "$id" != "$run" ] || continue
-    result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=latest&per_page=100" | job_result install-acts)" \
+    result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=latest&per_page=100" | job_result "$job")" \
       || die "could not read the jobs of run $id"
     case "$result" in failed) break ;; passed) n=$((n + 1)) ;; esac
   done
@@ -365,12 +366,19 @@ GH
   streak_case() {
     cases=$((cases + 1))
     local got
-    got="$(PATH="$work/bin:$PATH" GITHUB_REPOSITORY=o/r GITHUB_REF="$1" install_acts_streak 10 "$work/this.json")"
+    got="$(PATH="$work/bin:$PATH" GITHUB_REPOSITORY=o/r GITHUB_REF="$1" green_streak install-acts 10 "$work/this.json")"
     if [ "$got" = "$2" ]; then echo "ok: $3"; else failures=$((failures + 1)); echo "FAIL: $3: got $got, not $2"; fi
   }
   streak_case refs/heads/main 3 "main's streak counts this run, skips runs without install-acts and stops at a failure"
   streak_case refs/heads/release/1.0.2 3 "a release branch's run counts itself"
   streak_case refs/heads/task 2 "a task branch's run reads the streak without counting itself"
+  echo '{"jobs": [{"name": "macos-card (macos-26)", "conclusion": "failure"}]}' > "$work/card.json"
+  cases=$((cases + 1))
+  if [ "$(PATH="$work/bin:$PATH" GITHUB_REPOSITORY=o/r GITHUB_REF=refs/heads/main green_streak macos-card 10 "$work/card.json")" = 0 ]; then
+    echo "ok: each advisory job has a streak of its own"
+  else
+    failures=$((failures + 1)); echo "FAIL: macos-card's failure did not end its own streak"
+  fi
   # A first attempt cannot tell a flake from a regression; a rerun that fails as the commit before it did is inherited.
   KEYPASTE_RUN_ATTEMPT=1 label "$work/jobs.json" 42 "$work/ci.yml" > "$work/out"
   expect "::error title=unconfirmed::test (ubuntu-24.04) failed at 'Build and test the backend solution'; one rerun tells a flake from a regression. Rerun: gh run rerun 42 --failed. Reproduce: bash scripts/verify.sh backend" \
@@ -435,10 +443,11 @@ if [ "${KEYPASTE_RUN_ATTEMPT:-1}" -gt 1 ]; then
   done
   rm -f "$jobs.earlier"
 fi
-if advisory_job install-acts && [ "$(job_result install-acts < "$jobs")" != none ]; then
-  streak="$(install_acts_streak "$run" "$jobs")"
-  echo "::notice title=install-acts streak::install-acts: $streak of $STREAK_GOAL green in a row"
+for id in install-acts macos-card; do
+  if ! advisory_job "$id" || [ "$(job_result "$id" < "$jobs")" = none ]; then continue; fi
+  streak="$(green_streak "$id" "$run" "$jobs")"
+  echo "::notice title=$id streak::$id: $streak of $STREAK_GOAL green in a row"
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-    echo "- install-acts: $streak of $STREAK_GOAL green in a row" >> "$GITHUB_STEP_SUMMARY"
+    echo "- $id: $streak of $STREAK_GOAL green in a row" >> "$GITHUB_STEP_SUMMARY"
   fi
-fi
+done

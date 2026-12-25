@@ -27,7 +27,10 @@ scripts        Offline release/diagnostic fixtures and shell syntax, run in para
 format         dotnet format over both solutions and the consistency project; nothing builds.
 backend        Locked restore, Release build and backend tests, and Core's again under Turkish, German and Arabic with ICU.
 integration    Prepare the backend and exercise real CLI/MCP processes and the demo pages.
-desktop        Prepare the desktop solution and the consistency project, and run their tests.
+desktop        Prepare the desktop solution and the consistency project, and run their tests: desktop-app's
+               and desktop-screens' together.
+desktop-app    Desktop's tests but those that draw the screens.
+desktop-screens  Desktop's tests that draw the screens, which hosted CI runs in a job of their own on Linux and Windows.
 desktop-gates  Prepare as desktop does, and drive the app, the CLI and an agent as real processes: Processes.Tests, and
                the gates that need the app's own authority to answer, held by the app driver: approval and policy.
                On Linux and macOS, on a GitHub runner or with KEYPASTE_CLIPBOARD_MARKERS=1, also read the markers the platform clipboard
@@ -37,9 +40,9 @@ compat         Prepare the backend and the app driver, and verify what the built
                KeePassXC: the fixture vault, write-back, keyfiles and XML attachments, and Core.Tests' KeePassXC
                namespace. Never run without being named.
 compile        Locked restore and Release build of both solutions and the consistency project, and dotnet format;
-               no tests, and the build servers stop when it ends. prepush replaces it before a push. Never run without
+               no tests, and the build servers stop when it ends. prepush replaces it before a push to a release branch. Never run without
                being named.
-prepush        What a development machine runs before each push: only what the change since the merge-base with origin/main,
+prepush        What a development machine runs before each push to a release branch or a branch bound for one: only what the change since the merge-base with origin/main,
                or with the origin/release/* branch it came from, touches, the working tree included. bash -n, and shellcheck where installed or Docker runs, on changed
                scripts; actionlint on changed workflows the same way; the selftests of changed scripts, and
                verify-release-matrix.sh when release-targets.json changed; dotnet format of
@@ -65,7 +68,8 @@ tools          Prepare the backend, and connect keypaste to the real AI tools in
 aot            Publish the CLI with NativeAOT for this machine, after the libargon2 and libsodium it carries and links,
                hold the publish to the trim baseline, prove the binary is native, and run the shipped binary's own
                gates: MCP over stdio, the log chain, the demo pages, what KeePassXC reads of
-               what it writes, and, with the app driver it builds holding the vault, approval and policy.
+               what it writes, and, with the app driver it builds holding the vault, approval and policy;
+               on musl, which has no app, neither the demo pages nor the app driver's gates.
                KEYPASTE_RELEASE_VERSION, which release.yml sets, publishes that version and requires the binary to report it; KEYPASTE_RID, when set, must name this
                machine. --prepare-only publishes and runs every gate but KeePassXC's; --test-only runs KeePassXC's
                on the binary a prepare left in artifacts/release/<rid>, so Linux builds on Ubuntu 22.04 and is read
@@ -132,7 +136,7 @@ while [ "$#" -gt 0 ]; do
       shift
       exec bash scripts/plan.sh "$@"
       ;;
-    format|backend|desktop|desktop-gates|scripts|workflows|integration|compat|tools|compile|prepush|cultures-full|scaled|test|aot|extension)
+    format|backend|desktop|desktop-app|desktop-screens|desktop-gates|scripts|workflows|integration|compat|tools|compile|prepush|cultures-full|scaled|test|aot|extension)
       [ -z "$profile" ] || bad_usage 'choose one profile'
       profile="$1"
       ;;
@@ -144,8 +148,8 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 case "$phase:$profile" in
-  all:*|*:backend|*:desktop|*:desktop-gates|*:integration|*:aot|test-only:compat) ;;
-  *) bad_usage 'phase selection is only supported for backend, desktop, desktop-gates, integration, aot and compat --test-only' ;;
+  all:*|*:backend|*:desktop|*:desktop-app|*:desktop-screens|*:desktop-gates|*:integration|*:aot|test-only:compat) ;;
+  *) bad_usage 'phase selection is only supported for backend, desktop, desktop-app, desktop-screens, desktop-gates, integration, aot and compat --test-only' ;;
 esac
 if [ -n "$profile" ] && [ -n "$from" ]; then bad_usage '--from resumes a full run; it cannot accompany a named profile'; fi
 project_file() {
@@ -336,7 +340,7 @@ prepare_backend() {
 prepare_desktop() {
   build_argon2
   prepare keypaste.app.slnx
-  prepare tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj
+  if [ "${1:-}" != screens ]; then prepare tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj; fi
 }
 # Core and Infrastructure also run in the desktop's process, which has ICU and a person's culture, so their tests answer under cultures that differ in casing, numbers and calendar.
 # .NET reads culture data from ICU on every platform, so Linux's answers stand for Windows' and macOS'.
@@ -373,33 +377,46 @@ test_backend() {
   [ "$timing_code" = 0 ] || return "$timing_code"
   test_cultures
 }
-# One process drives one headless UI thread, so Desktop.Tests runs as four processes split by the times its test reports
-# measure (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, views and controls, and everything else.
+# One process drives one headless UI thread, so Desktop.Tests runs as processes split by the times its test reports measure
+# (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, the views, everything else and, on Linux alone, the
+# state checks. The rendering ones are the desktop-screens profile's and the others desktop-app's.
+# A trailing * takes the folders under a namespace too, whose tests would otherwise all fall to everything else.
 # No shard runs ScreenExport, which only writes files for export-screenshots.py and skips without its folder.
 # Four is the most the 3-core macOS runner takes before the shards slow each other more than they gain.
 app_test_shards=(
   "--filter-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer"
-  "--filter-namespace Keypaste.Desktop.Tests.Rendering --filter-not-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer Keypaste.Desktop.Tests.Rendering.ScreenExport"
-  "--filter-namespace Keypaste.Desktop.Tests.Views Keypaste.Desktop.Tests.Controls Keypaste.Desktop.Tests.Clipboard"
-  "--filter-not-namespace Keypaste.Desktop.Tests.Rendering Keypaste.Desktop.Tests.Views Keypaste.Desktop.Tests.Controls Keypaste.Desktop.Tests.Clipboard"
+  "--filter-namespace Keypaste.Desktop.Tests.Rendering* --filter-not-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer Keypaste.Desktop.Tests.Rendering.StateChecks Keypaste.Desktop.Tests.Rendering.ScreenExport"
+  "--filter-namespace Keypaste.Desktop.Tests.Views*"
+  "--filter-not-namespace Keypaste.Desktop.Tests.Rendering* Keypaste.Desktop.Tests.Views*"
 )
-app_test_shard_names=(ScreenRenderer 'other rendering' 'views and controls' 'everything else')
+app_test_shard_names=(ScreenRenderer 'other rendering' views 'everything else')
+app_test_shard_parts=(screens screens app app)
+# StateChecks is marked Needs=LinuxOnly, so elsewhere its process would find no test to run.
+if [ "$(uname -s)" = Linux ]; then
+  app_test_shards+=("--filter-class Keypaste.Desktop.Tests.Rendering.StateChecks")
+  app_test_shard_names+=(StateChecks)
+  app_test_shard_parts+=(screens)
+fi
+# Runs one part, app or screens, or both with none named.
 test_desktop() {
-  local shard i code=0 pids=() report
-  trx_options app-windows
-  run_tests 'test Desktop.Windows.Tests' dotnet test tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}"
+  local part="${1:-}" shard i code=0 pids=() report
+  if [ "$part" != screens ]; then
+    trx_options app-windows
+    run_tests 'test Desktop.Windows.Tests' dotnet test tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}"
+  fi
   mkdir -p artifacts/test-logs
-  # Needs=LinuxOnly marks tests that draw the same on every system, which only Linux's desktop job runs.
+  # Needs=LinuxOnly marks tests that draw the same on every system, which only Linux runs.
   local elsewhere=()
   if [ "$(uname -s)" != Linux ]; then elsewhere=(--filter-not-trait Needs=LinuxOnly); fi
   for i in "${!app_test_shards[@]}"; do
+    [ -z "$part" ] || [ "${app_test_shard_parts[$i]}" = "$part" ] || continue
     read -r -a shard <<<"${app_test_shards[$i]}"
     # Run directly: under dotnet test the test program starts no hang-dump controller, so --hangdump never fires.
     run_tests "test Desktop.Tests shard $i (${app_test_shard_names[$i]})" dotnet artifacts/bin/Keypaste.Desktop.Tests/release/Keypaste.Desktop.Tests.dll \
       "${shard[@]}" ${elsewhere[@]+"${elsewhere[@]}"} --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
       --report-xunit-trx --report-xunit-trx-filename "app-$i.trx" \
       >"artifacts/test-logs/app-$i.log" 2>&1 &
-    pids+=("$!")
+    pids[i]=$!
   done
   for i in "${!pids[@]}"; do
     wait "${pids[$i]}" || code=$?
@@ -411,6 +428,7 @@ test_desktop() {
     fi
   done
   [ "$code" = 0 ] || return "$code"
+  [ "$part" != screens ] || return 0
   trx_options consistency
   run_tests 'test Consistency.Tests' dotnet test tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}"
 }
@@ -434,6 +452,10 @@ check_desktop_gates() {
         pids+=("$!")
       done
     fi
+  fi
+  if [ "$(uname -s)" = Linux ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
+    timed 'clipboard programs' run bash scripts/apt-install.sh "${clipboard_packages[@]}"
+    export KEYPASTE_CLIPBOARD_TOOLS=required
   fi
   trx_options processes
   run_tests 'test Processes.Tests' dotnet test tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}" || code=$?
@@ -463,7 +485,8 @@ check_app_gates() {
 # nspasteboard.org types on macOS, Klipper's hint on X11. Windows has no reader. The readings go to the log.
 # On macOS the readings use the person's own pasteboard, so a development machine reads them only when asked.
 clipboard_observer=artifacts/bin/Keypaste.ClipboardObserver/release/Keypaste.ClipboardObserver
-clipboard_packages=(xvfb xclip libx11-6 libice6 libsm6 libfontconfig1)
+# The clipboard readings' programs and the app's libraries, and the desktops Processes.Tests runs keypaste get on.
+clipboard_packages=(xvfb xclip xsel sway wl-clipboard libx11-6 libice6 libsm6 libfontconfig1)
 clipboard_markers_wanted() {
   [ "${GITHUB_ACTIONS:-}" = true ] || [ "${KEYPASTE_CLIPBOARD_MARKERS:-}" = 1 ]
 }
@@ -477,7 +500,6 @@ check_clipboard_markers() {
       timed 'clipboard markers' run bash scripts/verify-clipboard-markers.sh "$PWD/$clipboard_observer" artifacts/clipboard-markers
       ;;
     Linux)
-      if [ "${GITHUB_ACTIONS:-}" = true ]; then timed 'clipboard readers' run bash scripts/apt-install.sh "${clipboard_packages[@]}"; fi
       timed 'clipboard markers' run on_own_display bash scripts/verify-clipboard-markers.sh "$PWD/$clipboard_observer" artifacts/clipboard-markers
       ;;
   esac
@@ -950,6 +972,14 @@ profile_desktop() {
   fi
   if [ "$phase" != prepare-only ]; then test_desktop; fi
 }
+profile_desktop_app() {
+  if [ "$phase" != test-only ]; then prepare_desktop; fi
+  if [ "$phase" != prepare-only ]; then test_desktop app; fi
+}
+profile_desktop_screens() {
+  if [ "$phase" != test-only ]; then prepare_desktop screens; fi
+  if [ "$phase" != prepare-only ]; then test_desktop screens; fi
+}
 
 profile_test() {
   export MSBUILDDISABLENODEREUSE=1
@@ -1073,6 +1103,11 @@ profile_aot() {
   require_host_rid "$rid"
   out="artifacts/release/$rid"
   export KEYPASTE_BIN="$out/keypaste"
+  # The Alpine floor installs the archive into an empty home. Test that copy even if the build tree is mounted.
+  if [ "$rid" = linux-musl-x64 ] && [ "$phase" = test-only ]; then
+    export KEYPASTE_BIN="$HOME/.local/bin/keypaste"
+    [ -x "$KEYPASTE_BIN" ] || { echo "::error::no installed CLI at $KEYPASTE_BIN"; return 1; }
+  fi
   if [ "$phase" != test-only ]; then publish_and_check_aot "$rid" "$out" "$version"; fi
   if [ "$phase" != prepare-only ]; then check_aot_keepassxc "$version"; fi
 }
@@ -1096,6 +1131,8 @@ publish_and_check_aot() {
 
   timed verify-mcp-stdio run bash scripts/verify-mcp-stdio.sh
   timed verify-log-chain run bash scripts/verify-log-chain.sh
+  # musl has no desktop app, and the demo pages and the app gates need the app driver to hold the vault as the app does.
+  case "$rid" in linux-musl-*) return 0 ;; esac
   limited_script 480 scripts/verify-demo.sh
   # Built after prove_aot empties artifacts/bin; it builds the App and Core, never a JIT keypaste a gate could fall back to.
   prepare tests/Keypaste.AppDriver/Keypaste.AppDriver.csproj

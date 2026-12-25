@@ -961,6 +961,148 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.False(bar.HasScopeChoice);
     }
 
+    /// <summary>Favorites and Shared with me list every open vault, so a search from them starts over all of them, says so and counts them; This vault keeps to the one in view.</summary>
+    [Theory]
+    [InlineData(nameof(ItemPlace.Favorites))]
+    [InlineData(nameof(ItemPlace.Shared))]
+    public void A_search_from_a_place_of_every_open_vault_covers_what_its_scope_says(string place)
+    {
+        using var shell = SearchingFrom(place);
+        var bar = shell.SearchBar;
+
+        Assert.Equal((SearchScope.AllVaults, "All vaults"), (bar.Scope, bar.ScopeLabel));
+        Assert.Equal([SearchScope.ThisVault, SearchScope.AllVaults], bar.ScopeChoices.Select(choice => choice.Scope));
+        Assert.Equal(["2 items", "2 open"], bar.ScopeChoices.Select(choice => choice.Detail));
+        Assert.Equal("Search 5 items", shell.SearchPlaceholder);
+
+        bar.Run("tag:counted");
+        Assert.Equal(5, Found(shell).Count);
+        bar.Run("only-acme");
+        Assert.Equal(["only-acme"], Found(shell));
+
+        Choose(bar, SearchScope.ThisVault);
+        Assert.Empty(Found(shell));
+        Assert.True(Assert.IsType<EntriesViewModel>(shell.Content).ListEmptyOffersAllVaults);
+        Assert.Equal("Search 2 items", shell.SearchPlaceholder);
+        bar.Run("tag:counted");
+        Assert.Equal(2, Found(shell).Count);
+        Assert.Null(shell.SaveSearchProblem);
+
+        Choose(bar, SearchScope.AllVaults);
+        Assert.Equal(5, Found(shell).Count);
+        Assert.NotNull(shell.SaveSearchProblem);
+    }
+
+    /// <summary>A place's scope is its own: neither the one it starts with nor one chosen there goes along to another place.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Leaving_a_place_of_every_open_vault_leaves_its_scope(bool searching)
+    {
+        using var shell = SearchingFrom(nameof(ItemPlace.Favorites));
+        var bar = shell.SearchBar;
+
+        if (searching)
+        {
+            bar.Run("tag:counted");
+        }
+
+        Choose(bar, SearchScope.ThisVault);
+        shell.SelectedSidebarRow = shell.Place(ItemPlace.Shared);
+        Assert.Equal(SearchScope.AllVaults, bar.Scope);
+        Assert.Equal(searching ? 5 : 2, Found(shell).Count);
+
+        shell.SelectedSidebarRow = shell.SidebarRows.OfType<FolderRow>().Single();
+        Assert.Equal(SearchScope.ThisVault, bar.Scope);
+        Assert.Equal(["received"], Found(shell));
+
+        shell.SelectedSidebarRow = shell.Place(ItemPlace.Favorites);
+        Assert.Equal(SearchScope.AllVaults, bar.Scope);
+        shell.SelectedSidebarRow = shell.Place(ItemPlace.Trash);
+        Assert.Equal(SearchScope.ThisVault, bar.Scope);
+        shell.SelectedSidebarRow = shell.Place(ItemPlace.Favorites);
+        shell.SelectedSidebarRow = shell.Place(ItemPlace.All);
+        Assert.Equal(SearchScope.ThisVault, bar.Scope);
+    }
+
+    /// <summary>From Favorites a locked vault in view has nothing to search, so only All vaults is left, over those still open.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_locked_vault_in_view_is_not_offered_as_the_scope(bool chosen)
+    {
+        using var shell = SearchingFrom(nameof(ItemPlace.Favorites));
+        var bar = shell.SearchBar;
+
+        if (chosen)
+        {
+            Choose(bar, SearchScope.ThisVault);
+        }
+
+        bar.Run("tag:counted");
+        _vaults.LockAlone(_personal);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(SearchScope.AllVaults, bar.Scope);
+        Assert.Equal([(SearchScope.AllVaults, "1 open")], bar.ScopeChoices.Select(choice => (choice.Scope, choice.Detail)));
+        Assert.Equal("Search 3 items", shell.SearchPlaceholder);
+        bar.Run("tag:counted");
+        Assert.Equal(3, Found(shell).Count);
+    }
+
+    /// <summary>With one vault open Favorites searches This vault, as every place does, and All vaults again once another opens.</summary>
+    [Fact]
+    public void Favorites_with_one_vault_open_searches_This_vault()
+    {
+        using var shell = SearchingFrom(nameof(ItemPlace.Favorites));
+        var bar = shell.SearchBar;
+        _vaults.LockAlone(_acme);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(SearchScope.ThisVault, bar.Scope);
+        Assert.False(bar.HasScopeChoice);
+        Assert.Equal("Search 2 items", shell.SearchPlaceholder);
+        bar.Run("tag:counted");
+        Assert.Equal(2, Found(shell).Count);
+
+        Unlock(_acme.Session, AcmePath);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(SearchScope.AllVaults, bar.Scope);
+        Assert.Equal(5, Found(shell).Count);
+    }
+
+    // Two open vaults, "test" in view with two items and acme with three, one a match only there; each has a favorite and one received from a share, and every item is tagged.
+    private ShellViewModel SearchingFrom(string place)
+    {
+        UnlockBoth();
+        Add(_personal, "received", "Kept");
+        Add(_acme, "received", string.Empty);
+        Add(_acme, "only-acme", string.Empty);
+
+        foreach (var open in new[] { _personal, _acme })
+        {
+            Assert.Equal(WriteOutcome.Saved, open.Session.Write(vault => vault.AddTag(_example, Favorites.Tag) & vault.ReadEntries().All(entry => vault.AddTag(EntryName.Of(entry), "counted")), added => added).Outcome);
+        }
+
+        var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        ShowIn(shell, "test", ItemPlace.All);
+        shell.SelectedSidebarRow = shell.Place(Enum.Parse<ItemPlace>(place));
+        return shell;
+
+        static void Add(OpenVault open, string title, string folder) =>
+            Assert.Equal(WriteOutcome.Saved, open.Session.Write(vault => Tagged(vault, new VaultEntry { GroupPath = folder, Title = title, Password = "test-share-8Kp3" }), added => added).Outcome);
+
+        static bool Tagged(Vault vault, VaultEntry entry)
+        {
+            vault.AddEntry(entry);
+            return entry.Title != "received" || vault.AddTag(new EntryName(entry.GroupPath, entry.Title), ShareReceipt.SharedTag);
+        }
+    }
+
+    private static void Choose(SearchBarViewModel bar, SearchScope scope) => bar.ScopeChoices.Single(choice => choice.Scope == scope).Command.Execute(scope);
+
+    private static IReadOnlyList<string> Found(ShellViewModel shell) => [.. Assert.IsType<EntriesViewModel>(shell.Content).Rows.Select(row => row.Title)];
+
     /// <summary>One vault is in view at a time; a search of All vaults lists every unlocked vault's items, each naming its vault, and acts on each item's own vault.</summary>
     [Fact]
     public void A_search_of_All_vaults_lists_every_unlocked_vault_and_acts_on_each_items_own_vault()
@@ -1017,6 +1159,33 @@ public sealed class OpenVaultsTests : IDisposable
 
         Assert.False(_personal.Session.IsUnlocked);
         Assert.False(_acme.Session.IsUnlocked);
+    }
+
+    /// <summary>Security's kinds keep one order whichever vault holds them: a kind only the second vault has takes its own place, not the end.</summary>
+    [Fact]
+    public async Task Security_lists_every_vaults_findings_in_one_order_of_kinds()
+    {
+        using (var personal = ClaimedVault.Open(_fixture.Path_, TempVault.Password))
+        {
+            personal.AddEntry(new VaultEntry { Title = "Mail", Password = "hunter2" });
+            personal.Save();
+        }
+
+        using (var acme = ClaimedVault.Open(AcmePath, TempVault.Password))
+        {
+            acme.AddEntry(new VaultEntry { Title = "GitLab", Password = "Zq8#vT2!pL9@xR4$mN7&wB5^" });
+            acme.AddEntry(new VaultEntry { Title = "Jira", Password = "Zq8#vT2!pL9@xR4$mN7&wB5^" });
+            acme.Save();
+        }
+
+        UnlockBoth();
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock) { Vaults = _vaults };
+        shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.Recommendations);
+        var security = Assert.IsType<RecommendationsViewModel>(shell.Content);
+        await Task.WhenAll([security.Checking, .. security.AlsoShown.Select(other => other.Checking)]).WaitAsync(_connect, Token);
+
+        Assert.Equal(["Reused", "Weak"], security.Sections.Where(section => section.IsHeading).Select(section => section.Title).Take(2));
+        Assert.Same(_acme.Session, security.Sections[1].Finding!.Owner.Session);
     }
 
     [Fact]

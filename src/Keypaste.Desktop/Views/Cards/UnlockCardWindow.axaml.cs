@@ -45,6 +45,16 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     // What another window asked to focus while the card had the keyboard.
     private IInputElement? _focusWanted;
 
+    /// <summary>The card as the app and its packaged check make it, so that <paramref name="keyboard"/> can give it the keyboard.</summary>
+    /// <param name="keyboard">What gives the card the keyboard on this system.</param>
+    /// <param name="form">The vault's unlock, or null for a card that is only checked.</param>
+    /// <param name="clock">The time the card waits by.</param>
+    internal static UnlockCardWindow MadeFor(IWindowKeyboard keyboard, UnlockViewModel? form, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(keyboard);
+        return keyboard.Create(() => form is null ? new UnlockCardWindow(clock) { Keyboard = keyboard } : new UnlockCardWindow(form, clock) { Keyboard = keyboard });
+    }
+
     public UnlockCardWindow()
         : this(TimeProvider.System)
     {

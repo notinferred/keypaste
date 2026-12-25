@@ -10,7 +10,7 @@
 // Usage: osascript -l JavaScript drive-desktop-macos.js <pid> <verb> [args...]
 //        osascript -l JavaScript drive-desktop-macos.js <pid> menu <menu> <item>
 //        osascript -l JavaScript drive-desktop-macos.js <pid> tree <why>
-//        osascript -l JavaScript drive-desktop-macos.js - dialog|press <process-name> [button]
+//        osascript -l JavaScript drive-desktop-macos.js - dialog|press <process-name> [button] [expected dialogs]
 // menu, tree, dialog and press are this driver's own, for the apps beside keypaste that the macOS exercises drive and
 // for what they see there.
 ObjC.import('Foundation');
@@ -235,8 +235,9 @@ function enabled(node, seconds) {
   return until(seconds, () => (ax.text(node.element, 'AXEnabled') === '0' ? null : true)) !== null;
 }
 
-function press(node, locator) {
+function press(node, locator, beforePress) {
   if (!enabled(node, 10)) throw new Refused(`'${locator}' stayed disabled for 10 s`);
+  if (beforePress) beforePress();
   // A press answers only once what it starts, such as a save, has run: wait as a person would, not the default 6 s.
   $.AXUIElementSetMessagingTimeout(node.element, 60);
   const began = Date.now();
@@ -244,20 +245,20 @@ function press(node, locator) {
   if (status !== 0) throw new Refused(`'${locator}' refused AXPress (${status}) after ${Date.now() - began} ms`);
 }
 
-// A real pointer click at the element's centre, once the app has brought it into view.
-// Whether the element the screen shows at the point is the node or one of its first descendants.
+// A cell's text can sit ten levels below the clickable row. Use the search's depth limit for the hit test too.
 function over(pid, node, point) {
   const out = Ref();
   if ($.AXUIElementCopyElementAtPosition(application(pid), point.x, point.y, out) !== 0) return false;
   let hit = ObjC.castRefToObject(out[0]);
-  for (let depth = 0; hit && depth < 8; depth++) {
+  for (let depth = 0; hit && depth <= DEPTH; depth++) {
     if ($.CFEqual(hit, node.element)) return true;
     hit = ax.value(hit, 'AXParent');
   }
   return false;
 }
 
-function click(pid, node, locator, kind) {
+// A real pointer click at the element's centre, once the app has brought it into view.
+function click(pid, node, locator, kind, beforePress) {
   $.AXUIElementPerformAction(node.element, $('AXScrollToVisible'));
   front(pid);
   // A frame can trail a layout that has just changed, so its centre is clicked only once the screen shows the element there.
@@ -270,6 +271,10 @@ function click(pid, node, locator, kind) {
   if (!point) throw new Refused(`'${locator}' is not what the screen shows at its centre: ${JSON.stringify(ax.frame(node.element))}`);
   const mouse = MOUSE[kind];
   for (const type of [MOUSE_MOVED, mouse.down, mouse.up]) {
+    if (beforePress && type === mouse.down) {
+      beforePress();
+      if (!over(pid, node, point)) throw new Refused('the item menu moved before the click');
+    }
     $.CGEventPost(HID_TAP, $.CGEventCreateMouseEvent(null, type, point, type === MOUSE_MOVED ? 0 : mouse.button));
     delay(0.08);
   }
@@ -321,14 +326,18 @@ function quoted(value) {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-function dialog(name) {
-  const owner = attempt(() => events.processes.byName(name), null);
-  if (!owner || !attempt(() => owner.exists(), false)) return [];
-  return attempt(() => owner.windows(), []).map(w => ({
+function dialogContents(w) {
+  return {
     window: text(attempt(() => w.name(), '')),
     texts: attempt(() => w.staticTexts.value(), []).map(text),
     buttons: attempt(() => w.buttons.name(), []).map(text),
-  }));
+  };
+}
+
+function dialog(name) {
+  const owner = attempt(() => events.processes.byName(name), null);
+  if (!owner || !attempt(() => owner.exists(), false)) return [];
+  return attempt(() => owner.windows(), []).map(dialogContents);
 }
 
 // A line of text that reads KEY=value could carry a value, so the tree keeps only that it was there.
@@ -336,9 +345,10 @@ function shown(value) {
   return /[A-Za-z_][A-Za-z0-9_]*=\S/.test(value) ? '<a KEY=value line, not kept>' : JSON.stringify(value);
 }
 
-function describe(node) {
+function describe(node, structureOnly) {
   const parts = [`${'  '.repeat(node.depth)}${node.role || '?'}`];
-  if (node.identifier) parts.push(`#${node.identifier}`);
+  if (node.identifier) parts.push(`#${structureOnly ? node.identifier.split(':')[0] : node.identifier}`);
+  if (structureOnly) return parts.join(' ') + (focused(node) ? ' focused' : '');
   const [title, value, description] = node.texts;
   if (title) parts.push(`title=${shown(title)}`);
   if (value) parts.push(settableText(node) ? `value=<${value.length} characters, not kept>` : `value=${shown(value)}`);
@@ -349,12 +359,12 @@ function describe(node) {
 }
 
 // Writes the app's windows and the acted-in window's tree to DRIVE_TREE_DIR; says where, or nothing.
-function keepTree(pid, why) {
+function keepTree(pid, why, structureOnly) {
   const folder = environment('DRIVE_TREE_DIR');
   if (!folder || !(pid > 0)) return '';
-  const lines = [`${why}; the app's windows: ${windowsOf(pid).map(w => JSON.stringify(ax.text(w, 'AXTitle'))).join(', ')}`];
-  const roots = windowAndPopups(pid);
-  for (const root of roots) walk(root, node => { lines.push(attempt(() => describe(node), `${'  '.repeat(node.depth)}unread`)); return false; });
+  const lines = [structureOnly ? why : `${why}; the app's windows: ${windowsOf(pid).map(w => JSON.stringify(ax.text(w, 'AXTitle'))).join(', ')}`];
+  const roots = structureOnly ? windowsOf(pid) : windowAndPopups(pid);
+  for (const root of roots) walk(root, node => { lines.push(attempt(() => describe(node, structureOnly), `${'  '.repeat(node.depth)}unread`)); return false; });
   if (!roots.length) lines.push(`no window titled ${JSON.stringify(TITLE)}`);
   const name = `tree-${Date.now()}.txt`;
   $(lines.join('\n') + '\n').writeToFileAtomicallyEncodingError($(`${folder}/${name}`), true, $.NSUTF8StringEncoding, null);
@@ -370,6 +380,32 @@ function sendKey(pid, chord) {
   else if (key in KEYS) events.keyCode(KEYS[key]);
   else if (using && key.length === 1 && modified[1] !== 'shift') events.keystroke(key, using);
   else throw new Unimplemented(`the chord ${chord}`);
+}
+
+// AXSelected can add a row without changing the item shown in the detail pane.
+function itemSelection(pid, listId, name) {
+  const root = window(pid);
+  if (!root) return null;
+  const all = walk(root, () => false);
+  if (all.length >= LIMIT || all.some(n => n.depth >= DEPTH)) throw new Refused('incomplete item tree');
+  const lists = all.filter(n => n.identifier === listId && n.role === 'AXList');
+  if (lists.length !== 1) return null;
+  const rows = all.filter(node => {
+    if (node.role !== 'AXRow') return false;
+    for (let i = node.parent; i >= 0; i = all[i].parent) if (all[i].role === 'AXList') return all[i] === lists[0];
+    return false;
+  });
+  const matches = rows.filter(n => n.attribute('AXTitle').startsWith(name + ', '));
+  if (matches.length !== 1) return null;
+  const selected = rows.filter(n => n.attribute('AXSelected') === '1');
+  const title = all.filter(n => n.identifier === (listId === 'Rows' ? 'EntryTitle' : 'DetailTitle'));
+  const ready = selected.length === 1 && selected[0] === matches[0] && title.length === 1 && title[0].attribute('AXValue') === name;
+  return { row: matches[0], selected, ready };
+}
+
+function requireItem(pid, listId, name) {
+  const current = itemSelection(pid, listId, name);
+  if (!current || !current.ready) throw new Refused('the requested item is not the sole selection and displayed detail');
 }
 
 function act(pid, action, args) {
@@ -433,6 +469,23 @@ function act(pid, action, args) {
       const [title, value, description] = found.node.texts;
       return value || title || description;
     }
+    case 'select-item': {
+      const read = () => itemSelection(pid, args[1], args[0]);
+      const state = until(10, read);
+      if (!state) throw new Refused('no unique matching item in the list');
+      const set = (node, selected) => {
+        const status = ax.set(node.element, 'AXSelected', $.NSNumber.numberWithBool(selected));
+        if (status !== 0) throw new Refused(`the item refused selection (${status})`);
+      };
+      for (const row of state.selected) if (row !== state.row) set(row, false);
+      const current = until(5, read);
+      if (!current) throw new Refused('the item went away during selection');
+      if (!current.selected.includes(current.row)) set(current.row, true);
+      if (!until(5, () => { const item = read(); return item && item.ready ? item : null; })) {
+        throw new Refused('the sole selected row and the detail pane did not settle on the requested item');
+      }
+      return 'verified the sole selected item and its detail';
+    }
     case 'select': {
       const found = located(pid, args[0]);
       if (!found) throw new Refused(`no text '${args[0]}' to select`);
@@ -472,19 +525,34 @@ function act(pid, action, args) {
       }
       return `selected item ${wanted} of '${args[0]}'`;
     }
+    case 'invoke-item':
     case 'invoke':
     case 'toggle': {
       // Avalonia lists no actions on macOS, yet performs AXPress.
       const found = located(pid, args[0], node => PRESSABLE.test(node.role));
       if (!found) throw new Refused(`no button '${args[0]}'`);
-      press(found.node, args[0]);
-      return `${action === 'invoke' ? 'invoked' : 'toggled'} '${args[0]}'`;
+      const guard = action === 'invoke-item' ? () => requireItem(pid, args[1], args[2]) : null;
+      press(found.node, args[0], guard);
+      return `${action === 'toggle' ? 'toggled' : 'invoked'} '${args[0]}'`;
     }
+    case 'toggle-state':
     case 'check': {
+      const read = action === 'toggle-state';
       const want = { on: '1', off: '0' }[args[1]];
-      if (!want) throw new Refused(`check takes on or off, not '${args[1]}'`);
-      const found = located(pid, args[0], node => TOGGLES.test(node.role) && /^[01]$/.test(node.attribute('AXValue')));
+      if (!read && !want) throw new Refused(`check takes on or off, not '${args[1]}'`);
+      const toggle = node => TOGGLES.test(node.role) && /^[01]$/.test(node.attribute('AXValue'));
+      const found = located(pid, args[0], toggle, 30, read && !!args[1]);
       if (!found) throw new Refused(`no check box or switch '${args[0]}'`);
+      // Read the switch and its optional note together without pressing it.
+      if (read) {
+        if (found.node.attribute('AXValue') === '0') return 'off';
+        if (!args[1]) return 'on';
+        if (found.all.some(locate(args[1]).matches)) return 'on with note';
+        if (found.all.length >= LIMIT || found.all.some(node => node.depth >= DEPTH)) {
+          throw new Refused(`the accessibility tree was cut short before ruling out '${args[1]}'`);
+        }
+        return 'on';
+      }
       if (found.node.attribute('AXValue') !== want) {
         press(found.node, args[0]);
         if (!until(5, () => (ax.text(found.node.element, 'AXValue') === want ? true : null))) {
@@ -498,12 +566,14 @@ function act(pid, action, args) {
       if (!found) throw new Refused(`no check box or switch '${args[0]}'`);
       return ax.text(found.node.element, 'AXValue') === '1' ? 'on' : 'off';
     }
+    case 'click-item':
     case 'click':
     case 'right-click': {
       const found = located(pid, args[0]);
       if (!found) throw new Refused(`nothing named '${args[0]}' to click`);
-      const point = click(pid, found.node, args[0], action === 'click' ? 'left' : 'right');
-      return `${action === 'click' ? 'clicked' : 'right-clicked'} '${args[0]}' at ${point.x},${point.y}`;
+      const guard = action === 'click-item' ? () => requireItem(pid, args[1], args[2]) : null;
+      const point = click(pid, found.node, args[0], action === 'right-click' ? 'right' : 'left', guard);
+      return `${action === 'right-click' ? 'right-clicked' : 'clicked'} '${args[0]}' at ${point.x},${point.y}`;
     }
     case 'focus': {
       const found = located(pid, args[0]);
@@ -548,7 +618,11 @@ function act(pid, action, args) {
     case 'press': {
       if (/trash/i.test(args[1])) throw new Refused(`'${args[1]}' is never pressed`);
       const owner = events.processes.byName(args[0]);
-      const button = attempt(() => owner.windows(), []).map(w => attempt(() => w.buttons.byName(args[1]), null))
+      const windows = attempt(() => owner.windows(), []);
+      if (args[2] && (windows.length !== 1 || JSON.stringify(windows.map(dialogContents)) !== args[2])) {
+        throw new Refused(`${args[0]}'s dialog changed before '${args[1]}' could be pressed`);
+      }
+      const button = windows.map(w => attempt(() => w.buttons.byName(args[1]), null))
         .find(b => b && attempt(() => b.exists(), false));
       if (!button) throw new Refused(`${args[0]} shows no button '${args[1]}'`);
       button.click();
@@ -572,8 +646,9 @@ function run(argv) {
       print(`${error.message} not implemented on macos`);
       $.exit(2);
     }
-    const said = error instanceof Refused ? error.message : `${argv[1]} failed: ${error.message}`;
-    print(said + attempt(() => keepTree(pid, `after ${argv[1]} could not be done`), ''));
+    const structureOnly = argv[1].endsWith('-item');
+    const said = error instanceof Refused ? error.message : structureOnly ? `could not verify ${argv[1]}` : `${argv[1]} failed: ${error.message}`;
+    print(said + attempt(() => keepTree(pid, `after ${argv[1]} could not be done`, structureOnly), ''));
     $.exit(1);
   }
   $.exit(0);

@@ -600,6 +600,7 @@ public sealed class LockedAppTests
     public async Task ACallWhoseFirstReplyCouldNotBeWritten_RecoversOneRecordWithoutStartingAnotherWait(bool cancelled, bool canStart, bool writeFails)
     {
         await using var harness = WithNobodyHoldingTheVault();
+        harness.WithdrawalBound = LockedAppEndpoint.WithdrawalBound;
         var home = Path.GetDirectoryName(harness.AuditPath)!;
         using var starter = new FakeAppStarter(() => null);
         if (canStart)
@@ -659,6 +660,7 @@ public sealed class LockedAppTests
     public async Task ClosingInputAfterAdmission_WithACancellationReplyLost_LeavesOneAppRecord(bool dropProgress)
     {
         await using var harness = WithNobodyHoldingTheVault();
+        harness.WithdrawalBound = LockedAppEndpoint.WithdrawalBound;
         var client = await harness.StartAsync();
         var home = Path.GetDirectoryName(harness.AuditPath)!;
         using var log = new OwnerLog(Path.Combine(home, "app"));
@@ -694,6 +696,11 @@ public sealed class LockedAppTests
     public async Task AWaitEndingAcrossUnlockOrShutdown_HasOneRecord(string transition, string? appMethod, string? bridgeMethod)
     {
         await using var harness = WithNobodyHoldingTheVault();
+        if (transition == "blocked-app")
+        {
+            harness.WithdrawalBound = LockedAppEndpoint.WithdrawalBound;
+        }
+
         var client = await harness.StartAsync();
         var home = Path.GetDirectoryName(harness.AuditPath)!;
         using var log = new OwnerLog(Path.Combine(home, "app"));
@@ -852,6 +859,7 @@ public sealed class LockedAppTests
     public async Task AStillWritingApp_RetainsTheCancelledWaitWithoutAClaimThatItFinished()
     {
         await using var harness = WithNobodyHoldingTheVault();
+        harness.WithdrawalBound = LockedAppEndpoint.WithdrawalBound;
         var client = await harness.StartAsync();
         var home = Path.GetDirectoryName(harness.AuditPath)!;
         using var log = new OwnerLog(Path.Combine(home, "app"));
@@ -938,6 +946,11 @@ public sealed class LockedAppTests
     public async Task ACancellationDuringAMixedLookup_WithdrawsTheNoticeAndKeepsOneRecordPerVault(string tool, bool resumeEarly, bool writeFails)
     {
         await using var harness = McpHarness.OfVaults("Personal", "Acme");
+        if (!resumeEarly)
+        {
+            harness.WithdrawalBound = LockedAppEndpoint.WithdrawalBound;
+        }
+
         var personal = harness.OwnerOf("Personal");
         personal.Names = new NamesReply(true, [], string.Empty, true);
         personal.Found = new FindReply(true, [], string.Empty, true);
@@ -1016,6 +1029,7 @@ public sealed class LockedAppTests
     public async Task ClosingInputDuringDelivery_WithdrawsEveryLockedNoticeAndWithholdsTheOpenVaultsNames(string tool)
     {
         await using var harness = McpHarness.OfVaults("Personal", "Acme", "Shared");
+        harness.WithdrawalBound = LockedAppEndpoint.WithdrawalBound;
         var personal = harness.OwnerOf("Personal");
         AnswerLookup(personal);
         personal.StartApproving();
@@ -1239,6 +1253,7 @@ public sealed class LockedAppTests
     public async Task AWithdrawalWithASlowWrite_StaysWithTheAppEvenIfItStopsListening(bool stopVault)
     {
         await using var harness = WithNobodyHoldingTheVault();
+        harness.WithdrawalBound = LockedAppEndpoint.WithdrawalBound;
         var client = await harness.StartAsync();
         var home = Path.GetDirectoryName(harness.AuditPath)!;
         var clock = new ManualClock();
@@ -1350,6 +1365,7 @@ public sealed class LockedAppTests
     public async Task AConfirmedWriter_KeepsTheWaitAcrossLostReplies(bool loseTwoFollowups)
     {
         await using var harness = WithNobodyHoldingTheVault();
+        harness.WithdrawalBound = LockedAppEndpoint.WithdrawalBound;
         var client = await harness.StartAsync();
         var home = Path.GetDirectoryName(harness.AuditPath)!;
         var vault = VaultIdentity.Of(home, harness.VaultPath);
@@ -1514,6 +1530,11 @@ public sealed class LockedAppTests
         // A status poll after the listener stops would release the wait before cancellation reaches it.
         var clock = new ManualClock();
         await using var harness = WithNobodyHoldingTheVault(stopOriginal ? clock : null);
+        if (slowFirst)
+        {
+            harness.WithdrawalBound = LockedAppEndpoint.WithdrawalBound;
+        }
+
         var channels = harness.Serve();
         var home = Path.GetDirectoryName(harness.AuditPath)!;
         using var log = new OwnerLog(Path.Combine(home, "owner"));
@@ -1677,6 +1698,7 @@ public sealed class LockedAppTests
     public async Task ConcurrentWithdrawals_WhenTheAuditFileIsBusy_AreEachRecordedOnceItIsFree()
     {
         await using var harness = WithNobodyHoldingTheVault();
+        harness.WithdrawalBound = LockedAppEndpoint.WithdrawalBound;
         var channels = harness.Serve();
         var home = Path.GetDirectoryName(harness.AuditPath)!;
         using var log = new OwnerLog(Path.Combine(home, "owner"));

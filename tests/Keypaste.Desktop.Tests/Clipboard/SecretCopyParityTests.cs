@@ -9,6 +9,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -164,6 +165,26 @@ public sealed class SecretCopyParityTests
             Assert.Equal($"{subject} {reason}, so it was not copied. Edit the item so keypaste can fill it in.", screen.Error);
         });
 
+    /// <summary>The cell of a variable whose link gives no value says so, and Copy value in the menu bar copies nothing and says why, as the cell's own Copy does.</summary>
+    [Fact]
+    public Task A_variable_whose_link_gives_no_value_says_so_and_the_menu_bar_copies_nothing() =>
+        HeadlessSession.On(async () =>
+        {
+            using var screen = new ShellScreen();
+            Assert.True(await screen.Clipboard.TrySetPlainAsync(_before));
+            var cell = screen.OpenVariable("relay", "API_KEY");
+
+            Assert.Equal(Strings.LinkIsBroken, cell.Cell!.Problem);
+            Assert.Null(screen.Error);
+
+            screen.MenuBarCopyValue(cell);
+            await screen.Settle();
+
+            Assert.False(screen.Shell.Clipboard.IsCounting);
+            Assert.Equal(ClipboardContents.Hash(_before), await ClipboardContents.HashAsync(screen.Window));
+            Assert.Equal("API_KEY holds the KeePass placeholder {REF:…}, which keypaste does not fill in, so it was not copied. Edit the item so keypaste can fill it in.", screen.Error);
+        });
+
     [Fact]
     public Task Opening_a_web_address_fills_it_in() => HeadlessSession.On(() =>
     {
@@ -225,6 +246,7 @@ public sealed class SecretCopyParityTests
     private sealed class ShellScreen : IDisposable
     {
         private readonly string _directory;
+        private readonly Shortcuts _shortcuts;
 
         internal ShellScreen()
         {
@@ -264,7 +286,8 @@ public sealed class SecretCopyParityTests
             Window = new Window();
             Clipboard = new AvaloniaClipboard(Window);
             Shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, web: Launcher);
-            Window.Content = new ShellView { DataContext = Shell };
+            _shortcuts = App.Bind(Window, Session, () => null, () => Shell);
+            Window.Content = new ShellView { DataContext = Shell, Commands = _shortcuts.Commands };
             Window.Show();
             Drain();
         }
@@ -400,6 +423,7 @@ public sealed class SecretCopyParityTests
 
         public void Dispose()
         {
+            _shortcuts.Dispose();
             Shell.Dispose();
             Session.Dispose();
             Window.Close();
@@ -422,6 +446,29 @@ public sealed class SecretCopyParityTests
 
         private Button EnvCopy(string project, string key)
         {
+            var cell = OpenVariable(project, key);
+
+            // A cell's buttons are there while it holds the keyboard.
+            cell.Focus();
+            Drain();
+            return cell.GetVisualDescendants().OfType<Button>().Single(button => button.Command == Table.CopyCommand);
+        }
+
+        private ProjectTableViewModel Table => Assert.IsType<EnvSetsViewModel>(Shell.Content).OpenProject!.Table;
+
+        internal void MenuBarCopyValue(TableCellView cell)
+        {
+            Assert.True(cell.Focus());
+            Drain();
+            var copy = _shortcuts.Commands.Menus.Single(group => group.Header == Strings.Project).Entries.OfType<AppCommand>().Single(command => command.Header == Strings.CopyValueMenu);
+            Assert.True(copy.CanRun());
+            copy.Run();
+            Drain();
+        }
+
+        /// <summary>The cell holding the project's variable of that name.</summary>
+        internal TableCellView OpenVariable(string project, string key)
+        {
             Shell.Current = Destinations.All.Single(d => d.Kind == DestinationKind.EnvSets);
             Drain();
 
@@ -429,11 +476,7 @@ public sealed class SecretCopyParityTests
             env.OpenCommand.Press(project);
             Drain();
 
-            // A cell's buttons are there while it holds the keyboard.
-            var cell = Window.GetVisualDescendants().OfType<TableCellView>().Single(value => value.Cell is { HasValue: true } held && held.Row.Name == key);
-            cell.Focus();
-            Drain();
-            return cell.GetVisualDescendants().OfType<Button>().Single(button => button.Command == env.OpenProject!.Table.CopyCommand);
+            return Window.GetVisualDescendants().OfType<TableCellView>().Single(value => value.Cell is { HasValue: true } held && held.Row.Name == key);
         }
 
         private Button FieldCopy(string title, string field)

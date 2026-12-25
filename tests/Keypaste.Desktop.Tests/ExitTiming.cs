@@ -7,10 +7,10 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests;
 
-/// <summary>Times shutdown in the Windows views and controls shard.</summary>
+/// <summary>Times shutdown in the Windows views shard.</summary>
 internal sealed class ExitTiming : IDisposable
 {
-    private readonly bool _measure = OperatingSystem.IsWindows() && ViewsAndControls(Environment.GetCommandLineArgs());
+    private readonly bool _measure = OperatingSystem.IsWindows() && Views(Environment.GetCommandLineArgs());
 
     public void Dispose()
     {
@@ -21,13 +21,13 @@ internal sealed class ExitTiming : IDisposable
         }
     }
 
-    private static bool ViewsAndControls(string[] args)
+    private static bool Views(string[] args)
     {
         var filter = Array.IndexOf(args, "--filter-namespace");
         return filter >= 0
             && filter == Array.LastIndexOf(args, "--filter-namespace")
             && args.Skip(filter + 1).TakeWhile(arg => !arg.StartsWith("--", StringComparison.Ordinal))
-                .SequenceEqual(["Keypaste.Desktop.Tests.Views", "Keypaste.Desktop.Tests.Controls", "Keypaste.Desktop.Tests.Clipboard"]);
+                .SequenceEqual(["Keypaste.Desktop.Tests.Views*"]);
     }
 
     private static Action<TimeSpan> Start(long runEnded)

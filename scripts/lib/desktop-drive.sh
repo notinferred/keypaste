@@ -95,17 +95,19 @@ sha256_of() { if command -v sha256sum >/dev/null; then sha256sum < "$1"; else sh
 # RailRecommendations and RailSettings on the rail; Place<place> and Project:<name> in the sidebar.
 go() { drive click "id:$1"; }
 
-# The rail omits project rows and opens the first project, so check the title before editing.
+# The rail omits project rows and opens the first project, so check the title before editing. Beside the rail the title
+# is the button that opens the projects' menu, which says so after the project's name.
 open_project() {
-  local title
+  local title heading=ProjectTitle expected="$1"
   if drive wait id:Nav 0 >/dev/null 2>&1; then
     go "Project:$1" || return 1
   else
     go PlaceEnvironments || return 1
+    heading=ProjectMenu expected="$1, Projects menu"
   fi
-  drive wait id:ProjectTitle 30 || return 1
-  title="$(drive read id:ProjectTitle | tr -d '\r')" || return 1
-  if [ "$title" != "$1" ]; then
+  drive wait "id:$heading" 30 || return 1
+  title="$(drive read "id:$heading" | tr -d '\r')" || return 1
+  if [ "$title" != "$expected" ]; then
     echo 'The open project does not match the requested project.'
     return 1
   fi
@@ -131,7 +133,19 @@ app_start() {
     windows)
       DRIVE_TREE_DIR="$(cygpath -w "$(dirname "$2")")"
       export DRIVE_TREE_DIR
-      windows_start "$1" "$2"
+      if [ "$RID" = win-arm64 ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
+        # A caller can continue after a failed launch. A failed focus check must stop the entire exercise.
+        windows_start "$1" "$2" || die 'Could not start the installed Windows ARM64 app'
+        local installed
+        installed="$(cygpath -w "$1")" || die 'Could not resolve the installed Windows ARM64 app'
+        if ! drive launch-ready "$installed"; then
+          # The app holds its session lock in the directory the runner uploads on failure.
+          app_stop
+          die 'Refusing desktop input without verified Keypaste focus'
+        fi
+      else
+        windows_start "$1" "$2"
+      fi
       ;;
     macos)
       DRIVE_TREE_DIR="$(dirname "$2")"

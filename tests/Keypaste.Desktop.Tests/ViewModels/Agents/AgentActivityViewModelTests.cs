@@ -192,9 +192,9 @@ public sealed class AgentActivityViewModelTests
         var claude = model.Rows.Single(row => row.Key == "claude-code");
         Assert.Equal(("Claude Code", "Connected", true), (claude.Title, claude.Status, claude.IsLive));
 
-        var looked = model.Looking;
+        var looks = CountLooks(model);
         app.Clock.Advance(TimeSpan.FromSeconds(5));
-        Assert.Same(looked, model.Looking);
+        Assert.Equal(0, looks());
     }
 
     /// <summary>
@@ -334,7 +334,7 @@ public sealed class AgentActivityViewModelTests
         Assert.False(claude.ShowsByHand);
         Assert.Contains("--client-label", cursor.AddedLines, StringComparison.Ordinal);
         Assert.Equal(original, await File.ReadAllTextAsync(file, Token));
-        var looked = model.Looking;
+        var looks = CountLooks(model);
 
         await model.Tools!.ConfirmCommand.PressAsync();
         await model.Looking.WaitAsync(_connect, Token);
@@ -347,7 +347,7 @@ public sealed class AgentActivityViewModelTests
         Assert.Contains("\"cursor\"", await File.ReadAllTextAsync(file, Token), StringComparison.Ordinal);
         Assert.Equal(original, await File.ReadAllTextAsync(McpConfigFile.BackupPath(file), Token));
         Assert.Equal((string.Empty, Resources.Strings.KeypasteKeptACopyOfTheFile), (claude.KeptCopy, cursor.KeptCopy));
-        Assert.NotSame(looked, model.Looking);
+        Assert.Equal(1, looks());
         Assert.True(model.ShowsDone);
     }
 
@@ -401,8 +401,11 @@ public sealed class AgentActivityViewModelTests
 
         Assert.Equal(3, model.Tools.Parts.Count);
         Assert.All(model.Tools.Parts, part => Assert.Equal("Acme", part.ReachWords));
-        Assert.All(model.Tools.Parts, part => Assert.Contains(acme, part.Preview, StringComparison.Ordinal));
-        Assert.All(model.Tools.Parts, part => Assert.DoesNotContain(app.Fixture.Path_, part.Preview, StringComparison.Ordinal));
+        Assert.All(model.Tools.Parts, part => Assert.Contains(acme, Paths(part), StringComparison.Ordinal));
+        Assert.All(model.Tools.Parts, part => Assert.DoesNotContain(app.Fixture.Path_, Paths(part), StringComparison.Ordinal));
+
+        // A tool's configuration is shown as its JSON, which doubles the backslashes of a Windows path.
+        static string Paths(ConnectClientViewModel part) => part.Preview.Replace(@"\\", @"\", StringComparison.Ordinal);
     }
 
     /// <summary>While the plans run no tick, close or other connection can start; a vault that closes the sheet meanwhile runs no further plan.</summary>
@@ -534,7 +537,7 @@ public sealed class AgentActivityViewModelTests
         var claude = Row(model, "claude-code");
         var cursor = Row(model, "cursor");
         var gemini = Row(model, "gemini-cli");
-        var looked = model.Looking;
+        var looks = CountLooks(model);
 
         model.ConnectCommand.Press(cursor);
         await model.Opening.WaitAsync(_connect, Token);
@@ -562,7 +565,7 @@ public sealed class AgentActivityViewModelTests
         Assert.StartsWith("Connected Gemini CLI", model.Connection.Message, StringComparison.Ordinal);
         Assert.True(model.ConnectCommand.CanExecute(cursor));
         Assert.True(model.CloseSheetCommand.CanExecute(null));
-        Assert.NotSame(looked, model.Looking);
+        Assert.Equal(1, looks());
 
         model.CloseSheetCommand.Press();
 
@@ -612,6 +615,16 @@ public sealed class AgentActivityViewModelTests
         await model.Looking.WaitAsync(_connect, Token);
 
         Assert.Equal("All vaults", Row(model, "claude-code").ReachSummary);
+    }
+
+    /// <summary>Counts the times <paramref name="model"/> looks for the tools from now on.</summary>
+    /// <remarks>Comparing its tasks can't: two looks that each finish at once are the same completed task.</remarks>
+    private static Func<int> CountLooks(AgentActivityViewModel model)
+    {
+        var looks = 0;
+        model.PropertyChanged += (_, e) => looks += e.PropertyName == nameof(model.IsLooking) && model.IsLooking ? 1 : 0;
+
+        return () => looks;
     }
 
     private static AgentRow Row(AgentActivityViewModel model, string key) => model.Rows.Single(row => row.Key == key);

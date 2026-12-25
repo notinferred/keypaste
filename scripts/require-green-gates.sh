@@ -34,9 +34,11 @@
 # no backend job does; the unsigned `package`, which a tag replaces with package-signed; `advisory-report`, which
 # runs on main only; `cultures-full` and `scaled-tests (...)`, which run on the weekly schedule only; `push-run`, which
 # runs only on a release branch's pull request; and the advisory
-# `install-acts` and `branded-browsers`, which a tag's run skips. A matrix job its condition skipped is listed once,
+# `install-acts` and `branded-browsers`, which a tag's run skips, and `macos-card`, which it runs. A matrix job its condition skipped is listed once,
 # with its name unexpanded and its conclusion skipped. release.yml's guard leaves most release selftests to this run's
 # `scripts + workflows`, so that job is named rather than left to the rest.
+#
+# A declared linux-musl-x64 target needs exactly one Alpine job. Only its explicit deferral permits that job to skip.
 #
 # A TAG'S OWN RUN IS WAITED FOR, NOT READ EARLY. release.yml starts with the tag push, as ci.yml's run at the
 # tag does, and asked at once the guard found that run still going and refused, so every tag needed a release
@@ -192,18 +194,25 @@ ci_run_is_whole() {
   local jobs gaps
   jobs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs?per_page=100" 2>/dev/null)" \
     || die "could not ask $GITHUB_REPOSITORY which jobs ci run $1 ran"
-  gaps="$(printf '%s' "$jobs" | jq -r '
+  gaps="$(printf '%s' "$jobs" | jq -r --slurpfile definition "$DEFINITION" '
+    def alpine: .name == "aot publish and KeePassXC (linux-musl-x64)";
     def all_green(f): [.[] | select(f)] | length > 0 and all(.conclusion == "success");
     def kept: .name | test("^(tools \\(|desktop tests|package-signed \\(|scripts \\+ workflows$)");
     def skipped_by_design: .conclusion == "skipped" and (.name | test("^(workflow rules|package \\(.*\\)|advisory-report|cultures-full|scaled-tests \\(.*\\)|push-run)$"));
-    def advisory: .name | test("^(install-acts|branded-browsers)( |$)");
-    .jobs
+    def advisory: .name | test("^(install-acts|branded-browsers|macos-card)( |$)");
+    [$definition[].components.cli.targets[] | select(.rid == "linux-musl-x64")] as $musl
+    | ($musl | length == 1 and .[0].publish == "none") as $deferred
+    | .jobs
     | if type == "array" and length > 0 then . else error("no jobs") end
     | [ (if all_green(.name | startswith("tools (")) then empty else "its tools jobs did not all run and pass" end),
         (if all_green(.name | startswith("desktop tests")) then empty else "its desktop jobs did not all run and pass" end),
         (if all_green(.name | startswith("package-signed (")) then empty else "its package-signed jobs did not all run and pass" end),
         (if all_green(.name == "scripts + workflows") then empty else "its scripts + workflows job did not pass" end),
-        (.[] | select((kept or skipped_by_design or advisory or .conclusion == "success") | not) | "\(.name) ended \(.conclusion // "unfinished")") ]
+        (if ($musl | length) > 1 then "duplicate linux-musl-x64 target"
+         elif ($musl | length) == 1 and ([.[] | select(alpine)] | length) != 1
+         then "expected exactly one linux-musl-x64 job" else empty end),
+        (.[] | select((kept or skipped_by_design or advisory or .conclusion == "success"
+                       or ($deferred and alpine and .conclusion == "skipped")) | not) | "\(.name) ended \(.conclusion // "unfinished")") ]
     | if length == 0 then "whole" else .[] end' 2>/dev/null | tr -d "$CR" || true)"
   [ -n "$gaps" ] || die "could not read the jobs of ci run $1; refusing without a verified answer"
   [ "$gaps" != whole ] || return 0

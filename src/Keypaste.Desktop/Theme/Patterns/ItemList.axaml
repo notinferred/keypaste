@@ -11,8 +11,8 @@
       Button.list-menu        the header's Recent menu: its words and chevron 7 apart, muted
       Button.kinds-menu       the All kinds row: 36 high, its words in the body size and its chevron 4 apart, muted
       Button.title-menu       a list's title that opens a menu: its words where the plain title draws them, 8 in, its chevron 6 after; its list-head takes title-menu too
-      Grid.item-row           a row's kind icon, name, a search's reason and marks, 10 apart; two, on two lines, what tells it from
-                              another item of its title under its name
+      Grid.item-row           a row's kind icon, name and marks, 10 apart; two, on two lines, under its name what tells it from another
+                              item of its title or why a search found it
   -->
 
   <Style Selector="Border.list-pane">
@@ -108,19 +108,21 @@
   <Style Selector="Grid.item-row :is(TextBlock).row-title.unnamed">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <!-- The agent mark, Security's dot and a result's badge at the row's end, 6 apart. -->
+  <!-- The agent mark, Security's dot and a result's vault at the row's end, 6 apart. -->
   <Style Selector="StackPanel.row-marks">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpRowMarksSpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <!-- A row's trail, an outlined badge in the muted text's colour, so it reads as where the item is rather than as its words. -->
-  <Style Selector="Border.trail">
-    <Setter Property="BorderThickness" Value="{StaticResource KpTrailBorderThickness}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpMuted}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpTrailCornerRadius}" />
-    <Setter Property="Padding" Value="{StaticResource KpTrailPadding}" />
+  <!-- Where a result is, at its row's end: small and dim, and muted on the chosen row, where dim falls under 4.5:1. -->
+  <Style Selector="TextBlock.row-place">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="MaxWidth" Value="{StaticResource KpTrailMaxWidth}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="ListBoxItem:pointerover TextBlock.row-place, ListBoxItem:selected TextBlock.row-place">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
 
   <!-- A section's heading is one button the row's width, so a press folds it and chooses nothing. -->

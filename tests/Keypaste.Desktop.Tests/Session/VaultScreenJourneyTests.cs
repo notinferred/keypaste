@@ -39,7 +39,6 @@ public sealed class VaultScreenJourneyTests
         HeadlessSession.On(async () =>
         {
             using var home = new TempHome();
-            NoVaultOpenedHere();
             var preferences = new DesktopPreferences(home.Path);
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
@@ -93,7 +92,6 @@ public sealed class VaultScreenJourneyTests
         {
             using var home = new TempHome();
             using var found = new TempVault();
-            NoVaultOpenedHere();
             var ini = Path.Combine(home.Path, "keepassxc.ini");
             File.WriteAllText(ini, $"[General]\nLastDatabases={found.Path_.Replace(@"\", @"\\", StringComparison.Ordinal)}\n");
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
@@ -141,10 +139,6 @@ public sealed class VaultScreenJourneyTests
             await unlock.UnlockAsync();
             await Until(() => Shell(main));
         });
-
-    /// <summary>Empties the process home's list of vaults opened here, as on a computer that has opened none.</summary>
-    internal static void NoVaultOpenedHere() =>
-        Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)), []);
 
     [Fact]
     public Task Open_a_file_from_the_create_form_opens_the_file_and_Back_returns_to_the_create_form() =>

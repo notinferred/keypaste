@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Keypaste.Core.Install;
 using Keypaste.Core.Removal;
@@ -479,7 +480,7 @@ public sealed class AppRemovalTests : IDisposable
         Assert.False(File.Exists(readied), "the update readied beside the AppImage is still there");
         Assert.Equal("another's", File.ReadAllText(Path.Combine(info, "keypaste app.AppImage.trashinfo")));
         var record = File.ReadAllLines(Path.Combine(info, "keypaste app.AppImage 2.trashinfo"));
-        Assert.Equal(["[Trash Info]", "Path=" + string.Join('/', image.Split('/').Select(Uri.EscapeDataString)), $"DeletionDate={_now.LocalDateTime:yyyy-MM-ddTHH:mm:ss}"], record);
+        Assert.Equal(["[Trash Info]", "Path=" + string.Join('/', image.Split('/').Select(Uri.EscapeDataString)), "DeletionDate=" + _now.LocalDateTime.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture)], record);
         Assert.True(File.Exists(Path.Combine(Trash, "keypaste settings and activity log", "audit.jsonl")));
         Assert.False(Directory.Exists(Home));
     }

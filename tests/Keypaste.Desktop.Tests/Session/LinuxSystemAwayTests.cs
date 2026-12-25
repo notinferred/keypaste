@@ -149,9 +149,10 @@ public sealed class LinuxSystemAwayTests
 
     /// <summary>A bus that drops, or a login manager or locker that starts again, is heard as before once it is back, and until then the app says it hears nothing.</summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task What_went_away_is_heard_again_once_it_is_back(bool wholeBus)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task What_went_away_is_heard_again_once_it_is_back(bool wholeBus, bool oneListener)
     {
         var socket = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"kp-bus-{Guid.NewGuid():N}");
         var bus = PrivateBus.Start(socket);
@@ -161,16 +162,21 @@ public sealed class LinuxSystemAwayTests
         {
             var locks = 0;
             var sleeps = 0;
-            using var away = new LinuxSystemAway($"unix:path={socket}", $"unix:path={socket}", act => act());
+            // A locker that is heard makes TellsScreenLock true by itself, so it has a listener of its own, or comes back only after the login manager's lock.
+            using var away = new LinuxSystemAway($"unix:path={socket}", oneListener ? $"unix:path={socket}" : null, act => act());
+            using var besideIt = new LinuxSystemAway(null, oneListener ? null : $"unix:path={socket}", act => act());
             away.ScreenLocked += () => Interlocked.Increment(ref locks);
+            besideIt.ScreenLocked += () => Interlocked.Increment(ref locks);
             away.Sleeping += () =>
             {
                 Interlocked.Increment(ref sleeps);
                 return Task.CompletedTask;
             };
             away.Start();
-            await away.Listening.WaitAsync(_wait, Token);
+            besideIt.Start();
+            await Task.WhenAll(away.Listening, besideIt.Listening).WaitAsync(_wait, Token);
             Assert.Equal((true, true), (away.TellsSleep, away.TellsScreenLock));
+            Assert.Equal(!oneListener, besideIt.TellsScreenLock);
 
             login.Dispose();
             if (wholeBus)
@@ -178,19 +184,23 @@ public sealed class LinuxSystemAwayTests
                 bus.Dispose();
             }
 
-            await Eventually.HoldsAsync(() => !away.TellsSleep, _wait, "a login manager that went away still counted as heard");
+            await Eventually.HoldsAsync(() => !away.TellsSleep && !away.TellsScreenLock, _wait, "a login manager that went away still counted as heard");
 
             if (wholeBus)
             {
-                Assert.False(away.TellsScreenLock);
                 bus = PrivateBus.Start(socket);
             }
 
-            login = await FakeLogin.StartAsync(bus.Address);
+            login = await FakeLogin.StartAsync(bus.Address, withLocker: !oneListener);
             await Eventually.HoldsAsync(() => away.TellsSleep && away.TellsScreenLock && login.Holds == 1, _wait, "the login manager was not listened to again");
 
             login.Say("lock");
             await Eventually.HoldsAsync(() => Volatile.Read(ref locks) == 1, _wait, "a screen lock was not heard again");
+            if (oneListener)
+            {
+                await login.StartLockerAsync();
+            }
+
             await Eventually.HoldsAsync(
                 () =>
                 {
@@ -293,20 +303,23 @@ public sealed class LinuxSystemAwayTests
 
         private int _count;
 
-        internal static async Task<FakeLogin> StartAsync(string address)
+        internal static async Task<FakeLogin> StartAsync(string address, bool withLocker = true)
         {
             var connection = new DBusConnection(address);
             await connection.ConnectAsync();
             var login = new FakeLogin(connection);
             connection.AddMethodHandler(login);
 
-            foreach (var name in new[] { "org.freedesktop.login1", "org.cinnamon.ScreenSaver" })
+            await RequestNameAsync(connection, "org.freedesktop.login1");
+            if (withLocker)
             {
-                await RequestNameAsync(connection, name);
+                await login.StartLockerAsync();
             }
 
             return login;
         }
+
+        internal Task StartLockerAsync() => RequestNameAsync(_connection, "org.cinnamon.ScreenSaver");
 
         /// <summary>Completes once keypaste has closed the hold it was given, which is when the read end finds no writer left.</summary>
         internal Task<int> Released(int hold) => Task.Run(() => _holds[hold].ReadByte());
