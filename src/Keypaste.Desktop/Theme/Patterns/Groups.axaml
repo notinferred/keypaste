@@ -378,6 +378,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector=":is(TextBlock).cell.wraps">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextTrimming" Value="None" />
   </Style>
@@ -398,11 +399,13 @@
   </Style>
   <Style Selector=":is(TextBlock).cell-note">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector=":is(TextBlock).table-note">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="{StaticResource KpTableNoteMargin}" />
@@ -462,12 +465,14 @@
   </Style>
   <Style Selector=":is(TextBlock).note-text">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <!-- A form's sentence: the body size in ink. -->
   <Style Selector=":is(TextBlock).form-text">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>

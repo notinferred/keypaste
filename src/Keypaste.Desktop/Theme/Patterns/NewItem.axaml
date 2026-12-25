@@ -103,6 +103,7 @@
   </Style>
   <Style Selector="Grid.row-help > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>

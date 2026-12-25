@@ -31,6 +31,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.removal-row > Grid > TextBlock">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -42,6 +43,7 @@
   </Style>
   <Style Selector="Border.removal-row > Grid > TextBlock.reason">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="Margin" Value="{StaticResource KpRemovalReasonMargin}" />
   </Style>
@@ -59,6 +61,7 @@
   </Style>
   <Style Selector="ItemsControl.removal-lines > ContentPresenter > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>

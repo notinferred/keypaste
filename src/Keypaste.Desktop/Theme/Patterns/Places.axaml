@@ -346,6 +346,7 @@
   </Style>
   <Style Selector="Grid.fix-step > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -488,6 +489,7 @@
     <Setter Property="Margin" Value="{StaticResource KpLogStatusMargin}" />
   </Style>
   <Style Selector=":is(TextBlock).log-text.wraps">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextTrimming" Value="None" />
   </Style>
