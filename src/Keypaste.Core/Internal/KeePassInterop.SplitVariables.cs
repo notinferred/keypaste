@@ -427,6 +427,7 @@ internal sealed partial class KeePassInterop
     {
         PruneLayout(entry);
         PruneHiddenNotes(entry);
+        PruneFormerNames(entry);
         entry.LastModificationTime = After(entry.History.Append(entry).Select(version => version.LastModificationTime));
     }
 

@@ -947,6 +947,42 @@ public sealed class AccessMapTests : IDisposable
         Assert.DoesNotContain(renamed.Access, sentence => sentence.Id == "never");
     }
 
+    /// <summary>
+    /// An ask or never on a field follows it through each rename in keypaste, however late the sentences are read: the item keeps the names.
+    /// A yes follows none, and a field made later under a name that is free again has no history.
+    /// </summary>
+    [Theory]
+    [InlineData(AccessRule.Block)]
+    [InlineData(AccessRule.Ask)]
+    public void ARenamedField_KeepsWhatAsksOrRefuses(AccessRule answer)
+    {
+        AccessPlace On(string field) => new() { Vault = Id, Item = IdOf(_login), Field = field };
+        AccessRule Of(LinkedAccess access, string field) => access.Request(_agent, AccessActions.Read, IdOf(_login), field, new RuledType(FieldType.Text))!.Decide(default).Answer;
+        void Edit(params FieldEdit[] fields) => Assert.Equal(ItemEditOutcome.Edited, _vault.EditItem(_login, new ItemEdit { Fields = fields }).Outcome);
+
+        Edit(new(null, "KEY", "k"), new(null, "ZONE", "z"), new(null, "OPEN", "o"));
+        var kept = Follow(Written(Yes(new AccessPlace { Vault = Id }), Yes(On("OPEN")) with { Id = "open" })).With(Never(On("KEY")) with { Who = _agent, Answer = answer });
+        Assert.Equal((answer, AccessRule.Allow), (Of(Follow(kept), "KEY"), Of(Follow(kept), "ZONE")));
+
+        // Two fields trade names, which only the item can tell; the one that had the name and the one that has it are both held.
+        Edit(new("KEY", "ZONE"), new("ZONE", "KEY"));
+        Assert.Equal((answer, answer), (Of(Follow(kept), "KEY"), Of(Follow(kept), "ZONE")));
+
+        Edit(new("ZONE", "TOKEN"), new("KEY", null));
+        _vault.Save();
+        var copy = Path.Combine(_directory, "copy.kdbx");
+        File.Copy(_vault.Path, copy);
+        using var again = ClaimedVault.Open(copy, EnvStoreTests.MasterPassword);
+        var now = LinkedAccess.Read(again, Identity, kept);
+        Assert.Equal((answer, AccessRule.Allow), (Of(now, "TOKEN"), Of(now, "OPEN")));
+        Assert.Empty(now.Attention);
+
+        Edit(new FieldEdit("TOKEN", null));
+        Edit(new(null, "TOKEN", "new"), new("OPEN", "SHUT"));
+        Assert.Equal(answer == AccessRule.Block ? AccessRule.Ask : AccessRule.Allow, Of(Follow(kept), "TOKEN"));
+        Assert.Contains(new AccessAttention("open", PlaceState.FieldGone), Follow(kept).Attention);
+    }
+
     /// <summary>The upgrade gives each variable of a stage's home item its own, and what was set for it there goes along.</summary>
     [Fact]
     public void WhatWasSetForAVariable_FollowsItToItsOwnItem()

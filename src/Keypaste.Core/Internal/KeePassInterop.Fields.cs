@@ -454,6 +454,7 @@ internal sealed partial class KeePassInterop
         edit = WithRedecided(entry, before, edit);
         List<LayoutField> layout = LayoutAfter(entry, before, edit);
         HiddenNotes hidden = HiddenNotesAfter(entry, edit);
+        Dictionary<string, List<string>> former = FormerNamesOf(entry);
 
         if (!renames && !ChangesAnything(entry, edit) && SameLayout(before, layout))
         {
@@ -500,6 +501,7 @@ internal sealed partial class KeePassInterop
         }
 
         StoreLayout(entry, layout);
+        KeepFormerNames(entry, former, RenamesOf(edit));
         Follow(entry, asked, edit);
         WriteHiddenNotes(entry, hidden);
 

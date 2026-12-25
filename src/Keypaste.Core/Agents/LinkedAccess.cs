@@ -101,6 +101,7 @@ internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State
 /// lasting one it was written over, and of those left the strictest decides.</para>
 /// <para>A yes covers a setup key, private key or passkey only by naming that kind, so one about a one-time code never releases its setup
 /// key. An ask and a never cover them unnamed.</para>
+/// <para>An ask or never on a field follows it through each rename in keypaste, also where another field has its old name since; a yes follows none.</para>
 /// <para>Where an item's tags and links disagree, only a yes for the item itself goes unasked.</para>
 /// </remarks>
 public sealed class LinkedAccess
@@ -543,11 +544,13 @@ public sealed class LinkedAccess
             && IsAbout(placed, asked, action)
             && (!place.InSight || asked.IsShown)
             && (place.Item is null || string.Equals(place.Item, item.Id, StringComparison.Ordinal))
-            && (place.Field is null || (isNever ? field.IsUnderBlockOf(place.Field) : field == place.Field))
+            && (place.Field is null || IsOn(place.Field, field) || (placed.Answer != AccessRule.Allow && item.Former.GetValueOrDefault(field, []).Any(former => IsOn(place.Field, former))))
             && (place.Fields is not { } group || IsIn(group, asked, placed.Answer == AccessRule.Allow))
             && (place.Folder is null || item.Folders.Contains(place.Folder, StringComparer.Ordinal))
             && (place.Pattern is null || (placed.Pattern is { } pattern && item.Name is { } name && IsReached(pattern.Reach(name, item.Tags), field, isNever)))
             && ((place.Stages is null && place.Project is null && place.Names is null) || IsWhere(placed, asked.In) || IsByDoubt(placed, asked));
+
+        bool IsOn(RequestSubject said, RequestSubject held) => isNever ? held.IsUnderBlockOf(said) : held == said;
     }
 
     /// <summary>Whether a sentence about a project, stage or kind of stage is about one the item is in; a yes only about one it is surely in, though what an agent sees goes by the tags where no project is named.</summary>

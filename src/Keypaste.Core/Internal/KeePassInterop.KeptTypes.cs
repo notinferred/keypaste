@@ -33,6 +33,7 @@ internal sealed partial class KeePassInterop
             if (sameValue)
             {
                 Ledger?.Renamed(entry.Uuid.ToHexString(), [(stored.Name, name)]);
+                KeepFormerNames(entry, FormerNamesOf(entry), [(stored.Name, name)]);
 
                 if (Standing(entry, name, stored) is { } followed)
                 {
@@ -202,6 +203,13 @@ internal sealed partial class KeePassInterop
         return fields.SequenceEqual(edit.Fields) ? edit : edit with { Fields = fields };
     }
 
+    private static List<(string From, string To)> RenamesOf(ItemEdit edit) =>
+    [
+        .. edit.Fields
+            .Where(change => change is { From: not null, To: not null } && !string.Equals(change.From, change.To, StringComparison.Ordinal))
+            .Select(change => (change.From!, change.To!)),
+    ];
+
     /// <summary>Tells what this computer knows the fields by of an edit's renames, then of the types it decided for the values it wrote.</summary>
     private void Follow(PwEntry entry, ItemEdit asked, ItemEdit edit)
     {
@@ -211,9 +219,7 @@ internal sealed partial class KeePassInterop
         }
 
         var item = entry.Uuid.ToHexString();
-        List<(string From, string To)> renames = [.. edit.Fields
-            .Where(change => change is { From: not null, To: not null } && !string.Equals(change.From, change.To, StringComparison.Ordinal))
-            .Select(change => (change.From!, change.To!))];
+        var renames = RenamesOf(edit);
 
         if (renames.Count > 0)
         {

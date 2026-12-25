@@ -701,6 +701,7 @@ internal sealed partial class KeePassInterop
 
             // A later file that never held this copy's version, as a conflicted copy's vault doesn't, may differ in the marks alone.
             HiddenNotes? hiddenNotes = equal || byTime || (onlyTheirs && !followsMine) ? MergedHiddenNotes(mine, theirs) : null;
+            Dictionary<string, List<string>>? formerNames = byTime ? MergedFormerNames(mine, theirs) : null;
 
             // Each of this copy's versions the file lacks goes after the last version both hold that came before it, so one the file trimmed stays earliest.
             int at = 0;
@@ -760,6 +761,11 @@ internal sealed partial class KeePassInterop
             if (hiddenNotes is { } hidden)
             {
                 WriteHiddenNotes(theirs, hidden);
+            }
+
+            if (formerNames is not null)
+            {
+                WriteFormerNames(theirs, formerNames);
             }
 
             if (_sharedUntil is null)

@@ -18,6 +18,9 @@ internal sealed record MappedItem(string Id, EntryName? Name, IReadOnlyList<stri
 
     /// <summary>Its custom fields and attachments.</summary>
     internal IReadOnlyList<RequestSubject> Subjects { get; init; } = [];
+
+    /// <summary>The names each custom field had, for those renamed in keypaste.</summary>
+    internal IReadOnlyDictionary<RequestSubject, IReadOnlyList<RequestSubject>> Former { get; init; } = new Dictionary<RequestSubject, IReadOnlyList<RequestSubject>>();
 }
 
 /// <summary>One live folder.</summary>
@@ -236,7 +239,7 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
     {
         { Folder: { } folder } when !folders.ContainsKey(folder) => isYes ? PlaceState.Missing : PlaceState.Unknown,
         { Item: { } item } when !_items.Contains(item) => PlaceState.Missing,
-        { Item: { } item, Field: { } field } when !Holds(item, field) => PlaceState.FieldGone,
+        { Item: { } item, Field: { } field } when !Holds(item, field) && (isYes || !Find(item).Any(held => held.Former.Values.Any(names => names.Contains(field)))) => PlaceState.FieldGone,
         _ => PlaceState.Found,
     };
 

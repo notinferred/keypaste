@@ -652,6 +652,7 @@ internal sealed partial class KeePassInterop
 
         PruneLayout(entry);
         PruneHiddenNotes(entry);
+        PruneFormerNames(entry);
         Touch(entry);
         entry.LastAccessTime = accessed;
         entry.UsageCount = used;

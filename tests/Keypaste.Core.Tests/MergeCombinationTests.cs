@@ -393,6 +393,33 @@ public sealed class MergeCombinationTests : IDisposable
         Assert.Equal("""["Memo","Notes"] """ + Told(report), marks + " " + Told(report));
     }
 
+    /// <summary>The names a field had stay with it where one copy renamed it and the other changed another field.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void A_field_renamed_apart_keeps_the_names_it_had(bool forked, bool swapped)
+    {
+        using (var vault = Open(VaultPath, 0))
+        {
+            Edit(vault, new ItemEdit { Fields = [new FieldEdit(null, "Memo", "one"), new FieldEdit(null, "Zone", "eu")] });
+            vault.Save();
+        }
+
+        var (merged, _) = Merge(
+            forked,
+            swapped,
+            1,
+            vault => Edit(vault, new ItemEdit { Fields = [new FieldEdit("Memo", "Remark")] }),
+            2,
+            vault => Edit(vault, new ItemEdit { Fields = [new FieldEdit("Zone", "Zone", "us")] }));
+        merged.Dispose();
+
+        var (kept, isHeld) = ForeignEdit.Read(VaultPath, _password, database => (Entry(database).CustomData.Get("keypaste.former-names"), Entry(database).Strings.Exists("Remark")));
+        Assert.Equal((true, """{"Remark":["Memo"]}"""), (isHeld, kept));
+    }
+
     /// <summary>With no history, or one an edit after another filled, each copy's change of its own field is current or its item is named.</summary>
     [Theory]
     [InlineData(false, false, 0, 1)]

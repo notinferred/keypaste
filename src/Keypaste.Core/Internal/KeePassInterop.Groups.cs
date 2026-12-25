@@ -477,6 +477,7 @@ internal sealed partial class KeePassInterop
             {
                 Held = Identify(entry),
                 Kind = KindOf(entry),
+                Former = FormerNamesOf(entry).ToDictionary(field => RequestSubject.OfField(field.Key), field => (IReadOnlyList<RequestSubject>)[.. field.Value.Select(RequestSubject.OfField)]),
                 Subjects = [.. entry.Strings.Select(field => field.Key).Where(field => !PwDefs.IsStandardField(field)).Select(RequestSubject.OfField), .. entry.Binaries.Select(attachment => RequestSubject.OfAttachment(attachment.Key))],
             });
         }
