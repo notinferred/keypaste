@@ -8,13 +8,14 @@ namespace Keypaste.Core.Internal;
 
 internal sealed partial class KeePassInterop
 {
-    // KDBX keeps whole seconds, and another program may stamp the two times of one moment on either side of one.
+    // Edits made in one go are stamped a second apart, so a second later is already another version.
     private static readonly TimeSpan _oneMoment = TimeSpan.FromSeconds(1);
 
     /// <summary>The one entry's versions with what changed in each, the current one first, then as <see cref="ReadHistory"/> orders them; null when there is no such entry.</summary>
     /// <remarks>
-    /// A version a merge kept from another copy of the vault (<see cref="PwEntry.IsKeptVersion"/>) came from no version listed here, so nothing is
-    /// said of it and the versions around it are compared without it. Only strings, attachments and tags are compared.
+    /// A version a merge kept (<see cref="PwEntry.IsKeptVersion"/>) was made from none of those beside it, so nothing is said of it and the
+    /// versions around it are compared without it. The item's next edit takes that mark away (<see cref="PwEntry.CreateBackup(PwDatabase)"/>), and
+    /// the version is then compared with the one before it in the history, which may come from the other copy.
     /// </remarks>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal IReadOnlyList<ItemVersion>? ReadVersions(EntryName name)
@@ -28,11 +29,29 @@ internal sealed partial class KeePassInterop
 
         List<PwEntry> versions = [found.Entry, .. HistoryNewestFirst(found.Entry).Select(found.Entry.History.GetAt)];
 
-        return [.. versions.Select((version, position) => version.IsKeptVersion
-            ? new ItemVersion(version.LastModificationTime, []) { IsFromMerge = true }
-            : versions.Skip(position + 1).FirstOrDefault(older => !older.IsKeptVersion) is { } before
-                ? new ItemVersion(version.LastModificationTime, Changes(before, version)) { TagsChanged = !TagsOf(before).SequenceEqual(TagsOf(version), StringComparer.Ordinal) }
-                : new ItemVersion(version.LastModificationTime, []) { IsOldest = true, IsCreation = (version.LastModificationTime - found.Entry.CreationTime).Duration() <= _oneMoment })];
+        return [.. versions.Select(VersionAt)];
+
+        ItemVersion VersionAt(PwEntry version, int position)
+        {
+            ItemVersion said = new(version.LastModificationTime, []);
+
+            if (version.IsKeptVersion)
+            {
+                return said with { IsFromMerge = true };
+            }
+
+            if (versions.Skip(position + 1).FirstOrDefault(older => !older.IsKeptVersion) is not { } before)
+            {
+                return said with { IsOldest = true, IsCreation = (version.LastModificationTime - found.Entry.CreationTime).Duration() < _oneMoment };
+            }
+
+            return said with
+            {
+                Changes = Changes(before, version),
+                TagsChanged = !TagsOf(before).SequenceEqual(TagsOf(version), StringComparer.Ordinal),
+                OtherDetailsChanged = !SameBesideFields(before, version),
+            };
+        }
     }
 
     private static List<FieldChange> Changes(PwEntry before, PwEntry after)
@@ -72,8 +91,8 @@ internal sealed partial class KeePassInterop
         changes.AddRange(gone.Select(name => new FieldChange(FieldChangeKind.Removed, name)));
         changes.AddRange(after.Binaries
             .Where(file => before.Binaries.Get(file.Key) is not { } older || !older.Equals(file.Value, false))
-            .Select(file => new FieldChange(before.Binaries.Get(file.Key) is null ? FieldChangeKind.Added : FieldChangeKind.Changed, file.Key)));
-        changes.AddRange(before.Binaries.Where(file => after.Binaries.Get(file.Key) is null).Select(file => new FieldChange(FieldChangeKind.Removed, file.Key)));
+            .Select(file => new FieldChange(before.Binaries.Get(file.Key) is null ? FieldChangeKind.Added : FieldChangeKind.Changed, file.Key) { IsAttachment = true }));
+        changes.AddRange(before.Binaries.Where(file => after.Binaries.Get(file.Key) is null).Select(file => new FieldChange(FieldChangeKind.Removed, file.Key) { IsAttachment = true }));
         return changes;
 
         static List<string> Holding(PwEntry entry, List<string> names, ProtectedString value) =>
@@ -87,14 +106,44 @@ internal sealed partial class KeePassInterop
         ];
     }
 
+    /// <summary>Whether two versions are the same but for their fields, attachments, tags and times.</summary>
+    private static bool SameBesideFields(PwEntry one, PwEntry other)
+    {
+        // KeePassXC keeps no custom data in the versions it writes, so a version without any doesn't tell whether it changed.
+        bool bothTell = one.CustomData.Count > 0 && other.CustomData.Count > 0;
+
+        return Bare(one).EqualsEntry(Bare(other), PwCompareOptions.IgnoreParentGroup | PwCompareOptions.IgnoreTimes | PwCompareOptions.IgnoreHistory, MemProtCmpMode.None);
+
+        PwEntry Bare(PwEntry entry)
+        {
+            PwEntry copy = entry.CloneDeep();
+            copy.Strings.Clear();
+            copy.Binaries.Clear();
+            copy.Tags = [];
+            copy.CustomData.Remove(_keePassXcStamp);
+            copy.CustomData.Remove(ItemKinds.CustomDataKey);
+
+            if (!bothTell)
+            {
+                foreach (string key in copy.CustomData.Select(item => item.Key).ToList())
+                {
+                    copy.CustomData.Remove(key);
+                }
+            }
+
+            return copy;
+        }
+    }
+
     /// <summary>Whether two values are the same text, a line end written either way counting the same, since a saved file keeps one form. The copies read are cleared.</summary>
     private static bool SameText(ProtectedString one, ProtectedString other)
     {
         char[] left = one.ReadChars();
-        char[] right = other.ReadChars();
+        char[] right = [];
 
         try
         {
+            right = other.ReadChars();
             return Unwrapped(left).SequenceEqual(Unwrapped(right));
         }
         finally

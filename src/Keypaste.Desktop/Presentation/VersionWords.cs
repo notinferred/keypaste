@@ -15,7 +15,8 @@ internal sealed record VersionWords(string When, string What, string MachineName
     {
         ArgumentNullException.ThrowIfNull(version);
 
-        var names = version.Changes.Select(change => Name(change.Name)).Concat(version.Changes.Select(change => change.From is { } from ? Name(from) : null)).OfType<string>();
+        version = version with { Changes = WithOnePasskey(version.Changes) };
+        var names = version.Changes.Select(Name).Concat(version.Changes.Select(change => change.From is { } from ? Name(from) : null)).OfType<string>();
         return new(Moment(version.ModifiedUtc, now), Said(version), string.Join('|', names.Where(EntryRow.IsMachineTitle).Distinct(StringComparer.Ordinal)));
     }
 
@@ -28,16 +29,16 @@ internal sealed record VersionWords(string When, string What, string MachineName
 
         if (version.IsFromMerge)
         {
-            return Strings.KeptFromAnotherCopy;
+            return Strings.KeptByAMerge;
         }
 
         List<string> parts = [.. new[] { FieldChangeKind.Changed, FieldChangeKind.Added, FieldChangeKind.Renamed, FieldChangeKind.Removed }.Select(kind => Said(version, kind)).OfType<string>()];
-        return parts.Count > 0 ? string.Join(UseText.DetailSeparator, parts) : version.IsOldest ? Strings.OldestVersionKept : Strings.ChangedOtherDetails;
+        return parts.Count > 0 ? string.Join(UseText.DetailSeparator, parts) : version.IsOldest ? Strings.OldestVersionKept : version.OtherDetailsChanged ? Strings.ChangedOtherDetails : Strings.NoFieldChanged;
     }
 
     private static string? Said(ItemVersion version, FieldChangeKind kind)
     {
-        List<string> names = [.. version.Changes.Where(change => change.Kind == kind).Select(change => change.From is { } from ? UseText.NameToName(Name(from), Name(change.Name)) : Name(change.Name))];
+        List<string> names = [.. version.Changes.Where(change => change.Kind == kind).Select(change => change.From is { } from ? UseText.NameToName(Name(from), Name(change)) : Name(change))];
 
         if (kind == FieldChangeKind.Changed && version.TagsChanged)
         {
@@ -47,6 +48,25 @@ internal sealed record VersionWords(string When, string What, string MachineName
         return names.Count == 0 ? null : UseText.FieldsChanged(kind, string.Join(", ", names));
     }
 
+    // KeePassXC keeps a passkey as several fields, which the item's page draws as one row: they change as one thing, said where the first of them stands.
+    private static List<FieldChange> WithOnePasskey(IReadOnlyList<FieldChange> changes)
+    {
+        List<FieldChange> parts = [.. changes.Where(IsPasskeyPart)];
+
+        if (parts.Count == 0)
+        {
+            return [.. changes];
+        }
+
+        var kind = parts.TrueForAll(part => part.Kind == parts[0].Kind) && parts[0].Kind != FieldChangeKind.Renamed ? parts[0].Kind : FieldChangeKind.Changed;
+        return [.. changes.Where(change => !IsPasskeyPart(change) || ReferenceEquals(change, parts[0])).Select(change => IsPasskeyPart(change) ? new FieldChange(kind, change.Name) : change)];
+
+        static bool IsPasskeyPart(FieldChange change) =>
+            !change.IsAttachment && CredentialFields.IsPasskey(change.Name) && (change.From is null || CredentialFields.IsPasskey(change.From));
+    }
+
+    private static string Name(FieldChange change) => change.IsAttachment ? Sanitized(change.Name) : Name(change.Name);
+
     // KeePass's name for a standard field, as the app's rows name it.
     private static string Name(string field) => field switch
     {
@@ -55,8 +75,11 @@ internal sealed record VersionWords(string When, string What, string MachineName
         "Password" => Strings.Password,
         "URL" => Strings.Website,
         "Notes" => Strings.Notes,
-        _ => EntryNameSanitizer.Sanitize(field, CredentialFields.MaximumFieldLength).Text,
+        _ when CredentialFields.IsPasskey(field) => Strings.FieldTypePasskey,
+        _ => Sanitized(field),
     };
+
+    private static string Sanitized(string name) => EntryNameSanitizer.Sanitize(name, CredentialFields.MaximumFieldLength).Text;
 
     private static string Moment(DateTime utc, DateTimeOffset now)
     {

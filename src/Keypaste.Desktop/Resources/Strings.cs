@@ -193,6 +193,7 @@ public static class Strings
     public static string Cards => Manager.GetString("Cards", CultureInfo.CurrentUICulture)!;
     public static string Change => Manager.GetString("Change", CultureInfo.CurrentUICulture)!;
     public static string ChangeAccess => Manager.GetString("ChangeAccess", CultureInfo.CurrentUICulture)!;
+    public static string NoFieldChanged => Manager.GetString("NoFieldChanged", CultureInfo.CurrentUICulture)!;
     public static string ChangedOtherDetails => Manager.GetString("ChangedOtherDetails", CultureInfo.CurrentUICulture)!;
     public static string ChangeEllipsis => Manager.GetString("ChangeEllipsis", CultureInfo.CurrentUICulture)!;
     public static string ChangeForEveryAgent => Manager.GetString("ChangeForEveryAgent", CultureInfo.CurrentUICulture)!;
@@ -729,7 +730,7 @@ public static class Strings
     public static string KeepRunning => Manager.GetString("KeepRunning", CultureInfo.CurrentUICulture)!;
     public static string KeepThisLog => Manager.GetString("KeepThisLog", CultureInfo.CurrentUICulture)!;
     public static string KeepThisLogTip => Manager.GetString("KeepThisLogTip", CultureInfo.CurrentUICulture)!;
-    public static string KeptFromAnotherCopy => Manager.GetString("KeptFromAnotherCopy", CultureInfo.CurrentUICulture)!;
+    public static string KeptByAMerge => Manager.GetString("KeptByAMerge", CultureInfo.CurrentUICulture)!;
     public static string KeptFromXY => Manager.GetString("KeptFromXY", CultureInfo.CurrentUICulture)!;
     public static string Key => Manager.GetString("Key", CultureInfo.CurrentUICulture)!;
     public static string KeyCount => Manager.GetString("KeyCount", CultureInfo.CurrentUICulture)!;

@@ -33,10 +33,23 @@ public sealed class VersionWordsTests
 
         Assert.Equal("Created", VersionWords.Of(version with { IsOldest = true, IsCreation = true }, _now).What);
         Assert.Equal("Oldest version kept", VersionWords.Of(version with { IsOldest = true }, _now).What);
-        Assert.Equal("Kept from another copy of the vault", VersionWords.Of(version with { IsFromMerge = true }, _now).What);
+        Assert.Equal("Kept by a merge", VersionWords.Of(version with { IsFromMerge = true }, _now).What);
         Assert.Equal("Changed Tags", VersionWords.Of(version with { TagsChanged = true }, _now).What);
-        Assert.Equal("Changed other details", VersionWords.Of(version, _now).What);
+        Assert.Equal("Changed other details", VersionWords.Of(version with { OtherDetailsChanged = true }, _now).What);
+        Assert.Equal("No field changed", VersionWords.Of(version, _now).What);
     }
+
+    [Fact]
+    public void An_attachment_keeps_its_own_name_though_a_field_has_it() =>
+        Assert.Equal("Changed Website, URL", Of([new(FieldChangeKind.Changed, "URL"), new(FieldChangeKind.Changed, "URL") { IsAttachment = true }]).What);
+
+    /// <summary>A passkey is one row on the item's page, whatever fields KeePassXC keeps it in.</summary>
+    [Theory]
+    [InlineData(FieldChangeKind.Added, FieldChangeKind.Added, "Added Region, Passkey")]
+    [InlineData(FieldChangeKind.Changed, FieldChangeKind.Added, "Changed Passkey · Added Region")]
+    [InlineData(FieldChangeKind.Removed, FieldChangeKind.Removed, "Added Region · Removed Passkey")]
+    public void A_passkeys_parts_read_as_one(FieldChangeKind key, FieldChangeKind account, string said) => Assert.Equal(said, Of([
+        new(FieldChangeKind.Added, "Region"), new(key, "KPEX_PASSKEY_PRIVATE_KEY_PEM"), new(account, "KPEX_PASSKEY_USERNAME")]).What);
 
     private static VersionWords Of(FieldChange[] changes) => VersionWords.Of(new ItemVersion(_now.UtcDateTime, changes), _now);
 }
