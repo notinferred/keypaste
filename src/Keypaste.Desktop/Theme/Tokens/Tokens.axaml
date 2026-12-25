@@ -214,7 +214,8 @@
   <Thickness x:Key="KpMenuIconMargin">0,0,9,0</Thickness>
   <x:Double x:Key="KpNewMenuMinWidth">232</x:Double>
   <x:Double x:Key="KpItemMenuMinWidth">240</x:Double>
-  <x:Double x:Key="KpNewMenuGap">4</x:Double>
+  <!-- How far every menu opens from its button. -->
+  <x:Double x:Key="KpMenuGap">4</x:Double>
   <!-- KpShadow reaches its blur past each edge, shifted by its vertical offset. -->
   <Thickness x:Key="KpMenuShadowRoom">60,36,60,84</Thickness>
   <x:Double x:Key="KpTileSize">36</x:Double>
@@ -705,7 +706,6 @@
   <x:Double x:Key="KpNewItemTitleWidth">420</x:Double>
   <GridLength x:Key="KpNewItemTitleGrow">1000*</GridLength>
   <GridLength x:Key="KpNewItemTitleRest">*</GridLength>
-  <Thickness x:Key="KpNewItemRowsMargin">0,4,0,0</Thickness>
   <Thickness x:Key="KpEyeRoom">0,0,5,0</Thickness>
   <Thickness x:Key="KpRowHelpMargin">0,6,0,4</Thickness>
   <x:Double x:Key="KpRowActionHeight">26</x:Double>
@@ -896,6 +896,7 @@
   <!-- Where notices and toasts stop, inside the window under the title bar. -->
   <Thickness x:Key="KpNoticeMargin">20,6,20,16</Thickness>
   <x:Double x:Key="KpToastListSpacing">8</x:Double>
+  <Thickness x:Key="KpNoticeOverGap">0,8,0,0</Thickness>
   <Thickness x:Key="KpToastPad">14,5,8,5</Thickness>
   <Thickness x:Key="KpToastMarkGap">0,0,14,0</Thickness>
   <Thickness x:Key="KpToastGap">14,0,0,0</Thickness>
@@ -1084,6 +1085,7 @@
   <x:Double x:Key="KpLogTimeWidth">118</x:Double>
   <x:Double x:Key="KpLogActorWidth">136</x:Double>
   <x:Double x:Key="KpLogCellGap">8</x:Double>
+  <Thickness x:Key="KpLogMarkGap">8,0,0,0</Thickness>
   <Thickness x:Key="KpLogEditedMargin">-12,0</Thickness>
   <Thickness x:Key="KpLogEditedPad">12,0</Thickness>
   <Thickness x:Key="KpLogDetailPad">0,8,0,12</Thickness>

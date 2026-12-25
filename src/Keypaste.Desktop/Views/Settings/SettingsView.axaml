@@ -354,7 +354,7 @@
                                          IsEnabled="{Binding IsEditing}" />
                       </StackPanel>
 
-                      <StackPanel Classes="form-body fields" IsVisible="{Binding ChangesPassword}" IsEnabled="{Binding IsEditing}">
+                      <StackPanel Classes="form-fields" IsVisible="{Binding ChangesPassword}" IsEnabled="{Binding IsEditing}">
                         <StackPanel Classes="field-stack">
                           <TextBlock Classes="label" Text="{x:Static res:Strings.NewMasterPassword}" />
                           <ctl:MaskedInput x:Name="AccessNewPassword" Classes="field"

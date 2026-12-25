@@ -790,7 +790,8 @@ internal sealed partial class ShellView : UserControl
         var notices = this.FindControl<StackPanel>("Notices")!;
         var toasts = this.FindControl<StackPanel>("ToastStack")!;
         var foot = WindowChrome.NoticeMargin;
-        var underToasts = foot.Bottom + (notices.Bounds.Height > 0 ? notices.Bounds.Height + gap : 0);
+        // The notices' height holds the gap over each of them.
+        var underToasts = foot.Bottom + notices.Bounds.Height;
         var reach = toasts.Bounds.Height > 0 ? underToasts + toasts.Bounds.Height : notices.Bounds.Height > 0 ? underToasts - gap : 0;
         // Above the strips at the window's foot, which say who has access and must stay in view (DESIGN, toast: 16 above the foot).
         var strips = this.FindControl<StackPanel>("FootStrips")!.Bounds.Height;

@@ -67,10 +67,6 @@
   <Style Selector="ctl|FieldCell > Button.link">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
   </Style>
-  <!-- The rows stand lower under the header than an item's, under the empty line the hint leaves. -->
-  <Style Selector="Border.new-item StackPanel.fields-block">
-    <Setter Property="Margin" Value="{StaticResource KpNewItemRowsMargin}" />
-  </Style>
   <!-- A new item's value takes its cell's width: its buttons are the row's, so the cell keeps no slot for icons. -->
   <Style Selector="ctl|FieldCell.no-slot /template/ ctl|HoverActions#Slot">
     <Setter Property="IsVisible" Value="False" />

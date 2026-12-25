@@ -636,7 +636,7 @@
       <Setter Property="Icon" Value="info" />
     </Style>
     <Style Selector="^.success">
-      <Setter Property="Icon" Value="circle-check" />
+      <Setter Property="Icon" Value="check" />
     </Style>
     <Style Selector="^.danger, ^.warn">
       <Setter Property="Icon" Value="alert-triangle" />
@@ -794,6 +794,7 @@
     <!-- Typing, or held by its scope menu: the edit line under the whole field and no fill, the icon in muted, the placeholder a step after the caret (A13 focused). -->
     <Style Selector="^:focus /template/ Border#PART_BorderElement, ^:held /template/ Border#PART_BorderElement">
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
       <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
     </Style>
     <Style Selector="^:focus /template/ ctl|KpIcon#PART_Icon, ^:held /template/ ctl|KpIcon#PART_Icon">

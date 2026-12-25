@@ -114,6 +114,7 @@ internal sealed partial class PlaceFrame : UserControl
         this.FindControl<Button>("BackToSections")!.Click += (_, _) => SectionIsOpen = false;
 
         split.CarryKeyboardTo(this.FindControl<Button>("BackToSections")!, _sections);
+        PlaceTheHeader();
     }
 
     /// <summary>The place's name, at the head of its list.</summary>
@@ -258,6 +259,8 @@ internal sealed partial class PlaceFrame : UserControl
         if (change.Property == SectionProperty && _sections is not null)
         {
             Select(Section);
+            // Another section starts at its own title.
+            this.FindControl<ScrollViewer>("PageScroller")!.Offset = default;
         }
 
         if (change.Property == SectionProperty || change.Property == HeadingProperty)
@@ -267,6 +270,11 @@ internal sealed partial class PlaceFrame : UserControl
 
         if (change.Property == PageProperty || change.Property == PageScrollsProperty)
         {
+            if (change.Property == PageScrollsProperty && _sections is not null)
+            {
+                PlaceTheHeader();
+            }
+
             RaisePropertyChanged(ScrolledPageProperty, null, ScrolledPage);
             RaisePropertyChanged(FixedPageProperty, null, FixedPage);
         }
@@ -279,6 +287,21 @@ internal sealed partial class PlaceFrame : UserControl
         if (change.Property == SectionsProperty && _sections is not null)
         {
             Dispatcher.UIThread.Post(() => Select(Section), DispatcherPriority.Loaded);
+        }
+    }
+
+    // Over the page: its own scroller's first row, or, for a page that scrolls itself, a fixed row under the way back.
+    private void PlaceTheHeader()
+    {
+        var header = this.FindControl<Border>("PlaceHeader")!;
+        var column = this.FindControl<DockPanel>("PageColumn")!;
+        var scrolled = this.FindControl<DockPanel>("ScrolledColumn")!;
+        var (home, at) = PageScrolls ? (scrolled, 0) : (column, 1);
+
+        if (header.Parent != home)
+        {
+            ((DockPanel)header.Parent!).Children.Remove(header);
+            home.Children.Insert(at, header);
         }
     }
 

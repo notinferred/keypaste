@@ -7,6 +7,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.Views.Shell;
@@ -1061,8 +1062,9 @@ internal sealed partial class EntriesView : UserControl
     // The Move popover opens with its query holding the keyboard, shown by its edit line; no Tab brought it there, so it takes no ring.
     private void OnMovePopoverOpened(object? sender, EventArgs e)
     {
-        if (sender is Popup { Child: Control drawn })
+        if (sender is Popup { Child: Control drawn } popup)
         {
+            Popover.KeepAway(popup, Token.Of<double>("KpMenuGap"));
             Dispatcher.UIThread.Post(() => drawn.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.Name == "MoveQuery")?.Focus(NavigationMethod.Unspecified), DispatcherPriority.Loaded);
         }
     }

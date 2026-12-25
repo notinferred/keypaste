@@ -333,9 +333,6 @@
   <Style Selector="ctl|BoxedTable.padded StackPanel.field-stack > ctl|MaskedInput">
     <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
   </Style>
-  <Style Selector="ctl|BoxedTable.padded StackPanel.form-fields > StackPanel.form-body.fields">
-    <Setter Property="Spacing" Value="{StaticResource KpFormFieldsGap}" />
-  </Style>
   <Style Selector="ctl|BoxedTable.padded StackPanel.form-fields > StackPanel.form-buttons.end">
     <Setter Property="Margin" Value="{StaticResource KpFormEndMargin}" />
   </Style>

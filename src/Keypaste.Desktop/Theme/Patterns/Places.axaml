@@ -69,7 +69,7 @@
       ListBox.log-rows            the rows, each a Border.log-row 34 high including its divider; a sentence that wraps keeps the same room above and below; edited for a record the chain says was changed,
                                   its tint 12 past the page each side; alone for a line in the rows' place outside the list
       Grid.log-cells              a row's time, actor and sentence, 8 apart: TextBlock.log-time, StackPanel.log-actor with its Panel.mark-slot,
-                                  TextBlock.log-text
+                                  TextBlock.log-text; StackPanel.log-marks what it says at the sentence's end, each 8 after what precedes it
       Run.ok, Run.danger, Run.muted, Run.info   what came of a record, after its sentence, in its tone
       Border.log-detail           a chosen row's account under it
       ctl:TagChip.danger          the Edited label on a log row
@@ -175,11 +175,6 @@
     <Setter Property="Spacing" Value="{StaticResource KpStatusDotGap}" />
   </Style>
   <Style Selector="StackPanel.status-line > Border.dot">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.cell-words">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpCellNoteGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="WrapPanel.cell-words">
@@ -566,7 +561,17 @@
   <Style Selector="Grid.log-cells > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Grid.log-cells > :is(TextBlock).log-text">
+  <Style Selector="Grid.log-cells > DockPanel > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- Each mark brings the gap before it, so a line without one keeps that room for its words. -->
+  <Style Selector="StackPanel.log-marks">
+    <Setter Property="Orientation" Value="Horizontal" />
+  </Style>
+  <Style Selector="StackPanel.log-marks > Border, StackPanel.log-marks > ctl|TagChip">
+    <Setter Property="Margin" Value="{StaticResource KpLogMarkGap}" />
+  </Style>
+  <Style Selector="Grid.log-cells > DockPanel > :is(TextBlock).log-text">
     <Setter Property="Padding" Value="{StaticResource KpLogSentencePad}" />
   </Style>
   <Style Selector=":is(TextBlock).log-time">
