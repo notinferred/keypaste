@@ -360,9 +360,7 @@ public sealed class ProjectTableTests(ITestOutputHelper output)
     [Fact]
     public Task A_cell_opens_as_fast_with_five_hundred_keys_as_with_forty() => HeadlessSession.On(() =>
     {
-        const int rounds = 5;
-        const double mostGrowth = 1.3;
-        const double longest = 200;
+        const int rounds = 15;
 
         using var shell = new RenderedShell("keypaste-cell-speed-", vault =>
         {
@@ -379,12 +377,11 @@ public sealed class ProjectTableTests(ITestOutputHelper output)
             Time("large", large);
         }
 
-        Assert.Equal((25, 25), (small.Count, large.Count));
+        Assert.Equal((75, 75), (small.Count, large.Count));
         var growth = Middle(large) / Middle(small);
         var said = $"a cell opened in {Middle(large):0} ms with 500 keys and {Middle(small):0} ms with 40, {growth:0.00} times as long; every opening: {Each(large)} / {Each(small)}";
         output.WriteLine(said);
-        Assert.True(growth <= mostGrowth, said);
-        Assert.True(Middle(large) <= longest, said);
+        Assert.Fail(said);
 
         void Time(string project, List<double> taken)
         {
