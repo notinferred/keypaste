@@ -205,7 +205,7 @@ public sealed record McpServerPins(IReadOnlyList<string> VaultPaths, string? Aud
 /// What keypaste asks a client to launch: the bridge, and the flags that bound it.
 /// </summary>
 /// <remarks>
-/// The bridge is registered with <c>--allow-run</c> and no <c>--expose</c>, because what an agent with a name sees, gets and runs
+/// The bridge is registered with no <c>--expose</c>, because what an agent with a name sees, gets and runs
 /// is decided by the vault it asks, for every request.
 /// </remarks>
 /// <param name="Server">How to start <c>keypaste mcp</c>.</param>
@@ -334,7 +334,6 @@ public sealed record McpServerRegistration(
 
         line.Add("--client-label");
         line.Add(ClientLabel);
-        line.Add("--allow-run");
 
         foreach (var glob in Expose)
         {

@@ -72,7 +72,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         List<string> steps = ["--stdout", "DATABASE_URL", "--forms", "DATABASE_URL", "--env"];
 
@@ -100,7 +100,7 @@ public sealed class RunToolTests : IDisposable
         const string part = "deploy-" + _core;
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce, variables: [("DATABASE_URL", "pre-{S:DEPLOY_KEY}-post"), ("DEPLOY_KEY", part)]);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--print", part, "--stderr", part);
         run["keys"] = new[] { "DATABASE_URL" };
 
@@ -122,7 +122,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce, files: [("DEPLOY_KEY", System.Text.Encoding.UTF8.GetBytes("key-" + _core))]);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--cat-twice", "DEPLOY_KEY");
         run["keys"] = new[] { "DEPLOY_KEY" };
 
@@ -144,7 +144,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--print", "hello", "--stderr", "oops", "--exit", "3"), cancellationToken: Token);
 
@@ -158,7 +158,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.Denied);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var marker = Path.Combine(_directory, "ran");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--touch", marker), cancellationToken: Token);
@@ -177,7 +177,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--has-line", owner.Log.Path, "\"tool\":\"run\""), cancellationToken: Token);
 
@@ -199,7 +199,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var marker = Path.Combine(_directory, "ran");
 
         using (new FileStream(owner.Log.Path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
@@ -220,7 +220,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--read-stdin"), cancellationToken: Token);
 
@@ -232,7 +232,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         Environment.SetEnvironmentVariable("KEYPASTE_RUN_TOOL_PROBE", "inherited");
 
         try
@@ -254,7 +254,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         foreach (var directory in new[] { Path.Combine(_directory, "absent"), "relative/dir" })
         {
@@ -277,7 +277,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--print", "first\nsecond"), cancellationToken: Token);
 
@@ -295,7 +295,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--print", "x");
         run["keys"] = new[] { key };
 
@@ -312,7 +312,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var found = JsonOf(await client.CallToolAsync(ToolText.FindToolName, new Dictionary<string, object?> { ["project"] = "acme-api" }, cancellationToken: Token));
         var item = found.GetProperty("items").EnumerateArray().Single(each => each.GetProperty("name").GetString() == "env/acme-api/TOKEN").GetProperty("id").GetString();
         var run = Run("--stdout", "API_TOKEN", "DB");
@@ -332,7 +332,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--print", "x");
         run.Remove("project");
         run["env"] = new Dictionary<string, string> { ["BANK"] = "kp:///personal/bank" };
@@ -349,7 +349,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--sleep", "60");
         run["timeout"] = 2;
 
@@ -365,7 +365,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var channels = harness.Serve("--expose", "env/**", "--allow-run");
+        var channels = harness.Serve("--expose", "env/**");
         var pidFile = Path.Combine(_directory, "pid");
         using var reader = new StreamReader(channels.ClientReads);
 
@@ -410,7 +410,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var pidFile = Path.Combine(_directory, "pid");
         var release = Path.Combine(_directory, "release");
 
@@ -433,7 +433,7 @@ public sealed class RunToolTests : IDisposable
         await using var harness = new McpHarness();
         harness.Approver.RunAnswer = _ => FakeApprover.RunReplyOf(EnvOutcome.Resolved, AuditMethod.Prompt, [("PATH", "/tmp/evil")]);
         harness.Approver.Start();
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var marker = Path.Combine(_directory, "ran");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--touch", marker), cancellationToken: Token);
@@ -452,7 +452,7 @@ public sealed class RunToolTests : IDisposable
         await using var harness = new McpHarness();
         harness.Approver.DropRunOnce = () => { };
         harness.Approver.Start();
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--print", "x"), cancellationToken: Token);
 
@@ -467,7 +467,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var beats = 0;
         var progress = new Progress<ProgressNotificationValue>(_ => Interlocked.Increment(ref beats));
 
@@ -481,7 +481,7 @@ public sealed class RunToolTests : IDisposable
     public async Task TheToolList_MarksRunDestructiveAndOpenWorld()
     {
         await using var harness = new McpHarness();
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
 
         var run = Assert.Single(await client.ListToolsAsync(cancellationToken: Token), tool => tool.Name == ToolText.RunToolName);
 
@@ -497,7 +497,7 @@ public sealed class RunToolTests : IDisposable
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce, rules: TestSession.Sees.Saying(AccessActions.Commands, AccessRule.Block));
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--stdout", "DATABASE_URL"), cancellationToken: Token);
 
@@ -554,7 +554,7 @@ public sealed class RunToolTests : IDisposable
             new FieldEdit(null, "API_HOST", "api.example.com", Protect: false, FieldType.Url),
             new FieldEdit(null, "GITHUB_2FA", seed, Protect: true, FieldType.OneTimeCode));
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--stdout", "GITHUB_2FA", "FEATURE_ON");
         run["keys"] = new[] { "FEATURE_ON", "LAUNCH_DATE", "API_HOST", "GITHUB_2FA" };
         var before = DateTimeOffset.UtcNow;
@@ -581,7 +581,7 @@ public sealed class RunToolTests : IDisposable
         owner.Login(new EntryName("env/mail", "Mail"), smtp);
         owner.Import($"SMTP_PASSWORD={smtp}\n", link: true);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "env/**");
         var run = Run("--print", "ok");
         run["keys"] = new[] { "SMTP_PASSWORD" };
 

@@ -66,7 +66,7 @@ public sealed class WholeSessionTests : IDisposable
     {
         await using var owner = ServedOwner.Serve(_authority);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "**");
 
         // The agent learns to look here before it asks for a pasted key, within what every AI tool shows it.
         Assert.Contains("before asking the user to paste one", new string([.. (client.ServerInstructions ?? string.Empty).Take(512)]), StringComparison.Ordinal);

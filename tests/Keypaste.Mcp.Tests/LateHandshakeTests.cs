@@ -75,7 +75,7 @@ public sealed class LateHandshakeTests
             return FakeApprover.RunReplyOf(EnvOutcome.NoSession, AuditMethod.NoSession, []);
         };
         harness.Approver.Start();
-        harness.Serve("--expose", "env/**", "--allow-run");
+        harness.Serve("--expose", "env/**");
 
         await CallAsync(harness, ToolText.RunToolName, new()
         {

@@ -12,6 +12,9 @@ internal static class ReservedNames
     /// <summary>Where agents' requests are answered since <c>keypaste approve</c> left: only the app, which a terminal cannot stand in for.</summary>
     private const string _appAnswers = "the keypaste app answers agents; open it";
 
+    /// <summary>Where a person says what agents get, which only the app changes.</summary>
+    private const string _appSets = "set what agents get in the keypaste app's Agents";
+
     /// <summary>
     /// Every removed spelling, refused with the one that replaced it and running nothing. A command's name is a permanent ID:
     /// a removed one redirects here for good and is never given to another command. <c>run</c>, <c>hook</c>, <c>stage</c> and
@@ -24,10 +27,10 @@ internal static class ReservedNames
         ReservedName.Removed("keypaste agent", _appAnswers),
         ReservedName.Removed("keypaste mcp serve", _appAnswers),
         ReservedName.Renamed("keypaste mcp setup", "keypaste setup"),
-        ReservedName.Renamed("keypaste mcp policy", "keypaste agents"),
+        ReservedName.Removed("keypaste mcp policy", _appSets),
         ReservedName.Renamed("keypaste clients", "keypaste agents"),
         new(["setup"], "keypaste setup: --label was removed in 1.0.1; setup names each agent after its AI tool") { Flag = "--label" },
-        new(["setup"], "keypaste setup: --expose was removed in 1.0.1; block a kind of value in the keypaste app's Agents instead") { Flag = "--expose" },
+        new(["setup"], $"keypaste setup: --expose was removed in 1.0.1; {_appSets} instead") { Flag = "--expose" },
         new(["get"], "keypaste get: --show is now --reveal") { Flag = "--show" },
         ReservedName.Renamed("keypaste add", "keypaste set"),
         ReservedName.Renamed("keypaste search", "keypaste ls <text>"),

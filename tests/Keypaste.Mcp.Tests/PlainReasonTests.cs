@@ -65,7 +65,7 @@ public sealed class PlainReasonTests : IDisposable
     {
         await using var owner = ServedOwner.Serve(_authority);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "work/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "work/**");
 
         var said = TextOf(await client.CallToolAsync("save", new Dictionary<string, object?> { ["project"] = "ledger", ["environment"] = "dev", ["key"] = "ALPHA_KEY", ["reason"] = "keep it" }, cancellationToken: Token));
 
@@ -77,7 +77,7 @@ public sealed class PlainReasonTests : IDisposable
     {
         await using var owner = ServedOwner.Serve(_authority);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
-        var client = await harness.StartAsync("--expose", "work/**", "--allow-run");
+        var client = await harness.StartAsync("--expose", "work/**");
 
         var said = TextOf(await client.CallToolAsync("run", new Dictionary<string, object?> { ["command"] = new[] { Reporter.Path, "--print", "x" }, ["directory"] = _directory, ["project"] = "ledger", ["reason"] = "try it" }, cancellationToken: Token));
 

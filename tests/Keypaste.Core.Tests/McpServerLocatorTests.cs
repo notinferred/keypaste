@@ -184,8 +184,8 @@ public sealed class McpServerLocatorTests : IDisposable
         Assert.Equal(McpSetupStatus.Done, McpClientSetup.Apply(Plan(Target(new ScriptedLink(CliLinkState.Foreign) { Log = log }).Link!), runner).Status);
 
         Assert.Equal(
-            ["link", "/opt/codex mcp remove keypaste", $"/opt/codex mcp add keypaste -- {_linkPath} mcp --client-label codex --allow-run",
-             "replace", "/opt/codex mcp remove keypaste", $"/opt/codex mcp add keypaste -- {_linkPath} mcp --client-label codex --allow-run"],
+            ["link", "/opt/codex mcp remove keypaste", $"/opt/codex mcp add keypaste -- {_linkPath} mcp --client-label codex",
+             "replace", "/opt/codex mcp remove keypaste", $"/opt/codex mcp add keypaste -- {_linkPath} mcp --client-label codex"],
             log);
     }
 
@@ -408,7 +408,7 @@ public sealed class McpServerLocatorTests : IDisposable
 
         Assert.True(registration.AllVaults);
         Assert.Equal(
-            [server.Path, "mcp", "--all-vaults", "--client-label", "cursor", "--allow-run"],
+            [server.Path, "mcp", "--all-vaults", "--client-label", "cursor"],
             registration.CommandLine());
         Assert.Equal(McpVaultReach.Everything, McpVaultReach.Of([.. registration.CommandLine().Skip(1)], chosenVault: null));
     }
@@ -434,7 +434,7 @@ public sealed class McpServerLocatorTests : IDisposable
         var acme = Path.Combine(_directory, "Acme.kdbx");
         var chosen = Path.Combine(_directory, "chosen.kdbx");
 
-        var pinned = McpVaultReach.Of(["mcp", "--vault", personal, $"--vault={acme}", "--client-label", "cursor", "--allow-run"], chosen);
+        var pinned = McpVaultReach.Of(["mcp", "--vault", personal, $"--vault={acme}", "--client-label", "cursor"], chosen);
         var unpinned = McpVaultReach.Of(["mcp", "--client-label", "cursor"], chosen);
         var nothing = McpVaultReach.Of(["mcp", "--client-label", "cursor"], chosenVault: null);
 

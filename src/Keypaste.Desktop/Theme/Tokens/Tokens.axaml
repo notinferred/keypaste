@@ -1024,9 +1024,6 @@
   <Thickness x:Key="KpSaveEndAnswersMargin">0,16,0,0</Thickness>
   <x:Double x:Key="KpSaveEndTitleLineHeight">21.6</x:Double>
   <x:Double x:Key="KpSaveEndLineHeight">18.75</x:Double>
-  <!-- When a key expires, on its card: its clock beside its words. -->
-  <x:Double x:Key="KpExpiryGap">8</x:Double>
-  <Thickness x:Key="KpExpiryMargin">0,8,0,0</Thickness>
   <!-- A command to copy, 1.6 lines of the mono size. -->
   <x:Double x:Key="KpCommandLineHeight">20</x:Double>
   <x:Double x:Key="KpSegmentedFontSize">12</x:Double>

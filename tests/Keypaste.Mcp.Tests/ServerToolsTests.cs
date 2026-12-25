@@ -123,14 +123,14 @@ public sealed class ServerToolsTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task The_server_lists_five_tools_and_run_only_when_it_was_allowed(bool allowRun)
+    public async Task The_server_lists_five_tools_whether_or_not_an_earlier_setup_wrote_allow_run(bool isWritten)
     {
         await using var harness = new McpHarness();
-        var client = allowRun ? await harness.StartAsync("--allow-run") : await harness.StartAsync();
+        var client = isWritten ? await harness.StartAsync("--allow-run") : await harness.StartAsync();
 
         var tools = await ToolsAsync(client);
 
-        string[] expected = allowRun ? ["find", "run", "ask", "save", "change"] : ["find", "ask", "save", "change"];
+        string[] expected = ["find", "run", "ask", "save", "change"];
         Assert.Equal(expected.Order(StringComparer.Ordinal), tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
     }
 
@@ -139,7 +139,7 @@ public sealed class ServerToolsTests
     public async Task The_whole_tool_list_costs_an_agent_little()
     {
         await using var harness = new McpHarness();
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
 
         var tools = (await ToolsAsync(client)).Select(tool => tool.ProtocolTool).ToList();
 
@@ -153,7 +153,7 @@ public sealed class ServerToolsTests
     public async Task What_the_server_says_at_connection_fits_where_every_client_shows_it()
     {
         await using var harness = new McpHarness();
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
 
         var said = client.ServerInstructions!;
 

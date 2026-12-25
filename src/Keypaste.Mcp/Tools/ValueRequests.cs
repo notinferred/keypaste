@@ -98,7 +98,7 @@ internal sealed class KeyAsk(Asker asker, KeyAddress address, EnvReference key, 
         ClientVersion = asker.Client.Version,
         ClientLabel = asker.Options.ClientLabel,
         Waits = asker.Waits,
-        AllowRun = asker.Options.AllowRun,
+        AllowRun = true,
     };
 
     internal override async ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken)

@@ -21,7 +21,7 @@ public sealed class RetiredToolsTests
         await using var harness = new McpHarness();
         harness.Source.With("env/dev", "STRIPE_KEY");
         harness.Approver.StartApproving();
-        var client = await harness.StartAsync("--allow-run");
+        var client = await harness.StartAsync();
         var arguments = new Dictionary<string, object?> { ["entry"] = "env/dev/STRIPE_KEY", ["field"] = "password", ["reason"] = "deploy" };
 
         var result = await client.CallToolAsync(name, arguments, cancellationToken: Token);

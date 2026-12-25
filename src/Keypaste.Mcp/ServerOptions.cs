@@ -46,7 +46,7 @@ internal sealed record ServerOptions
         Syntax.Value("--client-label", "name", "the agent's name: its settings follow it, and the audit log uses it");
 
     private static readonly Option<bool> _allowRun = Syntax.Flag(
-        "--allow-run", "offer the run tool, which starts a command you approve with secrets in its environment if the agent's settings let it run commands; a command can still reveal them");
+        "--allow-run", "does nothing now: run is always offered, and the vault's rules decide each command; accepted so an earlier setup still starts");
 
     private static readonly Option<string> _auditLog = Syntax.Value(
         "--audit-log",
@@ -99,9 +99,6 @@ internal sealed record ServerOptions
 
     /// <summary>Whether <c>--help</c> was asked for.</summary>
     internal bool WantsHelp { get; init; }
-
-    /// <summary>Whether <c>--allow-run</c> was given: the run tool is offered only then.</summary>
-    internal bool AllowRun { get; init; }
 
     /// <summary>Parses the command line of a bridge whose local account holds no vault.</summary>
     internal static bool TryParse(
@@ -167,7 +164,6 @@ internal sealed record ServerOptions
         var label = line.GetValue(_clientLabel);
         var auditPath = line.GetValue(_auditLog);
         var approver = line.GetValue(_approver);
-        var allowRun = line.GetValue(_allowRun);
         var globs = line.GetValue(_expose) ?? [];
 
         // No globs means the default, applied here and on purpose. EntryExposure itself treats an
@@ -288,7 +284,6 @@ internal sealed record ServerOptions
             Home = home,
             Exposure = exposure,
             ClientLabel = label,
-            AllowRun = allowRun,
             AuditPath = log,
         };
 

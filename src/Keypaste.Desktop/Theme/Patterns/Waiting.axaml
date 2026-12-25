@@ -68,6 +68,4 @@
   <Style Selector="StackPanel.claim-body > UniformGrid.claim-answers.save-end-answers">
     <Setter Property="Margin" Value="{StaticResource KpSaveEndAnswersMargin}" />
   </Style>
-
-
 </Styles>

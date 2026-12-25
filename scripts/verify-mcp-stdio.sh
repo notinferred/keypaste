@@ -65,24 +65,24 @@ while IFS= read -r line; do
     || die "a line on stdout is not JSON: $line"
 done <"$OUT"
 
-# 2. Exactly four tools, with the names the documentation promises.
+# 2. Exactly five tools, with the names the documentation promises.
 tools="$(jq -c 'select(.id == 2) | .result.tools' <"$OUT" | head -n 1)"
 [ -n "$tools" ] || die "no tools/list response"
 
 count="$(printf '%s' "$tools" | jq 'length')"
-[ "$count" = "4" ] || die "expected exactly 4 tools, got $count"
+[ "$count" = "5" ] || die "expected exactly 5 tools, got $count"
 
-for want in find ask save change; do
+for want in find run ask save change; do
   printf '%s' "$tools" | jq -e --arg n "$want" 'any(.[]; .name == $n)' >/dev/null \
     || die "tool $want is missing"
 done
 
 # 3. The hints the SDK would otherwise leave unset, and which the spec reads as hostile. An item change
-#    can delete an item for good once the person allows it, and says so.
-printf '%s' "$tools" | jq -e 'all(.[]; .annotations.destructiveHint == (.name == "change"))' >/dev/null \
+#    can delete an item for good once the person allows it, and run starts a program, and both say so.
+printf '%s' "$tools" | jq -e 'all(.[]; .annotations.destructiveHint == (.name == "change" or .name == "run"))' >/dev/null \
   || die "a tool's destructiveHint is not what it does"
-printf '%s' "$tools" | jq -e 'all(.[]; .annotations.openWorldHint == false)' >/dev/null \
-  || die "a tool is missing openWorldHint=false"
+printf '%s' "$tools" | jq -e 'all(.[]; .annotations.openWorldHint == (.name == "run"))' >/dev/null \
+  || die "a tool's openWorldHint is not what it does"
 
 # 4. Every call refuses, because this script starts no approver — not because the bridge is unable to
 #    grant. That distinction matters: read as "the bridge cannot release anything" this assertion
@@ -144,8 +144,8 @@ grep -q '"decision":"denied"' "$NOINIT_AUDIT" \
 jq -se 'any(.[]; .id == 7 and .result.isError == true)' <"$NOINIT_OUT" >/dev/null \
   || die "a tool call before initialize did not return isError=true"
 
-# 8. --allow-run adds exactly one tool, and its hints say what it is: it runs a program the agent
-#    names, so it is destructive and open-world, while the others stay neither.
+# 8. --allow-run, which an earlier setup wrote, still starts the bridge and changes nothing it offers. run's hints say
+#    what it is: it runs a program the agent names, so it is destructive and open-world, while the others stay neither.
 RUN_OUT="$WORK/run-stdout.txt"
 : >"$RUN_OUT"
 # shellcheck disable=SC2094 # the feeder reads the server's replies to pace its requests, by design
@@ -162,7 +162,7 @@ RUN_OUT="$WORK/run-stdout.txt"
       >"$RUN_OUT" 2>/dev/null || die "keypaste mcp --allow-run exited non-zero"
 
 run_tools="$(jq -c 'select(.id == 2) | .result.tools' <"$RUN_OUT" | head -n 1)"
-[ "$(printf '%s' "$run_tools" | jq 'length')" = "5" ] || die "--allow-run did not list exactly 5 tools"
+[ "$(printf '%s' "$run_tools" | jq 'length')" = "$count" ] || die "--allow-run changed the tools offered"
 printf '%s' "$run_tools" | jq -e 'any(.[]; .name == "run" and .annotations.destructiveHint == true and .annotations.openWorldHint == true)' >/dev/null \
   || die "run is missing destructiveHint=true or openWorldHint=true"
 printf '%s' "$run_tools" | jq -e 'all(.[] | select(.name != "run" and .name != "change"); .annotations.destructiveHint == false and .annotations.openWorldHint == false)' >/dev/null \
@@ -188,7 +188,7 @@ for word in serve setup policy; do
   case "$word" in
     serve) said='keypaste: keypaste mcp serve was removed; the keypaste app answers agents; open it' ;;
     setup) said='keypaste: keypaste mcp setup is now keypaste setup' ;;
-    policy) said='keypaste: keypaste mcp policy is now keypaste agents' ;;
+    policy) said="keypaste: keypaste mcp policy was removed; set what agents get in the keypaste app's Agents" ;;
   esac
   for extra in '' --help; do
     set +e
@@ -204,5 +204,5 @@ for word in serve setup policy; do
 done
 
 echo "ok: keypaste mcp speaks MCP over stdio, exposes eight tools, denies every call, audits them,"
-echo "    refuses a tool call that arrives before the initialize handshake, adds run only with --allow-run,"
+echo "    refuses a tool call that arrives before the initialize handshake, offers the same with --allow-run,"
 echo "    prints one help for every help form, and refuses mcp serve, setup and policy saying what replaced them"
