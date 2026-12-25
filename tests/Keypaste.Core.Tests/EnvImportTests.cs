@@ -248,6 +248,24 @@ public sealed class EnvImportTests : IDisposable
     }
 
     [Theory]
+    [InlineData("{REF:P@I:0123456789ABCDEF0123456789ABCDEF}", true)]
+    [InlineData("kp:///services/Mail#password", true)]
+    [InlineData("postgres://u:{PASSWORD}@db", false)]
+    public void Text_from_a_file_or_a_paste_never_links_a_variable(string value, bool leadsToAnotherItem)
+    {
+        using var vault = Opened(_ => { });
+        var store = new EnvStore(vault);
+
+        var pasted = EnvImport.PlanText(store, "dev", "dev", $"LINKED={value}\nFRESH=1\n");
+        var imported = EnvImport.Plan(store, "dev", Parsed($"LINKED={value}\n"));
+
+        Assert.Equal([EnvPasteChange.Refused, EnvPasteChange.New], pasted.Rows.Select(row => row.Change));
+        Assert.Contains("LINKED", pasted.Rows[0].Reason, StringComparison.Ordinal);
+        Assert.Null(pasted.Write.For("LINKED"));
+        Assert.Equal(leadsToAnotherItem, imported.Refusal is not null);
+    }
+
+    [Theory]
     [InlineData("dev", "dev", "")]
     [InlineData("dev", "dev", "# only a comment\n\n")]
     [InlineData("dev", "Not A Stage", "A=1")]

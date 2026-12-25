@@ -405,6 +405,11 @@ public sealed partial class KeptEnvFiles(
                 return new KeptEnvResult(false, $"{link.Name} follows {link.Follows}, so its value is changed there", StateOf(choice));
             }
 
+            if (look.Rows.Select(row => EnvImport.LinkRefusal(row.Name, row.InFile ?? string.Empty)).FirstOrDefault(refusal => refusal is not null) is { } refusal)
+            {
+                return new KeptEnvResult(false, refusal, StateOf(choice));
+            }
+
             List<KeyValuePair<string, string>> written = [.. look.Rows.Where(row => row.InFile is not null).Select(row => KeyValuePair.Create(row.Name, row.InFile!))];
             var plan = new EnvStore(current.Vault).PlanEach(project, stage, written, types: null, out var refused);
 
@@ -1151,9 +1156,9 @@ public sealed partial class KeptEnvFiles(
             return false;
         }
 
-        if (text!.HoldsReferences)
+        if (text!.Reference is { } name)
         {
-            problem = $"it holds {KpReferences.Scheme} references, not values";
+            problem = $"{name} holds a {KpReferences.Scheme} reference, not a value";
             return false;
         }
 

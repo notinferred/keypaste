@@ -35,8 +35,8 @@ internal sealed class KeptEnvText
     /// <summary>Its variables' names in the file's order.</summary>
     internal IEnumerable<string> Names => _blocks.Where(block => block.Value is not null).Select(block => block.Name!);
 
-    /// <summary>Whether it holds a <c>kp://</c> reference, so it is a file of references and not of values.</summary>
-    internal bool HoldsReferences => Values.Values.Any(value => value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal));
+    /// <summary>A variable that holds a <c>kp://</c> reference, so the file is one of references and not of values; otherwise null.</summary>
+    internal string? Reference => Names.FirstOrDefault(name => Values[name].StartsWith(KpReferences.Scheme, StringComparison.Ordinal));
 
     /// <summary>Takes a file's bytes apart.</summary>
     /// <param name="bytes">The bytes.</param>

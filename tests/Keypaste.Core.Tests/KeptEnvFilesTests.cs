@@ -408,7 +408,7 @@ public sealed class KeptEnvFilesTests : IDisposable
         Save("dev", ("DB_HOST", "db.local"), ("DB_URL", "postgres://$DB_HOST/app"), ("PORT", "pa$word"));
 
         Assert.Equal(["DB_URL"], Preview().UsingOthers);
-        TurnOn(KeptEnvStatus.LeavesOut);
+        TurnOn();
         Assert.StartsWith(own, File.ReadAllText(EnvPath), StringComparison.Ordinal);
     }
 
@@ -971,6 +971,29 @@ public sealed class KeptEnvFilesTests : IDisposable
         Assert.Contains("Mail", Assert.Single(shown.Rows).Follows, StringComparison.Ordinal);
         Assert.False(_files.Take(shown).Done);
         Assert.Equal("mail-made-up-1", _vault.Find(login)!.Password);
+    }
+
+    [Theory]
+    [InlineData("LINKED={0}", KeptEnvStatus.ChangedByHand)]
+    [InlineData("LINKED=kp:///Logins/Mail#password", KeptEnvStatus.Unreadable)]
+    [InlineData("PORT={{PASSWORD}}", KeptEnvStatus.ChangedByHand)]
+    public void Text_in_the_file_never_links_a_variable(string line, KeptEnvStatus expected)
+    {
+        var login = new EntryName("Logins", "Mail");
+        _vault.AddEntry(new VaultEntry { GroupPath = login.GroupPath, Title = login.Title, Password = "mail-made-up-1" });
+        _vault.Save();
+        TurnOn();
+        var edited = File.ReadAllText(EnvPath) + string.Format(System.Globalization.CultureInfo.InvariantCulture, line, FieldReferences.To(login with { Uuid = _vault.EntryUuid(login) }, "password")) + "\n";
+        File.WriteAllText(EnvPath, line.StartsWith("PORT", StringComparison.Ordinal) ? edited.Replace("PORT=8080\n", string.Empty, StringComparison.Ordinal) : edited);
+        edited = File.ReadAllText(EnvPath);
+
+        Assert.Equal(expected, Assert.Single(_files.Refresh()).Status);
+        var shown = _files.Difference(_folder.Path_, ".env")!;
+        var taken = _files.Take(shown);
+        _files.Refresh();
+
+        Assert.Equal((false, edited), (taken.Done, File.ReadAllText(EnvPath)));
+        Assert.StartsWith(line[..line.IndexOf('=', StringComparison.Ordinal)], expected == KeptEnvStatus.Unreadable ? shown.Why : taken.Reason, StringComparison.Ordinal);
     }
 
     [Fact]
