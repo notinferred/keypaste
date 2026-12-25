@@ -252,7 +252,16 @@ public sealed partial class ApproverHandler
             return false;
         }
 
-        access = new AgentAccess(linked, rules, label, line, _gate.Now);
+        var read = new AgentAccess(linked, rules, label, line, _gate.Now);
+
+        // With its rules unused, the vault can't tell an agent it once knew from one it never did, so the agent is told what to do about it.
+        if (!read.IsConnected && _rules.Ignored is { } ignored)
+        {
+            refusal = Refused(AuditMethod.NotConnected, $"this agent isn't connected in this vault: {ignored}");
+            return false;
+        }
+
+        access = read;
         return true;
     }
 

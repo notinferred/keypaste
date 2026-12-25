@@ -1,6 +1,7 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
@@ -151,7 +152,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.NotConnected, null), (reply.Decision, reply.Method, reply.Value));
         Assert.Equal(0, _channel.Asked);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
         Assert.True(_rules.TryRead(out var held, out _));
@@ -264,7 +265,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.NotConnected, null), (reply.Decision, reply.Method, reply.Value));
         Assert.Equal(0, _channel.Asked);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
@@ -337,7 +338,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal(AuditMethod.OutOfScope, reply.Method);
+        Assert.Equal(AuditMethod.NotConnected, reply.Method);
         Assert.Null(reply.Value);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
@@ -351,7 +352,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal(AuditMethod.OutOfScope, reply.Method);
+        Assert.Equal(AuditMethod.NotConnected, reply.Method);
         Assert.Null(reply.Value);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
@@ -685,7 +686,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.DoesNotContain(read.Sentences.Access, said => said.Answer == AccessRule.Allow);
         Assert.True(File.Exists(shared.Path));
         Assert.False(File.Exists(_file.Path));
-        Assert.Equal(AuditMethod.OutOfScope, (await RequestAsync()).Method);
+        Assert.Equal(AuditMethod.NotConnected, (await RequestAsync()).Method);
     }
 
     /// <summary>
@@ -863,6 +864,55 @@ public sealed class SealedAgentRulesTests : IDisposable
         var seal = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(Key(), System.Text.Encoding.UTF8.GetBytes(sealedText)));
         File.WriteAllText(_file.Path, $"# written by keypaste 1.0.0\n{covered}\n[[seal]]\nmac = \"{seal}\"\n");
         SealedAgentRulesWriteTests.AsAnEarlierKeypasteCounts(_vault, _file, isFirst);
+    }
+
+    /// <summary>The agents that used a vault with no rules of its own are connected once, each seeing no more than its setup line showed; a file that is there is left alone.</summary>
+    [Fact]
+    public void Agents_that_used_the_vault_before_are_connected_once_within_their_lines()
+    {
+        Assert.True(_rules.TryRewriteEarlierForm(() => true, () => [new EarlierAgent("gemini", ["other/**"]), new EarlierAgent("codex", [])], out var problem), problem);
+
+        Assert.True(_rules.TryRead(out var rules, out _));
+        Assert.Null(_rules.Ignored);
+        Assert.Equal(["codex", "gemini"], rules.Agents.Select(agent => agent.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["other/**"], rules.Sentences.Seen.Where(seen => seen is { Who.Name: "gemini", Sight: Sight.Shown }).Select(seen => seen.Place.Pattern));
+        Assert.DoesNotContain(rules.Sentences.Seen, seen => seen.Who.Name == "codex");
+
+        Assert.False(_rules.TryRewriteEarlierForm(() => true, () => [new EarlierAgent("cursor", ["**"])], out _));
+        Assert.True(_rules.TryRead(out var after, out _));
+        Assert.Equal(rules, after);
+    }
+
+    /// <summary>Only an agent this vault gave something, by a line from before lines named who acted, counts as one that used it, with the patterns it had last.</summary>
+    [Fact]
+    public void An_agent_is_carried_over_only_from_what_an_earlier_keypaste_gave_it_in_this_vault()
+    {
+        static AuditEntry Line(int number, string label, string vault = "here", string decision = "granted", bool namesActor = false, params string[] patterns) => new()
+        {
+            Line = number,
+            Label = label,
+            Client = label,
+            Tool = AuditTools.Credential,
+            Vault = vault,
+            Decision = decision,
+            NamesActor = namesActor,
+            Exposure = patterns,
+        };
+
+        var used = EarlierAgents.In(
+            [
+                Line(1, "gemini", patterns: "**"),
+                Line(2, "gemini", patterns: "work/**"),
+                Line(3, "elsewhere", vault: "there", patterns: "**"),
+                Line(4, "refused", decision: "denied", patterns: "**"),
+                Line(5, "refused-since", decision: "granted", namesActor: true, patterns: "**"),
+                Line(6, "not a name\n", patterns: "**"),
+            ],
+            "here");
+
+        var agent = Assert.Single(used);
+        Assert.Equal("gemini", agent.Name);
+        Assert.Equal(["work/**"], agent.Patterns);
     }
 
     /// <summary>A sealed file without remembered fills is left as it is when an owner starts, and no line says otherwise.</summary>

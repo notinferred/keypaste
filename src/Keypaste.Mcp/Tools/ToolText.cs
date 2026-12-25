@@ -103,6 +103,8 @@ internal static class ToolText
 
     internal const string OutOfScope = "No visible match, so nobody was asked. Call find to see what this agent can see, or ask the person here which item to use.";
 
+    internal const string NotConnected = "This agent isn't connected in this vault, so nothing was given. Ask the person to connect it there, in keypaste under Agents.";
+
     internal const string TimedOut = "Nobody answered yet, so nothing was done. Tell the person, and go on with what you can. Make the same call again once they're back: it brings their answer, or asks them again.";
 
     internal const string Asked = "Asked, not answered yet. Go on with other work, and make the same call when you need the result.";
@@ -192,6 +194,7 @@ internal static class ToolText
         AuditMethod.NoApprover => NoApprover,
         AuditMethod.VaultLocked => VaultLocked,
         AuditMethod.OutOfScope => OutOfScope,
+        AuditMethod.NotConnected => NotConnected,
         AuditMethod.TimedOut => TimedOut,
         AuditMethod.Busy => Busy,
         AuditMethod.Cooldown => Cooldown,

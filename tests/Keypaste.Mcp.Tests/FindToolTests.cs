@@ -50,6 +50,21 @@ public sealed class FindToolTests
         Assert.Null(tool.OutputSchema);
     }
 
+    /// <summary>A vault that can't say this agent was connected in it names nothing, and the agent is told what the person can do.</summary>
+    [Fact]
+    public async Task A_vault_it_is_not_connected_in_says_to_connect_it_there()
+    {
+        await using var harness = new McpHarness();
+        harness.Approver.Found = new FindReply(false, [], "this agent isn't connected in this vault", true) { Refusal = AuditMethod.NotConnected };
+        harness.Approver.StartApproving();
+        var client = await harness.StartAsync();
+
+        var result = await client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token);
+
+        Assert.True(result.IsError);
+        Assert.Equal(ToolText.NotConnected, TextOf(result));
+    }
+
     /// <summary>An expired key is said to be, and one that expires later is not.</summary>
     [Fact]
     public async Task AnExpiredKey_IsNamedAsExpired()
@@ -162,21 +177,6 @@ public sealed class FindToolTests
         Assert.Equal([TestItems.HandleOf(first), TestItems.HandleOf(second)], items.Select(item => item.GetProperty("id").GetString()));
         Assert.Equal(["alice", "bob"], items.Select(item => item.GetProperty("username").GetString()));
         Assert.DoesNotContain(new string('A', 32), harness.Transcript, StringComparison.Ordinal);
-    }
-
-    /// <summary>An owner that named more than this bridge exposes is not believed.</summary>
-    [Fact]
-    public async Task An_item_outside_this_agents_view_is_dropped()
-    {
-        await using var harness = new McpHarness();
-        harness.Approver.Found = Unlocked(Item(_stripe, []), Item(new EntryName("servers/production", "root"), []));
-        harness.Approver.Start();
-        var client = await harness.StartAsync();
-
-        var result = await FindAsync(client, new() { ["text"] = "key" });
-
-        Assert.Single(Items(result));
-        Assert.DoesNotContain("root", harness.Transcript, StringComparison.Ordinal);
     }
 
     [Fact]

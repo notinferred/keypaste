@@ -353,6 +353,33 @@ public sealed class ItemChangeRequestTests : IDisposable
         }
     }
 
+    /// <summary>A never for one kind of change refuses it unasked for the agent it names, and for no other agent, and a never in another vault refuses nothing here.</summary>
+    [Theory]
+    [InlineData(ItemChangeRules.MoveToRecycleBin, AccessActions.Edit)]
+    [InlineData(ItemChangeRules.MarkExpired, AccessActions.Edit)]
+    [InlineData(ItemChangeRules.MarkNeedsUpdate, AccessActions.Edit)]
+    [InlineData(ItemChangeRules.Delete, AccessActions.DeleteForever)]
+    public async Task A_never_refuses_a_change_unasked_for_its_agent_in_its_vault(string change, AccessActions refused)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await SaveAsync(new SaveRequest { Item = "work/scratch-token", Field = "API_TOKEN", Reason = "a scratch token", Exposure = ["**"] });
+        var asked = _channel.Asked;
+
+        _rules.Rules = TestRules.Open.SayingIn(_vault, refused, AccessRule.Block, new AccessPlace(), agent: _label);
+        var never = await ChangeAsync(Change("work/scratch-token", change));
+        _rules.Rules = TestRules.Open with { Agents = [] };
+        var elsewhere = await ChangeAsync(Change("work/scratch-token", change));
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (never.Decision, never.Method));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), (elsewhere.Decision, elsewhere.Method));
+        Assert.Equal(asked, _channel.Asked);
+
+        _rules.Rules = TestRules.Open.Saying(refused, AccessRule.Block, agent: "other").Saying(refused, AccessRule.Block, new AccessPlace { Vault = "0123456789abcdef" }, agent: _label);
+        var allowed = await ChangeAsync(Change("work/scratch-token", change));
+
+        Assert.Equal(AuditDecision.Granted, allowed.Decision);
+    }
+
     [Fact]
     public async Task Delete_is_refused_unasked_for_an_item_no_agent_created()
     {

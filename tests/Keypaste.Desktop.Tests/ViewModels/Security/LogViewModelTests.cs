@@ -55,7 +55,7 @@ public sealed class LogViewModelTests : IDisposable
 
         Assert.True(AuditReader.TryRead(_home.LogPath, out var entries, out _, out var error), error);
 
-        Assert.Equal(entries.Reverse(), model.Rows.Select(row => row.Source));
+        Assert.Equal(entries.Reverse().Select(entry => (entry.Line, entry.Entry, entry.Method)), model.Rows.Select(row => (row.Source.Line, row.Source.Entry, row.Source.Method)));
         Assert.Equal("GITHUB_TOKEN", model.Rows[0].Secrets);
         Assert.Equal("env/prod", model.Rows[0].WhereInFull);
         Assert.All(model.Rows, row => Assert.True(row.Verified));

@@ -25,7 +25,7 @@ public sealed class WholeSessionTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-whole-session-").FullName;
     private readonly Person _person = new();
-    private readonly FakeAgentRules _rules = new() { Rules = AgentRules.Defaults };
+    private readonly FakeAgentRules _rules = new() { Rules = TestRules.Open.Saying(AccessActions.Commands, AccessRule.Block) };
     private readonly SessionLifetime _lifetime = new();
     private readonly ApprovalGate _gate;
     private readonly OwnerLog _log;
@@ -88,11 +88,11 @@ public sealed class WholeSessionTests : IDisposable
         Assert.Equal("saved", typed.GetProperty("status").GetString());
         var id = typed.GetProperty("id").GetString()!;
 
-        // Running is off, and the answer names the one place the person turns it on.
+        // Commands are set to Never, and the answer names the one place the person changes it.
         var off = await RunAsync(client, id, "--stdout", "STRIPE_KEY");
         Assert.True(off.IsError);
         Assert.Contains("in keypaste, under Agents", TextOf(off), StringComparison.Ordinal);
-        _rules.Rules = TestSession.Sees;
+        _rules.Rules = TestRules.Open;
 
         // A line break is named with the way around it, and nobody is asked about a command they can't be shown.
         var asked = _person.Asked;

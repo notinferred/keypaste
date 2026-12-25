@@ -1119,6 +1119,7 @@ public sealed class AuditLog : IDisposable
         AuditMethod.NameDenied => "name-denied",
         AuditMethod.Continued => "continued",
         AuditMethod.EnvFile => "env-file",
+        AuditMethod.NotConnected => "not-connected",
         _ => "unknown",
     };
 
