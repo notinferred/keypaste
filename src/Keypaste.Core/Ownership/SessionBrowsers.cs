@@ -1450,7 +1450,7 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// <para>
     /// The site is the tab's alone (THREATS.md T-59): a new login is titled with its registrable domain and keeps its origin as its
     /// website. Save makes a new login in the folder named, or No folder, or makes the site's draft of that username, or of none, the login; Automatic does so with
-    /// no answer, for a username the site has no login of; Update replaces the password of the one login matching the page, and is
+    /// no answer, for a username and an email no login of the site has as its username or in its Email field, where a new login keeps the email; Update replaces the password of the one login matching the page, and is
     /// refused when several do, which Choose puts to the person in keypaste's own window (<see cref="LoginChoicePrompt"/>); Draft keeps
     /// a password generated for this pairing on this page as a draft login; Discard removes the draft named, or the site's only one, for good; Undo takes back
     /// the last save or update, a new login to Trash and an update to the revision before it (T-68, T-71).
@@ -1500,6 +1500,11 @@ public sealed class SessionBrowsers : IBrowserRequests
                 BrowserWrite.Draft => BrowserAct.Draft,
                 _ => BrowserAct.Save,
             });
+        }
+
+        if (request.Email is { } email && !LoginEmail.IsAddress(email))
+        {
+            return RefuseWrite(page, BrowserAct.Save, AuditMethod.InvalidRequest, "the email sent with the login isn't an email address", null);
         }
 
         return request.Write switch
@@ -1700,7 +1705,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
     /// <summary>
     /// Why a login can't be saved with no answer, or null. It compares wider than a fill does, in doubt refusing, since a refusal only
-    /// means the person is asked: every login <see cref="LoginLookup.MayBeOnSite"/> finds, by <see cref="IsSameUsername"/>.
+    /// means the person is asked: every login <see cref="LoginLookup.MayBeOnSite"/> finds, by <see cref="IsSameAccount"/>.
     /// </summary>
     /// <param name="page">The page.</param>
     /// <param name="request">The login.</param>
@@ -1741,7 +1746,7 @@ public sealed class SessionBrowsers : IBrowserRequests
                     continue;
                 }
 
-                if ((item.IsDraft && draft is null) || vault.IsSameUsername(item, request.Username))
+                if ((item.IsDraft && draft is null) || vault.IsSameAccount(item, request.Username) || (request.Email is { } email && vault.IsSameAccount(item, email)))
                 {
                     return "the site may have this login already, so the person must be asked";
                 }
@@ -1793,6 +1798,11 @@ public sealed class SessionBrowsers : IBrowserRequests
         }
     }
 
+    /// <summary>Whether a name sent, a username or an email, may be an item's username or in its Email field; an email held as a reference or placeholder may be any.</summary>
+    private bool IsSameAccount(BrowserItem item, string name) =>
+        IsSameUsername(item, name)
+        || item.Emails.Any(held => held.Contains('{', StringComparison.Ordinal) || FieldReferences.IsReference(held) || LoginUsername.AreSame(held, name) != false);
+
     /// <summary>Whether an item of this vault may be of that username, read through its reference; one that can't be read may be.</summary>
     private bool IsSameUsername(BrowserItem item, string username)
     {
@@ -1842,7 +1852,8 @@ public sealed class SessionBrowsers : IBrowserRequests
                 method,
                 clearDraft: true,
                 "made the site's draft login a saved login",
-                entry => method == AuditMethod.SavedUnasked ? IsDraftOf(entry, request) : IsDraftFor(entry.Username, request.Username));
+                entry => method == AuditMethod.SavedUnasked ? IsDraftOf(entry, request) : IsDraftFor(entry.Username, request.Username),
+                request.Email);
         }
 
         EntryName? added = null;
@@ -1853,7 +1864,8 @@ public sealed class SessionBrowsers : IBrowserRequests
             {
                 added = open.AddBrowserLogin(
                     new VaultEntry { GroupPath = folder, Title = page.NewLogin.Title, Username = request.Username, Password = request.Password, Url = page.NewLogin.Website },
-                    draft: false);
+                    draft: false,
+                    request.Email);
                 return true;
             },
             () => _recorder.Recorded(ItemLine(page.Browser, page.Pairing.Id, BrowserAct.Save, added, page.Origin, AuditDecision.Granted, method, Answered(method, "saved a new login"))));
@@ -2051,8 +2063,8 @@ public sealed class SessionBrowsers : IBrowserRequests
         return Written(page, written, name, BrowserAct.Undo, BrowserWritten.Undone, created: null);
     }
 
-    /// <summary>Writes a login's password, and its username when given, keeping it as it was in its history, and clears its draft mark when asked; <paramref name="only"/> says inside the write whether it still may.</summary>
-    private BrowserSaveReply Rewrite(BrowserPage page, EntryName name, string? username, string password, BrowserAct act, AuditMethod method, bool clearDraft, string done, Predicate<VaultEntry>? only = null)
+    /// <summary>Writes a login's password, and its username when given, keeping it as it was in its history, and clears its draft mark when asked; <paramref name="only"/> says inside the write whether it still may, and <paramref name="email"/> is kept where the login has none.</summary>
+    private BrowserSaveReply Rewrite(BrowserPage page, EntryName name, string? username, string password, BrowserAct act, AuditMethod method, bool clearDraft, string done, Predicate<VaultEntry>? only = null, string? email = null)
     {
         if (_unlockedFor(_lifetime) is null)
         {
@@ -2070,6 +2082,7 @@ public sealed class SessionBrowsers : IBrowserRequests
                 }
 
                 var changed = open.UpdateEntry(name, entry with { Username = username ?? entry.Username, Password = password });
+                changed |= email is not null && open.AddEmailToLastEdit(name, email);
                 return (clearDraft && open.MarkBrowserDraft(name, on: false, keepRevision: !changed)) || changed;
             },
             () => _recorder.Recorded(ItemLine(page.Browser, page.Pairing.Id, act, name, page.Origin, AuditDecision.Granted, method, Answered(method, done))));

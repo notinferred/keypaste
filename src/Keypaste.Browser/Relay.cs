@@ -616,11 +616,20 @@ internal sealed class Relay : IAsyncDisposable
             return Error(action, ExtensionError.ActionCancelledOrDenied);
         }
 
+        var email = inner.GetValueOrDefault("email");
+
+        // Refused, never dropped, so the extension learns that this owner keeps no email.
+        if (email is not null && (!BrowserSaveRequest.MayCarryEmail(answered) || email.Length > BrowserSaveRequest.LongestEmail || !Decides(BrowserFeatures.Email)))
+        {
+            return Error(action, ExtensionError.ActionCancelledOrDenied);
+        }
+
         var carriesLogin = answered is BrowserWrite.Save or BrowserWrite.Automatic or BrowserWrite.Update or BrowserWrite.Choose;
         var request = new BrowserSaveRequest(page.Paired.Id, page.Paired.Key, page.Url, answered)
         {
             SubmitUrl = page.SubmitUrl,
             Username = answered is BrowserWrite.Discard or BrowserWrite.Undo ? string.Empty : inner.GetValueOrDefault("login") ?? string.Empty,
+            Email = email,
             Password = carriesLogin ? inner.GetValueOrDefault("password") ?? string.Empty : string.Empty,
             Uuid = uuid,
             Folder = carriesLogin ? inner.GetValueOrDefault("group") ?? string.Empty : string.Empty,
@@ -652,6 +661,8 @@ internal sealed class Relay : IAsyncDisposable
                 writer.WriteString("uuid", reply.Uuid);
                 writer.WriteString("written", reply.Written.ToString().ToLowerInvariant());
             }),
+            { Outcome: BrowserOutcome.Refused, Reason: BrowserSaveReply.NotPlainText } when action == SetLogin =>
+                Error(action, ExtensionError.ActionCancelledOrDenied, words: reply.Reason),
             _ => Refusal(action, reply?.Outcome),
         };
     }

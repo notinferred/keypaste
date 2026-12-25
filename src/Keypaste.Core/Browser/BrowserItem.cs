@@ -10,6 +10,9 @@ internal sealed record BrowserItem(EntryName Name, string Username, string Url, 
     /// <summary>Its custom fields holding more web addresses, as <see cref="LoginLookup.IsMoreAddressField"/> names them, by name and value.</summary>
     public IReadOnlyList<KeyValuePair<string, string>> Addresses { get; init; } = [];
 
+    /// <summary>What its Email field holds, named so in any case, as stored.</summary>
+    public IReadOnlyList<string> Emails { get; init; } = [];
+
     /// <summary>What KeePassXC's browser settings on the item or its groups keep it from.</summary>
     public BrowserNarrowing Narrowing { get; init; }
 

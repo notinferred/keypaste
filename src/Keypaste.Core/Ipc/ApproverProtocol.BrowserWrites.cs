@@ -169,7 +169,9 @@ public static partial class ApproverProtocol
             || uuid.Length > AttachClient.MaximumLength
             || !TryString(root, "folder", out var folder)
             || !TryString(root, "generated", out var generated)
-            || generated.Length > AttachClient.MaximumLength)
+            || generated.Length > AttachClient.MaximumLength
+            || !TryOptionalText(root, "email", BrowserSaveRequest.LongestEmail, out var email)
+            || (email is not null && !BrowserSaveRequest.MayCarryEmail((BrowserWrite)write)))
         {
             return false;
         }
@@ -182,6 +184,7 @@ public static partial class ApproverProtocol
             Uuid = uuid,
             Folder = folder,
             Generated = generated,
+            Email = email,
             Vault = vault,
             Session = session,
         };

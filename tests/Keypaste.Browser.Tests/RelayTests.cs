@@ -934,6 +934,47 @@ public sealed class RelayTests
         Assert.Null(answer.ErrorCode);
     }
 
+    [Theory]
+    [InlineData("save", true, true)]
+    [InlineData("automatic", true, true)]
+    [InlineData("choose", true, true)]
+    [InlineData("update", true, false)]
+    [InlineData("save", false, false)]
+    public async Task An_email_reaches_only_an_owner_that_keeps_it_with_an_answer_that_may_save_a_new_login(string answered, bool knows, bool sent)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = knows ? BrowserFeatures.All : [BrowserFeatures.Saves];
+        rig.Owner.SaveReply = new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = BrowserWritten.Saved, Uuid = _uuid };
+        await CheckAsync(rig, Key());
+        var asked = rig.Owner.Asked.Count;
+        var save = new JsonObject { ["url"] = "https://shop.example/", ["login"] = "dana", ["password"] = "pw", ["answer"] = answered, ["uuid"] = answered == "update" ? _uuid : string.Empty, ["email"] = "dana@mail.example" };
+
+        var answer = await rig.Browser.RequestAsync("set-login", save, Token);
+        save["email"] = new string('e', BrowserSaveRequest.LongestEmail + 1);
+        var tooLong = await rig.Browser.RequestAsync("set-login", save, Token);
+
+        Assert.Equal(sent ? null : "6", answer.ErrorCode);
+        Assert.Equal("6", tooLong.ErrorCode);
+        Assert.Equal(sent ? ["dana@mail.example"] : [], rig.Owner.Asked.Skip(asked).Cast<BrowserSaveRequest>().Select(request => request.Email));
+    }
+
+    [Theory]
+    [InlineData("set-login", BrowserSaveReply.NotPlainText, true)]
+    [InlineData("keep-draft", BrowserSaveReply.NotPlainText, false)]
+    [InlineData("set-login", "the vault has no folder named Work", false)]
+    public async Task Only_the_refusal_of_a_reference_or_placeholder_is_answered_in_keypaste_s_words(string action, string reason, bool told)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.SaveReply = new BrowserSaveReply(BrowserOutcome.Refused, reason);
+        await CheckAsync(rig, Key());
+
+        var answer = await rig.Browser.RequestAsync(action, new JsonObject { ["url"] = "https://github.com/", ["login"] = "ada", ["password"] = "pw", ["generated"] = "g1" }, Token);
+
+        Assert.Equal("6", answer.ErrorCode);
+        Assert.Equal(told, (string?)answer.Reply["error"] == reason);
+        Assert.DoesNotContain("Work", (string?)answer.Reply["error"], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_write_the_owner_refuses_is_error_6()
     {

@@ -453,6 +453,15 @@ public sealed class ApproverFrameBytesTests
                 Vault = _vault,
                 Session = _session,
             })),
+        new("BrowserSaveRequestFrame.email", typeof(BrowserSaveRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserSaveRequest(_pairing, _identificationKey, "https://github.com/signup", BrowserWrite.Save)
+            {
+                Username = "octocat",
+                Email = "octocat@mail.example",
+                Password = "fake-password-6",
+                Vault = _vault,
+                Session = _session,
+            })),
         new("BrowserSaveReplyFrame", typeof(BrowserSaveReplyFrame), () => ApproverProtocol.Encode(
             new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = BrowserWritten.Updated, Uuid = "0123456789ABCDEF0123456789ABCDEF" })),
         new("BrowserCodeRequestFrame", typeof(BrowserCodeRequestFrame), () => ApproverProtocol.Encode(

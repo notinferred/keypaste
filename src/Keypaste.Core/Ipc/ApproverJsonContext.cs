@@ -850,6 +850,7 @@ internal sealed class BrowserSaveRequestFrame(BrowserSaveRequest request)
     public string Uuid => request.Uuid;
     public string Folder => request.Folder;
     public string Generated => request.Generated;
+    public string? Email => request.Email;
 }
 
 internal sealed class BrowserSaveReplyFrame(BrowserSaveReply reply)

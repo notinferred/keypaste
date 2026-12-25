@@ -87,6 +87,7 @@ internal sealed partial class KeePassInterop
                         .Where(field => Browser.LoginLookup.IsMoreAddressField(field.Key))
                         .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())),
                 ],
+                Emails = [.. entry.Strings.Where(field => IsEmailField(field.Key)).Select(field => field.Value.ReadString())],
                 Narrowing = narrowing,
                 DeniedHosts = DeniedHostsOf(entry.CustomData.Get(_keePassXcBrowserSettings)),
                 AnyPageOnDomain = entry.CustomData.Get(_anyPageOnDomain) == "true",
@@ -109,9 +110,10 @@ internal sealed partial class KeePassInterop
     /// </summary>
     /// <param name="entry">Its group, title, username, password and website, as a login.</param>
     /// <param name="draft">Whether it is a draft a sign-up kept.</param>
+    /// <param name="email">The email kept in its Email field, or null for none.</param>
     /// <returns>The new entry's title and UUID, as hex.</returns>
     /// <exception cref="VaultException">The group is missing. Nothing is changed.</exception>
-    internal (string Title, string Uuid) AddBrowserLogin(VaultEntry entry, bool draft)
+    internal (string Title, string Uuid) AddBrowserLogin(VaultEntry entry, bool draft, string? email)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -138,9 +140,35 @@ internal sealed partial class KeePassInterop
             pwEntry.CustomData.Set(_browserDraft, "true");
         }
 
+        if (email is not null)
+        {
+            ApplyWrites(pwEntry, [EmailField(email)]);
+        }
+
         destination.AddEntry(pwEntry, true);
         return (title, pwEntry.Uuid.ToHexString());
     }
+
+    /// <summary>Adds an Email field to an entry that has none, stamped as an edit but with no history revision, so it goes back with the write before it.</summary>
+    /// <returns>Whether it was added; never when the entry has a field of that name in any case, whose value is left alone.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal bool AddEmailToLastEdit(EntryName name, string email)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Locate(name) is not { } found || found.Entry.Strings.Any(field => IsEmailField(field.Key)))
+        {
+            return false;
+        }
+
+        ApplyWrites(found.Entry, [EmailField(email)]);
+        MarkEdited(found.Entry);
+        return true;
+    }
+
+    private static bool IsEmailField(string name) => string.Equals(name, KindFieldNames.Email, StringComparison.OrdinalIgnoreCase);
+
+    private static FieldWrite EmailField(string email) => new(KindFieldNames.Email, email, Protect: false, FieldType.Email);
 
     /// <summary>Whether an entry's switch lists it on any page of its registrable domain.</summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>

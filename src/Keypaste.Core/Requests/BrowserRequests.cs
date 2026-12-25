@@ -158,11 +158,14 @@ public static class BrowserFeatures
     /// </summary>
     public const string Saves = "saves";
 
+    /// <summary>A new login may come with the email its form held beside the username (<see cref="BrowserSaveRequest.Email"/>).</summary>
+    public const string Email = "email";
+
     /// <summary>The most features an attachment is told.</summary>
     public const int MaximumCount = 16;
 
     /// <summary>Every feature this owner decides.</summary>
-    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves];
+    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves, Email];
 }
 
 /// <summary>Asks the vault's owner to fill the one login the person picked in a page's list, under the one pairing the relay checked.</summary>
@@ -376,14 +379,20 @@ public enum BrowserWrite
 /// <param name="IdentificationKey">The pairing's identification key, in base64.</param>
 /// <param name="Url">The tab's URL as the browser reports it to the extension, which alone names the site.</param>
 /// <param name="Write">What the person answered.</param>
-/// <remarks>A record prints every member, so the username and password are left out of its description.</remarks>
+/// <remarks>A record prints every member, so the username, email and password are left out of its description.</remarks>
 public sealed record BrowserSaveRequest(string Pairing, string IdentificationKey, string Url, BrowserWrite Write)
 {
+    /// <summary>The longest <see cref="Email"/> carried.</summary>
+    public const int LongestEmail = 320;
+
     /// <summary>The URL the page's form posts to, as the extension reports it, or null when it named none.</summary>
     public string? SubmitUrl { get; init; }
 
     /// <summary>The form's username, or empty.</summary>
     public string Username { get; init; } = string.Empty;
+
+    /// <summary>The email a new login's form held beside its username, or null; only with an answer that may save a new login (<see cref="MayCarryEmail"/>).</summary>
+    public string? Email { get; init; }
 
     /// <summary>The form's password, empty for a draft, a discard and an undo.</summary>
     public string Password { get; init; } = string.Empty;
@@ -403,7 +412,12 @@ public sealed record BrowserSaveRequest(string Pairing, string IdentificationKey
     /// <summary>The session this connection attached to.</summary>
     public string Session { get; init; } = string.Empty;
 
-    /// <summary>A description with the key, the username and the password left out.</summary>
+    /// <summary>Whether an answer may save a new login, and so carry its email.</summary>
+    /// <param name="write">The answer.</param>
+    /// <returns><see langword="true"/> for a save, one saved by itself, and a choice in keypaste's window.</returns>
+    public static bool MayCarryEmail(BrowserWrite write) => write is BrowserWrite.Save or BrowserWrite.Automatic or BrowserWrite.Choose;
+
+    /// <summary>A description with the key, the username, the email and the password left out.</summary>
     /// <returns>The pairing, the page, the answer and the item.</returns>
     public override string ToString() => $"BrowserSaveRequest {{ Pairing = {Pairing}, Url = {Url}, Write = {Write}, Uuid = {Uuid} }}";
 }
@@ -435,7 +449,7 @@ public enum BrowserWritten
 /// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
 public sealed record BrowserSaveReply(BrowserOutcome Outcome, string Reason)
 {
-    /// <summary>The refusal of a username or password that is a reference, or holds a placeholder or a command.</summary>
+    /// <summary>The refusal of a username or password that is a reference, or holds a placeholder or a command, the only one the relay passes on in keypaste's words.</summary>
     public const string NotPlainText = "keypaste doesn't save this username or password from a page, because it could be read as a link to another value or as a command. If you typed it yourself, add it in keypaste.";
 
     /// <summary>What was written.</summary>

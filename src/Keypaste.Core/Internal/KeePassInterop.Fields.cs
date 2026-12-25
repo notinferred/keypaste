@@ -320,6 +320,14 @@ internal sealed partial class KeePassInterop
         }
 
         KeepRevision(entry);
+        ApplyWrites(entry, writes);
+        MarkEdited(entry);
+        return 1;
+    }
+
+    /// <summary>Stores each write's value, protection and type on an entry, with no history revision.</summary>
+    private static void ApplyWrites(PwEntry entry, IReadOnlyList<FieldWrite> writes)
+    {
         List<EntryField> before = FieldsOf(entry);
 
         foreach (FieldWrite write in writes)
@@ -336,9 +344,6 @@ internal sealed partial class KeePassInterop
         {
             StoreLayout(entry, [.. before.Select(LayoutOf), .. added]);
         }
-
-        MarkEdited(entry);
-        return 1;
     }
 
     /// <summary>

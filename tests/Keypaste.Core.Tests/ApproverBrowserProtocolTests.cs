@@ -123,6 +123,24 @@ public sealed class ApproverBrowserProtocolTests
         Assert.All(refused, request => Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out BrowserShowRequest? _)));
     }
 
+    [Theory]
+    [InlineData(BrowserWrite.Save, true)]
+    [InlineData(BrowserWrite.Automatic, true)]
+    [InlineData(BrowserWrite.Choose, true)]
+    [InlineData(BrowserWrite.Update, false)]
+    [InlineData(BrowserWrite.Draft, false)]
+    [InlineData(BrowserWrite.Discard, false)]
+    [InlineData(BrowserWrite.Undo, false)]
+    public void An_email_comes_only_with_an_answer_that_may_save_a_new_login_and_is_not_described(BrowserWrite write, bool carried)
+    {
+        var save = new BrowserSaveRequest("laptop", _key, "https://github.com/signup", write) { Username = "ada", Email = "ada@mail.example", Vault = "/v.kdbx", Session = "s" };
+
+        Assert.Equal(carried, ApproverProtocol.TryDecode(ApproverProtocol.Encode(save), out BrowserSaveRequest? decoded));
+        Assert.Equal(carried ? save : null, decoded);
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(save with { Email = new string('e', BrowserSaveRequest.LongestEmail + 1) }), out BrowserSaveRequest? _));
+        Assert.DoesNotContain("mail.example", save.ToString(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_pairing_key_item_or_vault_name_out_of_bounds_is_refused()
     {
