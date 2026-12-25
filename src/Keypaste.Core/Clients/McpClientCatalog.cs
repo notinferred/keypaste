@@ -141,7 +141,8 @@ public sealed record McpClient(
     /// <summary>The arguments that remove keypaste from this client, leaving the rest alone.</summary>
     public IReadOnlyList<string> RemoveArguments() => ["mcp", "remove", .. Scope, McpClientCatalog.ServerName];
 
-    internal const string ClaudeCodeId = "claude-code";
+    /// <summary>Claude Code's ID.</summary>
+    public const string ClaudeCodeId = "claude-code";
 
     private static McpClientPlatforms Flag(McpClientPlatform platform) => platform switch
     {

@@ -71,7 +71,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             _ => ("Which one should it use?", []),
         };
 
-        var facts = Facts(ask, what);
+        var facts = FactsOf(ask, what);
         return new AskWords(said.Question, said.Lines, hint, hintText, ShownReason(ask.Reason), facts, IsLeftOut(ask, what, said.Lines));
     }
 
@@ -167,7 +167,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         return names.Any(name => !shown.Contains(name));
     }
 
-    private static IReadOnlyList<AskFact> Facts(AgentAsk ask, string what)
+    private static List<AskFact> FactsOf(AgentAsk ask, string what)
     {
         List<AskFact> facts = [];
         Add(ask.For switch { AskedFor.Command => "Command", AskedFor.WebRequest => "Request", AskedFor.Rename => "New name", _ => "Change" }, what, isName: true);

@@ -76,6 +76,8 @@
       <!-- A prompt window's card: a sheet's shadow while it has focus, a smaller one while another window has it. -->
       <BoxShadows x:Key="KpShadowPromptInactive">0 8 24 0 #59000000, 0 0 0 1 #12FFFFFF</BoxShadows>
       <BoxShadows x:Key="KpShadowClaim">0 22 60 0 #73000000</BoxShadows>
+      <!-- An agent's card is drawn with its ring outside its 380, so the ring is part of the shadow. -->
+      <BoxShadows x:Key="KpShadowAgentCard">0 0 0 1 #38B2A4FE, 0 24 60 0 #99000000</BoxShadows>
       <BoxShadows x:Key="KpShadowClaimInactive">0 8 24 0 #40000000</BoxShadows>
 
       <!-- The parts' own colours. -->
@@ -340,6 +342,30 @@
   <Thickness x:Key="KpDiffLinePad">12,2</Thickness>
   <GridLength x:Key="KpDiffSignColumn">16</GridLength>
   <Thickness x:Key="KpDiffMoreMargin">24,2,12,2</Thickness>
+  <!-- An agent's card (AA4): the question, the lines under it at 1.5, and the agent's words, two lines whatever they say. -->
+  <x:Double x:Key="KpAgentCardHeadHeight">19</x:Double>
+  <Thickness x:Key="KpAgentCardQuestionMargin">0,14,0,5</Thickness>
+  <x:Double x:Key="KpAgentCardQuestionLine">20.8</x:Double>
+  <x:Double x:Key="KpAgentCardQuestionMostHeight">41.6</x:Double>
+  <x:Double x:Key="KpAgentCardLine">18.75</x:Double>
+  <x:Double x:Key="KpAgentCardHintHeight">21.75</x:Double>
+  <x:Double x:Key="KpAgentCardHintIconSize">14</x:Double>
+  <x:Double x:Key="KpAgentCardSaidHeight">38</x:Double>
+  <Thickness x:Key="KpAgentCardSaidMargin">0,10,0,0</Thickness>
+  <Thickness x:Key="KpAgentCardAnswersMargin">0,16,0,0</Thickness>
+  <Thickness x:Key="KpAgentCardTableMargin">0,14,0,0</Thickness>
+  <Thickness x:Key="KpAgentCardOptionsMargin">0,8,0,0</Thickness>
+  <x:Double x:Key="KpAgentCardOptionHeight">34</x:Double>
+  <x:Double x:Key="KpAgentCardEntryHeight">34</x:Double>
+  <x:Double x:Key="KpAgentCardDetailsMostHeight">132</x:Double>
+  <Thickness x:Key="KpAgentCardFactPad">0,0,0,5</Thickness>
+  <!-- A table of what an agent may do: rows of 48, a heading and its answer, the chevron in a column of 14 (AA2, AA4). -->
+  <x:Double x:Key="KpAccessRowHeight">48</x:Double>
+  <x:Double x:Key="KpAccessRowInnerHeight">47</x:Double>
+  <Thickness x:Key="KpAccessRowPad">14,0,14,0</Thickness>
+  <Thickness x:Key="KpAccessFactPad">14,0,40,0</Thickness>
+  <x:Double x:Key="KpAccessRowGap">14</x:Double>
+  <x:Double x:Key="KpAccessValueGap">10</x:Double>
   <!-- A sign-in frame's facts, wider apart than other cards'. -->
   <x:Double x:Key="KpCardFrameFactGap">12</x:Double>
   <x:Double x:Key="KpCardFrameFactRowGap">6</x:Double>

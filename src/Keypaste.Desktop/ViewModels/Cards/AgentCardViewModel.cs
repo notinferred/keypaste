@@ -1,0 +1,247 @@
+using System.ComponentModel;
+using Keypaste.Core.Agents;
+using Keypaste.Core.Approval;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
+
+namespace Keypaste.Desktop.ViewModels.Cards;
+
+/// <summary>
+/// The card for an agent's request (DESIGN, approval card family): who asks, what for and the agent's own words; then Deny, an answer for
+/// this one time and Always allow, which turns the card into its second step (<c>AgentCardViewModel.Always.cs</c>). Every word on it is
+/// made from the request (<see cref="AskWords"/>) or from the sentences its yes would write (<see cref="YesWords"/>).
+/// </summary>
+internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
+{
+    private readonly IAccessReader _access;
+    private readonly TimeProvider _clock;
+    private readonly ClipboardCountdown? _clipboard;
+    private readonly Func<string?>? _otherValue;
+
+    /// <summary>A card for a request.</summary>
+    /// <param name="ask">The request.</param>
+    /// <param name="access">What decides, which says what a yes would come to.</param>
+    /// <param name="clock">The clock.</param>
+    /// <param name="clipboard">Where a key the person types is pasted from, or null for none.</param>
+    /// <param name="otherValue">Reads the other environment's value (<see cref="AgentAsk.AlsoIn"/>) once the person asks for it.</param>
+    internal AgentCardViewModel(AgentAsk ask, IAccessReader access, TimeProvider clock, IAppClipboard? clipboard = null, Func<string?>? otherValue = null)
+        : base(new RequesterIdentity(AskWords.AgentName(ask.Agent), null))
+    {
+        (Ask, _access, _clock, _otherValue) = (ask, access, clock, otherValue);
+        Words = AskWords.Of(ask);
+        DetailsOpen = Words.IsCut;
+        Options = ask.For == AskedFor.Pick ? [.. ask.Keys.Select(key => new AgentCardOption(key))] : [];
+        Versions = ask.For == AskedFor.Replace && ask.Keys is [var current, var next]
+            ? [new AgentCardVersion("Current", LastUsed(current)), new AgentCardVersion("New", LastUsed(next))]
+            : [];
+
+        ChooseCommand = new RelayCommand(Choose, () => CanAllow && OffersChoosing && !IsAnswered && !IsChoosing);
+        BackCommand = new RelayCommand(GoBack, () => IsChoosing && !IsAnswered);
+        KeepCommand = new RelayCommand(Keep, () => IsChoosing && AlwaysAllowCommand.CanExecute(null));
+        GenerateCommand = new RelayCommand(() => Value?.Generate(SecretRecipe.Default), () => !IsAnswered);
+        UseOtherCommand = new RelayCommand(UseOther, () => !IsAnswered);
+
+        if (ask.For == AskedFor.Add)
+        {
+            _clipboard = new ClipboardCountdown(clipboard ?? NoClipboard.Instance, clock);
+            Value = new SecretField(_clipboard);
+            Value.PropertyChanged += (_, _) => Refresh();
+        }
+
+        Start(Picked is null && Options.Count > 0 ? null : ask);
+    }
+
+    /// <summary>The request.</summary>
+    internal AgentAsk Ask { get; }
+
+    /// <summary>What the card says of it.</summary>
+    internal AskWords Words { get; }
+
+    /// <summary>The mark of the agent's tool, or null for one keypaste doesn't know.</summary>
+    internal string? Mark => Marks.OfTool(Ask.Tool);
+
+    /// <summary>What it asks, or the second step's heading.</summary>
+    internal string Question => IsChoosing ? "Always allow" : Words.Question;
+
+    /// <summary>What it is for: a command, an address or a place, and the keys.</summary>
+    internal IReadOnlyList<Word> FirstLine => Words.Lines.Count > 0 ? Words.Lines[0] : [];
+
+    /// <summary>The line under it.</summary>
+    internal IReadOnlyList<Word> SecondLine => Words.Lines.Count > 1 ? Words.Lines[1] : [];
+
+    /// <summary>Whether the first line has words.</summary>
+    internal bool HasFirstLine => FirstLine.Count > 0;
+
+    /// <summary>Whether the second line has words.</summary>
+    internal bool HasSecondLine => SecondLine.Count > 0;
+
+    /// <summary>The icon before the line saying who sees the value.</summary>
+    internal string HintIcon => Words.Hint == AskHint.SentByAgent ? "eye" : "eye-off";
+
+    /// <summary>The service's mark before that line.</summary>
+    internal string? HintMark => Words.Hint == AskHint.IssuedBy ? Marks.OfService(Ask.IssuedBy) : null;
+
+    /// <summary>Whether anything says who sees the value.</summary>
+    internal bool HasHint => Words.Hint != AskHint.None;
+
+    /// <summary>The agent's words, with whose they are and that nothing checked them.</summary>
+    internal string Said => $"Says, not verified: “{Words.Reason}”";
+
+    /// <summary>Whether the agent said why.</summary>
+    internal bool HasSaid => Words.Reason.Length > 0;
+
+    /// <summary>The keys the person picks from.</summary>
+    internal IReadOnlyList<AgentCardOption> Options { get; }
+
+    /// <summary>Whether the person picks a key.</summary>
+    internal bool HasOptions => Options.Count > 0;
+
+    /// <summary>The key picked, or null until one is; nothing is picked for the person.</summary>
+    [ObservableProperty]
+    internal partial AgentCardOption? Picked { get; set; }
+
+    partial void OnPickedChanged(AgentCardOption? value)
+    {
+        Start(value is null ? null : Ask.Picked(value.Key));
+        Refresh();
+    }
+
+    /// <summary>The two values a card asks to switch between, by when each was used and never by what it is.</summary>
+    internal IReadOnlyList<AgentCardVersion> Versions { get; }
+
+    /// <summary>Whether it asks to switch one value for another.</summary>
+    internal bool HasVersions => Versions.Count > 0;
+
+    /// <summary>What the person types for a key that isn't saved, or null. The agent isn't sent it.</summary>
+    internal SecretField? Value { get; }
+
+    /// <summary>Whether the person types a value.</summary>
+    internal bool HasValue => Value is not null;
+
+    /// <summary>What a screen reader calls the box the value is typed in.</summary>
+    internal string ValueName => $"Value for {(Ask.Keys.Count > 0 ? ShownName.Of(Ask.Keys[0].Name) : string.Empty)}";
+
+    /// <summary>Fills the value with one keypaste makes.</summary>
+    internal RelayCommand GenerateCommand { get; }
+
+    /// <summary>Fills the value with the other environment's.</summary>
+    internal RelayCommand UseOtherCommand { get; }
+
+    /// <summary>What that button says.</summary>
+    internal string UseOtherLabel => Ask.AlsoIn is { } other ? $"Use {ShownName.Of(other)}’s value" : string.Empty;
+
+    /// <summary>Whether another environment has a value to use.</summary>
+    internal bool OffersOther => Value is not null && Ask.AlsoIn is not null && _otherValue is not null;
+
+    /// <summary>The first answer, which gives nothing.</summary>
+    internal string DenyLabel => Ask.For switch
+    {
+        AskedFor.Add => "Not now",
+        AskedFor.Pick => "None",
+        _ => "Deny",
+    };
+
+    /// <summary>Whether the first answer refuses, and so is drawn in the danger colour, rather than leaving a question for later.</summary>
+    internal bool IsRefusal => Ask.For != AskedFor.Add;
+
+    /// <summary>The answer for this one time.</summary>
+    internal string OnceLabel => Ask.For switch
+    {
+        AskedFor.Add => "Save",
+        AskedFor.MoveIn => "Move it",
+        _ => "Allow once",
+    };
+
+    /// <summary>Whether the request's time ran out and it waits in line.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTimer))]
+    internal partial bool IsWaiting { get; private set; }
+
+    /// <summary>How long ago it was asked, once the card waits; empty until then.</summary>
+    [ObservableProperty]
+    internal partial string Age { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Leaves the request open once its time runs out: the card keeps its answers, says how long ago it was asked and counts nothing down.
+    /// Called on the UI thread, and again as time passes.
+    /// </summary>
+    internal void Wait()
+    {
+        IsWaiting = true;
+        Age = SettingWords.Ago(Ask.At, _clock.GetLocalNow());
+    }
+
+    /// <summary>Whether the card counts down: not once it waits, while the person types a key or chooses what Always allow covers.</summary>
+    internal bool HasTimer => !IsWaiting && !IsChoosing && Value is null && !IsExpired;
+
+    /// <inheritdoc/>
+    protected override string AtTheEnd => "Joins the waiting line";
+
+    /// <inheritdoc/>
+    protected override string TimeSaid(string limit) => HasTimer ? $"After {limit} it waits in line." : "It waits for you.";
+
+    /// <inheritdoc/>
+    internal override string RequesterExplained => Ask.Tool is null
+        ? "The name the agent gave itself; keypaste can't check it."
+        : "The AI tool this connection was set up for. Another program on this computer could use the same name.";
+
+    /// <summary>What a screen reader is told as the card or its second step opens.</summary>
+    internal string Announced => IsChoosing ? _stepSaid : Opening;
+
+    /// <inheritdoc/>
+    protected override string Asks => string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText]).Where(part => part.Length > 0));
+
+    /// <inheritdoc/>
+    internal override string Wants => string.Empty;
+
+    /// <inheritdoc/>
+    internal override bool HasDetails => !IsChoosing && Words.Facts.Count > 0;
+
+    /// <summary>Whether Details shows: open, and not on the second step.</summary>
+    internal bool ShowsDetails => HasDetails && DetailsOpen;
+
+    /// <inheritdoc/>
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+
+        switch (e.PropertyName)
+        {
+            case nameof(DetailsOpen):
+                OnPropertyChanged(nameof(ShowsDetails));
+                break;
+            case nameof(Opening):
+                OnPropertyChanged(nameof(Announced));
+                break;
+            case nameof(IsExpired):
+                OnPropertyChanged(nameof(HasTimer));
+                break;
+            default:
+                break;
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override bool CanAllow => (!HasOptions || Picked is not null) && (Value is null || Value.HasValue);
+
+    /// <summary>The value the person typed, read once they saved it.</summary>
+    /// <returns>The value.</returns>
+    internal string Composed() => Value?.Compose() ?? string.Empty;
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        Value?.Dispose();
+        _clipboard?.Dispose();
+    }
+
+    private void UseOther()
+    {
+        if (_otherValue?.Invoke() is { } value)
+        {
+            Value?.Replace(value);
+        }
+    }
+
+    private string LastUsed(AskedKey key) => key.LastUsed is { } used ? $"Used {SettingWords.Ago(used, _clock.GetLocalNow(), isShort: true)}" : "Never used";
+}

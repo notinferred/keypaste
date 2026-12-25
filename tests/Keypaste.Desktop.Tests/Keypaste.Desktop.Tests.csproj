@@ -54,6 +54,8 @@
   <ItemGroup>
     <!-- Every vault these open or create for writing takes a claim of its own. -->
     <Compile Include="../Keypaste.Core.Tests/ClaimedVault.cs" Link="ClaimedVault.cs" />
+    <!-- A made-up vault with projects, answered by the engine that will decide what agents get. -->
+    <Compile Include="../Keypaste.Core.Tests/AccessVault.cs" Link="AccessVault.cs" />
     <!-- A person's read-only mark on a vault, put on and taken off as the core's tests do. -->
     <Compile Include="../Keypaste.Core.Tests/ReadOnlyMark.cs" Link="ReadOnlyMark.cs" />
     <!-- The vault keypaste 1.0.2 wrote, for the upgrade it gets on its first open. -->

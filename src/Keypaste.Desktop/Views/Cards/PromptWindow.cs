@@ -44,6 +44,9 @@ internal abstract class PromptWindow : Window
     // When the window last got focus, on the system clock, or null while it has none.
     private long? _frontSince;
 
+    // Arms the card again after StartOver.
+    private ITimer? _rearming;
+
     protected PromptWindow()
     {
         OpensOn = ScreenItOpensOn;
@@ -251,6 +254,34 @@ internal abstract class PromptWindow : Window
 
     private bool HasFocusedControl => FocusManager?.GetFocusedElement() is Visual focused && focused != this && this.IsVisualAncestorOf(focused);
 
+    /// <summary>
+    /// Starts the card's protections over, for a step that asks something else in the same window: nothing is focused, no press counts
+    /// until the card has been in front <see cref="FrontDelay"/> again, and it arms <see cref="PromptViewModel.ArmingDelay"/> from now.
+    /// </summary>
+    protected void StartOver()
+    {
+        if (DataContext is not PromptViewModel prompt)
+        {
+            return;
+        }
+
+        prompt.Disarm();
+        _frontSince = IsActive ? Clock.GetTimestamp() : null;
+        var arming = prompt.Arming;
+        _rearming?.Dispose();
+        _rearming = Clock.CreateTimer(
+            _ => Dispatcher.UIThread.Post(() =>
+            {
+                if (IsActive)
+                {
+                    prompt.Arm(arming);
+                }
+            }),
+            null,
+            PromptViewModel.ArmingDelay,
+            Timeout.InfiniteTimeSpan);
+    }
+
     private void StartFocus()
     {
         if (AnswersRequest)
@@ -264,7 +295,7 @@ internal abstract class PromptWindow : Window
     }
 
     /// <summary>Where Tab goes from nothing focused: the value field when it shows, else Deny.</summary>
-    private Control? FirstStop() =>
+    protected virtual Control? FirstStop() =>
         this.FindControl<Control>("ValueInput") is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } field ? field : this.FindControl<Button>("Deny");
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -300,6 +331,7 @@ internal abstract class PromptWindow : Window
             }
         }
 
+        _rearming?.Dispose();
         base.OnClosed(e);
     }
 }

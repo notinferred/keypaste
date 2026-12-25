@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Keypaste.Core.Agents;
 
 /// <summary>A run of words on a card or a page: keypaste's own, or a name, which is drawn apart from them.</summary>
@@ -21,6 +23,8 @@ public static class ShownName
     public const int MaximumLength = 32;
 
     private const int _mostWords = 4;
+
+    private static readonly SearchValues<char> _marks = SearchValues.Create("?!:;,“”\"");
 
     /// <summary>The name as it is shown.</summary>
     /// <param name="name">The name.</param>
@@ -60,7 +64,7 @@ public static class ShownName
 
     private static bool ReadsAsWords(string line) =>
         line.Contains("keypaste ", StringComparison.OrdinalIgnoreCase) || line.Equals("keypaste", StringComparison.OrdinalIgnoreCase)
-        || line.AsSpan().IndexOfAny("?!:;,“”\"") >= 0
-        || line.EndsWith('.')
+        || line.AsSpan().ContainsAny(_marks)
+        || line[^1] == '.'
         || line.Count(character => character == ' ') >= _mostWords;
 }

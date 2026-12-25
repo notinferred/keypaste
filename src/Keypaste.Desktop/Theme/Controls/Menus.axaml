@@ -156,6 +156,20 @@
       <Setter Property="Command" Value="{Binding Command}" />
       <Setter Property="CommandParameter" Value="{Binding Parameter}" />
     </ControlTheme>
+    <!-- A choice whose words hold a name, drawn in the monospace. -->
+    <ControlTheme x:Key="WordsChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceCommandItem}" x:DataType="presentation:IMenuChoice">
+      <Setter Property="Header" Value="{ReflectionBinding Words}" />
+      <Setter Property="HeaderTemplate">
+        <DataTemplate x:DataType="x:Object">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource KpMenuRowGap}">
+            <Panel Width="{DynamicResource KpMenuIconSize}" VerticalAlignment="Center">
+              <ctl:KpIcon Name="PART_Check" Classes="choice-check" IsVisible="{Binding $parent[MenuItem].IsChecked}" />
+            </Panel>
+            <ctl:WordsText Grid.Column="1" Words="{ReflectionBinding}" VerticalAlignment="Center" />
+          </Grid>
+        </DataTemplate>
+      </Setter>
+    </ControlTheme>
     <ControlTheme x:Key="SortChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceItem}" x:DataType="presentation:IMenuChoice">
       <Setter Property="Header" Value="{Binding Label}" />
       <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
