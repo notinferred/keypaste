@@ -241,9 +241,13 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         List<AccessRow> replaced = [.. rows.Where(other => other.Key == row.Key || (isAdded && other.Kinds.Count == 0 && (AccessRows.IsSame(other.Place, row.Place) || (row.Place is { Item: { } item, Field: null } && other.Place.Item == item))))];
         var others = rows.Except(replaced).ToList();
         var isNever = answer == AccessRule.Block || row.Answer == AccessRule.Block || replaced.Exists(other => other.Answer == AccessRule.Block);
-        return Best(access, before, Ways(), IsNamed, probe => IsNamed(probe) && (answer == AccessRule.Block || !probe.Kind.NamedOnly || row.Kinds.Contains(probe.Kind)), answer, _ => true, IsHeld, probe => before.IsOf(row, others, probe, isNever: true), canBeIdle: isAdded || row.Answer == answer);
+        return Best(access, before, Ways(), IsNamed, probe => IsNamed(probe) && (answer == AccessRule.Block || !probe.Kind.NamedOnly || row.Kinds.Contains(probe.Kind)) && !IsLeft(probe), answer, _ => true, IsHeld, probe => before.IsOf(row, others, probe, isNever: true), canBeIdle: isAdded || row.Answer == answer);
 
         bool IsNamed(AccessProbe probe) => before.IsOf(row, others, probe, isNever);
+
+        // A group of fields lifted by itself leaves a kind of value its own row, or an answer written over both would keep the never for what has to be named.
+        bool IsLeft(AccessProbe probe) => answer == AccessRule.Ask && row is { Place.Fields: not null, Kinds.Count: 0 }
+            && others.Exists(other => other is { IsOwn: true, Kinds.Count: > 0, Answer: AccessRule.Block } && before.IsOf(other, [], probe, isNever: true));
 
         // Of two rows that don't hold each other the stricter answers, so none of them is loosened past what the other says.
         bool IsHeld(AccessProbe probe, AccessRule next) => others.Exists(other => other.IsOwn && AccessRows.IsLooser(next, other.Answer)
