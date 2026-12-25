@@ -478,6 +478,13 @@ public sealed class FormFieldTests
         shell.Settle();
         Assert.True(pane.IsSettingTotp);
         Assert.True(shell.Named<MaskedInput>("NewTotp").Editor!.IsFocused, $"the keyboard went to {shell.Window.FocusManager!.GetFocusedElement()}");
+
+        // A refusal that comes before the window has drawn the wait.
+        shell.Named<Button>("SaveTotp").Focus(NavigationMethod.Tab);
+        pane.ConfirmSetTotpCommand.Execute(null);
+        Assert.True(SpinWait.SpinUntil(() => AppVaultSession.WritingVaults.Count == 0, TimeSpan.FromSeconds(30)));
+        shell.Settle();
+        Assert.True(shell.Named<Button>("SaveTotp").IsFocused, $"the keyboard went to {(shell.Window.FocusManager!.GetFocusedElement() as Control)?.Name}");
     });
 
     // The first save after an unlock keeps a copy, and a file stands where the copies' folder goes.
