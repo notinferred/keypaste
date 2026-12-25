@@ -297,11 +297,6 @@ internal static partial class ScreenDrawing
             return $"its search looks in {scope}, a choice the seeder's one vault on All items doesn't offer";
         }
 
-        if (sample.Sheet?.NoteText is not null)
-        {
-            return "its note is open in a dialog, and the item pane shows a note's lines in its row";
-        }
-
         if (sample.Sheet is { Conditions: null } sheet && SheetOf(sample) is null && sheet.Title != Keypaste.Desktop.Resources.Strings.GeneratorHistory && sheet.Title != Keypaste.Desktop.Resources.Strings.TouchYourYubiKey)
         {
             return $"its sheet \"{sheet.Title}\" isn't a saved search's, the one sheet the seeder opens";
@@ -762,10 +757,14 @@ internal static partial class ScreenDrawing
 
             if (over.Count == 0 && DrawnMenu(sample) is { } lines)
             {
-                if ((OpenMenuOf(window, lines) ?? OpenPopoverOf(window, entries, lines) ?? OpenChoiceOf(window, lines)) is not { } opened)
+                TopLevel? Opened() => OpenMenuOf(window, lines) ?? OpenPopoverOf(window, entries, lines) ?? OpenChoiceOf(window, lines);
+
+                if ((Opened() ?? (BackToList(window) ? Opened() : null)) is not { } opened)
                 {
                     window.Close();
-                    throw new UnseededException($"its menu \"{lines[0]}\" is none the window's buttons open");
+                    throw new UnseededException(shell.ShowsRail && lines.Contains(Keypaste.Desktop.Resources.Strings.CreateVaultLabel)
+                        ? "a narrow window's icon rail has no vault menu, so an open vault can't be chosen there"
+                        : $"its menu \"{lines[0]}\" is none the window's buttons open");
                 }
 
                 over.Add(opened);
@@ -878,6 +877,19 @@ internal static partial class ScreenDrawing
     // The menu a state draws open that a button opens: neither the search field's, which ShowSearch opens, nor a saved search rule's.
     private static IReadOnlyList<string>? DrawnMenu(DrawnSample sample) =>
         sample.Menus is [var lines, ..] && !sample.SearchFocus && sample.Sheet?.Conditions is null ? lines : null;
+
+    // A narrow window shows the open item in the list's place, so a menu of the list's is reached by Back, as a person reaches it.
+    private static bool BackToList(Window window)
+    {
+        if (window.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button is { Name: "BackToList", IsEffectivelyVisible: true }) is not { } back)
+        {
+            return false;
+        }
+
+        WindowInput.Tap(window, back);
+        WindowInput.Drain();
+        return true;
+    }
 
     /// <summary>
     /// Opens the window's menu the drawing shows: of the buttons on screen whose menu is a list of rows, the one whose rows' words most of the

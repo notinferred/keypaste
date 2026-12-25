@@ -101,7 +101,74 @@
   "410-narrow-1100",
   "A82-search-field--filled-1100",
   "A82-search-field--filled-860",
-  "405-save-failed"
+  "405-save-failed",
+  "app-01-main",
+  "app-02-no-access",
+  "app-03-hover",
+  "app-07-search",
+  "A10-login-item--rest",
+  "A10-login-item--supplied",
+  "A10-login-item--generated-passwords",
+  "A10-login-item--rotate",
+  "A10-login-item--delete-field",
+  "A10-login-item--paste-env-one",
+  "A10-login-item--paste-env-lines",
+  "A10-login-item--paste-env-added",
+  "A11-same-name--same-name",
+  "A11-same-name--nothing-tells",
+  "A11-same-name--agent-access",
+  "A11-same-name--moved-to-trash",
+  "A11-same-name--delete-forever",
+  "A13-search--scope-menu",
+  "A13-search--all-vaults",
+  "1105-new-login",
+  "A18-new-item-suggestions--username-suggestions",
+  "A18-new-item-suggestions--username-completion",
+  "A18-new-item-suggestions--database-new",
+  "A18-new-item-suggestions--database-pasted",
+  "A18-new-item-suggestions--connection-revealed",
+  "A18-new-item-suggestions--connection-not-read",
+  "A21-drop-targets--import-drop",
+  "A21-drop-targets--attach-drop",
+  "A21-drop-targets--env-drop",
+  "A21-drop-targets--open-ask",
+  "A20-notices-after-event--merged",
+  "A20-notices-after-event--access-lost",
+  "A20-notices-after-event--import-done",
+  "A20-notices-after-event--upgraded",
+  "A75-field-note-open--rest",
+  "A75-field-note-open--hover",
+  "A75-field-note-open--hidden",
+  "A75-field-note-open--hidden-hover",
+  "A76-item-edit--rest",
+  "A76-item-edit--text-selected",
+  "A76-item-edit--edit",
+  "A76-item-edit--edit-unfocused",
+  "A76-item-edit--after-lock",
+  "A77-item-more-menu--more",
+  "A78-details-marks--default",
+  "A78-details-marks--checks-choice",
+  "A78-details-marks--marked",
+  "A79-move-no-folder--popover",
+  "A79-move-no-folder--in-no-folder",
+  "A80-site-icons--library-icon",
+  "A80-site-icons--kind-icon",
+  "A81-one-time-code-copied--rest",
+  "A81-one-time-code-copied--copied",
+  "403-search-no-results",
+  "407-read-only",
+  "411-narrow-820",
+  "1102-add-field-guess",
+  "1104-add-field-recommended",
+  "1111-private-key",
+  "1112-certificate",
+  "1114b-one-time-setup",
+  "A41-findings-across-vaults--key-in-notes",
+  "A41-findings-across-vaults--project-tag",
+  "A85-long-fields--open",
+  "314-confirm-delete",
+  "414-key-hints",
+  "208-item-history"
  ],
  "states": [
   {
@@ -2464,157 +2531,6 @@
      "Projects | keypaste-services › prod protected",
      "Created | 12 Aug 2025",
      "Changed | 1 hour ago, by you"
-    ]
-   }
-  },
-  {
-   "id": "A10-login-item--leaves-protected-stage",
-   "file": "app-additions-2026-12-17/screens/A10-login-item.html",
-   "sample": {
-    "vault": "Personal",
-    "sidebar": [
-     {
-      "place": "All items",
-      "count": "341",
-      "selected": true
-     },
-     {
-      "place": "Favorites"
-     },
-     {
-      "place": "keypaste-services",
-      "section": "Projects",
-      "count": "3"
-     },
-     {
-      "place": "CV",
-      "section": "Folders",
-      "count": "9"
-     },
-     {
-      "place": "Host",
-      "section": "Folders",
-      "count": "8"
-     },
-     {
-      "place": "imports",
-      "section": "Folders",
-      "count": "7"
-     },
-     {
-      "place": "KeePassXC-Browser",
-      "section": "Folders"
-     },
-     {
-      "place": "Trash",
-      "section": "Folders"
-     },
-     {
-      "place": "Security",
-      "count": "3"
-     },
-     {
-      "place": "Agents",
-      "section": "Folders",
-      "count": "3"
-     },
-     {
-      "place": "Settings",
-      "section": "Folders"
-     }
-    ],
-    "list": {
-     "title": "All items",
-     "count": "341",
-     "sort": "Recent",
-     "kinds": "All kinds",
-     "rows": [
-      {
-       "name": "github.com",
-       "icon": "globe",
-       "agent": true,
-       "selected": true
-      },
-      {
-       "name": ".env.newsletter",
-       "icon": "braces"
-      },
-      {
-       "name": "Postgres - Default",
-       "icon": "database"
-      },
-      {
-       "name": "release-checklist",
-       "icon": "file-text"
-      },
-      {
-       "name": "GitHub recovery codes",
-       "icon": "password"
-      },
-      {
-       "name": ".env.release",
-       "icon": "braces"
-      },
-      {
-       "name": "Home router",
-       "icon": "globe"
-      },
-      {
-       "name": "dashboard.contoso.com",
-       "icon": "globe"
-      },
-      {
-       "name": "Apple Developer",
-       "icon": "file-text"
-      },
-      {
-       "name": "Developer ID Application",
-       "icon": "password"
-      },
-      {
-       "name": "fabrikam.com",
-       "icon": "globe"
-      },
-      {
-       "name": "northwind.dev",
-       "icon": "globe"
-      },
-      {
-       "name": "Host",
-       "icon": "globe"
-      }
-     ]
-    },
-    "item": {
-     "title": "github.com",
-     "sub": "Login · Folders › Host",
-     "icon": "globe",
-     "actions": []
-    },
-    "fields": [
-     {
-      "name": "Username",
-      "value": "sam@northwind.dev",
-      "plain": true
-     },
-     {
-      "name": "Password",
-      "value": "••••••••••••"
-     },
-     {
-      "name": "Website",
-      "value": "https://github.com",
-      "plain": true
-     },
-     {
-      "name": "Notes",
-      "value": "••••••••••••"
-     },
-     {
-      "name": "Tags",
-      "value": "work",
-      "editing": true
-     }
     ]
    }
   },
@@ -14503,6 +14419,9 @@
       "place": "Favorites"
      },
      {
+      "place": "Trash"
+     },
+     {
       "place": "keypaste-services",
       "section": "Projects",
       "count": "3"
@@ -14527,21 +14446,15 @@
       "section": "Folders"
      },
      {
-      "place": "Trash",
-      "section": "Folders"
-     },
-     {
       "place": "Security",
       "count": "3"
      },
      {
       "place": "Agents",
-      "section": "Folders",
       "count": "3"
      },
      {
-      "place": "Settings",
-      "section": "Folders"
+      "place": "Settings"
      }
     ],
     "list": {
@@ -14581,7 +14494,288 @@
      "title": "deploy-box",
      "sub": "Login · Folders › Host",
      "icon": "globe",
-     "actions": []
+     "actions": [
+      "Edit"
+     ]
+    },
+    "fields": [
+     {
+      "name": "Username",
+      "value": "deploy@acme.dev",
+      "plain": true
+     },
+     {
+      "name": "Password",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "Website",
+      "value": "https://deploy.acme.dev",
+      "plain": true
+     },
+     {
+      "name": "Region",
+      "value": "eu-west-1",
+      "plain": true
+     },
+     {
+      "name": "API token",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "Runbook",
+      "value": "Review each quarter. Check the build. Update the runbook.",
+      "type": "Note",
+      "plain": true
+     },
+     {
+      "name": "Renews",
+      "value": "2 Mar 2027",
+      "plain": true
+     }
+    ],
+    "tables": [
+     "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
+     "Created | 2 Dec 2026",
+     "Changed | 1 hour ago, by you"
+    ]
+   }
+  },
+  {
+   "id": "A75-field-note-open--hover",
+   "file": "app-additions-2026-12-17/screens/A75-field-note-open.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341",
+      "selected": true
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "Trash"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3"
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "count": "3"
+     },
+     {
+      "place": "Settings"
+     }
+    ],
+    "list": {
+     "title": "All items",
+     "count": "341",
+     "sort": "Recent",
+     "kinds": "All kinds",
+     "rows": [
+      {
+       "name": "deploy-box",
+       "icon": "globe",
+       "selected": true
+      },
+      {
+       "name": "github",
+       "icon": "globe"
+      },
+      {
+       "name": "api.acme.dev",
+       "icon": "file-text"
+      },
+      {
+       "name": "billing@acme.dev",
+       "icon": "globe"
+      },
+      {
+       "name": "Developer ID Application",
+       "icon": "password"
+      },
+      {
+       "name": "Postgres - Default",
+       "icon": "database"
+      }
+     ]
+    },
+    "item": {
+     "title": "deploy-box",
+     "sub": "Login · Folders › Host",
+     "icon": "globe",
+     "actions": [
+      "Edit"
+     ]
+    },
+    "fields": [
+     {
+      "name": "Username",
+      "value": "deploy@acme.dev",
+      "plain": true
+     },
+     {
+      "name": "Password",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "Website",
+      "value": "https://deploy.acme.dev",
+      "plain": true
+     },
+     {
+      "name": "Region",
+      "value": "eu-west-1",
+      "plain": true
+     },
+     {
+      "name": "API token",
+      "value": "••••••••••••"
+     },
+     {
+      "name": "Runbook",
+      "value": "Review each quarter. Check the build. Update the runbook.",
+      "type": "Note",
+      "plain": true,
+      "hover": true
+     },
+     {
+      "name": "Renews",
+      "value": "2 Mar 2027",
+      "plain": true
+     }
+    ],
+    "tables": [
+     "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
+     "Created | 2 Dec 2026",
+     "Changed | 1 hour ago, by you"
+    ]
+   }
+  },
+  {
+   "id": "A75-field-note-open--hidden",
+   "file": "app-additions-2026-12-17/screens/A75-field-note-open.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341",
+      "selected": true
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "Trash"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3"
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "count": "3"
+     },
+     {
+      "place": "Settings"
+     }
+    ],
+    "list": {
+     "title": "All items",
+     "count": "341",
+     "sort": "Recent",
+     "kinds": "All kinds",
+     "rows": [
+      {
+       "name": "deploy-box",
+       "icon": "globe",
+       "selected": true
+      },
+      {
+       "name": "github",
+       "icon": "globe"
+      },
+      {
+       "name": "api.acme.dev",
+       "icon": "file-text"
+      },
+      {
+       "name": "billing@acme.dev",
+       "icon": "globe"
+      },
+      {
+       "name": "Developer ID Application",
+       "icon": "password"
+      },
+      {
+       "name": "Postgres - Default",
+       "icon": "database"
+      }
+     ]
+    },
+    "item": {
+     "title": "deploy-box",
+     "sub": "Login · Folders › Host",
+     "icon": "globe",
+     "actions": [
+      "Edit"
+     ]
     },
     "fields": [
      {
@@ -14620,13 +14814,15 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 2 Dec 2026",
      "Changed | 1 hour ago, by you"
     ]
    }
   },
   {
-   "id": "A75-field-note-open--hover",
+   "id": "A75-field-note-open--hidden-hover",
    "file": "app-additions-2026-12-17/screens/A75-field-note-open.html",
    "sample": {
     "vault": "Personal",
@@ -14638,6 +14834,9 @@
      },
      {
       "place": "Favorites"
+     },
+     {
+      "place": "Trash"
      },
      {
       "place": "keypaste-services",
@@ -14664,21 +14863,15 @@
       "section": "Folders"
      },
      {
-      "place": "Trash",
-      "section": "Folders"
-     },
-     {
       "place": "Security",
       "count": "3"
      },
      {
       "place": "Agents",
-      "section": "Folders",
       "count": "3"
      },
      {
-      "place": "Settings",
-      "section": "Folders"
+      "place": "Settings"
      }
     ],
     "list": {
@@ -14718,7 +14911,9 @@
      "title": "deploy-box",
      "sub": "Login · Folders › Host",
      "icon": "globe",
-     "actions": []
+     "actions": [
+      "Edit"
+     ]
     },
     "fields": [
      {
@@ -14758,150 +14953,11 @@
     ],
     "tables": [
      "Location | Folders › Host",
+     "Security’s checks | Checked",
+     "Browser fill | Offered",
      "Created | 2 Dec 2026",
      "Changed | 1 hour ago, by you"
     ]
-   }
-  },
-  {
-   "id": "A75-field-note-open--open",
-   "file": "app-additions-2026-12-17/screens/A75-field-note-open.html",
-   "sample": {
-    "vault": "Personal",
-    "sidebar": [
-     {
-      "place": "All items",
-      "count": "341",
-      "selected": true
-     },
-     {
-      "place": "Favorites"
-     },
-     {
-      "place": "keypaste-services",
-      "section": "Projects",
-      "count": "3"
-     },
-     {
-      "place": "CV",
-      "section": "Folders",
-      "count": "9"
-     },
-     {
-      "place": "Host",
-      "section": "Folders",
-      "count": "8"
-     },
-     {
-      "place": "imports",
-      "section": "Folders",
-      "count": "7"
-     },
-     {
-      "place": "KeePassXC-Browser",
-      "section": "Folders"
-     },
-     {
-      "place": "Trash",
-      "section": "Folders"
-     },
-     {
-      "place": "Security",
-      "count": "3"
-     },
-     {
-      "place": "Agents",
-      "section": "Folders",
-      "count": "3"
-     },
-     {
-      "place": "Settings",
-      "section": "Folders"
-     }
-    ],
-    "list": {
-     "title": "All items",
-     "count": "341",
-     "sort": "Recent",
-     "kinds": "All kinds",
-     "rows": [
-      {
-       "name": "deploy-box",
-       "icon": "globe",
-       "selected": true
-      },
-      {
-       "name": "github",
-       "icon": "globe"
-      },
-      {
-       "name": "api.acme.dev",
-       "icon": "file-text"
-      },
-      {
-       "name": "billing@acme.dev",
-       "icon": "globe"
-      },
-      {
-       "name": "Developer ID Application",
-       "icon": "password"
-      },
-      {
-       "name": "Postgres - Default",
-       "icon": "database"
-      }
-     ]
-    },
-    "item": {
-     "title": "deploy-box",
-     "sub": "Login · Folders › Host",
-     "icon": "globe",
-     "actions": []
-    },
-    "fields": [
-     {
-      "name": "Username",
-      "value": "deploy@acme.dev",
-      "plain": true
-     },
-     {
-      "name": "Password",
-      "value": "••••••••••••"
-     },
-     {
-      "name": "Website",
-      "value": "https://deploy.acme.dev",
-      "plain": true
-     },
-     {
-      "name": "Region",
-      "value": "eu-west-1",
-      "plain": true
-     },
-     {
-      "name": "API token",
-      "value": "••••••••••••"
-     },
-     {
-      "name": "Runbook",
-      "value": "••••••••••••",
-      "type": "Note"
-     },
-     {
-      "name": "Renews",
-      "value": "2 Mar 2027",
-      "plain": true
-     }
-    ],
-    "tables": [
-     "Location | Folders › Host",
-     "Created | 2 Dec 2026",
-     "Changed | 1 hour ago, by you"
-    ],
-    "sheet": {
-     "title": "Runbook",
-     "noteText": "Review each quarter.\nCheck the build.\nUpdate the runbook."
-    }
    }
   },
   {
@@ -22300,7 +22356,7 @@
    }
   },
   {
-   "id": "A80-site-icons--stored-icon",
+   "id": "A80-site-icons--library-icon",
    "file": "app-additions-2026-12-19/screens/A80-site-icons.html",
    "sample": {
     "vault": "Personal",
@@ -22312,6 +22368,9 @@
      },
      {
       "place": "Favorites"
+     },
+     {
+      "place": "Trash"
      },
      {
       "place": "keypaste-services",
@@ -22338,21 +22397,15 @@
       "section": "Folders"
      },
      {
-      "place": "Trash",
-      "section": "Folders"
-     },
-     {
       "place": "Security",
       "count": "3"
      },
      {
       "place": "Agents",
-      "section": "Folders",
       "count": "3"
      },
      {
-      "place": "Settings",
-      "section": "Folders"
+      "place": "Settings"
      }
     ],
     "list": {
@@ -22443,7 +22496,8 @@
      },
      {
       "name": "Notes",
-      "value": "••••••••••••"
+      "value": "Admin console: console.northwind.dev",
+      "plain": true
      },
      {
       "name": "Tags",
