@@ -126,6 +126,11 @@ internal sealed partial class App : Application, IDisposable
         ChoiceWheel.Install();
         TextCopies.Install();
 
+        if (OperatingSystem.IsLinux())
+        {
+            ListRowChanges.Install();
+        }
+
         if (ReadingDirection.Of(CultureInfo.CurrentUICulture) == FlowDirection.RightToLeft)
         {
             Styles.Insert(0, ReadingDirectionStyles.RightToLeftWindows());
