@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -55,6 +56,10 @@ internal abstract class PromptWindow : Window
     // Whether the press under way came before the card had stood still, and whether the person gave the card the keyboard.
     private bool _isTooSoon;
     private bool _isGiven;
+
+    // Ends the wait for the system to hand over the keyboard, and whether it ended with nobody able to say if it did.
+    private ITimer? _handOver;
+    private bool _isLate;
 
     // When the window last got focus, on the system clock, or null while it has none.
     private long? _frontSince;
@@ -108,6 +113,7 @@ internal abstract class PromptWindow : Window
         Activated += (_, _) =>
         {
             Classes.Set(_inactive, false);
+            _isGiven &= !_isLate;
             Dispatcher.UIThread.Post(
                 () =>
                 {
@@ -141,7 +147,12 @@ internal abstract class PromptWindow : Window
 
             if (_isTooSoon)
             {
-                StandStill();
+                // Denying is safe a second after the card came, however often it was tried before.
+                if (!IsOnDeny(e.Source))
+                {
+                    StandStill();
+                }
+
                 e.Handled = true;
                 return;
             }
@@ -170,26 +181,42 @@ internal abstract class PromptWindow : Window
     /// <summary>How the card asks for the keyboard, or null for the window's own way.</summary>
     internal Action? AsksForKeyboard { get; set; }
 
+    /// <summary>Whether what is typed lands in the card, or null where the system may never say.</summary>
+    internal Func<bool?>? HasKeyboard { get; set; }
+
     /// <summary>Whether a key may do more than deny: the card has the keyboard, and one that leaves it elsewhere got it from the person.</summary>
     internal bool TakesKeys => IsActive && IsAnswerable;
 
     private bool IsAnswerable => !LeavesKeyboard || _isGiven;
 
-    /// <summary>The person clicked the card or asked for it: from a second on, its keys answer, until it loses the keyboard or another takes its place.</summary>
+    /// <summary>
+    /// The person clicked the card or asked for it: from a second on, its keys answer, until it loses the keyboard or another takes its place.
+    /// A keyboard the system hands over later than <see cref="KeyboardHold.Settled"/> isn't the person's doing, and its keys wait for them again.
+    /// </summary>
     internal void GiveKeyboard()
     {
-        if (!LeavesKeyboard || _isGiven)
+        if (!LeavesKeyboard)
         {
             return;
         }
 
-        _isGiven = true;
+        var wasGiven = _isGiven;
+        (_isGiven, _isLate) = (true, false);
+        _handOver?.Dispose();
+        _handOver = Clock.CreateTimer(_ => Dispatcher.UIThread.Post(EndHandOver), null, KeyboardHold.Settled, Timeout.InfiniteTimeSpan);
 
         // One the system had put in front already isn't activated again, which would arm it.
-        if (IsActive && DataContext is PromptViewModel prompt)
+        if (!wasGiven && IsActive && DataContext is PromptViewModel prompt)
         {
             ArmAgain(prompt);
         }
+    }
+
+    private void EndHandOver()
+    {
+        var has = HasKeyboard is { } asks ? asks() : IsActive;
+        _isLate = has is null;
+        _isGiven &= has != false;
     }
 
     /// <summary>Another card takes its place: its keys wait for the person again.</summary>
@@ -298,6 +325,10 @@ internal abstract class PromptWindow : Window
     /// <summary>Whether <paramref name="source"/> is the card's value field or inside it.</summary>
     private bool IsInValueField(object? source) =>
         source is Visual visual && this.FindControl<Control>("ValueInput") is { } field && visual.GetSelfAndVisualAncestors().Contains(field);
+
+    /// <summary>Whether <paramref name="source"/> is the Deny button or inside it.</summary>
+    private bool IsOnDeny(object? source) =>
+        source is Visual visual && this.FindControl<Button>("Deny") is { } deny && visual.GetSelfAndVisualAncestors().Contains(deny);
 
     /// <summary>Whether <paramref name="source"/> is an allow button or inside one.</summary>
     private bool IsOnAllow(object? source) =>
@@ -465,6 +496,7 @@ internal abstract class PromptWindow : Window
         }
 
         _rearming?.Dispose();
+        _handOver?.Dispose();
         base.OnClosed(e);
     }
 }
