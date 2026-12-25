@@ -32,9 +32,9 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
-/// What the app shows and a screen reader says holds item, stage, project, allowance, what an agent
+/// What the app shows and a screen reader says holds item, stage, environment, project, allowance, what an agent
 /// can see, KeePass database, AI tool, always allow, rule, category and one-time code, never the words those replaced.
-/// A program's own environment, the variables it runs with, keeps that word. Nothing says what a key does, such as "Esc closes":
+/// Nothing says what a key does, such as "Esc closes":
 /// the keys work and menus show their shortcuts, but a sentence about a key only takes room.
 /// </summary>
 /// <remarks>
@@ -47,7 +47,7 @@ public sealed partial class PlainWordsTests
 {
     // Screens never say "trust" (DL-8); an answer names how long it lasts instead.
     // "In session" is an agent's live state, a word of DICTIONARY's own (GL-081); "session" stays retired everywhere else.
-    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|(?<!in )sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?<!its )environments?(?! variables?)|(?-i:T?OTP\b)|2fa\b|kept answers?|trust\w*)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(grants?|granted|entry|entries|exposure|exposed|expose|(?<!in )sessions?|kdbx|stdio|profiles?|clients?|(?-i:recycle bins?)|keyfiles?|the root|ceilings?|selectors?|unlock id|relay|always answers?|agent settings|agent access|per kind|each kind's default|(?-i:T?OTP\b)|2fa\b|kept answers?|trust\w*)", RegexOptions.IgnoreCase)]
     private static partial Regex Retired();
 
     // A key as a sentence's subject, "Return unlocks" or "Esc to close", or "press Esc"; "Enter the password" and "Return to the list" are verbs.
