@@ -318,7 +318,7 @@ public sealed class AgentRowsAgainTests : IDisposable
                 Change(Page(isAlone).Answer(Page(isAlone).CanUse()[^(2 + random.Next(3))], answer, null));
                 return "general " + answer;
             default:
-                var what = new[] { AskedFor.Command, AskedFor.Command, AskedFor.Read, AskedFor.Trash }[random.Next(4)];
+                var what = new[] { AskedFor.Command, AskedFor.Command, AskedFor.Read, AskedFor.WebCall }[random.Next(4)];
                 var ask = Ask(what, at);
                 var sizes = AgentYes.Sizes(ask, _vault, _now);
 

@@ -58,7 +58,7 @@ public static class SettingWords
         { Field: { } field } when field != asked => "a field of this item that this one may have been called before",
         { Field: not null } => "this field",
         { Item: not null } => "this item",
-        { Fields: { } fields } => Group(fields).ToLowerInvariant(),
+        { Fields: { } fields } => Fields(fields).ToLowerInvariant(),
         { Stage: not null } or { Names.Stage: not null } => "this item's environment",
         { Project: not null } or { Names: not null } => "this item's project",
         { Stages: StageKind.Production } => "production",
@@ -68,15 +68,6 @@ public static class SettingWords
         { Folder: not null } => "a folder this item is in",
         { Pattern: not null } => "a group of names this item is in",
         _ => "everything",
-    };
-
-    internal static string Group(FieldGroup fields) => fields switch
-    {
-        FieldGroup.Passwords => "Passwords",
-        FieldGroup.ProjectKeys => "Keys in projects",
-        FieldGroup.CardFields => "Card details",
-        FieldGroup.IdentityFields => "Identity details",
-        _ => "Custom fields in no project",
     };
 
     /// <summary>What a sentence is about, such as <c>shopfront dev</c>.</summary>
@@ -89,10 +80,10 @@ public static class SettingWords
 
         return place switch
         {
+            { Fields: { } fields } => [new Word(Fields(fields))],
             { Item: { } item } => [new Word(ShownName.Of(itemName?.Invoke(item) ?? "an item that is gone"), IsName: true)],
-            { Fields: { } fields } => [new Word(Group(fields))],
-            { Names: { Stage: { } environment } names } => [new Word(ShownName.Of(names.Project), IsName: true), new Word($" {ShownName.Of(environment)}")],
-            { Names: { } names } => [new Word(ShownName.Of(names.Project), IsName: true), new Word(", all environments")],
+            { Names: { Stage: { } environment } names } => [new Word(ShownName.Of(names.Project, ShownName.WholeLength), IsName: true), new Word($" {ShownName.Of(environment, ShownName.WholeLength)}")],
+            { Names: { } names } => [new Word(ShownName.Of(names.Project, ShownName.WholeLength), IsName: true), new Word(", all environments")],
             { Stages: StageKind.Production } => [new Word("Production keys, all projects")],
             { Stages: StageKind.Development } => [new Word("Development keys, all projects")],
             { Stages: StageKind.Any } => [new Word("All projects")],
@@ -102,6 +93,18 @@ public static class SettingWords
             _ => [new Word("Everything it can see")],
         };
     }
+
+    /// <summary>A group of fields keypaste 1.0.2 had one rule for.</summary>
+    /// <param name="fields">The group.</param>
+    /// <returns>The words.</returns>
+    public static string Fields(FieldGroup fields) => fields switch
+    {
+        FieldGroup.Passwords => "Passwords",
+        FieldGroup.ProjectKeys => "Project keys",
+        FieldGroup.CardFields => "Card fields",
+        FieldGroup.IdentityFields => "Identity fields",
+        _ => "Custom fields",
+    };
 
     /// <summary>When a sentence ends, after "Until".</summary>
     /// <param name="end">The end, or null for none.</param>

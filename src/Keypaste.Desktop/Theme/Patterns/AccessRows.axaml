@@ -97,10 +97,11 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpAccessValueGap}" />
   </Style>
-  <!-- A long name is cut before the chevron, and what the row leaves out goes under it where both don't fit. -->
+  <!-- A long name wraps before the chevron, since two that start alike must be told apart, and what the row leaves out goes under it where both don't fit. -->
   <Style Selector="WrapPanel.may-values">
     <Setter Property="ItemSpacing" Value="{StaticResource KpAccessValueGap}" />
     <Setter Property="ItemsAlignment" Value="End" />
+    <Setter Property="Margin" Value="{StaticResource KpAccessWrapPad}" />
   </Style>
   <Style Selector="WrapPanel.may-values > TextBlock.may-small">
     <Setter Property="TextWrapping" Value="Wrap" />
@@ -121,6 +122,10 @@
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
+  <Style Selector="WrapPanel.may-values > TextBlock.may-value">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextAlignment" Value="Right" />
+  </Style>
   <Style Selector="TextBlock.may-value.was">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
@@ -130,9 +135,17 @@
     <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <!-- What a row leaves out, under its name and never cut. -->
+  <Style Selector="TextBlock.may-name.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+  </Style>
+  <!-- What a row leaves out, under its name, and neither is ever cut. -->
   <Style Selector="StackPanel.may-about">
     <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="{StaticResource KpAccessWrapPad}" />
+  </Style>
+  <Style Selector="StackPanel.may-about > TextBlock.may-name">
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.may-except">
     <Setter Property="TextWrapping" Value="Wrap" />

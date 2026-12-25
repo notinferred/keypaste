@@ -8,20 +8,17 @@ public enum YesPart
     /// <summary>What it covers.</summary>
     Covers = 0,
 
-    /// <summary>What else it covers, a switch.</summary>
-    Also = 1,
-
     /// <summary>Whether it covers private keys and passkeys, a switch.</summary>
-    PrivateKeys = 2,
+    PrivateKeys = 1,
 
     /// <summary>The answer it changes, for a suggested setting.</summary>
-    Answer = 3,
+    Answer = 2,
 
     /// <summary>Who it is for.</summary>
-    For = 4,
+    For = 3,
 
     /// <summary>When it ends.</summary>
-    Until = 5,
+    Until = 4,
 }
 
 /// <summary>One row of a card's second step.</summary>
@@ -31,9 +28,6 @@ public enum YesPart
 /// <param name="IsOn">Whether the switch is on, or null for a row that isn't one.</param>
 public sealed record YesRow(YesPart Part, string Label, IReadOnlyList<Word> Value, bool? IsOn = null)
 {
-    /// <summary>What a switch is about.</summary>
-    public AccessActions Action { get; init; }
-
     /// <summary>The answer it is about, for the row that is one, or null.</summary>
     public AccessRule? Answer { get; init; }
 
@@ -56,14 +50,12 @@ public static class YesWords
         ArgumentNullException.ThrowIfNull(terms);
 
         var (first, ask) = (terms.Sentences[0], terms.Yes.Ask);
-        List<YesRow> rows = [new YesRow(YesPart.Covers, SettingWords.Action(first.Actions & ask.Lasting), Covers(terms)) { Except = Except(terms.Still) }];
+        List<YesRow> rows = [new YesRow(YesPart.Covers, SettingWords.Action(first.Actions), Covers(terms)) { Except = Except(terms.Still) }];
 
         if (ask.For == AskedFor.Setting)
         {
             rows.Add(new YesRow(YesPart.Answer, "Answer", [new Word(SettingWords.Answer(first.Answer))]) { Answer = first.Answer, Was = terms.Was is { } was && was != first.Answer ? SettingWords.Answer(was) : string.Empty });
         }
-
-        rows.AddRange(terms.Switches.Select(action => new YesRow(YesPart.Also, SettingWords.Action(action), [], first.Actions.HasFlag(action)) { Action = action }));
 
         if (terms.OffersPrivateKeys)
         {
@@ -106,8 +98,8 @@ public static class YesWords
     {
         ArgumentNullException.ThrowIfNull(terms);
         return terms.Yes.Size == YesSize.Key
-            ? [new Word((terms.Yes.Ask.Lasting == AccessActions.Edit, terms.Yes.Ask.Keys.Count) switch { (true, _) => "This item only", (_, 1) => "This key only", _ => "These keys only" })]
-            : SettingWords.Place(terms.Sentences[0].Place);
+            ? [new Word(terms.Yes.Ask.Keys.Count == 1 ? "This key only" : "These keys only")]
+            : Places(terms);
     }
 
     /// <summary>Who a yes is for.</summary>
@@ -116,27 +108,26 @@ public static class YesWords
     private static IReadOnlyList<Word> Covers(YesTerms terms)
     {
         var ask = terms.Yes.Ask;
-        var asked = terms.Sentences.TakeWhile(sentence => sentence.Actions.HasFlag(ask.Lasting) && sentence.Answer == terms.Yes.Answer);
-
         if (terms.Sentences[0].Place.Item is not null)
         {
-            return AskWords.Names([.. asked.Select(sentence => NameOf(ask, sentence.Place))], AskWords.LineLength);
+            return AskWords.Names([.. terms.Sentences.Select(sentence => NameOf(ask, sentence.Place))], AskWords.LineLength);
         }
 
-        var place = terms.Sentences[0].Place;
-        var words = SettingWords.Place(place);
-        return (ask.Lasting, place.Names) switch
-        {
-            (AccessActions.Use or AccessActions.Read, { Stage: not null }) => [.. words, new Word(" keys")],
-            (AccessActions.Edit, { Stage: null }) => [words[0]],
-            _ => words,
-        };
+        return ask.Lasting is AccessActions.Use or AccessActions.Read && terms.Yes.Size == YesSize.Environment ? [.. Places(terms), new Word(" keys")] : Places(terms);
     }
+
+    // A yes for two environments writes a sentence for each and names both.
+    private static IReadOnlyList<Word> Places(YesTerms terms) => terms.Sentences.Select(sentence => sentence.Place).Distinct().Select(place => SettingWords.Place(place)).ToArray() switch
+    {
+        [var one, var other] when one[0] == other[0] => [.. one, new Word($" and{other[1].Text}")],
+        [var one, var other] => [.. one, new Word(" and "), .. other],
+        var places => places[0],
+    };
 
     private static string NameOf(AgentAsk ask, AccessPlace place)
     {
         var key = ask.Keys.First(key => string.Equals(key.Item, place.Item, StringComparison.OrdinalIgnoreCase) && (place.Field is null || place.Field == key.Field));
-        return ask.In is null || place.Field is null ? key.Title : key.Name;
+        return ask.PlaceOf(key) is null ? key.Title : key.Name;
     }
 
     private static string Except(IReadOnlyList<AskedPlace> still) => still.Count switch
