@@ -133,6 +133,9 @@ public sealed record McpClientDetection(
 {
     /// <summary>Gets where the client's own question before <c>find</c> and <c>ask</c> can be stopped; null where that isn't offered.</summary>
     public McpOwnQuestion? OwnQuestion { get; init; }
+
+    /// <summary>Gets whether the client also has keypaste's extension, which brings the same tools as the entry keypaste writes.</summary>
+    public bool HasExtension { get; init; }
 }
 
 /// <summary>What running a plan did.</summary>
@@ -285,7 +288,7 @@ public static class McpClientSetup
             ? $"{moved} is set, so {client.DisplayName} may keep its configuration where keypaste does not look"
             : path is null ? $"keypaste cannot tell where {client.DisplayName} keeps its configuration" : null;
 
-        return cannot is null ? absent with { Found = true, ConfigPath = path } : absent with { Found = true, Problem = cannot };
+        return cannot is null ? absent with { Found = true, ConfigPath = path, HasExtension = McpExtension.IsInstalled(client, path!) } : absent with { Found = true, Problem = cannot };
     }
 
     /// <summary>The plan that registers <paramref name="registration"/> with a client <see cref="Detect"/> found.</summary>

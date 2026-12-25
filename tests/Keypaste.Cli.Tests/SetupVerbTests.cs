@@ -716,7 +716,7 @@ public sealed class SetupVerbTests
 
         harness.AssertExit(ExitCode.Success, harness.Run("setup", "--tool", "claude-code"));
 
-        Assert.Equal([$"Replace {link.LinkPath} and connect keypaste to this tool? [y/N] "], harness.Prompt.PromptsSeen);
+        Assert.Equal([$"Replace {link.LinkPath} and connect keypaste to this tool? [y/N] ", "Write this? [y/N] "], harness.Prompt.PromptsSeen);
         Assert.Contains($"  keypaste         replace {link.LinkPath}, which is another program, with a script", harness.Out, StringComparison.Ordinal);
         Assert.Equal((0, 1), (link.Links, link.Replaces));
     }

@@ -149,6 +149,8 @@ public sealed record McpClient(
 
     internal const string ClaudeCodeId = "claude-code";
 
+    internal const string ClaudeDesktopId = "claude-desktop";
+
     private static McpClientPlatforms Flag(McpClientPlatform platform) => platform switch
     {
         McpClientPlatform.Windows => McpClientPlatforms.Windows,
@@ -440,7 +442,7 @@ public static class McpClientCatalog
             Expands = ["${"],
             InstallLink = McpInstallLinkFormat.Cursor,
         },
-        new("claude-desktop", "Claude Desktop", McpWiring.ConfigFile, Executable: null)
+        new(McpClient.ClaudeDesktopId, "Claude Desktop", McpWiring.ConfigFile, Executable: null)
         {
             Platforms = McpClientPlatforms.Windows | McpClientPlatforms.MacOS,
             Configuration = McpConfigLocation.ClaudeDesktop,

@@ -98,6 +98,7 @@ stage() {
     printf 'archive %s\n' "$a" > "$dir/$a"
   done < <(archives_for "$def")
   printf 'source\n' > "$dir/keypaste-${V}-source.tar.gz"
+  printf 'extension\n' > "$dir/keypaste-${V}.mcpb"
   (
     cd "$dir"
     for f in keypaste-*; do sha256sum "$f" > "$f.sha256"; done

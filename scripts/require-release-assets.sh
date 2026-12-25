@@ -18,7 +18,7 @@
 #     expected names come from the definition, not from a list written out here.
 #   - an asset with no checksum beside it, and a checksum with no asset beside it. An allowlist
 #     alone is satisfied by an empty directory and by half a release.
-#   - a release without its manifest or its attestation bundle, or without the source and SHA256SUMS
+#   - a release without its manifest or its attestation bundle, or without the source, the Claude Desktop extension and SHA256SUMS
 #     they vouch for. Once published a prefix cannot be completed, so a version uploaded without
 #     its provenance could never be verified.
 #   - a PACKAGE offered for publication that is not signed. A package is a thing a stranger
@@ -217,6 +217,7 @@ done < <(offered_packages)
 
 expected=""
 source_archive="keypaste-${VERSION}-source.tar.gz"
+desktop_extension="keypaste-${VERSION}.mcpb"
 # macOS's bash 3.2 has no associative arrays, so each component's values are variables named after it.
 put() {
   case "$2" in '' | *[!A-Za-z0-9_]*) die "component name $2 is not a plain word" ;; esac
@@ -239,11 +240,11 @@ for c in "${COMPONENTS[@]}"; do
   expected="$(printf '%s\n%s\n%s' "$expected" "$manifest" "$bundle")"
   [ -z "$(got NAMES_OF "$c")" ] || expected="$(printf '%s\n%s' "$expected" "$(got NAMES_OF "$c")")"
 
-  # The corresponding source and the aggregate SHA256SUMS belong to the release rather than to a
+  # The corresponding source, the Claude Desktop extension and the aggregate SHA256SUMS belong to the release rather than to a
   # component, and ride with whichever one publishes the archives.
   # shellcheck disable=SC2016 # the jq program names its own $variables
   if [ "$(jqr --arg c "$c" '.components[$c].publishes // ""' "$DEFINITION")" = archives ]; then
-    expected="$(printf '%s\n%s\nSHA256SUMS' "$expected" "$source_archive")"
+    expected="$(printf '%s\n%s\n%s\nSHA256SUMS' "$expected" "$source_archive" "$desktop_extension")"
   fi
 done
 expected="$(printf '%s\n' "$expected" | sed '/^$/d')"
@@ -274,7 +275,7 @@ done
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   [ -f "$f" ] || { echo "::error::$f is missing, and a release published without it can never be verified" >&2; bad=1; }
-done < <(printf '%s\n' "$expected" | grep -E '(-source\.tar\.gz|^SHA256SUMS$|-manifest\.json$|\.sigstore\.jsonl$)' || true)
+done < <(printf '%s\n' "$expected" | grep -E '(-source\.tar\.gz|\.mcpb$|^SHA256SUMS$|-manifest\.json$|\.sigstore\.jsonl$)' || true)
 
 # Every advertised asset is present, with its checksum, and that checksum verifies. Counted per
 # component, and by RID, so one component's surplus cannot cover another's gap.
@@ -306,4 +307,4 @@ for c in "${COMPONENTS[@]}"; do
 done
 
 [ "$bad" -eq 0 ] || die "refusing to publish $DIR"
-echo "  ok  $built advertised assets, their checksums, the corresponding source, SHA256SUMS, and a manifest and bundle for: ${COMPONENTS[*]}"
+echo "  ok  $built advertised assets, their checksums, the corresponding source, the Claude Desktop extension, SHA256SUMS, and a manifest and bundle for: ${COMPONENTS[*]}"

@@ -246,7 +246,7 @@ internal static class SetupCommand
         }
 
         return McpClientSetup.TryConnect(client, detection, registration, link: null, out var plan, out var refusal)
-            ? new Tool(client, Installed: true, askOnce && detection.OwnQuestion is { IsStopped: false } question ? plan.Stopping(question) : plan, Skipped: null, offered) { OwnQuestion = detection.OwnQuestion, Narrower = McpClientSetup.NarrowerExposure(McpClientConfig.Read(client, machine).Launch) }
+            ? new Tool(client, Installed: true, askOnce && detection.OwnQuestion is { IsStopped: false } question ? plan.Stopping(question) : plan, Skipped: null, offered) { OwnQuestion = detection.OwnQuestion, HasExtension = detection.HasExtension, Narrower = McpClientSetup.NarrowerExposure(McpClientConfig.Read(client, machine).Launch) }
             : new Tool(client, Installed: true, Plan: null, refusal, offered);
     }
 
@@ -350,6 +350,11 @@ internal static class SetupCommand
             }
 
             context.Stdout.WriteLine(string.Join('\n', tool.Plan!.Display.Split('\n').Select(step => Formatted(tool.Client.Id, step))));
+
+            if (tool.HasExtension)
+            {
+                Line(context, tool.Client.Id, McpExtension.Twice);
+            }
 
             if (tool.Narrower is { } narrower)
             {
@@ -559,6 +564,9 @@ internal static class SetupCommand
     {
         /// <summary>The narrower <c>--expose</c> its registration holds now, which the plan replaces, or null.</summary>
         public string? Narrower { get; init; }
+
+        /// <summary>Whether the tool also has keypaste's extension, which brings the same tools.</summary>
+        public bool HasExtension { get; init; }
 
         /// <summary>Where the tool's own question before finding and asking can be stopped, or null.</summary>
         public McpOwnQuestion? OwnQuestion { get; init; }
