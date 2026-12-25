@@ -82,6 +82,8 @@ internal sealed class AgentCardSample : IDisposable
 
     internal AgentAsk Rename() => Ask(AskedFor.Rename, "So both environments use the same name.", Dev, "Resend", Old);
 
+    internal AgentAsk Trash() => Ask(AskedFor.Trash, "Nothing uses it any more.", Dev, string.Empty, Old);
+
     internal AgentAsk Send() => Ask(AskedFor.WebRequest, "Send one test email.", Dev, "POST api.resend.com/emails", Resend);
 
     internal AgentAsk AddWebhook() => Ask(AskedFor.Add, "Needed to verify webhooks from Resend.", Dev, string.Empty, Unsaved("RESEND_WEBHOOK_SECRET"));

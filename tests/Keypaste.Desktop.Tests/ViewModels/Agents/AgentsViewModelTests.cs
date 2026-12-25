@@ -89,6 +89,25 @@ public sealed class AgentsViewModelTests
     }
 
     [Fact]
+    public async Task A_change_no_way_fits_says_so_and_keeping_what_the_rows_say_is_no_such_change()
+    {
+        using AgentsSample on = new();
+        on.WithClaude();
+        using var screen = Screen(on);
+        var before = on.Current.Sentences;
+        Assert.Equal(Strings.AnotherSettingStandsInTheWay, await screen.SaveAsync(access => access.Sentences));
+        Assert.Equal(Strings.AnotherSettingStandsInTheWay, screen.Problem);
+        Assert.Equal(before.Access, on.Current.Sentences.Access);
+
+        var kept = on.Current.Sentences;
+        screen.Page!.ChangeWhenCommand.Execute(null);
+        screen.When!.Tiles.Single(tile => tile.Name == Strings.YouPick).IsTaken = true;
+        screen.When.SaveCommand.Execute(null);
+        Assert.Null(screen.Sheet);
+        Assert.Same(kept, on.Current.Sentences);
+    }
+
+    [Fact]
     public void Adding_and_changing_opens_its_parts_and_each_has_its_own_answer()
     {
         using AgentsSample on = new();

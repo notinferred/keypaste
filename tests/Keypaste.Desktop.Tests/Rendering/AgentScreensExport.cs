@@ -50,7 +50,7 @@ public sealed class AgentScreensExport
         Cards("AA4-cards-after", on => [("A key the agent hands over", on.Card(on.Save())), ("An edit that would give it more", on.Card(on.MoveIn())), ("Nobody answered yet", Waiting(on.Card(on.Seed())))]);
         Cards("AA7-add-and-change-cards", on => [("Making a secret", on.Card(on.Make())), ("Then, after Always allow", Step(on.Card(on.Make()))), ("A key a service issues", Typed(on.Card(on.AddStripe())))]);
         Cards("AA7-add-and-change-cards-saving", on => [("keypaste makes it", on.Card(on.Make())), ("You type it", Typed(on.Card(on.AddCron()))), ("The agent sends it", on.Card(on.Save()))]);
-        Cards("AA7-add-and-change-cards-more", on => [("Replacing a secret", on.Card(on.Switch())), ("Always allow, after a rename", Step(on.Card(on.Rename()))), ("A key that isn’t saved", on.Card(on.AddCronAlsoInDev(), () => "made up"))]);
+        Cards("AA7-add-and-change-cards-more", on => [("Replacing a secret", on.Card(on.Switch())), ("Always allow, after moving to Trash", Step(on.Card(on.Trash()))), ("A key that isn’t saved", on.Card(on.AddCronAlsoInDev(), () => "made up"))]);
         Cards("details", on => [("Details", Detailed(on.Card(on.Deploy()))), ("Picked", Chosen(on.Card(on.Pick()))), ("Wide yes", Step(on.Card(on.Deploy()), 3))]);
     });
 

@@ -58,7 +58,7 @@ public sealed record AgentYes(AgentAsk Ask, YesSize Size)
         var usual = ask.For switch
         {
             AskedFor.Read or AskedFor.Pick or AskedFor.DeleteForever => YesSize.Key,
-            AskedFor.Rename or AskedFor.Edit or AskedFor.Trash => YesSize.Project,
+            AskedFor.Trash => YesSize.Project,
             _ => YesSize.Environment,
         };
 

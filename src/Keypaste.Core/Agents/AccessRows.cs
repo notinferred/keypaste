@@ -296,12 +296,16 @@ internal sealed class AccessRows
             End = row.IsOwn && row.Answer == answer ? row.End : by?.End,
             For = row.IsOwn || !_isAlone || !isGiven ? row.For : by!.Who,
             IsGiven = isGiven,
-            AsksOnce = row is { IsGeneral: true, Actions: AccessActions.Use, Place.Stages: StageKind.Development or StageKind.Production } && answer == AccessRule.Ask && by is not { IsDefault: false, Place.Stages: StageKind.Any },
+            AsksOnce = row is { IsGeneral: true, Actions: AccessActions.Use, Place.Stages: StageKind.Development or StageKind.Production } && answer == AccessRule.Ask && !(isGiven && AsksEachTime(by!)),
             FollowsUse = row is { IsGeneral: true, Actions: AccessActions.Make } && its.TrueForAll(probe => (ByOf(row, probe) is not { IsDefault: false } said || (said.Actions & AccessActions.Use) != 0) && AnswerOf(row, probe) == UseOf(probe)),
         };
 
         AccessRule UseOf(AccessProbe probe) => LinkedAccess.Strictest(_uses.Select(use => Request(row.IsWide ? _seeing : _access, probe.Spot, use, probe.Kind).Decide(_now))).Answer;
     }
+
+    // One for the whole vault or for all projects asks each time, and one for what is seen asks once per project.
+    private static bool AsksEachTime(AccessSentence sentence) =>
+        sentence.Place.Stages == StageKind.Any || (sentence is { Kind: null, Place: { InSight: false, Stages: null } } && IsWide(sentence.Place));
 
     private AccessSentence? ByOf(AccessRow row, AccessProbe probe) => DecidedOf(row, probe).By is { } id ? _access.Sentences.Access.FirstOrDefault(sentence => string.Equals(sentence.Id, id, StringComparison.Ordinal)) : null;
 

@@ -1877,6 +1877,7 @@
   <data name="ExceptPrivateKeysAndMarked" xml:space="preserve"><value>except private keys, passkeys, setup keys and keys marked not secret</value></data>
   <data name="ExceptWhereReadingIsNever" xml:space="preserve"><value>except where reading is Never</value></data>
   <data name="ExceptWhereReadingIsNotNever" xml:space="preserve"><value>except where reading isn’t Never</value></data>
+  <data name="AnotherSettingStandsInTheWay" xml:space="preserve"><value>Nothing changed. Another setting here stands in the way, so change that one first.</value></data>
   <data name="SayWhichVaultFirst" xml:space="preserve"><value>Nothing changed. First say which vault this is.</value></data>
   <data name="InValueJoin" xml:space="preserve"><value> in </value></data>
   <data name="AnswerLabel" xml:space="preserve"><value>Answer</value></data>
