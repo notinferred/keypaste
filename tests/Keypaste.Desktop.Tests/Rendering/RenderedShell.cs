@@ -143,7 +143,7 @@ internal sealed class RenderedShell : IDisposable
     }
 
     /// <summary>Runs the window's work, idle between jobs rather than spinning, until <paramref name="task"/> completes or <paramref name="limit"/> passes.</summary>
-    private static bool RunUntil(Task task, TimeSpan limit)
+    internal static bool RunUntil(Task task, TimeSpan limit)
     {
         // Read here, on the session's thread: read on a pool thread between tests, UIThread binds a new dispatcher to that thread.
         var dispatcher = Dispatcher.UIThread;

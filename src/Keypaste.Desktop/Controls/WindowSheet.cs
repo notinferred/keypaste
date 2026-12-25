@@ -66,6 +66,11 @@ internal sealed class WindowSheet : Control
     // The part of the open sheet that last took the keyboard, which a button turned off as the wait begins has already lost.
     private Control? _last;
 
+    // What the sheet gave the keyboard to when the control before it went or turned off, so not where the person left it.
+    private Control? _standsIn;
+
+    static WindowSheet() => HeldKeys.Track();
+
     /// <summary>Whether the sheet shows over the window.</summary>
     internal bool IsOpen
     {
@@ -138,6 +143,8 @@ internal sealed class WindowSheet : Control
         }
         else if (change.Property == IsOpenProperty)
         {
+            HeldKeys.HaveAnswered(this);
+
             if (TakesKeyboard)
             {
                 MoveKeyboard(scrim);
@@ -180,15 +187,17 @@ internal sealed class WindowSheet : Control
     {
         if (IsWaiting)
         {
+            HeldKeys.HaveAnswered(this);
+
             // A wait that follows at once finds the keyboard still on the scrim, and what had it before stays the answer.
-            _heldBeforeWait = HeldKeyboard.In(scrim) ?? _heldBeforeWait ?? (_last is { } last ? new HeldKeyboard(last, _held == NavigationMethod.Tab) : null);
+            _heldBeforeWait = (_standsIn is { IsFocused: true } ? null : HeldKeyboard.In(scrim)) ?? _heldBeforeWait ?? (_last is { } last ? new HeldKeyboard(last, _held == NavigationMethod.Tab) : null);
             _selectedBeforeWait = scrim.IsFocused ? _selectedBeforeWait : SelectionOf(_heldBeforeWait?.Control);
             scrim.Focusable = true;
             scrim.Focus();
         }
         else
         {
-            Dispatcher.UIThread.Post(() => EndWait(scrim), DispatcherPriority.Input);
+            EndWait(scrim);
         }
 
         // Not the scrim: a control that is off lets a click through to the page behind it.
@@ -196,15 +205,21 @@ internal sealed class WindowSheet : Control
     }
 
     // After what ends with the wait, since a command may turn its button on again a moment later.
-    private void EndWait(Border scrim)
-    {
-        if (IsWaiting)
+    private void EndWait(Border scrim) => Dispatcher.UIThread.Post(
+        () =>
         {
-            return;
-        }
+            // What still covers the sheet has the keyboard, and hands it on as it goes.
+            if (!IsWaiting && !(IsOpen && IsFocusOver(scrim)))
+            {
+                ReturnKeyboard(scrim);
+            }
+        },
+        DispatcherPriority.Input);
 
+    private void ReturnKeyboard(Border scrim)
+    {
         // A click may have chosen a part of the sheet since it came on.
-        if (IsOpen && !IsFocusOver(scrim) && (scrim.IsFocused || !scrim.IsKeyboardFocusWithin))
+        if (IsOpen && (scrim.IsFocused || !scrim.IsKeyboardFocusWithin))
         {
             var how = _heldBeforeWait is { IsShown: false } ? NavigationMethod.Pointer : NavigationMethod.Tab;
 
@@ -222,11 +237,31 @@ internal sealed class WindowSheet : Control
         scrim.Focusable = false;
     }
 
+    // What covered a sheet that waits, or waited until now, took the keyboard with it as it went.
+    private void OnHostLostKeyboard(object? sender, FocusChangedEventArgs e) => Dispatcher.UIThread.Post(
+        () =>
+        {
+            if (_scrim is not { Focusable: true } scrim)
+            {
+                return;
+            }
+
+            if (!IsWaiting)
+            {
+                EndWait(scrim);
+            }
+            else if (!scrim.IsKeyboardFocusWithin && !IsFocusOver(scrim))
+            {
+                scrim.Focus();
+            }
+        },
+        DispatcherPriority.Loaded);
+
     private void OnGotKeyboard(object? sender, FocusChangedEventArgs e)
     {
-        if (e.Source is Control control && control != _scrim)
+        if (e.Source is Control control && control != _scrim && control != _standsIn)
         {
-            (_last, _held) = (control, e.NavigationMethod);
+            (_last, _held, _standsIn) = (control, e.NavigationMethod, null);
         }
     }
 
@@ -256,6 +291,7 @@ internal sealed class WindowSheet : Control
     {
         _held = null;
         _last = null;
+        _standsIn = null;
 
         foreach (var button in Foot?.Children ?? [])
         {
@@ -336,7 +372,8 @@ internal sealed class WindowSheet : Control
                 if (IsOpen && _held is { } how && _scrim is { Focusable: false } scrim && TopLevel.GetTopLevel(scrim)?.FocusManager is { } focus && focus.GetFocusedElement() is null)
                 {
                     // A foot gone as a whole left its place to a part of the sheet with buttons of its own.
-                    (Foot is { IsEffectivelyVisible: true } foot ? foot.Children.FirstOrDefault(TakesFocus) : Start(scrim))?.Focus(how);
+                    _standsIn = Foot is { IsEffectivelyVisible: true } foot ? foot.Children.FirstOrDefault(TakesFocus) : Start(scrim);
+                    _standsIn?.Focus(how);
                 }
             },
             DispatcherPriority.Loaded);
@@ -361,6 +398,7 @@ internal sealed class WindowSheet : Control
             // A removal still waiting from the last detach goes first, so the scrim has one parent.
             (_scrim.Parent as Panel)?.Children.Remove(_scrim);
             _host = host;
+            host.AddHandler(LostFocusEvent, OnHostLostKeyboard, handledEventsToo: true);
 
             // Just over the window's content, its first child, and under everything the shell puts over it later: its own asks, the
             // touch wait, Uninstall and its toasts, which stay on top and answer while a place's sheet is open.
@@ -384,6 +422,7 @@ internal sealed class WindowSheet : Control
         if (_host is { } host && _scrim is { } scrim)
         {
             _host = null;
+            host.RemoveHandler(LostFocusEvent, OnHostLostKeyboard);
             Cover();
             Dispatcher.UIThread.Post(() =>
             {

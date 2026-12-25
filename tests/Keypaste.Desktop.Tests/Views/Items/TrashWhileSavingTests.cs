@@ -1,14 +1,16 @@
-using Avalonia;
+using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Avalonia;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -161,6 +163,188 @@ public sealed class TrashWhileSavingTests
 
         Press(shell, PhysicalKey.Escape);
         Assert.False(trash.IsConfirming, "Escape no longer closes the question");
+    });
+
+    /// <summary>The button's words change while it works, and Cancel beside it stays where it was.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Cancel_stays_in_place_through_a_refused_save(bool empties) => HeadlessSession.On(() =>
+    {
+        using var shell = WithTrash();
+        var trash = Ask(shell, empties);
+        var cancel = shell.Named<Button>("CancelTrashConfirmation");
+        var confirm = shell.Named<Button>("ConfirmTrashConfirmation");
+        var file = new FileInfo(shell.Session.VaultPath!) { IsReadOnly = true };
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        shell.Settle();
+        var before = (Place(cancel), Place(confirm));
+        var holding = shell.Session.WritingAsync(() =>
+        {
+            held.Set();
+            release.Wait(_timeout, TestContext.Current.CancellationToken);
+            return false;
+        });
+        Assert.True(held.Wait(_timeout, TestContext.Current.CancellationToken));
+
+        try
+        {
+            confirm.Focus(NavigationMethod.Tab);
+            Press(shell, PhysicalKey.Enter);
+            Assert.True(trash.IsErasing);
+            Assert.Equal(before, (Place(cancel), Place(confirm)));
+            var words = confirm.GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible);
+            Assert.Equal("Deleting…", words.Text);
+            var left = confirm.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.Spinner>().Single().TranslatePoint(default, confirm)!.Value.X;
+            var right = confirm.Bounds.Width - words.TranslatePoint(new Point(words.Bounds.Width, 0), confirm)!.Value.X;
+            Assert.True(Math.Abs(left - right) <= 1, $"{left} before the spinner, {right} after the words");
+
+            // A refused save waits between its attempts.
+            using (new Timer(_ => shell.SessionClock.Advance(TimeSpan.FromMilliseconds(100)), null, 0, 5))
+            {
+                release.Set();
+                holding.Finish();
+                shell.Settle();
+            }
+        }
+        finally
+        {
+            release.Set();
+            file.IsReadOnly = false;
+        }
+
+        Assert.True(trash.HasError);
+        Assert.Equal(before, (Place(cancel), Place(confirm)));
+
+        Rect Place(Button button) => new(button.TranslatePoint(default, shell.Window)!.Value, button.Bounds.Size);
+    });
+
+    /// <summary>A key held down answers once: Return on a refused delete tries again, and Escape clears the search behind, only when pressed again.</summary>
+    [Fact]
+    public Task A_held_key_answers_once() => HeadlessSession.On(() =>
+    {
+        using var shell = WithTrash();
+        shell.Shell.SearchBar.Text = "github";
+        shell.Settle();
+        var trash = Ask(shell, empties: false);
+        var file = new FileInfo(shell.Session.VaultPath!) { IsReadOnly = true };
+        var saves = 0;
+        trash.PropertyChanged += (_, e) => saves += e.PropertyName == nameof(TrashViewModel.IsErasing) && trash.IsErasing ? 1 : 0;
+
+        try
+        {
+            // A refused save waits between its attempts.
+            using var attempts = new Timer(_ => shell.SessionClock.Advance(TimeSpan.FromMilliseconds(100)), null, 0, 5);
+            shell.Named<Button>("ConfirmTrashConfirmation").Focus(NavigationMethod.Tab);
+            saves = 0;
+            Hold(PhysicalKey.Enter);
+            Assert.True(trash.HasError);
+            Assert.Equal(1, saves);
+            Hold(PhysicalKey.Enter);
+            Assert.Equal(2, saves);
+        }
+        finally
+        {
+            file.IsReadOnly = false;
+        }
+
+        Hold(PhysicalKey.Escape);
+        Assert.False(trash.IsConfirming);
+        Assert.True(shell.Shell.SearchBar.HasSearch, "the Escape that closed the question cleared the search too");
+        Hold(PhysicalKey.Escape);
+        Assert.False(shell.Shell.SearchBar.HasSearch);
+
+        void Hold(PhysicalKey key)
+        {
+            for (var repeat = 0; repeat < 20; repeat++)
+            {
+                shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
+                shell.Settle();
+            }
+
+            shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+            shell.Settle();
+        }
+    });
+
+    /// <summary>The security key's dialog over a waiting question: Tab reaches its Cancel, and as it goes, before the save is refused or after, the question has the keyboard again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task The_security_key_dialog_hands_the_keyboard_back(bool goesFirst) => HeadlessSession.On(() =>
+    {
+        using var shell = WithTrash();
+        var trash = Ask(shell, empties: false);
+        var confirm = shell.Named<Button>("ConfirmTrashConfirmation");
+        var dialog = shell.Named<SheetBox>("TouchDialog");
+        var file = new FileInfo(shell.Session.VaultPath!) { IsReadOnly = true };
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var holding = shell.Session.WritingAsync(() =>
+        {
+            held.Set();
+            release.Wait(_timeout, TestContext.Current.CancellationToken);
+            return false;
+        });
+        Assert.True(held.Wait(_timeout, TestContext.Current.CancellationToken));
+
+        try
+        {
+            confirm.Focus(NavigationMethod.Tab);
+            Press(shell, PhysicalKey.Enter);
+            Touch(true);
+
+            for (var press = 0; press < 3; press++)
+            {
+                Press(shell, PhysicalKey.Tab);
+                Assert.True(dialog.IsKeyboardFocusWithin, "Tab did not reach the security key's dialog, or left it");
+            }
+
+            if (goesFirst)
+            {
+                Touch(false);
+
+                foreach (var key in new[] { PhysicalKey.Tab, PhysicalKey.ArrowDown, PhysicalKey.Tab })
+                {
+                    Press(shell, key);
+                    Assert.True(Scrim(shell).IsKeyboardFocusWithin, $"{key} left the question for {shell.Window.FocusManager!.GetFocusedElement()}");
+                    Assert.Same(trash, shell.Shell.Content);
+                }
+            }
+
+            // A refused save waits between its attempts.
+            using (new Timer(_ => shell.SessionClock.Advance(TimeSpan.FromMilliseconds(100)), null, 0, 5))
+            {
+                release.Set();
+                holding.Finish();
+                Assert.True(RenderedShell.RunUntil(trash.ConfirmPurgeCommand.ExecutionTask!, _timeout));
+            }
+
+            if (!goesFirst)
+            {
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(dialog.IsKeyboardFocusWithin, "the question took the keyboard from the dialog over it");
+                Touch(false);
+            }
+        }
+        finally
+        {
+            release.Set();
+            file.IsReadOnly = false;
+        }
+
+        shell.Settle();
+        Assert.True(trash.HasError);
+        Assert.True(confirm.IsFocused, $"the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+        Press(shell, PhysicalKey.Escape);
+        Assert.False(trash.IsConfirming);
+
+        void Touch(bool waits)
+        {
+            typeof(ShellViewModel).GetProperty(nameof(ShellViewModel.IsWaitingForTouch), BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(shell.Shell, waits);
+            Dispatcher.UIThread.RunJobs();
+        }
     });
 
     /// <summary>However fast a save is refused, and however the keyboard got to the page behind meanwhile, it comes back to the button that had it.</summary>
