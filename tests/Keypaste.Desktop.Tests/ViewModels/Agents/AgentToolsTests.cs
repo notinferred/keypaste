@@ -34,8 +34,9 @@ public sealed class AgentToolsTests : IDisposable
         Assert.Empty(_computer.Runner.Changes);
         Assert.StartsWith("claude mcp add --scope user --transport stdio keypaste ", plan!.Lines, StringComparison.Ordinal);
         Assert.DoesNotContain('\n', plan.Lines);
+        Assert.Equal(plan.Lines, plan.Shown.Replace(" \\\n ", string.Empty, StringComparison.Ordinal).Replace("\n ", string.Empty, StringComparison.Ordinal));
 
-        await plan.RunAsync(false);
+        await plan.RunAsync();
 
         Assert.Equal(1, _changes);
         Assert.Equal(plan.Lines, Assert.Single(_computer.Runner.Changes));
@@ -59,7 +60,7 @@ public sealed class AgentToolsTests : IDisposable
         Assert.EndsWith("mcp.json", plan!.File, StringComparison.Ordinal);
         Assert.Equal(before, await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken));
 
-        await plan.RunAsync(false);
+        await plan.RunAsync();
 
         using var shown = System.Text.Json.JsonDocument.Parse($"{{{plan.Lines}}}");
         using var written = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken));
@@ -69,20 +70,17 @@ public sealed class AgentToolsTests : IDisposable
         Assert.Contains($"ask me before you add them to {file}.", plan.Prompt, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task The_tools_own_question_stops_only_for_a_person_who_chose_it(bool stops)
+    [Fact]
+    public async Task Connecting_leaves_the_tools_own_question_as_it_was()
     {
         _computer.ClaudeCode(connected: false);
         var settings = Path.Combine(_computer.Home, ".claude", "settings.json");
+        var before = File.Exists(settings) ? await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken) : null;
         var (plan, _) = await _tools.PlanAsync(Tool(McpClient.ClaudeCodeId));
-        Assert.Contains("mcp__keypaste__find", plan!.OwnQuestion!.Changes, StringComparison.Ordinal);
-        Assert.DoesNotContain("mcp__keypaste__find", plan.Lines + plan.Prompt, StringComparison.Ordinal);
 
-        await plan.RunAsync(stops);
+        await plan!.RunAsync();
 
-        Assert.Equal(stops, File.Exists(settings) && (await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken)).Contains("mcp__keypaste__find", StringComparison.Ordinal));
+        Assert.Equal(before, File.Exists(settings) ? await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken) : null);
     }
 
     [Fact]
@@ -91,7 +89,7 @@ public sealed class AgentToolsTests : IDisposable
         _computer.ClaudeCode(connected: false);
         _computer.Runner.Refuses = "claude mcp add";
         var (plan, _) = await _tools.PlanAsync(Tool(McpClient.ClaudeCodeId));
-        Assert.Equal("Claude Code refused: its settings are locked", (await plan!.RunAsync(false)).Problem);
+        Assert.Equal("Claude Code refused: its settings are locked", await plan!.RunAsync());
     }
 
     [Fact]
@@ -124,8 +122,8 @@ public sealed class AgentToolsTests : IDisposable
     {
         var client = McpClientCatalog.Find(McpClient.ClaudeCodeId)!;
         McpSetupPlan plan = new(client, McpSetupAction.Connect, [new McpClientCommand(new McpClientProgram("claude.exe", []), "claude", ["mcp", "add", "C:\\100% mine\\keypaste.exe"], MayFail: false) { Platform = McpClientPlatform.Windows }]);
-        var described = AgentTools.Describe(plan, McpClientMachine.From(_ => null, McpClientPlatform.Windows), null, _ => Task.FromResult(new ToolSetUp(null)));
-        Assert.NotNull(described.CopyProblem);
+        var described = AgentTools.Describe(plan, McpClientMachine.From(_ => null, McpClientPlatform.Windows), () => Task.FromResult<string?>(null));
+        Assert.False(described.CanCopy);
         Assert.Null(described.Prompt);
         Assert.Contains("100% mine", described.Lines, StringComparison.Ordinal);
     }

@@ -14,6 +14,18 @@ public sealed class TypedCommandTests
     ];
 
     [Theory]
+    [InlineData(McpClientPlatform.MacOS, " \\\n  ")]
+    [InlineData(McpClientPlatform.Linux, " \\\n  ")]
+    [InlineData(McpClientPlatform.Windows, "\n  ")]
+    public void Over_several_lines_each_option_after_the_first_starts_its_own(McpClientPlatform platform, string joint)
+    {
+        McpClientCommand command = new(new McpClientProgram("claude", []), "claude", ["mcp", "add", "--scope", "user", "--transport", "stdio", "keypaste", "/bin/keypaste", "mcp", "--vault", "/My vaults/one.kdbx"], MayFail: false) { Platform = platform };
+        Assert.Equal(command.Display, command.DisplayOverLines.Replace(joint, " ", StringComparison.Ordinal));
+        var lines = command.DisplayOverLines.Split(joint);
+        Assert.Equal(("claude mcp add --scope user", "--transport stdio keypaste /bin/keypaste mcp", 3), (lines[0], lines[1], lines.Length));
+    }
+
+    [Theory]
     [InlineData(McpClientPlatform.MacOS, "claude mcp add -- '/Applications/My Apps/keypaste' mcp --expose '**'")]
     [InlineData(McpClientPlatform.Linux, "claude mcp add -- '/Applications/My Apps/keypaste' mcp --expose '**'")]
     [InlineData(McpClientPlatform.Windows, "claude mcp add \"--\" \"/Applications/My Apps/keypaste\" mcp --expose \"**\"")]

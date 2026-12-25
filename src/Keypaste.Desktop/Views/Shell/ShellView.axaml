@@ -347,9 +347,6 @@
                             Classes.refusing="{Binding DotDanger}"
                             Classes.stopped="{Binding DotStopped}"
                             IsVisible="{Binding ShowsDot}" />
-                    <Border Name="RailAgentsWaiting" Classes="waiting-badge on-rail" IsVisible="{Binding ShowsWaiting}">
-                      <TextBlock Text="{Binding Count}" />
-                    </Border>
                   </Panel>
                 </DataTemplate>
               </ListBox.ItemTemplate>

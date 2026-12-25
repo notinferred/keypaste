@@ -26,6 +26,37 @@ public sealed record McpClientCommand(McpClientProgram Program, string Shown, IR
     /// <remarks>The command as a person would type it, each argument that needs it quoted as <see cref="TypedCommand"/> does.</remarks>
     public override string Display => Quoted([Shown, .. Arguments]);
 
+    /// <summary>Gets <see cref="Display"/> over several lines, each option after the first starting its own.</summary>
+    /// <remarks>Selected and pasted it is still one command, except on Windows, whose terminals have no way in common to carry a line on.</remarks>
+    public string DisplayOverLines
+    {
+        get
+        {
+            var asTyped = CanBePasted;
+            List<List<string>> lines = [[Shown]];
+            var hasOption = false;
+
+            foreach (var argument in Arguments)
+            {
+                if (argument.StartsWith("--", StringComparison.Ordinal))
+                {
+                    if (hasOption)
+                    {
+                        lines.Add([]);
+                    }
+
+                    hasOption = true;
+                }
+
+                lines[^1].Add(argument);
+            }
+
+            return string.Join(
+                Platform == McpClientPlatform.Windows ? "\n  " : " \\\n  ",
+                lines.Select(words => asTyped ? Quoted(words) : string.Join(' ', words.Select(Quote))));
+        }
+    }
+
     /// <summary>Gets whose terminals <see cref="Display"/> is quoted for.</summary>
     public McpClientPlatform Platform { get; init; } = McpClientMachine.CurrentPlatform;
 

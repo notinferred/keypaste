@@ -136,7 +136,7 @@ public sealed partial class SessionSaver
 
         SaveReply Ended(SaveReply reply, string? problem)
         {
-            _ended?.Invoke(new SaveEnd(prompt.Identity.Agent, prompt.Field, prompt.Place, problem, !lifetime.IsLive));
+            _ended?.Invoke(new SaveEnd(prompt.Identity.Agent, prompt.Field, prompt.Place, problem, !lifetime.IsLive, prompt.ForProject));
             return reply;
         }
 
