@@ -93,7 +93,7 @@ public sealed class AgentToolsTests : IDisposable
 
         Assert.Null(await removal.RunAsync());
 
-        Assert.Equal([removal.Command], _computer.Runner.Changes);
+        Assert.Equal([removal.Command!], _computer.Runner.Changes);
         var left = await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken);
         Assert.Contains("Read", left, StringComparison.Ordinal);
         Assert.DoesNotContain("keypaste", left, StringComparison.Ordinal);

@@ -40,6 +40,8 @@ public sealed class WaitingScreensExport
         {
             ProjectVariables.Set(vault, "shopfront", "DATABASE_URL", "made-up");
             vault.AddEntry(new VaultEntry { GroupPath = "logins", Title = "old mail login", Password = "made-up" });
+            // An agent sees what is in a project, and only what it sees can be saved to.
+            vault.AddTag(new EntryName("logins", "old mail login"), "env:shopfront:dev");
         });
         using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock) { Unanswered = app.Unanswered };
         var window = new MainWindow { Width = 1280, Height = 800 };
