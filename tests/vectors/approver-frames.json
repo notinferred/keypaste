@@ -325,6 +325,18 @@
       "frame": "{\"v\":3,\"kind\":\"browser-code\",\"outcome\":0,\"reason\":\"\",\"code\":\"123456\",\"continue_site\":\"github.com\",\"continue_seconds\":120}"
     },
     {
+      "name": "BrowserHasCodeRequestFrame",
+      "frame": "{\"v\":3,\"kind\":\"browser-has-code\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://github.com/sessions/two-factor\"}"
+    },
+    {
+      "name": "BrowserHasCodeReplyFrame",
+      "frame": "{\"v\":3,\"kind\":\"browser-has-code\",\"outcome\":0,\"reason\":\"\",\"has_code\":false}"
+    },
+    {
+      "name": "BrowserHasCodeReplyFrame.cannot-say",
+      "frame": "{\"v\":3,\"kind\":\"browser-has-code\",\"outcome\":0,\"reason\":\"\"}"
+    },
+    {
       "name": "ShellRequestFrame.load",
       "frame": "{\"v\":3,\"kind\":\"shell-load\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"stage\":\"dev\",\"directory\":\"/home/dev/api\",\"shell\":\"zsh\",\"shell_pid\":4242,\"shell_start\":1764581400,\"file_lines\":[\"API_KEY=\"],\"folder\":\"/home/dev/api\",\"sealed_file\":\"\\u002B\\u002B//PgB/\"}"
     },

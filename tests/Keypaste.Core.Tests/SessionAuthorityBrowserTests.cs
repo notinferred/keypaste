@@ -236,6 +236,28 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
     }
 
     [Fact]
+    public async Task Whether_a_page_has_a_code_is_told_only_on_a_browser_s_attachment_once_it_proved_a_pairing()
+    {
+        var browsers = new FakeBrowsers();
+        await using var owner = Owner.Start(this, browsers: browsers);
+        await using var agent = await owner.ConnectAsync();
+        Assert.True((await agent.AttachAsync(new AttachRequest(VaultPath), Token))!.Attached);
+        await using var unproved = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
+        await using var proved = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
+        await CheckAsync(proved, "laptop");
+        var question = new BrowserHasCodeRequest("laptop", Key(), "https://github.com/") { Vault = VaultPath, Session = "session-one" };
+
+        var byAgent = await agent.HasCodeAsync(question, Token);
+        var byUnproved = await unproved.HasCodeAsync(question, Token);
+        var byProved = await proved.HasCodeAsync(question, Token);
+
+        Assert.Equal((BrowserOutcome.Refused, null), (byAgent?.Outcome, byAgent?.HasCode));
+        Assert.Equal((BrowserOutcome.NotPaired, null), (byUnproved?.Outcome, byUnproved?.HasCode));
+        Assert.Equal((BrowserOutcome.Done, true), (byProved?.Outcome, byProved?.HasCode));
+        Assert.Equal(["check", "has-code"], browsers.Decided.Select(decided => decided.Act));
+    }
+
+    [Fact]
     public async Task A_code_whose_unlock_ends_while_it_is_decided_releases_nothing()
     {
         var browsers = new FakeBrowsers { Deciding = () => _lifetime!.End() };
@@ -476,6 +498,12 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
             Decided.Enqueue((browser, connectionId, "code"));
             Deciding?.Invoke();
             return ValueTask.FromResult(new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "123456" });
+        }
+
+        public ValueTask<BrowserHasCodeReply> HasCodeAsync(BrowserHasCodeRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
+        {
+            Decided.Enqueue((browser, connectionId, "has-code"));
+            return ValueTask.FromResult(new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty) { HasCode = true });
         }
     }
 

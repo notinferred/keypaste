@@ -610,6 +610,10 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.CodeBrowserAsync(code, connectionId, cancellationToken).ConfigureAwait(false));
 
+            case ApproverMessageKind.BrowserHasCode when ApproverProtocol.TryDecode(frame, out BrowserHasCodeRequest? hasCode):
+                return ApproverProtocol.Encode(
+                    await _handler.HasCodeBrowserAsync(hasCode, connectionId, cancellationToken).ConfigureAwait(false));
+
             case ApproverMessageKind.BrowserLock when ApproverProtocol.TryDecode(frame, out BrowserLockRequest? browserLock):
                 return ApproverProtocol.Encode(
                     await _handler.LockBrowserAsync(browserLock, connectionId, cancellationToken).ConfigureAwait(false));

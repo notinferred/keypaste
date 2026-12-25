@@ -167,11 +167,14 @@ public static class BrowserFeatures
     /// <summary>A list says which logins have a one-time code (<see cref="BrowserLoginName.HasCode"/>).</summary>
     public const string Codes = "codes";
 
+    /// <summary>The extension may ask whether any login of a page has a one-time code (<see cref="BrowserHasCodeRequest"/>).</summary>
+    public const string HasCode = "has-code";
+
     /// <summary>The most features an attachment is told.</summary>
     public const int MaximumCount = 16;
 
     /// <summary>Every feature this owner decides.</summary>
-    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves, Email, Codes];
+    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves, Email, Codes, HasCode];
 }
 
 /// <summary>Asks the vault's owner to fill the one login the person picked in a page's list, under the one pairing the relay checked.</summary>
@@ -463,6 +466,38 @@ public sealed record BrowserSaveReply(BrowserOutcome Outcome, string Reason)
 
     /// <summary>The login written, which an undo names, or empty.</summary>
     public string Uuid { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Asks the vault's owner whether any login of a page may have a one-time code, with no click of the person's, so the extension draws
+/// no icon in a code field where keypaste has none (THREATS.md T-59).
+/// </summary>
+/// <param name="Pairing">The pairing's id.</param>
+/// <param name="IdentificationKey">The pairing's identification key, in base64.</param>
+/// <param name="Url">The tab's address, as the browser reports it to the extension.</param>
+public sealed record BrowserHasCodeRequest(string Pairing, string IdentificationKey, string Url)
+{
+    /// <summary>The vault this connection attached to.</summary>
+    public string Vault { get; init; } = string.Empty;
+
+    /// <summary>The session this connection attached to.</summary>
+    public string Session { get; init; } = string.Empty;
+
+    /// <summary>A description with the key left out.</summary>
+    /// <returns>The pairing and the page.</returns>
+    public override string ToString() => $"BrowserHasCodeRequest {{ Pairing = {Pairing}, Url = {Url} }}";
+}
+
+/// <summary>The owner's answer to whether a page's logins have a one-time code, and nothing of any login.</summary>
+/// <param name="Outcome">What became of the request.</param>
+/// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
+public sealed record BrowserHasCodeReply(BrowserOutcome Outcome, string Reason)
+{
+    /// <summary>
+    /// Whether one may have a code; false is certain, for every open vault. Null when keypaste can't say, as while a vault is locked
+    /// or the pairing has asked too often, which the answer never tells apart.
+    /// </summary>
+    public bool? HasCode { get; init; }
 }
 
 /// <summary>Asks the vault's owner to fill the one-time code of the login the person picked in a page's list, or of the login the last fill in the tab filled.</summary>

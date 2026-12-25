@@ -75,6 +75,28 @@ public static partial class ApproverProtocol
         return JsonSerializer.SerializeToUtf8Bytes(new BrowserCodeReplyFrame(reply), Wire.BrowserCodeReplyFrame);
     }
 
+    /// <summary>Encodes a browser's question whether any login of a page has a one-time code.</summary>
+    /// <param name="request">The pairing, its key and the page, and the attachment it is made under.</param>
+    /// <returns>The frame's bytes, without a delimiter.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public static byte[] Encode(BrowserHasCodeRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return JsonSerializer.SerializeToUtf8Bytes(new BrowserHasCodeRequestFrame(request), Wire.BrowserHasCodeRequestFrame);
+    }
+
+    /// <summary>Encodes the answer to whether any login of a page has a one-time code.</summary>
+    /// <param name="reply">The answer, or why none.</param>
+    /// <returns>The frame's bytes, without a delimiter.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reply"/> is null.</exception>
+    public static byte[] Encode(BrowserHasCodeReply reply)
+    {
+        ArgumentNullException.ThrowIfNull(reply);
+
+        return JsonSerializer.SerializeToUtf8Bytes(new BrowserHasCodeReplyFrame(reply), Wire.BrowserHasCodeReplyFrame);
+    }
+
     /// <summary>Decodes a browser's request for a new password.</summary>
     /// <param name="frame">The frame's bytes.</param>
     /// <param name="request">The decoded request.</param>
@@ -282,6 +304,61 @@ public static partial class ApproverProtocol
             }
 
             reply = new BrowserCodeReply(outcome, reason) { Code = code, ContinueSite = continueSite, ContinueSeconds = continueSeconds };
+            return true;
+        }
+    }
+
+    /// <summary>Decodes a browser's question whether any login of a page has a one-time code.</summary>
+    /// <param name="frame">The frame's bytes.</param>
+    /// <param name="request">The decoded request.</param>
+    /// <returns><see langword="true"/> when the frame was a well-formed question.</returns>
+    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out BrowserHasCodeRequest? request)
+    {
+        request = TryAttached(frame, BrowserHasCodeKind, out var vault, out var session, out var root)
+            && TryBrowserField(root, "pairing", out var pairing)
+            && TryBrowserField(root, "identification_key", out var key)
+            && TryString(root, "url", out var url)
+                ? new BrowserHasCodeRequest(pairing, key, url) { Vault = vault, Session = session }
+                : null;
+
+        return request is not null;
+    }
+
+    /// <summary>Decodes the answer to whether any login of a page has a one-time code.</summary>
+    /// <param name="frame">The frame's bytes.</param>
+    /// <param name="reply">The decoded reply.</param>
+    /// <returns><see langword="true"/> when the frame was a well-formed reply, answering only when it says it was done.</returns>
+    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out BrowserHasCodeReply? reply)
+    {
+        reply = null;
+
+        if (!TryParse(frame, out var document))
+        {
+            return false;
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+
+            if (!IsKind(root, BrowserHasCodeKind) || !TryOutcome(root, out var outcome) || !TryString(root, "reason", out var reason))
+            {
+                return false;
+            }
+
+            bool? hasCode = null;
+
+            if (root.TryGetProperty("has_code", out var element) && element.ValueKind != JsonValueKind.Null)
+            {
+                if (outcome != BrowserOutcome.Done || element.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                {
+                    return false;
+                }
+
+                hasCode = element.GetBoolean();
+            }
+
+            reply = new BrowserHasCodeReply(outcome, reason) { HasCode = hasCode };
             return true;
         }
     }

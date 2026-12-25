@@ -172,6 +172,20 @@ public sealed class BrowserLink : IAsyncDisposable
         return ApproverProtocol.Decoded<BrowserCodeReply>(frame, ApproverProtocol.TryDecode);
     }
 
+    /// <summary>Asks the owner whether any login of a page has a one-time code.</summary>
+    /// <param name="request">The pairing, its key and the page, and the attachment it is made under.</param>
+    /// <param name="cancellationToken">Cancels the exchange, which spends the link.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public async ValueTask<BrowserHasCodeReply?> HasCodeAsync(BrowserHasCodeRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<BrowserHasCodeReply>(frame, ApproverProtocol.TryDecode);
+    }
+
     /// <summary>Asks the owner to lock now.</summary>
     /// <param name="request">The attachment it is made under.</param>
     /// <param name="cancellationToken">Cancels the exchange, which spends the link.</param>

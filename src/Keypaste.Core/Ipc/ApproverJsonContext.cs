@@ -59,6 +59,8 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(BrowserSaveReplyFrame))]
 [JsonSerializable(typeof(BrowserCodeRequestFrame))]
 [JsonSerializable(typeof(BrowserCodeReplyFrame))]
+[JsonSerializable(typeof(BrowserHasCodeRequestFrame))]
+[JsonSerializable(typeof(BrowserHasCodeReplyFrame))]
 [JsonSerializable(typeof(ShellRequestFrame))]
 [JsonSerializable(typeof(ShellAliveReplyFrame))]
 [JsonSerializable(typeof(AttachmentPartRequestFrame))]
@@ -888,6 +890,26 @@ internal sealed class BrowserCodeReplyFrame(BrowserCodeReply reply)
     public string Code => reply.Code;
     public string ContinueSite => reply.ContinueSite;
     public int ContinueSeconds => reply.ContinueSeconds;
+}
+
+internal sealed class BrowserHasCodeRequestFrame(BrowserHasCodeRequest request)
+{
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserHasCodeKind;
+    public string Vault => request.Vault;
+    public string Session => request.Session;
+    public string Pairing => request.Pairing;
+    public string IdentificationKey => request.IdentificationKey;
+    public string Url => request.Url;
+}
+
+internal sealed class BrowserHasCodeReplyFrame(BrowserHasCodeReply reply)
+{
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserHasCodeKind;
+    public int Outcome => (int)reply.Outcome;
+    public string Reason => reply.Reason;
+    public bool? HasCode => reply.HasCode;
 }
 
 internal sealed class SaveRequestFrame(SaveRequest request)

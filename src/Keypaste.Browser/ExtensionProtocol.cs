@@ -33,6 +33,9 @@ internal static class ExtensionProtocol
     /// <summary>The one-time code of the login the person picked in a page's list.</summary>
     internal const string GetTotp = "get-totp";
 
+    /// <summary>keypaste's own action: whether any login of a page has a one-time code, asked with no click of the person's.</summary>
+    internal const string HasCode = "has-code";
+
     /// <summary>keypaste's own action: a password it generated was filled on a sign-up page, so keep a draft login until the person saves or cancels.</summary>
     internal const string KeepDraft = "keep-draft";
 

@@ -481,6 +481,12 @@ public sealed class ApproverFrameBytesTests
             })),
         new("BrowserCodeReplyFrame", typeof(BrowserCodeReplyFrame), () => ApproverProtocol.Encode(
             new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "123456", ContinueSite = "github.com", ContinueSeconds = 120 })),
+        new("BrowserHasCodeRequestFrame", typeof(BrowserHasCodeRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserHasCodeRequest(_pairing, _identificationKey, "https://github.com/sessions/two-factor") { Vault = _vault, Session = _session })),
+        new("BrowserHasCodeReplyFrame", typeof(BrowserHasCodeReplyFrame), () => ApproverProtocol.Encode(
+            new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty) { HasCode = false })),
+        new("BrowserHasCodeReplyFrame.cannot-say", typeof(BrowserHasCodeReplyFrame), () => ApproverProtocol.Encode(
+            new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty))),
 
         new("ShellRequestFrame.load", typeof(ShellRequestFrame), () => ApproverProtocol.Encode(ShellLoad())),
         new("ShellRequestFrame.alive", typeof(ShellRequestFrame), () => ApproverProtocol.EncodeAlive(ShellLoad())),

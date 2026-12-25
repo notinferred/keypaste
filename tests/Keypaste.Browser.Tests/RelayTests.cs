@@ -1025,6 +1025,92 @@ public sealed class RelayTests
         Assert.Equal(asked, rig.Owner.Asked.Count);
     }
 
+    [Theory]
+    [InlineData(true, "true")]
+    [InlineData(false, "false")]
+    [InlineData(null, null)]
+    public async Task Has_code_seals_yes_or_no_leaves_it_out_when_keypaste_cannot_say_and_says_nothing_else(bool? has, string? told)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        rig.Owner.HasCodeReply = new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty) { HasCode = has };
+        var key = Key();
+        await CheckAsync(rig, key);
+
+        var answer = await rig.Browser.RequestAsync("has-code", new JsonObject { ["url"] = "https://github.com/sessions/two-factor" }, Token);
+
+        Assert.Equal(
+            new BrowserHasCodeRequest(_pairing, key, "https://github.com/sessions/two-factor") { Vault = rig.VaultPath, Session = "session-one" },
+            Assert.IsType<BrowserHasCodeRequest>(rig.Owner.Asked[^1]));
+        Assert.Equal(told, (string?)answer.Message!["hasCode"]);
+        string[] members = told is null ? ["nonce", "success", "version"] : ["hasCode", "nonce", "success", "version"];
+        Assert.Equal(members, answer.Message.Select(member => member.Key).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Has_code_is_refused_for_a_frame_no_address_no_pairing_or_an_owner_that_does_not_know_it_and_none_reaches_the_owner()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        var page = new JsonObject { ["url"] = "https://github.com/" };
+
+        var unpaired = await rig.Browser.RequestAsync("has-code", page.DeepClone().AsObject(), Token);
+        await CheckAsync(rig, Key());
+        var frame = await rig.Browser.RequestAsync("has-code", new JsonObject { ["url"] = "https://idmsa.apple.com/", ["topUrl"] = "https://www.icloud.com/" }, Token);
+        var noAddress = await rig.Browser.RequestAsync("has-code", new JsonObject(), Token);
+        rig.Owner.Features = [BrowserFeatures.Codes];
+        var older = await rig.Browser.RequestAsync("has-code", page, Token);
+
+        Assert.Equal(["8", "6", "14", "12"], new[] { unpaired, frame, noAddress, older }.Select(answer => answer.ErrorCode));
+        Assert.DoesNotContain(rig.Owner.Asked, asked => asked is BrowserHasCodeRequest);
+    }
+
+    [Theory]
+    [InlineData(BrowserOutcome.Locked, "1")]
+    [InlineData(BrowserOutcome.Refused, "6")]
+    [InlineData(BrowserOutcome.NotPaired, "8")]
+    public async Task Has_code_the_owner_does_not_answer_is_an_error_and_never_a_no(BrowserOutcome outcome, string error)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        rig.Owner.HasCodeReply = new BrowserHasCodeReply(outcome, "why");
+        await CheckAsync(rig, Key());
+
+        var answer = await rig.Browser.RequestAsync("has-code", new JsonObject { ["url"] = "https://github.com/" }, Token);
+
+        Assert.Equal(error, answer.ErrorCode);
+        Assert.Null(answer.Message);
+    }
+
+    [Fact]
+    public async Task Has_code_with_every_vault_locked_is_not_open_and_never_knocks_even_when_it_asks_to_unlock()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        var key = Key();
+        await CheckAsync(rig, key);
+        rig.Owner.Session = null;
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+        using var app = LockedAppEndpoint.Listen(rig.LockedAppName, rig.Identity, waiting, _ => { }, _ => { });
+
+        var answer = await rig.Browser.RequestAsync("has-code", new JsonObject { ["url"] = "https://github.com/", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.Equal(0, await RowsBeforeOursAsync(rig.LockedAppName, waiting));
+    }
+
+    [Fact]
+    public async Task Has_code_with_keypaste_closed_starts_nothing_even_when_it_asks_to_unlock()
+    {
+        using var app = new FakeAppStarter(() => throw new InvalidOperationException("the app was started"));
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+
+        var answer = await rig.Browser.RequestAsync("has-code", new JsonObject { ["url"] = "https://github.com/", ["id"] = _pairing, ["key"] = Key() }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+
+        Assert.NotNull(answer.ErrorCode);
+        Assert.Equal(0, app.Starts);
+    }
+
     [Fact]
     public async Task A_pick_the_person_refused_is_error_6_and_one_with_no_item_reaches_no_owner()
     {

@@ -473,9 +473,9 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         return vaults;
     }
 
-    /// <summary>The names of the vaults open here and locked, as a page's list names them.</summary>
+    /// <summary>The names of the vaults open here and locked, as a page's list names them; one past its idle limit counts, though its lock has not run yet.</summary>
     private List<string> LockedNames() =>
-        [.. Listed.Where(vault => !vault.Session.IsUnlocked).Select(vault => PathOf(vault.Session)).OfType<string>().Select(Path.GetFileNameWithoutExtension).OfType<string>()];
+        [.. Listed.Where(vault => vault.Session.Lifetime is null).Select(vault => PathOf(vault.Session)).OfType<string>().Select(Path.GetFileNameWithoutExtension).OfType<string>()];
 
     /// <summary>Quits as <see cref="Dispose"/> does, on a thread of its own, so a window awaiting it keeps painting while the endpoints stop.</summary>
     internal Task QuitAsync() => AppVaultSession.OnItsOwnThread(Dispose);

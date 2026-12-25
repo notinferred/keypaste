@@ -60,6 +60,10 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     /// <summary>How many passwords one pairing may have made and held in memory within <see cref="ProposalWindow"/>; a slider drawn along its length asks for one at each stop.</summary>
     public const int HeldPerPairing = 300;
 
+    /// <summary>How many times one pairing may be told within <see cref="ProposalWindow"/> whether a page's logins have a one-time code, as no line records it (THREATS.md T-59).</summary>
+    /// <remarks>The extension asks once for a page that shows a code field and seldom again, so a person's own browsing stays far below it.</remarks>
+    public const int HasCodePerPairing = 60;
+
     /// <summary>How many passwords this process holds in memory for browsers until used; a new one past it lets the oldest go.</summary>
     internal const int MostHeld = 16;
 
@@ -76,6 +80,7 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     private readonly List<HeldPassword> _held = [];
     private ITimer? _heldExpiry;
     private readonly Dictionary<string, List<DateTimeOffset>> _holds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<DateTimeOffset>> _hasCodes = new(StringComparer.Ordinal);
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> _uses = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, string> _versions = new(StringComparer.Ordinal);
@@ -369,6 +374,12 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     /// <param name="now">The time now.</param>
     /// <returns>Whether it is within <see cref="HeldPerPairing"/>, and was counted.</returns>
     internal bool TryHold(string pairing, DateTimeOffset now) => TryCount(_holds, pairing, HeldPerPairing, now);
+
+    /// <summary>Counts an answer to whether a page's logins have a one-time code, or says it is one too many.</summary>
+    /// <param name="pairing">The pairing's name.</param>
+    /// <param name="now">The time now.</param>
+    /// <returns>Whether it is within <see cref="HasCodePerPairing"/>, and was counted.</returns>
+    internal bool TryHasCode(string pairing, DateTimeOffset now) => TryCount(_hasCodes, pairing, HasCodePerPairing, now);
 
     private bool TryCount(Dictionary<string, List<DateTimeOffset>> counts, string pairing, int most, DateTimeOffset now)
     {
@@ -1532,6 +1543,68 @@ public sealed class SessionBrowsers : IBrowserRequests
         return ValueTask.FromResult(Code(request, browser));
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The logins looked at are those a list for the page offers, in every vault unlocked in this process. One that can't be looked in
+    /// leaves the answer open unless another has a code. The question isn't a use of the pairing, and a refused pairing is recorded as ever.
+    /// </remarks>
+    public ValueTask<BrowserHasCodeReply> HasCodeAsync(BrowserHasCodeRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(browser);
+
+        return ValueTask.FromResult(HasCode(request, browser));
+    }
+
+    private BrowserHasCodeReply HasCode(BrowserHasCodeRequest request, BrowserIdentity browser)
+    {
+        if (!TryAdmit(request.Pairing, request.IdentificationKey, browser, out var pairing, out var outcome, out var reason, isUse: false))
+        {
+            return new BrowserHasCodeReply(outcome, reason);
+        }
+
+        if (!LoginLookup.TryRead(request.Url, submitUrl: null, httpAuthentication: false, out var lookup, out _))
+        {
+            return new BrowserHasCodeReply(BrowserOutcome.Refused, "keypaste looks for no login on this page");
+        }
+
+        return new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty)
+        {
+            HasCode = _pairings.TryHasCode(pairing.Id, _clock.GetUtcNow()) ? AnyHasCode(lookup) : null,
+        };
+    }
+
+    /// <summary>Whether a login the page's list would offer may have a one-time code, or null when none is found and a vault could not be looked in.</summary>
+    private bool? AnyHasCode(LoginLookup lookup)
+    {
+        List<Vault> looked = [];
+        var missedOne = false;
+
+        foreach (var serving in Serving())
+        {
+            if (serving._unlockedFor(serving._lifetime) is not { } vault || serving.Match(lookup, out var read) is not null)
+            {
+                missedOne = true;
+                continue;
+            }
+
+            if (read.Candidates.Any(item => item.MayHoldCode))
+            {
+                return true;
+            }
+
+            looked.Add(vault);
+        }
+
+        // The locked ones are read last, so a vault that locks between the two reads is in one of them.
+        var everyOne = !missedOne
+            && _unlockedFor(_lifetime) is { } own
+            && Vouching(own).TrueForAll(vault => looked.Exists(one => ReferenceEquals(one, vault)))
+            && _pairings.Locked().Count == 0;
+
+        return everyOne ? false : null;
+    }
+
     private BrowserCodeReply Code(BrowserCodeRequest request, BrowserIdentity browser)
     {
         if (!TryAdmit(request.Pairing, request.IdentificationKey, browser, out var pairing, out var outcome, out var reason))
@@ -2225,7 +2298,8 @@ public sealed class SessionBrowsers : IBrowserRequests
         BrowserIdentity browser,
         [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out BrowserPairing? proven,
         out BrowserOutcome outcome,
-        out string reason)
+        out string reason,
+        bool isUse = true)
     {
         proven = null;
         (outcome, reason) = (BrowserOutcome.Done, string.Empty);
@@ -2242,7 +2316,7 @@ public sealed class SessionBrowsers : IBrowserRequests
             return false;
         }
 
-        var proof = Prove(pairing, key, browser);
+        var proof = Prove(pairing, key, browser, isUse);
         (proven, outcome, reason) = (proof.Pairing, proof.Outcome, proof.Reason);
         return proven is not null;
     }
@@ -2453,8 +2527,8 @@ public sealed class SessionBrowsers : IBrowserRequests
         }
     }
 
-    /// <summary>Proves a pairing against the vaults unlocked in this process, recording a refusal.</summary>
-    private (BrowserPairing? Pairing, BrowserOutcome Outcome, string Reason) Prove(string id, string identificationKey, BrowserIdentity browser)
+    /// <summary>Proves a pairing against the vaults unlocked in this process, recording a refusal, and its last use when <paramref name="isUse"/>.</summary>
+    private (BrowserPairing? Pairing, BrowserOutcome Outcome, string Reason) Prove(string id, string identificationKey, BrowserIdentity browser, bool isUse = true)
     {
         PairingCheck check;
         BrowserPairing? pairing;
@@ -2475,7 +2549,11 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (pairing is not null)
         {
-            _pairings.Used(id, _clock.GetUtcNow());
+            if (isUse)
+            {
+                _pairings.Used(id, _clock.GetUtcNow());
+            }
+
             return (pairing, BrowserOutcome.Done, string.Empty);
         }
 

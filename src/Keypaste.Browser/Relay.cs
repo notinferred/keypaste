@@ -156,7 +156,7 @@ internal sealed class Relay : IAsyncDisposable
         }
 
         if (action is not (GetDatabaseHash or Associate or TestAssociate or GetLogins or GetLogin or OpenKeypaste or LockDatabase
-            or GeneratePassword or SetLogin or GetTotp or KeepDraft or DiscardDraft or UndoLogin))
+            or GeneratePassword or SetLogin or GetTotp or HasCode or KeepDraft or DiscardDraft or UndoLogin))
         {
             return Error(action, ExtensionError.IncorrectAction);
         }
@@ -189,6 +189,7 @@ internal sealed class Relay : IAsyncDisposable
             GeneratePassword => await GeneratePasswordAsync(inner, replyNonce, knock, outer.GetValueOrDefault("requestID"), stop).ConfigureAwait(false),
             SetLogin or KeepDraft or DiscardDraft or UndoLogin => await SetLoginAsync(action, inner, replyNonce, knock, stop).ConfigureAwait(false),
             GetTotp => await GetTotpAsync(inner, replyNonce, knock, stop).ConfigureAwait(false),
+            HasCode => await HasCodeAsync(inner, replyNonce, stop).ConfigureAwait(false),
             _ => await LockAsync(replyNonce, stop).ConfigureAwait(false),
         };
     }
@@ -719,6 +720,44 @@ internal sealed class Relay : IAsyncDisposable
             }),
             _ => Refusal(GetTotp, reply?.Outcome),
         };
+    }
+
+    /// <summary>
+    /// Asks whether any login of the tab's own site has a one-time code, which no click of the person's stands behind: so it never
+    /// unlocks, starts or knocks on keypaste, whatever the request says. <c>hasCode</c> is left out when keypaste can't say.
+    /// </summary>
+    private async Task<byte[]> HasCodeAsync(Dictionary<string, string> inner, byte[] replyNonce, CancellationToken stop)
+    {
+        var (page, refusal) = await PageAsync(HasCode, inner, knock: false, stop).ConfigureAwait(false);
+
+        if (page is null)
+        {
+            return refusal!;
+        }
+
+        if (!Decides(BrowserFeatures.HasCode))
+        {
+            return Error(HasCode, ExtensionError.IncorrectAction);
+        }
+
+        var request = new BrowserHasCodeRequest(page.Paired.Id, page.Paired.Key, page.Url) { Vault = VaultPath, Session = page.Session };
+
+        if (ApproverProtocol.Encode(request).Length > MessageFramer.MaximumPayloadBytes)
+        {
+            return Error(HasCode, ExtensionError.ActionCancelledOrDenied);
+        }
+
+        var reply = await ExchangeAsync((link, token) => link.HasCodeAsync(request, token), stop).ConfigureAwait(false);
+
+        return reply is { Outcome: BrowserOutcome.Done }
+            ? Sealed(HasCode, replyNonce, writer =>
+            {
+                if (reply.HasCode is { } hasCode)
+                {
+                    writer.WriteString("hasCode", hasCode ? True : False);
+                }
+            })
+            : Refusal(HasCode, reply?.Outcome);
     }
 
     /// <summary>KeePassXC's error for a request the owner did not do: not paired, not open, or refused.</summary>

@@ -393,6 +393,27 @@ public sealed class ApproverBrowserProtocolTests
     }
 
     [Fact]
+    public void Whether_a_page_has_a_code_round_trips_as_yes_no_or_cannot_say_and_is_told_only_when_done()
+    {
+        var question = new BrowserHasCodeRequest("pairing", _key, "https://shop.example/") { Vault = "/v.kdbx", Session = "s" };
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(question), out BrowserHasCodeRequest? decoded));
+        Assert.Equal(question, decoded);
+        Assert.Equal(ApproverMessageKind.BrowserHasCode, ApproverProtocol.KindOf(ApproverProtocol.Encode(question)));
+        Assert.DoesNotContain(_key, question.ToString(), StringComparison.Ordinal);
+
+        foreach (var answer in new bool?[] { true, false, null })
+        {
+            var reply = new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty) { HasCode = answer };
+            Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out BrowserHasCodeReply? decodedReply));
+            Assert.Equal(reply, decodedReply);
+        }
+
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned("""{"kind":"browser-has-code","outcome":2,"reason":"no","has_code":false}"""), out BrowserHasCodeReply? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned("""{"kind":"browser-has-code","outcome":0,"reason":"","has_code":"false"}"""), out BrowserHasCodeReply? _));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(question), out BrowserListRequest? _));
+    }
+
+    [Fact]
     public void A_description_of_a_generate_a_save_or_a_code_leaves_keys_usernames_passwords_and_codes_out()
     {
         var described = string.Join(

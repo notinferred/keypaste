@@ -91,6 +91,12 @@ public enum ApproverMessageKind
 
     /// <summary>The owner telling a peer, before its reply, how many cards are ahead of its request in the waiting line; no request has this kind.</summary>
     Waiting = 35,
+
+    /// <summary>
+    /// A browser's question whether any login of a page has a one-time code, made only on a browser's attachment. 36 and 37 are left
+    /// free, as other unreleased changes name them.
+    /// </summary>
+    BrowserHasCode = 38,
 }
 
 /// <summary>Who a bridge says its client is, for display and counting only (THREATS.md T-3).</summary>

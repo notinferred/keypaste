@@ -122,6 +122,19 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Empty(_vaults.Pairings.Locked());
     }
 
+    /// <summary>A computer that slept past the idle limit wakes with the lock still to run, and a browser asks what is locked meanwhile.</summary>
+    [Fact]
+    public void A_vault_past_its_idle_limit_is_named_as_locked_before_its_lock_runs()
+    {
+        UnlockBoth();
+        Assert.Empty(_vaults.Pairings.Locked());
+
+        _clock.AdvanceWallOnly(AppVaultSession.DefaultIdleTimeout);
+
+        Assert.True(_acme.Session.IsUnlocked);
+        Assert.Equal([Path.GetFileNameWithoutExtension(_fixture.Path_), "acme"], _vaults.Pairings.Locked());
+    }
+
     /// <summary>A sync tool's save of the second vault is merged by that vault's own watch within the poll, said in the title bar while it is in view, and leaves the first alone.</summary>
     [Fact]
     public async Task Another_programs_save_of_the_second_vault_is_merged_within_five_seconds_and_the_first_is_untouched()

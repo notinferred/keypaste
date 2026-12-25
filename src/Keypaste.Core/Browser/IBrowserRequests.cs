@@ -82,4 +82,12 @@ public interface IBrowserRequests
     /// <param name="cancellationToken">Cancelled when the connection goes, or a lock or reload withdraws the request.</param>
     /// <returns>The code, or why none.</returns>
     ValueTask<BrowserCodeReply> CodeAsync(BrowserCodeRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken);
+
+    /// <summary>Says whether any login of a page may have a one-time code, asking nobody, releasing nothing and recording no answer.</summary>
+    /// <param name="request">The pairing, its key and the page.</param>
+    /// <param name="browser">The build the connection attached as.</param>
+    /// <param name="connectionId">The connection it came on.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes, or a lock or reload withdraws the request.</param>
+    /// <returns>The answer, or why none.</returns>
+    ValueTask<BrowserHasCodeReply> HasCodeAsync(BrowserHasCodeRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken);
 }

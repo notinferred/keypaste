@@ -253,6 +253,14 @@ public interface IApproverHandler
     ValueTask<BrowserCodeReply> CodeBrowserAsync(BrowserCodeRequest request, string connectionId, CancellationToken cancellationToken) =>
         ValueTask.FromResult(new BrowserCodeReply(BrowserOutcome.Refused, _noBrowsers));
 
+    /// <summary>Says whether any login of a page has a one-time code, for the browser attached on this connection.</summary>
+    /// <param name="request">The pairing, its key and the page, and the attachment it is made under.</param>
+    /// <param name="connectionId">Who is asking.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
+    /// <returns>The answer, or why none. A handler that answers no browser refuses.</returns>
+    ValueTask<BrowserHasCodeReply> HasCodeBrowserAsync(BrowserHasCodeRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new BrowserHasCodeReply(BrowserOutcome.Refused, _noBrowsers));
+
     /// <summary>What a handler that answers no browser says.</summary>
     private const string _noBrowsers = "this keypaste process does not answer browsers";
 
