@@ -130,7 +130,11 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     }
 
     /// <inheritdoc/>
-    public void Repair(ConnectedAgent agent) => Show(new ConnectAgentViewModel(_access, _tools, _clipboard, () => Show(null), agent));
+    public void Repair(ConnectedAgent agent)
+    {
+        Show(null);
+        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, () => Show(null), agent);
+    }
 
     /// <inheritdoc/>
     public void Disconnect(ConnectedAgent agent) => Show(new DisconnectSheetViewModel(_access, _tools, _clipboard, agent, () => Show(null)));
@@ -177,7 +181,8 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// <param name="toolId">The tool to connect, or null to ask which.</param>
     internal void OpenConnect(string? toolId)
     {
-        Show(new ConnectAgentViewModel(_access, _tools, _clipboard, () => Show(null)));
+        Show(null);
+        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, () => Show(null));
 
         if (toolId is not null)
         {
