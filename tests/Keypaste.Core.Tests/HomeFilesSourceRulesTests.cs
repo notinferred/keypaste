@@ -25,6 +25,7 @@ public sealed partial class HomeFilesSourceRulesTests
         ["ProcessTemporaryDirectory.cs"] = "the system's temporary folder",
         ["FifoFile.cs"] = "a run's FIFO folder in the system's temporary folder",
         ["McpConfigFile.cs"] = "an AI tool's configuration",
+        ["McpOwnQuestion.cs"] = "an AI tool's policy file, removed when it holds only what keypaste wrote",
         ["BrowserHosts.cs"] = "a browser's native host manifest",
         ["LoginItem.cs"] = "the system's open-at-login entry",
         ["LinuxCliLink.cs"] = "the terminal's keypaste link",
