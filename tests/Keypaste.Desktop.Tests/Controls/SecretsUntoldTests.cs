@@ -128,6 +128,9 @@ public sealed class SecretsUntoldTests
             Typed(window, box, declared, kept.TakesKeys);
         }
 
+        // Typing can draw a value anew, as a project's cell does.
+        shown = SecretControls.DrawnIn(window, SecretControls.IsRevealed);
+        Assert.Empty(_places[place].Draws.Except(boxes.Concat(shown).Select(drawn => drawn.Declared.Key)));
         Revealed(window, shown);
     });
 
