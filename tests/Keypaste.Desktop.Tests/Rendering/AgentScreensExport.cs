@@ -87,7 +87,7 @@ public sealed class AgentScreensExport
             on.Connect().Tiles[^1].IsTaken = true;
             on.Screen.Connect!.ContinueCommand.Execute(null);
         });
-        Screen("AA7-add-and-change-second-tool-see", Claude(), on => on.Connect().ContinueCommand.Execute(null));
+        Screen("AA7-add-and-change-second-tool-see", Made(), on => on.Connect().ContinueCommand.Execute(null));
     });
 
     [Fact]
@@ -100,22 +100,32 @@ public sealed class AgentScreensExport
         Screen("AA2-agent-page-not-loaded", Claude(AgentPresence.NotLoaded), _ => { });
         Screen("AA2-agent-page-can-see", Claude(), on => on.OpenMenu("Can see"));
         Screen("AA2-agent-page-suggest-settings", Claude(), on => on.OpenMenu("Suggest settings"));
-        Screen("AA2-agent-page-can-see-all-items", Claude(), on => Sees(on, "Projects…").Tiles[0].IsTaken = true);
-        Screen("AA2-agent-page-can-see-some-projects", Claude(_others), on => Leave(Sees(on, "Projects…"), "mobile-api"));
-        Screen("AA2-agent-page-can-see-you-pick", Claude(), on => Pick(Sees(on, "You pick…")));
+        Screen("AA2-agent-page-can-see-all-items", Claude(), on =>
+        {
+            Kept(on, "Projects…", picker => picker.Tiles[0].IsTaken = true);
+            on.Screen.See!.Picker.Tiles[0].IsTaken = true;
+        });
+        Screen("AA2-agent-page-can-see-some-projects", Claude(_others), on => Kept(on, "Projects…", picker => Leave(picker, "mobile-api")));
+        Screen("AA2-agent-page-can-see-you-pick", Claude(), on => Kept(on, "You pick…", Pick));
         Screen("AA2-agent-page-narrow", Claude(), on => on.Screen.Open(on.Screen.Agents[0]), width: 640);
         Screen("AA1-connect-ask", Claude(), on => on.When(1));
         Screen("AA1-connect-ask-every-time", Claude(), on => on.When(0));
         Screen("AA1-connect-ask-you-pick", Claude(), on => on.When(2));
         Screen("AA1-connect-dont-ask", Claude(), on => on.When(3));
-        Screen("AA7-add-and-change-agent-page", Claude(), _ => { });
-        Screen("AA7-add-and-change-agent-page-open", Claude(), on => on.Row("Add and change items").PressCommand.Execute(null));
+        Screen("AA7-add-and-change-agent-page", Made(), _ => { });
+        Screen("AA7-add-and-change-agent-page-open", Made(), on =>
+        {
+            on.Row("Add and change items").PressCommand.Execute(null);
+            on.ScrollToEnd();
+        });
         Screen("add-a-project-or-item", Claude(), on =>
         {
             on.Screen.Page!.AddPlaceCommand.Execute(null);
             on.Screen.AddPlaces!.Rows[1].Toggle();
         });
     });
+
+    private static AgentsSample Made() => new AgentsSample().WithClaude().WithDeeds(made: true).Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
 
     private static AgentsSample Claude(AgentPresence presence, params string[] others) =>
         new AgentsSample(others).WithClaude(presence).WithDeeds().Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
@@ -132,6 +142,14 @@ public sealed class AgentScreensExport
     {
         on.Row("Can see").Choices.Single(each => each.Label == choice).Command!.Execute(null);
         return on.Screen.See!.Picker;
+    }
+
+    // The drawings show the sheet over a page that already holds what it chooses.
+    private static void Kept(DrawnScreen on, string choice, Action<SeenPickerViewModel> choose)
+    {
+        choose(Sees(on, choice));
+        on.Screen.See!.SaveCommand.Execute(null);
+        Sees(on, choice);
     }
 
     private static void Leave(SeenPickerViewModel picker, string project)
@@ -203,6 +221,8 @@ public sealed class AgentScreensExport
         {
             using var _ = sample;
             using RenderedShell app = new();
+            app.Clock.AdvanceWallOnly(AgentsSample.Now - app.Clock.GetUtcNow());
+            app.Clock.Zone = TimeZoneInfo.Utc;
             app.Window.Width = width;
             app.Window.Height = 800;
             app.Window.SetRenderScaling(_scale);
@@ -294,6 +314,12 @@ public sealed class AgentScreensExport
         {
             Screen.Page!.ChangeWhenCommand.Execute(null);
             Screen.When!.Tiles[tile].IsTaken = true;
+        }
+
+        internal void ScrollToEnd()
+        {
+            WindowInput.Drain();
+            app.Window.GetVisualDescendants().OfType<AgentPageView>().Single().FindAncestorOfType<ScrollViewer>()!.ScrollToEnd();
         }
 
         internal AgentSettingRow Row(string name) => Screen.Page!.Uses.Concat(Screen.Page.Others).Single(row => Word.Join(row.Name) == name);

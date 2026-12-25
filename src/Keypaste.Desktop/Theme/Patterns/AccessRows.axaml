@@ -93,6 +93,9 @@
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <Style Selector="ctl|WordsText.may-name, ctl|WordsText.may-value, MenuItem ctl|WordsText">
+    <Setter Property="NameRoom" Value="{StaticResource KpAccessNameRoom}" />
+  </Style>
   <Style Selector="TextBlock.may-name">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />

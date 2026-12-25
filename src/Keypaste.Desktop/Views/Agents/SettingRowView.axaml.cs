@@ -33,6 +33,7 @@ internal sealed partial class SettingRowView : UserControl
     private void Offer()
     {
         _menu.ItemsSource = _row?.Choices;
+        _menu.FlyoutPresenterClasses.Set("answers", _row is { HasSigns: true });
         _button.Flyout = _row is { HasMenu: true } ? _menu : null;
     }
 }

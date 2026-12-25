@@ -152,6 +152,12 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpAccessRowGap}" />
   </Style>
+  <Style Selector="StackPanel.section-links > Button.link, Grid.section-head > Button.link.label">
+    <Setter Property="Margin" Value="{StaticResource KpInlineLinkOutset}" />
+  </Style>
+  <Style Selector="StackPanel.place-actions.agent">
+    <Setter Property="Spacing" Value="{StaticResource KpAgentActionsGap}" />
+  </Style>
   <Style Selector="Button.link.rest">
     <Setter Property="Margin" Value="{StaticResource KpAgentRestMargin}" />
     <Setter Property="HorizontalAlignment" Value="Left" />
@@ -163,6 +169,7 @@
     <Setter Property="Spacing" Value="{StaticResource KpSheetTitleGap}" />
   </Style>
   <Style Selector="StackPanel.sheet-title > StackPanel">
+    <Setter Property="Spacing" Value="{StaticResource KpSheetSubtitleGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.starts-as">
@@ -289,9 +296,12 @@
     <Setter Property="BorderBrush" Value="{DynamicResource KpCheckboxRing}" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <Style Selector="Grid.tick-row > TextBlock.place-count">
+    <Setter Property="Margin" Value="0" />
+  </Style>
   <Style Selector="Border.tick.on, Border.tick.partly">
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Background" Value="{DynamicResource KpAccent}" />
+    <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
   </Style>
   <Style Selector="Border.tick.included">
     <Setter Property="BorderThickness" Value="0" />
@@ -299,7 +309,8 @@
   </Style>
   <Style Selector="Border.tick ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpCheckboxSize}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpOnAccent}" />
+    <Setter Property="StrokeThickness" Value="{StaticResource KpTickStroke}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
   </Style>
   <Style Selector="Border.tick.included ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
@@ -307,6 +318,6 @@
   <Style Selector="Border.tick Border">
     <Setter Property="Width" Value="{StaticResource KpCheckboxMixedWidth}" />
     <Setter Property="Height" Value="{StaticResource KpCheckboxMixedHeight}" />
-    <Setter Property="Background" Value="{DynamicResource KpOnAccent}" />
+    <Setter Property="Background" Value="{DynamicResource AccentButtonForeground}" />
   </Style>
 </Styles>

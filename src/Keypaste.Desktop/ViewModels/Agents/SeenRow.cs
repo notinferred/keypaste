@@ -43,7 +43,7 @@ internal sealed partial class SeenRow(string name, Action? toggle) : ObservableO
 
     /// <summary>Whether it is ticked, by itself or as part of a place that is.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Status), nameof(IsFull))]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(IsFull), nameof(IsSolid), nameof(IsFaint))]
     internal partial bool IsOn { get; set; }
 
     /// <summary>Whether something it holds is ticked and not all of it.</summary>
@@ -53,11 +53,17 @@ internal sealed partial class SeenRow(string name, Action? toggle) : ObservableO
 
     /// <summary>Whether a place it is in is ticked, which covers it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Status), nameof(IsFull))]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(IsFull), nameof(IsSolid), nameof(IsFaint))]
     internal partial bool IsIncluded { get; set; }
 
     /// <summary>Whether its box shows a tick, its own or its place's.</summary>
     internal bool IsFull => IsOn || IsIncluded;
+
+    /// <summary>Whether its tick shows as its own: an item its place covers is ticked like any other, since the place is ticked beside it.</summary>
+    internal bool IsSolid => IsOn || (IsIncluded && Lists is null);
+
+    /// <summary>Whether its tick shows as the place's around it.</summary>
+    internal bool IsFaint => IsIncluded && Lists is not null;
 
     /// <summary>Whether its name is in words rather than one in code.</summary>
     internal bool IsWords => !IsName;

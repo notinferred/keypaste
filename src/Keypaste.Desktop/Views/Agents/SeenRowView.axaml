@@ -7,7 +7,7 @@
   <Panel>
     <TextBlock Classes="section-heading" Text="{Binding Name}" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsHeading}" />
     <Grid Classes="tick-row" Classes.inside="{Binding IsInside}" ColumnDefinitions="Auto,Auto,*,Auto" Background="Transparent" IsVisible="{Binding !IsHeading}">
-      <Border Classes="tick" Classes.on="{Binding IsOn}" Classes.included="{Binding IsIncluded}" Classes.partly="{Binding IsPartly}">
+      <Border Classes="tick" Classes.on="{Binding IsSolid}" Classes.included="{Binding IsFaint}" Classes.partly="{Binding IsPartly}">
         <Panel>
           <ctl:KpIcon Icon="check" IsVisible="{Binding IsFull}" />
           <Border IsVisible="{Binding IsPartly}" />

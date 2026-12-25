@@ -190,7 +190,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
             }
 
             Agents[index].Agent = agent;
-            Agents[index].Overrides = known.Count < 2 ? 0 : new AccessPage(_access, Who.Agent(agent.Name), false, _clock.GetLocalNow(), _ => null).OverrideCount;
+            Agents[index].Overrides = known.Count < 2 ? 0 : new AgentAccessPage(_access, Who.Agent(agent.Name), false, _clock.GetLocalNow(), _ => null).OverrideCount;
         }
 
         ShowRight();

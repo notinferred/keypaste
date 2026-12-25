@@ -9,7 +9,7 @@ namespace Keypaste.Core.Agents;
 /// <param name="isAlone">Whether it is the only agent, whose page then holds what all agents have as well.</param>
 /// <param name="now">The time.</param>
 /// <param name="itemName">An item's name by its UUID, or null where it is gone.</param>
-public sealed class AccessPage(IAccessReader reader, Who who, bool isAlone, DateTimeOffset now, Func<string, string?> itemName)
+public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone, DateTimeOffset now, Func<string, string?> itemName)
 {
     // A project no vault has, whose environments are judged by kind alone, so a row for all of one kind says what a project without settings of its own gets.
     private const string _noProject = "keypaste-any-project";

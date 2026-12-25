@@ -36,12 +36,12 @@ internal sealed partial class SeenPickerViewModel : ObservableObject
         _pickedTile = new("square-check", Strings.YouPick, () => Take(SeenKind.Picked));
         Tiles = [_allTile, _projectsTile, _pickedTile];
 
-        ProjectRows = [EveryProject(), .. holds.Projects.Select(project => Project(project, isInside: true))];
+        ProjectRows = [EveryProject(isAlone: true), .. holds.Projects.Select(project => Project(project, isInside: true))];
         Places =
         [
             new SeenRow(ShownName.Of(holds.Name), null),
             new SeenRow(Strings.AllItems, ToggleEverything) { Icon = "layers", Count = Number(holds.Items.Count), Lists = () => holds.Items, Holds = () => _everything },
-            .. holds.Projects.Count == 0 ? [] : (IEnumerable<SeenRow>)[new SeenRow(Strings.Projects, null), EveryProject(), .. holds.Projects.Select(project => Project(project, isInside: false))],
+            .. holds.Projects.Count == 0 ? [] : (IEnumerable<SeenRow>)[new SeenRow(Strings.Projects, null), EveryProject(isAlone: false), .. holds.Projects.Select(project => Project(project, isInside: false))],
             .. holds.Folders.Count == 0 ? [] : (IEnumerable<SeenRow>)[new SeenRow(Strings.Folders, null), NoFolder(), .. holds.Folders.Select(Folder)],
         ];
         Place = Places[1];
@@ -65,7 +65,7 @@ internal sealed partial class SeenPickerViewModel : ObservableObject
     /// <summary>Whether places and items show under the tiles.</summary>
     internal bool ShowsPicker => Kind == SeenKind.Picked;
 
-    /// <summary>All projects, then each.</summary>
+    /// <summary>All projects, then each, without a count of their items.</summary>
     internal IReadOnlyList<SeenRow> ProjectRows { get; }
 
     /// <summary>The vault's places, as the sidebar lists them.</summary>
@@ -130,10 +130,10 @@ internal sealed partial class SeenPickerViewModel : ObservableObject
         Update();
     }
 
-    private SeenRow EveryProject() => new(Strings.AllProjects, ToggleAllProjects)
+    private SeenRow EveryProject(bool isAlone) => new(Strings.AllProjects, ToggleAllProjects)
     {
         Icon = "box",
-        Count = Number(_holds.Items.Count(item => item.Projects.Count > 0)),
+        Count = isAlone ? string.Empty : Number(_holds.Items.Count(item => item.Projects.Count > 0)),
         Lists = () => _holds.Items.Where(item => item.Projects.Count > 0),
         Holds = () => _allProjects,
     };
@@ -143,7 +143,7 @@ internal sealed partial class SeenPickerViewModel : ObservableObject
         Icon = "box",
         IsName = true,
         IsInside = isInside,
-        Count = Number(_holds.Items.Count(item => IsIn(item.Projects, project.Id))),
+        Count = isInside ? string.Empty : Number(_holds.Items.Count(item => IsIn(item.Projects, project.Id))),
         Lists = () => _holds.Items.Where(item => IsIn(item.Projects, project.Id)),
         Holds = () => _projects.Contains(project.Id),
         IsCovered = () => _allProjects,
@@ -161,7 +161,7 @@ internal sealed partial class SeenPickerViewModel : ObservableObject
     // The items in no folder have no place a setting could name, so its tick is theirs.
     private SeenRow NoFolder()
     {
-        IEnumerable<HeldItem> loose = _holds.Items.Where(item => item.Folders.Count == 0);
+        IEnumerable<HeldItem> loose = _holds.Items.Where(item => item is { Folders.Count: 0, Projects.Count: 0 });
         return new SeenRow(Strings.NoFolder, () => FlipAll(loose)) { Count = Number(loose.Count()), Lists = () => loose, Holds = () => loose.Any() && loose.All(Sees) };
     }
 
@@ -239,7 +239,13 @@ internal sealed partial class SeenPickerViewModel : ObservableObject
     {
         var seen = _holds.Items.Count(Sees);
 
-        foreach (var row in ProjectRows.Concat(Places).Where(row => !row.IsHeading))
+        // Under the Projects tile each project's own box shows what is ticked, so All projects says only whether it is.
+        foreach (var row in ProjectRows)
+        {
+            row.Refresh(_everything, false);
+        }
+
+        foreach (var row in Places.Where(row => !row.IsHeading))
         {
             row.Refresh(_everything && row != Places[1], row.Lists!().Any(Sees));
         }

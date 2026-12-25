@@ -5,7 +5,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>An agent's page says what the engine would answer, and each change of it comes to what the person chose.</summary>
 [Trait("Level", "Integration")]
-public sealed class AccessPageTests : IDisposable
+public sealed class AgentAccessPageTests : IDisposable
 {
     private static readonly Who _claude = Who.Agent("Claude Code");
     private static readonly Who _cursor = Who.Agent("Cursor");
@@ -16,7 +16,7 @@ public sealed class AccessPageTests : IDisposable
     private readonly AskedKey _production;
     private readonly AskedKey _login;
 
-    public AccessPageTests()
+    public AgentAccessPageTests()
     {
         _database = _vault.Key("keypaste-services", "dev", "DATABASE_URL");
         _production = _vault.Key("keypaste-services", "production", "DATABASE_URL");
@@ -26,7 +26,7 @@ public sealed class AccessPageTests : IDisposable
 
     public void Dispose() => _vault.Dispose();
 
-    private AccessPage Page(Who? who = null, bool isAlone = true) => new(_vault, who ?? _claude, isAlone, _now, _ => "Northwind");
+    private AgentAccessPage Page(Who? who = null, bool isAlone = true) => new(_vault, who ?? _claude, isAlone, _now, _ => "Northwind");
 
     private static string Line(AccessRow row) => $"{Word.Join(row.Name)}: {row.AnswerWords} {row.EndWords(_now)}".TrimEnd();
 
@@ -35,7 +35,7 @@ public sealed class AccessPageTests : IDisposable
     {
         Assert.Equal(["Development: Asks once", "Production: Asks once", "Everything else: Asks", "Private keys and passkeys: Asks"], Page().CanUse().Select(Line));
         Assert.Equal("Read values into the conversation: Asks", Line(Assert.Single(Page().Doing(AccessActions.Read))));
-        Assert.Equal(["Make new secrets: Follows the project", "Save keys it was given: Asks", "Edit, move and Trash: Asks", "Replace secrets: Asks", "Delete forever: Asks"], AccessPage.Changes.Select(action => Line(Assert.Single(Page().Doing(action)))));
+        Assert.Equal(["Make new secrets: Follows the project", "Save keys it was given: Asks", "Edit, move and Trash: Asks", "Replace secrets: Asks", "Delete forever: Asks"], AgentAccessPage.Changes.Select(action => Line(Assert.Single(Page().Doing(action)))));
         Assert.Equal(WhenItAsks.PerProject, Page().When());
         Assert.Equal("All projects", SeenChoice.Of(_vault.Current, _claude).Words());
     }
@@ -59,7 +59,7 @@ public sealed class AccessPageTests : IDisposable
         _vault.Keep(_vault.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Use, new AccessPlace { Vault = _vault.Current.Vault, Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) }, null, AccessRule.Allow)));
         _vault.Keep(_vault.Current.With(new AccessSentence(AccessStatement.NewId(), _claude, AccessActions.Use, new AccessPlace { Vault = _vault.Current.Vault, Stages = StageKind.Production }, null, AccessRule.Block)));
         var start = _vault.Current.Sentences;
-        AccessRow[] rows = [.. Page(isAlone: isAlone).CanUse(), .. AccessPage.Changes.Prepend(AccessActions.Read).SelectMany(action => Page(isAlone: isAlone).Doing(action))];
+        AccessRow[] rows = [.. Page(isAlone: isAlone).CanUse(), .. AgentAccessPage.Changes.Prepend(AccessActions.Read).SelectMany(action => Page(isAlone: isAlone).Doing(action))];
 
         foreach (var row in rows)
         {
@@ -71,7 +71,7 @@ public sealed class AccessPageTests : IDisposable
                     var page = Page(isAlone: isAlone);
                     _vault.Keep(page.Answer(row, answer, end)(_vault.Current));
                     var after = Page(isAlone: isAlone);
-                    var same = after.CanUse().Concat(AccessPage.Changes.Prepend(AccessActions.Read).SelectMany(after.Doing)).FirstOrDefault(one => one.Place == row.Place && one.Actions == row.Actions && one.Kinds.SequenceEqual(row.Kinds));
+                    var same = after.CanUse().Concat(AgentAccessPage.Changes.Prepend(AccessActions.Read).SelectMany(after.Doing)).FirstOrDefault(one => one.Place == row.Place && one.Actions == row.Actions && one.Kinds.SequenceEqual(row.Kinds));
 
                     // A place's own row goes once it only asks, as anything does.
                     Assert.True(same is null ? answer == AccessRule.Ask : same.Answer == answer, $"{Line(row)}, asked for {answer} until {end}: {(same is null ? "gone" : Line(same))}");
@@ -157,7 +157,7 @@ public sealed class AccessPageTests : IDisposable
         var own = Assert.Single(page.Overrides());
         Assert.Equal("Production: Never", Line(own));
         Assert.Equal(AccessRule.Ask, Page(isAlone: false).CanUse()[1].Answer);
-        _vault.Keep(AccessPage.Remove(own)(_vault.Current));
+        _vault.Keep(AgentAccessPage.Remove(own)(_vault.Current));
         Assert.Empty(page.Overrides());
     }
 

@@ -7,7 +7,7 @@
 
   <Style Selector="Border.claim.agent-request">
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="BoxShadow" Value="{StaticResource KpShadowAgentCard}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpShadowAgentCard}" />
   </Style>
   <Style Selector=".opaque Border.claim.agent-request">
     <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />

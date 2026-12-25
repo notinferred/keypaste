@@ -378,7 +378,12 @@
   <x:Double x:Key="KpAccessNeverHeight">2</x:Double>
   <x:Double x:Key="KpAccessSignGap">4</x:Double>
   <x:Double x:Key="KpAccessAnswerGap">7</x:Double>
+  <x:Double x:Key="KpAccessNameRoom">6</x:Double>
   <x:Double x:Key="KpAccessMenuWidth">220</x:Double>
+  <x:Double x:Key="KpAccessAnswersMenuWidth">230</x:Double>
+  <x:Double x:Key="KpAccessMenuGap">10</x:Double>
+  <x:Double x:Key="KpAgentActionsGap">6</x:Double>
+  <x:Double x:Key="KpSheetSubtitleGap">3</x:Double>
   <x:Double x:Key="KpAgentToolMarkSize">20</x:Double>
   <x:Double x:Key="KpAgentMarksGap">9</x:Double>
   <Thickness x:Key="KpAgentMarksMargin">0,4,0,0</Thickness>
@@ -397,7 +402,7 @@
   <Thickness x:Key="KpToolTilesMargin">0,16,0,0</Thickness>
   <Thickness x:Key="KpSeenLabelMargin">0,18,0,6</Thickness>
   <Thickness x:Key="KpSeenListMargin">0,10,0,0</Thickness>
-  <Thickness x:Key="KpSeenRowsPad">0,5</Thickness>
+  <Thickness x:Key="KpSeenRowsPad">0,6</Thickness>
   <x:Double x:Key="KpSeenRowsMostHeight">318</x:Double>
   <Thickness x:Key="KpSeenInsideMargin">24,0,0,0</Thickness>
   <x:Double x:Key="KpSeenFindHeight">36</x:Double>
@@ -405,11 +410,12 @@
   <Thickness x:Key="KpSeenFindPad">10,0</Thickness>
   <x:Double x:Key="KpSeenColumnsHeight">318</x:Double>
   <x:Double x:Key="KpSeenPlacesWidth">216</x:Double>
-  <Thickness x:Key="KpSeenPlacesPad">6,8</Thickness>
+  <Thickness x:Key="KpSeenPlacesPad">6,8,6,0</Thickness>
   <Thickness x:Key="KpSeenPlacePad">8,0</Thickness>
   <Thickness x:Key="KpSeenHeadingPad">8,10,8,4</Thickness>
   <Thickness x:Key="KpSeenFirstHeadingPad">8,0,8,4</Thickness>
   <x:Double x:Key="KpSeenPlaceGap">8</x:Double>
+  <x:Double x:Key="KpTickStroke">2.7</x:Double>
   <Thickness x:Key="KpHairlineRight">0,0,1,0</Thickness>
   <!-- A sign-in frame's facts, wider apart than other cards'. -->
   <x:Double x:Key="KpCardFrameFactGap">12</x:Double>

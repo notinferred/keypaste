@@ -5,7 +5,8 @@
              xmlns:agents="using:Keypaste.Desktop.Views.Agents"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              x:Class="Keypaste.Desktop.Views.Agents.WhenSheetView"
-             x:DataType="vm:WhenSheetViewModel">
+             x:DataType="vm:WhenSheetViewModel"
+             ClipToBounds="False">
   <Grid RowDefinitions="*,Auto" ctl:FormKeys.Cancel="{Binding CloseCommand}">
     <ScrollViewer Classes="sheets-scroll">
     <StackPanel>

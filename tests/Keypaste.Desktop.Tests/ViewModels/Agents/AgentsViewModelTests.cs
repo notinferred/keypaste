@@ -250,8 +250,10 @@ public sealed class AgentsViewModelTests
         Assert.Equal(["GitHub recovery codes", "github.com", "github-deploy"], picker.Items.Select(row => row.Name));
         picker.Items[0].Toggle();
         Assert.Equal("12", picker.Tiles[2].Small);
-        picker.Find = "router";
-        Assert.True(Assert.Single(picker.Items).IsIncluded);
+        picker.Find = "Host 3";
+        var covered = Assert.Single(picker.Items);
+        Assert.True(covered is { IsIncluded: true, IsSolid: true, IsFaint: false });
+        Assert.True(picker.Places.Single(row => row.Name == AgentsSample.Services) is { IsIncluded: true, IsSolid: false, IsFaint: true });
         picker.Items[0].Toggle();
         Assert.Equal("12", picker.Tiles[2].Small);
         Assert.True(picker.Places[1].IsPartly);
@@ -260,6 +262,17 @@ public sealed class AgentsViewModelTests
         Assert.Equal(8, picker.Items.Count);
         picker.Places[1].Toggle();
         Assert.Same(SeenChoice.Everything, picker.Choice);
+    }
+
+    [Fact]
+    public void Under_the_projects_tile_each_project_has_its_own_tick_and_all_projects_only_says_all()
+    {
+        using AgentsSample on = new("shopfront", "mobile-api");
+        SeenPickerViewModel picker = new(on.Holds, SeenChoice.EveryProject);
+        Assert.All(picker.ProjectRows, row => Assert.Equal(row.Name, row.Spoken));
+        picker.ProjectRows[0].Toggle();
+        picker.ProjectRows[3].Toggle();
+        Assert.Equal([Strings.NotTicked, Strings.Ticked, Strings.Ticked, Strings.NotTicked], picker.ProjectRows.Select(row => row.Status));
     }
 
     [Fact]

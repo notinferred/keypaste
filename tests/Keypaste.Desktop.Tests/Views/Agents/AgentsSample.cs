@@ -121,12 +121,13 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     }
 
     /// <summary>What the drawings' agent did today.</summary>
-    internal AgentsSample WithDeeds()
+    /// <param name="made">Whether making a secret is among it.</param>
+    internal AgentsSample WithDeeds(bool made = false)
     {
+        AgentDeed Used(string words, string name, int minutes) => new([new Word(words), new Word(name, IsName: true)], Now.AddMinutes(-minutes));
         _deeds.AddRange(
         [
-            new([new Word("3 commands used "), new Word("DATABASE_URL", IsName: true)], Now.AddMinutes(-2)),
-            new([new Word("A web request used "), new Word("RESEND_API_KEY", IsName: true)], Now.AddMinutes(-8)),
+            .. made ? [Used("Made ", "SESSION_SECRET", 2), Used("3 commands used ", "DATABASE_URL", 8)] : (IEnumerable<AgentDeed>)[Used("3 commands used ", "DATABASE_URL", 2), Used("A web request used ", "RESEND_API_KEY", 8)],
             new([new Word("Denied "), new Word("VERCEL_TOKEN", IsName: true)], new DateTimeOffset(2026, 12, 24, 9, 38, 0, TimeSpan.Zero)),
         ]);
         return this;
@@ -177,7 +178,7 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
             Item("release-checklist", "file-text", isName: true),
             Item("GitHub recovery codes", "password"),
             Item(".env.release", "braces", isName: true) with { Projects = [ProjectId(Services)] },
-            Item("Home router", "globe") with { Folders = ["Host"] },
+            Item("Home router", "globe"),
             Item(".env", "braces", isName: true) with { Projects = [ProjectId(Services)] },
             Item("dashboard.contoso.com", "globe"),
             Item("Apple Developer", "file-text"),
@@ -191,7 +192,7 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
 
         items.AddRange(otherProjects.SelectMany(project => Enumerable.Range(1, 2).Select(number => Item($"{project}-{number}", "braces", isName: true) with { Projects = [ProjectId(project)] })));
         items.AddRange(Enumerable.Range(1, 9).Select(number => Item($"CV {number}", "file-text") with { Folders = ["CV"] }));
-        items.AddRange(Enumerable.Range(1, 7).Select(number => Item($"Host {number}", "globe") with { Folders = ["Host"] }));
+        items.AddRange(Enumerable.Range(1, 8).Select(number => Item($"Host {number}", "globe") with { Folders = ["Host"] }));
         items.AddRange(Enumerable.Range(1, 7).Select(number => Item($"imports {number}", "file-text") with { Folders = ["imports"] }));
         items.AddRange(Enumerable.Range(1, 341 - items.Count).Select(number => Item($"Login {number}", "globe")));
 

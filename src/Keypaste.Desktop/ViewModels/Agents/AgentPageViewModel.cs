@@ -22,7 +22,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private readonly TimeProvider _clock;
     private readonly IAgentPageOwner _owner;
     private Dictionary<string, string> _titles = new(StringComparer.OrdinalIgnoreCase);
-    private AccessPage _page = null!;
+    private AgentAccessPage _page = null!;
     private bool _showsReading;
     private bool _showsChanges;
 
@@ -121,7 +121,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         Agent = agent;
         IsBesideAll = agent is not null && _access.Agents.Count > 1;
         _titles = _access.Holds.Items.DistinctBy(item => item.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(item => item.Id, item => item.Title, StringComparer.OrdinalIgnoreCase);
-        _page = new AccessPage(_access, agent is null ? Who.AllAgents : Who.Agent(agent.Name), !IsBesideAll, Now, _titles.GetValueOrDefault);
+        _page = new AgentAccessPage(_access, agent is null ? Who.AllAgents : Who.Agent(agent.Name), !IsBesideAll, Now, _titles.GetValueOrDefault);
         AllMarks = IsAll ? [.. _access.Agents.Select(each => Marks.OfTool(each.Tool)).OfType<string>().Distinct(StringComparer.Ordinal)] : [];
         LoadWords = AwaitsLoad ? LoadWordsOf(agent!) : [];
 
@@ -254,7 +254,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
     private IEnumerable<AgentSettingWords> Changing()
     {
-        var parts = AccessPage.Changes.Select(_page.Doing).ToList();
+        var parts = AgentAccessPage.Changes.Select(_page.Doing).ToList();
         var follows = parts[0][0].FollowsUse ? _page.CanUse().Where(row => row.Kinds.Count == 0).Select(row => row.Answer) : [];
         List<AccessRule> answers = [.. parts.SelectMany(rows => rows).Where(row => !row.FollowsUse).Select(row => row.Answer), .. follows];
 
@@ -294,7 +294,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     {
         if (row.Actions == AccessActions.Make)
         {
-            yield return Choice(Strings.FollowsTheProject, row.FollowsUse, AccessPage.Remove(row));
+            yield return Choice(Strings.FollowsTheProject, row.FollowsUse, AgentAccessPage.Remove(row));
         }
 
         foreach (var answer in new[] { AccessRule.Ask, AccessRule.Allow, AccessRule.Block })
@@ -312,8 +312,8 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     // Asks takes an answer away where that is what is left without it; where something wider answers otherwise, only Remove does.
     private IEnumerable<AgentSettingChoice> Removes(AccessRow row) => (IsBesideAll, row) switch
     {
-        (true, _) => Following(AccessPage.Remove(row)),
-        (_, { IsOwn: true, Answer: AccessRule.Ask }) => [AgentSettingChoice.Rule, Choice(Strings.Remove, false, AccessPage.Remove(row))],
+        (true, _) => Following(AgentAccessPage.Remove(row)),
+        (_, { IsOwn: true, Answer: AccessRule.Ask }) => [AgentSettingChoice.Rule, Choice(Strings.Remove, false, AgentAccessPage.Remove(row))],
         _ => [],
     };
 }

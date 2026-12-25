@@ -21,7 +21,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-        <StackPanel Grid.Column="2" Classes="place-actions" IsVisible="{Binding !IsAll}">
+        <StackPanel Grid.Column="2" Classes="place-actions agent" IsVisible="{Binding !IsAll}">
           <Button Name="Repair" Content="{x:Static res:Strings.RepairLabel}" Command="{Binding RepairCommand}" />
           <Button Name="Disconnect" Content="{x:Static res:Strings.DisconnectLabel}" Command="{Binding DisconnectCommand}" />
         </StackPanel>
@@ -40,8 +40,8 @@
           <Grid Classes="section-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="section-heading" Text="{x:Static res:Strings.CanUse}" />
             <StackPanel Grid.Column="1" Classes="section-links">
-              <Button Name="ChangeWhen" Classes="link sm" Content="{Binding WhenWords}" Command="{Binding ChangeWhenCommand}" />
-              <Button Name="AddPlace" Classes="link sm" Content="{x:Static res:Strings.AddAProjectOrItem}" Command="{Binding AddPlaceCommand}" />
+              <Button Name="ChangeWhen" Classes="link label" Content="{Binding WhenWords}" Command="{Binding ChangeWhenCommand}" />
+              <Button Name="AddPlace" Classes="link label" Content="{x:Static res:Strings.AddAProjectOrItem}" Command="{Binding AddPlaceCommand}" />
             </StackPanel>
           </Grid>
           <agents:SettingRowsView Name="UseRows" DataContext="{Binding Uses}" />
@@ -55,7 +55,7 @@
         <StackPanel Classes="section" IsVisible="{Binding IsBesideAll}">
           <Grid Classes="section-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="section-heading" Text="{Binding OwnHeading}" />
-            <Button Grid.Column="1" Name="AddOverride" Classes="link sm" Content="{x:Static res:Strings.AddAnOverride}">
+            <Button Grid.Column="1" Name="AddOverride" Classes="link label" Content="{x:Static res:Strings.AddAnOverride}">
               <Button.Flyout>
                 <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding OverrideChoices}" ItemContainerTheme="{StaticResource CommandItem}" />
               </Button.Flyout>
@@ -68,7 +68,7 @@
         <StackPanel Classes="section" IsVisible="{Binding ShowsToday}">
           <Grid Classes="section-head" ColumnDefinitions="*,Auto">
             <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Today}" />
-            <Button Grid.Column="1" Name="OpenLog" Classes="link sm" Content="{x:Static res:Strings.ActivityLog}" Command="{Binding ShowLogCommand}" />
+            <Button Grid.Column="1" Name="OpenLog" Classes="link label" Content="{x:Static res:Strings.ActivityLog}" Command="{Binding ShowLogCommand}" />
           </Grid>
           <ItemsControl Name="TodayRows" Classes="recent-rows" ItemsSource="{Binding Today}">
             <ItemsControl.ItemTemplate>

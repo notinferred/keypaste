@@ -163,7 +163,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     {
         var who = Who.Agent(AgentName);
         var isFirst = _access.Agents.All(agent => string.Equals(agent.Name, AgentName, StringComparison.Ordinal));
-        AccessPage page = new(_access, who, isFirst, _clock.GetLocalNow(), _ => null);
+        AgentAccessPage page = new(_access, who, isFirst, _clock.GetLocalNow(), _ => null);
         var chosen = Picker.Choice;
 
         if (!SeenChoice.Of(_access.Current, who).IsSame(chosen) && await _access.SaveAsync(page.See(chosen)) is { } problem)

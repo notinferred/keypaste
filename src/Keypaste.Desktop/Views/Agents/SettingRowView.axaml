@@ -18,7 +18,7 @@
       <ctl:KpIcon Grid.Column="2" Icon="chevron-down" />
     </Grid>
     <Button.Flyout>
-      <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="setting" ItemContainerTheme="{StaticResource SettingChoiceItem}" />
+      <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" Gap="{StaticResource KpAccessMenuGap}" FlyoutPresenterClasses="setting" ItemContainerTheme="{StaticResource SettingChoiceItem}" />
     </Button.Flyout>
   </Button>
 </UserControl>
