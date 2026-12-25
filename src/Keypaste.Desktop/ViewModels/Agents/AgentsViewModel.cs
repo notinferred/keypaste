@@ -82,7 +82,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// <summary>The sheet that adds a project or an item, while it shows.</summary>
     internal AddPlacesViewModel? AddPlaces => Sheet as AddPlacesViewModel;
 
-    /// <summary>The sheet that stops a tool's own question, while it shows.</summary>
+    /// <summary>The sheet that stops a tool's own question or lets it ask again, while it shows.</summary>
     internal OwnQuestionViewModel? OwnQuestion => Sheet as OwnQuestionViewModel;
 
     /// <summary>The sheet that disconnects an agent, while it shows.</summary>
@@ -100,6 +100,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     public void Dispose()
     {
         _access.Changed -= OnAccessChanged;
+        Page?.Leave();
         Show(null);
     }
 
@@ -189,6 +190,8 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
             Connect!.Start(toolId);
         }
     }
+
+    partial void OnPageChanged(AgentPageViewModel? oldValue, AgentPageViewModel? newValue) => oldValue?.Leave();
 
     partial void OnChosenChanged(AgentListRow? value)
     {

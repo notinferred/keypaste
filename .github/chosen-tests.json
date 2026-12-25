@@ -11,6 +11,7 @@
     "Keypaste.Desktop.Tests.ViewModels.Agents.AgentsViewModelTests",
     "Keypaste.Desktop.Tests.ViewModels.Agents.AgentToolsTests",
     "Keypaste.Desktop.Tests.Views.Agents.AgentsViewTests",
+    "Keypaste.Desktop.Tests.Session.PlainWordsTests",
     "Keypaste.Desktop.Tests.Session.VaultAgentsTests"
    ],
    "trait": null

@@ -1262,6 +1262,10 @@ internal static class UseText
     /// <summary>The question a tool asks by itself.</summary>
     internal static string OwnQuestionOf(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValuesOwnQuestion, tool);
 
+    /// <summary>What taking out the lines that stop a tool's own question does.</summary>
+    /// <param name="tool">The tool's name.</param>
+    internal static string TakeOutToAskAgain(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.TakeTheseLinesOutAndValueMayAskAgain, tool);
+
     /// <summary>What it says over the lines that go into a file.</summary>
     internal static string LinesAddKeypasteTo(string tool, string file) => string.Format(CultureInfo.CurrentCulture, Strings.TheseLinesAddKeypasteToValue, tool, file);
 

@@ -49,13 +49,13 @@ internal sealed class AgentTools : IAgentTools, IDisposable
     {
         var client = McpClientCatalog.Find(tool.Id)!;
         var machine = _connector.Machine;
-        return await Task.Run(() => McpOwnQuestion.Read(client, machine)) is { IsStopped: false } question
-            ? new ToolQuestion(HomeFolder.Shorten(question.Path, machine.Home), question.Lines, StopAsync)
+        return await Task.Run(() => McpOwnQuestion.Read(client, machine)) is { } question
+            ? new ToolQuestion(HomeFolder.Shorten(question.Path, machine.Home), question.IsStopped ? question.Removed : question.Lines, question.IsStopped, ChangeAsync)
             : null;
 
-        async Task<string?> StopAsync()
+        async Task<string?> ChangeAsync()
         {
-            var result = await Task.Run(() => McpClientSetup.Apply(new McpSetupPlan(client, McpSetupAction.Connect, [question.Edit(stops: true)]), _connector.Runner));
+            var result = await Task.Run(() => McpClientSetup.Apply(new McpSetupPlan(client, McpSetupAction.Connect, [question.Edit(stops: !question.IsStopped)]), _connector.Runner));
             return result.OwnQuestionProblem is { } why ? SetupWords.Sentence(why) : null;
         }
     }

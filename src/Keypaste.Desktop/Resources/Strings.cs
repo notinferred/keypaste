@@ -158,6 +158,7 @@ public static class Strings
     public static string AsXYIsAskedForZ => Manager.GetString("AsXYIsAskedForZ", CultureInfo.CurrentUICulture)!;
     public static string Ascending => Manager.GetString("Ascending", CultureInfo.CurrentUICulture)!;
     public static string Ask => Manager.GetString("Ask", CultureInfo.CurrentUICulture)!;
+    public static string AskAgain => Manager.GetString("AskAgain", CultureInfo.CurrentUICulture)!;
     public static string AskEveryTime => Manager.GetString("AskEveryTime", CultureInfo.CurrentUICulture)!;
     public static string AskTheShareServerHowManyViewsXbaa6a2 => Manager.GetString("AskTheShareServerHowManyViewsXbaa6a2", CultureInfo.CurrentUICulture)!;
     public static string AskWhoeverSentItForANewLink => Manager.GetString("AskWhoeverSentItForANewLink", CultureInfo.CurrentUICulture)!;
@@ -468,6 +469,7 @@ public static class Strings
     public static string Dismiss => Manager.GetString("Dismiss", CultureInfo.CurrentUICulture)!;
     public static string DismissValue => Manager.GetString("DismissValue", CultureInfo.CurrentUICulture)!;
     public static string Dismissed => Manager.GetString("Dismissed", CultureInfo.CurrentUICulture)!;
+    public static string DoesntAsk => Manager.GetString("DoesntAsk", CultureInfo.CurrentUICulture)!;
     public static string Done => Manager.GetString("Done", CultureInfo.CurrentUICulture)!;
     public static string DontAsk => Manager.GetString("DontAsk", CultureInfo.CurrentUICulture)!;
     public static string DownForOtherWays => Manager.GetString("DownForOtherWays", CultureInfo.CurrentUICulture)!;
@@ -1610,6 +1612,7 @@ public static class Strings
     public static string Tags => Manager.GetString("Tags", CultureInfo.CurrentUICulture)!;
     public static string TakeIntoKeypaste => Manager.GetString("TakeIntoKeypaste", CultureInfo.CurrentUICulture)!;
     public static string TakeTheWholeValue => Manager.GetString("TakeTheWholeValue", CultureInfo.CurrentUICulture)!;
+    public static string TakeTheseLinesOutAndValueMayAskAgain => Manager.GetString("TakeTheseLinesOutAndValueMayAskAgain", CultureInfo.CurrentUICulture)!;
     public static string Taken => Manager.GetString("Taken", CultureInfo.CurrentUICulture)!;
     public static string TakenIntoValue => Manager.GetString("TakenIntoValue", CultureInfo.CurrentUICulture)!;
     public static string TakingChangesTooValue => Manager.GetString("TakingChangesTooValue", CultureInfo.CurrentUICulture)!;

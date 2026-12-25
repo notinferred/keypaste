@@ -100,6 +100,12 @@ public sealed class AgentScreensExport
         Screen("AA2-disconnect-in-a-file", cursor, on => on.Screen.Page!.DisconnectCommand.Execute(null));
         Screen("AA2-own-question-row", new AgentsSample { Question = AgentsSample.OwnQuestion }.WithClaude(), _ => { });
         Screen("AA2-own-question", new AgentsSample { Question = AgentsSample.OwnQuestion }.WithClaude(), on => on.Screen.Page!.Others[^1].PressCommand.Execute(null));
+        Screen("AA2-own-question-stopped-row", new AgentsSample { Question = AgentsSample.StoppedQuestion }.WithClaude(), _ => { });
+        Screen("AA2-own-question-stopped", new AgentsSample { Question = AgentsSample.StoppedQuestion }.WithClaude(), on => on.Screen.Page!.Others[^1].PressCommand.Execute(null));
+        Screen(
+            "AA2-own-question-several",
+            new AgentsSample { Question = AgentsSample.OwnQuestion }.WithThree().Keep(Who.Agent(AgentsSample.Claude), "prod", AccessRule.Block),
+            on => on.Screen.OpenAgent(AgentsSample.Claude));
     });
 
     [Fact]

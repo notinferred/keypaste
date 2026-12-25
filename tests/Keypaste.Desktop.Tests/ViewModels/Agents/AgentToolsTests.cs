@@ -64,21 +64,59 @@ public sealed class AgentToolsTests : IDisposable
     }
 
     [Fact]
-    public async Task The_tools_own_question_is_stopped_by_the_lines_shown_and_not_offered_again()
+    public async Task The_tools_own_question_is_stopped_by_the_lines_shown_and_asked_again_without_them()
     {
         _computer.ClaudeCode(connected: true);
-        var settings = _computer.Seed(Path.Combine(".claude", "settings.json"), """{"model": "opus"}""");
+        var settings = _computer.Seed(Path.Combine(".claude", "settings.json"), """{"model": "opus", "permissions": {"allow": ["Read"]}}""");
         var question = await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId));
         Assert.EndsWith("settings.json", question!.File, StringComparison.Ordinal);
-        Assert.Equal("""{"model": "opus"}""", await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
+        Assert.False(question.IsStopped);
+        Assert.DoesNotContain("keypaste", await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken), StringComparison.Ordinal);
 
-        Assert.Null(await question.StopAsync());
+        Assert.Null(await question.ChangeAsync());
 
         using var shown = System.Text.Json.JsonDocument.Parse($"{{{question.Lines}}}");
-        using var written = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
-        Assert.True(System.Text.Json.JsonElement.DeepEquals(shown.RootElement.GetProperty("permissions"), written.RootElement.GetProperty("permissions")));
-        Assert.Equal("opus", written.RootElement.GetProperty("model").GetString());
-        Assert.Null(await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId)));
+        Assert.Equal(["Read", .. Allowed(shown)], Allowed(await Written()));
+
+        var stopped = await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId));
+        Assert.True(stopped!.IsStopped);
+        Assert.Equal("\"mcp__keypaste__find\"\n\"mcp__keypaste__ask\"", stopped.Lines);
+        Assert.Null(await stopped.ChangeAsync());
+
+        using var left = await Written();
+        Assert.Equal(["Read"], Allowed(left));
+        Assert.Equal("opus", left.RootElement.GetProperty("model").GetString());
+        Assert.False((await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId)))!.IsStopped);
+
+        async Task<System.Text.Json.JsonDocument> Written() => System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
+
+        static IEnumerable<string?> Allowed(System.Text.Json.JsonDocument of) => of.RootElement.GetProperty("permissions").GetProperty("allow").EnumerateArray().Select(rule => rule.GetString());
+    }
+
+    [Theory]
+    [InlineData("""{"permissions": {"allow": ["mcp__keypaste__find", "mcp__keypaste__ask"]}}""", true)]
+    [InlineData("""{"permissions": {"allow": ["mcp__keypaste__find"]}}""", false)]
+    public async Task A_line_put_in_or_taken_out_by_hand_is_seen(string text, bool isStopped)
+    {
+        _computer.ClaudeCode(connected: true);
+        _computer.Seed(Path.Combine(".claude", "settings.json"), text);
+        Assert.Equal(isStopped, (await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId)))!.IsStopped);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Settings_that_cant_be_read_are_left_alone_and_the_reason_is_given(bool isStopped)
+    {
+        const string Broken = "{ not json";
+        _computer.ClaudeCode(connected: true);
+        var settings = _computer.Seed(Path.Combine(".claude", "settings.json"), isStopped ? """{"permissions": {"allow": ["mcp__keypaste__find", "mcp__keypaste__ask"]}}""" : Broken);
+        var question = await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId));
+        Assert.Equal(isStopped, question!.IsStopped);
+        await File.WriteAllTextAsync(settings, Broken, TestContext.Current.CancellationToken);
+
+        Assert.Contains("settings.json", await question.ChangeAsync(), StringComparison.Ordinal);
+        Assert.Equal(Broken, await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
     }
 
     [Fact]
