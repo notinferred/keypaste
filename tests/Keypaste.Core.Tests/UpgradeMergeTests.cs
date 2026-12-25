@@ -336,7 +336,7 @@ public sealed class UpgradeMergeTests : IDisposable
     [Theory]
     [InlineData("foo-1")]
     [InlineData("foo-3")]
-    public void Two_values_whose_order_nothing_tells_are_both_kept_until_a_person_picks_one(string picked)
+    public void A_value_set_before_the_upgrade_is_offered_when_KeePassXC_merges_a_later_edit_beside_it(string picked)
     {
         Seed(note: false);
         OldEdit(A, 3, "FOO", "foo-3");
@@ -348,6 +348,7 @@ public sealed class UpgradeMergeTests : IDisposable
 
         Assert.Contains("is on more than one item", Run(A), StringComparison.Ordinal);
         Assert.Superset(new HashSet<string> { "foo-1", "foo-3", "bar-5" }, Live(A));
+        Assert.Superset(new HashSet<string> { "bar-1" }, Values(A));
 
         var other = ForeignEdit.Read(A, _password, database => database.RootGroup.GetEntries(true)
             .Where(entry => entry.ParentGroup.Name == "shop" && entry.Strings.Exists("FOO") && entry.Strings.ReadSafe("FOO") != picked)
@@ -357,6 +358,66 @@ public sealed class UpgradeMergeTests : IDisposable
         MergeCopy(A, B, 9);
 
         Assert.Equal($"BAR=bar-5 FOO={picked}", Run(A));
+        Assert.Superset(new HashSet<string> { "foo-1", "foo-3", "bar-1", "bar-5" }, Values(A));
+    }
+
+    /// <summary>FOO was removed, then set again in both copies by an older keypaste, so no item holds it. The copy KeePassXC keeps whole has the older FOO beside a later BAR.</summary>
+    [Fact]
+    public void A_variable_without_an_item_is_offered_with_each_value_that_may_be_the_later()
+    {
+        Seed(note: true);
+        OldEdit(B, 2, "FOO", null);
+        MergeCopy(A, B, 3);
+        OldKeypasteSets(B, 5, "FOO", "foo-5");
+        OldKeypasteSets(A, 6, "FOO", "foo-6");
+        OldKeypasteSets(B, 8, "BAR", "bar-8");
+
+        KeePassXcModel.Merge(A, B, _password);
+        Upgrade(A, 9);
+
+        Assert.Contains("is on more than one item", Run(A), StringComparison.Ordinal);
+        Assert.Superset(new HashSet<string> { "foo-5", "foo-6", "bar-8" }, Live(A));
+    }
+
+    /// <summary>The history from the upgrade on was trimmed, so only the item itself still says the upgrade took FOO out and no person did.</summary>
+    [Fact]
+    public void A_note_edited_until_the_history_has_no_split_removes_no_variable()
+    {
+        Seed(note: true);
+        Upgrade(A, 2);
+
+        ForeignEdit.InFile(A, _password, database =>
+        {
+            var home = database.RootGroup.GetEntries(true).Single(IsHome);
+            home.CreateBackup(null);
+            home.Strings.Set(PwDefs.NotesField, new ProtectedString(false, "another note"));
+            home.LastModificationTime = Day(5).UtcDateTime;
+
+            foreach (var version in home.History.Where(version => !version.Strings.Exists("FOO")).ToList())
+            {
+                home.History.Remove(version);
+            }
+        });
+        Upgrade(A, 6);
+
+        Assert.Equal("BAR=bar-1 FOO=foo-1", Run(A));
+    }
+
+    /// <summary>One copy removed FOO after the other had changed it, so the removal is the later of the two and the changed value stays in the history of .env alone.</summary>
+    [Fact]
+    public void A_variable_removed_after_the_other_copy_changed_it_goes_and_its_value_stays_in_history()
+    {
+        Seed(note: false);
+        OldEdit(A, 5, "FOO", null);
+        Upgrade(A, 6);
+        OldEdit(B, 3, "FOO", "foo-3");
+
+        MergeCopy(A, B, 7);
+        Upgrade(A, 8);
+
+        Assert.Equal("BAR=bar-1", Run(A));
+        Assert.Contains("foo-3", Values(A));
+        Assert.DoesNotContain(ForeignEdit.Read(A, _password, database => database.RootGroup.GetEntries(true).Select(entry => entry.Strings.ReadSafe(PwDefs.TitleField)).ToList()), title => title == "FOO");
     }
 
     /// <summary>An older keypaste changed FOO in one copy, before its upgrade and after it, then BAR in the other.</summary>

@@ -223,10 +223,10 @@ internal sealed partial class KeePassInterop
 
         foreach (string name in VariablesEverIn(home))
         {
-            List<ValueTimes> values = TimesOf(home, name, [], out DateTime? removedAt);
+            List<ValueTimes> values = TimesOf(home, name, [], out Times? removal);
             ValueTimes? removed = home.Strings.Exists(name)
                 ? isDeleted ? values.Find(value => SameValue(value.Value, home.Strings.Get(name))) : null
-                : removedAt is { } at ? values.Where(value => Second(value.First) < Second(at)).MaxBy(value => value.First) : null;
+                : removal is { } gone ? values.Where(value => Second(value.First) < Second(gone.First)).MaxBy(value => value.First) : null;
 
             if (removed is not null)
             {
@@ -354,11 +354,11 @@ internal sealed partial class KeePassInterop
     {
         PwUuid id = SplitId(home, name);
         List<VariableVersion> versions = VersionsOf(home, name);
-        List<ValueTimes> values = TimesOf(home, name, [.. new[] { tally.Entries.GetValueOrDefault(id), tally.Seen.GetValueOrDefault(id), tally.Seen.GetValueOrDefault(home.Uuid) }.OfType<PwEntry>()], out DateTime? removedAt);
+        List<ValueTimes> values = TimesOf(home, name, [.. new[] { tally.Entries.GetValueOrDefault(id), tally.Seen.GetValueOrDefault(id), tally.Seen.GetValueOrDefault(home.Uuid) }.OfType<PwEntry>()], out Times? removal);
         ValueTimes? current = values.Find(value => SameValue(value.Value, home.Strings.Get(name)));
 
         // What a person removed since is no value to go back to.
-        values.RemoveAll(value => value != current && removedAt is { } removed && Second(value.Last) < Second(removed));
+        values.RemoveAll(value => value != current && removal is { } gone && Second(value.Last) < Second(gone.First));
 
         if (current is not null && versions[^1].IsFirst)
         {
@@ -411,14 +411,23 @@ internal sealed partial class KeePassInterop
 
         var deleted = tally.Deletions.TryGetValue(id, out DateTime at);
 
-        if (project is null || current is null
-            || (deleted && !isBack && Second(current.Last) <= Second(at))
-            || (!deleted && !returned && !WasHomeItem(home)))
+        if (project is null || (!deleted && !returned && !WasHomeItem(home)))
         {
             return null;
         }
 
-        PwEntry made = MakeOwnItem(folder ?? EnsureGroup(EnvConvention.GroupPath(project)), home, id, name, versions);
+        // Before any split the .env item says what each variable is, and so does one a person put back; after one, its history may hold two copies' versions.
+        var compares = !isBack && (deleted || WasSplit(home));
+        List<ValueTimes> open = compares && deleted ? values.FindAll(value => Second(value.Last) > Second(at)) : values;
+        ValueTimes? chosen = compares && (deleted || current is not null) ? open.MaxBy(value => value.First) : current;
+
+        if (chosen is null)
+        {
+            return null;
+        }
+
+        List<VariableVersion> held = chosen == current ? versions : [.. versions.Where(version => Second(version.Since) < Second(chosen.First)), Version(chosen)];
+        PwEntry made = MakeOwnItem(folder ?? EnsureGroup(EnvConvention.GroupPath(project)), home, id, name, held);
 
         if (deleted)
         {
@@ -429,12 +438,25 @@ internal sealed partial class KeePassInterop
         Untombstone(id);
         tally.Entries[id] = made;
         tally.Moved.Add(Split(made, name));
+
+        if (compares && open.Where(value => value != chosen && Second(value.Last) > Second(chosen.First)).MaxBy(value => value.Last) is { } either)
+        {
+            Ask(tally, made, name, name, Version(either));
+        }
+
         return made;
 
         VariableVersion Version(ValueTimes value) => versions.FindLast(version => SameValue(version.Value, value.Value))! with { Since = value.First };
 
         SplitVariable Split(PwEntry item, string field) => SplitOf(home, name, item, field, project);
     }
+
+    /// <summary>Whether the upgrade split a home item before, in this copy or in one merged into it.</summary>
+    private static bool WasSplit(PwEntry home) =>
+        home.History.Append(home).Any(version => version.CustomData.Exists(_splitRead) || version.CustomData.Exists(_splitVariables));
+
+    /// <summary>When something can have happened last: at <paramref name="First"/>, or, where a history can't tell, as late as <paramref name="Last"/>.</summary>
+    private readonly record struct Times(DateTime First, DateTime Last);
 
     /// <summary>One value a variable had on its home item, and when it can have been set last: at <paramref name="First"/>, or, where the history can't tell, as late as <paramref name="Last"/>.</summary>
     private sealed record ValueTimes(ProtectedString Value, DateTime First, DateTime Last);
@@ -448,14 +470,14 @@ internal sealed partial class KeePassInterop
     /// <param name="home">The home item.</param>
     /// <param name="variable">The variable.</param>
     /// <param name="others">Items that may hold the value from before the history starts: the variable's own, and another copy's of both.</param>
-    /// <param name="removedAt">When a person last removed the variable from the item, or null.</param>
-    private static List<ValueTimes> TimesOf(PwEntry home, string variable, List<PwEntry> others, out DateTime? removedAt)
+    /// <param name="removal">When a person removed the variable from the item, dated as a value is, or null.</param>
+    private static List<ValueTimes> TimesOf(PwEntry home, string variable, List<PwEntry> others, out Times? removal)
     {
         List<PwEntry> versions = [.. VersionsByDate(home)];
         List<ValueTimes> values = [];
         ProtectedString? before = null;
         DateTime? latest = null;
-        removedAt = null;
+        removal = null;
 
         for (var at = 0; at < versions.Count; at++)
         {
@@ -470,9 +492,11 @@ internal sealed partial class KeePassInterop
             DateTime set = latest is { } known && !SameValue(value, before) && Second(version.LastModificationTime) <= Second(known) ? After([known]) : version.LastModificationTime;
             latest = latest is { } last && last > set ? last : set;
 
+            var isSetAgain = !SameValue(value, before) && versions.Take(at).Any(earlier => HoldsTheSame(earlier, version));
+
             if (value is null)
             {
-                removedAt = set;
+                removal = before is null ? removal : new Times(isSetAgain ? set : removal?.First ?? set, set);
             }
             else if (values.FindIndex(held => SameValue(held.Value, value)) is var index && index < 0)
             {
@@ -483,7 +507,6 @@ internal sealed partial class KeePassInterop
             }
             else if (!SameValue(value, before))
             {
-                var isSetAgain = versions.Take(at).Any(earlier => HoldsTheSame(earlier, version));
                 values[index] = new ValueTimes(value, isSetAgain ? set : values[index].First, set);
             }
 
