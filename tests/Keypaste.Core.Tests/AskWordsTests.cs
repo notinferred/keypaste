@@ -60,7 +60,7 @@ public sealed class AskWordsTests
         var file = Ask(AskedFor.Command, "npm run deploy", "ACCOUNT");
         file = file with { Keys = [file.Keys[0] with { Field = RequestSubject.OfAttachment("deploy-account.json") }] };
 
-        Assert.Equal(("Use this file?", "To run npm run deploy|with deploy-account.json from keypaste-services dev"), Said(file with { In = _dev }));
+        Assert.Equal(("Use this file?", "To run npm run deploy|with deploy-account.json from shopfront dev"), Said(file with { In = _shop }));
         Assert.Equal(("Show Claude Code this file?", "deploy-account.json from shopfront dev|It goes into the conversation."), Said(file with { For = AskedFor.Read, In = _shop }));
     }
 

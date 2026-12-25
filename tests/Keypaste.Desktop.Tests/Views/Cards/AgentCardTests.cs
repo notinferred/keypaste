@@ -489,7 +489,7 @@ public sealed class AgentCardTests
     public Task One_key_found_twice_is_picked_by_its_place_and_last_use() => Shown(on => on.PickOne(), (_, card, _, _) =>
     {
         Assert.Equal(["Cloudflare · Used 21 Dec", "Archive · Never used"], card.Options.Select(option => option.Where));
-        Assert.Equal("CLOUDFLARE_TOKEN", Word.Join(card.Words.Facts.Single(fact => fact.Label == "Key").Text));
+        Assert.Equal(["CLOUDFLARE_TOKEN: Cloudflare DNS token in Cloudflare", "CLOUDFLARE_TOKEN: Cloudflare login in Archive"], card.Words.Facts.Where(fact => fact.IsKey).Select(fact => $"{fact.Label}: {Word.Join(fact.Text)}"));
     });
 
     [Fact]

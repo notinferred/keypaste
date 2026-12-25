@@ -229,6 +229,9 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <inheritdoc/>
     internal override bool HasDetails => (IsAsking || IsSuggestion) && Words.Facts.Count > 0;
 
+    /// <summary>Whether the line about an expiry stands under Details or under the warning, and so needs room above it.</summary>
+    internal bool HasNoteAbove => ShowsDetails || HasWarning;
+
     /// <summary>Whether Details shows: open, and not on the second step.</summary>
     internal bool ShowsDetails => HasDetails && DetailsOpen;
 
@@ -241,6 +244,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         {
             case nameof(DetailsOpen):
                 OnPropertyChanged(nameof(ShowsDetails));
+                OnPropertyChanged(nameof(HasNoteAbove));
                 break;
             case nameof(Opening):
                 OnPropertyChanged(nameof(Announced));

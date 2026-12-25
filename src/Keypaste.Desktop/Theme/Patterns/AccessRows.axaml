@@ -103,10 +103,6 @@
     <Setter Property="ItemsAlignment" Value="End" />
     <Setter Property="Margin" Value="{StaticResource KpAccessWrapPad}" />
   </Style>
-  <Style Selector="WrapPanel.may-values > TextBlock.may-value">
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="TextAlignment" Value="Right" />
-  </Style>
   <Style Selector="WrapPanel.may-values > TextBlock.may-small">
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
@@ -125,6 +121,10 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="WrapPanel.may-values > TextBlock.may-value">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextAlignment" Value="Right" />
   </Style>
   <Style Selector="TextBlock.may-value.was">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />

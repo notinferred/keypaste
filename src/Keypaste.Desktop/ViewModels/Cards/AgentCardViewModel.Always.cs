@@ -23,7 +23,7 @@ internal sealed partial class AgentCardViewModel
 
     /// <summary>Whether the card is on its second step.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAsking), nameof(Question), nameof(HasSaid), nameof(HasTimer), nameof(HasDetails), nameof(ShowsDetails), nameof(OffersDetails), nameof(HasFooter), nameof(Announced))]
+    [NotifyPropertyChangedFor(nameof(IsAsking), nameof(Question), nameof(HasSaid), nameof(HasTimer), nameof(HasDetails), nameof(ShowsDetails), nameof(HasNoteAbove), nameof(OffersDetails), nameof(HasFooter), nameof(Announced))]
     internal partial bool IsChoosing { get; private set; }
 
     /// <summary>Whether the card is on its first step.</summary>

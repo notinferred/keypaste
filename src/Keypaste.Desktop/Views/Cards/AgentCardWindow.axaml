@@ -182,11 +182,11 @@
         </ScrollViewer>
 
         <StackPanel IsVisible="{Binding IsAsking}">
-          <StackPanel Name="Warning" Classes="claim-note warn" IsVisible="{Binding HasWarning}">
+          <StackPanel Name="Warning" Classes="claim-note warn" Classes.below="{Binding ShowsDetails}" IsVisible="{Binding HasWarning}">
             <ctl:KpIcon Icon="alert-triangle" />
             <ctl:WordsText x:Name="WarningText" Classes="claim-line" Words="{Binding Words.Warning}" />
           </StackPanel>
-          <StackPanel Name="Expiry" Classes="claim-note" Classes.warn="{Binding HasExpired}" IsVisible="{Binding HasExpiry}" ctl:Announcer.Says="{Binding ExpirySaid}">
+          <StackPanel Name="Expiry" Classes="claim-note" Classes.warn="{Binding HasExpired}" Classes.below="{Binding HasNoteAbove}" IsVisible="{Binding HasExpiry}" ctl:Announcer.Says="{Binding ExpirySaid}">
             <ctl:KpIcon Classes="claim-muted" Icon="clock" />
             <ctl:WordsText x:Name="ExpiryText" Classes="claim-line" Words="{Binding ExpiryWords}" />
           </StackPanel>

@@ -244,7 +244,8 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
 
         if (isPick)
         {
-            Add("Key", ask.Keys.Count > 1 && ask.Keys.Select(each => each.Name).Distinct(StringComparer.Ordinal).ToList() is [var wanted] ? wanted : string.Empty, isName: true);
+            // Values of one key are told apart by their places, which a row may cut.
+            facts.AddRange(ask.Keys.Count > 1 && ask.Keys.Select(each => each.Name).Distinct(StringComparer.Ordinal).Count() == 1 ? ask.Keys.Select(OfKey) : []);
         }
         else
         {
