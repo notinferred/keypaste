@@ -135,8 +135,6 @@ A browser request:
 3. `Core/Ownership/SessionBrowsers.cs` decides, bound to the proven pairing.
 4. The relay seals the reply.
 
-`SessionAuthority.IssueLaunch` (`Core/Approval/LaunchPasses.cs`), `Core/Ownership/LaunchEndpoint.cs` and `SessionAuthority.RecordAppRun` served the app's own Run, which it no longer has; nothing in the app calls them.
-
 ## Where each concern lives
 
 ### Core
@@ -164,7 +162,7 @@ Paths are in `src/Keypaste.Core/`.
 | Project tags, `env:<project>[:<stage>]`, and which items are a variable's own (`Vault.ReadVariableItems`), which the app's All items leaves out | `TagRules.cs`, `ProjectTag.cs`, `ProjectCatalog.cs`, `VariableItem.cs` |
 | The one answer to which projects and stages an item is in for an agent, by permanent IDs: an item's links (`ItemIdentity.cs`), every project by any of its IDs (`ProjectPlaces.cs`), and member, asks, left or not in it (`ProjectMemberships.cs`). A person's commands follow the tags alone | `Projects/`, `Internal/KeePassInterop.Identities.cs`, `Upgrades/ProjectIdUpgrade.cs` |
 | Stages, matrix, diffs | `EnvProfileNames.cs`, `EnvMatrix.cs`, `EnvDiff.cs` |
-| `kp://` references | `KpReference.cs`, `EnvReferenceFile.cs`, `EnvReferenceResolution.cs` |
+| `kp://` references | `KpReference.cs`, `EnvReferenceResolution.cs` |
 | Reference fields: a whole-value `{REF:}` or `kp:///` item reference, followed to its source | `FieldReferences.cs`, `FollowedReference.cs`, `Internal/KeePassInterop.References.cs` |
 | KeePass placeholders such as `{PASSWORD}` | `KeePassPlaceholders.cs`, `PlaceholderFill.cs` |
 | Auto-Type planning (nothing here types) | `AutoType/` |
