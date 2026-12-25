@@ -1030,10 +1030,12 @@ internal sealed class AppCommands : IShellMenus
     // Delete and Duplicate act on one item, so with several highlighted their keys would change one and leave the rest.
     private EntriesViewModel? OneItemInView() => ItemsInView() is { Chosen.Count: 1 } items ? items : null;
 
-    // Delete acts on what has the keyboard: a field's row asks to remove that field, and while the item is edited only text is deleted, never the item.
+    // Delete acts on what has the keyboard: a field's row asks to remove that field, or does nothing where that field stays, and while the item is edited only text is deleted, never the item.
     private bool CanDelete() =>
         !InField() && Pane() is not { IsEditing: true }
-        && (RemovableField() is { } field ? field.RemoveCommand!.CanExecute(null) : OneItemInView() is { } items && items.DeleteCommand.CanExecute(null));
+        && (RemovableField() is { } field ? field.RemoveCommand!.CanExecute(null) : !OnFieldRow() && OneItemInView() is { } items && items.DeleteCommand.CanExecute(null));
+
+    private bool OnFieldRow() => _context is null && (Focus() as Visual)?.FindAncestorOfType<FieldRow>(includeSelf: true) is not null;
 
     // Asks first only where nothing could put the item back; a field always asks.
     private void Delete()

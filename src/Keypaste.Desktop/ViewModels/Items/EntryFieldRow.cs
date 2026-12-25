@@ -292,6 +292,10 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
 
     internal override RelayCommand? RemoveCommand { get; }
 
+    internal override IReadOnlyList<string> ReadNames => [Name];
+
+    internal override bool IsVariable => EnvConvention.IsVariableField(Name, Owner.Name.Title);
+
     internal override bool RemoveFrom(Vault vault, EntryName item) => vault.RemoveField(item, Name);
 
     internal override RelayCommand TypeAndRulesCommand { get; }

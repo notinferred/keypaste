@@ -715,6 +715,11 @@ public static class Strings
     public static string ItsSettingsFile => Manager.GetString("ItsSettingsFile", CultureInfo.CurrentUICulture)!;
     public static string ItsSourceField => Manager.GetString("ItsSourceField", CultureInfo.CurrentUICulture)!;
     public static string ItsSourceIsGone => Manager.GetString("ItsSourceIsGone", CultureInfo.CurrentUICulture)!;
+    public static string ItIsGoneForGood => Manager.GetString("ItIsGoneForGood", CultureInfo.CurrentUICulture)!;
+    public static string FieldDeleted => Manager.GetString("FieldDeleted", CultureInfo.CurrentUICulture)!;
+    public static string StageReadsIt => Manager.GetString("StageReadsIt", CultureInfo.CurrentUICulture)!;
+    public static string TwoStagesReadIt => Manager.GetString("TwoStagesReadIt", CultureInfo.CurrentUICulture)!;
+    public static string MoreStagesReadIt => Manager.GetString("MoreStagesReadIt", CultureInfo.CurrentUICulture)!;
     public static string ItStaysInTheItemsHistory => Manager.GetString("ItStaysInTheItemsHistory", CultureInfo.CurrentUICulture)!;
     public static string ItsTypeDecidesWhetherItStartsHidden => Manager.GetString("ItsTypeDecidesWhetherItStartsHidden", CultureInfo.CurrentUICulture)!;
     public static string KdbxExtension => Manager.GetString("KdbxExtension", CultureInfo.CurrentUICulture)!;

@@ -1442,5 +1442,14 @@ internal static class UseText
     internal static string DeleteField(string? field) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, field);
 
     /// <summary>What the undo notice says once a field is deleted.</summary>
-    internal static string FieldDeleted(string field) => string.Format(CultureInfo.CurrentCulture, Strings.FieldDeletedKeptInHistory, field);
+    internal static string FieldDeleted(string field, bool kept) => string.Format(CultureInfo.CurrentCulture, kept ? Strings.FieldDeletedKeptInHistory : Strings.FieldDeleted, field);
+
+    /// <summary>The stages that read a value: "keypaste-services › prod reads it.", two by name, then how many more; empty for none.</summary>
+    internal static string StagesReadIt(IReadOnlyList<ProjectMembership> stages) => stages switch
+    {
+        [] => string.Empty,
+        [var only] => string.Format(CultureInfo.CurrentCulture, Strings.StageReadsIt, ProjectStage(only)),
+        [var first, var second] => string.Format(CultureInfo.CurrentCulture, Strings.TwoStagesReadIt, ProjectStage(first), ProjectStage(second)),
+        [var first, var second, ..] => string.Format(CultureInfo.CurrentCulture, Strings.MoreStagesReadIt, ProjectStage(first), ProjectStage(second), stages.Count - 2),
+    };
 }

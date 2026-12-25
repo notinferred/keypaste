@@ -485,8 +485,8 @@ internal sealed partial class EntryDetailViewModel
 
     private RelayCommand<ItemField>? _deleteField;
 
-    /// <summary>How the screen offers Undo for a field this pane deleted: the notice's words, and the write that puts the item back as it was.</summary>
-    internal Action<string, Func<Vault, bool>>? OfferUndo { get; set; }
+    /// <summary>How the screen offers Undo for a field this pane deleted: the notice's words, and the write that puts the item back as it was, or null when nothing can.</summary>
+    internal Action<string, Func<Vault, bool>?>? OfferUndo { get; set; }
 
     /// <summary>The write that undoes a field's deletion: the item's newest revision, the one the deletion kept, made current again.</summary>
     private static Func<Vault, bool> PutBackField(EntryName item) => vault =>

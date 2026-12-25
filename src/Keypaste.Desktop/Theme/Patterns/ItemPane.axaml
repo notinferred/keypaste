@@ -265,8 +265,9 @@
   <Style Selector="Border.fields ctl|FieldRow.item-field:not(.editing):not(.draft):pointerover /template/ Border#Fill">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>
-  <!-- A row whose menu is open keeps its focus ring, which the menu's own focus would take. -->
-  <Style Selector="Border.fields ctl|FieldRow.item-field:under-menu /template/ Border#Fill">
+  <!-- A row whose menu is open, or which a question is about, has the focus ring, which the menu's or the question's own focus would take. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field:under-menu /template/ Border#Fill,
+                   Border.fields ctl|FieldRow.item-field.asked /template/ Border#Fill">
     <Setter Property="BoxShadow" Value="{DynamicResource KpFocusRow}" />
   </Style>
   <!-- A row keeps its error line, with the keyboard cue just above it as on a password field. -->

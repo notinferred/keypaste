@@ -1211,7 +1211,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         detail.FormClosed = ShowHeldChange;
         detail.ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null;
         detail.OpenStage = stage => OpenStage?.Invoke(stage, session);
-        detail.OfferUndo = (notice, reverse) => Offer(new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice);
+        detail.OfferUndo = (notice, reverse) => Offer(reverse is null ? null : new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
     }
 

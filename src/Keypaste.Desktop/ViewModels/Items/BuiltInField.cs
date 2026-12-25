@@ -113,6 +113,15 @@ internal sealed class BuiltInField : ItemField
 
     internal override RelayCommand? RemoveCommand { get; }
 
+    internal override IReadOnlyList<string> ReadNames => Part switch
+    {
+        NewItemField.Username => ["username", "UserName"],
+        NewItemField.Password => ["password", "Password"],
+        NewItemField.Url => ["url", "URL"],
+        NewItemField.Notes => ["notes", "Notes"],
+        _ => [],
+    };
+
     /// <summary>KeePass keeps its standard fields on every entry, so removing one empties it.</summary>
     internal override bool RemoveFrom(Vault vault, EntryName item)
     {
