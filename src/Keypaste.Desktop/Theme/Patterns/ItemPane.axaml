@@ -551,10 +551,14 @@
     <Setter Property="Margin" Value="{StaticResource KpCertFactsMargin}" />
     <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpCertFactsLabelWidth}" />
   </Style>
-  <Style Selector="Grid.expiry-line > TextBlock.warn">
+  <Style Selector="Grid.expiry-date > TextBlock.warn">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
-  <Style Selector="Grid.expiry-line, Grid.held-type, Grid.agents-get">
+  <!-- The date a certificate expires, with when it warns beside it or, where they don't both fit, under it. -->
+  <Style Selector="ctl|HeaderRow.expiry-line">
+    <Setter Property="Spacing" Value="{StaticResource KpMarkWordsSpacing}" />
+  </Style>
+  <Style Selector="Grid.expiry-date, Grid.held-type, Grid.agents-get">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpMarkWordsSpacing}" />
   </Style>
   <!-- What agents get, and a type held for confirmation, under a field's value. -->

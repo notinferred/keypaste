@@ -499,12 +499,14 @@
               <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Issuer}">
                 <TextBlock Classes="cell" Text="{Binding CertificateIssuer}" />
               </ctl:FieldRow>
-              <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Expires}">
-                <Grid Classes="expiry-line" ColumnDefinitions="Auto,*,Auto">
-                  <ctl:KpIcon Classes="warn small" Icon="alert-triangle" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
-                  <TextBlock x:Name="CertificateExpiry" Grid.Column="1" Classes="cell" Classes.warn="{Binding ExpiresSoon}" Text="{Binding CertificateExpires}" />
-                  <TextBlock Grid.Column="2" Classes="caption" Text="{Binding WarnWindow}" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
-                </Grid>
+              <ctl:FieldRow Classes="boxed tall" Label="{x:Static res:Strings.Expires}">
+                <ctl:HeaderRow Classes="expiry-line">
+                  <Grid Classes="expiry-date" ColumnDefinitions="Auto,*">
+                    <ctl:KpIcon Classes="warn small" Icon="alert-triangle" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="CertificateExpiry" Grid.Column="1" Classes="cell" Classes.warn="{Binding ExpiresSoon}" Text="{Binding CertificateExpires}" />
+                  </Grid>
+                  <TextBlock x:Name="CertificateWarns" Classes="caption" HorizontalAlignment="Left" Text="{Binding WarnWindow}" IsVisible="{Binding ExpiresSoon}" VerticalAlignment="Center" />
+                </ctl:HeaderRow>
               </ctl:FieldRow>
               <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Names}">
                 <TextBlock Classes="cell mono" Text="{Binding CertificateNames}" />

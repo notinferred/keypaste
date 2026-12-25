@@ -25,6 +25,29 @@ public sealed class CertificateRowTests
         Assert.True(vault.SetFields(new EntryName(string.Empty, "TLS"), [new FieldWrite("Chain", certificate, Type: FieldType.Certificate)]));
     }
 
+    /// <summary>In a narrow window the date and the days left stay whole, and when it warns goes under them.</summary>
+    [Theory]
+    [InlineData(1280, false)]
+    [InlineData(860, true)]
+    [InlineData(720, false)]
+    public Task When_it_expires_is_never_cut(int width, bool under) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-certificate-", Seed);
+        shell.Window.Width = width;
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "TLS");
+        shell.Settle();
+
+        var expiry = Part("CertificateExpiry");
+        var warns = Part("CertificateWarns");
+        Assert.All(expiry.TextLayout.TextLines.Concat(warns.TextLayout.TextLines), line => Assert.False(line.HasCollapsed));
+        Assert.True(expiry.Bounds.Width + 0.5 >= expiry.TextLayout.WidthIncludingTrailingWhitespace);
+        Assert.Equal(under, warns.TranslatePoint(default, shell.Window)!.Value.Y >= expiry.TranslatePoint(new Point(0, expiry.Bounds.Height), shell.Window)!.Value.Y);
+
+        TextBlock Part(string name) =>
+            Assert.Single(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Name == name && text.IsEffectivelyVisible);
+    });
+
     [Fact]
     public Task The_certificate_facts_span_the_row_and_leave_with_it_during_edit() => HeadlessSession.On(() =>
     {

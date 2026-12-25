@@ -6,7 +6,7 @@ namespace Keypaste.Desktop.Controls;
 
 /// <summary>
 /// A title on the left and its actions on the right, or the actions on a line of their own under the
-/// title, still at the right, when the two do not fit side by side.
+/// title, still at the right unless they are aligned left, when the two do not fit side by side.
 /// </summary>
 /// <remarks>
 /// The first child is the title and the second the actions; any others are ignored. Beside the
@@ -79,7 +79,7 @@ internal sealed class HeaderRow : Panel
         {
             title.Arrange(new Rect(0, 0, finalSize.Width, title.DesiredSize.Height));
             actions.Arrange(new Rect(
-                Math.Max(0, finalSize.Width - actions.DesiredSize.Width),
+                actions.HorizontalAlignment == HorizontalAlignment.Left ? 0 : Math.Max(0, finalSize.Width - actions.DesiredSize.Width),
                 title.DesiredSize.Height + Spacing,
                 actions.DesiredSize.Width,
                 actions.DesiredSize.Height));
