@@ -352,6 +352,9 @@ public sealed class ProjectMemberships
             : OfNewTag(item, named) == StageMembership.Member && _places.LiveNamed(named.Project).Any(project => project.LiveStages(named.Environment).Count > 0);
 
     // A tag written before a rename still means the project it was written for, unless another live project or stage has taken the name since.
+    internal bool IsSpelledElsewhere(ItemLink link) => link.Named is { } named
+        && (_places.Find(_places.KeyOf(link.Project)) is { } project && StageOf(project, link) is { } stage ? IsSpelledElsewhere(named, project, stage) : _places.LiveNamed(named.Project).Count > 0);
+
     private bool IsSpelledElsewhere(ProjectMembership named, ProjectPlace project, StagePlace stage) =>
         project.IsNamed(named.Project)
             ? !stage.Names.Contains(named.Environment, StringComparer.Ordinal) && project.LiveStages(named.Environment).Count > 0

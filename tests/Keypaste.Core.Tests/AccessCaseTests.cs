@@ -134,7 +134,7 @@ public sealed class AccessCaseTests : IDisposable
     {
         var item = new EntryName("Bank", "login");
         _vault.AddEntry(new VaultEntry { GroupPath = "Bank", Title = "login", Password = "x" });
-        var folder = AccessMap.Read(_vault, Id).Find(_vault.EntryUuid(item)!)[0].Folders[0];
+        var folder = AccessMap.Read(_vault, Identity.Key).Find(_vault.EntryUuid(item)!)[0].Folders[0];
         var kept = Real(Written(Says("never", _all, AccessRule.Block, new AccessPlace { Vault = Id, Folder = folder }), Says("yes", _agent, AccessRule.Allow, AccessPlace.Everywhere))).Sentences;
         Assert.Equal(AccessRule.Block, Real(kept, item));
         Assert.Equal(DeletionOutcome.Recycled, _vault.RemoveEntry(item));
@@ -382,9 +382,12 @@ public sealed class AccessCaseTests : IDisposable
         MappedItem Holding(params RequestSubject[] subjects) => Item(_a) with { Subjects = subjects };
         AccessDecision Of(LinkedAccess access, RequestSubject field) => access.Request(_agent, AccessActions.Read, _a, field, _secret)!.Decide(default);
         var file = RequestSubject.OfAttachment("key.pem");
-        var written = Written(Says("never", _all, AccessRule.Block, new AccessPlace { Vault = _key, Item = _a, Field = "KEY" }), Says("wide", _agent, AccessRule.Allow, AccessPlace.Everywhere));
-        var kept = Map([], Holding("KEY", "OTHER", file)).Follow(written).Sentences;
+        var wide = Written(Says("wide", _agent, AccessRule.Allow, AccessPlace.Everywhere));
+        var never = Says("never", _all, AccessRule.Block, new AccessPlace { Vault = _key, Item = _a, Field = "KEY" });
+        var kept = Map([], Holding("KEY", "OTHER", file)).Follow(wide).With(never);
         var later = Map([], Holding("RENAMED", "OTHER", file)).Follow(kept);
+        Assert.Empty(Map([], Holding("KEY", "OTHER", file)).Follow(kept).Attention);
+        Assert.Equal([new AccessAttention("never", PlaceState.FieldGone)], later.Attention);
 
         Assert.Equal((AccessRule.Block, AccessRule.Allow, AccessRule.Allow), (Of(later, "KEY").Answer, Of(later, "OTHER").Answer, Of(later, file).Answer));
         Assert.Equal(new AccessDecision(AccessRule.Ask, "never"), Of(later, "RENAMED"));
@@ -394,8 +397,93 @@ public sealed class AccessCaseTests : IDisposable
         var settled = Map([], Holding("RENAMED", "OTHER", file)).Follow(later.With(Says("yes", _agent, AccessRule.Allow, new AccessPlace { Vault = _key, Item = _a, Field = "RENAMED" })));
         Assert.Equal((AccessRule.Block, AccessRule.Allow), (Of(settled, "KEY").Answer, Of(settled, "RENAMED").Answer));
 
-        // Gone before the never was first read, it may be any of them.
-        Assert.Equal(AccessRule.Ask, Of(Map([], Holding("RENAMED", "OTHER")).Follow(written), "OTHER").Answer);
+        // Gone before the never was said, it may be any of them.
+        var gone = Map([], Holding("RENAMED", "OTHER"));
+        Assert.Equal(AccessRule.Ask, Of(gone.Follow(gone.Follow(wide).With(never)), "OTHER").Answer);
+    }
+
+    /// <summary>Naming one field settles that field for whom it was said, while it holds, and says nothing of it to a wider yes.</summary>
+    [Theory]
+    [InlineData(AccessRule.Allow)]
+    [InlineData(AccessRule.Ask)]
+    public void AnAnswerOnAnotherField_ChangesNoNever(AccessRule answer)
+    {
+        var codex = Who.Agent("codex");
+        var place = new AccessPlace { Vault = _key, Item = _a, Field = "KEY" };
+        var before = Map([], Item(_a) with { Subjects = ["KEY"] }).Follow(Written(Says("wide", _agent, AccessRule.Allow, AccessPlace.Everywhere), Says("wide2", codex, AccessRule.Allow, AccessPlace.Everywhere)));
+        var map = Map([], Item(_a) with { Subjects = ["KEY", "NEW"] });
+        var kept = before.With(Says("never", _all, AccessRule.Block, place));
+        AccessRule Of(Who who, AccessSentences sentences, int hours) => map.Follow(sentences).Request(who, AccessActions.Read, _a, "NEW", _secret)!.Decide(DateTimeOffset.UnixEpoch.AddHours(hours)).Answer;
+        Assert.Equal((AccessRule.Ask, AccessRule.Ask), (Of(_agent, kept, 0), Of(codex, kept, 0)));
+
+        kept = map.Follow(kept).With(Says("own", _agent, answer, place with { Field = "NEW" }) with { End = AccessEnd.At(DateTimeOffset.UnixEpoch.AddHours(1)) });
+        Assert.Equal((answer, AccessRule.Ask), (Of(_agent, kept, 0), Of(codex, kept, 0)));
+        Assert.Equal((AccessRule.Ask, AccessRule.Ask), (Of(_agent, kept, 2), Of(codex, kept, 2)));
+    }
+
+    /// <summary>A yes for an item whose tag and link disagree counts beside a wider one, whichever has the lower ID.</summary>
+    [Theory]
+    [InlineData("a", "z")]
+    [InlineData("z", "a")]
+    public void AYesForADoubtedItem_CountsWhateverItsIdIs(string own, string wide)
+    {
+        var doubted = Item(_a, "env:shop") with { Held = new IdentifiedItem(_a, ["env:shop"], new ItemIdentity(_a, 1, [new ItemLink("q", "q-dev", "env:blog", LinkState.Member)])) };
+        var written = Written(Says(wide, _agent, AccessRule.Allow, AccessPlace.Everywhere) with { Actions = AccessActions.Read }, Says(own, _agent, AccessRule.Allow, new AccessPlace { Vault = _key, Item = _a }));
+        Assert.Equal(AccessRule.Allow, Decide(Map([Record("p", "shop"), Record("q", "blog")], doubted), written, _a));
+    }
+
+    /// <summary>A field judged as the kind it was goes on so once another app renames it: a field that turns up in its place asks.</summary>
+    [Fact]
+    public void AKeptKindWhoseFieldIsGone_HasTheItemsOtherFieldsAsk()
+    {
+        MappedItem Holding(params RequestSubject[] subjects) => Item(_a) with { Subjects = subjects };
+        AccessRule Of(AccessSentences sentences, RequestSubject field, params RequestSubject[] subjects) =>
+            Map([], Holding(subjects)).Follow(sentences).Request(_agent, AccessActions.Read, _a, field, new RuledType(FieldType.Text))!.Decide(default).Answer;
+        var kept = Written(Says("never", _all, AccessRule.Block, AccessPlace.Everywhere) with { Kind = _secret }, Says("wide", _agent, AccessRule.Allow, AccessPlace.Everywhere)) with { KeptKinds = [new FieldKind(_a, "KEY", _secret)] };
+
+        Assert.Equal((AccessRule.Block, AccessRule.Allow), (Of(kept, "KEY", "KEY", "OTHER"), Of(kept, "OTHER", "KEY", "OTHER")));
+        Assert.Equal((AccessRule.Ask, AccessRule.Allow), (Of(kept, "RENAMED", "RENAMED", "OTHER"), Of(kept, "username", "RENAMED", "OTHER")));
+
+        var named = kept with { Access = [.. kept.Access, Says("named", _agent, AccessRule.Allow, new AccessPlace { Vault = _key, Item = _a, Field = "RENAMED" })] };
+        Assert.Equal((AccessRule.Allow, AccessRule.Ask), (Of(named, "RENAMED", "RENAMED", "OTHER"), Of(named, "OTHER", "RENAMED", "OTHER")));
+    }
+
+    /// <summary>A name read in a file that only has the vault's path is another project's, so the sentence isn't bound to it.</summary>
+    [Fact]
+    public void ANeverCarriedOverByName_IsBoundToNothingInAnotherVaultsFile()
+    {
+        var written = Written(Says("never", _all, AccessRule.Block, ByName("shop"))) with { Vaults = [AccessMaps.Known(_key) with { Key = "v2" }] };
+        var read = AccessMaps.Of("v2", [Record("q", "shop")], [Item(_b, "env:shop")]).Follow(written);
+
+        Assert.Equal(AccessRule.Block, read.Request(_agent, AccessActions.Read, _b, "KEY", _secret)!.Decide(default).Answer);
+        Assert.False(read.HasChanged);
+        Assert.Same(written, read.Sentences);
+    }
+
+    /// <summary>A sentence for a vault that isn't among those known can't be told to be another's, so a never leaves no yes.</summary>
+    [Fact]
+    public void ANeverForAVaultNobodyKnows_LeavesNoYes()
+    {
+        var written = Written(Says("never", _all, AccessRule.Block, new AccessPlace { Vault = "lost", Item = _b }), Says("wide", _agent, AccessRule.Allow, AccessPlace.Everywhere));
+        Assert.Equal(AccessRule.Ask, Decide(Map([], Item(_a)), written, _a));
+    }
+
+    /// <summary>What a stage's new name would loosen, which the app asks about first.</summary>
+    [Fact]
+    public void ARenameThatChangesAStagesKind_TellsWhatItLoosens()
+    {
+        var map = Map([Record("p", "shop", ("s1", "prod"), ("s2", "live"))], Item(_a, "env:shop:prod"));
+        var written = Written(
+            Says("never", _all, AccessRule.Block, new AccessPlace { Stages = StageKind.Production }),
+            Says("dev", _agent, AccessRule.Allow, new AccessPlace { Stages = StageKind.Development }),
+            Says("ask-dev", _agent, AccessRule.Ask, new AccessPlace { Stages = StageKind.Development }),
+            Says("wide", _agent, AccessRule.Allow, AccessPlace.Everywhere));
+
+        Assert.Equal(["never", "dev"], map.Follow(written).LoosenedByRename("s1", "main"));
+        Assert.Equal(["ask-dev"], map.Follow(written).LoosenedByRename("s2", "prod"));
+        Assert.Empty(map.Follow(written).LoosenedByRename("s1", "prod-eu"));
+        Assert.Empty(map.Follow(written).LoosenedByRename("s2", "main"));
+        Assert.Empty(map.Follow(written with { ProductionStages = ["s1"] }).LoosenedByRename("s1", "main"));
     }
 
     /// <summary>A stage the person counts as production is that stage under any name.</summary>
@@ -409,12 +497,14 @@ public sealed class AccessCaseTests : IDisposable
         Assert.Equal(AccessRule.Allow, Decide(Map([Record("p", "shop", ("s1", "eu"), ("s2", "live"))], Item(_a, "env:shop:live")), written, _a));
     }
 
-    private string Id => VaultIdentity.Of(_directory, _vault.Path).Key;
+    private static string Id => "real";
+
+    private VaultIdentity Identity => VaultIdentity.Of(_directory, _vault.Path);
 
     private static AccessRule Converted(AgentRules rules, FieldType type, KeyStage? asked, params string[] tags)
     {
         var map = Map([Record("p", "shop"), Record("q", "blog")], Item(_a, tags));
-        return map.Follow(AccessConversion.Convert(rules, _key, [new FieldKind(_a, "KEY", new RuledType(type))])).Request(_agent, AccessActions.Read, _a, "KEY", new RuledType(type), asked)!.Decide(default).Answer;
+        return map.Follow(AccessConversion.Convert(rules, AccessMaps.Known(_key), [new FieldKind(_a, "KEY", new RuledType(type))], [])).Request(_agent, AccessActions.Read, _a, "KEY", new RuledType(type), asked)!.Decide(default).Answer;
     }
 
     private AccessPlace Real(string project, string? stage = null) => AccessMaps.PlaceIn(_vault, Id, project, stage);
@@ -425,7 +515,7 @@ public sealed class AccessCaseTests : IDisposable
 
     private static AccessSentence Says(string id, Who who, AccessRule answer, AccessPlace place) => new(id, who, _readUse, place, null, answer);
 
-    private static AccessSentences Written(params AccessSentence[] written) => AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access, .. written] };
+    private AccessSentences Written(params AccessSentence[] written) => AccessMaps.Over([AccessMaps.Known(_key), AccessMaps.Known(_vault, Id, Identity)], written);
 
     private static MappedItem Item(string id, params string[] tags) => new(id, new EntryName("services", id), tags, []);
 
@@ -436,7 +526,7 @@ public sealed class AccessCaseTests : IDisposable
     private static AccessRule Decide(AccessMap map, AccessSentences sentences, string item) =>
         map.Follow(sentences).Request(_agent, AccessActions.Read, item, "KEY", _secret)!.Decide(default).Answer;
 
-    private LinkedAccess Real(AccessSentences sentences) => LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, _vault.Path), sentences);
+    private LinkedAccess Real(AccessSentences sentences) => LinkedAccess.Read(_vault, Identity, sentences);
 
     private AccessRule Real(AccessSentences sentences, EntryName item) =>
         Real(sentences).Request(_agent, AccessActions.Read, _vault.EntryUuid(item)!, "KEY", _secret)!.Decide(default).Answer;

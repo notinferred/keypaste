@@ -232,8 +232,8 @@ public sealed class AccessSentencesTests
 
         Assert.Equal((Sight.Shown, "default-projects"), See(defaults, _claude, AccessActions.Read, _inProd, _private));
         Assert.Equal((Sight.Unlisted, null), See(defaults, _claude, AccessActions.Read, _login, _secret));
-        Assert.Equal(Sight.Shown, See(_map.Follow(With(AccessSentences.Defaults, everything)), _claude, AccessActions.Read, _login, _secret).Sight);
-        Assert.Equal(Sight.Unlisted, See(_map.Follow(With(AccessSentences.Defaults, everything)), _codex, AccessActions.Read, _login, _secret).Sight);
+        Assert.Equal(Sight.Shown, See(_map.Follow(With(Over(), everything)), _claude, AccessActions.Read, _login, _secret).Sight);
+        Assert.Equal(Sight.Unlisted, See(_map.Follow(With(Over(), everything)), _codex, AccessActions.Read, _login, _secret).Sight);
 
         // Hidden in production alone, a key also in dev is seen there and used there.
         Assert.Equal(Sight.Shown, See(shut, _claude, AccessActions.Read, _inBoth, _secret).Sight);
@@ -280,7 +280,7 @@ public sealed class AccessSentencesTests
 
         Assert.Throws<ArgumentException>(() => Ask(_map.Follow(AccessSentences.Defaults), _claude, AccessActions.Use, _inDev, _secret));
         Assert.All(unfit, place => Assert.Throws<ArgumentException>(() => _map.Follow(Over(Says(_all, AccessActions.Use, place, AccessRule.Allow)))));
-        Assert.Throws<ArgumentException>(() => _map.Follow(With(AccessSentences.Defaults, new SightSentence("seen", _all, _inSight, Sight.Shown))));
+        Assert.Throws<ArgumentException>(() => _map.Follow(With(Over(), new SightSentence("seen", _all, _inSight, Sight.Shown))));
     }
 
     /// <summary>Everything an agent can see grows with that, and lies inside everywhere and around every narrower place.</summary>
@@ -337,7 +337,7 @@ public sealed class AccessSentencesTests
     {
         var never = new SightSentence("never", _claude, _shopfront, Sight.Never);
         var hour = never with { Id = "hour", Sight = Sight.Shown, End = AccessEnd.At(_now.AddHours(1)) };
-        var request = Request(_map.Follow(With(With(AccessSentences.Defaults, never), hour)), _claude, AccessActions.Read, _inDev, _secret);
+        var request = Request(_map.Follow(With(With(Over(), never), hour)), _claude, AccessActions.Read, _inDev, _secret);
 
         Assert.Equal((Sight.Shown, "hour"), request.Sees(_now));
         Assert.Equal((Sight.Never, "never"), request.Sees(_now.AddHours(1)));
@@ -400,8 +400,8 @@ public sealed class AccessSentencesTests
         var ask = AccessSentences.Defaults.Access.Single(sentence => sentence.Id == "default-ask");
         var free = ask with { Id = "looser", Answer = AccessRule.Allow };
 
-        Assert.Equal(AccessRule.Allow, Ask(_map.Follow(With(AccessSentences.Defaults, free)), _claude, AccessActions.Commands, _inDev, _secret).Answer);
-        Assert.Contains(ask, With(AccessSentences.Defaults, free with { IsDefault = false }).Access);
+        Assert.Equal(AccessRule.Allow, Ask(_map.Follow(With(Over(), free)), _claude, AccessActions.Commands, _inDev, _secret).Answer);
+        Assert.Contains(ask, With(Over(), free with { IsDefault = false }).Access);
     }
 
     [Fact]
@@ -454,7 +454,7 @@ public sealed class AccessSentencesTests
             ];
             var added = written[^1];
             var access = _map.Follow(Over([.. written]));
-            var reversed = _map.Follow(new AccessSentences([.. Over([.. written]).Access.Reverse()], AccessSentences.Defaults.Seen, []));
+            var reversed = _map.Follow(Over() with { Access = [.. Over([.. written]).Access.Reverse()] });
             var without = _map.Follow(Over([.. written.SkipLast(1)]));
 
             foreach (var (who, action, item, kind, asked) in requests)
@@ -500,7 +500,7 @@ public sealed class AccessSentencesTests
 
     private static AccessSentences With(AccessSentences sentences, SightSentence added) => _map.Follow(sentences).With(added);
 
-    private static AccessSentences Over(params AccessSentence[] written) => AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access, .. written] };
+    private static AccessSentences Over(params AccessSentence[] written) => AccessMaps.Over([AccessMaps.Known(_vault)], written);
 
     private static MappedItem Item(string id, string group, params string[] tags) => new(id, new EntryName(group, id), tags, []);
 

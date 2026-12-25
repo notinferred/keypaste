@@ -23,7 +23,7 @@ internal sealed class AccessSequenceModel : IDisposable
 
     internal sealed record Step(int Kind, int One, int Two, int Three, bool Follow);
 
-    internal sealed record Case(bool StageOnly, bool Yes, IReadOnlyList<Step> Before, IReadOnlyList<Step> After);
+    internal sealed record Case(bool StageOnly, bool Yes, bool Counted, IReadOnlyList<Step> Before, IReadOnlyList<Step> After);
 
     internal static void Run(int seed, int rounds, bool yes, bool alwaysFollow)
     {
@@ -34,7 +34,8 @@ internal sealed class AccessSequenceModel : IDisposable
 
         for (var round = 0; round < rounds; round++)
         {
-            var made = new Case(random.Next(2) == 0, yes, Steps(random, 6, true), Steps(random, random.Next(1, 7), alwaysFollow));
+            var stageOnly = random.Next(2) == 0;
+            var made = new Case(stageOnly, yes, !yes && stageOnly && random.Next(2) == 0, Steps(random, 6, true), Steps(random, random.Next(1, 7), alwaysFollow));
 
             if (model.Fails(made, ref checkedRequests) is not { } failed)
             {
@@ -42,7 +43,7 @@ internal sealed class AccessSequenceModel : IDisposable
             }
 
             var small = model.Shrink(made, failed.Class);
-            var kind = $"{failed.Class} stage={small.StageOnly}";
+            var kind = $"{failed.Class} stage={small.StageOnly} counted={small.Counted}";
             var text = model.Told(small);
             failures[kind] = failures.TryGetValue(kind, out var held) ? (held.Count + 1, held.Text.Length <= text.Length ? held.Text : text) : (1, text);
         }
@@ -58,7 +59,7 @@ internal sealed class AccessSequenceModel : IDisposable
     }
 
     private static List<Step> Steps(Random random, int count, bool follow) =>
-        [.. Enumerable.Range(0, count).Select(_ => new Step(random.Next(12), random.Next(60), random.Next(60), random.Next(60), follow || random.Next(2) == 0))];
+        [.. Enumerable.Range(0, count).Select(_ => new Step(random.Next(13), random.Next(60), random.Next(60), random.Next(60), follow || random.Next(2) == 0))];
 
     private Case Shrink(Case made, string kind)
     {
@@ -117,12 +118,21 @@ internal sealed class AccessSequenceModel : IDisposable
         }
 
         var stage = made.StageOnly ? target.Stages.First(held => !held.Gone) : null;
-        var place = AccessMaps.PlaceIn(vault, identity.Key, target.Name, stage?.Name);
+        var known = AccessMaps.Known(vault, "vault", identity);
+        var place = AccessMaps.PlaceIn(vault, known.Id, target.Name, stage?.Name);
         AccessSentence[] written = made.Yes
             ? [new("it", _agent, AccessActions.Read, place, null, AccessRule.Allow)]
             : [new("wide", _agent, AccessActions.Read, AccessPlace.Everywhere, null, AccessRule.Allow), new("it", Who.AllAgents, AccessActions.Read, place, null, AccessRule.Block)];
-        told?.Add($"WRITE {(made.Yes ? "yes" : "never + yes everywhere")} {target.Name}/{stage?.Name}");
-        var kept = LinkedAccess.Read(vault, identity, AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access, .. written] }).Sentences;
+        var sentences = AccessMaps.Over([known], written);
+
+        // The stage is refused as one the person counts as production, wherever a name says nothing of it.
+        if (made.Counted)
+        {
+            sentences = AccessMaps.Over([known], [written[0], written[1] with { Place = new AccessPlace { Stages = StageKind.Production } }]) with { ProductionStages = [place.Stage!] };
+        }
+
+        told?.Add($"WRITE {(made.Yes ? "yes" : made.Counted ? "never in production + yes everywhere" : "never + yes everywhere")} {target.Name}/{stage?.Name}");
+        var kept = LinkedAccess.Read(vault, identity, sentences).Sentences;
 
         foreach (var step in made.After)
         {
@@ -166,7 +176,7 @@ internal sealed class AccessSequenceModel : IDisposable
                 {
                     return (hasEnded ? "never-lost-after-end" : "never-lost-in-place", text);
                 }
-                else if (answer != AccessRule.Allow && !hasEnded && item.IsCertain && !item.Was.Any(IsTargets))
+                else if (answer != AccessRule.Allow && !hasEnded && !made.Counted && item.IsCertain && !item.Was.Any(IsTargets))
                 {
                     return ("never-elsewhere", text);
                 }
@@ -208,6 +218,9 @@ internal sealed class AccessSequenceModel : IDisposable
 
         /// <summary>Each stage it was in and the person didn't take it out of.</summary>
         internal HashSet<Stage> Was { get; } = [];
+
+        /// <summary>For each stage it brought back from Trash, the deleted one that was.</summary>
+        internal Dictionary<Stage, Stage> Earlier { get; } = [];
     }
 
     private sealed class World(Vault vault, int number)
@@ -255,7 +268,12 @@ internal sealed class AccessSequenceModel : IDisposable
                     told?.Add($"untag {item.Id[^4..]} from {spelled}");
                     Assert.True(vault.RemoveTags(Held(item).Name!, [Tag(spelled.Project, spelled.Stage)]));
                     item.In.Remove(off);
-                    item.Was.Remove(off);
+
+                    for (var leaving = off; leaving is not null; leaving = item.Earlier.GetValueOrDefault(leaving))
+                    {
+                        item.Was.Remove(leaving);
+                    }
+
                     break;
                 case 4 or 5 when picked is not null:
                     var renamed = $"{_names[step.Two % _names.Length]} {number}";
@@ -300,6 +318,31 @@ internal sealed class AccessSequenceModel : IDisposable
                     told?.Add($"trash {item.Id[^4..]}");
                     Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(Held(item).Name!));
                     item.Live = false;
+                    break;
+                case 12 when item is { IsCertain: true } && picked is not null && item.In.Keys.Any(held => held.Project == picked) && Named($"{name} {number}") is null:
+                    // What it is in gets another name while it is in Trash, and another project the old one.
+                    var former = picked.Name;
+                    var next = $"{name} {number}";
+                    var formerly = former[..former.LastIndexOf(' ')];
+                    var itsStage = item.In.First(each => each.Key.Project == picked).Value.Stage;
+                    told?.Add($"add own item to {former}/{itsStage}");
+                    Add(formerly, itsStage, shared: false);
+
+                    // An emptied group of the name is in the way.
+                    if (ProjectRename.Preview(vault, former, next).Refusal is not null)
+                    {
+                        break;
+                    }
+
+                    Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(Held(item).Name!));
+                    item.Live = false;
+                    Assert.True(ProjectRename.Preview(vault, former, next).TryApply(vault, out var problem), problem);
+                    picked.Name = next;
+                    Respell();
+                    Add(formerly, itsStage, shared: false);
+                    Assert.NotEqual(RestoreOutcome.NothingMatched, vault.RestoreRecycled(RecycledEntryId.FromUuidHex(item.Id)));
+                    Restored(item);
+                    told?.Add($"trash {item.Id[^4..]}, rename {former} to {picked.Name}, make another {former}, restore");
                     break;
                 default:
                     break;
@@ -348,6 +391,11 @@ internal sealed class AccessSequenceModel : IDisposable
             stage.Gone = true;
             var left = vault.ReadAccessPlaces().Items.Select(held => held.Id.ToUpperInvariant()).ToHashSet(StringComparer.Ordinal);
 
+            foreach (var item in Items.Where(item => item.Live && !item.IsCertain && !item.In.ContainsKey(stage)))
+            {
+                item.Live = left.Contains(item.Id.ToUpperInvariant());
+            }
+
             foreach (var item in Items.Where(item => item.Live && item.In.ContainsKey(stage)))
             {
                 item.Live = left.Contains(item.Id.ToUpperInvariant());
@@ -386,9 +434,11 @@ internal sealed class AccessSequenceModel : IDisposable
 
                 item.In.Remove(stage);
 
-                if (stage.Project.Gone && Named(spelled.Project) is null)
+                // A project comes back with its first item, and a stage alone to its project, which has the name still.
+                if (stage.Project.Gone ? Named(spelled.Project) is null : stage.Project.Name == spelled.Project && !stage.Project.Stages.Exists(held => !held.Gone && held.Name == spelled.Stage))
                 {
                     Join(item, spelled.Project, spelled.Stage);
+                    item.Earlier[item.In.Single(held => held.Value == spelled).Key] = stage;
                 }
                 else
                 {

@@ -1,3 +1,5 @@
+using Keypaste.Core.Upgrades;
+
 namespace Keypaste.Core.Agents;
 
 /// <summary>What today's settings leave behind once access is written as sentences: what the person blocked or hid. Everything else asks, or starts as a new person's does.</summary>
@@ -12,29 +14,34 @@ public static class AccessConversion
 
     /// <summary>The sentences for one vault's rules, over the defaults: a never for each Block, and an ask wherever another rule won over one.</summary>
     /// <param name="rules">The rules, as this vault reads them.</param>
-    /// <param name="vault">The vault, as <see cref="Home.VaultIdentity.Key"/> names it.</param>
+    /// <param name="known">The vault, whose ID the sentences name it by.</param>
     /// <param name="fields">Each field the vault holds and its kind now, a one-time code also as its setup key.</param>
+    /// <param name="homes">The UUID of each item that may have held a stage's variables together before the upgrade gave each its own item, those in Trash among them.</param>
     /// <returns>The sentences; the same rules always give the same IDs.</returns>
-    public static AccessSentences Convert(AgentRules rules, string vault, IReadOnlyList<FieldKind> fields)
+    public static AccessSentences Convert(AgentRules rules, KnownVault known, IReadOnlyList<FieldKind> fields, IReadOnlyList<string> homes)
     {
         ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(known);
         ArgumentNullException.ThrowIfNull(fields);
-        ArgumentException.ThrowIfNullOrEmpty(vault);
+        ArgumentNullException.ThrowIfNull(homes);
 
-        var kinds = fields.Concat(Recorded(rules, fields)).Distinct().ToList();
+        var vault = known.Id;
+        var answers = Answers(rules.Answers, fields);
+        var kinds = fields.Concat(Recorded(rules, fields, homes)).Distinct().ToList();
 
         return AccessSentences.Defaults with
         {
+            Vaults = [known],
             KeptKinds = [.. kinds.Where(held => IsKept(rules.Rules, held, fields))],
             Access =
             [
                 .. AccessSentences.Defaults.Access,
                 .. Kept(rules.Rules).Select(rule => Says(rule.Agent, _ruled, In(rule, vault, rules.Rules), rule.Type, rule.Rule)),
-                .. rules.Answers
+                .. answers
                     .Where(answer => answer.Rule == AccessRule.Block)
-                    .Select(answer => Says(answer.Agent, _ruled, new AccessPlace { Vault = vault, Item = answer.Item, Field = answer.Field }, null, AccessRule.Block)),
-                .. rules.Answers
-                    .Where(answer => answer.Rule == AccessRule.Allow && !rules.Answers.Any(block => IsBlockOver(block, answer)))
+                    .Select(answer => Says(answer.Agent, _ruled, new AccessPlace { Vault = vault, Item = answer.Item, Field = answer.Field }, null, AccessRule.Block) with { OtherFields = Others(fields, answer) }),
+                .. answers
+                    .Where(answer => answer.Rule == AccessRule.Allow && !answers.Exists(block => IsBlockOver(block, answer)))
                     .SelectMany(answer => kinds.Where(held => SameItem(held.Item, answer.Item) && held.Field == answer.Field).Select(held => held.Kind).Distinct().Where(kind => IsUnderABlock(rules.Rules, answer.Agent, kind))
                         .Select(kind => Says(answer.Agent, _ruled, new AccessPlace { Vault = vault, Item = answer.Item, Field = answer.Field }, kind, AccessRule.Ask))),
                 .. rules.Agents
@@ -47,7 +54,7 @@ public static class AccessConversion
     /// <summary>What an agent sees of one vault where its AI tool's settings narrow it: the same patterns, or nothing.</summary>
     /// <param name="agent">The agent's name.</param>
     /// <param name="patterns">Its <c>--expose</c> patterns, none when it was given none.</param>
-    /// <param name="vault">The vault, as <see cref="Home.VaultIdentity.Key"/> names it.</param>
+    /// <param name="vault">The vault's <see cref="KnownVault.Id"/>.</param>
     /// <param name="isReached">Whether those settings let it reach this vault.</param>
     /// <returns>The sentences, none where neither narrows anything; what they don't show, the agent can only ask for by describing it.</returns>
     /// <exception cref="ArgumentException">A pattern is not one, which refuses the agent today as well.</exception>
@@ -87,12 +94,37 @@ public static class AccessConversion
         ? new() { Vault = vault, Names = new ProjectNames(project, stage), Pattern = rest }
         : new() { Vault = vault, Pattern = pattern };
 
-    /// <summary>The kinds this computer recorded for fields, where they aren't the ones the fields have now.</summary>
-    private static IEnumerable<FieldKind> Recorded(AgentRules rules, IReadOnlyList<FieldKind> fields) =>
+    /// <summary>The answers remembered for fields, one for a variable the upgrade gave its own item following it there.</summary>
+    private static List<RememberedAnswer> Answers(IReadOnlyList<RememberedAnswer> remembered, IReadOnlyList<FieldKind> fields)
+    {
+        return [.. remembered.SelectMany(answer => OwnItem(answer) is not { } own ? [answer] : Holds(answer) ? [answer, own] : new[] { own }).Distinct()];
+
+        bool Holds(RememberedAnswer answer) => fields.Any(held => SameItem(held.Item, answer.Item) && held.Field == answer.Field);
+
+        RememberedAnswer? OwnItem(RememberedAnswer answer) =>
+            !answer.Field.IsAttachment && SplitFrom(answer.Item, answer.Field) is { } own && fields.Any(held => SameItem(held.Item, own)) ? answer with { Item = own } : null;
+    }
+
+    /// <summary>The UUID of the item the upgrade gives a variable, or null for a home item without one.</summary>
+    private static string? SplitFrom(string home, RequestSubject field) =>
+        Guid.TryParseExact(home, "N", out var id) ? SplitVariable.IdOf(id, field.Name).ToString("N") : null;
+
+    private static IReadOnlyList<RequestSubject> Others(IReadOnlyList<FieldKind> fields, RememberedAnswer answer)
+    {
+        var held = fields.Where(each => SameItem(each.Item, answer.Item)).Select(each => each.Field).ToHashSet();
+        return held.Remove(answer.Field) ? [.. held.Where(other => other.IsCustom)] : [];
+    }
+
+    /// <summary>The kinds this computer recorded for fields, where they aren't the ones the fields have now, a variable's also under the home item it was in.</summary>
+    private static IEnumerable<FieldKind> Recorded(AgentRules rules, IReadOnlyList<FieldKind> fields, IReadOnlyList<string> homes) =>
         from held in fields
-        let recorded = held.Field.IsAttachment || CredentialFields.IsRequestWord(held.Field.Name) ? rules.RecordsFull ? FieldType.Secret : null : rules.ConfirmedFor(held.Item, held.Field.Name)
+        from recorded in !held.Field.IsCustom || held.Field.IsAttachment ? [rules.RecordsFull ? FieldType.Secret : null]
+            : homes.Where(home => IsSplit(held.Item) && SplitFrom(home, held.Field) is { } own && SameItem(own, held.Item)).Prepend(held.Item).Select(item => rules.ConfirmedFor(item, held.Field.Name))
         where recorded is not null && recorded != held.Kind.Type
         select held with { Kind = new RuledType(recorded.Value) };
+
+    /// <summary>Whether a UUID is one made from a name, version 5, as a split variable's is.</summary>
+    private static bool IsSplit(string item) => item is { Length: 32 } && item[12] == '5';
 
     /// <summary>
     /// Whether a field goes on being judged as a kind: one a Block names, or one recorded for it that a Block covers or that must be named,

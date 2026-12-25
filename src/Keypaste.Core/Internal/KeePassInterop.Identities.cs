@@ -170,10 +170,15 @@ internal sealed partial class KeePassInterop
         return 1;
     }
 
-    /// <summary>Marks every link to a project or stage being deleted as left, on items in Trash too, without a new time.</summary>
+    /// <summary>
+    /// Marks every link to a project or stage being deleted as left, on items in Trash too, without a new time. So is one whose tag spells
+    /// that place and means another: the tag goes with the deletion, and the person took the item out of nothing.
+    /// </summary>
     /// <param name="deleted">Their IDs.</param>
+    /// <param name="project">The project's name.</param>
+    /// <param name="stage">The stage's name, or null for the whole project.</param>
     /// <returns>Whether any link changed.</returns>
-    internal bool LeavePlaces(IReadOnlySet<string> deleted)
+    internal bool LeavePlaces(IReadOnlySet<string> deleted, string project, string? stage)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -184,7 +189,8 @@ internal sealed partial class KeePassInterop
         foreach (var entry in ItemEntries())
         {
             var item = Identify(entry);
-            bool IsLeaving(ItemLink link) => link.State != LinkState.Left && (keys.Contains(places.KeyOf(link.Project)) || keys.Contains(places.KeyOf(link.Stage)));
+            bool IsLeaving(ItemLink link) => link.State != LinkState.Left && (keys.Contains(places.KeyOf(link.Project)) || keys.Contains(places.KeyOf(link.Stage))
+                || (link.Named is { } named && string.Equals(named.Project, project, StringComparison.Ordinal) && (stage is null || string.Equals(named.Environment, stage, StringComparison.Ordinal))));
 
             if (item.Identity is { } held && held.Links.Any(IsLeaving))
             {
@@ -208,7 +214,7 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>Has an item's links follow an edit of its tags in keypaste: a tag taken off takes its link along, and one put on links the item, its project and stage given IDs first.</summary>
+    /// <summary>Has an item's links follow an edit of its tags in keypaste: a tag taken off takes its link along, but for one to a project or stage that had the name before the one the tag means now, and one put on links the item, its project and stage given IDs first.</summary>
     /// <param name="entry">The item, already retagged.</param>
     /// <param name="before">The item as it was.</param>
     private void FollowTags(PwEntry entry, IdentifiedItem before)
@@ -225,7 +231,14 @@ internal sealed partial class KeePassInterop
         var founded = GivePlaces(added);
         var memberships = ReadMemberships();
         var held = memberships.Settled(before, founded) ?? before.Identity;
-        var linked = Linked(memberships, after, [.. (held?.Links ?? []).Where(link => link.State == LinkState.Left || link.Named is not { } named || !removed.Contains(named))], added, project: null);
+        List<ItemLink> kept =
+        [
+            .. from link in held?.Links ?? []
+               let isOff = link.State != LinkState.Left && link.Named is { } named && removed.Contains(named)
+               where !isOff || memberships.IsSpelledElsewhere(link)
+               select isOff ? link with { State = LinkState.Left } : link,
+        ];
+        var linked = Linked(memberships, after, kept, added, project: null);
 
         if (held is not null || linked.Links.Count > 0)
         {

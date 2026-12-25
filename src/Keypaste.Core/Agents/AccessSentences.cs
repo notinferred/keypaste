@@ -18,10 +18,10 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     /// </summary>
     public static AccessSentences Defaults { get; } = new([.. DefaultsFor(Who.AllAgents, "default"), .. DefaultsFor(Who.Terminals, "default-terminals")], [DefaultSight(Who.AllAgents, "default"), DefaultSight(Who.Terminals, "default-terminals")], []);
 
-    /// <summary>Stages the person counts as production besides those named so, by ID.</summary>
+    /// <summary>Stages the person counts as production besides those named so, by ID. One restored from Trash stays among them.</summary>
     public IReadOnlyList<string> ProductionStages { get; init; } = [];
 
-    /// <summary>Each vault the sentences were read in, which tells a file that was moved or copied from a new vault.</summary>
+    /// <summary>Each vault the sentences were read in, which their places name by <see cref="KnownVault.Id"/>.</summary>
     public IReadOnlyList<KnownVault> Vaults { get; init; } = [];
 
     /// <summary>Kinds a field is judged as besides its own: those it had when a Block on the kind was carried over, so changing its type doesn't free it.</summary>
@@ -48,7 +48,8 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     private static SightSentence DefaultSight(Who who, string id) => new($"{id}-projects", who, new AccessPlace { Stages = StageKind.Any }, Sight.Shown) { IsDefault = true };
 }
 
-/// <summary>A vault the sentences were read in.</summary>
-/// <param name="Key">The vault by its path, as <see cref="Home.VaultIdentity.Key"/> names it.</param>
-/// <param name="Root">Its root group's UUID as hex, which a copy of its file shares and so never decides anything by itself.</param>
-public sealed record KnownVault(string Key, string Root);
+/// <summary>A vault the sentences were read in. A file that has its path or its root group, and not both, may be another vault, so the person says.</summary>
+/// <param name="Id">Its own random ID, which a sentence for it holds (<see cref="AccessPlace.Vault"/>), whatever happens to its file.</param>
+/// <param name="Key">Its path when last known, as <see cref="Home.VaultIdentity.Key"/> names it, which another vault's file can take.</param>
+/// <param name="Root">Its root group's UUID as hex, which a copy of its file shares.</param>
+public sealed record KnownVault(string Id, string Key, string Root);

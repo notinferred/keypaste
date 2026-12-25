@@ -3171,8 +3171,8 @@ public sealed class Vault : IDisposable
         Change(() => _interop.SettleMemberships(founding), changed => changed ? VaultEdit.Of() : null);
 
     /// <summary>Marks every item's links to deleted projects and stages as left (<see cref="Projects.ProjectRecords.Delete"/>). Call <see cref="Save"/> to persist it.</summary>
-    internal bool LeavePlaces(IReadOnlySet<string> deleted) =>
-        Change(() => _interop.LeavePlaces(deleted), changed => changed ? VaultEdit.Of() : null);
+    internal bool LeavePlaces(IReadOnlySet<string> deleted, string project, string? stage) =>
+        Change(() => _interop.LeavePlaces(deleted, project, stage), changed => changed ? VaultEdit.Of() : null);
 
     /// <summary>Replaces an item's tags as a project or stage is renamed, its links following them. Call <see cref="Save"/> to persist it.</summary>
     /// <returns>Whether the item carried any of the tags.</returns>

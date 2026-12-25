@@ -13,6 +13,16 @@ internal static class AccessMaps
         return new AccessMap(vault, $"root of {vault}", new ProjectMemberships(records, () => [.. held.Select(item => item.Held!)]), held, folders.ToHashSet(StringComparer.Ordinal));
     }
 
+    /// <summary>The vault <see cref="Of"/> makes, as sentences know it; its ID is the text it goes by there.</summary>
+    internal static KnownVault Known(string vault) => new(vault, vault, $"root of {vault}");
+
+    /// <summary>A real vault as sentences know it, under an ID a test can write down.</summary>
+    internal static KnownVault Known(Vault vault, string id, Home.VaultIdentity identity) => new(id, identity.Key, vault.ReadAccessPlaces().Root);
+
+    /// <summary>The defaults, and what the person wrote in the vaults they know.</summary>
+    internal static AccessSentences Over(IReadOnlyList<KnownVault> vaults, IEnumerable<AccessSentence> written) =>
+        AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access, .. written], Vaults = vaults };
+
     /// <summary>A live project or stage of a real vault, by its ID, as a sentence written there names it.</summary>
     internal static AccessPlace PlaceIn(Vault vault, string key, string project, string? stage = null)
     {

@@ -138,7 +138,7 @@ public enum StageKind
     /// <summary>Those that are not production.</summary>
     Development = 1,
 
-    /// <summary>Those whose name is production's (<see cref="EnvProfileNames.IsProtected"/>), and those the person put there (<see cref="AccessSentences.ProductionStages"/>).</summary>
+    /// <summary>Those whose name is production's (<see cref="EnvProfileNames.IsProtected"/>), so a rename can change it (<see cref="LinkedAccess.LoosenedByRename"/>), and those the person put there (<see cref="AccessSentences.ProductionStages"/>).</summary>
     Production = 2,
 }
 
@@ -163,7 +163,7 @@ public sealed record AccessPlace
     /// <summary>Everywhere.</summary>
     public static AccessPlace Everywhere { get; } = new();
 
-    /// <summary>One vault, by its path (<see cref="Home.VaultIdentity.Key"/>), so a copy of its file is another.</summary>
+    /// <summary>One vault, by the ID it was given when first read (<see cref="LinkedAccess.Vault"/>).</summary>
     public string? Vault { get; init; }
 
     /// <summary>
@@ -227,11 +227,11 @@ public abstract record AccessStatement(string Id, Who Who, AccessPlace Place)
     /// <summary>When it stops holding, or null for no end.</summary>
     public AccessEnd? End { get; init; }
 
-    /// <summary>For an ask or never about a folder, the items it covers and those in Trash it covered, which it stays on once the folder is gone.</summary>
-    public IReadOnlyList<string> FolderItems { get; init; } = [];
+    /// <summary>For a never on a field, the item's other custom fields and attachments when the person said it; any it doesn't list asks.</summary>
+    public IReadOnlyList<RequestSubject> OtherFields { get; init; } = [];
 
-    /// <summary>For a never on a field, the item's other custom fields and attachments when it was written, or null until it is first read.</summary>
-    public IReadOnlyList<RequestSubject>? OtherFields { get; init; }
+    /// <summary>Whether a yes was read in its vault once the project or stage it was given for was deleted, so it holds no more even where that is undone.</summary>
+    public bool HasEnded { get; init; }
 
     /// <summary>A new random ID.</summary>
     /// <returns>Sixteen lower-case hex characters.</returns>

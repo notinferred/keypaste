@@ -121,7 +121,7 @@ internal sealed class ProjectPlaces
     {
         if (stage is not null)
         {
-            List<(string, string?)> stages = [.. Reached(stage).Where(_stages.ContainsKey).Select(key => (_stages[key].Project.Key, (string?)key))];
+            List<(string, string?)> stages = [.. FollowedStages(stage).Select(key => (_stages[key].Project.Key, (string?)key))];
 
             if (stages.Count > 0)
             {
@@ -131,6 +131,9 @@ internal sealed class ProjectPlaces
 
         return [.. Reached(project).Select(key => (key, (string?)null))];
     }
+
+    /// <summary>The stages an earlier stage's ID stands for now.</summary>
+    internal IReadOnlyList<string> FollowedStages(string stage) => [.. Reached(stage).Where(_stages.ContainsKey)];
 
     private List<string> Reached(string from)
     {

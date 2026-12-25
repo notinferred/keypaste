@@ -24,17 +24,21 @@ internal sealed record MappedItem(string Id, EntryName? Name, IReadOnlyList<stri
 /// <param name="Membership">What the item is to it.</param>
 internal sealed record ItemPlace(KeyStage Named, string? Project, string? Stage, StageMembership Membership);
 
+/// <summary>Which of the vaults sentences are written for the open one is.</summary>
+/// <param name="Id">Its ID, or null until the person says which it is.</param>
+/// <param name="MayBe">Those it may be, sharing its path or its root group and not both.</param>
+/// <param name="Known">The ID of every vault a sentence can be for.</param>
+internal sealed record VaultInUse(string? Id, IReadOnlyList<KnownVault> MayBe, IReadOnlySet<string> Known);
+
 /// <summary>The open vault's projects, stages, folders and items, which sentences are read against.</summary>
-/// <param name="vault">The vault, as <see cref="Home.VaultIdentity.Key"/> names it.</param>
+/// <param name="key">Its file's path, as <see cref="Home.VaultIdentity.Key"/> names it.</param>
 /// <param name="root">Its root group's UUID, which a copy of its file shares.</param>
 /// <param name="memberships">What each item is to each project.</param>
 /// <param name="items">The live items.</param>
 /// <param name="folders">The live folders' UUIDs.</param>
-internal sealed class AccessMap(string vault, string root, ProjectMemberships memberships, IEnumerable<MappedItem> items, IReadOnlySet<string> folders)
+internal sealed class AccessMap(string key, string root, ProjectMemberships memberships, IEnumerable<MappedItem> items, IReadOnlySet<string> folders)
 {
     private readonly ILookup<string, MappedItem> _items = items.ToLookup(item => item.Id, StringComparer.Ordinal);
-
-    internal string Vault { get; } = vault;
 
     internal static AccessMap Read(Vault vault, string key)
     {
@@ -59,6 +63,17 @@ internal sealed class AccessMap(string vault, string root, ProjectMemberships me
     /// <summary>What every ID of one project or stage leads to.</summary>
     internal string? KeyOf(string? id) => id is null ? null : memberships.Places.KeyOf(id);
 
+    /// <summary>What a stage's ID leads to and, where it was deleted and came back, the stages it is now.</summary>
+    internal IReadOnlyList<string> StagesOf(string id)
+    {
+        var stage = memberships.Places.KeyOf(id);
+        return [stage, .. memberships.Places.FollowedStages(stage)];
+    }
+
+    /// <summary>The names of a stage, by what its ID leads to.</summary>
+    internal IReadOnlyList<string> NamesOf(string stage) =>
+        [.. memberships.Places.Projects.SelectMany(project => project.Stages).Where(each => string.Equals(each.Key, stage, StringComparison.Ordinal)).SelectMany(each => each.Names)];
+
     /// <summary>Finds what each sentence means in this vault now.</summary>
     internal LinkedAccess Follow(AccessSentences sentences)
     {
@@ -67,54 +82,68 @@ internal sealed class AccessMap(string vault, string root, ProjectMemberships me
             throw new ArgumentException($"sentence {circular.Id} says what is seen by what is seen", nameof(sentences));
         }
 
-        KnownVault here = new(Vault, root);
-        var isKnown = sentences.Vaults.Contains(here);
-        List<string> copyOf = isKnown ? [] : [.. sentences.Vaults.Where(known => string.Equals(known.Root, root, StringComparison.Ordinal)).Select(known => known.Key)];
-        List<PlacedSentence> access = [.. sentences.Access.SelectMany(sentence => Place(sentence, copyOf))];
-        List<PlacedSentence> seen = [.. sentences.Seen.SelectMany(sentence => Place(sentence, copyOf))];
-        var isNoted = isKnown || copyOf.Count > 0;
-        var hasChanged = !isNoted
-            || !access.Select(placed => placed.Sentence).SequenceEqual(sentences.Access, ReferenceEqualityComparer.Instance)
-            || !seen.Select(placed => placed.Sentence).SequenceEqual(sentences.Seen, ReferenceEqualityComparer.Instance);
+        var known = sentences.Vaults.FirstOrDefault(IsHere);
+        List<KnownVault> mayBe = known is not null ? [] : [.. sentences.Vaults.Where(each => string.Equals(each.Key, key, StringComparison.Ordinal) || string.Equals(each.Root, root, StringComparison.Ordinal))];
+        var met = known is null && mayBe.Count == 0 ? Here() : null;
+        VaultInUse vault = new((known ?? met)?.Id, mayBe, sentences.Vaults.Select(each => each.Id).ToHashSet(StringComparer.Ordinal));
+        List<PlacedSentence> access = [.. sentences.Access.SelectMany(sentence => Place(sentence, vault))];
+        List<PlacedSentence> seen = [.. sentences.Seen.SelectMany(sentence => Place(sentence, vault))];
+
+        // What reads right in a file that may be another vault's says nothing of the vault the sentences are for.
+        var hasChanged = mayBe.Count == 0
+            && (met is not null
+                || !access.Select(placed => placed.Sentence).SequenceEqual(sentences.Access, ReferenceEqualityComparer.Instance)
+                || !seen.Select(placed => placed.Sentence).SequenceEqual(sentences.Seen, ReferenceEqualityComparer.Instance));
         var kept = hasChanged
             ? sentences with
             {
                 Access = [.. access.Select(placed => (AccessSentence)placed.Sentence)],
                 Seen = [.. seen.Select(placed => (SightSentence)placed.Sentence)],
-                Vaults = isNoted ? sentences.Vaults : [.. sentences.Vaults, here],
+                Vaults = met is null ? sentences.Vaults : [.. sentences.Vaults, met],
             }
             : sentences;
 
-        return new LinkedAccess(this, kept, hasChanged, access, seen, copyOf);
+        return new LinkedAccess(this, kept, hasChanged, access, seen, vault);
     }
 
-    /// <summary>The sentences once the person said this vault's file was moved here from another path, so everything written for that path is for this one.</summary>
-    internal AccessSentences Moved(AccessSentences sentences, string from)
-    {
-        return sentences with
-        {
-            Access = [.. sentences.Access.Select(sentence => (AccessSentence)Here(sentence))],
-            Seen = [.. sentences.Seen.Select(sentence => (SightSentence)Here(sentence))],
-            Vaults = [.. sentences.Vaults.Where(known => known != new KnownVault(from, root)), new KnownVault(Vault, root)],
-        };
+    private bool IsHere(KnownVault known) => string.Equals(known.Key, key, StringComparison.Ordinal) && string.Equals(known.Root, root, StringComparison.Ordinal);
 
-        AccessStatement Here(AccessStatement sentence) => string.Equals(sentence.Place.Vault, from, StringComparison.Ordinal) ? sentence with { Place = sentence.Place with { Vault = Vault } } : sentence;
-    }
+    private KnownVault Here() => new(AccessStatement.NewId(), key, root);
 
-    /// <summary>The sentences once the person said this vault's file is a copy: what asks or refuses in the first holds here too, and no yes does.</summary>
-    internal AccessSentences Copied(AccessSentences sentences, IReadOnlyList<string> of)
+    /// <summary>The sentences once the person said this file is one of the vaults they know, so everything written for that one is for this.</summary>
+    internal AccessSentences Moved(AccessSentences sentences, string from) => sentences with
     {
+        Vaults = [.. sentences.Vaults.Select(known => string.Equals(known.Id, from, StringComparison.Ordinal) ? known with { Key = key, Root = root } : known)],
+    };
+
+    /// <summary>
+    /// The sentences once the person said this file is a vault of its own. A copy, which shares the root group, takes along what asks or
+    /// refuses in the first and no yes; one that merely took another's path takes nothing.
+    /// </summary>
+    internal AccessSentences Separate(AccessSentences sentences, IReadOnlyList<KnownVault> from)
+    {
+        var here = Here();
+        var copied = from.Where(known => string.Equals(known.Root, root, StringComparison.Ordinal)).Select(known => known.Id).ToHashSet(StringComparer.Ordinal);
         return sentences with
         {
             Access = [.. sentences.Access, .. Held(sentences.Access).Cast<AccessSentence>()],
             Seen = [.. sentences.Seen, .. Held(sentences.Seen).Cast<SightSentence>()],
-            Vaults = [.. sentences.Vaults, new KnownVault(Vault, root)],
+            Vaults = [.. sentences.Vaults, here],
         };
 
-        IEnumerable<AccessStatement> Held(IEnumerable<AccessStatement> from) => from
-            .Where(sentence => sentence.Place.Vault is { } key && of.Contains(key, StringComparer.Ordinal) && PlacedSentence.AnswerOf(sentence) != AccessRule.Allow)
-            .Select(sentence => sentence with { Id = AccessStatement.NewId(), Place = sentence.Place with { Vault = Vault } });
+        IEnumerable<AccessStatement> Held(IEnumerable<AccessStatement> held) => held
+            .Where(sentence => sentence.Place.Vault is { } vault && copied.Contains(vault) && PlacedSentence.AnswerOf(sentence) != AccessRule.Allow)
+            .Select(sentence => sentence with { Id = AccessStatement.NewId(), Place = sentence.Place with { Vault = here.Id } });
     }
+
+    /// <summary>A sentence as the person says it: a never on a field keeps what else its item holds, so a field that turns up later asks, since it may be the same one, renamed in another app.</summary>
+    internal AccessStatement Said(AccessStatement sentence, string? vault) =>
+        sentence.Place is { Field: { } field, Item: { } item } && string.Equals(sentence.Place.Vault, vault, StringComparison.Ordinal) && PlacedSentence.AnswerOf(sentence) == AccessRule.Block
+            ? sentence with { OtherFields = Holds(item, field) ? [.. Find(item).SelectMany(held => held.Subjects).Where(other => other != field).Distinct()] : [] }
+            : sentence;
+
+    /// <summary>Whether an item has a field; every item has those a request names by its own words.</summary>
+    private bool Holds(string item, RequestSubject field) => !field.IsCustom || Find(item).Any(held => held.Subjects.Contains(field));
 
     /// <summary>The live items with a UUID: one, unless another app copied an item with its UUID.</summary>
     internal IReadOnlyList<MappedItem> Find(string id) => [.. _items[id.ToLowerInvariant()]];
@@ -124,8 +153,8 @@ internal sealed class AccessMap(string vault, string root, ProjectMemberships me
     /// ID, and none for a yes that finds nothing.
     /// </summary>
     /// <param name="sentence">The sentence.</param>
-    /// <param name="copyOf">Vaults this one's file was moved or copied from, while the person hasn't said which.</param>
-    internal IReadOnlyList<PlacedSentence> Place(AccessStatement sentence, IReadOnlyList<string> copyOf)
+    /// <param name="vault">Which of the vaults sentences are written for this one is.</param>
+    internal IReadOnlyList<PlacedSentence> Place(AccessStatement sentence, VaultInUse vault)
     {
         var place = sentence.Place;
 
@@ -136,10 +165,18 @@ internal sealed class AccessMap(string vault, string root, ProjectMemberships me
 
         var isYes = PlacedSentence.AnswerOf(sentence) == AccessRule.Allow;
 
-        // Another vault's sentence is kept as it is, and covers nothing here, but for what may be about a copy of that vault.
-        if (place.Vault is not null && !string.Equals(place.Vault, Vault, StringComparison.Ordinal) && (isYes || !copyOf.Contains(place.Vault, StringComparer.Ordinal)))
+        if (place.Vault is { } its && !string.Equals(its, vault.Id, StringComparison.Ordinal))
         {
-            return [new PlacedSentence(sentence, PlaceState.Found) { IsElsewhere = true }];
+            // Another vault's sentence is kept as it is, and covers nothing here, but for what refuses in one this may be.
+            if (isYes || (vault.Known.Contains(its) && !vault.MayBe.Any(known => string.Equals(known.Id, its, StringComparison.Ordinal))))
+            {
+                return [new PlacedSentence(sentence, PlaceState.Found) { IsElsewhere = true }];
+            }
+
+            if (!vault.Known.Contains(its))
+            {
+                return [new PlacedSentence(sentence, PlaceState.Unknown)];
+            }
         }
 
         EntryExposure? pattern = null;
@@ -151,40 +188,18 @@ internal sealed class AccessMap(string vault, string root, ProjectMemberships me
 
         IReadOnlyList<PlacedSentence> placed = place.Project is not null ? [InProject(sentence, isYes)]
             : place.Names is not null ? ByName(sentence, isYes)
-            : place.Folder is not null ? [InFolder(sentence, isYes)]
-            : [new PlacedSentence(OnItem(sentence), place.Item is { } item && !_items.Contains(item) ? PlaceState.Missing : PlaceState.Found)];
+            : [new PlacedSentence(sentence, StateOf(place, isYes))];
         return [.. placed.Select(each => each with { Pattern = pattern })];
     }
 
-    /// <summary>A never on a field remembers what else its item holds, so a field that turns up later asks: it may be the same one, renamed in another app.</summary>
-    private AccessStatement OnItem(AccessStatement sentence) =>
-        sentence is { OtherFields: null, Place: { Field: { } field, Item: { } item } } && PlacedSentence.AnswerOf(sentence) == AccessRule.Block && Find(item) is { Count: > 0 } found
-            ? sentence with { OtherFields = found.SelectMany(held => held.Subjects).ToList() is var held && (held.Contains(field) || CredentialFields.IsRequestWord(field.Name)) ? [.. held.Where(other => other != field).Distinct()] : [] }
-            : sentence;
-
-    /// <summary>A folder deleted takes a yes with it, and leaves an ask or never on the items that were in it.</summary>
-    private PlacedSentence InFolder(AccessStatement sentence, bool isYes)
+    /// <summary>What became of a place that names no project. A folder that is gone says nothing of what was in it, so its ask or never can't be placed.</summary>
+    private PlaceState StateOf(AccessPlace place, bool isYes) => place switch
     {
-        var folder = sentence.Place.Folder!;
-
-        if (!folders.Contains(folder))
-        {
-            return new PlacedSentence(sentence, !isYes && sentence.FolderItems.Count > 0 ? PlaceState.Held : PlaceState.Missing);
-        }
-
-        if (isYes)
-        {
-            return new PlacedSentence(sentence, PlaceState.Found);
-        }
-
-        // Those in it now and those in Trash that were, in an order that never changes by itself.
-        List<string> covered =
-        [
-            .. sentence.FolderItems.Where(item => !_items.Contains(item)).Concat(_items.SelectMany(same => same).Where(item => item.Folders.Contains(folder, StringComparer.Ordinal)).Select(item => item.Id))
-                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal),
-        ];
-        return new PlacedSentence(covered.SequenceEqual(sentence.FolderItems, StringComparer.Ordinal) ? sentence : sentence with { FolderItems = covered }, PlaceState.Found);
-    }
+        { Folder: { } folder } when !folders.Contains(folder) => isYes ? PlaceState.Missing : PlaceState.Unknown,
+        { Item: { } item } when !_items.Contains(item) => PlaceState.Missing,
+        { Item: { } item, Field: { } field } when !Holds(item, field) => PlaceState.FieldGone,
+        _ => PlaceState.Found,
+    };
 
     /// <summary>A sentence about a project or stage by its ID. A yes ends with the ID; an ask or never follows it to what it became, and holds for each item that was in it.</summary>
     private PlacedSentence InProject(AccessStatement sentence, bool isYes)
@@ -198,8 +213,14 @@ internal sealed class AccessMap(string vault, string root, ProjectMemberships me
             .Select(at => (at.Project, Stage: at.Project?.Stages.FirstOrDefault(each => string.Equals(each.Key, at.Stage, StringComparison.Ordinal)), IsWhole: at.Stage is null))
             .FirstOrDefault(at => at.Project is { IsLive: true } && (at.IsWhole || at.Stage is { IsLive: true }));
 
-        if (live.Project is null)
+        if (live.Project is null || (isYes && sentence.HasEnded))
         {
+            // One seen deleted has ended for good, whatever an older file put back in this one's place holds.
+            if (isYes && !sentence.HasEnded && (places.IsDeleted(project) || (stage is not null && places.IsDeleted(stage))))
+            {
+                sentence = sentence with { HasEnded = true };
+            }
+
             var state = isYes ? PlaceState.Ended : memberships.Knows(place.Project!) && (place.Stage is null || memberships.Knows(place.Stage)) ? PlaceState.Held : PlaceState.Unknown;
             return new PlacedSentence(sentence, state) { Reaches = reached };
         }

@@ -399,7 +399,7 @@ public static class ProjectRecords
 
         if (deleted.Count > 0)
         {
-            vault.LeavePlaces(deleted);
+            vault.LeavePlaces(deleted, project, stage);
         }
 
         return deleted.Count > 0;

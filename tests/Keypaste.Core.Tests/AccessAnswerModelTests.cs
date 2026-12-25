@@ -63,8 +63,8 @@ public sealed class AccessAnswerModelTests
 
         for (var round = 0; round < 1500; round++)
         {
-            List<AccessSentence> written = [.. Enumerable.Range(0, random.Next(1, 7)).Select(number => Any(random, $"s{number}"))];
-            var access = map.Follow(AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access.Concat(written).OrderBy(_ => random.Next())] });
+            List<AccessSentence> written = [.. Enumerable.Range(0, random.Next(1, 7)).Select(number => (AccessSentence)map.Said(Any(random, $"s{number}"), _vault))];
+            var access = map.Follow(AccessMaps.Over([AccessMaps.Known(_vault)], []) with { Access = [.. AccessSentences.Defaults.Access.Concat(written).OrderBy(_ => random.Next())] });
 
             for (var ask = 0; ask < 40; ask++)
             {
@@ -84,7 +84,7 @@ public sealed class AccessAnswerModelTests
                     for (var at = needed.Count - 1; at >= 0; at--)
                     {
                         var fewer = needed.Where((_, index) => index != at).ToList();
-                        var now = Decide(map.Follow(AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access, .. fewer] }), request);
+                        var now = Decide(map.Follow(AccessMaps.Over([AccessMaps.Known(_vault)], fewer)), request);
 
                         if (Rank(now) < Rank(Expected(fewer, request, tags)))
                         {
