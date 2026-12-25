@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -167,6 +169,112 @@ public sealed class BoxedTableTests
         Assert.Equal(242, ValueStart(first));
         Assert.Equal(242, ValueStart(next));
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_pointed_or_chosen_row_fills_to_the_tables_rounded_corners_and_no_further(bool chosen) => HeadlessSession.On(() =>
+    {
+        var files = new ListBox { Classes = { "fw-files" }, Items = { "Personal.kdbx" } };
+        var row = Row();
+        var table = new BoxedTable { Content = chosen ? files : row, VerticalAlignment = VerticalAlignment.Top };
+        var window = new Window { Content = table, Width = 200, Height = 100 };
+        window.Show();
+        try
+        {
+            var rest = Pixels(window);
+
+            if (chosen)
+            {
+                files.SelectedIndex = 0;
+            }
+            else
+            {
+                WindowInput.Hover(window, row);
+            }
+
+            var lit = Pixels(window);
+            var (right, bottom) = ((int)table.Bounds.Width - 1, (int)table.Bounds.Height - 1);
+
+            Assert.NotEqual(rest[(right / 2, 1)], lit[(right / 2, 1)]);
+
+            foreach (var (x, y) in OutsideTheCurve(table.CornerRadius.TopLeft))
+            {
+                foreach (var corner in new[] { (x, y), (right - x, y), (x, bottom - y), (right - x, bottom - y) })
+                {
+                    Assert.Equal(rest[corner], lit[corner]);
+                }
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        static IEnumerable<(int X, int Y)> OutsideTheCurve(double radius) =>
+            from x in Enumerable.Range(0, (int)radius)
+            from y in Enumerable.Range(0, (int)radius)
+            where Math.Pow(radius - x - 0.5, 2) + Math.Pow(radius - y - 0.5, 2) > Math.Pow(radius + 1, 2)
+            select (x, y);
+    });
+
+    [Fact]
+    public Task The_keyboards_ring_is_whole_on_the_first_and_last_rows() => HeadlessSession.On(() =>
+    {
+        var rows = new[] { Row(), Row(), Row() };
+        var group = new GroupedRows();
+        group.Children.AddRange(rows);
+        var table = new BoxedTable { Content = group, VerticalAlignment = VerticalAlignment.Top };
+        var window = new Window { Content = table, Width = 200, Height = 200 };
+        window.Show();
+        try
+        {
+            var rings = rows.Select(row =>
+            {
+                var top = (int)row.TranslatePoint(default, table)!.Value.Y;
+                Assert.True(row.Focus(NavigationMethod.Tab));
+                var pixels = Pixels(window);
+                return Enumerable.Range(0, (int)row.Bounds.Height)
+                    .SelectMany(y => Enumerable.Range(0, (int)row.Bounds.Width).Where(x => IsRing(pixels[(x, top + y)])).Select(x => (x, y)))
+                    .ToList();
+            }).ToList();
+
+            Assert.NotEmpty(rings[1]);
+            Assert.Equal(rings[1], rings[0]);
+            Assert.Equal(rings[1], rings[2]);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        static bool IsRing((byte Blue, byte Green, byte Red) pixel) => pixel.Blue - pixel.Red > 90;
+    });
+
+    private static Button Row() => new() { Classes = { "boxed-row" }, MinHeight = 38 };
+
+    private static Dictionary<(int X, int Y), (byte Blue, byte Green, byte Red)> Pixels(Window window)
+    {
+        WindowInput.Drain();
+        using var frame = window.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        return FramePixels.Read(frame, pixels =>
+        {
+            var read = new Dictionary<(int X, int Y), (byte Blue, byte Green, byte Red)>();
+
+            for (var y = 0; y < frame.PixelSize.Height; y++)
+            {
+                var row = pixels.Row(y);
+
+                for (var x = 0; x < frame.PixelSize.Width; x++)
+                {
+                    read[(x, y)] = (row[x * 4], row[(x * 4) + 1], row[(x * 4) + 2]);
+                }
+            }
+
+            return read;
+        });
+    }
 
     private static FieldRow Fact(string label, Control value) => new() { Classes = { "boxed" }, Label = label, Content = value };
 
