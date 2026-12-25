@@ -13,7 +13,7 @@ namespace Keypaste.Desktop.Tests.Views.Items;
 internal static class SwappedSecret
 {
     /// <summary>What <see cref="TypeInTheMiddle"/> leaves in the field.</summary>
-    internal const string TypedInTheMiddle = "ghp_XYZ0123456789abcdefghijABCD";
+    internal const string TypedInTheMiddle = "ghp_XYZabcdefghijklmnopqrstuvwxyz";
 
     /// <summary>Types <paramref name="secret"/> key by key, or pastes it from the clipboard.</summary>
     internal static async Task EnterAsync(RenderedShell shell, TextBox plain, string secret, bool pasted)
@@ -53,7 +53,7 @@ internal static class SwappedSecret
     /// <summary>Types a token without its underscore, then the rest of its prefix where it belongs, which makes it a token at the first of those keys.</summary>
     internal static void TypeInTheMiddle(Window window, TextBox plain)
     {
-        WindowInput.Type(window, "ghp0123456789abcdefghijABCD");
+        WindowInput.Type(window, "ghpabcdefghijklmnopqrstuvwxyz");
         Assert.True(plain.IsKeyboardFocusWithin, "the value moved before it was a token");
         window.KeyPressQwerty(PhysicalKey.Home, RawInputModifiers.None);
 
@@ -69,7 +69,7 @@ internal static class SwappedSecret
     /// <summary>As <see cref="TypeInTheMiddle"/>, over a selected character.</summary>
     internal static void TypeOverASelection(Window window)
     {
-        WindowInput.Type(window, "ghpA0123456789abcdefghijABCD");
+        WindowInput.Type(window, "ghpAabcdefghijklmnopqrstuvwxyz");
         window.KeyPressQwerty(PhysicalKey.Home, RawInputModifiers.None);
 
         for (var i = 0; i < 3; i++)
@@ -84,7 +84,7 @@ internal static class SwappedSecret
     /// <summary>Deletes the character that kept a token from being one, then types where the caret was: "Q" before it.</summary>
     internal static void DeleteThenType(Window window)
     {
-        WindowInput.Type(window, "~ghp_0123456789abcdefghijABCD");
+        WindowInput.Type(window, "~ghp_abcdefghijklmnopqrstuvwxyz");
         window.KeyPressQwerty(PhysicalKey.Home, RawInputModifiers.None);
         window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
         WindowInput.Type(window, "Q");
