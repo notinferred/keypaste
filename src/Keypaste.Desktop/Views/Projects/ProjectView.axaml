@@ -17,7 +17,7 @@
         <TextBlock x:Name="ProjectTitle" Classes="project-title mono" Text="{Binding DisplayName}" IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsSidebar, FallbackValue=True}" />
         <!-- Over the rail, which lists no projects, the name opens their menu. -->
         <Panel IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsRail, FallbackValue=False}">
-          <projects:ProjectSwitcher x:Name="Switcher" Classes="in-pane" DataContext="{Binding $parent[projects:EnvSetsView].DataContext}" />
+          <projects:ProjectSwitcher x:Name="Switcher" DataContext="{Binding $parent[projects:EnvSetsView].DataContext}" />
         </Panel>
       </Panel>
       <StackPanel Grid.Column="1" Classes="project-tabs">
@@ -64,6 +64,12 @@
         </Popup>
       </Grid>
     </Border>
+    <ctl:Note x:Name="ChangesLoosening" DockPanel.Dock="Bottom" Classes="warn changes-note" DataContext="{Binding Table}" x:DataType="vm:ProjectTableViewModel" IsVisible="{Binding HasLoosening}">
+      <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+        <TextBlock Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{Binding Loosening}" ctl:Announcer.Says="{Binding Loosening}" />
+      </Grid>
+    </ctl:Note>
 
     <Panel>
       <DockPanel x:Name="ValuesPage" DataContext="{Binding Table}" x:DataType="vm:ProjectTableViewModel" IsVisible="{Binding $parent[projects:ProjectView].((vm:EnvProjectViewModel)DataContext).ShowsValues, FallbackValue=False}"
@@ -86,7 +92,7 @@
 
         <ctl:TwoEnds x:Name="TableTools" DockPanel.Dock="Top" Classes="table-tools" IsVisible="{Binding ShowsTable}">
           <StackPanel Classes="tools">
-            <ctl:SearchField x:Name="FindKey" Classes="find-key" Text="{Binding Query}" PlaceholderText="{x:Static res:Strings.FindAKey}" AutomationProperties.Name="{x:Static res:Strings.FindAKey}" />
+            <ctl:SearchField x:Name="FindKey" Classes="find-key" Classes.narrow="{Binding IsNarrow}" Text="{Binding Query}" PlaceholderText="{x:Static res:Strings.FindAKey}" AutomationProperties.Name="{x:Static res:Strings.FindAKey}" />
             <Border Classes="table-filter" AutomationProperties.Name="{x:Static res:Strings.WhichKeysShow}">
               <StackPanel Orientation="Horizontal">
                 <ToggleButton x:Name="ShowAll" Classes="table-tab" Content="{x:Static res:Strings.AllKeys}" IsChecked="{Binding ShowsAll, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.All}" />

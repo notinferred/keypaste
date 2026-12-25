@@ -68,6 +68,9 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
         _ => Strings.NotUsable,
     };
 
+    /// <summary>Whether several items hold the key here with different values, so there is none to show, reveal or copy until the person chooses.</summary>
+    internal bool NeedsAChoice => Draft is null && Saved.IsOnSeveralItems;
+
     internal string? ProblemDetail => Problem is null ? null : EntryNameSanitizer.SanitizeProse(string.Join("; ", Saved.Problems.Select(problem => $"{problem.Key} {problem.Reason}")), 1024).Text;
 
     internal bool IsFile => Draft is null && Saved.IsFile;
@@ -79,7 +82,7 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
     {
         get
         {
-            List<string> said = [!HasValue ? Strings.CellMissing : IsHidden ? Strings.CellHidden : Plain ?? string.Empty];
+            List<string> said = NeedsAChoice ? [] : [!HasValue ? Strings.CellMissing : IsHidden ? Strings.CellHidden : Plain ?? string.Empty];
 
             if (MoreLines > 0)
             {

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
@@ -14,43 +15,40 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
     internal string EnvFile { get; } = ".env";
 
     private readonly ProjectTableViewModel _table;
-    private readonly List<(string Key, SecretField Value, string Mark, bool IsHidden)> _read = [];
+    private readonly List<ImportKey> _read = [];
+    private readonly byte[]? _fileRead;
 
     /// <param name="table">The project's table.</param>
     /// <param name="document">What was read.</param>
     /// <param name="file">The file it was read from, or null for text that was pasted.</param>
+    /// <param name="fileRead">The hash of what the file held when it was read, or null for text that was pasted.</param>
     /// <param name="environment">The environment that gets the values at first.</param>
     /// <param name="facts">What Git does with the file.</param>
     /// <param name="clipboard">What the values' fields copy through.</param>
     /// <param name="import">Saves it.</param>
     /// <param name="cancel">Closes it.</param>
-    internal ImportCheckViewModel(ProjectTableViewModel table, DotEnvDocument document, string? file, string environment, EnvFileFacts facts, ClipboardCountdown clipboard, Func<Task> import, Action cancel)
+    internal ImportCheckViewModel(ProjectTableViewModel table, DotEnvDocument document, string? file, byte[]? fileRead, string environment, EnvFileFacts facts, ClipboardCountdown clipboard, Func<Task> import, Action cancel)
     {
         _table = table;
         File = file;
+        _fileRead = fileRead;
         IsInGitHistory = facts.IsInHistory;
         OffersIgnore = facts.WouldBeSaved;
         IgnoresFirst = facts.WouldBeSaved;
-        Unread = document.Problems.Count;
-
-        // Of a name written twice, a program reads the last.
-        foreach (var variable in document.Variables.GroupBy(variable => variable.Key, StringComparer.Ordinal).Select(same => same.Last()))
-        {
-            if (!EnvConvention.IsValidKey(variable.Key, out _))
-            {
-                Unread++;
-                continue;
-            }
-
-            var value = new SecretField(clipboard) { TakesLines = true };
-            value.Load(variable.Value);
-            _read.Add((variable.Key, value, table.MarkOf(value), table.Find(variable.Key)?.IsHidden == true || ProjectTable.IsSecret(variable.Key, variable.Value)));
-        }
+        LinesLeftOut = [.. document.Problems.Select(problem => (problem.Line, problem.LastLine))];
+        _read.AddRange(document.Variables.Select(variable => new ImportKey(variable.Key, Held(variable.Key, variable.Value), variable.Whole is { } whole ? Held(variable.Key, whole) : null)));
 
         Targets = [.. table.Environments.Select(each => new ImportTarget(each, each == environment ? ImportChoice.Values : ImportChoice.Names, Judge))];
         ImportCommand = new AsyncRelayCommand(import, () => CanImport);
         CancelCommand = SheetCancel.Of(cancel, ImportCommand);
         Judge();
+
+        ImportValue Held(string key, string value)
+        {
+            var text = new SecretField(clipboard) { TakesLines = true };
+            text.Load(value);
+            return new ImportValue(text, table.MarkOf(text), table.Find(key)?.IsHidden == true || ProjectTable.IsSecret(key, value));
+        }
     }
 
     /// <summary>The file it was read from, or null.</summary>
@@ -62,12 +60,17 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
 
     internal bool IsInGitHistory { get; }
 
-    /// <summary>How many lines couldn't be read, which are left out.</summary>
-    internal int Unread { get; }
+    /// <summary>Every line that isn't taken, first and last of each run. While there is one, the file it came from is left as it is.</summary>
+    internal IReadOnlyList<(int First, int Last)> LinesLeftOut { get; }
 
-    internal bool HasUnread => Unread > 0;
+    internal bool HasLinesLeftOut => LinesLeftOut.Count > 0;
 
-    internal string UnreadLabel => UseText.LinesLeftOut(Unread);
+    internal string? LinesLeftOutLabel => HasLinesLeftOut ? UseText.LinesLeftOut(LinesLeftOut) : null;
+
+    /// <summary>What agents may do with the items the import takes out of a protected environment, or null.</summary>
+    internal string? Loosening { get; private set; }
+
+    internal bool HasLoosening => Loosening is not null;
 
     internal IReadOnlyList<ImportTarget> Targets { get; }
 
@@ -87,9 +90,13 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
     /// <summary>Whether it came from a folder's .env, whose file something is then done with.</summary>
     internal bool AsksAboutFile => File is { } file && string.Equals(Path.GetFileName(file), ProjectFilesViewModel.FileName, StringComparison.Ordinal);
 
-    internal bool OffersFileChoice => AsksAboutFile && Holds is not null;
+    internal bool OffersFileChoice => AsksAboutFile && Holds is not null && !HasLinesLeftOut;
 
-    internal bool LeavesFile => AsksAboutFile && Holds is null;
+    internal bool LeavesFile => AsksAboutFile && !OffersFileChoice;
+
+    /// <summary>Whether a file holds what it held when it was read, so removing it loses nothing.</summary>
+    /// <param name="bytes">What it holds now.</param>
+    internal bool IsWhatWasRead(ReadOnlySpan<byte> bytes) => _fileRead is { } read && SHA256.HashData(bytes).AsSpan().SequenceEqual(read);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RemovesFile), nameof(AfterFile), nameof(ShowsIgnore))]
@@ -128,13 +135,14 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
     {
         List<HeldChange> changes = [];
 
-        foreach (var (key, value, mark, _) in _read)
+        foreach (var read in _read)
         {
+            var (key, taken) = (read.Name, read.Taken);
             var saved = _table.Find(key) is { IsNew: false } row ? row : null;
 
-            foreach (var environment in Environments.Where(environment => _table.SavedCell(key, environment)?.Saved.Mark != mark || saved is null))
+            foreach (var environment in Environments.Where(environment => _table.SavedCell(key, environment)?.Saved.Mark != taken.Mark || saved is null))
             {
-                changes.Add(HeldChange.Writing(new ProjectTableChange(ProjectTableChangeKind.SetValue, key, environment), value, clipboard));
+                changes.Add(HeldChange.Writing(new ProjectTableChange(ProjectTableChangeKind.SetValue, key, environment), taken.Text, clipboard));
             }
 
             if (saved is null && Environments.Count == 0)
@@ -152,8 +160,10 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
         List<ImportLine> adding = [];
         var same = 0;
 
-        foreach (var (key, value, mark, hidden) in _read)
+        foreach (var read in _read)
         {
+            var key = read.Name;
+            var (value, mark, hidden) = read.Taken;
             var row = _table.Find(key);
             var values = Environments;
             var replaced = row is null ? [] : values.Select(environment => row[environment]).Where(cell => cell.HasValue && cell.Mark != mark).ToList();
@@ -163,7 +173,7 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
                 replacing.Add(Line(TableValue.Of(replaced[0].IsHidden || hidden ? string.Empty : replaced[0].Read(), replaced[0].IsHidden || hidden, reveals: false),
                     UseText.Replaces([.. replaced.Select(cell => cell.ShownEnvironment)])));
             }
-            else if (row is not null && values.Count > 0 && values.All(environment => row[environment].Mark == mark))
+            else if (!read.IsCut && row is not null && values.Count > 0 && values.All(environment => row[environment].Mark == mark))
             {
                 same++;
             }
@@ -173,19 +183,34 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
             }
 
             ImportLine Line(TableValue? before, string? replaces) =>
-                new(ProjectFilesViewModel.Shown(key), TableKeyIcon.For(key), TableValue.Of(value.Compose(), hidden, reveals: false), before, replaces);
+                new(ProjectFilesViewModel.Shown(key), TableKeyIcon.For(key), TableValue.Of(value.Compose(), hidden, reveals: false), before, replaces, CutOf(read));
         }
 
         Lines = [.. replacing, .. adding];
         Same = same > 0 ? UseText.AlreadyTheSame(same) : null;
+        Loosening = _table.LooseningOf([.. Environments.SelectMany(environment => _read
+            .Where(read => _table.SavedCell(read.Name, environment) is { Saved.HasValue: true } cell && cell.Saved.Mark != read.Taken.Mark)
+            .Select(read => new ProjectTableChange(ProjectTableChangeKind.SetValue, read.Name, environment)))]);
         OnPropertyChanged(string.Empty);
         ImportCommand.NotifyCanExecuteChanged();
     }
 
+    private ImportCut? CutOf(ImportKey read) => !read.IsCut ? null : new ImportCut(
+        ProjectFilesViewModel.Shown(read.Name),
+        read.TakesWhole ? Strings.TextAfterHashIsTaken : Strings.CutAtHash,
+        read.TakesWhole ? Strings.CutItAtHash : Strings.TakeTheWholeValue,
+        new RelayCommand(() =>
+        {
+            read.TakesWhole = !read.TakesWhole;
+            read.Focus = new FocusRequest();
+            Judge();
+        }),
+        read.Focus);
+
     public void Dispose()
     {
         Lines = [];
-        _read.ForEach(read => read.Value.Dispose());
+        _read.ForEach(read => read.Dispose());
         _read.Clear();
     }
 }

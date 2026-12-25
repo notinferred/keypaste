@@ -61,13 +61,6 @@
     <Setter Property="Padding" Value="{StaticResource KpKindsMenuPadding}" />
   </Style>
 
-  <Style Selector="StackPanel.list-head.title-menu">
-    <Setter Property="Margin" Value="{StaticResource KpTitleMenuMargin}" />
-  </Style>
-  <!-- Over a pane its words start where the pane's do. -->
-  <Style Selector=":is(UserControl).in-pane StackPanel.list-head.title-menu">
-    <Setter Property="Margin" Value="{StaticResource KpPaneTitleMenuMargin}" />
-  </Style>
   <Style Selector="Button.title-menu">
     <Setter Property="Height" Value="{StaticResource KpButtonSmallHeight}" />
     <Setter Property="MinHeight" Value="{StaticResource KpButtonSmallHeight}" />

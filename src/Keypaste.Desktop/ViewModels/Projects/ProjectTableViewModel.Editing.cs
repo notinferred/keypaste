@@ -1,6 +1,8 @@
 using System.ComponentModel;
+using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
+using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
@@ -70,6 +72,7 @@ internal sealed partial class ProjectTableViewModel
         if (e.PropertyName == nameof(SecretField.MaskedLength) && Editing is { } cell && EditText is { } text)
         {
             StageText(cell, text);
+            ReadLoosening();
             OnPropertyChanged(string.Empty);
         }
     }
@@ -298,7 +301,7 @@ internal sealed partial class ProjectTableViewModel
     /// <returns>The values and when each was replaced.</returns>
     internal IReadOnlyList<EarlierValue> EarlierOf(TableCell cell)
     {
-        if (!cell.Saved.HasValue || (cell.Saved.Login ?? new ProjectLogin(cell.Saved.Source!.HeldBy, cell.Saved.Source.Field)) is not { } place)
+        if (!cell.Saved.HasValue || cell.Saved.IsOnSeveralItems || (cell.Saved.Login ?? new ProjectLogin(cell.Saved.Source!.HeldBy, cell.Saved.Source.Field)) is not { } place)
         {
             return [];
         }
@@ -320,6 +323,52 @@ internal sealed partial class ProjectTableViewModel
         using var value = new SecretField(_clipboard) { TakesLines = true };
         value.Load(earlier.Value);
         Give(cell, value);
+    }
+
+    /// <summary>The cell's earlier values as a list to choose from.</summary>
+    /// <param name="cell">The cell.</param>
+    /// <returns>The choices, newest first.</returns>
+    internal IReadOnlyList<ValueChoice> EarlierChoices(TableCell cell) =>
+        [.. EarlierOf(cell).Select(earlier => new ValueChoice(
+            earlier.Value,
+            PersonTime.DayOrClock(new DateTimeOffset(DateTime.SpecifyKind(earlier.Until, DateTimeKind.Utc)).ToLocalTime(), DateTimeOffset.Now),
+            () => UseEarlier(cell, earlier)))];
+
+    /// <summary>What each item says where several hold the key with different values. Using one leaves that value alone, once saved.</summary>
+    /// <param name="cell">The cell.</param>
+    /// <returns>The choices, one for each item that can be read.</returns>
+    internal IReadOnlyList<ValueChoice> ItemChoices(TableCell cell)
+    {
+        if (!cell.Saved.IsOnSeveralItems)
+        {
+            return [];
+        }
+
+        var held = _session.Read<IReadOnlyList<ProjectHolding>>(vault => ProjectTable.ReadHoldings(vault, Project, cell.Row.Name, cell.Environment), []) ?? [];
+        List<ValueChoice> choices = [];
+
+        foreach (var holding in held)
+        {
+            var title = EntryNameSanitizer.Sanitize(holding.Item.Title).Text;
+            var alike = held.Where(other => other.Item.Title == holding.Item.Title).ToList();
+            choices.Add(new ValueChoice(holding.Value, alike.Count > 1 ? string.Create(CultureInfo.CurrentCulture, $"{title} ({alike.IndexOf(holding) + 1})") : title, () => UseHolding(cell, holding)));
+        }
+
+        return choices;
+    }
+
+    private void UseHolding(TableCell cell, ProjectHolding holding)
+    {
+        if (!cell.TakesEdits || IsSaving)
+        {
+            return;
+        }
+
+        EndEdit();
+        using var value = new SecretField(_clipboard) { TakesLines = true };
+        value.Load(holding.Value);
+        Stage(cell, value, holding.Login);
+        Staged(cell);
     }
 
     /// <summary>Marks a key to be taken out everywhere; one not saved yet goes at once.</summary>

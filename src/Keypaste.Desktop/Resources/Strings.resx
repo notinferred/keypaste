@@ -1639,6 +1639,7 @@
   <data name="FromALogin" xml:space="preserve"><value>From a login…</value></data>
   <data name="FindALogin" xml:space="preserve"><value>Find a login</value></data>
   <data name="NoLoginMatches" xml:space="preserve"><value>No login matches</value></data>
+  <data name="ChooseAValue" xml:space="preserve"><value>Choose a value…</value></data>
   <data name="EarlierValues" xml:space="preserve"><value>Earlier values</value></data>
   <data name="UseIt" xml:space="preserve"><value>Use</value></data>
   <data name="TypeAValue" xml:space="preserve"><value>Type a value</value></data>
@@ -1789,8 +1790,14 @@
   <data name="ImportedKeysValue" xml:space="preserve"><value>Imported {0} keys</value></data>
   <data name="AlreadyTheSameValueOne" xml:space="preserve"><value>{0} key already the same</value></data>
   <data name="AlreadyTheSameValue" xml:space="preserve"><value>{0} keys already the same</value></data>
-  <data name="LinesLeftOutValueOne" xml:space="preserve"><value>{0} line couldn’t be read and is left out.</value></data>
-  <data name="LinesLeftOutValue" xml:space="preserve"><value>{0} lines couldn’t be read and are left out.</value></data>
+  <data name="LinesLeftOutValueOne" xml:space="preserve"><value>Line {0} couldn’t be read and is left out.</value></data>
+  <data name="LinesLeftOutValue" xml:space="preserve"><value>Lines {0} couldn’t be read and are left out.</value></data>
+  <data name="CutAtHash" xml:space="preserve"><value>Cut at #: the rest reads as a comment.</value></data>
+  <data name="TakeTheWholeValue" xml:space="preserve"><value>Take the whole value</value></data>
+  <data name="TextAfterHashIsTaken" xml:space="preserve"><value>Whole, with the text after #.</value></data>
+  <data name="CutItAtHash" xml:space="preserve"><value>Cut it at #</value></data>
+  <data name="EnvChangedSoItStays" xml:space="preserve"><value>.env changed since keypaste read it, so it stays. Import it again to take what’s new.</value></data>
+  <data name="AgentsMayNotAskForValue" xml:space="preserve"><value>Once this is saved, agents may no longer have to ask for {0}.</value></data>
   <data name="CountMissingValue" xml:space="preserve"><value>{0} missing</value></data>
   <data name="EnvFilesUpdatedValueOne" xml:space="preserve"><value>{0} .env file updated. Restart the app that uses it.</value></data>
   <data name="EnvFilesUpdatedValue" xml:space="preserve"><value>{0} .env files updated. Restart the apps that use them.</value></data>

@@ -81,12 +81,12 @@ public sealed class EnvImportThroughAppTests : IDisposable
             EnvResolution.List(reread, "dev", "dev").Variables);
     }
 
-    /// <summary>Lines that can't be read are counted, never quoted, and the rest can still come in.</summary>
+    /// <summary>Lines that can't be read are named by their numbers, never quoted; the rest can still come in, and the file they are in stays.</summary>
     [Fact]
-    public async Task A_dotenv_with_a_problem_says_how_many_lines_it_leaves_out_and_not_the_text()
+    public async Task A_dotenv_with_a_problem_names_the_lines_it_leaves_out_and_not_the_text_and_stays()
     {
         var file = Path.Combine(_project, ".env");
-        File.WriteAllText(file, $"FRESH={_imported}\nBROKEN=\"{_imported}\n");
+        File.WriteAllText(file, $"FRESH={_imported}\nBROKEN=\"{_imported}\nLOST={_imported}\n");
         _picker.DotEnvPath = file;
 
         using var screen = Screen();
@@ -94,9 +94,18 @@ public sealed class EnvImportThroughAppTests : IDisposable
         var project = screen.OpenProject!;
         await project.ImportFileCommand.PressAsync();
 
-        Assert.True(project.Import!.HasUnread);
-        Assert.DoesNotContain(_imported, project.Import.UnreadLabel, StringComparison.Ordinal);
+        Assert.Equal((2, 3), Assert.Single(project.Import!.LinesLeftOut));
+        Assert.Contains("2–3", project.Import.LinesLeftOutLabel, StringComparison.Ordinal);
+        Assert.DoesNotContain(_imported, project.Import.LinesLeftOutLabel, StringComparison.Ordinal);
+        Assert.False(project.Import.OffersFileChoice);
+        Assert.True(project.Import.LeavesFile);
         Assert.Equal(["FRESH"], project.Import.Lines.Select(line => line.Name));
+
+        project.Import.RemovesFile = true;
+        await project.Import.ImportCommand.PressAsync();
+
+        Assert.True(File.Exists(file));
+        Assert.Empty(project.Files.Folders);
     }
 
     [Fact]

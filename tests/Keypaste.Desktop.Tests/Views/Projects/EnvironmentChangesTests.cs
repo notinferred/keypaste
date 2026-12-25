@@ -2,10 +2,12 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.Views.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Projects;
@@ -233,6 +235,45 @@ public sealed class EnvironmentChangesTests
             Assert.Empty(Keys(vault, "billing", "prod"));
             Assert.Equal(2, vault.ReadRecycled().Count(entry => entry.Title == ProjectVariables.Home("billing", "prod").Title));
         });
+    });
+
+    /// <summary>A key two items disagree on shows no value and gives none, and its menu lists what each says: using one leaves that one alone.</summary>
+    [Theory]
+    [InlineData("first")]
+    [InlineData("second")]
+    public Task A_key_on_two_items_shows_no_value_and_its_menu_settles_it(string value) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-twins-choose-", vault =>
+        {
+            ProjectVariables.Set(vault, "billing", "dev", "PORT", "80");
+            ProjectVariables.Set(vault, "billing", "prod", "API_TOKEN", "first");
+            ProjectVariables.AddTwin(vault, "billing", "prod", "API_TOKEN", "second");
+        });
+        var table = shell.OpenProject().Table;
+        shell.Settle();
+        var cell = table.Find("API_TOKEN")!["prod"];
+        Assert.True(cell.NeedsAChoice);
+        Assert.Null(cell.Read());
+        Assert.Contains("API_TOKEN", table.NotIn("prod"));
+        await table.CopyAsync(cell);
+        Assert.Null(shell.Clipboard.Content);
+
+        var view = shell.Window.GetVisualDescendants().OfType<TableCellView>().Single(shown => ReferenceEquals(shown.Cell, cell));
+        Assert.DoesNotContain(view.GetVisualDescendants(), part => part is RevealedValue);
+        view.OpenMenu();
+        shell.Settle();
+        view.Menu!.ItemsSource!.OfType<MenuItem>().Single(item => item.Name == "CellChoose").Command!.Execute(null);
+        shell.Settle();
+
+        var choices = Assert.IsType<ValueChoicesViewModel>(Assert.IsAssignableFrom<Control>(view.Opened!.Content).DataContext);
+        Assert.Equal(2, choices.Rows.Select(row => row.From).Distinct(StringComparer.Ordinal).Count());
+        table.ItemChoices(cell).Single(choice => choice.Value == value).Use();
+        Assert.True(cell.IsChanged);
+        Assert.Equal(value, cell.Read());
+        Assert.True(await table.SaveAllAsync());
+
+        Assert.False(table.Find("API_TOKEN")!["prod"].NeedsAChoice);
+        AssertSaved(shell, vault => Assert.Equal(value, Value(vault, "prod", "API_TOKEN")));
     });
 
     /// <summary>A value that points at an item no longer there says so in its cell, and a value typed over it settles it.</summary>

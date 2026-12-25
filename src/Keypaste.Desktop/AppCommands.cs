@@ -349,7 +349,7 @@ internal sealed class AppCommands : IShellMenus
         var replaceAttachment = Routed(Strings.ReplaceAttachmentLabel, Attachment, attachment => attachment.ReplaceCommand) with { Icon = "refresh-cw" };
         var removeAttachment = Routed(Strings.RemoveAttachment, Attachment, attachment => attachment.RemoveCommand) with { Icon = "trash", IsDestructive = true };
         var addKey = Routed(Strings.NewKeyLabel, Project, project => project.Table.AddKeyCommand) with { Icon = "plus" };
-        var copyCell = new AppCommand(Strings.CopyValueMenu, [], () => Cell() is { HasValue: true }, () => Project()?.Table.CopyCommand.Execute(Cell())) { Icon = "copy" };
+        var copyCell = new AppCommand(Strings.CopyValueMenu, [], () => Cell() is { HasValue: true, NeedsAChoice: false }, () => Project()?.Table.CopyCommand.Execute(Cell())) { Icon = "copy" };
         var copyEnvironment = new AppCommand(Strings.CopyAsDotEnv, [], () => EnvironmentInView() is not null, () => _ = Project()?.Copy.CopyAsync(EnvironmentInView()!)) { Icon = "copy" };
         var removeKey = new AppCommand(Strings.RemoveKey, [], () => Cell() is { Row.IsRemoved: false }, () => Project()?.Table.RemoveKeyCommand.Execute(Cell()?.Row)) { Icon = "trash", IsDestructive = true };
         var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Table.PasteCommand) with { Icon = "clipboard-check" };

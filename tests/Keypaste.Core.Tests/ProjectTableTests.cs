@@ -140,6 +140,32 @@ public sealed class ProjectTableTests : IDisposable
     }
 
     [Fact]
+    public void A_login_is_named_when_a_change_takes_it_out_of_its_last_protected_environment()
+    {
+        _vault.SetFields(_stripe, [new FieldWrite("STRIPE_KEY", "made-up-stripe")]);
+        _vault.AddTag(_stripe, Tag("dev"));
+        _vault.AddTag(_stripe, Tag("prod"));
+        ProjectTableChange[] leaving =
+        [
+            Set("STRIPE_KEY", "prod", "made-up-own"),
+            Use("STRIPE_KEY", "prod", new ProjectLogin(Stripe, "Secret key")),
+            new(ProjectTableChangeKind.RemoveValue, "STRIPE_KEY", "prod"),
+            new(ProjectTableChangeKind.RemoveKey, "STRIPE_KEY"),
+        ];
+
+        Assert.All(leaving, change => Assert.Equal(["Stripe"], Loosened(change)));
+        Assert.Empty(Loosened(Set("STRIPE_KEY", "dev", "made-up-own")));
+        Assert.Empty(Loosened(Set("SESSION_SECRET", "prod", "made-up-own")));
+        Assert.Empty(Loosened(new ProjectTableChange(ProjectTableChangeKind.SetValue, "STRIPE_KEY", "prod", "made-up-new", new ProjectLogin(Stripe, "STRIPE_KEY"))));
+
+        Apply(leaving[2]);
+
+        Assert.False(EnvProfileNames.RequiresLiveApproval(_vault.Tags(_stripe)!));
+
+        IEnumerable<string> Loosened(ProjectTableChange change) => ProjectTableEdit.Loosened(_vault, _project, [change]).Select(item => item.Title);
+    }
+
+    [Fact]
     public void A_key_whose_last_value_goes_keeps_its_name_with_no_value_anywhere()
     {
         Apply(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, "API_URL", "dev"), new ProjectTableChange(ProjectTableChangeKind.RemoveValue, "API_URL", "prod"));
@@ -192,8 +218,11 @@ public sealed class ProjectTableTests : IDisposable
         Assert.Throws<VaultException>(() => Apply(Set("GOOD_NAME", "not an environment", "x")));
     }
 
-    [Fact]
-    public void A_key_on_two_items_says_so_and_a_value_typed_over_it_settles_it()
+    [Theory]
+    [InlineData("one")]
+    [InlineData("two")]
+    [InlineData("three")]
+    public void A_key_on_two_items_says_so_and_either_items_value_or_a_new_one_settles_it(string value)
     {
         ProjectVariables.Set(_vault, _project, "CLASHING", "one");
         ProjectVariables.AddTwin(_vault, _project, "dev", "CLASHING", "two");
@@ -201,11 +230,35 @@ public sealed class ProjectTableTests : IDisposable
         var clash = Cell("CLASHING", "dev");
         Assert.Equal(EnvProblemKind.OnSeveralItems, Assert.Single(clash.Problems).Kind);
         Assert.Equal(2, clash.Holders.Count);
+        Assert.True(clash.IsOnSeveralItems);
+        Assert.Null(clash.Mark);
+        Assert.Null(ProjectTable.ReadValue(_vault, _project, "CLASHING", "dev"));
+        Assert.Equal(["one", "two"], ProjectTable.ReadHoldings(_vault, _project, "CLASHING", "dev").Select(holding => holding.Value).Order(StringComparer.Ordinal));
 
-        Apply(Set("CLASHING", "dev", "three"));
+        Apply(Set("CLASHING", "dev", value));
 
         Assert.Empty(Cell("CLASHING", "dev").Problems);
-        Assert.Equal("three", Value("CLASHING", "dev"));
+        Assert.Equal(value, Value("CLASHING", "dev"));
+        Assert.Single(ProjectTable.ReadHoldings(_vault, _project, "CLASHING", "dev"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_key_two_items_agree_on_or_one_was_picked_for_changes_and_goes_as_one(bool picked)
+    {
+        ProjectVariables.Set(_vault, _project, "SHARED", "one");
+        var twin = ProjectVariables.AddTwin(_vault, _project, "dev", "SHARED", picked ? "two" : "one");
+        Assert.True(!picked || ProjectRecords.Pick(_vault, _project, "dev", twin, "SHARED"));
+        Assert.Empty(Cell("SHARED", "dev").Problems);
+
+        Apply(Set("SHARED", "dev", "three"));
+        Assert.Empty(Cell("SHARED", "dev").Problems);
+        Assert.Equal("three", Value("SHARED", "dev"));
+
+        ProjectVariables.AddTwin(_vault, _project, "dev", "SHARED", "three");
+        Apply(new ProjectTableChange(ProjectTableChangeKind.RemoveValue, "SHARED", "dev"));
+        Assert.Empty(ProjectTable.ReadHoldings(_vault, _project, "SHARED", "dev"));
     }
 
     [Fact]

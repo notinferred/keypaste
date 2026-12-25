@@ -233,6 +233,8 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             return;
         }
 
+        _leaving = [];
+        Loosening = null;
         var table = ProjectTable.Read(vault, Project, _marks, TimeProvider.System);
         var placed = _placed ?? [.. _keys.Select(key => key.Name)];
         _placed = null;
@@ -336,6 +338,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             return;
         }
 
+        ReadLoosening();
         var query = Query.Trim();
         Rows = [.. _keys.Where(key => Matches(key, query) && Fits(key))];
         OnPropertyChanged(string.Empty);
@@ -350,7 +353,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
     /// <summary>The saved keys an environment lacks and another has, which a .env that holds it lacks too.</summary>
     internal IReadOnlyList<string> NotIn(string environment) =>
-        [.. _keys.Where(key => !key.IsNew && key.Cells.Any(cell => cell.Saved.HasValue) && SavedCell(key.Name, environment) is not { Saved.HasValue: true }).Select(key => key.Name)];
+        [.. _keys.Where(key => !key.IsNew && key.Cells.Any(cell => cell.Saved.HasValue) && SavedCell(key.Name, environment) is not { Saved: { HasValue: true, IsOnSeveralItems: false } }).Select(key => key.Name)];
 
     internal string MarkOf(SecretField value)
     {
@@ -373,7 +376,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
     [RelayCommand]
     internal async Task CopyAsync(TableCell? cell)
     {
-        if (cell is { HasValue: true } && Filled(cell) is { } value)
+        if (cell is { HasValue: true, NeedsAChoice: false } && Filled(cell) is { } value)
         {
             await CopyCountedAsync(cell, () => _clipboard.CopyAsync(value, cell.Row.ShownName)).ConfigureAwait(true);
         }

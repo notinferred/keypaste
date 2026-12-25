@@ -136,7 +136,7 @@ internal sealed partial class EnvProjectViewModel
                 return;
             }
 
-            await CheckAsync(text, file).ConfigureAwait(true);
+            await CheckAsync(text, file, SHA256.HashData(bytes)).ConfigureAwait(true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -151,7 +151,8 @@ internal sealed partial class EnvProjectViewModel
     /// <summary>Shows what a .env brings, writing nothing.</summary>
     /// <param name="text">What it holds.</param>
     /// <param name="file">The file it was read from, or null for text that was pasted.</param>
-    internal async Task CheckAsync(string text, string? file)
+    /// <param name="fileRead">The hash of what the file held, by which it is known to be the same when it is removed.</param>
+    internal async Task CheckAsync(string text, string? file, byte[]? fileRead = null)
     {
         _ = DotEnv.TryParse(text, out var document);
 
@@ -181,7 +182,7 @@ internal sealed partial class EnvProjectViewModel
         Table.EndEdit();
         Table.CancelNewKey();
         CloseImport();
-        Import = new ImportCheckViewModel(Table, document, file, EnvironmentOf(file), facts, Clipboard, ImportAsync, CloseImport);
+        Import = new ImportCheckViewModel(Table, document, file, fileRead, EnvironmentOf(file), facts, Clipboard, ImportAsync, CloseImport);
     }
 
     // A file named for an environment, such as .env.staging, gives its values to that one; anything else to the first that shows.
@@ -230,6 +231,12 @@ internal sealed partial class EnvProjectViewModel
                 return null;
             }
 
+            if (!keeps && !await HoldsWhatWasReadAsync(check).ConfigureAwait(true))
+            {
+                _report(Strings.EnvChangedSoItStays);
+                return null;
+            }
+
             var problem = keeps ? await _connections.Files.KeepAsync(Name, folder, held, ignores).ConfigureAwait(true) : await _connections.Files.RemoveImportedAsync(Name, folder, held).ConfigureAwait(true);
 
             if (problem is not null)
@@ -239,6 +246,26 @@ internal sealed partial class EnvProjectViewModel
             }
 
             return new SaveNote(keeps ? Strings.KeypasteKeepsEnvUpToDate : Strings.EnvRemoved);
+        }
+    }
+
+    // Whatever was written to the file since it was read is in no vault, so removing it would lose it.
+    private static async Task<bool> HoldsWhatWasReadAsync(ImportCheckViewModel check)
+    {
+        byte[] bytes = [];
+
+        try
+        {
+            bytes = await File.ReadAllBytesAsync(check.File!).ConfigureAwait(true);
+            return check.IsWhatWasRead(bytes);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
         }
     }
 

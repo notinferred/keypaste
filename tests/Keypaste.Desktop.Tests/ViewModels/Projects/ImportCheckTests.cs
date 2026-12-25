@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
@@ -94,11 +95,89 @@ public sealed class ImportCheckTests : IDisposable
         Assert.True(kept.KeepsFile);
         Assert.Equal((folder, "dev"), (kept.Path, kept.Environment));
 
-        await _on.Project.CheckAsync("LATER=x\nOTHER=y\n", Path.Combine(folder, ".env"));
+        await ReadFileAsync("LATER=x\nOTHER=y\n");
         Check.RemovesFile = true;
         Assert.False(Check.ShowsIgnore);
         await Check.ImportCommand.ExecuteAsync(null);
         Assert.False(Assert.Single(_on.Files.FoldersOf("shopfront")).KeepsFile);
+        Assert.Null(_on.Problem);
+    }
+
+    [Fact]
+    public async Task A_file_changed_since_it_was_read_is_never_removed()
+    {
+        var file = await ReadFileAsync("LATER=x\n");
+        Check.RemovesFile = true;
+        await File.AppendAllTextAsync(file, "WRITTEN_SINCE=y\n", TestContext.Current.CancellationToken);
+
+        await Check.ImportCommand.ExecuteAsync(null);
+
+        Assert.Equal("x", _on.Saved("LATER", "dev"));
+        Assert.Equal(Desktop.Resources.Strings.EnvChangedSoItStays, _on.Problem);
+        Assert.Empty(_on.Files.FoldersOf("shopfront"));
+    }
+
+    [Theory]
+    [InlineData(false, "correct horse")]
+    [InlineData(true, "correct horse #battery")]
+    public async Task A_value_cut_at_a_hash_says_so_and_can_be_taken_whole(bool whole, string saved)
+    {
+        await _on.Project.CheckAsync("PASSPHRASE=correct horse #battery\nPLAIN=x#y\n", null);
+        Assert.Equal([true, false], Check.Lines.Select(line => line.IsCut));
+        Assert.Equal(Desktop.Resources.Strings.CutAtHash, Check.Lines[0].Cut!.Words);
+
+        if (whole)
+        {
+            Check.Lines[0].Cut!.Switch.Execute(null);
+            Assert.Equal(Desktop.Resources.Strings.TextAfterHashIsTaken, Check.Lines[0].Cut!.Words);
+        }
+
+        await Check.ImportCommand.ExecuteAsync(null);
+
+        Assert.Equal(saved, _on.Saved("PASSPHRASE", "dev"));
+        Assert.Equal("x#y", _on.Saved("PLAIN", "dev"));
+    }
+
+    [Fact]
+    public async Task An_import_that_takes_a_login_out_of_a_protected_environment_says_what_agents_may_do()
+    {
+        using var on = new TableFixture(seed: ProtectStripe);
+        await on.Project.CheckAsync("STRIPE_TOKEN=made-up-own\n", null);
+        Assert.Null(on.Project.Import!.Loosening);
+
+        on.Project.Import.Targets.Single(target => target.Environment == "prod").GetsValues = true;
+
+        Assert.Contains("Stripe", on.Project.Import.Loosening, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_change_that_takes_a_login_out_of_a_protected_environment_says_what_agents_may_do()
+    {
+        using var on = new TableFixture(seed: ProtectStripe);
+        on.Table.Clear(on.Cell("SESSION_SECRET", "prod"));
+        Assert.Null(on.Table.Loosening);
+
+        on.Table.Clear(on.Cell("STRIPE_TOKEN", "prod"));
+        Assert.Equal(Desktop.Resources.UseText.AgentsMayNotAskFor(["Stripe"]), on.Table.Loosening);
+
+        on.Table.Discard();
+        Assert.Null(on.Table.Loosening);
+    }
+
+    private static void ProtectStripe(Vault vault)
+    {
+        vault.SetFields(ProjectTableSample.Stripe, [new FieldWrite("STRIPE_TOKEN", "made-up-stripe-token")]);
+        Assert.True(vault.AddTag(ProjectTableSample.Stripe, "env:shopfront:prod"));
+    }
+
+    private async Task<string> ReadFileAsync(string text)
+    {
+        var folder = Path.Combine(_on.Home, "shopfront");
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, ".env");
+        await File.WriteAllTextAsync(file, text, TestContext.Current.CancellationToken);
+        await _on.Project.CheckFileAsync(file);
+        return file;
     }
 
     [Fact]

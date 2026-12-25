@@ -99,7 +99,7 @@
   </Style>
   <!-- In a title the line is as high as the button the name opens its menu from, and the name is all it holds. -->
   <Style Selector=":is(UserControl).in-title StackPanel.name-edit">
-    <Setter Property="Margin" Value="{StaticResource KpNameTitleMargin}" />
+    <Setter Property="Margin" Value="0" />
   </Style>
   <Style Selector=":is(UserControl).in-title Border.name-line">
     <Setter Property="Height" Value="{StaticResource KpButtonSmallHeight}" />
@@ -109,8 +109,8 @@
     <Setter Property="IsVisible" Value="False" />
   </Style>
   <Style Selector=":is(UserControl).in-title Border.name-line > Grid > TextBox.bare">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeListTitle}" />
-    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMonoTitle}" />
   </Style>
   <Style Selector=":is(UserControl).in-title StackPanel.name-edit > TextBlock.caption">
     <Setter Property="Margin" Value="{StaticResource KpTitleNameProblemMargin}" />

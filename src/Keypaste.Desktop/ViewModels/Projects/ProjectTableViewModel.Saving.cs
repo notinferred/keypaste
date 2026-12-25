@@ -110,6 +110,45 @@ internal sealed partial class ProjectTableViewModel
             : TableValue.Of(cell.Read(), cell.Row.IsHidden, reveals: true);
     }
 
+    // What Loosening was last read for, as it is read from the vault and typing asks again at each character.
+    private IReadOnlyList<ProjectTableChange> _leaving = [];
+
+    /// <summary>The items the changes take out of the last protected environment they are in, and what that lets agents do, or null.</summary>
+    internal string? Loosening { get; private set; }
+
+    internal bool HasLoosening => Loosening is not null;
+
+    private void ReadLoosening()
+    {
+        List<ProjectTableChange> leaving =
+        [
+            .. _keys.Where(key => key is { IsNew: false, IsChanged: true }).SelectMany(key => key.IsRemoved
+                ? [new ProjectTableChange(ProjectTableChangeKind.RemoveKey, key.Name)]
+                : key.Cells.Where(cell => cell is { Saved.HasValue: true, Draft: not null }).Select(Leaving).OfType<ProjectTableChange>()),
+        ];
+
+        if (!leaving.SequenceEqual(_leaving))
+        {
+            _leaving = leaving;
+            Loosening = LooseningOf(leaving);
+        }
+
+        static ProjectTableChange? Leaving(TableCell cell) => cell.Draft! switch
+        {
+            { Value: null } => new(ProjectTableChangeKind.RemoveValue, cell.Row.Name, cell.Environment),
+            { Login: { } login } => login.IsSameField(cell.Saved.Login) ? null : new(ProjectTableChangeKind.UseLogin, cell.Row.Name, cell.Environment, Login: login),
+            _ => new(ProjectTableChangeKind.SetValue, cell.Row.Name, cell.Environment),
+        };
+    }
+
+    /// <summary>What agents may then do with the items these changes leave in no protected environment, or null when there are none.</summary>
+    /// <param name="changes">The changes; their values aren't needed.</param>
+    internal string? LooseningOf(IReadOnlyList<ProjectTableChange> changes)
+    {
+        var loosened = changes.Count == 0 ? [] : _session.Read(vault => ProjectTableEdit.Loosened(vault, Project, changes), []) ?? [];
+        return loosened.Count == 0 ? null : UseText.AgentsMayNotAskFor([.. loosened.Select(item => EntryNameSanitizer.Sanitize(item.Title).Text)]);
+    }
+
     private void UndoEnvironment(string added)
     {
         _added.Remove(added);
@@ -243,7 +282,7 @@ internal sealed partial class ProjectTableViewModel
                 Load();
             }
 
-            var offer = Undoing(undo);
+            var offer = undo.Count > 0 ? Undoing(undo) : null;
             SayWritten(UseText.SavedChanges(count), await _actions.Saved(reached).ConfigureAwait(true), offer);
             _actions.ProjectsChanged();
             return true;
@@ -288,11 +327,11 @@ internal sealed partial class ProjectTableViewModel
     }
 
     /// <summary>Says a write with what it did to the .env files. A file left for the person to settle takes the notice's one button, so Undo goes.</summary>
-    internal void SayWritten(string said, SaveNote? note, ToastAction undo)
+    internal void SayWritten(string said, SaveNote? note, ToastAction? undo)
     {
         if (note?.Settles is { } settles)
         {
-            undo.Gone?.Invoke();
+            undo?.Gone?.Invoke();
             _actions.Warn(said, note.Words, settles);
         }
         else

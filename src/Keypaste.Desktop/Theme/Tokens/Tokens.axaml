@@ -916,8 +916,6 @@
   <x:Double x:Key="KpKindsMenuHeight">36</x:Double>
   <Thickness x:Key="KpKindsMenuPadding">0,0,8,0</Thickness>
   <Thickness x:Key="KpTitleMenuPadding">8,0</Thickness>
-  <Thickness x:Key="KpTitleMenuMargin">10,0,16,0</Thickness>
-  <Thickness x:Key="KpPaneTitleMenuMargin">28,0,16,0</Thickness>
   <x:Double x:Key="KpItemRowColumnSpacing">10</x:Double>
   <!-- A row on two lines (A11's same-named items): 6 over and under its words, its icon 1 down. The kit's 1 px between the lines is the
        pixel layout adds rounding each line up, so none is set. -->
@@ -1092,7 +1090,6 @@
   <x:Double x:Key="KpPlaceNoticesGap">8</x:Double>
 
   <!-- Projects (Theme/Patterns/Projects.axaml): the stage's rows, notes and add row, its forms, a paste's review and the items in each stage. -->
-  <Thickness x:Key="KpNameTitleMargin">0,8</Thickness>
   <Thickness x:Key="KpNameProblemMargin">28,5,12,2</Thickness>
   <Thickness x:Key="KpProjectNameProblemPadding">8,0,0,0</Thickness>
   <Thickness x:Key="KpTitleNameProblemMargin">8,5,0,2</Thickness>
@@ -1199,6 +1196,7 @@
   <x:Double x:Key="KpProjectTabGap">6</x:Double>
   <x:Double x:Key="KpTableToolsGap">8</x:Double>
   <x:Double x:Key="KpTableFindWidth">190</x:Double>
+  <x:Double x:Key="KpTableFindNarrowWidth">160</x:Double>
   <x:Double x:Key="KpTableRowHeight">41</x:Double>
   <x:Double x:Key="KpTableHeadHeight">36</x:Double>
   <x:Double x:Key="KpTableNewRowHeight">45</x:Double>
@@ -1262,6 +1260,7 @@
   <Thickness x:Key="KpTableNewFootPad">14,8,10,8</Thickness>
   <Thickness x:Key="KpTableNothingMargin">0,84,0,0</Thickness>
   <Thickness x:Key="KpChangesBarPad">28,0</Thickness>
+  <Thickness x:Key="KpChangesNoteMargin">28,0,28,12</Thickness>
   <Thickness x:Key="KpChangesCountPad">4,0,8,0</Thickness>
   <Thickness x:Key="KpChangeGroupPad">8,8,8,10</Thickness>
   <Thickness x:Key="KpLoginFieldsMargin">22,0,0,4</Thickness>
@@ -1297,7 +1296,7 @@
   <Thickness x:Key="KpImportFromMargin">0,8,0,0</Thickness>
   <Thickness x:Key="KpEnvironmentsLine">0,5</Thickness>
   <Thickness x:Key="KpImportTargetMargin">0,0,0,8</Thickness>
-  <Thickness x:Key="KpImportLinePad">14,10,14,9</Thickness>
+  <Thickness x:Key="KpImportLinePad">14,9,14,10</Thickness>
   <Thickness x:Key="KpImportSameMargin">24,0,0,0</Thickness>
   <Thickness x:Key="KpHandHeadPad">14,8,12,8</Thickness>
   <x:Double x:Key="KpAgentsHeadHeight">38</x:Double>

@@ -103,12 +103,39 @@ public static class ProjectTableEdit
         KeepEnvironments(vault, project, removed, environments);
     }
 
+    /// <summary>The items that changes would leave in no protected environment, where agents may no longer have to ask for them.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="changes">The changes; their values aren't read.</param>
+    /// <returns>Each item once.</returns>
+    public static IReadOnlyList<EntryName> Loosened(Vault vault, string project, IReadOnlyList<ProjectTableChange> changes)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(changes);
+
+        var snapshot = vault.ReadEnvSnapshot();
+        var leaving = changes.SelectMany(change => Left(change).SelectMany(environment => HoldersOf(snapshot, project, change.Key, environment)
+            .Where(member => !IsOwn(member.Entry, project, environment))
+            .Select(member => (Item: member.Source.HeldBy, Tag: TagLeft(vault, member, project, environment)))));
+
+        return ProjectEdit.Loosened(vault, leaving.GroupBy(left => left.Item, left => left.Tag).Select(item => new ProjectTagged(item.Key, [.. item.Distinct(StringComparer.Ordinal)])));
+
+        IEnumerable<string> Left(ProjectTableChange change) => change switch
+        {
+            { Kind: ProjectTableChangeKind.SetValue, Login: null } or { Kind: ProjectTableChangeKind.UseLogin or ProjectTableChangeKind.RemoveValue } => [change.Environment!],
+            { Kind: ProjectTableChangeKind.RemoveKey } => EnvironmentsOf(snapshot, project),
+            _ => [],
+        };
+    }
+
     private static List<string> EnvironmentsOf(EnvSnapshot snapshot, string project) => [.. ProjectCatalog.Read(snapshot).Find(project)?.Environments.Select(environment => environment.Name) ?? []];
 
     private static string TagOf(string project, string environment) => ProjectTag.TryFor(project, environment, out var tag, out var refusal) ? tag : throw new VaultException(refusal);
 
+    // Every item that holds it, not only the one that answers, or another would answer with its old value once that one changed.
     private static List<EnvMember> HoldersOf(EnvSnapshot snapshot, string project, string key, string environment) =>
-        [.. EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], [])
+        [.. EnvResolution.Members(snapshot, project, environment, out _, files: true)
             .Where(member => string.Equals(member.Key, key, StringComparison.Ordinal))];
 
     private static bool IsOwn(EnvEntry entry, string project, string environment) =>
@@ -235,14 +262,16 @@ public static class ProjectTableEdit
     private static void Detach(Vault vault, EnvMember member, string project, string environment)
     {
         var item = member.Source.HeldBy;
-        var tag = member.Entry.Uuid is null ? TagOf(project, environment) : TagHeld(vault, item, project, environment);
-        vault.RemoveTags(item, [tag]);
+        vault.RemoveTags(item, [TagLeft(vault, member, project, environment)]);
 
         foreach (var (other, _) in member.Entry.VariableFields(project).Where(field => !string.Equals(field.Key, member.Field, StringComparison.Ordinal)))
         {
             Create(vault, project, other, environment, FieldReferences.To(item, other), FieldType.Reference);
         }
     }
+
+    private static string TagLeft(Vault vault, EnvMember member, string project, string environment) =>
+        member.Entry.Uuid is null ? TagOf(project, environment) : TagHeld(vault, member.Source.HeldBy, project, environment);
 
     private static string TagHeld(Vault vault, EntryName item, string project, string environment) =>
         vault.Tags(item)?.FirstOrDefault(tag => ProjectTag.Read(tag) is { Kind: ProjectTagKind.Member } read

@@ -1333,7 +1333,30 @@ internal static class UseText
 
     internal static string AlreadyTheSame(int count) => Plural(count, Strings.AlreadyTheSameValueOne, Strings.AlreadyTheSameValue);
 
-    internal static string LinesLeftOut(int count) => Plural(count, Strings.LinesLeftOutValueOne, Strings.LinesLeftOutValue);
+    /// <summary>"Line 7 couldn't be read", or the lines, those that follow one another as "7–12".</summary>
+    internal static string LinesLeftOut(IReadOnlyList<(int First, int Last)> lines)
+    {
+        List<(int First, int Last)> runs = [];
+
+        foreach (var (first, last) in lines.Order())
+        {
+            if (runs is [.., var before] && first <= before.Last + 1)
+            {
+                runs[^1] = (before.First, Math.Max(before.Last, last));
+            }
+            else
+            {
+                runs.Add((first, last));
+            }
+        }
+
+        var isOne = runs is [var only] && only.First == only.Last;
+        return string.Format(CultureInfo.CurrentCulture, isOne ? Strings.LinesLeftOutValueOne : Strings.LinesLeftOutValue,
+            FirstNames([.. runs.Select(run => run.First == run.Last ? Count(run.First) : $"{Count(run.First)}–{Count(run.Last)}")]));
+    }
+
+    /// <summary>What agents may then do with items that leave their last protected environment.</summary>
+    internal static string AgentsMayNotAskFor(IReadOnlyList<string> items) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsMayNotAskForValue, FirstNames(items));
 
     internal static string CountMissing(int count) => string.Format(CultureInfo.CurrentCulture, Strings.CountMissingValue, Count(count));
 

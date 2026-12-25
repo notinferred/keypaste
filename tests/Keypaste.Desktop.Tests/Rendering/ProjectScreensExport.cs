@@ -3,6 +3,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
@@ -61,6 +62,26 @@ public sealed class ProjectScreensExport
         {
             on.Choose(on.OpenCellMenu("SESSION_SECRET", "dev"), "CellHistory");
             on.Over(on.Cell("SESSION_SECRET", "dev").Opened);
+        });
+        Draw("PR2-table-two-items", on =>
+        {
+            Assert.Equal(WriteOutcome.Saved, on.App.Session.Write(vault => ProjectVariables.AddTwin(vault, ProjectTableSample.Shopfront, "dev", "SENTRY_AUTH_TOKEN", "made-up-other"), _ => true).Outcome);
+            on.Table.Reload();
+            RenderedShell.Drain();
+            on.Choose(on.OpenCellMenu("SENTRY_AUTH_TOKEN", "dev"), "CellChoose");
+            on.Over(on.Cell("SENTRY_AUTH_TOKEN", "dev").Opened);
+        });
+        Draw("PR2-table-login-leaves-prod", on =>
+        {
+            Assert.Equal(WriteOutcome.Saved, on.App.Session.Write(
+                vault =>
+                {
+                    vault.SetFields(ProjectTableSample.Stripe, [new FieldWrite("STRIPE_TOKEN", "made-up-stripe-token")]);
+                    return vault.AddTag(ProjectTableSample.Stripe, "env:shopfront:prod");
+                },
+                _ => true).Outcome);
+            on.Table.Reload();
+            on.Table.Clear(on.Table.Find("STRIPE_TOKEN")!["prod"]);
         });
         Draw("PR2-table-one-environment", on => on.Table.ShowOnly("prod"));
         Draw("PR2-table-environments", on =>
@@ -168,6 +189,7 @@ public sealed class ProjectScreensExport
             on.Import(_pasted);
         }, _new);
         Draw("PR1-new-project-import-replaces", on => on.Import("NEXT_PUBLIC_SITE_URL=http://localhost:4000\nNODE_ENV=development\nSEARCH_ENABLED=true\nALGOLIA_API_KEY=made-up-algolia\nSESSION_SECRET=made-up-session-new\n"));
+        Draw("PR1-new-project-import-left-out", on => on.Import("SEARCH_ENABLED=true\nSMTP_PASSWORD=correct horse #battery\nBROKEN=\"made-up\nLOST=made-up\n"), _new);
         Draw("PR1-new-project-after-import", on =>
         {
             on.Import(_pasted);

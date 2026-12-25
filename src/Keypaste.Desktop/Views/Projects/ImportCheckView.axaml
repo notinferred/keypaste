@@ -28,10 +28,16 @@
             </StackPanel>
           </Grid>
         </ctl:Note>
-        <ctl:Note Classes="warn" IsVisible="{Binding HasUnread}">
+        <ctl:Note Classes="warn" IsVisible="{Binding HasLinesLeftOut}">
           <Grid Classes="note-row" ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
-            <TextBlock Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{Binding UnreadLabel}" />
+            <TextBlock Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{Binding LinesLeftOutLabel}" />
+          </Grid>
+        </ctl:Note>
+        <ctl:Note Classes="warn" IsVisible="{Binding HasLoosening}">
+          <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+            <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+            <TextBlock x:Name="ImportLoosening" Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{Binding Loosening}" ctl:Announcer.Says="{Binding Loosening}" />
           </Grid>
         </ctl:Note>
         <ItemsControl x:Name="Targets" ItemsSource="{Binding Targets}">
@@ -56,15 +62,22 @@
               <ItemsControl ItemsSource="{Binding Lines}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ImportLine">
-                    <Border Classes="import-line" Classes.two="{Binding IsReplacing}">
+                    <Border Classes="import-line" Classes.two="{Binding HasSecondLine}">
                       <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
                         <ctl:KpIcon Icon="{Binding Icon}" />
                         <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Grid.Column="2" Classes="replaces" Text="{Binding Replaces}" IsVisible="{Binding IsReplacing}" />
-                        <StackPanel Grid.Column="1" Grid.ColumnSpan="2" Grid.Row="1" Classes="import-value" IsVisible="{Binding IsReplacing}">
-                          <projects:TableValueView Classes="before" DataContext="{Binding Before}" />
-                          <ctl:KpIcon Classes="chevron" Icon="chevron-right" />
-                          <projects:TableValueView DataContext="{Binding Value}" />
+                        <StackPanel Grid.Column="1" Grid.ColumnSpan="2" Grid.Row="1" Classes="import-more" IsVisible="{Binding HasSecondLine}">
+                          <StackPanel Classes="import-value" IsVisible="{Binding IsReplacing}">
+                            <projects:TableValueView Classes="before" DataContext="{Binding Before}" />
+                            <ctl:KpIcon Classes="chevron" Icon="chevron-right" />
+                            <projects:TableValueView DataContext="{Binding Value}" />
+                          </StackPanel>
+                          <WrapPanel Classes="import-cut" IsVisible="{Binding IsCut}">
+                            <TextBlock Classes="caption" Text="{Binding Cut.Words, FallbackValue={x:Null}}" ctl:MachineRuns.Words="#" />
+                            <Button Classes="link" Content="{Binding Cut.Action, FallbackValue={x:Null}}" Command="{Binding Cut.Switch, FallbackValue={x:Null}}"
+                                    ctl:FocusOn.Request="{Binding Cut.Focus, FallbackValue={x:Null}}" AutomationProperties.HelpText="{Binding Cut.Help, FallbackValue={x:Null}}" />
+                          </WrapPanel>
                         </StackPanel>
                         <projects:TableValueView Grid.Column="2" DataContext="{Binding Value}" IsVisible="{Binding $parent[Border].((vm:ImportLine)DataContext).IsReplacing, Converter={x:Static BoolConverters.Not}, FallbackValue=False}" />
                       </Grid>

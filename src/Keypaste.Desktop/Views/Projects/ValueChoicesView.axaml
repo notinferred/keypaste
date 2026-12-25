@@ -4,20 +4,20 @@
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:projects="using:Keypaste.Desktop.Views.Projects"
              xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
-             x:Class="Keypaste.Desktop.Views.Projects.EarlierValuesView"
-             x:DataType="vm:EarlierValuesViewModel"
-             AutomationProperties.Name="{x:Static res:Strings.EarlierValues}">
+             x:Class="Keypaste.Desktop.Views.Projects.ValueChoicesView"
+             x:DataType="vm:ValueChoicesViewModel"
+             AutomationProperties.Name="{Binding Kind}">
 
   <StackPanel Classes="table-popover earlier">
     <TextBlock Classes="section-heading menu-heading" Text="{Binding Title}" />
     <ItemsControl ItemsSource="{Binding Rows}">
       <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="vm:EarlierValueRow">
+        <DataTemplate x:DataType="vm:ValueChoiceRow">
           <Grid Classes="earlier-row" ColumnDefinitions="*,Auto,Auto">
             <projects:TableValueView DataContext="{Binding Value}" />
-            <TextBlock Grid.Column="1" Classes="caption" Text="{Binding When}" />
+            <TextBlock Grid.Column="1" Classes="caption" Text="{Binding From}" />
             <Button Grid.Column="2" Classes="sm" Content="{x:Static res:Strings.UseIt}" Command="{Binding Use}" AutomationProperties.Name="{Binding UseLabel}"
-                    IsVisible="{Binding $parent[ItemsControl].((vm:EarlierValuesViewModel)DataContext).CanUse}" />
+                    IsVisible="{Binding $parent[ItemsControl].((vm:ValueChoicesViewModel)DataContext).CanUse}" />
           </Grid>
         </DataTemplate>
       </ItemsControl.ItemTemplate>

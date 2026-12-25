@@ -126,6 +126,10 @@
   <Style Selector="ctl|SearchField.find-key">
     <Setter Property="Width" Value="{StaticResource KpTableFindWidth}" />
   </Style>
+  <!-- The narrowest window keeps the search, the filters, Import and New key on one line. -->
+  <Style Selector="ctl|SearchField.find-key.narrow">
+    <Setter Property="Width" Value="{StaticResource KpTableFindNarrowWidth}" />
+  </Style>
   <Style Selector="Border.table-filter">
     <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
@@ -829,6 +833,8 @@
 
   <Style Selector="Border.import-line > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpTableNameGap}" />
+  </Style>
+  <Style Selector="Border.import-line.two > Grid">
     <Setter Property="RowSpacing" Value="{StaticResource KpTableSignsGap}" />
   </Style>
   <Style Selector="Border.import-line > Grid > :is(Control)">
@@ -841,6 +847,18 @@
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
     <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style Selector="StackPanel.import-more">
+    <Setter Property="Spacing" Value="{StaticResource KpTableSignsGap}" />
+  </Style>
+  <Style Selector="WrapPanel.import-cut">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpTableNameGap}" />
+  </Style>
+  <Style Selector="WrapPanel.import-cut > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ctl|Note.changes-note">
+    <Setter Property="Margin" Value="{StaticResource KpChangesNoteMargin}" />
   </Style>
   <Style Selector="StackPanel.import-value">
     <Setter Property="Orientation" Value="Horizontal" />

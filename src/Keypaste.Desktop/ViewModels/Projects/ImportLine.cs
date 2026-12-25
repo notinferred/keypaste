@@ -6,7 +6,12 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <param name="Value">What the file has.</param>
 /// <param name="Before">What it replaces, or null when it replaces nothing.</param>
 /// <param name="Replaces">"Replaces dev", or null.</param>
-internal sealed record ImportLine(string Name, string Icon, TableValue Value, TableValue? Before, string? Replaces)
+/// <param name="Cut">What is said where the value was cut at a #, or null.</param>
+internal sealed record ImportLine(string Name, string Icon, TableValue Value, TableValue? Before, string? Replaces, ImportCut? Cut)
 {
     internal bool IsReplacing => Replaces is not null;
+
+    internal bool IsCut => Cut is not null;
+
+    internal bool HasSecondLine => IsReplacing || IsCut;
 }

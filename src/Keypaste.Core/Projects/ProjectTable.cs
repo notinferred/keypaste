@@ -40,6 +40,9 @@ public sealed record ProjectTableCell(string Environment)
     /// <summary>Why nothing is given this value, or empty.</summary>
     public IReadOnlyList<EnvProblem> Problems { get; init; } = [];
 
+    /// <summary>Whether several items hold the key here with different values and none was picked, so nothing is given and the cell reads as no value.</summary>
+    public bool IsOnSeveralItems => Problems.Any(problem => problem.Kind == EnvProblemKind.OnSeveralItems);
+
     /// <summary>The items that hold the key here, when several do.</summary>
     public IReadOnlyList<EnvHolder> Holders { get; init; } = [];
 
@@ -97,7 +100,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
                 members[at] ??= member;
             }
 
-            var hidden = members.Any(member => member is not null && IsSecret(member));
+            var hidden = held[name].Any(found => IsSecret(found.Member));
             var row = judged.GetValueOrDefault(name);
             return new ProjectTableKey(name, hidden, [.. environments.Select((environment, at) => Cell(environment, members[at], hidden, row?.Cells[at]))]);
         }
@@ -109,14 +112,15 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
                 return new ProjectTableCell(environment);
             }
 
-            var value = member.IsFile ? null : ValueOf(member);
+            var isSplit = judgement?.Problems.Any(problem => problem.Kind == EnvProblemKind.OnSeveralItems) == true;
+            var value = member.IsFile || isSplit ? null : ValueOf(member);
             return new ProjectTableCell(environment)
             {
                 Source = member.Source,
                 Plain = hidden ? null : value,
                 MoreLines = value is null ? 0 : value.AsSpan().TrimEnd("\r\n").Count('\n'),
                 Mark = value is null ? null : marks.Of(value),
-                Login = LoginOf(member, project),
+                Login = isSplit ? null : LoginOf(member, project),
                 IsFile = member.IsFile,
                 Problems = judgement?.Problems ?? [],
                 Holders = judgement?.Holders ?? [],
@@ -138,9 +142,31 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
         ArgumentNullException.ThrowIfNull(environment);
 
         var snapshot = vault.ReadEnvSnapshot();
-        var member = EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], [])
-            .Find(found => string.Equals(found.Key, key, StringComparison.Ordinal));
-        return member is null or { IsFile: true } ? null : ValueOf(member);
+        return EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], [])
+            .FindAll(found => string.Equals(found.Key, key, StringComparison.Ordinal)) is [{ IsFile: false } only] ? ValueOf(only) : null;
+    }
+
+    /// <summary>What each item says of a key where several hold it in one environment.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="environment">The environment.</param>
+    /// <returns>Each item whose value reads as text, in the vault's order.</returns>
+    public static IReadOnlyList<ProjectHolding> ReadHoldings(Vault vault, string project, string key, string environment)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        return
+        [
+            .. from member in EnvResolution.Members(vault.ReadEnvSnapshot(), project, environment, out _)
+               where string.Equals(member.Key, key, StringComparison.Ordinal)
+               let value = ValueOf(member)
+               where value is not null
+               select new ProjectHolding(member.Source.HeldBy, value, LoginOf(member, project)),
+        ];
     }
 
     /// <summary>Whether a value typed under a name is a secret, by the type it would be saved with.</summary>

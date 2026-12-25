@@ -50,7 +50,7 @@ internal interface IProjectFiles
     /// <param name="removeFile">Removes the file rather than leaving it with the values it has.</param>
     Task<string?> StopAsync(string project, string folder, bool removeFile);
 
-    /// <summary>Links a folder and removes the .env just imported from it, unless the file changed since it was read.</summary>
+    /// <summary>Links a folder and removes the .env just imported from it. The caller has checked that the file is still what was read.</summary>
     /// <param name="project">The project.</param>
     /// <param name="folder">The folder.</param>
     /// <param name="environment">The environment its app gets.</param>

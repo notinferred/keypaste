@@ -96,7 +96,10 @@ internal sealed class TableCellView : Border
                 line.Children.Add(signs);
             }
 
-            line.Children.Add(Value(cell));
+            if (!cell.NeedsAChoice)
+            {
+                line.Children.Add(Value(cell));
+            }
         }
         else if (!cell.Row.IsRemoved)
         {
@@ -191,10 +194,10 @@ internal sealed class TableCellView : Border
                 _actions.Children.Add(new RevealButton { Classes = { "icon", "ghost", "table-action" }, Target = hidden, Subject = $"{cell.Row.ShownName}, {cell.ShownEnvironment}" });
             }
 
-            var copy = new Button { Classes = { "icon", "ghost", "table-action" }, Content = new KpIcon { Icon = "copy", Classes = { "small" } }, Command = Table?.CopyCommand, CommandParameter = cell };
-            ToolTip.SetTip(copy, Strings.Copy);
-            AutomationProperties.SetName(copy, UseText.CopyKeyIn(cell.Row.ShownName, cell.ShownEnvironment));
-            _actions.Children.Add(copy);
+            if (!cell.NeedsAChoice)
+            {
+                _actions.Children.Add(CopyOf(cell));
+            }
 
             _more = new Button { Classes = { "icon", "ghost", "table-action" }, Content = new KpIcon { Icon = "ellipsis", Classes = { "small" } }, Command = new RelayCommand(OpenMenu) };
             ToolTip.SetTip(_more, Strings.MoreActions);
@@ -208,6 +211,14 @@ internal sealed class TableCellView : Border
             _actions = null;
             _more = null;
         }
+    }
+
+    private Button CopyOf(TableCell cell)
+    {
+        var copy = new Button { Classes = { "icon", "ghost", "table-action" }, Content = new KpIcon { Icon = "copy", Classes = { "small" } }, Command = Table?.CopyCommand, CommandParameter = cell };
+        ToolTip.SetTip(copy, Strings.Copy);
+        AutomationProperties.SetName(copy, UseText.CopyKeyIn(cell.Row.ShownName, cell.ShownEnvironment));
+        return copy;
     }
 
     private ProjectTableViewModel? Table => _grid.DataContext as ProjectTableViewModel;
@@ -225,6 +236,11 @@ internal sealed class TableCellView : Border
                 return;
             }
 
+            if (cell.TakesEdits && table.ItemChoices(cell) is { Count: > 0 } held)
+            {
+                items.Add(Item("CellChoose", Strings.ChooseAValue, "layers", () => ShowValues(Strings.ChooseAValue, cell, held)));
+            }
+
             if (cell is { IsHidden: true, TakesEdits: true })
             {
                 items.Add(Item("CellGenerate", Strings.Generate, "wand-2", () => table.Generate(cell)));
@@ -235,9 +251,9 @@ internal sealed class TableCellView : Border
                 items.Add(Item("CellFromLogin", Strings.UseOneFromALogin, "key", () => ChooseLogin(table, cell)));
             }
 
-            if (table.EarlierOf(cell) is { Count: > 0 } earlier)
+            if (table.EarlierChoices(cell) is { Count: > 0 } earlier)
             {
-                items.Add(Item("CellHistory", Strings.History, "history", () => ShowEarlier(table, cell, earlier)));
+                items.Add(Item("CellHistory", Strings.History, "history", () => ShowValues(Strings.EarlierValues, cell, earlier)));
             }
 
             if (items.Count > 0)
@@ -286,8 +302,8 @@ internal sealed class TableCellView : Border
     internal void ChooseLogin(ProjectTableViewModel table, TableCell cell) =>
         Open(new LoginPickerView { DataContext = new LoginPickerViewModel(table, cell, () => Opened?.Hide()) });
 
-    private void ShowEarlier(ProjectTableViewModel table, TableCell cell, IReadOnlyList<EarlierValue> earlier) =>
-        Open(new EarlierValuesView { DataContext = new EarlierValuesViewModel(table, cell, earlier, () => Opened?.Hide()) });
+    private void ShowValues(string kind, TableCell cell, IReadOnlyList<ValueChoice> values) =>
+        Open(new ValueChoicesView { DataContext = new ValueChoicesViewModel(kind, cell, values, () => Opened?.Hide()) });
 
     private void Open(Control content)
     {
