@@ -620,6 +620,7 @@ A variable two items in a stage hold with different values is not refused outrig
 | `folders/<vault>.json` | Each folder this computer allowed, the project ID it uses, the automatic loading setting and the copy of its file last verified here |
 | `agents/<vault>.toml` | Agents' labels, the field each kept answer names, the name asked for in each kept pick, and the pairings' names |
 | `browsers.json` | Each pairing's name, build and time |
+| `never-save.json` | Unreleased: each site where keypaste never offers to save a login, and the day it was chosen |
 | `sessions/<vault>.owner` | The path of a vault held open |
 | `recommendations.json` | Each dismissal's vault identity |
 | `audit.jsonl` | What each request named (T-5, T-9) |
