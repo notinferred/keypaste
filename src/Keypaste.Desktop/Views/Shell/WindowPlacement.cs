@@ -49,6 +49,13 @@ internal static class WindowPlacement
         return Fit(new WindowLayout(middle.X, middle.Y, (int)Math.Ceiling(size.Width), (int)Math.Ceiling(size.Height), WindowMode.Normal, false), minimum, [area]);
     }
 
+    /// <summary>Whether a window asked to stand at <paramref name="asked"/> does. Linux answers a move and a new size each a moment after it is asked, in whole pixels.</summary>
+    internal static bool Stands((PixelPoint Position, Size Size) asked, PixelPoint position, Size size) =>
+        Math.Abs(position.X - asked.Position.X) <= 1
+        && Math.Abs(position.Y - asked.Position.Y) <= 1
+        && Math.Abs(size.Width - asked.Size.Width) < 1
+        && Math.Abs(size.Height - asked.Size.Height) < 1;
+
     private static long Overlap(WindowLayout saved, ScreenArea screen)
     {
         var area = screen.WorkingArea;

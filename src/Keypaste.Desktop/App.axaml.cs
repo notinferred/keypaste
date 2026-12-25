@@ -274,6 +274,7 @@ internal sealed partial class App : Application, IDisposable
         {
             _window.PlaceFirst();
             _window.Opened += NoteUntouchedLayout;
+            _window.MadeRoom += NoteUntouchedLayout;
         }
 
         _activity = Observe(_window, _vaults, TimeProvider.System, () => _shell?.ClearCountdown());

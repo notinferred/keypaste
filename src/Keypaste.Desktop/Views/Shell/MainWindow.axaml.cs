@@ -116,6 +116,7 @@ internal sealed partial class MainWindow : Window
                 {
                     HoldMinimum();
                     NoteBounds();
+                    SayRoomMade();
                 }
             },
             DispatcherPriority.Background);
@@ -126,6 +127,7 @@ internal sealed partial class MainWindow : Window
                 {
                     TakeFrame();
                     NoteBounds();
+                    SayRoomMade();
                 }
             },
             DispatcherPriority.Background);
@@ -263,12 +265,34 @@ internal sealed partial class MainWindow : Window
         if (frame != default && WindowState == WindowState.Normal && Screens is { ScreenCount: > 0 } screens)
         {
             var minimum = HoldMinimum();
-            var now = new WindowLayout(Position.X, Position.Y, (int)Math.Ceiling(Width), (int)Math.Ceiling(Height), WindowMode.Normal, false);
-            Place(WindowPlacement.Fit(now, minimum, Areas(screens)));
+
+            // Its own bounds, since a window leaving full screen can still be as large as the screen.
+            var (position, size) = _normal ?? (Position, new Size(Width, Height));
+            var now = new WindowLayout(position.X, position.Y, (int)Math.Ceiling(size.Width), (int)Math.Ceiling(size.Height), WindowMode.Normal, false);
+            var placed = WindowPlacement.Fit(now, minimum, Areas(screens));
+
+            if (placed != (position, new Size(now.Width, now.Height)))
+            {
+                _madeRoom = placed;
+                Place(placed);
+            }
+        }
+    }
+
+    /// <summary>Raised once the window stands where it went to make room for the system's frame, which no person chose.</summary>
+    internal event EventHandler? MadeRoom;
+
+    private void SayRoomMade()
+    {
+        if (_madeRoom is { } asked && WindowPlacement.Stands(asked, Position, ClientSize))
+        {
+            _madeRoom = null;
+            MadeRoom?.Invoke(this, EventArgs.Empty);
         }
     }
 
     private Size _frame;
+    private (PixelPoint Position, Size Size)? _madeRoom;
 
     /// <summary>How the window stands, at its own bounds under any maximize, or null before it has ever had bounds.</summary>
     /// <param name="sidebarHidden">Whether the sidebar is hidden, which the shell holds.</param>
