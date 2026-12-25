@@ -218,9 +218,9 @@ public sealed partial class ApproverHandler
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(field);
 
-        return CredentialFields.IsRequestWord(field)
-            ? FieldTypes.OfRequest(field, _source.Kind(name), stored: null, isProtected: false)
-            : HeldType(name, field);
+        return !CredentialFields.IsRequestWord(field) ? HeldType(name, field)
+            : FieldTypes.OfRequest(field, _source.Kind(name), stored: null, isProtected: false) is var fixedType && CredentialFields.IsStandard(field) ? Filling(name, field, fixedType)
+            : fixedType;
     }
 
     /// <summary>The type that decides what a request names within an entry: an attachment's, whatever it is called, or its field's.</summary>
@@ -228,7 +228,11 @@ public sealed partial class ApproverHandler
 
     /// <summary>The type that decides a custom field an entry holds, whatever its name, by <see cref="FieldTypes.OfCustom"/>.</summary>
     private FieldType HeldType(EntryName name, string field) =>
-        FieldTypes.OfCustom(field, _source.Kind(name), _source.StoredType(name, field), _source.IsProtected(name, field));
+        Filling(name, field, FieldTypes.OfCustom(field, _source.Kind(name), _source.StoredType(name, field), _source.IsProtected(name, field)));
+
+    /// <summary>A field's type, or a stricter one that its value fills in from another field of the entry.</summary>
+    private FieldType Filling(EntryName name, string field, FieldType type) =>
+        _source.FilledType(name, field) is { } filled ? FieldTypes.Stricter(type, filled) : type;
 
     /// <summary>How the rules decide one agent's request for one field or attachment of an entry, and what a release of it carries.</summary>
     /// <param name="rules">The rules now.</param>

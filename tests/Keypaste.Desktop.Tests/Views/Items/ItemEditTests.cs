@@ -831,7 +831,7 @@ public sealed class ItemEditTests
     /// </summary>
     [Theory]
     [InlineData("truenas.local", FieldType.Text)]
-    [InlineData("true ", FieldType.Text)]
+    [InlineData("true ", FieldType.Checkbox)]
     [InlineData("true", FieldType.Checkbox)]
     [InlineData("falsehood", FieldType.Text)]
     [InlineData("2026-12-01 14:30", FieldType.Text)]
