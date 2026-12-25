@@ -50,6 +50,12 @@ public static class ProjectIds
     /// <returns>The ID.</returns>
     internal static string CalculatedStage(string project, string stage) => Calculated($"{project}\n{stage}");
 
+    /// <summary>The ID a merge takes a key's mark off with when the two copies share no version to compare, the same whichever copy merges the other.</summary>
+    /// <param name="key">The key.</param>
+    /// <param name="seen">The IDs the mark was made after.</param>
+    /// <returns>The ID.</returns>
+    internal static string CalculatedMark(string key, IEnumerable<string> seen) => Calculated($"mark\n{key}\n{string.Join(',', seen)}");
+
     // The first 40 bits of the hash, 5 to a character, most significant first.
     private static string Calculated(string of)
     {
@@ -135,6 +141,9 @@ public sealed record ProjectRecord(string Id, string Name, IReadOnlyList<Project
 
     /// <summary>Each stage's picks between two items holding one variable with different values.</summary>
     public IReadOnlyList<ProjectPick> Picks { get; init; } = [];
+
+    /// <summary>What the person said of the project's keys: which are not secret, and which no longer are.</summary>
+    internal IReadOnlyList<ProjectKeyMark> Marks { get; init; } = [];
 
     /// <summary>Other IDs of the same project or of one of its stages, as another copy of the vault gave them; everything follows them.</summary>
     internal IReadOnlyList<ProjectAlias> Same { get; init; } = [];
@@ -266,6 +275,9 @@ public static class ProjectRecords
     /// <summary>The person's picks as JSON, <c>[{"stage":"&lt;stage ID&gt;","variable":"&lt;variable ID&gt;","at":"…"}]</c>.</summary>
     internal const string PicksField = "keypaste.picks";
 
+    /// <summary>The keys the person marked "not secret" as JSON, <c>[{"key":"PORT","seen":["…"],"off":["…"]}]</c>, <c>seen</c> only on a marked one.</summary>
+    internal const string NotSecretField = "keypaste.not-secret";
+
     /// <summary>The key keypaste 1.0 sealed a project's <c>.env.keypaste</c> with, protected: kept as it is, never read.</summary>
     internal const string SealKeyField = "keypaste.seal-key";
 
@@ -274,7 +286,7 @@ public static class ProjectRecords
 
     /// <summary>Whether a record's field is one a later keypaste wrote, which this one keeps without reading.</summary>
     internal static bool IsUnread(string field) => field.StartsWith(FieldPrefix, StringComparison.Ordinal)
-        && field is not (IdField or NameField or StagesField or VariablesField or RemovedField or FormerlyField or SameField or EarlierField or PicksField
+        && field is not (IdField or NameField or StagesField or VariablesField or RemovedField or FormerlyField or SameField or EarlierField or PicksField or NotSecretField
             or SealKeyField or SealKeyIdField);
 
     private const string _time = "yyyy-MM-dd'T'HH:mm:ss'Z'";
@@ -656,6 +668,87 @@ public static class ProjectRecords
         return null;
     }
 
+    /// <summary>The keys of a project the person marked "not secret": those every record of the project marks, so one made apart in another copy hides them until they are marked again.</summary>
+    /// <param name="records">The vault's records, parsed.</param>
+    /// <param name="project">The project.</param>
+    internal static IReadOnlySet<string> NotSecret(IReadOnlyList<ProjectRecord> records, string project)
+    {
+        var group = Group(records, project);
+        return group.Count == 0 ? new HashSet<string>(StringComparer.Ordinal) : group[0].Marks.Select(mark => mark.Key).Where(key => group.All(record => IsNotSecret(record, key))).ToHashSet(StringComparer.Ordinal);
+
+        static bool IsNotSecret(ProjectRecord record, string key) => record.Marks.Any(mark => mark.IsNotSecret && string.Equals(mark.Key, key, StringComparison.Ordinal));
+    }
+
+    /// <summary>The keys of a project the person ever marked "not secret", the mark since taken off or not.</summary>
+    internal static IEnumerable<string> EverMarked(IReadOnlyList<ProjectRecord> records, string project) =>
+        Group(records, project).SelectMany(record => record.Marks).Select(mark => mark.Key);
+
+    /// <summary>Marks a key "not secret" in every record of a project, or takes the mark off. The caller saves.</summary>
+    internal static void Mark(Vault vault, string project, string key, bool notSecret)
+    {
+        var records = Read(vault);
+        var taken = Taken(records);
+
+        foreach (var record in Group(records, project))
+        {
+            var updated = Marked(record, key, notSecret, taken);
+            vault.WriteProjectRecord(updated.Entry, updated.Name, Encode(updated));
+        }
+    }
+
+    /// <summary>
+    /// Carries a key's mark to the name it was given everywhere in a project, unless the person ever took a mark off that name, which hides it.
+    /// The old name's mark goes, so nothing later called that shows.
+    /// </summary>
+    internal static void MoveMark(
+        IReadOnlyList<StoredProjectRecord> stored, string project, string from, string to, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
+    {
+        var records = Parse(stored);
+
+        if (!NotSecret(records, project).Contains(from))
+        {
+            return;
+        }
+
+        var group = Group(records, project);
+        var taken = Taken(records);
+        var carries = !group.SelectMany(record => record.Marks).Any(mark => string.Equals(mark.Key, to, StringComparison.Ordinal) && mark.Off.Count > 0);
+
+        foreach (var record in group)
+        {
+            var updated = Marked(record, from, notSecret: false, taken);
+            updated = carries ? Marked(updated, to, notSecret: true, taken) : updated;
+            write(updated.Entry, updated.Name, Encode(updated));
+        }
+    }
+
+    /// <summary>
+    /// The marks of two changed copies of one record, as <see cref="NotSecretField"/> keeps them. When the copies share no version, a key only
+    /// one of them marks is hidden, since nothing tells whether the other took its mark off. Null with no mark in either.
+    /// </summary>
+    internal static string? JoinedMarks(string? one, string? other, bool shareAVersion)
+    {
+        var first = Marks(one);
+        var second = Marks(other);
+        var joined = ProjectKeyMark.Join(first.Concat(second));
+
+        // The same ID whichever copy merges the other, so two copies that merged each other agree.
+        List<ProjectKeyMark> kept = [.. joined.Select(mark => !shareAVersion && mark.Seen is not null && !(IsMarked(first, mark.Key) && IsMarked(second, mark.Key))
+            ? mark.TakenOff(ProjectIds.CalculatedMark(mark.Key, mark.Seen))
+            : mark)];
+
+        return kept.Count == 0 ? null : JsonOf(kept);
+
+        static bool IsMarked(IReadOnlyList<ProjectKeyMark> marks, string key) => marks.Any(mark => mark.IsNotSecret && string.Equals(mark.Key, key, StringComparison.Ordinal));
+    }
+
+    private static ProjectRecord Marked(ProjectRecord record, string key, bool notSecret, HashSet<string> taken)
+    {
+        var held = record.Marks.FirstOrDefault(mark => string.Equals(mark.Key, key, StringComparison.Ordinal)) ?? new ProjectKeyMark(key, [], null);
+        var now = notSecret ? held.Marked() : held.Seen is null ? held : held.TakenOff(ProjectIds.New(taken));
+        return ReferenceEquals(now, held) ? record : record with { Marks = [.. record.Marks.Where(mark => mark != held).Append(now).OrderBy(mark => mark.Key, StringComparer.Ordinal)] };
+    }
+
     /// <summary>Writes each record whole.</summary>
     /// <param name="records">The records.</param>
     /// <param name="write">Writes one record, as <see cref="Vault.WriteProjectRecord"/> does.</param>
@@ -857,6 +950,7 @@ public static class ProjectRecords
                 Same = [.. record.Same.Concat(versions.SelectMany(old => old.Same)).Distinct()],
                 Earlier = [.. record.Earlier.Concat(versions.SelectMany(old => old.Earlier)).Distinct()],
                 Picks = LatestPicks([record, .. versions], variables),
+                Marks = ProjectKeyMark.Join(versions.Append(record).SelectMany(old => old.Marks)),
             };
 
             // The rename a newer edit of the other copy replaced: its name is the project's, unless this version came after it.
@@ -1328,7 +1422,7 @@ public static class ProjectRecords
 
     /// <summary>Every ID the records hold in any part, which a new one may not repeat.</summary>
     internal static HashSet<string> Taken(IReadOnlyList<ProjectRecord> records) =>
-        [.. records.SelectMany(record => IdsOf(record).Concat(record.Removed).Concat(record.Same.Concat(record.Earlier).SelectMany(alias => new[] { alias.Id, alias.Is })))];
+        [.. records.SelectMany(record => IdsOf(record).Concat(record.Removed).Concat(record.Same.Concat(record.Earlier).SelectMany(alias => new[] { alias.Id, alias.Is })).Concat(record.Marks.SelectMany(mark => mark.Off)))];
 
     private static ProjectRecord? Decode(StoredProjectRecord stored)
     {
@@ -1371,6 +1465,7 @@ public static class ProjectRecords
                 .Where(item => Text(item, "stage") is { } stage && ProjectIds.IsValid(stage) && Text(item, "variable") is { } variable && ProjectIds.IsValid(variable))
                 .Select(item => new ProjectPick(item["stage"], item["variable"]) { At = Time(Text(item, "at")) })
                 .Distinct()],
+            Marks = Marks(stored.Fields.GetValueOrDefault(NotSecretField)),
             Modified = stored.Modified,
             Same = Aliases(SameField, deleted: false),
             Earlier = Aliases(EarlierField, deleted: true),
@@ -1456,6 +1551,11 @@ public static class ProjectRecords
             });
         }
 
+        if (record.Marks.Count > 0)
+        {
+            fields[NotSecretField] = JsonOf(record.Marks);
+        }
+
         WriteAliases(SameField, record.Same);
         WriteAliases(EarlierField, record.Earlier);
         return fields;
@@ -1530,6 +1630,53 @@ public static class ProjectRecords
         foreach (var text in texts)
         {
             writer.WriteStringValue(text);
+        }
+    }
+
+    private static IReadOnlyList<ProjectKeyMark> Marks(string? json)
+    {
+        return ProjectKeyMark.Join(Elements(json, JsonValueKind.Object, Mark).OfType<ProjectKeyMark>());
+
+        static ProjectKeyMark? Mark(JsonElement item) =>
+            item.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.String && key.GetString() is { Length: > 0 } name
+                ? new ProjectKeyMark(name, Ids(item, "off") ?? [], Ids(item, "seen"))
+                : null;
+
+        static IReadOnlyList<string>? Ids(JsonElement item, string member) =>
+            item.TryGetProperty(member, out var ids) && ids.ValueKind == JsonValueKind.Array
+                ? [.. ids.EnumerateArray().Where(id => id.ValueKind == JsonValueKind.String).Select(id => id.GetString()!).Where(ProjectIds.IsValid).Distinct(StringComparer.Ordinal)]
+                : null;
+    }
+
+    private static string JsonOf(IReadOnlyList<ProjectKeyMark> marks)
+    {
+        return Json(writer =>
+        {
+            foreach (var mark in marks)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("key", mark.Key);
+                WriteIds(writer, "seen", mark.Seen);
+                WriteIds(writer, "off", mark.Off);
+                writer.WriteEndObject();
+            }
+        });
+
+        static void WriteIds(Utf8JsonWriter writer, string member, IReadOnlyList<string>? ids)
+        {
+            if (ids is null)
+            {
+                return;
+            }
+
+            writer.WriteStartArray(member);
+
+            foreach (var id in ids)
+            {
+                writer.WriteStringValue(id);
+            }
+
+            writer.WriteEndArray();
         }
     }
 

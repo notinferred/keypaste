@@ -59,12 +59,12 @@ internal sealed partial class KeePassInterop
         return names;
     }
 
-    private static ShownParts ShownPartsOf(PwEntry entry)
+    private ShownParts ShownPartsOf(PwEntry entry)
     {
         var kind = KindOf(entry);
 
         // The page draws a one-time code's and a passkey's stored parts as one row under a name of its own.
-        List<EntryField> fields = [.. FieldsOf(entry).Where(field => !TotpSpec.IsSourceField(field.Name) && !field.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal))];
+        List<EntryField> fields = [.. ShownFieldsOf(entry, entry).Where(field => !TotpSpec.IsSourceField(field.Name) && !field.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal))];
 
         return new(
             [

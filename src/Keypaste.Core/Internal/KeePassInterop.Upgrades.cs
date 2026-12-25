@@ -25,7 +25,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// Converts, in memory, every shape an earlier format or another program wrote into the current one and writes the current format
-    /// version: retired type tokens and kind names, untyped fields, variables leaving home items with the records and references naming them, and an ID for each project, stage and tagged item.
+    /// version: retired type tokens and kind names, untyped fields, variables leaving home items with the records and references naming them, and an ID for each project, stage and tagged item. It protects every value of a project, so a copy to be merged reads as the vault does.
     /// </summary>
     /// <param name="into">The vault this copy is to be merged into, or null (<see cref="SplitHomeItems"/>).</param>
     /// <returns>What changed.</returns>
@@ -54,6 +54,7 @@ internal sealed partial class KeePassInterop
             GiveProjectIds(seeds);
         }
 
+        ProtectProjectValues();
         WriteFormatVersion();
 
         foreach (var (group, changed, used) in times)
@@ -198,7 +199,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// Gives every custom field without a type, on every live item outside keypaste's own records and the Trash, the type its kind fixes
-    /// or else a guess, safe-first and marked guessed, in custom data alone.
+    /// or else the one keypaste last kept for it (<see cref="DecidedOf"/>) or a guess, safe-first and marked guessed, in custom data alone.
     /// </summary>
     /// <returns>How many fields were typed.</returns>
     internal int GuessUntypedFields()
@@ -211,7 +212,9 @@ internal sealed partial class KeePassInterop
         {
             List<EntryField> fields = FieldsOf(entry);
 
-            if (fields.TrueForAll(field => field.Type is not null))
+            HashSet<string> unmarked = GuessesLeftUnmarked(entry);
+
+            if (unmarked.Count == 0 && fields.TrueForAll(field => field.Type is not null))
             {
                 continue;
             }
@@ -221,16 +224,15 @@ internal sealed partial class KeePassInterop
 
             foreach (EntryField field in fields)
             {
-                if (field.Type is not null)
+                if (field.Type is not null && !unmarked.Contains(field.Name))
                 {
                     layout.Add(LayoutOf(field));
                     continue;
                 }
 
-                ProtectedString held = entry.Strings.Get(field.Name)!;
                 layout.Add(FieldTypes.OfKindField(kind, field.Name) is { } fixedType
                     ? new LayoutField(field.Name, fixedType, false)
-                    : new LayoutField(field.Name, FieldTypeGuesser.Guess(field.Name, held.ReadString(), held.IsProtected), true));
+                    : DecidedOf(entry, field.Name));
                 typed++;
             }
 

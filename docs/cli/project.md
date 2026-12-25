@@ -28,7 +28,7 @@ Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every comm
 | `--stages` | `show` | The project's stages only. |
 | `--json` | all | Machine-readable output: `ls` and `show` list, `diff` prints an array of differences by name, and the others print one object of what they did, naming variables and never a value, except `export --reveal --stdout`, whose object holds the text. |
 | `--entry <item>` | `set`, `rm`, `import` | The item to write a new variable on, rather than its own item. |
-| `--type <type>` | `set` | The variable's type: `text`, `secret`, `url`, `email`, `date`, `checkbox`, `note`, `certificate`, `otp` or `private-key`. Without it a new variable's type is guessed from its name and value, safe-first, and an existing one keeps its type. A date is written `yyyy-MM-dd` and a checkbox `true` or `false`. |
+| `--type <type>` | `set` | The variable's type: `text`, `secret`, `url`, `email`, `date`, `checkbox`, `note`, `certificate`, `otp` or `private-key`. Without it a new variable is a `secret`, or the private key, one-time code or reference its value is, and an existing one keeps its type. A type that would show the value, `text`, `url`, `email`, `date`, `checkbox` or `note`, is stored as `secret` until you mark the key "not secret" in the app; no command can. A date is written `yyyy-MM-dd` and a checkbox `true` or `false`. |
 | `--value-file <file>` | `set` | Read the value from this file, whole, such as a key of several lines ([a value from a file](README.md#a-value-from-a-file)). |
 | `--link` | `import` | Store a variable whose value one other item's field holds as a reference to that field rather than a copy, so the value lives once. Without it the import names each such variable and the field it could link to. |
 | `--from-item <item>` | `import` | Import the `.env` text the item holds in its notes, or in its one attachment named `.env`, `*.env` or `.env.*`, in place of a file. |
@@ -48,7 +48,7 @@ Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every comm
 ## Behaviour
 
 - `set` asks for the value, or reads it as one line from standard input, unless `--value-file`, `--generate` or `KEY=value` gives it. `KEY=value` leaves the value in shell history. More lines than it reads save nothing.
-- `import` reads `./.env` unless you name a file, lists names and never values, and writes nothing if any line is malformed. It names the type each new variable is given and whether it was guessed. Without `--keep` it then offers to delete the file.
+- `import` reads `./.env` unless you name a file, lists names and never values, and writes nothing if any line is malformed. It names the type each new variable is given. Without `--keep` it then offers to delete the file.
 - `export` writes each variable, and an agent's run receives it, in its type's form: a checkbox as `true` or `false`, a date as `yyyy-MM-dd` and a one-time code as its current code, never its setup key. A reference, such as one `--link` made, gives its source's value in its source's form, and a private key or passkey is refused.
 - `export` writes the values in plain text, as a `.env`, the one way keypaste puts them on disk unencrypted: on Linux and macOS only you can read the file; on Windows it takes its folder's permissions.
 - `ls`, `show` and `diff` ask for the master password even while the app has the vault unlocked, so an agent typing in your terminal learns no name it isn't allowed to see.

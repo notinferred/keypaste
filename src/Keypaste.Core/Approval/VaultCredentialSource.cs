@@ -152,6 +152,22 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <inheritdoc/>
+    public bool IsNotSecret(EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        try
+        {
+            return _unlockedVault() is { } vault && vault.ShowsAsNotSecret(name, field);
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
+    /// <inheritdoc/>
     public FieldType? StoredType(EntryName name, string field)
     {
         ArgumentNullException.ThrowIfNull(name);

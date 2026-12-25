@@ -66,9 +66,9 @@ internal static class ProjectTableSample
             .. Key(_five, "SESSION_SECRET", "made-up-a", "made-up-b", "made-up-c", "made-up-d", "made-up-e"),
             .. Key(["dev", "test", "staging", "prod-eu"], "SIGN_IN_WITH_APPLE_PRIVATE_KEY", "made-up-f", "made-up-f", "made-up-g", "made-up-h"),
         ]);
-        ShowAsText(vault, Shopfront, "NODE_ENV");
-        ShowAsText(vault, Billing, "INVOICE_DAY");
-        ShowAsText(vault, MobileApi, "LOG_LEVEL", "RATE_LIMIT");
+        MarkNotSecret(vault, Shopfront, "EMAIL_FROM", "NEXT_PUBLIC_SITE_URL", "NODE_ENV", "REVIEWS_ENABLED");
+        MarkNotSecret(vault, Billing, "INVOICE_DAY");
+        MarkNotSecret(vault, MobileApi, "API_URL", "LOG_LEVEL", "RATE_LIMIT");
     }
 
     /// <summary>The projects, with the folders and the starred item the drawings' sidebar lists.</summary>
@@ -87,19 +87,8 @@ internal static class ProjectTableSample
         vault.EditItem(Stripe, new ItemEdit { AddedTags = [Favorites.Tag] });
     }
 
-    // keypaste takes a name it doesn't know for a secret, so these are settings because someone said so on their items.
-    private static void ShowAsText(Vault vault, string project, params string[] keys)
-    {
-        using var marks = new ValueMarks();
-
-        foreach (var cell in ProjectTable.Read(vault, project, marks, TimeProvider.System).Keys.Where(key => keys.Contains(key.Name)).SelectMany(key => key.Cells))
-        {
-            if (cell.Source is { } source)
-            {
-                vault.EditItem(source.HeldBy, new ItemEdit { Fields = [new FieldEdit(source.Field, source.Field, null, false, FieldType.Text)] });
-            }
-        }
-    }
+    private static void MarkNotSecret(Vault vault, string project, params string[] keys) =>
+        Apply(vault, project, [.. keys.Select(key => new ProjectTableChange(ProjectTableChangeKind.MarkNotSecret, key))]);
 
     /// <summary>A project of this many keys, each with a value in each of five environments.</summary>
     internal static void FillLarge(Vault vault, string project, int keys) => Apply(vault, project,

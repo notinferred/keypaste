@@ -62,7 +62,13 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
 
         bool? Required(string project) => read is null
             ? null
-            : live || fields.Any(field => read.DecideHeld(null, item, field.Name, FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected), [project]).Rule != AccessRule.Allow);
+            : live || fields.Any(field => Decided(read, field, project).Rule != AccessRule.Allow);
+
+        DecidedRule Decided(AgentRules held, EntryField field, string project)
+        {
+            var decided = held.DecideHeld(null, item, field.Name, FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected), [project]);
+            return vault.ShowsAsNotSecret(entry, field.Name) ? decided.ForNotSecret() : decided;
+        }
 
         var snapshot = vault.ReadEnvSnapshot();
         var now = clock.GetUtcNow();

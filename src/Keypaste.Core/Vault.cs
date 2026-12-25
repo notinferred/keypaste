@@ -138,6 +138,7 @@ public sealed class Vault : IDisposable
         Types = copyOf?.Types ?? new TypeLedger();
         RulesWrite = copyOf?.RulesWrite ?? new Agents.RulesWrite();
         _interop.Effective = Types.Effective;
+        _interop.Ledger = Types;
         _claim = claim;
         Path = path;
         _stamp = stamp;
@@ -1565,10 +1566,10 @@ public sealed class Vault : IDisposable
         return Change(() => _interop.SetNoteHidden(name, field, hidden) > 0, changed => changed ? VaultEdit.Of(name) : null);
     }
 
-    /// <summary>The type that decides one custom field of the one entry with this name, read without reading its value.</summary>
+    /// <summary>The type that decides one custom field of the one entry with this name, read without reading a typed field's value.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The custom field's name, matched exactly.</param>
-    /// <returns>Its type by <see cref="FieldTypes.OfCustom"/>: <see cref="FieldType.Secret"/> for a field with no type, and for no such field.</returns>
+    /// <returns>Its type by <see cref="FieldTypes.OfCustom"/>: <see cref="FieldType.Secret"/> for a field with no type whose value proves no stricter one, and for no such field.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     public FieldType TypeOfCustom(EntryName name, string field)
     {
@@ -1577,7 +1578,15 @@ public sealed class Vault : IDisposable
 
         var entry = Find(name);
         var held = Fields(name)?.FirstOrDefault(custom => string.Equals(custom.Name, field, StringComparison.Ordinal));
-        return Types.Effective(entry?.Uuid, field, FieldTypes.OfCustom(field, entry?.Kind ?? ItemKind.None, held?.Type, held?.IsProtected ?? true));
+        return Types.Effective(entry?.Uuid, field, FieldTypes.OfCustom(field, entry?.Kind ?? ItemKind.None, held is null ? null : ReadTypeOrShape(name, field), held?.IsProtected ?? true));
+    }
+
+    private FieldType? ReadTypeOrShape(EntryName name, string field)
+    {
+        lock (_state)
+        {
+            return _interop.ReadTypeOrShape(name, field);
+        }
     }
 
     /// <summary>Checks for an empty field without reading its value, even when it is protected.</summary>
@@ -2067,6 +2076,7 @@ public sealed class Vault : IDisposable
                 if (result.Outcome == ItemEditOutcome.Edited && item is not null && fields.Count > 0)
                 {
                     Projects.ProjectRecords.FollowFieldEdits(_interop.ReadProjectRecords(), item, fields, _interop.WriteProjectRecord);
+                    _interop.FollowMarks((result.Name ?? name) with { Uuid = item }, [.. fields.Where(field => field.To is not null).Select(field => (field.From, field.To!))]);
                 }
 
                 return result;
@@ -3240,6 +3250,21 @@ public sealed class Vault : IDisposable
     /// <returns>Whether anything changed.</returns>
     internal bool WriteProjectRecord(Guid? entry, string title, IReadOnlyDictionary<string, string> fields) =>
         Change(() => _interop.WriteProjectRecord(entry, title, fields), changed => changed ? VaultEdit.Of() : null);
+
+    /// <summary>Whether a mark shows a field of an item, once the file protects it no longer (<see cref="Projects.NotSecretKeys"/>).</summary>
+    internal bool IsNotSecret(EntryName name, string field)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.IsNotSecret(name, field);
+        }
+    }
+
+    /// <summary>Whether a mark shows a field of an item now, which it never does to a private key, a one-time code, a link or a field another app protected.</summary>
+    internal bool ShowsAsNotSecret(EntryName name, string field) =>
+        IsNotSecret(name, field) && Fields(name)?.Any(held => !held.IsProtected && string.Equals(held.Name, field, StringComparison.Ordinal)) == true;
 
     /// <summary>What each item is to each project, as this vault holds it now, saved or not (<see cref="Projects.ProjectMemberships.Read"/>).</summary>
     internal Projects.ProjectMemberships ReadMemberships()

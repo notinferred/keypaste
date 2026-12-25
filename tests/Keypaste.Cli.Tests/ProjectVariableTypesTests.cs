@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -18,7 +19,7 @@ public sealed class ProjectVariableTypesTests
 
     private const string _stripe = "sk_live_link-sentinel-51Hq";
 
-    private static readonly EntryName _typed = new("services", "Typed");
+    private static readonly EntryName _typed = new("env/dev", "Typed");
 
     /// <summary>A vault whose project <c>dev</c> holds, on one tagged item, a field of each type keypaste releases.</summary>
     private static CliHarness Typed(params FieldEdit[] extra)
@@ -30,6 +31,13 @@ public sealed class ProjectVariableTypesTests
         {
             vault.AddEntry(new VaultEntry { GroupPath = _typed.GroupPath, Title = _typed.Title });
             Assert.True(vault.AddTag(_typed, "env:dev"));
+
+            // A value takes its type's form only once its key is marked "not secret".
+            foreach (var key in new[] { "API_HOST", "FEATURE_ON", "FEATURE_OFF", "LAUNCH_DATE", "OWNER_EMAIL", "RELEASE", "HELD_BACK" })
+            {
+                NotSecretKeys.Mark(vault, "dev", key);
+            }
+
             Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_typed, new ItemEdit
             {
                 Fields =
@@ -191,7 +199,7 @@ public sealed class ProjectVariableTypesTests
     }
 
     [Fact]
-    public void Set_Type_StoresTheTypeOnTheVariablesOwnItem_AndTheExportGivesItsForm()
+    public void Set_Type_ThatCanBeShown_StoresASecretOnTheVariablesOwnItem_AndTheExportGivesItsValue()
     {
         using var harness = new CliHarness();
         harness.SeedVault(_master);
@@ -204,9 +212,9 @@ public sealed class ProjectVariableTypesTests
         using (var vault = ClaimedVault.Open(harness.VaultPath, _master))
         {
             var maintenance = Assert.Single(vault.Fields(EnvStore.VariableItem("shop", "MAINTENANCE"))!);
-            Assert.Equal((FieldType.Checkbox, false, false), (maintenance.Type, maintenance.IsTypeGuessed, maintenance.IsProtected));
+            Assert.Equal((FieldType.Secret, false, true), (maintenance.Type, maintenance.IsTypeGuessed, maintenance.IsProtected));
             var support = Assert.Single(vault.Fields(EnvStore.VariableItem("shop", "SUPPORT"))!);
-            Assert.Equal((FieldType.Email, true), (support.Type, support.IsTypeGuessed));
+            Assert.Equal((FieldType.Secret, false), (support.Type, support.IsTypeGuessed));
         }
 
         harness.Prompt.Enqueue(_master);
@@ -248,7 +256,7 @@ public sealed class ProjectVariableTypesTests
     }
 
     [Fact]
-    public void Import_GuessesEachTypeAndNamesIt_AndOffersALinkWhereAnotherItemHoldsTheValue()
+    public void Import_StoresEveryValueAsASecret_AndOffersALinkWhereAnotherItemHoldsTheValue()
     {
         using var harness = WithStripe();
         var file = Path.Combine(harness.Directory, ".env");
@@ -258,14 +266,14 @@ public sealed class ProjectVariableTypesTests
         Assert.Equal(ExitCode.Success, harness.Run("project", "import", "shop", file, "--keep", "--yes", "--vault", harness.VaultPath));
 
         Assert.Contains("links to  STRIPE_KEY: services/Stripe holds the same value in password; --link stores a reference, not a copy", harness.Err, StringComparison.Ordinal);
-        Assert.Contains("typed     DEBUG: checkbox (guessed)", harness.Err, StringComparison.Ordinal);
+        Assert.Contains("typed     API_URL, DEBUG, STRIPE_KEY: secret", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(_stripe, harness.Out + harness.Err, StringComparison.Ordinal);
 
         using var vault = ClaimedVault.Open(harness.VaultPath, _master);
         Assert.Equal(_stripe, vault.ReadField(EnvStore.VariableItem("shop", "STRIPE_KEY"), "STRIPE_KEY"));
         Assert.Equal(FieldType.Secret, vault.TypeOfCustom(EnvStore.VariableItem("shop", "STRIPE_KEY"), "STRIPE_KEY"));
-        Assert.Equal(FieldType.Checkbox, vault.TypeOfCustom(EnvStore.VariableItem("shop", "DEBUG"), "DEBUG"));
-        Assert.Equal(FieldType.Url, vault.TypeOfCustom(EnvStore.VariableItem("shop", "API_URL"), "API_URL"));
+        Assert.Equal(FieldType.Secret, vault.TypeOfCustom(EnvStore.VariableItem("shop", "DEBUG"), "DEBUG"));
+        Assert.Equal(FieldType.Secret, vault.TypeOfCustom(EnvStore.VariableItem("shop", "API_URL"), "API_URL"));
     }
 
     [Fact]

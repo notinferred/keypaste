@@ -24,7 +24,7 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Locate(name) is { } found ? FieldsOf(found.Entry) : null;
+        return Locate(name) is { } found ? ShownFieldsOf(found.Entry, found.Entry) : null;
     }
 
     /// <summary>KeePass keeps the empty flag even on protected strings. Omitted standard fields read as empty.</summary>
@@ -319,30 +319,41 @@ internal sealed partial class KeePassInterop
             throw new VaultException($"'{name.Title}' has no field '{missing.Name}'.");
         }
 
+        List<EntryField> before = FieldsOf(entry);
+        Dictionary<string, (FieldType Type, bool Protect, bool Guessed)> decided = new(StringComparer.Ordinal);
         List<(string Name, ProtectedString Value)> written = [];
 
         foreach (FieldWrite write in writes)
         {
+            if (before.Find(field => string.Equals(field.Name, write.Name, StringComparison.Ordinal)) is { } field && Redecide(entry, field, write.Name, write.Value, write.Protect) is { } anew)
+            {
+                decided[write.Name] = anew;
+            }
+
             ProtectedString? existing = entry.Strings.Get(write.Name);
-            bool protect = write.Protect ?? existing?.IsProtected ?? FieldWrite.ProtectsNew(write.Type);
+            bool protect = decided.TryGetValue(write.Name, out var given) ? given.Protect : write.Protect ?? existing?.IsProtected ?? FieldWrite.ProtectsNew(write.Type);
             written.Add((write.Name, new ProtectedString(protect, write.Value ?? existing!.ReadString())));
             RefuseUnstorable(write.Name, written[^1].Value);
         }
 
         KeepRevision(entry);
-        List<EntryField> before = FieldsOf(entry);
+
+        foreach (var (field, anew) in decided)
+        {
+            Ledger?.Redecided(entry.Uuid.ToHexString(), field, anew.Type);
+        }
 
         foreach (var (field, value) in written)
         {
             entry.Strings.Set(field, value);
         }
 
-        // A typed field whose value keypaste writes stays the field it typed, and a new field keeps the type its write gives.
+        // A field the person typed keeps its type whatever keypaste writes, a guess is decided anew, and a new field keeps the type its write gives.
         List<LayoutField> added = [.. writes.Where(write => write.Type is not null && !before.Exists(field => string.Equals(field.Name, write.Name, StringComparison.Ordinal))).Select(LayoutOf)];
 
         if (added.Count > 0 || before.Exists(field => field.Type is not null))
         {
-            StoreLayout(entry, [.. before.Select(LayoutOf), .. added]);
+            StoreLayout(entry, [.. before.Select(field => decided.TryGetValue(field.Name, out var anew) ? new LayoutField(field.Name, anew.Type, anew.Guessed) : LayoutOf(field)), .. added]);
         }
 
         MarkEdited(entry);
@@ -439,6 +450,8 @@ internal sealed partial class KeePassInterop
         RefuseTakenFieldNames(entry, title, edit.Fields);
 
         List<EntryField> before = FieldsOf(entry);
+        ItemEdit asked = edit;
+        edit = WithRedecided(entry, before, edit);
         List<LayoutField> layout = LayoutAfter(entry, before, edit);
         HiddenNotes hidden = HiddenNotesAfter(entry, edit);
 
@@ -487,6 +500,7 @@ internal sealed partial class KeePassInterop
         }
 
         StoreLayout(entry, layout);
+        Follow(entry, asked, edit);
         WriteHiddenNotes(entry, hidden);
 
         foreach (string tag in edit.AddedTags)
