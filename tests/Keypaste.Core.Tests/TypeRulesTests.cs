@@ -232,6 +232,20 @@ public sealed class TypeRulesTests
         Assert.Equal(FieldType.PrivateKey, ledger.Effective(_item, "A", FieldType.Text));
     }
 
+    /// <summary>With no room for another answer, a block moves to the field's new name, since the old one is gone.</summary>
+    [Fact]
+    public void A_block_follows_a_rename_when_nothing_more_can_be_remembered()
+    {
+        var rules = Enumerable.Range(0, AgentRules.MaximumRemembered)
+            .Aggregate(AgentRules.Defaults, (held, at) => held.Remembering(new RememberedAnswer(_agent, _item, $"FIELD_{at}", AccessRule.Block), confirmed: true));
+
+        var followed = rules.Following([new FieldRename(_item, "FIELD_0", "ZONE")]);
+
+        Assert.Equal(AgentRules.MaximumRemembered, followed.Answers.Count);
+        Assert.Equal((AccessRule.Block, AccessRule.Allow), (followed.Decide(_agent, _item, "ZONE", FieldType.Text, []).Rule, followed.Decide(_agent, _item, "FIELD_0", FieldType.Text, []).Rule));
+        Assert.Same(followed, followed.Following([new FieldRename(_item, "FIELD_0", "ZONE")]));
+    }
+
     /// <summary>A field's type comes from its name, its item's kind and what it stores, never looser than any of them says.</summary>
     [Fact]
     public void A_fields_type_is_never_looser_than_its_name_kind_or_protection()

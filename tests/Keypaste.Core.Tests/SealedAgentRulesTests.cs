@@ -87,6 +87,53 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(1, told);
     }
 
+    /// <summary>A block kept for a field holds under the name the field is given, at once and in the file after the lock, and an allow doesn't follow.</summary>
+    [Fact]
+    public void A_block_follows_its_fields_rename_and_an_allow_does_not()
+    {
+        var item = new EntryName("work", "github");
+        _vault.SetFields(item, [new FieldWrite("Region", "eu", Protect: false, Type: FieldType.Text), new FieldWrite("Code", "x1", Protect: true, Type: FieldType.Secret)]);
+        var id = _vault.EntryUuid(item)!;
+        Assert.True(_rules.TryChange(
+            rules => rules.Remembering(new RememberedAnswer(_agent, id, "Region", AccessRule.Block), confirmed: true)
+                .Remembering(new RememberedAnswer(_agent, id, "Zone", AccessRule.Allow), confirmed: true)
+                .Remembering(new RememberedAnswer(_agent, id, "Code", AccessRule.Allow), confirmed: true),
+            out var problem), problem);
+
+        _vault.EditItem(item, new ItemEdit { Fields = [new FieldEdit("Region", "Area"), new FieldEdit("Code", "Word")] });
+        _vault.EditItem(item, new ItemEdit { Fields = [new FieldEdit("Area", "Zone")] });
+
+        Assert.True(_rules.TryRead(out var now, out problem), problem);
+        AssertBlocked(now);
+        Assert.True(SealedAgentRules.HoldsSeenTypes(_vault));
+        Assert.True(_rules.TryRecordSeen(out problem), problem);
+        Assert.False(SealedAgentRules.HoldsSeenTypes(_vault));
+        Assert.True(_file.TryReadFile(out var written, out problem), problem);
+        AssertBlocked(written.Rules);
+
+        void AssertBlocked(AgentRules rules)
+        {
+            Assert.All(["Region", "Area", "Zone"], field => Assert.Equal(AccessRule.Block, rules.Decide(_agent, id, field, FieldType.Text, []).Rule));
+            Assert.Equal(AccessRule.Ask, rules.Decide(_agent, id, "Word", FieldType.Secret, []).Rule);
+        }
+    }
+
+    /// <summary>A rename no block has to follow leaves nothing for the lock to write.</summary>
+    [Fact]
+    public void A_rename_no_block_follows_writes_nothing()
+    {
+        var item = new EntryName("work", "github");
+        _vault.SetFields(item, [new FieldWrite("Region", "eu", Protect: false, Type: FieldType.Text)]);
+        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        var before = File.ReadAllText(_file.Path);
+
+        _vault.EditItem(item, new ItemEdit { Fields = [new FieldEdit("Region", "Zone")] });
+
+        Assert.True(_rules.TryRecordSeen(out problem), problem);
+        Assert.False(SealedAgentRules.HoldsSeenTypes(_vault));
+        Assert.Equal(before, File.ReadAllText(_file.Path));
+    }
+
     /// <summary>An Allow written into the file by hand, with or without the old seal, is ignored and asked, and the file is left as it is.</summary>
     [Theory]
     [InlineData(true)]

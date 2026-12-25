@@ -106,7 +106,21 @@ public sealed class SealedAgentRules(
             open.SeeEveryType();
         }
 
-        return rules.Deciding(open.Types.Decided).Seeing(open.Types.Seen);
+        return Following(open, rules).Deciding(open.Types.Decided).Seeing(open.Types.Seen);
+    }
+
+    /// <summary>The rules with every block a rename of this unlock moved; once they hold them all, the renames are forgotten.</summary>
+    private static AgentRules Following(Vault open, AgentRules rules)
+    {
+        var renames = open.Types.Renames;
+        var followed = rules.Following(renames);
+
+        if (ReferenceEquals(followed, rules))
+        {
+            open.Types.Settle(renames);
+        }
+
+        return followed;
     }
 
     /// <summary>Moves the home's earlier rules here when this vault's key sealed them and this vault has none of its own yet.</summary>
@@ -184,7 +198,12 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        _vault()?.Types.Written(next.Records, next.RecordsFull);
+        if (_vault() is { } written)
+        {
+            written.Types.Written(next.Records, next.RecordsFull);
+            _ = Following(written, next);
+        }
+
         _ignored = null;
         return true;
     }
@@ -230,7 +249,9 @@ public sealed class SealedAgentRules(
     public bool TryRecordSeen(out string problem)
     {
         problem = string.Empty;
-        return _vault() is not { } open || !open.Types.HoldsNews || TryWrite(rules => rules, out problem);
+
+        // Reading settles a rename no block has to follow, which leaves nothing to write.
+        return _vault() is not { } open || !open.Types.HoldsNews || (TryRead(out _, out problem) && !open.Types.HoldsNews) || TryWrite(rules => rules, out problem);
     }
 
     /// <summary>
