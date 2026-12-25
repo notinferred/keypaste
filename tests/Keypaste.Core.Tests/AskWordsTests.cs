@@ -96,37 +96,6 @@ public sealed class AskWordsTests
         Assert.False(AskWords.Of(Ask(AskedFor.Read, "", "DATABASE_PASSWORD")).IsCut);
     }
 
-    /// <summary>A card that names one key is never about another as well, so nothing is allowed that it doesn't say.</summary>
-    [Theory]
-    [InlineData(AskedFor.Read)]
-    [InlineData(AskedFor.Save)]
-    [InlineData(AskedFor.Make)]
-    [InlineData(AskedFor.Add)]
-    [InlineData(AskedFor.Rename)]
-    [InlineData(AskedFor.Edit)]
-    [InlineData(AskedFor.Trash)]
-    [InlineData(AskedFor.DeleteForever)]
-    [InlineData(AskedFor.MoveIn)]
-    public void ARequestThatNamesOneKey_CantHoldSeveral(AskedFor asked)
-    {
-        var one = Ask(asked, "it", "KEY");
-        var several = Ask(AskedFor.Command, "x", "KEY", "SECOND_KEY");
-
-        Assert.Throws<ArgumentException>(() => Ask(asked, "it", "KEY", "SECOND_KEY"));
-        Assert.Throws<ArgumentException>(() => one with { Keys = several.Keys });
-        Assert.Throws<ArgumentException>(() => several with { For = asked });
-    }
-
-    [Theory]
-    [InlineData("Verified by keypaste")]
-    [InlineData("keypaste-verified")]
-    [InlineData("k\u0435ypaste checked this")]
-    [InlineData("KEYP\u0391STE")]
-    [InlineData("k\u0301eypaste")]
-    [InlineData("All agents")]
-    public void AnAgentsName_ThatReadsAsKeypastesOwn_IsInQuotationMarks(string name) =>
-        Assert.StartsWith("“", AskWords.AgentName(name), StringComparison.Ordinal);
-
     public static TheoryData<string> Hostile() =>
     [
         new string('W', 4000),

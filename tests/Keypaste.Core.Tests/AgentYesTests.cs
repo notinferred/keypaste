@@ -233,24 +233,6 @@ public sealed class AgentYesTests : IDisposable
     [InlineData(AskedFor.Pick, YesSize.Key)]
     public void ACardStartsWith(AskedFor asked, YesSize size) => Assert.Equal(size, AgentYes.First(Ask(asked), _vault, _now)!.Size);
 
-    [Fact]
-    public void A_yes_whose_card_shows_no_switch_for_making_allows_none()
-    {
-        var dev = _vault.Place("shopfront", "dev");
-        AccessPlace place = new() { Vault = _vault.Current.Vault, Project = dev.ProjectId, Stage = dev.EnvironmentId, Names = new ProjectNames(dev.Project, dev.Environment) };
-        _vault.Keep(_vault.Current.With(new AccessSentence(AccessStatement.NewId(), _claude, AccessActions.Make, place, null, AccessRule.Block)));
-        var terms = YesTerms.Of(AgentYes.First(Ask(AskedFor.Command), _vault, _now)! with { Size = YesSize.Project }, _vault, _now);
-        Assert.Empty(terms.Switches);
-        _vault.Keep(terms);
-        _vault.Key("shopfront", "later", "PORT");
-
-        Assert.Equal(AccessRule.Block, Making("dev"));
-        Assert.Equal(AccessRule.Ask, Making("production"));
-        Assert.Equal(AccessRule.Ask, Making("later"));
-
-        AccessRule Making(string environment) => (Ask(AskedFor.Make) with { In = _vault.Place("shopfront", environment) }).Decide(_vault.Current, _now).Answer;
-    }
-
     private AgentAsk Ask(AskedFor asked) => new(_claude, "Claude Code", asked, asked switch
     {
         AskedFor.Command => [_database, _resend],

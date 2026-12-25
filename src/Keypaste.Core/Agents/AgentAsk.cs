@@ -82,15 +82,9 @@ public sealed record AskedKey(string Name, string Title, string? Item, RequestSu
 /// <param name="Who">Who asks: one agent, or all agents for one without a name of its own.</param>
 /// <param name="Agent">What the agent is called, as keypaste knows it, or as it names itself.</param>
 /// <param name="For">What it asks for.</param>
-/// <param name="Keys">The keys it is about; for <see cref="AskedFor.Pick"/> those the person picks from. What a card names one key for has one.</param>
+/// <param name="Keys">The keys it is about; for <see cref="AskedFor.Pick"/> those the person picks from.</param>
 public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList<AskedKey> Keys)
 {
-    /// <summary>What it asks for.</summary>
-    public AskedFor For { get; init => field = Carries(value, Keys) ? value : throw Several; } = Carries(For, Keys) ? For : throw Several;
-
-    /// <summary>The keys it is about.</summary>
-    public IReadOnlyList<AskedKey> Keys { get; init => field = Carries(For, value) ? value : throw Several; } = Keys;
-
     /// <summary>The tool's ID in <see cref="Clients.McpClientCatalog"/>, whose own mark the card draws, or null for one it doesn't know.</summary>
     public string? Tool { get; init; }
 
@@ -152,11 +146,6 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>The answer for doing something else with the same keys.</summary>
     internal AccessDecision Decide(LinkedAccess access, AccessActions action, DateTimeOffset now) =>
         AccessRequest.DecideAll(Keys.Select(key => Request(access, key, action)).OfType<AccessRequest>(), now);
-
-    private static ArgumentException Several => new("Only a command, a web request, a new value for a key and a pick are about several keys.", nameof(Keys));
-
-    private static bool Carries(AskedFor asked, IReadOnlyList<AskedKey>? keys) =>
-        keys is null or { Count: < 2 } || asked is AskedFor.Command or AskedFor.WebRequest or AskedFor.Pick or AskedFor.Replace or AskedFor.Setting;
 
     private AccessRequest? Request(LinkedAccess access, AskedKey key, AccessActions action) =>
         key.Item is { } item && action != AccessActions.Make

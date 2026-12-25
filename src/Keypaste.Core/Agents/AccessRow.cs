@@ -21,9 +21,6 @@ public sealed record AccessRow(IReadOnlyList<Word> Name, AccessActions Actions, 
     /// <summary>Whether the person gave this answer, rather than keypaste.</summary>
     public bool IsOwn { get; init; }
 
-    /// <summary>What inside it gets another answer, such as <c>except shopfront production</c>, or nothing.</summary>
-    public string Except { get; init; } = string.Empty;
-
     /// <summary>What tells it from the other rows, whatever its answer is.</summary>
     public string Key => $"{For.Kind} {For.Name}|{Place.Vault} {Place.Project} {Place.Stage} {Place.Stages} {Place.Folder} {Place.Item} {Place.Field} {Place.Pattern} {Place.InSight}|{(Actions.HasFlag(AccessActions.Use) ? AccessActions.Use : Actions)}|{string.Join(' ', Kinds.Select(kind => kind.Token))}";
 

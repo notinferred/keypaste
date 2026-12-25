@@ -137,7 +137,7 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
         var after = terms.Read(reader);
 
         // Making follows using, so a yes to use would also let it make what its card says it can't.
-        foreach (var off in Switchable(yes).Where(action => !on.HasFlag(action) && ((switches.Contains(action) && AnswerOf(after, action) == AccessRule.Allow) || Loosens(action) || IsUnsaid(action))))
+        foreach (var off in switches.Where(action => !on.HasFlag(action) && AnswerOf(after, action) == AccessRule.Allow))
         {
             sentences.AddRange(places.Select(place => Say(off, place.Place, null, AccessRule.Ask)));
         }
@@ -152,21 +152,6 @@ public sealed record YesTerms(AgentYes Yes, IReadOnlyList<AccessSentence> Senten
 
         AccessSentence Say(AccessActions actions, AccessPlace place, RuledType? kind, AccessRule answer) =>
             new(AccessStatement.NewId(), yes.ForAllAgents ? Who.AllAgents : ask.Who, actions, place, kind, answer) { End = yes.Until };
-
-        // Where a never hides a switch, the rest of the size gets nothing of it that the card doesn't say.
-        bool Loosens(AccessActions action) => inside.Any(place => AnswerAt(after, place, action) == AccessRule.Allow && AnswerAt(reader.Current, place, action) != AccessRule.Allow);
-
-        // So does an environment the project gets later, as long as asking there loosens no never there is.
-        bool IsUnsaid(AccessActions action)
-        {
-            if (action != AccessActions.Make || switches.Contains(action) || yes.Size == YesSize.Environment)
-            {
-                return false;
-            }
-
-            var asking = places.Aggregate(after, (access, place) => reader.Read(access.With(Say(action, place.Place, null, AccessRule.Ask))));
-            return inside.All(place => AnswerAt(asking, place, action) == AnswerAt(reader.Current, place, action));
-        }
 
         // A suggested setting is about no key, so it is held against every environment inside it.
         AccessRule AnswerOf(LinkedAccess access, AccessActions action) => ask.For != AskedFor.Setting
