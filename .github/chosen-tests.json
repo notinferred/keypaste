@@ -1,0 +1,1 @@
+{"candidate": "d5d1c305915c95399e1a258144f4ce051db8b08a", "old": "d5d1c305915c95399e1a258144f4ce051db8b08a", "old_tests": [], "groups": [{"project": "tests/Keypaste.Desktop.Tests", "code": "candidate", "classes": ["Keypaste.Desktop.Tests.Rendering.ProjectScreensExport"], "trait": "", "name": "draw"}]}
