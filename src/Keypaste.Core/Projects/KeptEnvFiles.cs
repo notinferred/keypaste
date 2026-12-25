@@ -584,7 +584,6 @@ public sealed partial class KeptEnvFiles(
             {
                 return new KeptEnvResult(false, "the file was changed by hand, so it isn't removed until that is settled", StateOf(choice));
             }
-
         }
 
         if (!Log(person, EnvFileAct.Off, true, path, project, stage, []))

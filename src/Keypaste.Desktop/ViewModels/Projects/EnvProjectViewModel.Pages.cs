@@ -74,8 +74,8 @@ internal sealed partial class EnvProjectViewModel
             ? Array.Empty<TableMenuChoice>()
             :
             [
-                new TableMenuChoice(Strings.RenameEnvironmentLabel, "pencil", new RelayCommand(() => BeginRenameEnvironment(environment)), StartsGroup: true),
-                new TableMenuChoice(Strings.RemoveEnvironmentLabel, "trash", new RelayCommand(() => BeginRemoveEnvironment(environment)), IsDanger: true),
+                new TableMenuChoice(Strings.RenameEnvironmentLabel, "pencil", Changes.Command(() => BeginRenameEnvironment(environment)), StartsGroup: true),
+                new TableMenuChoice(Strings.RemoveEnvironmentLabel, "trash", Changes.Command(() => BeginRemoveEnvironment(environment)), IsDanger: true),
             ],
     ];
 
@@ -95,7 +95,7 @@ internal sealed partial class EnvProjectViewModel
     }
 
     /// <summary>Has the person choose a .env, and checks it.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task ImportFileAsync()
     {
         Table.EndEdit();
@@ -162,6 +162,12 @@ internal sealed partial class EnvProjectViewModel
     /// <param name="environment">The environment that gets the values at first, or null for the one the file's name says.</param>
     internal async Task CheckAsync(string text, string? file, byte[]? fileRead = null, string? environment = null)
     {
+        if (ReadOnlyReason is { } refusal)
+        {
+            _announce(refusal, ToastTone.Information);
+            return;
+        }
+
         _ = DotEnv.TryParse(text, out var document);
 
         if (document.Variables.Count == 0)

@@ -30,8 +30,13 @@ internal sealed partial class ProjectFilesViewModel : ObservableObject, IDisposa
         _actions = actions;
         _files.Changed += OnChanged;
         _table.PropertyChanged += OnTableChanged;
+        Changes.Follow(LinkCommand);
         Read();
     }
+
+    private VaultChanges Changes => _table.VaultChanges;
+
+    private bool CanChange => Changes.Allowed;
 
     private string Project => _table.Project;
 
@@ -64,7 +69,7 @@ internal sealed partial class ProjectFilesViewModel : ObservableObject, IDisposa
     internal string PageLabel => NeedsYou ? Strings.OnThisComputerNeedsYou : Strings.OnThisComputer;
 
     /// <summary>Links a folder the person chooses, and asks whether it keeps a .env.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     internal async Task LinkAsync()
     {
         if (_picker is null || await _picker.PickDotEnvFolderAsync(null).ConfigureAwait(true) is not { } path || _disposed)

@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -56,6 +57,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         Changes.Follow(BeginDeleteCommand);
         Changes.Follow(BeginRenameCommand);
+        Changes.Follow(ImportFileCommand);
+        Changes.Changed += OnCanChange;
 
         var actions = Actions();
         Table = new ProjectTableViewModel(session, clipboard, name, actions) { EnvironmentMenu = EnvironmentMenu };
@@ -103,6 +106,21 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal VaultChanges Changes => _session.Changes;
 
     private bool CanChange => Changes.Allowed;
+
+    /// <summary>Why nothing here can be changed, said once over the project's pages, or null while the vault's file can be written.</summary>
+    internal string? ReadOnlyReason => Changes.ReadOnlyNote;
+
+    internal bool ShowsReadOnlyNote => !CanChange;
+
+    private void OnCanChange(object? sender, EventArgs e) => UiThread.Post(() =>
+    {
+        if (!_left)
+        {
+            OnPropertyChanged(nameof(ReadOnlyReason));
+            OnPropertyChanged(nameof(ShowsReadOnlyNote));
+            Table.TellVaultChanges();
+        }
+    });
 
     /// <summary>Whether its vault locked under it.</summary>
     internal bool IsLockedOut => !_session.IsUnlocked;
@@ -188,6 +206,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     public void Dispose()
     {
         _left = true;
+        Changes.Changed -= OnCanChange;
         CloseImport();
         LeaveFolders(null);
         CloseGenerator();

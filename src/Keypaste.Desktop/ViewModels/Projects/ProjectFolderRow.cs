@@ -48,6 +48,9 @@ internal sealed class ProjectFolderRow
 
     internal required string ChoicesLabel { get; init; }
 
+    /// <summary>Why it can't be given another environment, or null while the vault can be changed.</summary>
+    internal string? ReadOnlyReason { get; init; }
+
     internal bool KeepsFile { get; init; }
 
     internal required string MoreLabel { get; init; }
