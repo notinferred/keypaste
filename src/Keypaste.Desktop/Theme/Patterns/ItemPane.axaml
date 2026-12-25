@@ -654,10 +654,14 @@
     <Setter Property="MaxHeight" Value="{StaticResource KpRevisionsMaxHeight}" />
     <Setter Property="Margin" Value="{StaticResource KpFieldRowReach}" />
   </Style>
-  <!-- A version's names have the whole row, and give way only while its Restore shows; it stays there for Tab, which shows it. -->
+  <!-- A version's names have the whole row, and give way only while its Restore shows; it stays there for a screen reader, whose focus shows it. -->
   <Style Selector="Grid.version-row ctl|HoverActions:not(:revealed)">
     <Setter Property="Width" Value="0" />
     <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <!-- Words laid out in no room would count as cut off. -->
+  <Style Selector="Grid.version-row ctl|HoverActions:not(:revealed) TextBlock">
+    <Setter Property="IsVisible" Value="False" />
   </Style>
   <Style Selector="Border.current-version">
     <Setter Property="Height" Value="{StaticResource KpHistoryRowHeight}" />
