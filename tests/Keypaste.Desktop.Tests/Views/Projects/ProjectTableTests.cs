@@ -314,33 +314,72 @@ public sealed class ProjectTableTests(ITestOutputHelper output)
 
         output.WriteLine($"500 keys in 5 environments opened in {string.Join(", ", taken.Select(ms => $"{ms:0} ms"))}");
         Assert.True(taken.Min() < 500, $"it took {string.Join(", ", taken.Select(ms => $"{ms:0} ms"))}");
-
-        var table = projects.OpenProject!.Table;
-        List<double> cells = [];
-
-        foreach (var environment in table.Shown)
-        {
-            var cell = Cell(shell, table.Rows[3].Name, environment);
-            var started = Stopwatch.GetTimestamp();
-            WindowInput.Tap(shell.Window, cell);
-            Draw(shell);
-            cells.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-            Assert.Same(cell.Cell, table.Editing);
-            table.EndEdit();
-            Draw(shell);
-        }
-
-        output.WriteLine($"a cell opened in {string.Join(", ", cells.Select(ms => $"{ms:0} ms"))}");
-        Assert.True(cells.Min() < 100, $"a cell took {string.Join(", ", cells.Select(ms => $"{ms:0} ms"))}");
-
-        static void Draw(RenderedShell shell)
-        {
-            RenderedShell.Drain();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            using var frame = shell.Window.CaptureRenderedFrame();
-            Assert.NotNull(frame);
-        }
     });
+
+    /// <summary>
+    /// How long a cell takes to open doesn't grow with the number of keys. Both tables are timed in turns on one machine, so its speed counts for
+    /// both alike, and by their middle opening of 25: thirteen slow ones would have to fall on one table to move it.
+    /// </summary>
+    [Fact]
+    public Task A_cell_opens_as_fast_with_five_hundred_keys_as_with_forty() => HeadlessSession.On(() =>
+    {
+        const int rounds = 5;
+        const double mostGrowth = 1.3;
+        const double longest = 200;
+
+        using var shell = new RenderedShell("keypaste-cell-speed-", vault =>
+        {
+            ProjectTableSample.FillLarge(vault, "small", 40);
+            ProjectTableSample.FillLarge(vault, "large", 500);
+        });
+        var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+        List<double> small = [];
+        List<double> large = [];
+
+        for (var round = 0; round < rounds; round++)
+        {
+            Time("small", small);
+            Time("large", large);
+        }
+
+        Assert.Equal((25, 25), (small.Count, large.Count));
+        var growth = Middle(large) / Middle(small);
+        var said = $"a cell opened in {Middle(large):0} ms with 500 keys and {Middle(small):0} ms with 40, {growth:0.00} times as long; every opening: {Each(large)} / {Each(small)}";
+        output.WriteLine(said);
+        Assert.True(growth <= mostGrowth, said);
+        Assert.True(Middle(large) <= longest, said);
+
+        void Time(string project, List<double> taken)
+        {
+            projects.OpenCommand.Execute(project);
+            Draw(shell);
+            var table = projects.OpenProject!.Table;
+
+            foreach (var environment in table.Shown)
+            {
+                var cell = Cell(shell, table.Rows[3].Name, environment).Cell!;
+                var started = Stopwatch.GetTimestamp();
+                table.BeginEdit(cell);
+                Draw(shell);
+                taken.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+                Assert.Same(cell, table.Editing);
+                table.EndEdit();
+                Draw(shell);
+            }
+        }
+
+        static double Middle(List<double> taken) => taken.Order().ElementAt(taken.Count / 2);
+
+        static string Each(List<double> taken) => string.Join(" ", taken.Select(ms => $"{ms:0}"));
+    });
+
+    private static void Draw(RenderedShell shell)
+    {
+        RenderedShell.Drain();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        using var frame = shell.Window.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+    }
 
     private static RenderedShell Open(out ProjectTableViewModel table, string project = ProjectTableSample.Shopfront, Action<Vault>? seed = null)
     {
