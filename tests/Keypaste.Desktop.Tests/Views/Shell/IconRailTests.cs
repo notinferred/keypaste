@@ -311,7 +311,7 @@ public sealed class IconRailTests
         Assert.Contains("Answering agents", AutomationProperties.GetName(row), StringComparison.Ordinal);
         Assert.Contains("Answering agents", ToolTip.GetTip(row) as string, StringComparison.Ordinal);
         Assert.Contains("2 waiting", AutomationProperties.GetName(row), StringComparison.Ordinal);
-        Assert.Single(row.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == "2");
+        Assert.Equal(width == 1280 ? 1 : 0, row.GetVisualDescendants().OfType<TextBlock>().Count(text => text.IsEffectivelyVisible && text.Text == "2"));
         Assert.Contains(Resources.Strings.AnAgentHasAccess, AutomationProperties.GetName(row), StringComparison.Ordinal);
         Assert.Contains(Resources.Strings.AnAgentHasAccess, ToolTip.GetTip(row) as string, StringComparison.Ordinal);
     });
