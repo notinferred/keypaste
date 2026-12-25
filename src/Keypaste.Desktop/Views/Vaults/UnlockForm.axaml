@@ -110,13 +110,19 @@
             <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
           </StackPanel>
           <Button.Flyout>
-            <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft">
+            <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="use-key">
               <MenuItem Name="ChooseKeyfile" Header="{x:Static res:Strings.KeyFileLabel}" Command="{Binding ChooseKeyfileCommand}" AutomationProperties.Name="{x:Static res:Strings.ChooseAKeyFile}">
                 <MenuItem.Icon>
                   <ctl:KpIcon Icon="file" />
                 </MenuItem.Icon>
               </MenuItem>
-              <MenuItem Name="UseHardwareKey" Header="{x:Static res:Strings.HardwareKey}" InputGesture="" Command="{Binding UseHardwareKeyCommand}" IsVisible="{Binding OffersHardwareKey}">
+              <MenuItem Name="UseHardwareKey" Theme="{StaticResource DetailedCommandItem}" Header="{x:Static res:Strings.HardwareKey}" Tag="{x:Static res:Strings.YubiKey}" Command="{Binding UseHardwareKeyCommand}" IsVisible="{Binding OffersHardwareKey}">
+                <AutomationProperties.Name>
+                  <MultiBinding StringFormat="{}{0}, {1}">
+                    <Binding Source="{x:Static res:Strings.HardwareKey}" />
+                    <Binding Source="{x:Static res:Strings.YubiKey}" />
+                  </MultiBinding>
+                </AutomationProperties.Name>
                 <MenuItem.Icon>
                   <ctl:KpIcon Icon="usb" />
                 </MenuItem.Icon>
@@ -401,7 +407,7 @@
               <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
             </StackPanel>
             <Button.Flyout>
-              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft">
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="use-key">
                 <MenuItem Header="{x:Static res:Strings.KeyFileLabel}" Command="{Binding ChooseKeyfileCommand}" AutomationProperties.Name="{x:Static res:Strings.ChooseAKeyFile}">
                   <MenuItem.Icon>
                     <ctl:KpIcon Icon="file" />

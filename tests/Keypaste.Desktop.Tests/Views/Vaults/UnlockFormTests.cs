@@ -71,6 +71,26 @@ public sealed class UnlockFormTests
         Assert.True(Top(Named<TextBlock>(window, "PasswordLabel"), window) > Bottom(Named<TextBlock>(window, "UnlockFile"), window));
     });
 
+    /// <summary>Use a key's menu names the make of hardware key it takes, in the row and to a screen reader (A01, key menu).</summary>
+    [Fact]
+    public Task Use_a_keys_menu_says_the_hardware_key_is_a_YubiKey() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), hardwareKeys: new SoftwareYubiKey(new byte[20]));
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        var window = Show(model);
+
+        var (menu, _) = Menus.Open(Named<Button>(window, "UseAKey"));
+        var row = Menus.Rows(menu).Single(item => item.Name == "UseHardwareKey");
+
+        Assert.Equal(["Hardware key", "YubiKey"], row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && !string.IsNullOrEmpty(text.Text)).Select(text => text.Text));
+        Assert.Equal("Hardware key, YubiKey", Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(row).GetName());
+        Assert.Equal(260, row.FindAncestorOfType<MenuFlyoutPresenter>()!.Bounds.Width);
+        menu.Hide();
+        window.Close();
+    });
+
     /// <summary>
     /// A wait is not a refusal: while a YubiKey waits for its touch, Create a vault and Restore a backup at the foot take no press but keep
     /// their accent at rest, as 112 draws them, rather than going dim as a refused link does.
@@ -272,7 +292,7 @@ public sealed class UnlockFormTests
     {
         using var fixture = new TempVault();
         var keyfile = Path.Combine(fixture.Home, "gone.keyx");
-        Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(fixture.Home), [new Core.Recent.RecentVault(fixture.Path_, AppClock.Start, keyfile)]);
+        Core.Recent.RecentVaults.Save(Core.Home.KeypasteHome.RecentPath(fixture.Home), [new Core.Recent.RecentVault(fixture.Path_, AppClock.Start, keyfile)]);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = new MainWindow();

@@ -214,6 +214,7 @@
   <Thickness x:Key="KpMenuIconMargin">0,0,9,0</Thickness>
   <x:Double x:Key="KpNewMenuMinWidth">232</x:Double>
   <x:Double x:Key="KpItemMenuMinWidth">240</x:Double>
+  <x:Double x:Key="KpKeyMenuMinWidth">260</x:Double>
   <!-- How far every menu opens from its button. -->
   <x:Double x:Key="KpMenuGap">4</x:Double>
   <!-- KpShadow reaches its blur past each edge, shifted by its vertical offset. -->
@@ -1197,6 +1198,9 @@
   <Thickness x:Key="KpSheetsFileSubMargin">0,2,0,0</Thickness>
   <Thickness x:Key="KpSheetsFileIconMargin">0,2,0,0</Thickness>
   <x:Double x:Key="KpSheetsStateGap">6</x:Double>
+  <!-- A choice's chevron and the gap before it, kept free after a count with no choice, so the counts and the choices' words line up. -->
+  <Thickness x:Key="KpSheetsAmountMargin">0,0,7,0</Thickness>
+  <Thickness x:Key="KpSheetsAmountPadding">0,0,12,0</Thickness>
   <Thickness x:Key="KpSheetsLeadMargin">0,18,0,4</Thickness>
   <Thickness x:Key="KpSheetsNoteMargin">0,10,0,0</Thickness>
   <Thickness x:Key="KpSheetsLineMargin">0,16,0,0</Thickness>

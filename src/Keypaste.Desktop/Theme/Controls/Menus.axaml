@@ -44,6 +44,9 @@
       <Style Selector="^.item-more">
         <Setter Property="MinWidth" Value="{StaticResource KpItemMenuMinWidth}" />
       </Style>
+      <Style Selector="^.use-key">
+        <Setter Property="MinWidth" Value="{StaticResource KpKeyMenuMinWidth}" />
+      </Style>
     </ControlTheme>
 
     <!-- A caption starts at the row's inset, clear of the menu's shared icon column. -->
@@ -163,6 +166,12 @@
     <ControlTheme x:Key="DetailedChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceCommandItem}">
       <Style Selector="^ /template/ TextBlock#PART_InputGestureText">
         <Setter Property="ctl:MenuKeys.Detail" Value="{ReflectionBinding Detail}" />
+      </Style>
+    </ControlTheme>
+    <!-- A command that ends in words of its own, its Tag, such as the one make of key it takes. -->
+    <ControlTheme x:Key="DetailedCommandItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+      <Style Selector="^ /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="ctl:MenuKeys.Detail" Value="{Binding $parent[MenuItem].Tag}" />
       </Style>
     </ControlTheme>
     <ControlTheme x:Key="SortChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceItem}" x:DataType="presentation:IMenuChoice">

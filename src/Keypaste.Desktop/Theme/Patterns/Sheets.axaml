@@ -312,6 +312,11 @@
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="FontFeatures" Value="+tnum" />
   </Style>
+  <!-- With no choice after it, a count keeps the room a choice's chevron takes. -->
+  <Style Selector="ctl|FieldRow.boxed:not(:actions) > TextBlock.cell.sheets-amount">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsAmountMargin}" />
+    <Setter Property="Padding" Value="{StaticResource KpSheetsAmountPadding}" />
+  </Style>
   <Style Selector="Run.sheets-folder">
     <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
