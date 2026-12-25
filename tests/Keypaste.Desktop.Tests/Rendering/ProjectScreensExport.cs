@@ -75,6 +75,19 @@ public sealed class ProjectScreensExport
             RenderedShell.Drain();
         });
         Draw("PR2-table-make-secret-again", on => on.OpenCellMenu("NEXT_PUBLIC_SITE_URL", "dev"));
+        Draw("PR2-project-more", on => on.OpenFlyout("ProjectMore"));
+        Draw("PR2-table-missing", on => on.Table.BeginEdit(on.Table.Find("STRIPE_SECRET_KEY")!["prod"]));
+        Draw("PR2-table-missing-offers", on =>
+        {
+            on.Table.BeginEdit(on.Table.Find("STRIPE_SECRET_KEY")!["prod"]);
+            RenderedShell.Drain();
+            on.App.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        });
+        Draw("PR2-table-generate", on =>
+        {
+            on.Choose(on.OpenCellMenu("SESSION_SECRET", "staging"), "CellGenerate");
+            Menus.WaitOutTheEntrance();
+        });
         Draw("PR2-table-history", on =>
         {
             on.Choose(on.OpenCellMenu("SESSION_SECRET", "dev"), "CellHistory");

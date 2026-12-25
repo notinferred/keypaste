@@ -11,7 +11,7 @@ using Keypaste.Desktop.ViewModels.Projects;
 
 namespace Keypaste.Desktop.Views.Projects;
 
-/// <summary>The value being typed, over its cell and as tall as its lines, with what else it changes, or a login to take it from, under it.</summary>
+/// <summary>The value being typed, over its cell and as tall as its lines, with what else it changes, or where else to get it, under it.</summary>
 internal sealed class TableEditor : StackPanel
 {
     private readonly TableGrid _grid;
@@ -19,6 +19,9 @@ internal sealed class TableEditor : StackPanel
     private readonly SecretField _text;
     private readonly SecretEditor _editor;
     private Border? _under;
+
+    // What else gives an empty cell its value, which Down reaches from it.
+    private WrapPanel? _offers;
 
     internal TableEditor(TableGrid grid, ProjectTableViewModel table, TableCell cell, SecretField text)
     {
@@ -104,6 +107,7 @@ internal sealed class TableEditor : StackPanel
         {
             Children.Remove(_under);
             _under = null;
+            _offers = null;
         }
 
         if (_table.AlsoChanges is { } places)
@@ -115,17 +119,34 @@ internal sealed class TableEditor : StackPanel
         }
         else if (_table.OffersLogin)
         {
-            var offer = new Button
+            _offers = new WrapPanel();
+
+            if (Cell.TakesGenerated)
             {
-                Name = "UseLogin",
-                Classes = { "ghost", "sm" },
-                Content = new StackPanel { Classes = { "icon-words" }, Children = { new KpIcon { Icon = "key", Classes = { "small" } }, new TextBlock { Text = Strings.UseOneFromALogin } } },
-                Command = new RelayCommand(ChooseLogin),
-            };
-            _under = new Border { Classes = { "table-under", "offers" }, Child = offer };
+                _offers.Children.Add(Offer("GenerateValue", Strings.Generate, "wand-2", Generate));
+            }
+
+            _offers.Children.Add(Offer("UseLogin", Strings.UseOneFromALogin, "key", ChooseLogin));
+            _under = new Border { Classes = { "table-under", "offers" }, Child = _offers };
+            _under.AddHandler(KeyDownEvent, OnOfferKey, RoutingStrategies.Tunnel);
         }
 
+        AutomationProperties.SetHelpText(_editor, _offers is null ? string.Empty : Strings.DownForOtherWays);
+
         PlaceUnder();
+    }
+
+    private static Button Offer(string name, string words, string icon, Action run)
+    {
+        var offer = new Button
+        {
+            Name = name,
+            Classes = { "ghost", "sm" },
+            Content = new StackPanel { Classes = { "icon-words" }, Children = { new KpIcon { Icon = icon, Classes = { "small" } }, new TextBlock { Text = words } } },
+            Command = new RelayCommand(run),
+        };
+        AutomationProperties.SetName(offer, words);
+        return offer;
     }
 
     private void PlaceUnder()
@@ -136,6 +157,13 @@ internal sealed class TableEditor : StackPanel
             under.Classes.Set("above", SaysAbove);
             Children.Insert(SaysAbove ? 0 : 1, under);
         }
+    }
+
+    private void Generate()
+    {
+        var byKeyboard = _grid.ShowsKeyboard;
+        _table.EndEdit();
+        _grid.OpenGenerator(Cell, byKeyboard);
     }
 
     private void ChooseLogin()
@@ -160,7 +188,44 @@ internal sealed class TableEditor : StackPanel
                 _editor.TypeLineBreak();
                 break;
 
+            case Key.Down when e.KeyModifiers == KeyModifiers.None && _offers is { } offers:
+                offers.Children[0].Focus(NavigationMethod.Directional);
+                break;
+
             case Key.Tab when e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift:
+                _grid.Step(e.KeyModifiers == KeyModifiers.Shift ? -1 : 1);
+                break;
+
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    // The offers are part of the cell being typed in: Tab goes on from it, and Up or Escape goes back to it.
+    private void OnOfferKey(object? sender, KeyEventArgs e)
+    {
+        if (_offers is not { } offers || e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Shift))
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Left or Key.Right:
+                var at = offers.Children.IndexOf(offers.Children.First(offer => offer.IsFocused)) + (e.Key == Key.Left ? -1 : 1);
+                offers.Children[Math.Clamp(at, 0, offers.Children.Count - 1)].Focus(NavigationMethod.Directional);
+                break;
+
+            case Key.Up or Key.Escape:
+                _editor.Focus(NavigationMethod.Directional);
+                break;
+
+            case Key.Down:
+                break;
+
+            case Key.Tab:
                 _grid.Step(e.KeyModifiers == KeyModifiers.Shift ? -1 : 1);
                 break;
 

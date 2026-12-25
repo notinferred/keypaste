@@ -5,7 +5,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Projects;
 
@@ -21,7 +23,21 @@ internal sealed partial class ProjectView : UserControl
         AvaloniaXamlLoader.Load(this);
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
+        var more = (ButtonMenu)this.FindControl<Button>("ProjectMore")!.Flyout!;
+        more.Opening += (_, _) => more.ItemsSource = _project is { } project ? MoreOf(project) : [];
     }
+
+    /// <summary>What the ⋯ beside the project's name offers.</summary>
+    private static List<Control> MoreOf(EnvProjectViewModel project) =>
+    [
+        new MenuItem { Name = "CopyEnvironment", Header = Strings.CopyAsDotEnv, Icon = new KpIcon { Icon = "copy" }, ItemsSource = project.Table.Environments.Select(environment => Copying(project, environment)).ToList() },
+        new Separator(),
+        new MenuItem { Name = "RenameProject", Header = Strings.RenameProjectLabel, Icon = new KpIcon { Icon = "pencil" }, Command = project.BeginRenameCommand },
+        new MenuItem { Name = "DeleteProject", Classes = { "danger" }, Header = Strings.DeleteProjectLabel, Icon = new KpIcon { Icon = "trash" }, Command = project.BeginDeleteCommand },
+    ];
+
+    private static MenuItem Copying(EnvProjectViewModel project, string environment) =>
+        new() { Header = EntryNameSanitizer.Sanitize(environment).Text, Command = new RelayCommand(() => _ = project.Copy.CopyAsync(environment)) };
 
     protected override void OnDataContextChanged(EventArgs e)
     {

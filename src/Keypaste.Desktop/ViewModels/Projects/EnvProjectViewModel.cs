@@ -58,7 +58,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Table = new ProjectTableViewModel(session, clipboard, name, actions) { EnvironmentMenu = EnvironmentMenu };
         Files = new ProjectFilesViewModel(_connections.Files, Table, picker, actions) { CheckFile = CheckFileAsync };
         Agents = new ProjectAgentsViewModel(_connections.Agents, Table, Files);
-        Copy = new EnvCopyMenu(session, clipboard, name, report, _announce);
+        Copy = new EnvCopyMenu(session, clipboard, name, report, _announce, Table.HoldsUnsavedIn);
         Reload();
     }
 
@@ -113,14 +113,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ChangedElsewhere = () => _connections.ChangedElsewhere?.Invoke(),
         Saved = environments => Files!.UpdateAsync(environments),
         Import = text => _ = CheckAsync(text, null),
-        Recipe = Recipe,
-    };
-
-    private SecretRecipe Recipe() => _connections.GeneratorPreferences?.Current.Generator switch
-    {
-        { UseWords: true } words => SecretRecipe.For(words.Passphrase),
-        { } characters => SecretRecipe.For(characters.Password),
-        null => SecretRecipe.For(Core.Settings.GeneratorOptions.Default.Password),
+        Generate = OpenGenerator,
     };
 
     /// <summary>Copies a value, and counts it as the person's use of its item once it reached the clipboard.</summary>
@@ -149,6 +142,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         if (read.Vault is not { } vault)
         {
             CloseImport();
+            CloseGenerator();
             Removal = null;
             CancelRename();
             CancelRenameEnvironment();
@@ -188,6 +182,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         _left = true;
         CloseImport();
         LeaveFolders(null);
+        CloseGenerator();
         Files.Dispose();
         Table.Dispose();
     }

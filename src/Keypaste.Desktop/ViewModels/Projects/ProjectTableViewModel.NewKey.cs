@@ -31,6 +31,22 @@ internal sealed partial class ProjectTableViewModel
         Arrange();
     }
 
+    /// <summary>Opens the generator for the new key's value in an environment.</summary>
+    /// <param name="environment">The environment.</param>
+    internal void GenerateForNewKey(string environment)
+    {
+        if (NewKey is { } adding && !IsSaving)
+        {
+            _actions.Generate(null, made =>
+            {
+                if (ReferenceEquals(adding, NewKey))
+                {
+                    adding.ValueFor(environment).TakeFrom(made);
+                }
+            });
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanSave))]
     private void ConfirmNewKey() => FinishNewKey();
 

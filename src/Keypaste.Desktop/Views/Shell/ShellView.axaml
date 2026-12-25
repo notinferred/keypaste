@@ -576,14 +576,15 @@
       </ctl:SheetBackdrop.View>
     </ctl:SheetBackdrop>
 
-    <!-- The one generator's popover: on its own from Generate ▾, or at a field of New item or the open item. -->
-    <!-- Its DataContext is its own choice of the three, so each reads the shell's. -->
+    <!-- The one generator's popover: on its own from Generate ▾, or at a field of New item, the open item or a project. -->
+    <!-- Its DataContext is its own choice of the four, so each reads the shell's. -->
     <gen:GeneratorPopover>
       <gen:GeneratorPopover.DataContext>
         <MultiBinding Converter="{x:Static shell:FirstOpen.Generator}">
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).GeneratorPopover" />
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).EntriesInView.NewItem.GeneratorPopover" />
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).EntriesInView.Detail.GeneratorPopover" />
+          <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ProjectsInView.OpenProject.GeneratorPopover" />
         </MultiBinding>
       </gen:GeneratorPopover.DataContext>
     </gen:GeneratorPopover>
@@ -733,7 +734,7 @@
       <!-- Never KpDanger: a working auto-clear is the most normal thing this feature does. -->
       <!-- What was copied, when the clipboard clears and Clear now (424). -->
       <ctl:ToastBox Name="ClipboardToast" IsVisible="{Binding Clipboard.IsVisible}"
-                    Message="{Binding Clipboard.Message}" Countdown="{Binding Clipboard.Countdown}"
+                    Message="{Binding Clipboard.Message}" Details="{Binding Clipboard.Details}" Countdown="{Binding Clipboard.Countdown}"
                     ActionText="{x:Static res:Strings.ClearNow}" ShowsAction="{Binding Clipboard.IsCounting}"
                     ActionCommand="{Binding Clipboard.ClearNowCommand}" DismissCommand="{Binding Clipboard.DismissCommand}" />
 

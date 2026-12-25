@@ -5,7 +5,7 @@
   <!--
     A project's table and what is around it.
     Classes:
-      Grid.project-head                the project's name, what its .env holds and its pages' switches; :is(ToggleButton).project-tab one of them
+      Grid.project-head                the project's name, what its .env holds and its pages' switches; :is(ToggleButton).project-tab one of them; Grid.project-name the name and its ⋯
       ctl|TwoEnds.table-tools          what is over the table: StackPanel.tools with the search, filters and environments, and one with Import and New key
       Border.table-filter              the filters together; :is(ToggleButton).table-tab one of them, or one environment while one shows alone
       Border.project-table             the table; Panel.table-head its headings, Border.table-heading one; Panel.table-row a key's row
@@ -32,6 +32,10 @@
   </Style>
   <Style Selector="Grid.project-head > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.project-name">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpInlineGap}" />
   </Style>
   <Style Selector="TextBlock.project-title">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
@@ -451,7 +455,7 @@
   </Style>
   <Style Selector="Grid.table-new-foot-line > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="Grid.table-new-foot-line > TextBlock.danger">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />

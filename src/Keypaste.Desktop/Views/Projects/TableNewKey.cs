@@ -28,6 +28,7 @@ internal sealed class TableNewKey : Panel
     private readonly Border _foot;
     private readonly Border _ring = new() { Classes = { "table-new-ring" }, IsHitTestVisible = false, ZIndex = 2 };
     private readonly CheckBox _same = new() { Name = "NewKeySame", Content = Strings.SameInAll };
+    private string? _typedIn;
     private readonly TextBlock _said = new() { Name = "NewKeyNote" };
 
     internal TableNewKey(TableRows rows, ProjectTableViewModel table, NewKeyRow key)
@@ -58,6 +59,7 @@ internal sealed class TableNewKey : Panel
             var editor = new SecretEditor { Classes = { "table-input" }, AcceptsReturn = true, DrawsLines = true, ShowsWhileInFront = true };
             var follows = new TableValueView { IsVisible = false };
             var cell = new Border { Classes = { "table-new-value" }, Child = new Border { Classes = { "new-value-ground" }, Child = new Panel { Children = { editor, follows } } } };
+            editor.GotFocus += (_, _) => _typedIn = environment;
             _values.Add((environment, editor, follows, cell));
             Children.Add(cell);
         }
@@ -71,7 +73,7 @@ internal sealed class TableNewKey : Panel
 
     private Border Foot()
     {
-        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), Classes = { "table-new-foot-line" }, Children = { _said } };
+        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto,Auto"), Classes = { "table-new-foot-line" }, Children = { _said } };
 
         if (_key.OffersSame)
         {
@@ -79,9 +81,10 @@ internal sealed class TableNewKey : Panel
             Put(_same, 1);
         }
 
-        Put(new Button { Name = "NewKeyFromLogin", Classes = { "ghost" }, Content = new StackPanel { Classes = { "icon-words" }, Children = { new KpIcon { Icon = "key", Classes = { "small" } }, new TextBlock { Text = Strings.FromALogin } } }, Command = new RelayCommand(TakeFromLogin) }, 2);
-        Put(new Button { Name = "NewKeyCancel", Classes = { "ghost" }, Content = Strings.Cancel, Command = _table.CancelNewKeyCommand }, 3);
-        Put(new Button { Name = "NewKeyAdd", Content = Strings.AddKey, Command = new RelayCommand(Finish) }, 4);
+        Put(new Button { Name = "NewKeyGenerate", Classes = { "ghost" }, Content = new StackPanel { Classes = { "icon-words" }, Children = { new KpIcon { Icon = "wand-2", Classes = { "small" } }, new TextBlock { Text = Strings.Generate } } }, Command = new RelayCommand(Generate) }, 2);
+        Put(new Button { Name = "NewKeyFromLogin", Classes = { "ghost" }, Content = new StackPanel { Classes = { "icon-words" }, Children = { new KpIcon { Icon = "key", Classes = { "small" } }, new TextBlock { Text = Strings.FromALogin } } }, Command = new RelayCommand(TakeFromLogin) }, 3);
+        Put(new Button { Name = "NewKeyCancel", Classes = { "ghost" }, Content = Strings.Cancel, Command = _table.CancelNewKeyCommand }, 4);
+        Put(new Button { Name = "NewKeyAdd", Content = Strings.AddKey, Command = new RelayCommand(Finish) }, 5);
         return new Border { Classes = { "table-new-foot" }, Child = line };
 
         void Put(Control part, int column)
@@ -109,6 +112,15 @@ internal sealed class TableNewKey : Panel
         if (_table.Added is { } added && _table.Shown is [var first, ..])
         {
             _rows.Grid.Focus(added.Name, first);
+        }
+    }
+
+    // For the value the keyboard was last in, or the first.
+    private void Generate()
+    {
+        if ((_typedIn ?? _key.First) is { } environment)
+        {
+            _table.GenerateForNewKey(environment);
         }
     }
 

@@ -64,6 +64,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     private long _startedStamp;
     private TimeSpan _window = ClipboardClear.DefaultWindow;
     private string _label = string.Empty;
+    private string? _note;
     private string? _failure;
     private bool _dismissed;
     private bool _disposed;
@@ -114,6 +115,9 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     internal bool IsVisible => !_dismissed && (IsCounting || _failure is not null || _plainShown is not null);
 
     internal string? Message => Failure ?? (ShowsLabel ? Resources.UseText.FieldCopied(Label) : null);
+
+    /// <summary>What there is to know about the copy besides its name, while the toast names it, or null.</summary>
+    internal string? Details => Failure is null && ShowsLabel ? _note : null;
 
     internal string? Countdown => IsCounting ? Resources.UseText.ClipboardClearsIn(SecondsLeft) : null;
 
@@ -186,17 +190,18 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// <param name="secret">The value. Never stored on this object.</param>
     /// <param name="label">What it was — "Password", "STRIPE_KEY". Never a value.</param>
     /// <param name="source">Which item's field can confirm the copy, if any.</param>
+    /// <param name="note">What the person should know about the copy besides its name, if anything. Never a value.</param>
     /// <returns>A task that completes when the copy has been attempted.</returns>
     /// <remarks>
     /// A second copy supersedes the first: the running countdown ends without clearing, because
     /// what is on the clipboard once this returns is the new secret and the new countdown owns it.
     /// </remarks>
-    internal Task CopyAsync(string secret, string label, CopySource? source = null)
+    internal Task CopyAsync(string secret, string label, CopySource? source = null, string? note = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var request = ++CopyRequests;
-        return Run(() => CopyCoreAsync(secret, label, request, source));
+        return Run(() => CopyCoreAsync(secret, label, request, source, note));
     }
 
     /// <summary>Copies something that is not a secret, with no countdown and no clear.</summary>
@@ -400,7 +405,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         }
     }
 
-    private async Task CopyCoreAsync(string secret, string label, long request, CopySource? source)
+    private async Task CopyCoreAsync(string secret, string label, long request, CopySource? source, string? note)
     {
         EndCountdown();
         var epoch = _epoch;
@@ -433,6 +438,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         }
 
         _label = label;
+        _note = note;
         _window = _clearsAfter();
         _startedWall = _clock.GetUtcNow();
         _startedStamp = _clock.GetTimestamp();
@@ -455,6 +461,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         _failure = null;
         _dismissed = false;
         _label = label;
+        _note = null;
         RaiseEverything();
 
         if (!await _clipboard.TrySetPlainAsync(text).ConfigureAwait(true))
@@ -526,6 +533,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowsLabel));
         OnPropertyChanged(nameof(Label));
         OnPropertyChanged(nameof(Message));
+        OnPropertyChanged(nameof(Details));
         OnPropertyChanged(nameof(SecondsLeft));
         OnPropertyChanged(nameof(Countdown));
         OnPropertyChanged(nameof(Fraction));

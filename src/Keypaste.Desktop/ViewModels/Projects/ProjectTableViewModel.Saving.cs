@@ -33,6 +33,12 @@ internal sealed partial class ProjectTableViewModel
 
     internal bool HasChanges => ChangeCount > 0;
 
+    /// <summary>Whether an environment's values here differ from the vault's: one changed, added or removed, or typed for a key not added yet.</summary>
+    /// <param name="environment">The environment.</param>
+    internal bool HoldsUnsavedIn(string environment) =>
+        _keys.SelectMany(key => key.Cells).Any(cell => cell.Environment == environment && (cell.Row.IsRemoved ? cell.Saved.HasValue : cell.Draft is not null))
+        || (NewKey is { } adding && adding.Values.ContainsKey(environment) && adding.ValueFor(environment).HasValue);
+
     internal string ChangesLabel => UseText.Changes(ChangeCount);
 
     /// <summary>Whether New key is what the page asks for next: not while something is open or waits to be saved.</summary>

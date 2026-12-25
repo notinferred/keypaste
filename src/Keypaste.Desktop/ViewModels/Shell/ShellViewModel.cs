@@ -1695,7 +1695,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         EntriesInView is { IsAdding: true }
         || EntriesInView?.Detail is { IsEditing: true }
         || EntriesInView?.NewItem?.GeneratorPopover is not null
-        || EntriesInView?.Detail?.GeneratorPopover is not null;
+        || EntriesInView?.Detail?.GeneratorPopover is not null
+        || ProjectsInView?.OpenProject?.GeneratorPopover is not null;
 
     /// <summary>Whether a dialog, a sheet or a form covers the window, which nothing may move the focus or the page out from under.</summary>
     internal bool IsCovered =>

@@ -1,4 +1,6 @@
 using Keypaste.Core;
+using Keypaste.Core.Projects;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
@@ -30,8 +32,8 @@ internal sealed record ProjectTableActions
     /// <summary>Shows a change made after the project was left on whatever is in view.</summary>
     internal Action ChangedElsewhere { get; init; } = () => { };
 
-    /// <summary>How Generate makes a value: as the generator last did.</summary>
-    internal Func<SecretRecipe> Recipe { get; init; } = () => SecretRecipe.For(Core.Settings.GeneratorOptions.Default.Password);
+    /// <summary>Opens the generator for the field a value is in, or for one no item holds yet, and hands over the value chosen.</summary>
+    internal Action<ProjectLogin?, Action<SecretField>> Generate { get; init; } = (_, _) => { };
 
     /// <summary>Opens the import check on text that was pasted.</summary>
     internal Action<string> Import { get; init; } = _ => { };
