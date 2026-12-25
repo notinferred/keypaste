@@ -42,7 +42,7 @@ internal sealed partial class SaveValueViewModel : PromptViewModel, IDisposable
         Truncation = prompt.ReasonWasTruncated ? "Cut short: the full text is hashed in the audit log." : string.Empty;
         Placement = (prompt.Replaces, prompt.Creates, prompt.ForProject) switch
         {
-            (true, _, _) => $"Replaces {Field} at {Where}. The old value stays in the item's history.",
+            (true, _, _) => $"Replaces {Field} at {Where}{(prompt.Changed.Length > 0 ? $", {prompt.Changed}" : string.Empty)}. The old value stays in the item's history.",
             (_, true, false) => $"Creates the item {Where} and saves {Field} there.",
             (_, true, true) => $"Creates {Where}'s item and saves {Field} there.",
             _ => $"Adds {Field} to {Where}.",
