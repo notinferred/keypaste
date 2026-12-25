@@ -253,6 +253,16 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Whether a keypaste of the current format saved the vault, also where another app's merge kept a copy's older format version.</summary>
+    internal bool WasUpgraded()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.FormatVersion == VaultFormat.Current || _interop.HoldsEnvRecords();
+        }
+    }
+
     /// <summary>
     /// Converts what an earlier format or another program wrote into the current shape, in memory under the lock, as one change for the
     /// next save, and writes the current format version: retired type tokens renamed, untyped fields typed, home items split with the
@@ -280,12 +290,52 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>Converts a copy nothing saves, as the vault it merges into was, so both hold the same items and IDs; what it held then is still what it had when it was opened.</summary>
-    private void ConvertUnsaved()
+    /// <summary>
+    /// Every change of an old <c>.env</c> item since the upgrade that waits for the person: the value in use, the <c>.env</c> item's, and when
+    /// each was set. keypaste never uses one by itself.
+    /// </summary>
+    /// <returns>The differences, by project, stage and variable.</returns>
+    public IReadOnlyList<EnvDifference> EnvDifferences()
     {
         lock (_state)
         {
-            _interop.ConvertShapes();
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.ReadEnvDifferences();
+        }
+    }
+
+    /// <summary>How many changes of old <c>.env</c> items wait for the person (<see cref="EnvDifferences"/>).</summary>
+    public int EnvDifferenceCount => EnvDifferences().Count;
+
+    /// <summary>Uses what the old <c>.env</c> item holds: its value goes on the variable's own item, or a variable it lost goes to the Trash. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="difference">One of <see cref="EnvDifferences"/>.</param>
+    /// <returns>Whether it still waited for an answer.</returns>
+    public bool TakeEnvDifference(EnvDifference difference) => Answer(difference, take: true);
+
+    /// <summary>Keeps the variable as it is, and doesn't list that value of the <c>.env</c> item again. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="difference">One of <see cref="EnvDifferences"/>.</param>
+    /// <returns>Whether it still waited for an answer.</returns>
+    public bool LeaveEnvDifference(EnvDifference difference) => Answer(difference, take: false);
+
+    /// <summary>Takes every difference (<see cref="TakeEnvDifference"/>) but those of a variable listed more than once, which the person picks between.</summary>
+    /// <returns>How many it took.</returns>
+    public int TakeAllEnvDifferences() =>
+        EnvDifferences().GroupBy(difference => (difference.Home, difference.Key)).Where(same => same.Count() == 1).Count(same => TakeEnvDifference(same.Single()));
+
+    private bool Answer(EnvDifference difference, bool take)
+    {
+        ArgumentNullException.ThrowIfNull(difference);
+
+        return Change(() => _interop.AnswerEnvDifference(difference, take), answered => answered ? VaultEdit.Of(difference.Item) : null);
+    }
+
+    /// <summary>Converts a copy nothing saves, as the vault it merges into was, so both hold the same items and IDs, but for the <c>.env</c> items both have, which are read once merged; what it held then is still what it had when it was opened.</summary>
+    /// <param name="into">The vault it merges into.</param>
+    private void ConvertUnsaved(Vault into)
+    {
+        lock (_state)
+        {
+            _interop.ConvertShapes(into._interop);
             _base = _interop.TakeBase(_baseKey) with { OfAnotherCopy = true };
         }
     }
@@ -665,9 +715,9 @@ public sealed class Vault : IDisposable
         {
             using var copy = Reread(copyPath, key, claim: null, copyOf: this);
             using var copyOpen = Merging(copy);
-            copy.ConvertUnsaved();
             using var file = Reread(Path, key, _claim, copyOf: this);
             using var fileOpen = Merging(file);
+            copy.ConvertUnsaved(file);
 
             // A test holds this save as it holds the open copy's.
             file._interop.WhileWriting = _interop.WhileWriting;
@@ -1110,7 +1160,10 @@ public sealed class Vault : IDisposable
         return OpenWith(claim, claim.ReadSeenSaveCount(), path, masterPassword, keyfilePath, hardwareKey, clock);
     }
 
-    /// <summary>Opens an existing vault to read, which never saves, so it needs no claim.</summary>
+    /// <summary>
+    /// Opens an existing vault to read, which never saves, so it needs no claim. What another program brought back is checked in memory as an
+    /// open that saves would check it (<see cref="Upgrades.VaultUpgrade.CheckInMemory"/>), so both give the same values.
+    /// </summary>
     /// <param name="path">The vault file.</param>
     /// <param name="masterPassword">The master password, as <see cref="Open(VaultClaim, string, ReadOnlySpan{char}, string?, HardwareKey?)"/> takes it.</param>
     /// <param name="keyfilePath">The keyfile, or <see langword="null"/> for a vault that has none.</param>
@@ -1126,7 +1179,18 @@ public sealed class Vault : IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         var seen = home is null ? null : SeenSaveCount.Read(home, VaultIdentity.Of(home, path));
-        return OpenWith(claim: null, seen, path, masterPassword, keyfilePath, hardwareKey, TimeProvider.System);
+        var vault = OpenWith(claim: null, seen, path, masterPassword, keyfilePath, hardwareKey, TimeProvider.System);
+
+        try
+        {
+            Upgrades.VaultUpgrade.CheckInMemory(vault);
+            return vault;
+        }
+        catch
+        {
+            vault.Dispose();
+            throw;
+        }
     }
 
     private static Vault OpenWith(

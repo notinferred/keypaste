@@ -75,14 +75,14 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
 
     /// <summary>
     /// The stages that are production, by what their IDs lead to: those kept so, on record or not, one restored if the deleted one was, and
-    /// any named so that the person didn't take out. Of two joined into one, either makes it production.
+    /// any named so, now or before a rename, that the person didn't take out. Of two joined into one, either makes it production.
     /// </summary>
     private HashSet<string> Production(IReadOnlyList<KnownStage> kept)
     {
         var places = memberships.Places;
         var own = kept.ToLookup(each => places.KeyOf(each.Id), each => each.IsProduction, StringComparer.Ordinal);
         var restored = kept.Where(each => each.IsProduction).SelectMany(each => places.FollowedStages(places.KeyOf(each.Id))).ToHashSet(StringComparer.Ordinal);
-        return [.. own.Where(each => each.Contains(true)).Select(each => each.Key), .. StagesOf(places).Where(stage => own[stage.Key].Any() ? own[stage.Key].Contains(true) : restored.Contains(stage.Key) || stage.Names.Any(EnvProfileNames.IsProtected)).Select(stage => stage.Key)];
+        return [.. own.Where(each => each.Contains(true)).Select(each => each.Key), .. StagesOf(places).Where(stage => own[stage.Key].Any() ? own[stage.Key].Contains(true) : restored.Contains(stage.Key) || stage.Names.Concat(stage.Formerly).Any(EnvProfileNames.IsProtected)).Select(stage => stage.Key)];
     }
 
     /// <summary>Whether a record holds the stage an ID leads to.</summary>

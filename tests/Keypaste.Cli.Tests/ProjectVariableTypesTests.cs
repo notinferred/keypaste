@@ -183,8 +183,8 @@ public sealed class ProjectVariableTypesTests
 
         Assert.Equal("old-shape-key", harness.Exported()["API_KEY"]);
 
-        // A lower-case variable counts only on the item titled with it, so this one is no variable here.
-        Assert.False(harness.Exported().ContainsKey("api_url"));
+        // The home item gives a lower-case variable an item titled with it, on which it counts.
+        Assert.Equal("https://old.example", harness.Exported()["api_url"]);
 
         using var reopened = ClaimedVault.Open(harness.VaultPath, _master);
         Assert.Equal(ItemKind.Project, reopened.Find(home)!.Kind);

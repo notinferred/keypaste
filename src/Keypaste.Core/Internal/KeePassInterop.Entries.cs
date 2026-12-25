@@ -157,10 +157,12 @@ internal sealed partial class KeePassInterop
         if (!RecyclesItems)
         {
             Forget(found.Group, found.Entry);
+            RecordPick(found.Entry);
             return DeletionOutcome.DeletedPermanently;
         }
 
         recycled = Recycle(found.Group, found.Entry);
+        RecordPick(found.Entry);
         return DeletionOutcome.Recycled;
     }
 

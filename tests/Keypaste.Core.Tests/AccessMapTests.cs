@@ -153,6 +153,26 @@ public sealed class AccessMapTests : IDisposable
         Assert.Empty(now.Attention);
     }
 
+    /// <summary>A rename to a name that isn't production leaves the stage production until the person takes it out, also where the rules never saw it before.</summary>
+    [Theory]
+    [InlineData("""[{"id":"stage234","name":"live","formerly":["prod"]}]""", true)]
+    [InlineData("""[{"id":"stage234","name":"live","formerly":["staging"]}]""", false)]
+    [InlineData("""[{"id":"stage234","name":"prod"}]""", true)]
+    public void AStageThatOnceHadAProductionName_IsProduction(string stages, bool expected)
+    {
+        _vault.WriteProjectRecord(null, "shop", new Dictionary<string, string>
+        {
+            [ProjectRecords.IdField] = "second23",
+            [ProjectRecords.NameField] = "shop",
+            [ProjectRecords.StagesField] = stages,
+        });
+
+        var now = Follow(Written(Yes(AccessPlace.Everywhere)));
+
+        Assert.Equal(expected, now.IsProduction("stage234"));
+        Assert.False(Follow(now.WithProduction("stage234", isProduction: false)).IsProduction("stage234"));
+    }
+
     [Fact]
     public void ANever_OutlivesItsRecord()
     {

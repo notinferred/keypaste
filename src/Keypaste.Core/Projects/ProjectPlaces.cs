@@ -5,7 +5,8 @@ namespace Keypaste.Core.Projects;
 /// <param name="Id">The ID the project's first record gives it.</param>
 /// <param name="Names">Its name in each record, the first record's first.</param>
 /// <param name="IsLive">Whether no copy deleted it or its project.</param>
-internal sealed record StagePlace(string Key, string Id, IReadOnlyList<string> Names, bool IsLive);
+/// <param name="Formerly">Its names before a rename.</param>
+internal sealed record StagePlace(string Key, string Id, IReadOnlyList<string> Names, bool IsLive, IReadOnlyList<string> Formerly);
 
 /// <summary>One project, by every ID it has: every record sharing an ID is one project's.</summary>
 /// <param name="Key">What every ID of the project leads to.</param>
@@ -28,6 +29,10 @@ internal sealed record ProjectPlace(string Key, IReadOnlyList<ProjectRecord> Rec
 
     /// <summary>Its live stages a tag spelling <paramref name="name"/> means.</summary>
     internal IReadOnlyList<StagePlace> LiveStages(string name) => [.. Stages.Where(stage => stage.IsLive && stage.Names.Contains(name, StringComparer.Ordinal))];
+
+    /// <summary>Its live stages that had <paramref name="name"/> before a rename a tag may have missed, when none has it now.</summary>
+    internal IReadOnlyList<StagePlace> LiveStagesOnce(string name) =>
+        LiveStages(name).Count > 0 ? [] : [.. Stages.Where(stage => stage.IsLive && stage.Formerly.Contains(name, StringComparer.Ordinal))];
 }
 
 /// <summary>Every project the vault's records hold, found by any of its IDs or by its name.</summary>
@@ -63,7 +68,7 @@ internal sealed class ProjectPlaces
             List<StagePlace> stages =
             [
                 .. group.SelectMany(record => record.Stages).GroupBy(stage => KeyOf(stage.Id), StringComparer.Ordinal)
-                    .Select(stage => new StagePlace(stage.Key, stage.First().Id, [.. stage.Select(each => each.Name).Distinct(StringComparer.Ordinal)], live && !_deleted.Contains(stage.Key))),
+                    .Select(stage => new StagePlace(stage.Key, stage.First().Id, [.. stage.Select(each => each.Name).Distinct(StringComparer.Ordinal)], live && !_deleted.Contains(stage.Key), [.. stage.SelectMany(each => each.Formerly).Distinct(StringComparer.Ordinal)])),
             ];
             ProjectPlace project = new(group.Key, [.. group], stages, live);
             _byKey.Add(group.Key, project);

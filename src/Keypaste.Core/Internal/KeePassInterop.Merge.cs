@@ -491,7 +491,7 @@ internal sealed partial class KeePassInterop
             PwEntry? newer = byTime ? VersionOf(mineCurrent ? mine : theirs) : null;
             FieldsToKeep? combination = !byTime ? null
                 : IsReservedEntry(mine, theirs) ? UnreadFieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!)
-                : FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!);
+                : FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!, (mineCurrent ? mine : theirs).History);
 
             IdentifiedItem myLinks = _open.Identify(mine);
             IdentifiedItem theirLinks = _file.Identify(theirs);
@@ -644,17 +644,19 @@ internal sealed partial class KeePassInterop
         /// What only the older of two changed versions changed since the latest version both keep in history, to join the newer; null
         /// with no such version or nothing to join. A field both changed stays the newer's, the other value being in history.
         /// </summary>
-        private FieldsToKeep? FieldsOnlyTheOlderChanged(PwEntry mine, PwEntry theirs, PwEntry older, PwEntry newer)
+        private FieldsToKeep? FieldsOnlyTheOlderChanged(PwEntry mine, PwEntry theirs, PwEntry older, PwEntry newer, IEnumerable<PwEntry> newerHistory)
         {
             if (LatestSharedVersion(mine, theirs) is not { } shared)
             {
                 return null;
             }
 
+            // A field changed and put back to the shared value is one the newer changed, so its value stays.
+            List<PwEntry> since = [.. newerHistory.Where(version => Second(version.LastModificationTime) > Second(shared.LastModificationTime))];
             List<string> strings =
             [
                 .. older.Strings.Select(field => field.Key).Union(shared.Strings.Select(field => field.Key), StringComparer.Ordinal)
-                    .Where(name => !SameString(older, shared, name) && SameString(newer, shared, name)),
+                    .Where(name => !SameString(older, shared, name) && SameString(newer, shared, name) && since.TrueForAll(version => SameString(version, shared, name))),
             ];
             List<string> attachments =
             [

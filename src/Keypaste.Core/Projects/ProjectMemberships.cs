@@ -200,6 +200,14 @@ public sealed class ProjectMemberships
                     Add(project.Key, stage.Key, new ProjectItemPlace(project.Id, stage.Id, named.Project, named.Environment, Of(held, project.Key, stage.Key)));
                 }
 
+                foreach (var stage in project.LiveStagesOnce(named.Environment))
+                {
+                    if (Of(held, project.Key, stage.Key) is var once and not StageMembership.NotIn)
+                    {
+                        Add(project.Key, stage.Key, new ProjectItemPlace(project.Id, stage.Id, named.Project, named.Environment, once));
+                    }
+                }
+
                 if (stages.Count == 0)
                 {
                     Add(project.Key, named.Environment, new ProjectItemPlace(project.Id, null, named.Project, named.Environment, OfUnlinkedTag(held, named, project)));
@@ -312,9 +320,16 @@ public sealed class ProjectMemberships
             return found;
         }
 
-        if (item.Lost.Any(lost => _places.LiveMeant(lost.Project).Contains(place) && (stagePlace is null || stagePlace.Names.Contains(lost.Environment, StringComparer.Ordinal))))
+        if (item.Lost.Any(lost => _places.LiveMeant(lost.Project).Contains(place) && (stagePlace is null || stagePlace.Names.Contains(lost.Environment, StringComparer.Ordinal) || place.LiveStagesOnce(lost.Environment).Contains(stagePlace))))
         {
             found = Strictest(found, StageMembership.Left);
+        }
+
+        // A tag no link explains, spelled as the stage was before a rename, may be one the rename missed.
+        if (stagePlace is not null && item.Named.Any(named => _places.LiveMeant(named.Project).Contains(place)
+            && place.LiveStagesOnce(named.Environment).Contains(stagePlace) && !links.Exists(link => link.Named == named) && !IsCertain(item, named)))
+        {
+            found = Strictest(found, StageMembership.Asks);
         }
 
         return item.Named

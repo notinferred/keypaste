@@ -8,7 +8,7 @@ namespace Keypaste.Core.Tests;
 /// </summary>
 internal static class KeePassXcModel
 {
-    /// <summary>Merges <paramref name="source"/> into <paramref name="target"/> as <c>keepassxc-cli merge</c> does: the newer entry whole, by whole seconds, the older one and both histories behind it, one version a second.</summary>
+    /// <summary>Merges <paramref name="source"/> into <paramref name="target"/> as <c>keepassxc-cli merge</c> does: the newer entry whole, by whole seconds, the older one and both histories behind it, one version a second, trimmed to the vault's limit.</summary>
     internal static void Merge(string target, string source, string password) =>
         ForeignEdit.InFile(target, password, into => ForeignEdit.Read(source, password, from =>
         {
@@ -79,7 +79,7 @@ internal static class KeePassXcModel
                 target.LocationChanged = source.LocationChanged;
             }
 
-            MergeEntry(source, target);
+            MergeEntry(source, target, into.HistoryMaxItems);
         }
 
         foreach (var source in from.Groups)
@@ -97,7 +97,7 @@ internal static class KeePassXcModel
         }
     }
 
-    private static void MergeEntry(PwEntry source, PwEntry target)
+    private static void MergeEntry(PwEntry source, PwEntry target, int limit)
     {
         var sourceIsNewer = Second(source.LastModificationTime) > Second(target.LastModificationTime);
         SortedDictionary<long, PwEntry> versions = [];
@@ -122,7 +122,7 @@ internal static class KeePassXcModel
 
         target.History.Clear();
 
-        foreach (var version in versions.Values)
+        foreach (var version in versions.Values.Skip(limit < 0 ? 0 : Math.Max(0, versions.Count - limit)))
         {
             target.History.Add(version);
         }

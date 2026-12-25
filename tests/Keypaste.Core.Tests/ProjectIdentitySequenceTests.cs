@@ -55,8 +55,18 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
     [InlineData(639)]
     [InlineData(646)]
     [InlineData(647)]
-    public void Any_order_of_edits_and_merges_keeps_every_refusal_opens_no_project_and_loses_nothing(int seed)
+    public void Any_order_of_edits_and_merges_keeps_every_refusal_opens_no_project_and_loses_nothing(int seed) => RunOver(seed, renamesStage: false);
+
+    /// <summary>The same with no project or record deleted and a stage renamed once, in one copy: whatever the order, the stage goes by its new name after, and no other stage takes its rules.</summary>
+    [Theory]
+    [MemberData(nameof(StageSeeds))]
+    public void Any_order_of_edits_and_merges_keeps_the_rename_of_a_stage(int seed) => RunOver(seed, renamesStage: true);
+
+    public static TheoryData<int> StageSeeds() => [.. Enumerable.Range(1, 40)];
+
+    private void RunOver(int seed, bool renamesStage)
     {
+        string? renamed = null;
         // A fixed seed, so a run that fails fails again.
 #pragma warning disable CA5394
         Random random = new(seed);
@@ -148,6 +158,14 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
                         KeePassXcModel.Clone(entry, _titles[^1], Now);
                     });
                     break;
+                case 9 or 10 when renamesStage:
+                    if (renamed is null)
+                    {
+                        Step($"rename prod in {Name(copy)}");
+                        InKeypaste(copy, vault => renamed = RenameProd(vault));
+                    }
+
+                    break;
                 case 9:
                     Step($"lose the records in {Name(copy)}");
                     ForeignEdit.InFile(copy, _password, database =>
@@ -189,6 +207,13 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
         Merge(copies[0], copies[1]);
         InKeypaste(copies[0], Check);
 
+        if (renamed is not null)
+        {
+            using var vault = ClaimedVault.Open(copies[0], _password, _clock);
+            var places = ProjectMemberships.Read(vault).Places;
+            Assert.Equal(["live"], places.Projects.SelectMany(project => project.Stages).Single(stage => stage.Key == places.KeyOf(renamed)).Names);
+        }
+
         var titles = ForeignEdit.Read(copies[0], _password, database => database.RootGroup.GetEntries(true)
             .Where(entry => entry.ParentGroup.Name != "projects").Select(entry => entry.Strings.ReadSafe(PwDefs.TitleField)).Order(StringComparer.Ordinal).ToList());
         Assert.True(_titles.Order(StringComparer.Ordinal).SequenceEqual(titles, StringComparer.Ordinal), Shown($"items were lost or doubled, leaving {string.Join(' ', titles)}"));
@@ -197,6 +222,23 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
             .SelectMany(entry => entry.History.Append(entry)).SelectMany(entry => entry.Strings).Select(field => field.Value.ReadString()).ToHashSet(StringComparer.Ordinal));
         Assert.True(_values.TrueForAll(held.Contains), Shown("a value was lost"));
 #pragma warning restore CA5394
+    }
+
+    /// <summary>Renames the stage prod of the shop, under either name it goes by, and gives the stage's ID, or null where it has no such stage.</summary>
+    private static string? RenameProd(Vault vault)
+    {
+        foreach (var project in new[] { "shop", "store" })
+        {
+            var memberships = ProjectMemberships.Read(vault);
+
+            if (memberships.IdsOf(project) is [var id] && memberships.StageIdsOf(id, "prod") is [var stage]
+                && StageRename.Preview(vault, project, "prod", "live").TryApply(vault, out _))
+            {
+                return stage;
+            }
+        }
+
+        return null;
     }
 
     private DateTime Now => _clock.GetUtcNow().UtcDateTime;
