@@ -787,6 +787,13 @@ public sealed record AgentRules
     /// <summary>These rules with every field type unrecorded counting as at least a Secret, as when the file's seal does not hold.</summary>
     internal AgentRules WithRecordsFull() => this with { RecordsFull = true };
 
+    /// <summary>What these rules refuse, over the defaults, with every type not recorded counted as at least a Secret: nothing they allow, or ask in a refusal's place, is left.</summary>
+    internal AgentRules OnlyBlocks() => Defaults.WithRecordsFull() with
+    {
+        Rules = [.. Rules.Where(rule => rule.Rule == AccessRule.Block)],
+        Answers = [.. Answers.Where(answer => answer.Rule == AccessRule.Block)],
+    };
+
     private static bool Same(string left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
 
     private static bool SameItem(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);

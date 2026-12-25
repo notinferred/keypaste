@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Keypaste.Core.Home;
+using Keypaste.Core.Internal;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Upgrades;
 using Keypaste.Infrastructure;
@@ -32,6 +33,16 @@ public interface IAgentRules
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
     /// <returns>Whether the rules now hold the change.</returns>
     bool TryChange(Func<AgentRules, AgentRules> change, out string problem)
+    {
+        problem = "this keypaste process keeps no agent rules";
+        return false;
+    }
+
+    /// <summary>Starts the rules over while the file's are ignored or can't be read, keeping that file aside, once the person said so.</summary>
+    /// <param name="said">Why the rules were ignored when the person was asked, or null when they couldn't be read; nothing changes when that is no longer so.</param>
+    /// <param name="problem">Why nothing changed, otherwise empty.</param>
+    /// <returns>Whether the rules started over.</returns>
+    bool TryStartOver(string? said, out string problem)
     {
         problem = "this keypaste process keeps no agent rules";
         return false;
@@ -170,6 +181,18 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <summary>The next rules, sealed and whole, beside the file until the vault has counted them and they take its place.</summary>
     private string NextPath => Path + ".next";
 
+    /// <summary>The home's other rules files, or null for a file that is no vault's own.</summary>
+    internal RulesElsewhere? Elsewhere { get; private init; }
+
+    /// <summary>The folder rules that were started over are kept in, which nothing reads again.</summary>
+    internal const string AsideDirectoryName = "old";
+
+    // How many of a vault's rules files that were started over are kept.
+    private const int _keptAside = 3;
+
+    /// <summary>Whether there is a file at all.</summary>
+    internal bool Exists => File.Exists(Path);
+
     /// <summary>Whether a change left its next rules beside the file, so the change is under way or stopped part-way through.</summary>
     internal bool HasNext => File.Exists(NextPath);
 
@@ -217,7 +240,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <param name="vault">The vault.</param>
     /// <returns>The file.</returns>
     public static AgentRulesFile For(string? home, VaultIdentity vault) =>
-        new(KeypasteHome.AgentsPath(home, vault), KeypasteHome.HomeIdPath(home));
+        new(KeypasteHome.AgentsPath(home, vault), KeypasteHome.HomeIdPath(home)) { Elsewhere = new RulesElsewhere(home) };
 
     /// <summary>The one <c>agents.toml</c> every vault in a home shared before each vault kept its own, read only to move its rules to the vault that sealed them.</summary>
     /// <param name="home"><c>KEYPASTE_HOME</c>, or null for the default home.</param>
@@ -246,19 +269,25 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <returns>False when they cannot be read.</returns>
     internal bool TryReadNext([NotNullWhen(true)] out RulesFileRead? read) => TryReadFile(NextPath, out read, out _);
 
-    private static bool TryReadFile(string path, [NotNullWhen(true)] out RulesFileRead? read, out string problem)
+    /// <summary>What a rules file says and the seal it carries.</summary>
+    /// <param name="path">The file.</param>
+    /// <param name="read">What it says, when it could be read.</param>
+    /// <param name="problem">Why not, otherwise empty.</param>
+    /// <returns>False when it holds what keypaste cannot read.</returns>
+    internal static bool TryReadFile(string path, [NotNullWhen(true)] out RulesFileRead? read, out string problem)
     {
         byte[] bytes;
 
         try
         {
-            bytes = File.ReadAllBytes(path);
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            read = new RulesFileRead(AgentRules.Defaults, null, Present: false);
-            problem = string.Empty;
-            return true;
+            if (ReadBounded(path) is not { } held)
+            {
+                read = new RulesFileRead(AgentRules.Defaults, null, Present: false);
+                problem = string.Empty;
+                return true;
+            }
+
+            bytes = held;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -279,6 +308,40 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         read = new RulesFileRead(rules, seal, Present: true) { Covered = covered, Reset = reset };
         problem = string.Empty;
         return true;
+    }
+
+    /// <summary>A file's bytes, no further than one past the most a rules file may hold, or null when there is none; another program can put anything there, however large, or a pipe.</summary>
+    /// <exception cref="IOException">It is not a file, or can't be read.</exception>
+    private static byte[]? ReadBounded(string path)
+    {
+        try
+        {
+            using var stream = Open(path);
+
+            if (stream is null)
+            {
+                return null;
+            }
+
+            var bytes = new byte[(int)Math.Min(stream.Length, _limits.Bytes + 1)];
+            return bytes[..stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false)];
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    private static FileStream? Open(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        }
+
+        return UnixFileFacts.TryOpenRegular(File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path, out var stream, out var missing, out var problem) ? stream
+            : missing ? null
+            : throw new IOException(problem);
     }
 
     /// <summary>This home's identity, or null when there is none yet or it is not one keypaste wrote.</summary>
@@ -375,8 +438,14 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
         using var held = Hold(out problem);
 
-        if (held is null || !TryRead(out var rules, out problem))
+        if (held is null || !TryReadFile(out var read, out problem))
         {
+            return false;
+        }
+
+        if (read.Seal is not null)
+        {
+            problem = "these rules are sealed, and a change made here would end them; unlock the vault in the keypaste app, then run this again";
             return false;
         }
 
@@ -386,7 +455,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
-        return change(rules) is { } changed && TryWrite(changed, seal: null, out problem);
+        return change(read.Rules) is { } changed && TryWrite(changed, seal: null, out problem);
     }
 
     /// <summary>Writes the next rules beside the file, leaving the file as it is.</summary>
@@ -427,6 +496,68 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         }
     }
 
+    /// <summary>Moves the file aside, whatever it holds, for rules that start over. The caller holds the lock.</summary>
+    /// <param name="aside">Where it is kept, or null when there was no file.</param>
+    /// <param name="problem">Why it could not be, otherwise empty.</param>
+    /// <returns>Whether nothing is left at the file's own path.</returns>
+    internal bool TrySetAside(out string? aside, out string problem)
+    {
+        aside = null;
+        problem = string.Empty;
+
+        if (!Exists)
+        {
+            return true;
+        }
+
+        try
+        {
+            var kept = System.IO.Path.Combine(AsideDirectory, string.Create(CultureInfo.InvariantCulture, $"{AsideName}-{TimeProvider.System.GetUtcNow():yyyyMMdd'T'HHmmssfff}.toml"));
+            HomeFiles.MoveWithoutReplacing(Path, kept);
+            aside = kept;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            problem = $"{Path} could not be kept in {AsideDirectory}: {ex.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>Puts a file set aside back, when the rules did not start over after all.</summary>
+    /// <param name="aside">Where it is kept.</param>
+    internal void PutBack(string aside)
+    {
+        try
+        {
+            HomeFiles.MoveWithoutReplacing(aside, Path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // It stays where it is kept, and the vault goes on saying its rules are missing.
+        }
+    }
+
+    /// <summary>Drops all but the last few files this vault's rules were set aside in.</summary>
+    internal void DropOldest()
+    {
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(AsideDirectory, $"{AsideName}-*.toml").OrderDescending(StringComparer.Ordinal).Skip(_keptAside).ToList())
+            {
+                HomeFiles.Delete(file);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // One kept longer than it had to be is dropped the next time.
+        }
+    }
+
+    private string AsideDirectory => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!, AsideDirectoryName);
+
+    private string AsideName => System.IO.Path.GetFileNameWithoutExtension(Path);
+
     private bool TryWrite(string path, AgentRules rules, string? seal, out string problem)
     {
         ArgumentNullException.ThrowIfNull(rules);
@@ -452,7 +583,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
         var writer = new TomlWriter(_limits)
             .Comment(" What every AI agent gets on this computer. keypaste writes this file and seals it with a key the vault holds;")
-            .Comment(" a change made anywhere else is ignored, and every value is asked about, until it is set again in keypaste.");
+            .Comment(" a change made anywhere else is ignored, and every value is asked about, until you start the rules over in keypaste.");
         Render(writer, rules, numberedRuns: false, Retired.None);
 
         if (seal is not null)

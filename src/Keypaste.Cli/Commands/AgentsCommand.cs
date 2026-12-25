@@ -26,7 +26,7 @@ namespace Keypaste.Cli.Commands;
 /// agent gets (<see cref="AgentRules.LoosenedBy(Keypaste.Core.Requests.RulesChangeKind, string, string)"/>), such as a run turned on, a Block made Ask, or removing an agent whose own rules
 /// are stricter than Every agent's, is made only once the person allows it there, and a set or a forget never releases more unasked
 /// (<see cref="AgentRules.Narrowing"/>, <see cref="AgentRules.ForgettingKey"/>). With nothing holding the vault only a change
-/// that gives less can be made, and it is written unsealed, which leaves every agent at the defaults until the owner sets the rules again.
+/// that gives less can be made, and it is written unsealed, which leaves every agent at the defaults until the person starts the rules over; sealed rules are left as they are.
 /// </remarks>
 internal static class AgentsCommand
 {
@@ -60,6 +60,7 @@ internal static class AgentsCommand
         },
         new CliVerb("forget", "forget one Always allow or pick kept for an agent", Forget) { _agent, _key, CliOptions.Vault, CliOptions.Approver },
         new CliVerb("rm", "forget an agent, its own rules and what was kept for it; the app asks you first if that gives it more", Remove) { _agent, CliOptions.Vault, CliOptions.Approver },
+        new CliVerb("start-over", "start this vault's rules over while keypaste isn't using them; the app asks you first and the old file is kept", StartOver) { CliOptions.Vault, CliOptions.Approver },
         _every, CliOptions.Json, CliOptions.Vault,
     };
 
@@ -102,6 +103,26 @@ internal static class AgentsCommand
         return rule is not null
             ? Change(line, context, verb, agent, RulesChangeKind.Set, rule)
             : Change(line, context, verb, agent, run == "on" ? RulesChangeKind.RunOn : RulesChangeKind.RunOff, string.Empty);
+    }
+
+    private static int StartOver(ParseResult line, CliContext context)
+    {
+        const string verb = $"{_verb} start-over";
+
+        if (!VaultLocator.TryResolve(line, context.Environment, out _, out var locateError))
+        {
+            return Usage(context, verb, locateError);
+        }
+
+        if (OwnerAsync(line, verb, "Every agent", new RulesChangeRequest(string.Empty, RulesChangeKind.StartOver), "rules started over; the old file is kept", asks: true, context).GetAwaiter().GetResult() is { } answered)
+        {
+            return answered;
+        }
+
+        context.Refuse(
+            $"{verb}: {KeypasteHome.NoApp(context.Environment.Get(KeypasteHome.EnvironmentVariable), "the vault unlocked")}, and only the app can seal new rules. "
+            + "Unlock the vault in the keypaste app, then run this again.");
+        return ExitCode.InternalError;
     }
 
     private static int Forget(ParseResult line, CliContext context) =>
@@ -220,15 +241,15 @@ internal static class AgentsCommand
             return ExitCode.InternalError;
         }
 
-        var unsealed = $"written unsealed, since {KeypasteHome.NoApp(context.Environment.Get(KeypasteHome.EnvironmentVariable), "the vault open")}, so every agent gets the defaults, every value asked and no runs, until the rules are set again where the vault is unlocked";
+        var unsealed = $"written unsealed, since {KeypasteHome.NoApp(context.Environment.Get(KeypasteHome.EnvironmentVariable), "the vault open")}, so every agent gets the defaults, every value asked and no runs, until you start the rules over in the app with `keypaste agents start-over`";
         Record(context, verb, every ? Core.Ownership.SessionAuthority.EveryAgent : agent, $"{what}; {unsealed}");
         Done(context, shown, $"{what}; {unsealed}");
         return ExitCode.Success;
     }
 
     /// <summary>Asks the process holding the vault to make and seal the change; null when nothing holds it, never when an app is there that this process could not reach.</summary>
-    /// <remarks>A change that may loosen waits as long as a confirmation may take, since the owner asks the person whenever its own rules show it loosens anything.</remarks>
-    private static async Task<int?> OwnerAsync(ParseResult line, string verb, string shown, RulesChangeRequest change, string what, bool loosens, CliContext context)
+    /// <remarks>One the person is asked about waits as long as a confirmation may take, since the owner asks the person whenever its own rules show it loosens anything.</remarks>
+    private static async Task<int?> OwnerAsync(ParseResult line, string verb, string shown, RulesChangeRequest change, string what, bool asks, CliContext context)
     {
         if (!VaultLocator.TryResolve(line, context.Environment, out var vault, out _) || !SessionPipe.TryResolve(line, vault, context, out var pipe, out _))
         {
@@ -257,7 +278,7 @@ internal static class AgentsCommand
             return null;
         }
 
-        if (loosens)
+        if (asks)
         {
             context.Stderr.WriteLine($"{verb}: the keypaste app will ask you to allow this change, and nothing changes unless you do.");
         }
@@ -300,7 +321,7 @@ internal static class AgentsCommand
 
         if (read is { Present: true, Seal: null })
         {
-            context.Stderr.WriteLine($"{_verb}: {file.Path} is not sealed, so keypaste ignores it and every agent gets the defaults until the rules are set again where the vault is unlocked");
+            context.Stderr.WriteLine($"{_verb}: {file.Path} is not sealed, so keypaste ignores it and every agent gets the defaults until you start the rules over in the app with `keypaste agents start-over`");
         }
 
         if (line.GetValue(CliOptions.Json))

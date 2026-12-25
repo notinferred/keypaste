@@ -189,6 +189,25 @@ public sealed partial class ApproverHandler
         return true;
     }
 
+    /// <summary>Starts the ignored rules over as this owner does, once the person said so, ending each Always allow until the vault locks that the new rules no longer give.</summary>
+    /// <param name="said">Why the rules were ignored when the person was asked, or null when they couldn't be read; nothing changes when that is no longer so.</param>
+    /// <param name="problem">Why nothing changed, otherwise empty.</param>
+    /// <returns>Whether the rules started over.</returns>
+    public bool TryStartOver(string? said, out string problem)
+    {
+        if (!_rules.TryStartOver(said, out problem))
+        {
+            return false;
+        }
+
+        if (_rules.TryRead(out var after, out _))
+        {
+            _untilLocked.EndMoved(after);
+        }
+
+        return true;
+    }
+
     /// <summary>Whether a change to the rules moved how a cooldown key's field is decided, for any agent; never for a key naming no field, such as a run's.</summary>
     private bool Moved(AgentRules? before, AgentRules after, string cooldownKey)
     {

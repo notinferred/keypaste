@@ -608,6 +608,11 @@ public sealed partial class SessionAuthority : IApproverHandler
             return new RulesChangeReply(false, refusal.Reason);
         }
 
+        if (request.Change == RulesChangeKind.StartOver)
+        {
+            return await StartOverAsync(lifetime, cancellationToken).ConfigureAwait(false);
+        }
+
         var agent = request.IsEveryAgent ? EveryAgent : request.Agent;
         IReadOnlyList<string> Loosened(AgentRules rules) => rules.LoosenedBy(request.Change, request.Agent, request.Target);
         IReadOnlyList<string> loosened = _inner.TryRules(out var held, out _) ? Loosened(held) : [];
@@ -652,6 +657,53 @@ public sealed partial class SessionAuthority : IApproverHandler
             RequestRecords.RulesClient,
             prompt is null ? AuditMethod.RulesChanged : AuditMethod.Prompt,
             out _);
+    }
+
+    /// <summary>Starts the vault's rules over once the person here agreed, asking nothing while they are in use.</summary>
+    private async ValueTask<RulesChangeReply> StartOverAsync(SessionLifetime lifetime, CancellationToken cancellationToken)
+    {
+        var readable = _inner.TryRules(out _, out _);
+        var ignored = readable ? _inner.RulesIgnored : null;
+
+        if (readable && ignored is null)
+        {
+            return RulesRefused(EveryAgent, AuditMethod.Failed, "this vault's agent rules are in use, so there is nothing to start over", lifetime);
+        }
+
+        var prompt = new TerminalEditPrompt
+        {
+            Command = $"{RequestRecords.RulesClient} start-over",
+            Item = "Every agent",
+            Changes = ignored switch
+            {
+                SealedAgentRules.MayBeCopyText =>
+                [
+                    "this vault gets agent rules of its own",
+                    "what the other vault's rules block stays blocked here; nothing they allow holds",
+                ],
+                SealedAgentRules.MissingText =>
+                [
+                    "this vault's agent rules start over, since the ones it had are missing",
+                    "nothing you allowed or blocked in them holds; set again what you want blocked",
+                ],
+                SealedAgentRules.NewerText =>
+                [
+                    "this vault's agent rules start over; the ones it has belong to a newer copy of this vault",
+                    "that copy then asks about everything too; open it instead to keep using its rules",
+                    "the old rules file is kept in keypaste's folder and isn't used",
+                ],
+                _ =>
+                [
+                    "this vault's agent rules start over, since keypaste can't use the ones it has",
+                    "nothing you allowed or blocked in them holds; set again what you want blocked",
+                    "the old rules file is kept in keypaste's folder and isn't used",
+                ],
+            },
+        };
+
+        return await ConfirmAsync(prompt, lifetime, cancellationToken).ConfigureAwait(false) is { } refused
+            ? RulesRefused(EveryAgent, refused.Method, refused.Reason, lifetime)
+            : Changed(EveryAgent, (out string problem) => _inner.TryStartOver(ignored, out problem), AuditActor.Terminal, RequestRecords.RulesClient, AuditMethod.Prompt, out _);
     }
 
     /// <summary>What a change to Every agent's rules is recorded as being about, as the app records it.</summary>
@@ -733,6 +785,14 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(surface);
 
+        return Changed(agent, (out string problem) => _inner.TryChangeRules(change, agent, out problem), actor, surface, granted, out said);
+    }
+
+    private delegate bool RulesEdit(out string problem);
+
+    /// <summary>Makes one change to the rules while the vault is unlocked and records it on its own line.</summary>
+    private RulesChangeReply Changed(string agent, RulesEdit edit, AuditActor actor, string surface, AuditMethod granted, out string said)
+    {
         var lifetime = Live();
         var changed = false;
 
@@ -744,7 +804,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             try
             {
-                changed = _inner.TryChangeRules(change, agent, out said);
+                changed = edit(out said);
             }
             catch (ArgumentException refused)
             {

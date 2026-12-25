@@ -340,7 +340,10 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
         }
 
         Problem = string.Empty;
-        Ignored = ignored is null ? string.Empty : $"{char.ToUpperInvariant(ignored[0])}{ignored[1..]}. Until then every value is asked about and no agent may run commands.";
+
+        // keypaste is written in lower case even where it begins a sentence.
+        Ignored = ignored is null ? string.Empty
+            : $"{(ignored.StartsWith("keypaste", StringComparison.Ordinal) ? ignored : Capitalized(ignored))}. Every value that isn't blocked is asked about, and no agent may run commands.";
         _held = rules;
         SetProperty(ref _showsLinkedHosts, rules.ShowsLinkedHosts, nameof(ShowsLinkedHosts));
         SetProperty(ref _runsCommands, rules.EveryAgentRuns, nameof(RunsCommands));

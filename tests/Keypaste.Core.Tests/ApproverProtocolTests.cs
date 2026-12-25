@@ -242,6 +242,7 @@ public sealed class ApproverProtocolTests
     [Theory]
     [InlineData(RulesChangeKind.EveryRunOn)]
     [InlineData(RulesChangeKind.EveryRunOff)]
+    [InlineData(RulesChangeKind.StartOver)]
     public void AChangeToEveryAgentNamesNoAgent(RulesChangeKind change)
     {
         var request = new RulesChangeRequest(string.Empty, change) { Vault = "/v.kdbx", Session = "s" };

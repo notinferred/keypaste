@@ -73,6 +73,7 @@ public static class ApproverWire
         RulesChangeKind.Forget => "forget",
         RulesChangeKind.EveryRunOn => "every-run-on",
         RulesChangeKind.EveryRunOff => "every-run-off",
+        RulesChangeKind.StartOver => "start-over",
         _ => "remove",
     };
 

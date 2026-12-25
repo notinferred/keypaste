@@ -233,7 +233,7 @@ public sealed class AgentRulesViewModelTests : IDisposable
         using var model = new AgentRulesViewModel(_authority);
 
         Assert.True(model.IsIgnored);
-        Assert.StartsWith("Agent rules were changed outside keypaste", model.Ignored, StringComparison.Ordinal);
+        Assert.StartsWith("keypaste isn't using this vault's agent rules, because their file doesn't match the vault. Every value that isn't blocked", model.Ignored, StringComparison.Ordinal);
         Assert.True(Choice(model, FieldType.Secret, AccessRule.Ask).IsChosen);
     }
 

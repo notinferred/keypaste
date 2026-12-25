@@ -108,6 +108,29 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(edited, File.ReadAllText(_file.Path));
     }
 
+    /// <summary>
+    /// While the rules are ignored a card is still answered: Always allow until the vault locks holds as ever, and one that would last longer
+    /// gives this request its value, isn't kept, and says why.
+    /// </summary>
+    [Theory]
+    [InlineData(AlwaysAllowLasts.UntilLocked, 1)]
+    [InlineData(AlwaysAllowLasts.UntilRemoved, 2)]
+    public async Task An_Always_allow_while_the_rules_are_ignored_answers_the_request(AlwaysAllowLasts lasts, int asked)
+    {
+        Assert.True(_rules.TryChange(rules => rules with { AlwaysAllowLasts = lasts }, out var problem), problem);
+        Assert.True(_file.TryWrite(AgentRules.Defaults.Allowing(FieldType.Secret), seal: null, out problem), problem);
+        var edited = File.ReadAllText(_file.Path);
+        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+
+        var first = await RequestAsync();
+        var second = await RequestAsync();
+
+        Assert.Equal((_password, _password), (first.Value, second.Value));
+        Assert.Equal(asked, _channel.Asked);
+        Assert.Equal(lasts == AlwaysAllowLasts.UntilRemoved, _log.Text().Contains("could not keep Always allow: keypaste isn", StringComparison.Ordinal));
+        Assert.Equal(edited, File.ReadAllText(_file.Path));
+    }
+
     /// <summary>With no record in the vault, a new Always allow lasts until the vault locks.</summary>
     [Fact]
     public void Always_allow_lasts_until_the_vault_locks_when_the_vault_holds_no_record()
@@ -367,6 +390,25 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.True(_rules.TryRead(out var rules, out _));
         Assert.Equal(AccessRule.Block, rules.RuleFor(new RuledType(FieldType.Note), _agent));
         Assert.Contains("\"method\":\"rules-changed\"", _log.Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Rules that are ignored start over only once the person here agrees, so an owner with nobody to ask leaves them, and rules in use are not asked about.</summary>
+    [Fact]
+    public async Task Starting_over_from_keypaste_agents_is_never_made_unasked()
+    {
+        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        var connection = await AttachAsync();
+        var request = new RulesChangeRequest(string.Empty, RulesChangeKind.StartOver) { Vault = VaultPath, Session = "session-one" };
+
+        var inUse = await _authority.ChangeRulesAsync(request, connection, Token);
+        Assert.True(_file.TryWrite(AgentRules.Defaults.Allowing(FieldType.Secret), seal: null, out problem), problem);
+        var edited = File.ReadAllText(_file.Path);
+        var asked = await _authority.ChangeRulesAsync(request, connection, Token);
+
+        Assert.Equal((false, false), (inUse.Changed, asked.Changed));
+        Assert.Contains("in use", inUse.Reason, StringComparison.Ordinal);
+        Assert.Contains(IApproverHandler.TakesNoTerminalEdits, asked.Reason, StringComparison.Ordinal);
+        Assert.Equal(edited, File.ReadAllText(_file.Path));
     }
 
     /// <summary>A set and a forget over the pipe are made and sealed by the owner when they give less, and refused when they would give more.</summary>

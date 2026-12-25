@@ -230,6 +230,43 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.DoesNotContain("\"kind\":\"agent\"", _harness.Out, StringComparison.Ordinal);
     }
 
+    /// <summary>With nothing holding the vault, a change for less leaves sealed rules as they are, since writing them unsealed would end them all.</summary>
+    [Fact]
+    public void With_nothing_holding_the_vault_sealed_rules_are_left()
+    {
+        Directory.CreateDirectory(Home);
+        Assert.True(Rules.TryWrite(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block), seal: new string('a', 64), out var problem), problem);
+        var before = File.ReadAllText(Rules.Path);
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "text=block"));
+
+        Assert.Contains("unlock the vault in the keypaste app", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(Rules.Path));
+    }
+
+    /// <summary>Rules that are ignored start over only once the person at the process holding the vault allows it, and never with no such process.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Ignored_rules_start_over_only_once_the_person_allows_it(bool allows)
+    {
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "start-over"));
+        Assert.Contains("Unlock the vault in the keypaste app", _harness.Err, StringComparison.Ordinal);
+
+        await using var owner = SessionOwner.Start(_harness, records: true);
+        owner.Settings.Rules = AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block);
+        owner.Settings.Ignored = SealedAgentRules.IgnoredText;
+        owner.Asked.Change = allows ? ApprovalAnswer.ApprovedOnce : ApprovalAnswer.Denied;
+
+        _harness.AssertExit(allows ? ExitCode.Success : ExitCode.Refused, _harness.Run("agents", "start-over", "--vault", _harness.VaultPath));
+
+        var asked = Assert.Single(owner.Asked.Changes);
+        Assert.Equal(("Every agent", "keypaste agents start-over"), (asked.Item, asked.Command));
+        Assert.Contains(asked.Changes, change => change.Contains("the old rules file is kept", StringComparison.Ordinal));
+        Assert.Equal(allows ? null : SealedAgentRules.IgnoredText, owner.Settings.Ignored);
+        Assert.Equal(allows ? AccessRule.Ask : AccessRule.Block, owner.Settings.Rules.ForTarget(new RuledType(FieldType.Note)).Rule);
+    }
+
     /// <summary>With nothing holding the vault, nothing can be sealed: turning run on is refused, and a change for less is written unsealed, which no owner follows.</summary>
     [Fact]
     public void With_nothing_holding_the_vault_only_less_is_written_and_unsealed()

@@ -70,6 +70,7 @@ public sealed partial class HomeContents
     private static readonly (string Folder, HomeEntryKind Kind, Regex Name)[] _folders =
     [
         (KeypasteHome.AgentsDirectoryName, HomeEntryKind.Settings, VaultToml()),
+        ($"{KeypasteHome.AgentsDirectoryName}/{Agents.AgentRulesFile.AsideDirectoryName}", HomeEntryKind.Settings, OldVaultToml()),
         (KeypasteHome.FoldersDirectoryName, HomeEntryKind.Settings, VaultJson()),
         (KeypasteHome.SaveCountsDirectoryName, HomeEntryKind.Settings, VaultKey()),
         (KeypasteHome.CrashReportsDirectoryName, HomeEntryKind.Delete, CrashFile()),
@@ -241,7 +242,12 @@ public sealed partial class HomeContents
     // One of keypaste's own folders, whose files each have a name keypaste gives; false when it is no such folder.
     private static bool SortKnown(DirectoryInfo folder, string path, List<HomeEntry> files, List<HomeEntry> folders, List<string> others)
     {
-        if (Array.Find(_folders, known => known.Folder == folder.Name) is not { Folder: not null } known)
+        return SortKnown(folder, folder.Name, path, files, folders, others);
+    }
+
+    private static bool SortKnown(DirectoryInfo folder, string knownAs, string path, List<HomeEntry> files, List<HomeEntry> folders, List<string> others)
+    {
+        if (Array.Find(_folders, known => known.Folder == knownAs) is not { Folder: not null } known)
         {
             return false;
         }
@@ -258,7 +264,7 @@ public sealed partial class HomeContents
             {
                 files.Add(new HomeEntry(HomeEntryKind.Delete, $"{path}/{inside.Name}"));
             }
-            else
+            else if (inside is not DirectoryInfo nested || IsLink(nested) || !SortKnown(nested, $"{knownAs}/{nested.Name}", $"{path}/{nested.Name}", files, folders, others))
             {
                 others.Add($"{path}/{inside.Name}");
             }
@@ -387,6 +393,9 @@ public sealed partial class HomeContents
 
     [GeneratedRegex(@"\A[0-9a-f]{16}\.toml(\.lock|\.next)?\z")]
     private static partial Regex VaultToml();
+
+    [GeneratedRegex(@"\A[0-9a-f]{16}-[0-9]{8}T[0-9]{9}\.toml\z")]
+    private static partial Regex OldVaultToml();
 
     [GeneratedRegex(@"\A[0-9a-f]{16}\.json\z")]
     private static partial Regex VaultJson();

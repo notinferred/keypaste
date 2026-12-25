@@ -6,7 +6,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// Changes to a vault's agent rules lose none of each other, a reader never sees a change half made, one that stops part-way through is
-/// settled by the next read, and rules that are ignored stay as they are until the person changes one.
+/// settled by the next read, and rules that are ignored stay as they are until the person starts them over.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class SealedAgentRulesWriteTests : IDisposable
@@ -183,7 +183,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
         File.WriteAllText(NextPath, never);
 
         Assert.Equal(AccessRule.Ask, Read(rules).ForTarget(new RuledType(FieldType.Secret)).Rule);
-        Assert.Equal(SealedAgentRules.IgnoredText, rules.Ignored);
+        Assert.Equal(SealedAgentRules.MissingText, rules.Ignored);
     }
 
     /// <summary>A save that is refused leaves the rules as they were and nothing beside them.</summary>
@@ -217,11 +217,11 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
 
         using (var restored = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword))
         {
-            LeavesIgnoredRules(restored, kept);
+            LeavesIgnoredRules(restored, kept, SealedAgentRules.NewerText);
 
-            // The vault's file changed under this unlock, so even the person's own change waits for the newer vault.
+            // The vault's file changed under this unlock, so even starting over waits for the newer vault.
             File.WriteAllBytes(VaultPath, newer);
-            Assert.False(Over(restored).TryChange(rules => rules.WithRun("gemini-cli", run: true), out var problem));
+            Assert.False(Over(restored).TryStartOver(SealedAgentRules.NewerText, out var problem));
             Assert.Contains("lock and unlock", problem, StringComparison.Ordinal);
             Assert.Equal(kept, File.ReadAllText(_file.Path));
         }
@@ -239,7 +239,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
         Assert.True(_file.TryReadFile(out var read, out _));
         Assert.True(_file.TryWrite(read.Rules.Allowing(FieldType.Secret), read.Seal, out var problem), problem);
 
-        LeavesIgnoredRules(_vault, File.ReadAllText(_file.Path));
+        LeavesIgnoredRules(_vault, File.ReadAllText(_file.Path), SealedAgentRules.IgnoredText);
     }
 
     /// <summary>A rules file gone though the vault counted one is said to be ignored, and no lock makes a new one.</summary>
@@ -249,8 +249,9 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
         Change(_rules, rules => rules.Ruling(FieldType.Text, AccessRule.Block));
         File.Delete(_file.Path);
 
-        LeavesIgnoredRules(_vault, kept: null);
+        LeavesIgnoredRules(_vault, kept: null, SealedAgentRules.MissingText);
 
+        Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out var problem), problem);
         Change(_rules, rules => rules.WithRun(_agent, run: true));
         Assert.True(Read(_rules).Runs(_agent));
         Assert.Null(_rules.Ignored);
@@ -314,20 +315,20 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     /// <summary>Whether the vault keeps a seal for any home.</summary>
     internal static bool HoldsKeptSeal(Vault vault) => vault.ReadRecords(ReservedGroups.Keys, "seal").Any(record => record.Value is { Length: > 0 });
 
-    private void LeavesIgnoredRules(Vault vault, string? kept)
+    private void LeavesIgnoredRules(Vault vault, string? kept, string reason)
     {
         var rules = Over(vault);
         Assert.False(Read(rules).Runs(_agent));
-        Assert.Equal(SealedAgentRules.IgnoredText, rules.Ignored);
+        Assert.Equal(reason, rules.Ignored);
 
         _ = vault.Types.Effective("0b1c", "token", FieldType.Secret);
         Assert.True(SealedAgentRules.HoldsSeenTypes(vault));
         Assert.False(SealedAgentRules.TryRecordSeenAtClose(_file, vault, out var problem));
 
-        Assert.Equal(SealedAgentRules.IgnoredText, problem);
+        Assert.StartsWith(reason, problem, StringComparison.Ordinal);
         Assert.Equal(kept, File.Exists(_file.Path) ? File.ReadAllText(_file.Path) : null);
         Assert.False(Read(rules).Runs(_agent));
-        Assert.Equal(SealedAgentRules.IgnoredText, rules.Ignored);
+        Assert.Equal(reason, rules.Ignored);
     }
 
     /// <summary>Makes a change that ends, as a crash ends it, once the vault saved it or just before.</summary>
