@@ -375,6 +375,13 @@ public sealed class LinkedAccess
             // A tag that surely means one of two projects sharing its name leaves the other only as a place the item may be in.
             List<ItemPlace> held = [.. places.Where(place => place.Membership is StageMembership.Member or StageMembership.Asks)
                 .GroupBy(place => place.Named).SelectMany(same => same.Any(place => place.Membership == StageMembership.Member) ? same.Where(place => place.Membership == StageMembership.Member) : same)];
+
+            // One that was deleted holds no item that is in another, though its tag may have been put on again; what it refused still does.
+            if (held.Exists(place => place.Membership == StageMembership.Member))
+            {
+                held.RemoveAll(place => place.Membership == StageMembership.Asks && _map.IsGone(place));
+            }
+
             List<ItemPlace> asked = [.. held.Where(place => place.Named == askedIn)];
             var judged = asked.Count > 0 ? asked : held;
             var isCertain = asked.Count > 0 && asked.TrueForAll(place => place.Membership == StageMembership.Member);
@@ -579,7 +586,7 @@ public sealed class LinkedAccess
 
     private bool IsOf(StageKind kind, ItemPlace at) =>
         kind == StageKind.Any
-        || (at.Stage is not null && _map.HasStage(at.Stage) ? _production.Contains(at.Stage) : EnvProfileNames.IsProtected(at.Named.Stage)) == (kind == StageKind.Production);
+        || ((at.Stage is not null && _production.Contains(at.Stage)) || ((at.Stage is null || !_map.HasStage(at.Stage)) && EnvProfileNames.IsProtected(at.Named.Stage))) == (kind == StageKind.Production);
 
     /// <summary>
     /// Whether everything one sentence is about lies within the other, both covering the request: an item is inside the project, stage,
