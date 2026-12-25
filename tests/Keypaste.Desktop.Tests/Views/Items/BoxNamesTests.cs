@@ -125,14 +125,6 @@ public sealed class BoxNamesTests
         Assert.Equal(rows.Count, rows.Select(row => row.Label).Distinct().Count());
     });
 
-    [Fact]
-    public Task A_project_variable_s_new_value_says_whose_it_is() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-box-names-variable-");
-        var said = Said(((MaskedInput)shell.OpenField("ReplacementEnvValue")).Editor!);
-        Assert.Matches("^New value of [A-Z_]+$", said);
-    });
-
     private static NewItemViewModel NewItem(RenderedShell shell, ItemTemplate kind)
     {
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);

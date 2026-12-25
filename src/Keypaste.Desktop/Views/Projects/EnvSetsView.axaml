@@ -559,7 +559,7 @@
                                                                  DataValidationErrors.HasErrors="{Binding $parent[ItemsControl].((vm:EnvProjectViewModel)DataContext).HasReplaceProblem, FallbackValue={x:False}}"
                                                                  Sink="{Binding ReplacementValue}"
                                                                  MaskedLength="{Binding ReplacementValue.MaskedLength}"
-                                                                 AutomationProperties.Name="{Binding DisplayKey, StringFormat={x:Static res:Strings.NewValueOfValue}}" />
+                                                                 AutomationProperties.Name="{x:Static res:Strings.NewValue}" />
                                                 <Button x:Name="ReplacementEnvGenerate" Grid.Column="1"
                                                         Classes="icon ghost sm"
                                                         VerticalAlignment="Center"

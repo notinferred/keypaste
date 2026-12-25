@@ -944,7 +944,6 @@ public static class Strings
     public static string NewStage => Manager.GetString("NewStage", CultureInfo.CurrentUICulture)!;
     public static string NewStageLabel => Manager.GetString("NewStageLabel", CultureInfo.CurrentUICulture)!;
     public static string NewValue => Manager.GetString("NewValue", CultureInfo.CurrentUICulture)!;
-    public static string NewValueOfValue => Manager.GetString("NewValueOfValue", CultureInfo.CurrentUICulture)!;
     public static string NewVariable => Manager.GetString("NewVariable", CultureInfo.CurrentUICulture)!;
     public static string NewVariableName => Manager.GetString("NewVariableName", CultureInfo.CurrentUICulture)!;
     public static string NewVariableValue => Manager.GetString("NewVariableValue", CultureInfo.CurrentUICulture)!;
