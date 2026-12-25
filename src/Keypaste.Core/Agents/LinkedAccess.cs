@@ -493,7 +493,7 @@ public sealed class LinkedAccess
 
         // The person who named the very field said which it is, for whom they said it.
         var isNamed = onItem.Exists(placed => placed.Place.Field is not null);
-        var unsure = sentences.Where(placed => ((placed.State == PlaceState.Unknown && !GivesWay(placed)) || (!isNamed && MayBeRenamed(placed, asked))) && (neversOnly ? placed.Answer == AccessRule.Block : placed.Answer != AccessRule.Allow) && IsAbout(placed, asked, action))
+        var unsure = sentences.Where(placed => ((placed.State == PlaceState.Unknown && !GivesWay(placed)) || ((!isNamed || asked.Item.IsFormerUnread) && MayBeRenamed(placed, asked))) && (neversOnly ? placed.Answer == AccessRule.Block : placed.Answer != AccessRule.Allow) && IsAbout(placed, asked, action))
             .MinBy(placed => placed.Sentence.Id, StringComparer.Ordinal);
         var isDoubted = action != AccessActions.None
             && (MayBe.Count > 0 || (asked.In is { Membership: not StageMembership.Member } && onItem.Count == 0));
@@ -509,11 +509,14 @@ public sealed class LinkedAccess
     private List<PlacedSentence> YesesOn(IReadOnlyList<PlacedSentence> sentences, Case asked, AccessActions action) =>
         [.. sentences.Where(placed => placed.Answer == AccessRule.Allow && placed.Place.Item is not null && Covers(placed, asked, action))];
 
-    /// <summary>Whether a sentence is a never on another field of the item, which held none of the name asked for when it was said.</summary>
+    /// <summary>
+    /// Whether a sentence is a never on another field of the item, which held none of the name asked for when it was said, or an ask or
+    /// never on any other while the names its fields had can't be read.
+    /// </summary>
     private static bool MayBeRenamed(PlacedSentence placed, Case asked) =>
-        placed is { IsElsewhere: false, Answer: AccessRule.Block, Place: { Field: { } field, Item: { } item } }
+        placed is { IsElsewhere: false, Place: { Field: { } field, Item: { } item } } && (placed.Answer == AccessRule.Block || (asked.Item.IsFormerUnread && placed.Answer == AccessRule.Ask))
         && string.Equals(item, asked.Item.Id, StringComparison.Ordinal)
-        && asked.Request.Field != field && asked.Request.Field.IsCustom && !placed.Sentence.OtherFields.Contains(asked.Request.Field);
+        && asked.Request.Field != field && asked.Request.Field.IsCustom && (asked.Item.IsFormerUnread || !placed.Sentence.OtherFields.Contains(asked.Request.Field));
 
     /// <summary>What the sentences covering a request come to, or null when none does.</summary>
     private AccessDecision? Weighed(IReadOnlyList<PlacedSentence> sentences, Case asked, AccessActions action)

@@ -106,11 +106,15 @@ internal sealed partial class KeePassInterop
         ulong used = pwEntry.UsageCount;
 
         HiddenNotes hidden = HiddenNotesOf(pwEntry);
+        FormerNames former = FormerNamesOf(pwEntry);
         pwEntry.RestoreFromBackup(order[index], null);
         TrimHistory(pwEntry);
 
         // A version KeePassXC kept holds no custom data, so a note hidden now stays hidden whatever the version says.
         WriteHiddenNotes(pwEntry, hidden.With(HiddenNotesOf(pwEntry)));
+
+        // The version may hold a field under another name than what was said of it since.
+        WriteFormerNames(pwEntry, former.With(FormerNamesOf(pwEntry)));
 
         SetField(pwEntry, PwDefs.TitleField, title);
 

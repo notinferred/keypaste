@@ -21,6 +21,9 @@ internal sealed record MappedItem(string Id, EntryName? Name, IReadOnlyList<stri
 
     /// <summary>The names each custom field had, for those renamed in keypaste.</summary>
     internal IReadOnlyDictionary<RequestSubject, IReadOnlyList<RequestSubject>> Former { get; init; } = new Dictionary<RequestSubject, IReadOnlyList<RequestSubject>>();
+
+    /// <summary>Whether those names are kept in a form this keypaste can't read, so any custom field may be one a sentence names otherwise.</summary>
+    internal bool IsFormerUnread { get; init; }
 }
 
 /// <summary>One live folder.</summary>

@@ -473,11 +473,13 @@ internal sealed partial class KeePassInterop
         foreach (PwEntry entry in group.Entries)
         {
             var id = Convert.ToHexStringLower(entry.Uuid.UuidBytes);
+            FormerNames former = FormerNamesOf(entry);
             items.Add(new MappedItem(id, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }, TagsOf(entry), within)
             {
                 Held = Identify(entry),
                 Kind = KindOf(entry),
-                Former = FormerNamesOf(entry).ToDictionary(field => RequestSubject.OfField(field.Key), field => (IReadOnlyList<RequestSubject>)[.. field.Value.Select(RequestSubject.OfField)]),
+                Former = former.Names.ToDictionary(field => RequestSubject.OfField(field.Key), field => (IReadOnlyList<RequestSubject>)[.. field.Value.Select(RequestSubject.OfField)]),
+                IsFormerUnread = former.Unread is not null,
                 Subjects = [.. entry.Strings.Select(field => field.Key).Where(field => !PwDefs.IsStandardField(field)).Select(RequestSubject.OfField), .. entry.Binaries.Select(attachment => RequestSubject.OfAttachment(attachment.Key))],
             });
         }
