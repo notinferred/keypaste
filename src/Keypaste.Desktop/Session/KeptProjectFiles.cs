@@ -37,6 +37,11 @@ internal sealed class KeptProjectFiles(EnvFileKeeper? keeper) : IProjectFiles
     public Task<string?> KeepAsync(string project, string folder, string environment, EnvFileKeep keep) => AskAsync(
         files =>
         {
+            if (files.Unsaveable is { } refusal)
+            {
+                return Said(refusal);
+            }
+
             if (keep.IgnoreInGit && files.IgnoreInGit(folder, KeptEnvFiles.FileName, out var error) == GitIgnoreOutcome.Failed)
             {
                 return Said(error);

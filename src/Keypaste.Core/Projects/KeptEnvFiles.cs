@@ -371,6 +371,9 @@ public sealed partial class KeptEnvFiles(
     public KeptEnvResult AcceptGit(string folder, string name, KeptEnvGit told) =>
         Change(folder, name, (current, choice) => Choose(current.Home, choice.Folder, choice.Name, _ => choice with { GitTold = told }));
 
+    /// <summary>Why the vault can't be changed now, for a caller to ask before it changes anything beside it; null when it can.</summary>
+    public string? Unsaveable => open() is { WriteBlock: { } block } ? VaultWriteBlocks.Why(block) : null;
+
     /// <summary>Adds the file to the folder's .gitignore, which leaves a file Git already tracks tracked.</summary>
     /// <param name="folder">The folder.</param>
     /// <param name="name">The file's name.</param>
@@ -582,18 +585,6 @@ public sealed partial class KeptEnvFiles(
                 return new KeptEnvResult(false, "the file was changed by hand, so it isn't removed until that is settled", StateOf(choice));
             }
 
-            if (look.Bytes is { } bytes)
-            {
-                List<string> names = [.. look.Text!.Names];
-                var logged = false;
-                var removed = KeptEnvDisk.Remove(look.Path, bytes, () => Ready(choice, look, () => logged = Log(person, EnvFileAct.Remove, true, path, project, stage, names)));
-
-                if (removed != KeptEnvDiskProblem.None)
-                {
-                    LogFailure(logged, person, EnvFileAct.Remove, path, project, stage, names);
-                    return new KeptEnvResult(false, Words(removed), StateOf(choice));
-                }
-            }
         }
 
         if (!Log(person, EnvFileAct.Off, true, path, project, stage, []))
@@ -607,6 +598,22 @@ public sealed partial class KeptEnvFiles(
         {
             LogFailure(true, person, EnvFileAct.Off, path, project, stage, []);
             return new KeptEnvResult(false, saved.Reason, StateOf(choice));
+        }
+
+        // The vault has agreed by now, so a refused save leaves the file as it is.
+        if (removeFile && look.Bytes is { } bytes)
+        {
+            List<string> names = [.. look.Text!.Names];
+            var logged = false;
+            var removed = KeptEnvDisk.Remove(look.Path, bytes, () => Ready(choice, look, () => logged = Log(person, EnvFileAct.Remove, true, path, project, stage, names)));
+
+            if (removed != KeptEnvDiskProblem.None)
+            {
+                LogFailure(logged, person, EnvFileAct.Remove, path, project, stage, names);
+                LogFailure(true, person, EnvFileAct.Off, path, project, stage, []);
+                save(vault => KeptEnvChoices.Write(vault, current.Home, [.. KeptEnvChoices.Read(vault, current.Home), choice]));
+                return new KeptEnvResult(false, Words(removed), StateOf(choice));
+            }
         }
 
         var copies = ClearCopies(choice.Folder, choice.Name, current.Key);

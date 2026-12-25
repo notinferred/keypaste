@@ -135,6 +135,97 @@ public sealed partial class KeptEnvFilesTests
         Assert.Null(Assert.Single(_files.Folders).File);
     }
 
+    /// <summary>The disk is asked nothing until the vault has agreed, whether its file is marked read-only or the save fails some other way.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_file_stays_as_it_is_when_the_vault_refuses_to_stop_keeping_it(bool marked)
+    {
+        TurnOn();
+        var before = File.ReadAllBytes(EnvPath);
+
+        var off = Refused(marked, () => _files.TurnOff(_folder.Path_, ".env", removeFile: true));
+
+        Assert.False(off.Done);
+        Assert.Equal(before, File.ReadAllBytes(EnvPath));
+        Assert.Equal(KeptEnvStatus.UpToDate, Assert.Single(_files.Refresh()).Status);
+        Assert.DoesNotContain(_log, line => line.Args.Field == "remove");
+
+        Assert.True(_files.TurnOff(_folder.Path_, ".env", removeFile: true).Done);
+        Assert.False(File.Exists(EnvPath));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void The_file_an_import_read_stays_as_it_is_when_the_vault_refuses(bool marked, bool kept)
+    {
+        if (kept)
+        {
+            TurnOn();
+        }
+
+        var read = Written($"API_KEY={_devKey}\nPORT=8080\n");
+
+        var removed = Refused(marked, () => _files.RemoveImported(_folder.Path_, "app", "dev", read));
+
+        Assert.False(removed.Done);
+        Assert.Equal($"API_KEY={_devKey}\nPORT=8080\n", File.ReadAllText(EnvPath));
+        Assert.Equal(kept ? 1 : 0, _files.Folders.Count);
+        Assert.True(_files.RemoveImported(_folder.Path_, "app", "dev", read).Done);
+        Assert.False(File.Exists(EnvPath));
+    }
+
+    [Fact]
+    public void A_file_that_could_not_be_removed_is_kept_as_before()
+    {
+        TurnOn();
+        _whileRemoving = () => File.AppendAllText(EnvPath, "MINE=made-up\n");
+
+        Assert.False(_files.TurnOff(_folder.Path_, ".env", removeFile: true).Done);
+
+        Assert.Contains("MINE=made-up", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+        Assert.Equal(KeptEnvStatus.ChangedByHand, Assert.Single(_files.Refresh()).Status);
+    }
+
+    [Fact]
+    public void A_folder_whose_imported_file_could_not_be_removed_is_not_linked_by_it()
+    {
+        var read = Written($"API_KEY={_devKey}\nPORT=8080\n");
+        _whileRemoving = () => File.AppendAllText(EnvPath, "MINE=made-up\n");
+
+        Assert.False(_files.RemoveImported(_folder.Path_, "app", "dev", read).Done);
+
+        Assert.True(File.Exists(EnvPath));
+        _files.Refresh();
+        Assert.Empty(_files.Folders);
+    }
+
+    [Fact]
+    public void A_vault_that_cannot_be_written_says_why_before_anything_is_changed()
+    {
+        Assert.Null(_files.Unsaveable);
+
+        using (ReadOnlyMark.Put(ReadOnlyMark.File, _vault.Path))
+        {
+            Assert.Equal(ReadOnlyMark.Why(ReadOnlyMark.File), _files.Unsaveable);
+        }
+
+        Assert.Null(_files.Unsaveable);
+    }
+
+    // The app's own save says a refusal as a result, where the vault throws it.
+    private KeptEnvResult Refused(bool marked, Func<KeptEnvResult> act)
+    {
+        using var mark = marked ? ReadOnlyMark.Put(ReadOnlyMark.File, _vault.Path) : null;
+        _saves = marked;
+        var done = act();
+        _saves = true;
+        return done;
+    }
+
     [Fact]
     public void A_file_with_a_line_that_was_not_taken_is_never_removed()
     {

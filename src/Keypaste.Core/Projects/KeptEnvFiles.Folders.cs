@@ -194,7 +194,6 @@ public sealed partial class KeptEnvFiles
                 return new KeptEnvResult(false, $"{lacks} in the file isn't in {project}/{stage}, so the file stays", null);
             }
 
-            // The file goes whatever becomes of the link, so a folder that can't be linked is said before.
             if (OtherLinked(current, at, project) is { } refusal)
             {
                 return new KeptEnvResult(false, refusal, null);
@@ -205,6 +204,12 @@ public sealed partial class KeptEnvFiles
                 return off;
             }
 
+            // Linked before the file goes, so a refused save leaves the file as it is.
+            if (Link(at, project, stage) is { Done: false } unlinked)
+            {
+                return unlinked;
+            }
+
             var file = Path.Combine(at, FileName);
             var logged = false;
             var removed = KeptEnvDisk.Remove(path, bytes, () => (logged = Log(person, EnvFileAct.Remove, true, file, project, stage, [])) ? KeptEnvDiskProblem.None : KeptEnvDiskProblem.NotLogged);
@@ -212,10 +217,17 @@ public sealed partial class KeptEnvFiles
             if (removed != KeptEnvDiskProblem.None)
             {
                 LogFailure(logged, person, EnvFileAct.Remove, file, project, stage, []);
+
+                if (!current.Links.Any(link => link.IsAt(at)))
+                {
+                    Unlink(at);
+                }
+
                 return new KeptEnvResult(false, removed == KeptEnvDiskProblem.ChangedMeanwhile ? ChangedSinceRead : Words(removed), null);
             }
 
-            return Link(at, project, stage);
+            Follow();
+            return new KeptEnvResult(true, string.Empty, null);
         }
     }
 
