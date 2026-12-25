@@ -23,8 +23,9 @@ public static class EnvReferenceResolution
     /// <param name="vault">The open vault.</param>
     /// <param name="document">The variables the run names.</param>
     /// <param name="clock">What expiry is judged against.</param>
+    /// <param name="usesExpired">Whether an expired variable is released, its source saying since when, for a caller that shows a person that date first.</param>
     /// <returns>The variables in the order the run names them, or why none of them.</returns>
-    public static EnvResolved Resolve(Vault vault, EnvReferenceDocument document, TimeProvider clock)
+    public static EnvResolved Resolve(Vault vault, EnvReferenceDocument document, TimeProvider clock, bool usesExpired = false)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(document);
@@ -89,7 +90,7 @@ public static class EnvReferenceResolution
                 case EnvReference env:
                     if (!sets.TryGetValue((env.Project, env.Profile), out var set))
                     {
-                        set = EnvResolution.Resolve(snapshot!, env.Project, env.Profile, keysBySet[(env.Project, env.Profile)], now);
+                        set = EnvResolution.Resolve(snapshot!, env.Project, env.Profile, keysBySet[(env.Project, env.Profile)], now, usesExpired);
                         sets[(env.Project, env.Profile)] = set;
                     }
 
@@ -116,11 +117,11 @@ public static class EnvReferenceResolution
                     break;
 
                 case EntryReference entry:
-                    (value, why, var named, parts) = Read(vault, snapshot!.Entries, entry, now);
+                    (value, why, var named, parts) = Read(vault, snapshot!.Entries, entry, now, usesExpired);
 
                     if (named is not null)
                     {
-                        source = new EnvSource(line.Name, named.Name, entry.Field) { Item = named.Uuid };
+                        source = new EnvSource(line.Name, named.Name, entry.Field) { Item = named.Uuid, Expired = named.ExpiredAt(now) };
                         live |= named.RequiresLiveApproval;
                     }
 
@@ -254,7 +255,7 @@ public static class EnvReferenceResolution
 
     /// <summary>An entry reference's value with its item's placeholders filled in, its entry and each text filled in; or why it cannot be released.</summary>
     private static (string? Value, string? Why, EnvEntry? Entry, IReadOnlyList<string> Parts) Read(
-        Vault vault, IReadOnlyList<EnvEntry> entries, EntryReference reference, DateTimeOffset now)
+        Vault vault, IReadOnlyList<EnvEntry> entries, EntryReference reference, DateTimeOffset now, bool usesExpired)
     {
         if (ReservedGroups.IsReserved(reference.Entry.GroupPath))
         {
@@ -280,7 +281,7 @@ public static class EnvReferenceResolution
             return (null, "is in a group keypaste keeps for itself", null, []);
         }
 
-        if (found.ExpiredAt(now) is { } expires)
+        if (!usesExpired && found.ExpiredAt(now) is { } expires)
         {
             return (null, "expired " + expires.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture), null, []);
         }

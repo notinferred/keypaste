@@ -72,7 +72,7 @@ public sealed partial class ApproverHandler
                     default:
                         return SetRefused(
                             AuditMethod.InvalidRequest,
-                            "more than one item answers to a path in the set; search with find_access and name each item by the handle it gives",
+                            "more than one item answers to a path in the set; search with find and name each item by the id it gives",
                             shown);
                 }
             }
@@ -187,7 +187,7 @@ public sealed partial class ApproverHandler
         {
             if (!entry.IsSameItem(anchor) && !links.Any(link => link.Name.IsSameItem(entry)))
             {
-                var reason = $"{EntryName.Shown(entry)} is not linked to {shown[0]}, the set's first item, as find_access links items";
+                var reason = $"{EntryName.Shown(entry)} is not linked to {shown[0]}, the set's first item, as find links items";
                 _narrate?.Invoke($"refused a set: {reason}");
                 return SetRefused(AuditMethod.OutOfScope, reason, shown);
             }

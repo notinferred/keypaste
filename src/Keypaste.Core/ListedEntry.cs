@@ -17,6 +17,9 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
     /// <summary>Its custom fields that hold nothing, ordinally, which a listing names as such and never offers to ask for.</summary>
     public IReadOnlyList<string> WithoutValue { get; init; } = [];
 
+    /// <summary>When it expires or expired, or null when it never does.</summary>
+    public DateTimeOffset? Expires { get; init; }
+
     /// <summary>The item's UUID as hex, for the owner's audit log alone: no message carries it, and it is off <see cref="Name"/> so nothing addresses the item by it. Null where the entry came from a message.</summary>
     internal string? Item { get; init; }
 
@@ -64,6 +67,7 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
         && Fields.SequenceEqual(other.Fields, StringComparer.Ordinal)
         && Fields.All(field => TypeOf(field) == other.TypeOf(field))
         && WithoutValue.SequenceEqual(other.WithoutValue, StringComparer.Ordinal)
+        && Expires == other.Expires
         && Tags.SequenceEqual(other.Tags, StringComparer.Ordinal);
 
     /// <inheritdoc/>

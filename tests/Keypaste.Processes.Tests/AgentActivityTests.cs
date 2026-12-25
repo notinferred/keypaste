@@ -27,7 +27,7 @@ public sealed class AgentActivityTests
         Assert.DoesNotContain(before, line => line.StartsWith("waiting ", StringComparison.Ordinal) || line.StartsWith("history ", StringComparison.Ordinal));
 
         using var bridge = McpBridge.Start(workspace, label: _label);
-        var asked = bridge.Send("request_credential", Request("password"));
+        var asked = bridge.Send("ask", Request("password"));
         app.WaitFor("^prompt client");
         Assert.Contains(shown.Activity(), line => line.StartsWith($"waiting n=1 client=ci-probe label={_label} entry={_entry} field=password left=answered for you in ", StringComparison.Ordinal));
 
@@ -51,12 +51,12 @@ public sealed class AgentActivityTests
         var first = app.Session;
         using (var bridge = McpBridge.Start(workspace, label: _label))
         {
-            var allowed = bridge.Send("request_credential", Request("password"));
+            var allowed = bridge.Send("ask", Request("password"));
             app.WaitFor("^prompt client");
             app.Send("once");
             bridge.Reply(allowed);
 
-            var waiting = bridge.Send("request_credential", Request("password"));
+            var waiting = bridge.Send("ask", Request("password"));
             app.WaitFor("^prompt client", 2);
             Assert.Contains(shown.Activity(), line => line.StartsWith("waiting n=1 ", StringComparison.Ordinal));
             app.Send("lock");
@@ -99,7 +99,7 @@ public sealed class AgentActivityTests
 
         void Allowed()
         {
-            var asked = bridge.Send("request_credential", Request("password"));
+            var asked = bridge.Send("ask", Request("password"));
             app.WaitFor("^prompt client", ++prompts);
             app.Send("once");
             Assert.False(McpBridge.IsError(bridge.Reply(asked)));
@@ -146,7 +146,7 @@ public sealed class AgentActivityTests
         return workspace;
     }
 
-    private static JsonObject Request(string field) => new() { ["entry"] = _entry, ["field"] = field, ["reason"] = "ci activity probe" };
+    private static JsonObject Request(string field) => new() { ["ids"] = new JsonArray($"{_entry}#{field}"), ["reason"] = "ci activity probe" };
 
     /// <summary>What the driver's <c>activity</c> prints, one block per call.</summary>
     private sealed class Shown(HeldApp app)

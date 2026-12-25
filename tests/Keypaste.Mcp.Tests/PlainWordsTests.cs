@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol.Protocol;
@@ -44,7 +45,7 @@ public sealed partial class PlainWordsTests
             said.AddRange(Descriptions(tool.ProtocolTool.InputSchema).Select(text => ($"{tool.Name} argument", text)));
         }
 
-        var listing = await client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token);
+        var listing = await client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token);
         said.Add(("listing", string.Concat(listing.Content.OfType<TextContentBlock>().Select(block => block.Text))));
 
         Assert.Empty(Offending(said));
@@ -65,9 +66,12 @@ public sealed partial class PlainWordsTests
             said.Add(($"Refusal({method})", ToolText.Refusal(method)));
         }
 
-        said.Add(("ReleasedOnce", ToolText.ReleasedOnce("password")));
-        said.Add(("ReleasedUnasked", ToolText.ReleasedUnasked("password")));
-        said.Add(("Ran from a person", ToolText.Ran(["DEPLOY_KEY"], 0, 120, 1)));
+        var key = new EnvReference("acme", "dev", "STRIPE_KEY");
+        said.Add(("Nearest", ToolText.Nearest(key, ["kp://acme/dev/STRIPE_TOKEN"])));
+        said.Add(("NoValueYet", ToolText.NoValueYet(key)));
+        said.Add(("AskAlone", ToolText.AskAlone(key)));
+        said.Add(("UseOnce", ToolText.UseOnce(key)));
+        said.AddRange(RetiredTools.Names.Select(name => ($"an old name, {name}", RetiredTools.Instead(name))));
         said.Add(("RunNotStarted", ToolText.RunNotStarted("/usr/bin/npm", "no such file")));
         said.Add(("Invalid", ToolText.Invalid("reason", "must not be empty")));
 

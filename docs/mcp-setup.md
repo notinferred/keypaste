@@ -35,11 +35,11 @@ keypaste setup
 
 ```
 Connect keypaste to these 2 tools? [y/N] y
-  claude-code      configured
+  claude-code      configured; start a new Claude Code session to load it
   cursor           configured; the original is kept as /home/you/.cursor/mcp.json.keypaste-backup; restart Cursor to load it
 ```
 
-Restart any tool the output names. Running `setup` again is safe.
+A tool that was already open loads keypaste after the step its line names, such as a new session. Running `setup` again is safe.
 
 ## 3. Open the vault in the app
 
@@ -62,6 +62,10 @@ Each line that needs you ends with the command or step that fixes it.
 ## From the desktop app
 
 In Agents, + (Connect an AI tool…) lists the tools found on this computer, starting none until you pick it. Connect… beside one shows what it changes and, with more than one vault, asks which it can reach: All vaults, including vaults you add later, or Only these. Connect writes it. A connected tool has Repair… and Disconnect….
+
+## Claude Desktop's extension
+
+Each release from 1.1.0 also has `keypaste-<version>.mcpb`, keypaste's extension for Claude Desktop on macOS and Windows. Open the file and Claude Desktop installs it; it starts the keypaste already on this computer, with the vault you chose. Use it or `keypaste setup`, not both, or Claude gets every tool twice: `setup` says so when it finds the extension.
 
 ## To disconnect
 

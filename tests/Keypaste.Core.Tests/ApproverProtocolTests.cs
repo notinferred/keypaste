@@ -884,6 +884,22 @@ public sealed class ApproverProtocolTests
             || ApproverProtocol.TryDecode(ApproverFrame.Versioned(json), out CredentialRequest? _);
     }
 
+    /// <summary>An older bridge says nothing of waiting, and its requests wait.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Whether_the_agent_waits_reaches_the_owner_on_every_request_that_can_ask(bool waits)
+    {
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new CredentialRequest { Entry = "a", Field = "password", Reason = "r", Exposure = ["**"], Vault = "/v", Session = "s", Waits = waits }), out CredentialRequest? value));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new SetRequest { Items = [new SetItem("a", "password"), new SetItem("b", "password")], Reason = "r", Exposure = ["**"], Vault = "/v", Session = "s", Waits = waits }), out SetRequest? set));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new RunRequest { Program = "/bin/x", Command = ["x"], Directory = "/d", Project = "p", Profile = "dev", Reason = "r", Exposure = ["**"], Vault = "/v", Session = "s", Waits = waits }), out RunRequest? run));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new SaveRequest { Item = "a", Field = "password", Reason = "r", Exposure = ["**"], Vault = "/v", Session = "s", Waits = waits }), out SaveRequest? save));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new ValueRequest { Project = "p", Stage = "dev", Variable = "K", Reason = "r", Exposure = ["**"], Vault = "/v", Session = "s", Waits = waits }), out ValueRequest? typed));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new ItemChangeRequest { Entry = "a", Change = "trash", Reason = "r", Exposure = ["**"], Vault = "/v", Session = "s", Waits = waits }), out ItemChangeRequest? change));
+
+        Assert.All([value.Waits, set.Waits, run.Waits, save.Waits, typed.Waits, change.Waits], each => Assert.Equal(waits, each));
+    }
+
     [Fact]
     public void AnAttachmentRoundTrips()
     {

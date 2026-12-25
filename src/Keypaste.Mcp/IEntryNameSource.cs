@@ -77,9 +77,6 @@ internal sealed record EntryNameListing(
     /// <summary>How many of those come before <see cref="Found"/>.</summary>
     public int Passed { get; init; }
 
-    /// <summary>The projects the owner says the items found belong to, unsanitized and unfiltered. Empty unless available.</summary>
-    public IReadOnlyList<AccessProject> Projects { get; init; } = [];
-
     /// <summary>The unlocked session that answered, or null when none did.</summary>
     public string? Session { get; init; }
 
@@ -123,10 +120,10 @@ internal sealed record EntryNameListing(
 /// reads a real unlocked vault — can return a password through the listing or search path even by mistake. That is a structural guarantee, not a promise (THREATS.md T-8).
 /// </para>
 /// <para>
-/// <b><c>request_credential</c> deliberately does not use this.</b> It is served by a separate seam
+/// <b><c>ask</c> deliberately does not use this.</b> It is served by a separate seam
 /// for approval and retrieval. Fusing the two into one "vault access" abstraction would hand the
 /// listing path the ability to return a secret, which is the single change most likely to turn
-/// <c>list_entry_names</c> into an exfiltration tool.
+/// <c>find</c> into an exfiltration tool.
 /// </para>
 /// </remarks>
 internal interface IEntryNameSource
@@ -139,10 +136,11 @@ internal interface IEntryNameSource
 
     /// <summary>Searches the items the vault may show.</summary>
     /// <param name="query">What to search for, already checked to be within its bounds.</param>
+    /// <param name="limit">The most items to send.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
     /// <param name="confirms">Whether <see cref="ShownAsync"/> will say which of the items the answer names, because other vaults' items share it.</param>
     /// <returns>The items found, or a refusal.</returns>
-    ValueTask<EntryNameListing> FindAsync(AccessQuery query, CancellationToken cancellationToken, bool confirms = false);
+    ValueTask<EntryNameListing> FindAsync(AccessQuery query, int limit, CancellationToken cancellationToken, bool confirms = false);
 
     /// <summary>Has the vault's owner record which of the items a search sent are in the answer the agent gets.</summary>
     /// <param name="request">The search's <see cref="EntryNameListing.Request"/>.</param>
@@ -195,7 +193,7 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
     }
 
     /// <inheritdoc/>
-    public async ValueTask<EntryNameListing> FindAsync(AccessQuery query, CancellationToken cancellationToken, bool confirms = false)
+    public async ValueTask<EntryNameListing> FindAsync(AccessQuery query, int limit, CancellationToken cancellationToken, bool confirms = false)
     {
         ArgumentNullException.ThrowIfNull(query);
 
@@ -207,7 +205,7 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                     Project = query.Project,
                     Skip = query.Skip,
                     After = query.After,
-                    Limit = AccessIndex.MaximumShown,
+                    Limit = limit,
                     Waits = waits,
                     Confirms = confirms,
                 },
@@ -223,7 +221,6 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                 Found = reply.Found,
                 Matched = reply.Matched,
                 Passed = reply.Passed,
-                Projects = reply.Projects,
                 Session = reply.Session,
                 Request = reply.Request,
                 Recorded = true,
@@ -295,18 +292,18 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
 
             if (outcome == ApproverOutcome.OutOfReach)
             {
-                return new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppOutOfReachForListing, true);
+                return new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppOutOfReach, true);
             }
 
             // The app's line for the wait is this listing's one record (law 3).
             if (outcome == ApproverOutcome.StayedLocked)
             {
-                return new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppLockedForListing, true) { Recorded = true, LockedInApp = true };
+                return new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppLocked, true) { Recorded = true, LockedInApp = true };
             }
 
             return outcome == ApproverOutcome.LockedFull || (vault is not null && ApproverEndpoint.MayListen(vault.LockedAppName))
-                ? new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppLockedForListing, true) { AuditReason = ToolText.NoApproverForListing, LockedInApp = !waits }
-                : new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.NoApproverForListing, true);
+                ? new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppLocked, true) { AuditReason = ToolText.AppLockedReason, LockedInApp = !waits }
+                : new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.NoApprover, true);
         }
 
         if (answer.Refusal == AuditMethod.VaultChanged)

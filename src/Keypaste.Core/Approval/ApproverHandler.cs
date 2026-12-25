@@ -1256,6 +1256,7 @@ public sealed partial class ApproverHandler
     {
         ApprovalAnswer.Denied => "a person refused this request",
         ApprovalAnswer.TimedOut => "nobody answered inside the window",
+        ApprovalAnswer.AskedOnly => Ownership.SessionAuthority.NotAnsweredYet,
         ApprovalAnswer.Cancelled => "the agent gave up before anybody answered",
         ApprovalAnswer.Busy => "another prompt was already waiting for an answer",
         ApprovalAnswer.Cooldown => "the same request was refused a moment ago",

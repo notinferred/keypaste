@@ -162,6 +162,61 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(1, _fixture.Channel.Asked);
     }
 
+    /// <summary>A whole environment runs without its private key, which the person and the agent are told by name; the key named alone is refused.</summary>
+    [Fact]
+    public async Task AWholeEnvironment_RunsWithoutItsPrivateKey_AndNamesIt()
+    {
+        const string key = "SENTINEL-RUN-PRIVATE-KEY";
+        _vault.CreateEntry(
+            new VaultEntry { GroupPath = "env/acme-files", Title = "signing" },
+            [new FieldWrite("SIGNING_KEY", key, Protect: true, FieldType.PrivateKey), new FieldWrite("REGION", "eu", Protect: false, FieldType.Text)],
+            ["env:signed"]);
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(vaultSource: true);
+        await using var client = await AttachedAsync(owner);
+
+        var whole = await client.ReleaseRunAsync(Run(project: "signed"), Token);
+        var named = await client.ReleaseRunAsync(Run(project: "signed") with { Keys = ["SIGNING_KEY"] }, Token);
+        var hidden = await client.ReleaseRunAsync(Run(project: "signed") with { Exposure = ["personal/**"] }, Token);
+
+        Assert.Equal([new EnvVariable("REGION", "eu")], whole!.Set.Variables);
+        Assert.Equal(["SIGNING_KEY"], whole.LeftOut);
+        Assert.Contains("without SIGNING_KEY", whole.Reason, StringComparison.Ordinal);
+        Assert.Equal(["SIGNING_KEY"], _fixture.Channel.LastRunPrompt!.LeftOut);
+        Assert.Equal(["REGION"], _fixture.Channel.LastRunPrompt.VariableNames);
+        AssertNothingReleased(named);
+        Assert.Equal(AuditMethod.Blocked, named!.Method);
+        AssertNothingReleased(hidden);
+        Assert.Empty(hidden!.LeftOut);
+        Assert.DoesNotContain("SIGNING_KEY", hidden.Reason, StringComparison.Ordinal);
+        Assert.Equal(1, _fixture.Channel.Asked);
+    }
+
+    /// <summary>An expired variable is used once the person has seen when it expired, and the agent is told, whichever way the run names it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnExpiredVariable_IsUsedOnceThePersonHasSeenItsDate(bool byReference)
+    {
+        var expired = _fixture.Clock.GetUtcNow().AddDays(-3);
+        _vault.CreateEntry(
+            new VaultEntry { GroupPath = "env/acme-files", Title = "old" },
+            [new FieldWrite("OLD_KEY", "SENTINEL-RUN-OLD", Protect: true, FieldType.Secret)],
+            ["env:aging"]);
+        _vault.SetExpiryUnchecked(new EntryName("env/acme-files", "old"), expired);
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(vaultSource: true);
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.ReleaseRunAsync(byReference ? References(("OLD_KEY", "kp://aging/dev/OLD_KEY")) : Run(project: "aging"), Token);
+
+        Assert.Equal([new EnvVariable("OLD_KEY", "SENTINEL-RUN-OLD")], reply!.Set.Variables);
+        Assert.Equal(["OLD_KEY"], reply.Expired);
+        Assert.Equal(expired.ToUnixTimeSeconds(), Assert.Single(_fixture.Channel.LastRunPrompt!.Variables).Expired?.ToUnixTimeSeconds());
+    }
+
     /// <summary>A text variable called <c>attachment</c> or <c>totp</c> is decided by its own type, not by what an agent's request means by the word.</summary>
     [Theory]
     [InlineData(CredentialFields.Attachment, FieldType.File)]

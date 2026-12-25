@@ -1,441 +1,258 @@
-using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Requests;
 using ModelContextProtocol.Protocol;
-using ModelContextProtocol.Server;
 
 namespace Keypaste.Mcp.Tools;
 
 /// <summary>
-/// The tool an agent uses to run one command with approved secrets in its environment. A person
-/// approves the exact program, command line, directory and variable names.
+/// The tool an agent runs one command with, secrets in its environment: a person approves the exact program, command line, directory and
+/// names, and the values reach the command and never the agent (SECURITY.md law 2).
 /// </summary>
-/// <remarks>
-/// <para>
-/// <b>The order is the security property, and every call is recorded once.</b> The request is checked,
-/// the directory and the program are resolved to what will really start, references outside the
-/// exposure are refused, and only then is the vault's owner asked, which asks the person. The owner
-/// records its answer before it replies, so the approved line is written before the child starts; a
-/// reply it did not record starts nothing and drops the values. This file records only a call the
-/// owner did not answer.
-/// </para>
-/// <para>
-/// <b>The child runs here, not in the owner</b>: this is already the agent's process, with the
-/// client's <c>PATH</c> and working environment, and the owner holding the unlocked vault must not
-/// become a launcher of agent-chosen programs. There is still no vault code path in this file
-/// (THREATS.md T-8).
-/// </para>
-/// <para>
-/// <b>What comes back holds no value this tool knows how to find</b>: each literal and escaped form of
-/// every value, and of every text a placeholder filled into one, is scrubbed from the output.
-/// The command itself can still reveal one in another form, to a file or over the network, which the
-/// result and T-35 say.
-/// </para>
-/// </remarks>
-/// <param name="options">What this bridge was started with.</param>
-/// <param name="vaults">The vaults this bridge serves, each through its own owner; a run's set comes from one vault.</param>
-/// <param name="audit">The bridge's audit log.</param>
-internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditLog audit) : McpServerTool
+internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditLog audit) : RequestTool(options, vaults, audit)
 {
     private int _running;
-
-    /// <inheritdoc/>
-    public override IReadOnlyList<object> Metadata => [];
 
     /// <inheritdoc/>
     public override Tool ProtocolTool { get; } = new()
     {
         Name = ToolText.RunToolName,
-        Title = "Run a command with secrets injected",
+        Title = "Run a command with secrets",
         Description = ToolText.RunDescription,
-        InputSchema = ToolSchemas.RunInput,
-        Annotations = new ToolAnnotations
-        {
-            // Honest: it runs a program the agent names, which can change anything and reach anything.
-            ReadOnlyHint = false,
-            DestructiveHint = true,
-            IdempotentHint = false,
-            OpenWorldHint = true,
-        },
+        InputSchema = ToolSchemas.Run(vaults.Several),
+
+        // Honest: it runs a program the agent names, which can change anything and reach anything.
+        Annotations = new ToolAnnotations { ReadOnlyHint = false, DestructiveHint = true, IdempotentHint = false, OpenWorldHint = true },
     };
 
     /// <inheritdoc/>
-    public override async ValueTask<CallToolResult> InvokeAsync(
-        RequestContext<CallToolRequestParams> request,
-        CancellationToken cancellationToken = default)
+    protected override AgentRequest Read(ToolArguments arguments, Asker asker)
     {
-        ArgumentNullException.ThrowIfNull(request);
+        CredentialRequestProblem? unreadable = null;
+        List<RunReference>? references = null;
 
-        var call = Read(request.Params?.Arguments);
-        var line = new Line(call) { VaultKey = vaults.SoleKey };
-        var (initialized, client) = await McpAudit.CallerAsync(request, options, cancellationToken).ConfigureAwait(false);
+        if (arguments.Map("env") is { } env)
+        {
+            references = [];
 
-        if (!initialized)
-        {
-            return Finish(client, line, Verdict.Denied(AuditMethod.NotInitialized, "the agent called a tool before the initialize handshake completed", ToolText.NotInitialized), null);
-        }
-
-        // Taken now or refused now: a second run is never queued behind one that may be waiting on a person.
-        if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
-        {
-            return Finish(client, line, Verdict.Denied(AuditMethod.Busy, "another run is still going on this connection", ToolText.RunBusy), null);
-        }
-
-        try
-        {
-            return await RunAsync(request, client, call, line, cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return Finish(client, line, Verdict.Denied(AuditMethod.Cancelled, "the agent withdrew the request"), null);
-        }
-        catch (Exception)
-        {
-            // An exception is the shape most likely to skip the append (law 3); denying is the answer (law 7).
-            return Finish(client, line, Verdict.Denied(AuditMethod.Failed, "the request could not be completed"), null);
-        }
-        finally
-        {
-            Volatile.Write(ref _running, 0);
-        }
-    }
-
-    private async ValueTask<CallToolResult> RunAsync(
-        RequestContext<CallToolRequestParams> request,
-        AuditClient client,
-        Call call,
-        Line line,
-        CancellationToken cancellationToken)
-    {
-        if (call.Malformed is { } malformed)
-        {
-            return Finish(client, line, Invalid(malformed, "is not the type the tool's schema gives"), null);
-        }
-
-        if (RunRequestRules.Check(call.Arguments) is { } problem)
-        {
-            return Finish(client, line, Invalid(problem.Argument, problem.Rule), null);
-        }
-
-        if (!RunProgram.TryResolveDirectory(call.Directory, out var directory, out _))
-        {
-            return Finish(client, line, Invalid("directory", "must be an existing directory"), null);
-        }
-
-        var inherited = EnvironmentMerge.Inherited();
-
-        if (!RunProgram.TryResolve(call.Command[0], directory, inherited.GetValueOrDefault("PATH"), inherited.GetValueOrDefault("PATHEXT"), out var program, out _))
-        {
-            return Finish(client, line, Invalid("command", "must name a program on PATH, or a path to one relative to directory"), null);
-        }
-
-        line.Program = program;
-
-        if (RunRequestRules.CheckProgram(program, call.Command) is { } programProblem)
-        {
-            return Finish(client, line, Invalid(programProblem.Argument, programProblem.Rule), null);
-        }
-
-        // An entry reference is checked by name before anybody is asked. An env reference names a
-        // project's set, whose entries only the owner can find, so the owner applies the exposure
-        // to each entry and field it resolves, as it does for every reference.
-        foreach (var reference in call.References ?? [])
-        {
-            var forwarded = reference.Parsed switch
+            foreach (var (name, id) in env)
             {
-                EnvReference => true,
-                EntryReference named => options.Exposure.MayPermit(named.Entry, named.Field),
-                _ => false,
-            };
+                if (!KeyAddress.TryRead(id, out var address, out var rule))
+                {
+                    unreadable ??= new("env", rule);
+                }
 
-            if (!forwarded)
-            {
-                return Finish(client, line, Verdict.Denied(AuditMethod.OutOfScope, "a reference is outside what this agent can see through this bridge"), null);
+                // An item's handle stands as a path until its vault says which item it is.
+                references.Add(new RunReference(name, address is { Key: null, Item: var item, Field: var field } ? KpReferences.For(EntryName.Parse(item), field) : id));
             }
         }
 
-        var routing = await vaults.RouteAsync(
-            call.Vault,
-            [.. (call.References ?? []).Select(reference => reference.Parsed).OfType<EntryReference>().Select(named => BridgeVaults.PathOf(named.Entry))],
-            [.. new[] { call.Project }.Concat((call.References ?? []).Select(reference => reference.Parsed).OfType<EnvReference>().Select(env => env.Project)).OfType<string>().Distinct(StringComparer.Ordinal)],
-            cancellationToken).ConfigureAwait(false);
+        // 1.0's names for the two are read too, since this tool kept its own name.
+        var run = new RunArguments(
+            arguments.Texts("command") ?? [],
+            arguments.Text("directory") ?? string.Empty,
+            arguments.Text("project"),
+            arguments.Text("environment", earlier: "profile"),
+            arguments.Texts("keys"),
+            references,
+            arguments.Text("reason") ?? string.Empty,
+            arguments.Number("timeout") ?? arguments.Number("timeout_seconds") ?? RunRequestRules.DefaultTimeoutSeconds);
 
-        if (routing.Route is not { } route)
+        return new RunAsk(this, asker, run, unreadable);
+    }
+
+    private sealed class RunAsk : AgentRequest
+    {
+        private readonly RunTool _tool;
+        private readonly Asker _asker;
+        private readonly RunArguments _run;
+        private readonly Dictionary<string, string?> _inherited = [];
+        private readonly string _directory = string.Empty;
+        private readonly string? _program;
+        private IReadOnlyList<string>? _entries;
+
+        internal RunAsk(RunTool tool, Asker asker, RunArguments run, CredentialRequestProblem? unreadable)
         {
-            return Finish(client, line, Verdict.Denied(routing.Method, routing.Reason, routing.Refusal), null);
-        }
+            (_tool, _asker, _run) = (tool, asker, run);
 
-        line.Route = route;
-        line.VaultKey = route.Key;
-        var approver = route.Connection;
-
-        using var heartbeat = Heartbeat.Start(request, cancellationToken);
-
-        var (reply, outcome, refusal) = await approver.RunAsync(
-            new RunRequest
+            if ((unreadable ?? RunRequestRules.Check(run)) is { } problem)
             {
-                Program = program,
-                Command = call.Command,
-                Directory = directory,
-                Project = call.Project,
-                Profile = call.Profile ?? EnvProfileNames.Default,
-                Keys = call.Keys,
-                References = call.References,
-                Reason = call.Reason,
-                Exposure = options.Exposure.Globs,
-                ClientName = client.Name,
-                ClientVersion = client.Version,
-                ClientLabel = options.ClientLabel,
-            },
-            cancellationToken).ConfigureAwait(false);
+                Problem = problem;
+                return;
+            }
 
-        line.Entries = reply?.Entries;
-        line.Session = reply?.Session;
-
-        if (outcome == ApproverOutcome.Recording)
-        {
-            return ToolResults.Refuse(ToolText.AuditPending);
-        }
-
-        // A value keypaste cannot record is one it does not hand over (T-6).
-        var recorded = McpAudit.Confirmation(outcome, reply?.Recorded);
-        if (recorded is false)
-        {
-            return Finish(client, line, Verdict.Denied(AuditMethod.Failed, McpAudit.Unrecorded, ToolText.AuditUnavailable), null);
-        }
-
-        // The owner can record a withdrawn wait before the request ever reaches an unlocked vault.
-        line.Recorded = recorded is true;
-
-        // A client that closed the bridge's input has gone as surely as one that cancelled.
-        if (cancellationToken.IsCancellationRequested || approver.HasInputEnded)
-        {
-            return Finish(client, line, Verdict.Denied(AuditMethod.Cancelled, "the agent withdrew the request"), null);
-        }
-
-        if (outcome == ApproverOutcome.Busy)
-        {
-            return Finish(client, line, Verdict.Denied(AuditMethod.Busy, "another exchange was already in flight on this connection"), null);
-        }
-
-        if (reply is null)
-        {
-            return Finish(client, line, outcome switch
+            if (!RunProgram.TryResolveDirectory(run.Directory, out var directory, out _))
             {
-                ApproverOutcome.Refused when refusal?.Refusal is { } method => Verdict.Denied(method, refusal.Reason),
-                ApproverOutcome.NoVault => Verdict.Denied(AuditMethod.NoSession, "this server was started without a vault to ask about", ToolText.NoVault),
-                ApproverOutcome.Failed => Verdict.Denied(AuditMethod.Failed, "the owner did not answer a run request", ToolText.RunUnanswered),
-                ApproverOutcome.StayedLocked => Verdict.Denied(AuditMethod.TimedOut, ToolText.WaitedReason, ToolText.AppLocked),
-                _ => Verdict.Denied(
-                    AuditMethod.NoApprover,
-                    ToolText.UnansweredReason(outcome),
-                    ToolText.Unanswered(outcome)),
-            }, null);
+                Problem = new("directory", "must be an existing directory");
+                return;
+            }
+
+            _directory = directory;
+            _inherited = new(EnvironmentMerge.Inherited()!, EnvironmentMerge.Comparer);
+
+            if (!RunProgram.TryResolve(run.Command[0], _directory, _inherited.GetValueOrDefault("PATH"), _inherited.GetValueOrDefault("PATHEXT"), out var program, out _))
+            {
+                Problem = new("command", "must name a program on PATH, or a path to one relative to directory");
+                return;
+            }
+
+            _program = program;
+            Problem = RunRequestRules.CheckProgram(program, run.Command);
         }
 
-        if (reply.Set.Outcome != EnvOutcome.Resolved)
+        internal override CredentialRequestProblem? Problem { get; }
+
+        internal override IReadOnlyList<string> Items => [.. Named.Select(named => BridgeVaults.PathOf(named.Entry))];
+
+        internal override IReadOnlyList<string> Projects =>
+            [.. new[] { _run.Project }.Concat(Keys.Select(key => key.Project)).OfType<string>().Distinct(StringComparer.Ordinal)];
+
+        private IEnumerable<EntryReference> Named => (_run.References ?? []).Select(reference => reference.Parsed).OfType<EntryReference>();
+
+        /// <summary>Every key of a project the run names, whichever way it names it.</summary>
+        private IEnumerable<EnvReference> Keys => _run.Project is { } project
+            ? (_run.Keys ?? []).Select(key => new EnvReference(project, _run.Profile ?? EnvProfileNames.Default, key))
+            : (_run.References ?? []).Select(reference => reference.Parsed).OfType<EnvReference>();
+
+        // A project's key names a set whose items only the owner can find, so the owner applies the exposure to each one.
+        internal override bool IsInView(EntryExposure exposure) =>
+            Named.All(named => EntryHandle.LooksLikeHandle(BridgeVaults.PathOf(named.Entry)) || exposure.MayPermit(named.Entry, named.Field));
+
+        internal override async ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken)
         {
-            return Finish(client, line, Verdict.Denied(reply.Method, reply.Reason), null);
+            // Taken now or refused now: a second run is never queued behind one that may be waiting on a person.
+            if (Interlocked.CompareExchange(ref _tool._running, 1, 0) != 0)
+            {
+                return new Verdict(AuditMethod.Busy, "another run is still going on this connection", ToolText.RunBusy);
+            }
+
+            try
+            {
+                return await RunAsync(route, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                Volatile.Write(ref _tool._running, 0);
+            }
         }
 
-        var names = reply.Set.Keys;
+        internal override AuditRecord Line(Verdict verdict, string? vaultKey) =>
+            RequestRecords.Run(_asker.Client, _run, _program, AuditDecision.Denied, verdict.Method, verdict.Reason, _entries, _asker.Exposure, verdict.Session, vaultKey);
 
-        // The owner checked this before it recorded the release; checked again here, before anything
-        // starts, so a reply naming other variables never runs.
-        if (!RunRequestRules.Answers(call.Arguments, names))
+        private async ValueTask<Verdict> RunAsync(VaultRoute route, CancellationToken cancellationToken)
         {
-            return ToolResults.Refuse(ToolText.RunMismatched);
-        }
+            var located = await LocatedAsync(route, cancellationToken).ConfigureAwait(false);
 
-        // A file variable is served from memory until the command ends, and a file that cannot be served starts nothing (law 7).
-        if (!ServedFiles.TryServe(reply.Set.Variables, out var served, out var unserved))
-        {
-            return ToolResults.Refuse(ToolText.RunNotStarted(program, unserved));
-        }
+            if (located.Refusal is { } unlocated)
+            {
+                return unlocated;
+            }
 
-        CapturedResult result;
-
-        using (served)
-        {
-            var environment = EnvironmentMerge.Build(
-                inherited
-                    .Where(pair => !pair.Key.StartsWith("KEYPASTE_", StringComparison.OrdinalIgnoreCase))
-                    .ToDictionary(pair => pair.Key, pair => pair.Value, EnvironmentMerge.Comparer),
-                served.Over(reply.Set.Variables));
-
-            result = await CapturedLaunch.RunAsync(
-                new ChildStart(program, [.. call.Command.Skip(1)], environment, directory),
-                CaptureLimits.Default,
-                TimeSpan.FromSeconds(call.TimeoutSeconds),
+            var (reply, outcome, refusal) = await route.Connection.RunAsync(
+                new RunRequest
+                {
+                    Program = _program!,
+                    Command = _run.Command,
+                    Directory = _directory,
+                    Project = _run.Project,
+                    Profile = _run.Profile ?? EnvProfileNames.Default,
+                    Keys = _run.Keys,
+                    References = located.References,
+                    Reason = _run.Reason,
+                    Exposure = _asker.Exposure,
+                    ClientName = _asker.Client.Name,
+                    ClientVersion = _asker.Client.Version,
+                    ClientLabel = _asker.Options.ClientLabel,
+                    Waits = _asker.Waits,
+                },
                 cancellationToken).ConfigureAwait(false);
 
-            if (served.Failure is { } failure)
+            _entries = reply?.Entries;
+
+            if (Unanswered(route, outcome, refusal, reply is null ? null : (reply.Recorded, reply.Session), keepsLate: false, cancellationToken) is { } unanswered)
             {
-                return ToolResults.Refuse(ToolText.RunFileStopped(program, failure));
+                return unanswered.Method == AuditMethod.Failed && unanswered.Refusal is null ? unanswered with { Refusal = ToolText.RunUnanswered } : unanswered;
             }
+
+            var answered = new Verdict(reply!.Method, reply.Reason, Session: reply.Session) { AppOwnsLine = true };
+
+            if (reply.Set.Outcome != EnvOutcome.Resolved)
+            {
+                return answered with { Refusal = reply.Method is AuditMethod.InvalidRequest or AuditMethod.OutOfScope ? await VaultNames.MissingAsync(route, [.. Keys], _asker.Options.Exposure, cancellationToken).ConfigureAwait(false) : null };
+            }
+
+            // From here the owner's approved line stands whatever happens: the values reached this process.
+            return answered with { Answer = await LaunchAsync(reply, cancellationToken).ConfigureAwait(false) };
         }
 
-        if (result.Outcome != ChildOutcome.Exited)
+        /// <summary>The references with each handle replaced by where its item is now, which the owner reads.</summary>
+        private async ValueTask<(IReadOnlyList<RunReference>? References, Verdict? Refusal)> LocatedAsync(VaultRoute route, CancellationToken cancellationToken)
         {
-            // The owner's approved line stands: the values reached this process, and nothing ran with them.
-            return ToolResults.Refuse(ToolText.RunNotStarted(program, result.Error));
+            List<string> handles = [.. Items.Where(EntryHandle.LooksLikeHandle).Distinct(StringComparer.Ordinal)];
+
+            if (handles.Count == 0)
+            {
+                return (_run.References, null);
+            }
+
+            var (names, refusal) = await VaultNames.NamesAsync(route, handles, _asker.Options.Exposure, cancellationToken).ConfigureAwait(false);
+
+            return refusal is not null ? (null, refusal) : (
+                [
+                    .. _run.References!.Select(reference => reference.Parsed is EntryReference named && names.TryGetValue(BridgeVaults.PathOf(named.Entry), out var name)
+                        ? new RunReference(reference.Name, KpReferences.For(name, named.Field))
+                        : reference),
+                ], null);
         }
 
-        var scrubber = OutputScrubber.For(reply.Set.ScrubbedFromOutput);
-
-        return ToolResults.Ran(
-            names,
-            result.ExitCode,
-            call.TimeoutSeconds,
-            scrubber.Scrub(result.Stdout),
-            scrubber.Scrub(result.Stderr));
-    }
-
-    /// <summary>Appends the line for an answer that starts nothing, unless the owner recorded the call, then answers.</summary>
-    private CallToolResult Finish(AuditClient client, Line line, Verdict verdict, CallToolResult? answer)
-    {
-        if (!line.Recorded && !audit.TryAppend(line.Record(client, verdict, options), out _))
+        private async ValueTask<CallToolResult> LaunchAsync(RunReply released, CancellationToken cancellationToken)
         {
-            return ToolResults.Refuse(ToolText.AuditUnavailable);
+            var set = released.Set;
+
+            // The owner checked this before it recorded the release; checked again before anything starts, so a reply naming other keys never runs.
+            if (!RunRequestRules.Answers(_run, set.Keys))
+            {
+                return ToolResults.Refuse(ToolText.RunMismatched);
+            }
+
+            // A file variable is served from memory until the command ends, and a file that cannot be served starts nothing (law 7).
+            if (!ServedFiles.TryServe(set.Variables, out var served, out var unserved))
+            {
+                return ToolResults.Refuse(ToolText.RunNotStarted(_program!, unserved));
+            }
+
+            CapturedResult result;
+
+            using (served)
+            {
+                var environment = EnvironmentMerge.Build(
+                    _inherited
+                        .Where(pair => !pair.Key.StartsWith("KEYPASTE_", StringComparison.OrdinalIgnoreCase))
+                        .ToDictionary(pair => pair.Key, pair => pair.Value!, EnvironmentMerge.Comparer),
+                    served.Over(set.Variables));
+
+                result = await CapturedLaunch.RunAsync(
+                    new ChildStart(_program!, [.. _run.Command.Skip(1)], environment, _directory),
+                    CaptureLimits.Default,
+                    TimeSpan.FromSeconds(_run.TimeoutSeconds),
+                    cancellationToken).ConfigureAwait(false);
+
+                if (served.Failure is { } failure)
+                {
+                    return ToolResults.Refuse(ToolText.RunFileStopped(_program!, failure));
+                }
+            }
+
+            if (result.Outcome != ChildOutcome.Exited)
+            {
+                return ToolResults.Refuse(ToolText.RunNotStarted(_program!, result.Error));
+            }
+
+            var scrubber = OutputScrubber.For(set.ScrubbedFromOutput);
+
+            return ToolResults.Ran(released, result.ExitCode, _run.TimeoutSeconds, scrubber.Scrub(result.Stdout), scrubber.Scrub(result.Stderr));
         }
-
-        var refusal = verdict.Refusal ?? ToolText.Refusal(verdict.Method);
-
-        return answer ?? ToolResults.Refuse(vaults.Several && line.Route?.Vault is { } named ? ToolText.InVault(named.Name, refusal) : refusal);
-    }
-
-    private static Verdict Invalid(string argument, string rule) =>
-        Verdict.Denied(AuditMethod.InvalidRequest, "the request did not satisfy the tool's schema", ToolText.Invalid(argument, rule));
-
-    private static Call Read(IDictionary<string, JsonElement>? arguments)
-    {
-        string? malformed = null;
-
-        string? Text(string name)
-        {
-            if (arguments is null || !arguments.TryGetValue(name, out var element))
-            {
-                return null;
-            }
-
-            if (element.ValueKind != JsonValueKind.String)
-            {
-                malformed ??= name;
-                return null;
-            }
-
-            return element.GetString();
-        }
-
-        IReadOnlyList<string>? Strings(string name)
-        {
-            if (arguments is null || !arguments.TryGetValue(name, out var element))
-            {
-                return null;
-            }
-
-            if (element.ValueKind != JsonValueKind.Array || element.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.String))
-            {
-                malformed ??= name;
-                return null;
-            }
-
-            return [.. element.EnumerateArray().Select(item => item.GetString()!)];
-        }
-
-        IReadOnlyList<RunReference>? References()
-        {
-            if (arguments is null || !arguments.TryGetValue("env", out var element))
-            {
-                return null;
-            }
-
-            if (element.ValueKind != JsonValueKind.Object || element.EnumerateObject().Any(property => property.Value.ValueKind != JsonValueKind.String))
-            {
-                malformed ??= "env";
-                return null;
-            }
-
-            return [.. element.EnumerateObject().Select(property => new RunReference(property.Name, property.Value.GetString()!))];
-        }
-
-        var timeout = RunRequestRules.DefaultTimeoutSeconds;
-
-        if (arguments is not null && arguments.TryGetValue("timeout_seconds", out var seconds))
-        {
-            timeout = seconds.ValueKind == JsonValueKind.Number && seconds.TryGetInt32(out var parsed) ? parsed : -1;
-        }
-
-        var call = new Call(
-            Strings("command") ?? [],
-            Text("directory") ?? string.Empty,
-            Text("project"),
-            Text("profile"),
-            Strings("keys"),
-            References(),
-            Text("reason") ?? string.Empty,
-            timeout);
-
-        return call with { Vault = Text("vault"), Malformed = malformed };
-    }
-
-    /// <summary>The arguments as the agent sent them.</summary>
-    private sealed record Call(
-        IReadOnlyList<string> Command,
-        string Directory,
-        string? Project,
-        string? Profile,
-        IReadOnlyList<string>? Keys,
-        IReadOnlyList<RunReference>? References,
-        string Reason,
-        int TimeoutSeconds)
-    {
-        /// <summary>The vault the agent named, or null.</summary>
-        public string? Vault { get; init; }
-
-        public string? Malformed { get; init; }
-
-        public RunArguments Arguments => new(Command, Directory, Project, Profile, Keys, References, Reason, TimeoutSeconds);
-    }
-
-    /// <summary>Why a run was refused, for the log and for the agent.</summary>
-    private sealed record Verdict(AuditMethod Method, string Reason, string? Refusal)
-    {
-        internal static Verdict Denied(AuditMethod method, string reason, string? refusal = null) => new(method, reason, refusal);
-    }
-
-    /// <summary>What the audit line says about the run, filled in as it is learned.</summary>
-    private sealed class Line(Call call)
-    {
-        internal string? Program { get; set; }
-
-        internal IReadOnlyList<string>? Entries { get; set; }
-
-        internal string? Session { get; set; }
-
-        /// <summary>Whether the owner recorded the call, so this bridge writes no line for it.</summary>
-        internal bool Recorded { get; set; }
-
-        /// <summary>The vault the run went to, or null before it went to one.</summary>
-        internal VaultRoute? Route { get; set; }
-
-        /// <summary>The vault key the line names.</summary>
-        internal string? VaultKey { get; set; }
-
-        internal AuditRecord Record(AuditClient client, Verdict verdict, ServerOptions options) =>
-            RequestRecords.Run(
-                client,
-                call.Arguments,
-                Program,
-                AuditDecision.Denied,
-                verdict.Method,
-                verdict.Reason,
-                Entries,
-                options.Exposure.Globs,
-                Session,
-                VaultKey);
     }
 }

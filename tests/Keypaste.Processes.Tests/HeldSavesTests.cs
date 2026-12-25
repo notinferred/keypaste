@@ -75,7 +75,7 @@ public sealed class HeldSavesTests
 
         using (var bridge = McpBridge.Start(held.Workspace, label: "ci-held-drawn"))
         {
-            var asked = bridge.Send("request_credential", Held.Request());
+            var asked = bridge.Send("ask", Held.Request());
             app.WaitFor("^prompt client");
             app.Send("once");
             held.AssertReleased(bridge.Reply(asked));
@@ -131,7 +131,7 @@ public sealed class HeldSavesTests
             _ => [Workspace.Master, .. Values(verb, phase)],
         };
 
-        internal static JsonObject Request() => new() { ["entry"] = _entry, ["field"] = "password", ["reason"] = "ci held-saves probe" };
+        internal static JsonObject Request() => new() { ["ids"] = new JsonArray(_entry + "#password"), ["reason"] = "ci held-saves probe" };
 
         internal byte[] Digest() => SHA256.HashData(File.ReadAllBytes(Workspace.Vault));
 
@@ -186,7 +186,7 @@ public sealed class HeldSavesTests
         internal void AssertAnswersAnAgent(string label)
         {
             using var bridge = McpBridge.Start(Workspace, label: label);
-            AssertReleased(bridge.Call("request_credential", Request()));
+            AssertReleased(bridge.Call("ask", Request()));
         }
 
         internal void AssertReleased(System.Text.Json.JsonElement reply)

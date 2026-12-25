@@ -123,6 +123,9 @@ public sealed class SessionServer : IDisposable
     /// <summary>What answers each request.</summary>
     public SessionAuthority Authority { get; }
 
+    /// <summary>Where the person is asked, which also keeps the questions nobody answered (<see cref="ApprovalGate.Open"/>).</summary>
+    public ApprovalGate Gate => _gate;
+
     /// <summary>What the check of the audit log at unlock against the line the vault saw at its last save found, or null while it runs.</summary>
     public AuditAnchorCheck? AuditAnchorCheck => _signing.AnchorCheck;
 

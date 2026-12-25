@@ -642,6 +642,13 @@ jobs:
           gzip -n -9 < "$source_tar" > "dist/keypaste-${VERSION}-source.tar.gz"
           (cd dist && sha256sum "keypaste-${VERSION}-source.tar.gz" > "keypaste-${VERSION}-source.tar.gz.sha256")
 
+      - name: Pack and check the Claude Desktop extension
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build-claude-desktop-extension.sh "$VERSION" "$PWD/dist"
+          (cd dist && sha256sum "keypaste-${VERSION}.mcpb" > "keypaste-${VERSION}.mcpb.sha256")
+
       # The subject list comes from the definition, not from a glob. A glob wide enough to catch the
       # desktop packages would have to name their extensions, and a literal .msi in this workflow
       # makes verify-release-matrix.sh demand that it sign an installer it does not build. The two

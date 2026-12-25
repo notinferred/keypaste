@@ -99,6 +99,7 @@ internal sealed class NameRow(ListedEntry entry)
     public string Handle => EntryHandle.For(entry.Name);
     public IEnumerable<ListedFieldRow> Fields => ListedFieldRow.Of(entry);
     public IReadOnlyList<string>? WithoutValue => entry.WithoutValue.Count == 0 ? null : entry.WithoutValue;
+    public long? Expires => entry.Expires?.ToUnixTimeSeconds();
     public IReadOnlyList<string> Tags => entry.Tags;
 
     public static IEnumerable<NameRow> Of(IEnumerable<ListedEntry> entries) => entries.Select(entry => new NameRow(entry));
@@ -174,6 +175,7 @@ internal sealed class FoundRow(FoundAccess found)
     public string? Username => _sent.Entry.Username;
     public IEnumerable<ListedFieldRow> Fields => ListedFieldRow.Of(_sent.Entry.Listing);
     public IReadOnlyList<string>? WithoutValue => _sent.Entry.Listing.WithoutValue is { Count: > 0 } empty ? empty : null;
+    public long? Expires => _sent.Entry.Listing.Expires?.ToUnixTimeSeconds();
     public IReadOnlyList<string> Tags => _sent.Entry.Listing.Tags;
     public IEnumerable<LinkRow> Links => _sent.Links.Select(link => new LinkRow(link));
 
@@ -202,6 +204,7 @@ internal sealed class AttachRequestFrame(AttachRequest request)
     public string? ClientLabel => request.Client?.Label;
     public string? ClientFolder => request.Client?.Folder;
     public IReadOnlyList<string>? Exposure => request.Exposure;
+    public string? Bridge => request.Bridge;
     public string? Browser => request.Browser;
 
     // Every peer of this version reads the owner's word on a request's place before its reply; an older peer says nothing and is told nothing.
@@ -236,6 +239,7 @@ internal sealed class CredentialRequestFrame(CredentialRequest request)
     public string? Client => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
+    public bool? Wait => request.Waits ? null : false;
 }
 
 internal sealed class CredentialReplyFrame(CredentialReply reply)
@@ -264,6 +268,7 @@ internal sealed class SetRequestFrame(SetRequest request)
     public string? Client => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
+    public bool? Wait => request.Waits ? null : false;
 }
 
 internal sealed class SetItemRow(SetItem item)
@@ -385,6 +390,7 @@ internal sealed class RunRequestFrame(RunRequest request)
     public string? ClientName => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
+    public bool? Wait => request.Waits ? null : false;
 }
 
 internal sealed class ReferenceRow(RunReference reference)
@@ -403,6 +409,8 @@ internal sealed class RunReplyFrame(RunReply reply)
     public string Reason => reply.Reason;
     public int Method => (int)reply.Method;
     public IReadOnlyList<string> Entries => reply.Entries;
+    public IReadOnlyList<string>? LeftOut => reply.LeftOut.Count > 0 ? reply.LeftOut : null;
+    public IReadOnlyList<string>? Expired => reply.Expired.Count > 0 ? reply.Expired : null;
     public string? Session => reply.Session;
     public bool Recorded => reply.Recorded;
     public IEnumerable<ProblemRow> Problems => ProblemRow.Of(reply.Set);
@@ -848,6 +856,7 @@ internal sealed class SaveRequestFrame(SaveRequest request)
     public string? Client => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
+    public bool? Wait => request.Waits ? null : false;
     public string? Value => request.Value;
 }
 
@@ -881,6 +890,7 @@ internal sealed class ValueRequestFrame(ValueRequest request)
     public string? Client => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
+    public bool? Wait => request.Waits ? null : false;
     public bool AllowRun => request.AllowRun;
 }
 
@@ -913,6 +923,7 @@ internal sealed class ItemChangeRequestFrame(ItemChangeRequest request)
     public string? Client => request.ClientName;
     public string? ClientVersion => request.ClientVersion;
     public string? ClientLabel => request.ClientLabel;
+    public bool? Wait => request.Waits ? null : false;
 }
 
 internal sealed class ItemChangeReplyFrame(ItemChangeReply reply)

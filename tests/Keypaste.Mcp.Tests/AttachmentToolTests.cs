@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Keypaste.Mcp.Tests;
 
-/// <summary><c>request_attachment</c> over a real vault, owner, pipe, bridge and MCP client, with only the person scripted.</summary>
+/// <summary>An attachment asked for with <c>ask</c> over a real vault, owner, pipe, bridge and MCP client, with only the person scripted.</summary>
 [Trait("Level", "Integration")]
 public sealed class AttachmentToolTests : IAsyncLifetime
 {
@@ -65,7 +65,7 @@ public sealed class AttachmentToolTests : IAsyncLifetime
         var result = await Ask(client, "deploy.p12");
 
         Assert.False(result.IsError);
-        Assert.Equal(Convert.ToBase64String(_certificate), result.StructuredContent!.Value.GetProperty("base64").GetString());
+        Assert.Equal(Convert.ToBase64String(_certificate), Answers.JsonOf(result).GetProperty("values").GetProperty("deploy.p12").GetString());
         Assert.Equal("attachment deploy.p12", _human.Field);
         Assert.Empty(harness.AuditLines());
         var line = Assert.Single(_log!.Lines());
@@ -81,8 +81,7 @@ public sealed class AttachmentToolTests : IAsyncLifetime
 
         var result = await Ask(client, "deploy.p12");
 
-        Assert.True(result.IsError);
-        Assert.Null(result.StructuredContent);
+        Assert.Equal(ToolText.DeniedByHuman, Answers.TextOf(result));
         Assert.DoesNotContain(Convert.ToBase64String(_certificate)[..64], harness.Transcript, StringComparison.Ordinal);
     }
 
@@ -100,8 +99,8 @@ public sealed class AttachmentToolTests : IAsyncLifetime
 
     private static ValueTask<CallToolResult> Ask(McpClient client, string name) =>
         client.CallToolAsync(
-            ToolText.AttachmentToolName,
-            new Dictionary<string, object?> { ["entry"] = "env/dev/deploy", ["name"] = name, ["reason"] = "sign the staging release" },
+            ToolText.AskToolName,
+            new Dictionary<string, object?> { ["ids"] = new[] { "env/dev/deploy#attachment/" + name }, ["reason"] = "sign the staging release" },
             cancellationToken: Token);
 
     /// <summary>Answers however the test says, and keeps what it was asked about.</summary>

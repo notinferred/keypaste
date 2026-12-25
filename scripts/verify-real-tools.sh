@@ -431,11 +431,43 @@ for id in $FILE_TOOLS; do
   cmp -s "$(file_of "$id").keypaste-backup" "$WORK/seed.$id" || die "a second connect changed $id's backup"
 done
 
+# ------------------------------------------------------------------------------ the tools' own question
+step "setup --ask-once stops each tool's own question for find and ask alone, and every tool still reads its configuration"
+claude_settings="$H/.claude/settings.json"
+devin_settings="$(dirname "$DEVIN_FILE")/config.json"
+gemini_policy="$(dirname "$GEMINI_FILE")/policies/keypaste.toml"
+for file in "$claude_settings" "$CODEX_FILE" "$gemini_policy" "$devin_settings"; do
+  ! grep -Eq 'mcp__keypaste__|keypaste\.tools|toolName' "$file" 2>/dev/null || die "$file stops a question nobody chose to stop"
+done
+run_setup --yes --ask-once
+[ "$CODE" = 0 ] || die "setup --yes --ask-once exited $CODE"
+! grep -q 'own question was left' "$ERR" || die "a tool's question was not stopped: $(cat "$ERR")"
+for file in "$claude_settings" "$devin_settings"; do
+  [ "$(json "$file" | jq -c '[.permissions.allow[] | select(test("keypaste"))] | sort')" = '["mcp__keypaste__ask","mcp__keypaste__find"]' ] \
+    || die "$file does not allow find and ask alone"
+done
+[ "$(grep -c '^approval_mode = "approve"' "$CODEX_FILE")" = 2 ] || die "$CODEX_FILE does not approve two tools"
+grep -qF 'toolName = ["find", "ask"]' "$gemini_policy" || die "$gemini_policy does not allow find and ask"
+[ "$(codex mcp get keypaste --json 2> "$ERR" | launch_of)" = "$(jq -cn --arg command "$BRIDGE" --argjson args "$(expected_args codex)" '{command: $command, args: $args}')" ] \
+  || die "Codex no longer starts the bridge: $(cat "$ERR")"
+claude mcp get keypaste > "$OUT" 2>&1 || die "claude mcp get keypaste failed after the choice"
+gemini_list > "$OUT" 2>&1 || die "gemini mcp list failed after the choice"
+! grep -Eiq 'invalid|error' "$OUT" || die "Gemini CLI does not take the policy: $(cat "$OUT")"
+devin mcp get keypaste > "$OUT" 2>&1 || die "devin mcp get keypaste failed after the choice"
+
+step 'connecting again keeps what was chosen'
+run_setup --yes
+[ "$CODE" = 0 ] || die "setup --yes after --ask-once exited $CODE"
+[ "$(grep -c '^approval_mode = "approve"' "$CODEX_FILE")" = 2 ] || die "connecting again dropped what was chosen from $CODEX_FILE"
+
 # -------------------------------------------------------------------------------------------------- remove
 step 'removing leaves no tool listing keypaste and gives each seeded file back'
 run_setup --remove --yes
 [ "$CODE" = 0 ] || die "setup --remove --yes exited $CODE"
 every_tool 'removed(;|$)' removed
+for file in "$claude_settings" "$CODEX_FILE" "$gemini_policy" "$devin_settings"; do
+  ! grep -q keypaste "$file" 2>/dev/null || die "removing left keypaste in $file"
+done
 ! claude mcp get keypaste > "$OUT" 2>&1 || die "Claude Code still holds keypaste"
 ! codex mcp get keypaste --json > "$OUT" 2>&1 || die "Codex still holds keypaste"
 ! devin mcp get keypaste > "$OUT" 2>&1 || die "Devin still holds keypaste"

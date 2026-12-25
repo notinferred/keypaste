@@ -91,6 +91,9 @@ internal sealed class McpBridge : IDisposable
         }.ToJsonString());
 
     /// <summary>Whether a tool call's reply is an error, which no released value is part of.</summary>
+    /// <summary>The words an answer gives the agent, which are its only content.</summary>
+    internal static string Text(JsonElement reply) => reply.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!;
+
     internal static bool IsError(JsonElement reply) => reply.GetProperty("result").GetProperty("isError").GetBoolean();
 
     /// <summary>Closes the client's side and waits for the bridge to exit.</summary>

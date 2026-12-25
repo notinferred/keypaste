@@ -30,8 +30,7 @@ public sealed class LateHandshakeTests
 
     private static Dictionary<string, object?> Credential => new()
     {
-        ["entry"] = "env/dev/STRIPE_KEY",
-        ["field"] = "password",
+        ["ids"] = new[] { "env/dev/STRIPE_KEY#password" },
         ["reason"] = "deploy",
     };
 
@@ -42,7 +41,7 @@ public sealed class LateHandshakeTests
         harness.Approver.StartApproving();
         harness.Serve();
 
-        await CallAsync(harness, ToolText.CredentialToolName, Credential);
+        await CallAsync(harness, ToolText.AskToolName, Credential);
 
         var asked = Assert.Single(harness.Approver.Received);
         Assert.Equal((McpHarness.ClientName, McpHarness.ClientVersion), (asked.ClientName, asked.ClientVersion));
@@ -58,7 +57,7 @@ public sealed class LateHandshakeTests
         await using var harness = new McpHarness(approver.PipeName);
         harness.Serve();
 
-        await CallAsync(harness, ToolText.ListToolName, null);
+        await CallAsync(harness, ToolText.FindToolName, null);
 
         var attached = Assert.Single(approver.Attached).Client;
         Assert.Equal((McpHarness.ClientName, McpHarness.ClientVersion, McpHarness.ClientLabel), (attached?.Name, attached?.Version, attached?.Label));
@@ -98,7 +97,7 @@ public sealed class LateHandshakeTests
         harness.Approver.StartApproving();
         harness.Serve();
 
-        await CallAsync(harness, ToolText.CredentialToolName, Credential, introduces: false);
+        await CallAsync(harness, ToolText.AskToolName, Credential, introduces: false);
 
         Assert.Empty(harness.Approver.Received);
         Assert.Equal<(string?, string?, string?)>(("not-initialized", null, null), Logged(harness));

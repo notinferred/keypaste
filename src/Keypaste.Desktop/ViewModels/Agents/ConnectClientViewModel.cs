@@ -855,9 +855,9 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
             notes += " " + Trusted(client);
         }
 
-        if (client.ReadsAtLaunch)
+        if (client.LoadStep is { } step)
         {
-            notes += $" Restart {client.DisplayName} to load it.";
+            notes += $" {Sentence($"{step} to {(removing ? "finish" : "load it")}")}";
         }
 
         return notes;

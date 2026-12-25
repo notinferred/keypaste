@@ -454,7 +454,7 @@ internal sealed class FakeEntryNameSource : IEntryNameSource, IDisposable
     }
 
     /// <summary>Searches are answered by <see cref="FakeApprover"/> over its pipe, so this source is never asked one.</summary>
-    public ValueTask<EntryNameListing> FindAsync(AccessQuery query, CancellationToken cancellationToken, bool confirms = false) =>
+    public ValueTask<EntryNameListing> FindAsync(AccessQuery query, int limit, CancellationToken cancellationToken, bool confirms = false) =>
         throw new NotSupportedException("the harness's searches go through its FakeApprover");
 
     /// <summary>What a search's answer names goes to <see cref="FakeApprover"/> too.</summary>

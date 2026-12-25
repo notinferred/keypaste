@@ -185,7 +185,7 @@ evidence_project_run() {
   got="$(fact_of "$1" project-run child_field_sha256)"
   want="$(fact_of "$1" setup value1_sha256)"
   if ! measured "$tagged"; then contradict 'adding the project tag completed and the vault file did not change'
-  elif [ "$(fact_of "$1" project-run refused_error)" != true ]; then contradict 'the run a person refused was not answered as an error'
+  elif [ "$(fact_of "$1" project-run refused_status)" != denied ]; then contradict 'the run a person refused was not answered as denied'
   elif [ "$(fact_of "$1" project-run refused_child)" != none ]; then contradict 'the run a person refused started its child'
   elif [ -z "$got" ] || [ "$got" = unset ]; then contradict "the child of the allowed run ran without $FIELD: $(fact_of "$1" project-run child)"
   elif [ "$got" != "$want" ]; then contradict "the child received a $FIELD whose SHA-256 is $got, not the field's $want"
@@ -218,7 +218,7 @@ evidence_connect() {
   # A new connection reaches All vaults, the local account's, which the bridge reads at its start, so it names no vault.
   elif [ "$reach" != all ] || [ -n "$vaulted" ]; then
     contradict "Claude Code was registered with ${reach:-no} --all-vaults and --vault '${vaulted:-none}', not All vaults alone: $registration"
-  elif [[ " $tools " != *' request_credential '* ]]; then contradict "the registered command answered without request_credential among its tools: ${tools:-none}"
+  elif [[ " $tools " != *' ask '* ]]; then contradict "the registered command answered without ask among its tools: ${tools:-none}"
   else pass "Agents' Connect registered '$(fact_of "$1" connect command)' for Claude Code with --all-vaults, and that command answered as $(fact_of "$1" connect server)"
   fi
 }
@@ -235,7 +235,7 @@ evidence_approve_deny() {
   elif [ "$allowed" != "$expected" ]; then contradict "the client received a value whose SHA-256 is ${allowed:-none}, not the field's $expected"
   elif [ "$(fact_of "$d" approve-deny allow_audit)" != granted/prompt ]; then
     contradict "the audit log records the allowed request as $(fact_of "$d" approve-deny allow_audit), not granted/prompt"
-  elif [ "$(fact_of "$d" approve-deny deny_error)" != true ]; then contradict 'the denied request was not answered as an error'
+  elif [ "$(fact_of "$d" approve-deny deny_status)" != denied ]; then contradict 'the denied request was not answered as denied'
   elif [ "$(fact_of "$d" approve-deny deny_value)" != none ]; then contradict 'the denied request carried a value'
   elif [ "$(fact_of "$d" approve-deny deny_audit)" != denied/prompt ]; then
     contradict "the audit log records the denied request as $(fact_of "$d" approve-deny deny_audit), not denied/prompt"
@@ -279,7 +279,7 @@ evidence_lock_refused() {
   elif [ "$(fact_of "$1" lock-refused error)" != true ]; then contradict 'a request after the lock was not refused'
   elif [ "${answer%%/*}" != denied ]; then contradict "the audit log records the request after the lock as ${answer:-nothing}, not a denial"
   elif [ "${answer#*/}" != timed-out ]; then contradict "the audit log records the request after the lock as denied by ${answer#*/}, not timed-out"
-  elif [[ $refusal != *'this vault is locked in it'* ]]; then contradict "the agent was not told the app holds the vault locked: ${refusal:-nothing}"
+  elif [[ $refusal != *'unlock the vault'* ]]; then contradict "the agent was not told the app holds the vault locked: ${refusal:-nothing}"
   else pass "after Lock a request waited on the unlock screen until its time ran out, the audit log records its wait as timed-out and the agent was told the vault is locked in the app; the app's windows: $(fact_of "$1" lock-refused windows)"
   fi
 }
@@ -990,8 +990,8 @@ run_client() {
 
 run_exited() {
   replied 60 "$1" || return 1
-  echo "the run answered: $(reply_of "$1" '.result.structuredContent // .result')"
-  [ "$(reply_of "$1" '.result.structuredContent.exit_code')" = 0 ]
+  echo "the run answered: $(reply_of "$1" '.result.content[0].text // .result')"
+  [ "$(reply_of "$1" '.result.content[0].text | split("\n")[0] | fromjson? | .exit')" = 0 ]
 }
 
 # refuse_run: a run refused in the app's card, and whether its child started all the same.
@@ -1000,7 +1000,7 @@ refuse_run() {
   attempt refused-prompt ask_run 3 || { mcp_finish; return 1; }
   attempt refuse press "$RUN_PROMPT" Deny || { mcp_finish; return 1; }
   attempt refused replied 60 3 || { mcp_finish; return 1; }
-  fact refused_error "$(reply_of 3 '.result.isError')"
+  fact refused_status "$(reply_of 3 '.result._meta["keypaste/status"] // empty')"
   if [ -e "$RUN_DIR/report.txt" ]; then fact refused_child ran; else fact refused_child none; fi
   mcp_finish
   REFUSED_AT="$SECONDS"
@@ -1073,7 +1073,7 @@ mcp_start() {
 mcp_say() { printf '%s\n' "$1" >&8; }
 
 mcp_request() {
-  mcp_say "{\"jsonrpc\":\"2.0\",\"id\":$1,\"method\":\"tools/call\",\"params\":{\"name\":\"request_credential\",\"arguments\":{\"entry\":\"$ENTRY_FIELD\",\"field\":\"$FIELD\",\"reason\":\"$2\"}}}"
+  mcp_say "{\"jsonrpc\":\"2.0\",\"id\":$1,\"method\":\"tools/call\",\"params\":{\"name\":\"ask\",\"arguments\":{\"ids\":[\"$ENTRY_FIELD#$FIELD\"],\"reason\":\"$2\"}}}"
 }
 
 replied() {
@@ -1086,7 +1086,7 @@ reply_of() { jq -rc --argjson id "$1" "select(.id == \$id) | $2" "$MCP_OUT" 2> /
 # The SHA-256 of the value a reply released, or none.
 reply_value() {
   local value
-  value="$(reply_of "$1" '.result.structuredContent.value // empty')"
+  value="$(reply_of "$1" '.result.content[0].text | fromjson? | .values // {} | to_entries[0].value // empty')"
   if [ -n "$value" ]; then sha256_text "$value"; else echo none; fi
 }
 
@@ -1094,7 +1094,7 @@ reply_value() {
 mcp_finish() {
   exec 8>&-
   [ -s "${MCP_OUT:-}" ] || return 0
-  jq -c 'if (.result.structuredContent.value? | type) == "string" then .result.structuredContent.value = "<released, recorded as its SHA-256>" | .result.content = [] else . end' \
+  jq -c 'if .result._meta["keypaste/status"]? == "allowed" then .result.content = ["<released, recorded as its SHA-256>"] else . end' \
     "$MCP_OUT" > "$OUT/mcp-$MCP_NAME.jsonl" 2> /dev/null || echo "the replies to $MCP_NAME were not JSON" > "$OUT/mcp-$MCP_NAME.jsonl"
 }
 
@@ -1269,7 +1269,7 @@ act_approve_deny() {
   attempt prompt-again drive --window "$PROMPT" window 60 || { mcp_finish; return 1; }
   attempt deny drive --window "$PROMPT" invoke id:Deny || { mcp_finish; return 1; }
   attempt denied replied 60 4 || { mcp_finish; return 1; }
-  fact deny_error "$(reply_of 4 '.result.isError // false')"
+  fact deny_status "$(reply_of 4 '.result._meta["keypaste/status"] // empty')"
   fact deny_value "$(reply_value 4)"
   fact deny_audit "$(audit_answer "$mark")"
   mcp_finish
@@ -1477,7 +1477,7 @@ selftest() {
         '{"act":"notes-flag","fact":"field_sha256","value":"c3"}' \
         '{"act":"notes-flag","fact":"notes_hold_line","value":"false"}' \
         '{"act":"project-run","fact":"tagged_ms","value":"280"}' \
-        '{"act":"project-run","fact":"refused_error","value":"true"}' \
+        '{"act":"project-run","fact":"refused_status","value":"denied"}' \
         '{"act":"project-run","fact":"refused_child","value":"none"}' \
         '{"act":"project-run","fact":"child_field_sha256","value":"a1"}' \
         '{"act":"edit-rerun","fact":"replaced_ms","value":"310"}' \
@@ -1488,14 +1488,14 @@ selftest() {
         '{"act":"connect","fact":"vault_arg","value":""}' \
         '{"act":"connect","fact":"reach","value":"all"}' \
         '{"act":"connect","fact":"server","value":"{\"name\":\"keypaste\"}"}' \
-        '{"act":"connect","fact":"tools","value":"list_entries request_credential"}' \
+        '{"act":"connect","fact":"tools","value":"find run ask save change"}' \
         '{"act":"approve-deny","fact":"expected_sha256","value":"b2"}' \
         '{"act":"approve-deny","fact":"unfocused_invoke","value":"open none"}' \
         '{"act":"approve-deny","fact":"front_click","value":"open none"}' \
         '{"act":"approve-deny","fact":"allow_error","value":"false"}' \
         '{"act":"approve-deny","fact":"allow_sha256","value":"b2"}' \
         '{"act":"approve-deny","fact":"allow_audit","value":"granted/prompt"}' \
-        '{"act":"approve-deny","fact":"deny_error","value":"true"}' \
+        '{"act":"approve-deny","fact":"deny_status","value":"denied"}' \
         '{"act":"approve-deny","fact":"deny_value","value":"none"}' \
         '{"act":"approve-deny","fact":"deny_audit","value":"denied/prompt"}' \
         '{"act":"restore","fact":"revision_sha256","value":"a1"}' \
@@ -1509,7 +1509,7 @@ selftest() {
         '{"act":"lock-refused","fact":"error","value":"true"}' \
         '{"act":"lock-refused","fact":"value","value":"none"}' \
         '{"act":"lock-refused","fact":"audit_answer","value":"denied/timed-out"}' \
-        '{"act":"lock-refused","fact":"refusal","value":"keypaste: DENIED. Nobody can approve this right now: the keypaste app is open on this computer,\nbut this vault is locked in it. This call waited on keypaste'"'"'s unlock screen and nobody\nunlocked the vault in time, so keypaste released nothing, whatever this agent'"'"'s settings say."}' \
+        '{"act":"lock-refused","fact":"refusal","value":"Locked. The person was asked to unlock the vault and didn'"'"'t in time. Nothing was given. Ask again once it'"'"'s open."}' \
         '{"act":"timing","fact":"argon2","value":"the package carries: libargon2.dylib"}' \
         '{"act":"run","fact":"finished","value":"true"}'
     } > "$dir/facts.jsonl"
@@ -1575,7 +1575,7 @@ selftest() {
   passing refusal-ignored
   set_fact refusal-ignored project-run refused_child ran
   passing refusal-unsaid
-  set_fact refusal-unsaid project-run refused_error false
+  set_fact refusal-unsaid project-run refused_status allowed
   passing rerun-old
   set_fact rerun-old edit-rerun child_field_sha256 a1
   passing vault-path
@@ -1583,7 +1583,7 @@ selftest() {
   passing pinned-vault
   set_fact pinned-vault connect vault_arg '/home/runner/vaults/acts.kdbx'
   passing no-tool
-  set_fact no-tool connect tools 'list_entries'
+  set_fact no-tool connect tools 'find save'
   passing automatic
   set_fact automatic approve-deny allow_audit granted/automatic
   passing unfocused-invoke-granted
@@ -1609,7 +1609,7 @@ selftest() {
   passing no-wait
   set_fact no-wait lock-refused audit_answer ''
   passing not-told
-  set_fact not-told lock-refused refusal 'keypaste: DENIED. Nobody can approve this right now.'
+  set_fact not-told lock-refused refusal 'Nobody answered in time.'
   passing lock-leaks
   set_fact lock-leaks lock-refused value ab
   passing person
@@ -1648,14 +1648,14 @@ selftest() {
   expect child-unset project-run contradiction 'without ACTS_TOKEN'
   expect child-unset edit-rerun unreached
   expect refusal-ignored project-run contradiction 'refused started its child'
-  expect refusal-unsaid project-run contradiction 'not answered as an error'
+  expect refusal-unsaid project-run contradiction 'not answered as denied'
   expect rerun-old edit-rerun contradiction 'old value'
   expect rerun-old restore unreached 'edit-rerun did not pass'
   expect vault-path connect contradiction 'not All vaults alone'
   expect pinned-vault connect contradiction 'not All vaults alone'
   expect vault-path approve-deny unreached 'connect did not pass'
   expect vault-path lock-refused unreached 'connect did not pass'
-  expect no-tool connect contradiction 'request_credential'
+  expect no-tool connect contradiction 'without ask'
   expect automatic approve-deny contradiction 'granted/automatic'
   expect unfocused-invoke-granted approve-deny contradiction "read 'closed granted/prompt'"
   expect front-closed approve-deny contradiction "read 'closed none'"

@@ -449,6 +449,7 @@ public static partial class ApproverProtocol
                 ClientName = Optional(root, "client"),
                 ClientVersion = Optional(root, "client_version"),
                 ClientLabel = Optional(root, "client_label"),
+                Waits = Waits(root),
                 Vault = vault,
                 Session = session,
             };
@@ -493,12 +494,13 @@ public static partial class ApproverProtocol
                     || !TryItemHandle(element, out var handle)
                     || !TryFieldRows(element, out var fields, out var types)
                     || !TryNames(element, "without_value", out var withoutValue)
+                    || !TryExpiry(element, out var expires)
                     || !TryStrings(element, "tags", out var tags))
                 {
                     return false;
                 }
 
-                decoded.Add(new ListedEntry(new EntryName(group, title) { Handle = handle }, fields, tags) { Types = types, WithoutValue = withoutValue });
+                decoded.Add(new ListedEntry(new EntryName(group, title) { Handle = handle }, fields, tags) { Types = types, WithoutValue = withoutValue, Expires = expires });
             }
 
             reply = new NamesReply(
@@ -602,8 +604,9 @@ public static partial class ApproverProtocol
             var version = Optional(root, "client_version");
             var label = Optional(root, "client_label");
             var folder = Optional(root, "client_folder");
+            var bridge = Optional(root, "bridge");
 
-            if (new[] { name, version, label, folder }.Any(field => field?.Length > AttachClient.MaximumLength))
+            if (new[] { name, version, label, folder, bridge }.Any(field => field?.Length > AttachClient.MaximumLength))
             {
                 return false;
             }
@@ -620,7 +623,7 @@ public static partial class ApproverProtocol
             var browser = Optional(root, "browser");
 
             if (browser is not null
-                && (browser.Length is 0 or > AttachClient.MaximumLength || name is not null || version is not null || label is not null || exposure is not null))
+                && (browser.Length is 0 or > AttachClient.MaximumLength || name is not null || version is not null || label is not null || exposure is not null || bridge is not null))
             {
                 return false;
             }
@@ -629,6 +632,7 @@ public static partial class ApproverProtocol
             {
                 Client = name is null && version is null && label is null ? null : new AttachClient(name, version, label) { Folder = folder },
                 Exposure = exposure,
+                Bridge = bridge,
                 Browser = browser,
             };
 
@@ -1597,6 +1601,7 @@ public static partial class ApproverProtocol
                 ClientName = Optional(root, "client_name"),
                 ClientVersion = Optional(root, "client_version"),
                 ClientLabel = Optional(root, "client_label"),
+                Waits = Waits(root),
                 Vault = vault,
                 Session = session,
             };
@@ -1743,9 +1748,15 @@ public static partial class ApproverProtocol
                 set = EnvResolved.Refused(project, outcome, [.. problems.Select(pair => new EnvProblem(pair.Key, pair.Value))], profile);
             }
 
+            // An app from before these sends neither, and left nothing out.
+            var leftOut = TryStrings(root, "left_out", out var without) ? without : [];
+            var expired = TryStrings(root, "expired", out var late) ? late : [];
+
             reply = new RunReply(set, (AuditMethod)method, reason)
             {
                 Entries = entries,
+                LeftOut = leftOut,
+                Expired = expired,
                 Session = Optional(root, "session"),
                 Recorded = TrueOnly(root, "recorded"),
             };
@@ -1888,6 +1899,26 @@ public static partial class ApproverProtocol
             && element.TryGetInt32(out value);
     }
 
+    /// <summary>Reads when an item expires, in seconds since 1970: absent for one that never does.</summary>
+    private static bool TryExpiry(JsonElement row, out DateTimeOffset? expires)
+    {
+        expires = null;
+
+        if (!row.TryGetProperty("expires", out var element))
+        {
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.Number || !element.TryGetInt64(out var seconds)
+            || seconds < DateTimeOffset.MinValue.ToUnixTimeSeconds() || seconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds())
+        {
+            return false;
+        }
+
+        expires = DateTimeOffset.FromUnixTimeSeconds(seconds);
+        return true;
+    }
+
     private static bool TryStrings(JsonElement root, string name, [NotNullWhen(true)] out IReadOnlyList<string>? values)
     {
         values = null;
@@ -1961,6 +1992,9 @@ public static partial class ApproverProtocol
     /// </remarks>
     private static bool TrueOnly(JsonElement root, string name) =>
         root.TryGetProperty(name, out var element) && element.ValueKind == JsonValueKind.True;
+
+    // Said only by an agent that doesn't wait, so every older request waits.
+    private static bool Waits(JsonElement root) => !TryBoolean(root, "wait", out var waits) || waits;
 
     private static string? Optional(JsonElement root, string name) =>
         TryString(root, name, out var value) ? value : null;

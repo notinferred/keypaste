@@ -599,6 +599,19 @@ public sealed class McpClientSetupTests : IDisposable
         return McpClientMachine.From(name => variables.GetValueOrDefault(name), McpClientMachine.CurrentPlatform);
     }
 
+    [Theory]
+    [InlineData("keypaste", true)]
+    [InlineData("another", false)]
+    public void Claude_Desktops_extension_is_seen_beside_the_entry_that_would_bring_the_same_tools_twice(string name, bool seen)
+    {
+        var extension = Path.Combine(Home, "Library", "Application Support", "Claude", "Claude Extensions", "local.mcpb.keypaste.keypaste");
+        Directory.CreateDirectory(extension);
+        File.WriteAllText(Path.Combine(extension, "manifest.json"), $$"""{ "name": "{{name}}" }""");
+        var machine = McpClientMachine.From(variable => variable == "HOME" ? Home : null, McpClientPlatform.MacOS);
+
+        Assert.Equal(seen, McpClientSetup.Locate(McpClientCatalog.Find("claude-desktop")!, machine).HasExtension);
+    }
+
     private sealed class RecordingRunner : IProcessRunner
     {
         internal List<(string FileName, IReadOnlyList<string> Arguments)> Calls { get; } = [];

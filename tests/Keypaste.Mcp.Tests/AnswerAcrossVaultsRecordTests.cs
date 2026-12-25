@@ -31,7 +31,7 @@ public sealed class AnswerAcrossVaultsRecordTests
         var result = await client.CallToolAsync(ToolText.FindToolName, new Dictionary<string, object?> { ["text"] = "TOKEN" }, cancellationToken: Token);
 
         Assert.NotEqual(true, result.IsError);
-        var rows = result.StructuredContent!.Value.GetProperty("items").EnumerateArray().Select(row => (Vault: row.GetProperty("vault").GetString(), Handle: row.GetProperty("handle").GetString()!)).ToList();
+        var rows = Answers.JsonOf(result).GetProperty("items").EnumerateArray().Select(row => (Vault: row.GetProperty("vault").GetString(), Handle: row.GetProperty("id").GetString()!)).ToList();
         Assert.Equal(AccessIndex.MaximumShown, rows.Count);
 
         foreach (var owner in new[] { personal, acme })

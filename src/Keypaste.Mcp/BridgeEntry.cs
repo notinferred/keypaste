@@ -14,7 +14,7 @@ namespace Keypaste.Mcp;
 
 /// <summary>
 /// The MCP bridge, which <c>keypaste mcp</c> enters through <see cref="RunAsync"/> before any vault
-/// access: eight tools, or nine with <c>--allow-run</c>, over stdio, denying everything.
+/// access: four tools, or five with <c>--allow-run</c>, over stdio, denying everything.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -34,6 +34,8 @@ public static class BridgeEntry
 {
     internal const int ExitSuccess = 0;
     internal const int ExitRefusedToStart = 1;
+
+    private static readonly TimeSpan _announceEvery = TimeSpan.FromSeconds(30);
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -92,7 +94,7 @@ public static class BridgeEntry
         using var inputEnded = new CancellationTokenSource();
 
         // Nothing connects here: a client spawns the bridge long before anybody unlocks the vault, so
-        // each owner is reached on the first call that needs it.
+        // each owner is reached on the first call that needs it, and told the bridge is loaded once the client has said who it is.
         // A request that finds keypaste closed starts the app installed with this bridge, which opens no vault (law 11).
         // Each attach says who the client is once the handshake has named it, for the owners' display alone (THREATS.md T-3).
         McpServer? named = null;
@@ -105,6 +107,15 @@ public static class BridgeEntry
         }
 
         var serverOptions = McpOptionsFor(options, vaults, audit);
+        Task? announcing = null;
+        serverOptions.Handlers.NotificationHandlers =
+        [
+            new(NotificationMethods.InitializedNotification, (_, _) =>
+            {
+                announcing ??= vaults.AnnounceAsync(_announceEvery);
+                return ValueTask.CompletedTask;
+            }),
+        ];
 
         await using var transport = new StdioServerTransport(serverOptions, loggerFactory: null);
         await using var server = McpServer.Create(transport, serverOptions, loggerFactory: null, serviceProvider: null);
@@ -115,47 +126,46 @@ public static class BridgeEntry
         _ = EndWithInputAsync(transport.MessageReader.Completion, inputEnded);
 
         await server.RunAsync().ConfigureAwait(false);
+
+        if (announcing is not null)
+        {
+            await inputEnded.CancelAsync().ConfigureAwait(false);
+            await announcing.ConfigureAwait(false);
+        }
     }
 
     /// <summary>What the bridge tells an MCP client it is, and the whole set of tools it serves over <paramref name="vaults"/>.</summary>
     /// <param name="options">How the bridge was started, which decides whether the run tool is served.</param>
     /// <param name="vaults">The vaults every tool reaches.</param>
     /// <param name="audit">Where each tool records the calls no owner recorded.</param>
-    /// <param name="listing">Where the listing tool reads entry names, when not from <paramref name="vaults"/>.</param>
+    /// <param name="listing">Where find's overview reads names, when not from <paramref name="vaults"/>.</param>
     internal static McpServerOptions McpOptionsFor(ServerOptions options, BridgeVaults vaults, AuditLog audit, BridgeVaults? listing = null)
     {
         var serverOptions = new McpServerOptions
         {
             ServerInfo = new Implementation { Name = "keypaste", Version = CoreInfo.Version },
             ServerInstructions = ToolText.ServerInstructions
-                + (vaults.Several ? ToolText.VaultsInstructions : string.Empty)
-                + (options.AllowRun ? ToolText.RunInstructions : string.Empty),
+                + (options.AllowRun ? ToolText.RunInstructions : string.Empty)
+                + (vaults.Several ? ToolText.VaultsInstructions : string.Empty),
             Capabilities = new ServerCapabilities { Tools = new ToolsCapability() },
             ToolCollection = [],
         };
 
-        // Registered explicitly rather than by scanning the assembly: these are the whole
-        // surface, and run another only when the person started this bridge with --allow-run, so
-        // no existing configuration gains command execution on upgrade.
-        serverOptions.ToolCollection.Add(new ListEntryNamesTool(listing ?? vaults, options, audit));
-        serverOptions.ToolCollection.Add(new FindAccessTool(vaults, options, audit));
-        serverOptions.ToolCollection.Add(new RequestCredentialTool(options, vaults, audit));
-        serverOptions.ToolCollection.Add(new RequestCredentialTool(options, vaults, audit, attachments: true));
-        serverOptions.ToolCollection.Add(new RequestLinkedSetTool(options, vaults, audit));
-
-        // Offered to every agent: each save is the person's, who enters the value, and the agent never receives one.
-        serverOptions.ToolCollection.Add(new SaveValueTool(options, vaults, audit));
-
-        // Offered to every agent: a value the person types for it is never sent back, only what became of it (SECURITY.md law 2).
-        serverOptions.ToolCollection.Add(new RequestValueTool(options, vaults, audit));
-
-        // Offered to every agent: each change is asked about every time and made only once the person allows it (T-57).
-        serverOptions.ToolCollection.Add(new RequestItemChangeTool(options, vaults, audit));
+        // Registered explicitly rather than by scanning the assembly: these are the whole surface, and run
+        // is another only when the person started this bridge with --allow-run, so no existing configuration
+        // gains command execution on upgrade.
+        serverOptions.ToolCollection.Add(new FindTool(vaults, listing ?? vaults, options, audit));
 
         if (options.AllowRun)
         {
             serverOptions.ToolCollection.Add(new RunTool(options, vaults, audit));
         }
+
+        // Offered to every agent: each asks the person, and a value they type is never sent back (SECURITY.md law 2).
+        serverOptions.ToolCollection.Add(new AskTool(options, vaults, audit));
+        serverOptions.ToolCollection.Add(new SaveTool(options, vaults, audit));
+        serverOptions.ToolCollection.Add(new ChangeTool(options, vaults, audit));
+        serverOptions.Handlers.CallToolHandler = RetiredTools.AnswerAsync;
 
         return serverOptions;
     }

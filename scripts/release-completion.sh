@@ -73,7 +73,7 @@ bytes_of() { wc -c < "$1" | tr -d '[:space:]'; }
 # the two cannot drift into disagreeing about the same release.
 # component, rid and name, tab separated, so a caller can drive a per-rid check without writing a
 # package extension of its own, which release.yml may not do (verify-release-matrix.sh's msi rule).
-# The corresponding source and SHA256SUMS belong to the release rather than to either component and
+# The corresponding source, the Claude Desktop extension and SHA256SUMS belong to the release rather than to either component and
 # ride with whichever one publishes the archives.
 expected_pairs() {
   local version="$1" mode="${2:-published}" component publishes rows
@@ -103,6 +103,8 @@ expected_pairs() {
         printf '%s\n' "$rows" | sed 's/$/.sha256/'
         printf '%s\t-\tkeypaste-%s-source.tar.gz\n'        "$COMPONENT" "$version"
         printf '%s\t-\tkeypaste-%s-source.tar.gz.sha256\n' "$COMPONENT" "$version"
+        printf '%s\t-\tkeypaste-%s.mcpb\n'                 "$COMPONENT" "$version"
+        printf '%s\t-\tkeypaste-%s.mcpb.sha256\n'          "$COMPONENT" "$version"
         printf '%s\t-\tSHA256SUMS\n'                       "$COMPONENT"
       } | sed '/^$/d' ;;
     packages)

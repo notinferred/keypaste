@@ -87,6 +87,8 @@ asset_names() {
     printf '%s\n' "$archives" | sed 's/$/.sha256/'
     printf 'keypaste-%s-source.tar.gz\n'        "$VERSION"
     printf 'keypaste-%s-source.tar.gz.sha256\n' "$VERSION"
+    printf 'keypaste-%s.mcpb\n'                 "$VERSION"
+    printf 'keypaste-%s.mcpb.sha256\n'          "$VERSION"
     printf 'SHA256SUMS\n'
   } | sed '/^$/d'
 }

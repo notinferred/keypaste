@@ -105,6 +105,15 @@ public sealed record McpSetupPlan(McpClient Client, McpSetupAction Action, IRead
     /// <summary>Gets whether this is a removal from a client that holds no keypaste entry.</summary>
     public bool IsNotConnected => Action == McpSetupAction.Remove && Steps.Count == 0;
 
+    /// <summary>This plan, also stopping the client's own question before <c>find</c> and <c>ask</c>; only for a person who chose that.</summary>
+    /// <param name="question">What the client's detection holds.</param>
+    public McpSetupPlan Stopping(McpOwnQuestion question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+
+        return Steps.Any(step => step is McpOwnQuestionEdit) ? this : this with { Steps = [.. Steps, question.Edit(stops: true)] };
+    }
+
     /// <summary>Gets the plan as the person reads it before confirming: one line per step.</summary>
     public string Display => IsNotConnected ? NothingToRemove : string.Join('\n', Steps.Select(step => step.Display));
 }
@@ -120,7 +129,14 @@ public sealed record McpClientDetection(
     bool Found,
     McpClientProgram? Program,
     string? ConfigPath,
-    string? Problem);
+    string? Problem)
+{
+    /// <summary>Gets where the client's own question before <c>find</c> and <c>ask</c> can be stopped; null where that isn't offered.</summary>
+    public McpOwnQuestion? OwnQuestion { get; init; }
+
+    /// <summary>Gets whether the client also has keypaste's extension, which brings the same tools as the entry keypaste writes.</summary>
+    public bool HasExtension { get; init; }
+}
 
 /// <summary>What running a plan did.</summary>
 public enum McpSetupStatus
@@ -149,6 +165,9 @@ public sealed record McpSetupResult(McpSetupStatus Status, string? Said, string?
 {
     /// <summary>Gets whether an earlier keypaste entry was removed before a later step failed, so the tool now holds none.</summary>
     public bool Removed { get; init; }
+
+    /// <summary>Gets why the client's own question was left as it was although the connection was made or removed, or null.</summary>
+    public string? OwnQuestionProblem { get; init; }
 }
 
 /// <summary>
@@ -255,7 +274,7 @@ public static class McpClientSetup
                 return problem is null ? absent : absent with { Found = true, Problem = problem };
             }
 
-            return absent with { Found = true, Program = program };
+            return absent with { Found = true, Program = program, OwnQuestion = McpOwnQuestion.Read(client, machine) };
         }
 
         if (client.Configuration is not { } location || !IsInstalled(client, location, machine))
@@ -269,7 +288,7 @@ public static class McpClientSetup
             ? $"{moved} is set, so {client.DisplayName} may keep its configuration where keypaste does not look"
             : path is null ? $"keypaste cannot tell where {client.DisplayName} keeps its configuration" : null;
 
-        return cannot is null ? absent with { Found = true, ConfigPath = path } : absent with { Found = true, Problem = cannot };
+        return cannot is null ? absent with { Found = true, ConfigPath = path, HasExtension = McpExtension.IsInstalled(client, path!) } : absent with { Found = true, Problem = cannot };
     }
 
     /// <summary>The plan that registers <paramref name="registration"/> with a client <see cref="Detect"/> found.</summary>
@@ -318,6 +337,12 @@ public static class McpClientSetup
             steps.Add(Edit(client, detection.ConfigPath!, registration.FileEntry(client.TypedEntry)));
         }
 
+        // Codex's own removal takes everything under its entry, so what the person chose before is written again after the add.
+        if (detection.OwnQuestion is { Format: McpOwnQuestionFormat.ToolTables, IsStopped: true } stopped)
+        {
+            steps.Add(stopped.Edit(stops: true));
+        }
+
         plan = new McpSetupPlan(client, McpSetupAction.Connect, steps);
         error = string.Empty;
         return true;
@@ -339,16 +364,19 @@ public static class McpClientSetup
             throw new ArgumentException(unreachable, nameof(detection));
         }
 
+        // Before the entry goes: what is left of Codex's tables without it is an entry that starts nothing.
+        List<McpSetupStep> steps = detection.OwnQuestion is { IsStopped: true } stopped ? [stopped.Edit(stops: false)] : [];
+
         if (reading.Presence == McpEntryPresence.Absent)
         {
-            return new McpSetupPlan(client, McpSetupAction.Remove, []);
+            return new McpSetupPlan(client, McpSetupAction.Remove, steps);
         }
 
         McpSetupStep step = detection.Program is { } program
             ? new McpClientCommand(program, client.Executable!, client.RemoveArguments(), MayFail: false)
             : Edit(client, detection.ConfigPath!, entry: null);
 
-        return new McpSetupPlan(client, McpSetupAction.Remove, [step]);
+        return new McpSetupPlan(client, McpSetupAction.Remove, [.. steps, step]);
     }
 
     /// <summary>Runs exactly the plan's steps, in order, stopping at the first that fails.</summary>
@@ -364,6 +392,7 @@ public static class McpClientSetup
         }
 
         string? backup = null;
+        string? ownQuestion = null;
         var removed = false;
 
         foreach (var step in plan.Steps)
@@ -396,6 +425,10 @@ public static class McpClientSetup
 
                     break;
 
+                case McpOwnQuestionEdit question:
+                    ownQuestion = question.Apply().Problem;
+                    break;
+
                 case McpConfigEdit edit:
                     var outcome = McpConfigFile.Apply(edit);
                     backup ??= outcome.Backup;
@@ -414,7 +447,7 @@ public static class McpClientSetup
             }
         }
 
-        return new McpSetupResult(McpSetupStatus.Done, Said: null, backup);
+        return new McpSetupResult(McpSetupStatus.Done, Said: null, backup) { OwnQuestionProblem = ownQuestion };
     }
 
     /// <summary>Makes the link a client is registered through, and checks it starts this copy afterwards.</summary>

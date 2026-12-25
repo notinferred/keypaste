@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
@@ -36,8 +37,7 @@ public sealed class OwnerDenialTests : IDisposable
 
     private static Dictionary<string, object?> Ask() => new()
     {
-        ["entry"] = "env/dev/STRIPE_KEY",
-        ["field"] = "password",
+        ["ids"] = new[] { "env/dev/STRIPE_KEY#password" },
         ["reason"] = "deploy the billing service to staging",
     };
 
@@ -48,7 +48,7 @@ public sealed class OwnerDenialTests : IDisposable
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
         var client = await harness.StartAsync("--expose", "env/**");
 
-        var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(), cancellationToken: Token);
+        var result = await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token);
 
         Assert.False(result.IsError);
         Assert.Contains(Sentinel, TextOf(result), StringComparison.Ordinal);
@@ -67,7 +67,7 @@ public sealed class OwnerDenialTests : IDisposable
         await using var harness = new McpHarness("keypaste-nobody-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8)), VaultPath);
         var client = await harness.StartAsync("--expose", "env/**");
 
-        var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(), cancellationToken: Token);
+        var result = await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token);
 
         AssertDenied(harness, result, owner: null, "no-approver");
     }
@@ -85,7 +85,7 @@ public sealed class OwnerDenialTests : IDisposable
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
         var client = await harness.StartAsync("--expose", "env/**");
 
-        var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(), cancellationToken: Token);
+        var result = await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token);
 
         Assert.NotEqual(first, owner.Session);
         AssertDenied(harness, result, owner, "failed");
@@ -104,7 +104,7 @@ public sealed class OwnerDenialTests : IDisposable
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
         var client = await harness.StartAsync("--expose", "env/**");
 
-        var result = await client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token);
+        var result = await client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token);
 
         Assert.NotEqual(first, owner.Session);
         Assert.True(result.IsError);
@@ -113,7 +113,7 @@ public sealed class OwnerDenialTests : IDisposable
         // The lost reply was never recorded; the retry the owner refused is, by the owner, and the
         // bridge, answered, writes nothing.
         var line = Assert.Single(owner.Log.Lines());
-        Assert.Equal(ToolText.ListToolName, line.GetProperty("tool").GetString());
+        Assert.Equal(AuditTools.List, line.GetProperty("tool").GetString());
         Assert.Equal("denied", line.GetProperty("decision").GetString());
         Assert.Equal("no-session", line.GetProperty("method").GetString());
         Assert.False(line.TryGetProperty("session", out _));
