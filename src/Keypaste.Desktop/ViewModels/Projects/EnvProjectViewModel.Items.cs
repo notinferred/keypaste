@@ -83,11 +83,9 @@ internal sealed partial class EnvProjectViewModel
         }
     }
 
-    /// <summary>The one deleted item a link names, by its UUID or by the name and folder it had; null when Trash holds none, or several of that name.</summary>
+    /// <summary>The one deleted item a link names by its UUID; null when Trash holds none.</summary>
     private static TrashRow? InTrash(IReadOnlyList<TrashRow> trash, ReferenceTarget missing) =>
-        trash.Where(deleted => missing.Item is { } item
-            ? string.Equals(deleted.Id.ToString(), item, StringComparison.OrdinalIgnoreCase)
-            : missing.Name is { } name && string.Equals(deleted.Title, name.Title, StringComparison.Ordinal) && string.Equals(deleted.OriginalGroupPath, name.GroupPath, StringComparison.Ordinal))
+        trash.Where(deleted => string.Equals(deleted.Id.ToString(), missing.Item, StringComparison.OrdinalIgnoreCase))
             .Take(2).ToList() is [var only] ? only : null;
 
     private BrokenLink BrokenLinkOf(EnvKeyRow row, EnvVariableRow variable)

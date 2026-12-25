@@ -83,6 +83,8 @@ public sealed class ReferenceReleaseTests : IDisposable
             [
                 new FieldWrite("CHAIN", FieldReferences.To(demo, "STRIPE_KEY"), Protect: false),
                 new FieldWrite("BY_TITLE", "{REF:P@T:Stripe}", Protect: false),
+                new FieldWrite("BY_PATH", "kp:///work/Stripe#Secret%20key", Protect: false),
+                new FieldWrite("THROUGH_PATH", FieldReferences.To(demo, "BY_PATH"), Protect: false),
                 new FieldWrite("LOOP_A", FieldReferences.To(demo, "LOOP_B"), Protect: false),
                 new FieldWrite("LOOP_B", FieldReferences.To(demo, "LOOP_A"), Protect: false),
             ]));
@@ -178,6 +180,8 @@ public sealed class ReferenceReleaseTests : IDisposable
     [InlineData("MISSING", "is a reference to an item the vault no longer has")]
     [InlineData("LOOP_A", "is a reference that leads back to itself")]
     [InlineData("BY_TITLE", "is a reference keypaste doesn't follow")]
+    [InlineData("BY_PATH", "is a reference keypaste doesn't follow")]
+    [InlineData("THROUGH_PATH", "is a reference keypaste doesn't follow")]
     public async Task A_reference_that_leads_nowhere_is_refused_unasked_and_never_released_as_its_text(string field, string why)
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
@@ -243,6 +247,56 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.Contains("private key", login.Password.Refusal, StringComparison.Ordinal);
         Assert.Contains("its password holds a reference to work/Stripe › DEPLOY_KEY", plan.Refusal, StringComparison.Ordinal);
         Assert.Empty(plan.Steps);
+    }
+
+    /// <summary>A text that names an item by path alone, as keypaste 1.0.2 kept one, neither gives that item's value nor leaves as its text.</summary>
+    [Fact]
+    public async Task A_reference_without_its_items_ID_gives_nothing_to_a_run_a_share_auto_type_or_a_browser()
+    {
+        const string text = "kp:///work/Stripe#password";
+        var earlier = new EntryName("work", "earlier");
+        _vault.AddEntry(new VaultEntry { GroupPath = earlier.GroupPath, Title = earlier.Title, Username = "me", Password = text });
+        Assert.True(_vault.SetFields(earlier, [new FieldWrite("API_KEY", text)]));
+        Assert.True(_vault.AddTag(earlier, "env:earlier:dev"));
+        _vault.Save();
+
+        var run = EnvResolution.Resolve(_vault, "earlier", "dev", _clock);
+        var named = Resolve("KEY=kp:///work/earlier#API_KEY\n");
+        Assert.Equal(SavedRead.Current, _vault.ReadSavedLogin(_vault.EntryUuid(earlier)!, out var login));
+        using var plan = _vault.PlanAutoType(earlier, string.Empty, _clock)!;
+
+        Assert.NotEqual(EnvOutcome.Resolved, run.Outcome);
+        Assert.Contains("doesn't follow", Assert.Single(run.Problems).Reason, StringComparison.Ordinal);
+        Assert.Contains("doesn't follow", Assert.Single(named.Problems).Reason, StringComparison.Ordinal);
+        Assert.Empty(run.Variables);
+        Assert.Empty(named.Variables);
+        Assert.Null(login!.Password.Value);
+        Assert.Contains("doesn't follow", login.Password.Refusal, StringComparison.Ordinal);
+        Assert.Contains("doesn't follow", plan.Refusal, StringComparison.Ordinal);
+        Assert.Empty(plan.Steps);
+        Assert.All(["password", "API_KEY"], field => Assert.Contains("doesn't follow", ShareService.Unshareable(_vault, earlier, ShareContents.OfWord(field)), StringComparison.Ordinal));
+
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        foreach (var field in new[] { "password", "API_KEY" })
+        {
+            var reply = await RequestAsync("work/earlier", field);
+            Assert.Equal((AuditMethod.Unfillable, null), (reply.Method, reply.Value));
+        }
+
+        Assert.Equal(0, _channel.Asked);
+    }
+
+    [Theory]
+    [InlineData("kp:///work/Stripe#STRIPE_KEY")]
+    [InlineData("kp://acme-api/dev/STRIPE_KEY")]
+    public void An_edit_or_a_project_variable_given_a_reference_without_its_items_ID_is_refused(string text)
+    {
+        Assert.False(new SetFields(_demo, [new FieldWrite("LINK", text)]).TryValidate(out var reason));
+        Assert.Contains("without its item's ID", reason, StringComparison.Ordinal);
+
+        var plan = new EnvStore(_vault).Plan("acme-api", "dev", [new("LINK", text)]);
+        Assert.Contains("without its item's ID", plan.Refusal, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -382,17 +436,14 @@ public sealed class ReferenceReleaseTests : IDisposable
         var stripe = _stripe with { Uuid = _vault.EntryUuid(_stripe) };
         var link = new EntryName("work", "Links");
         _vault.AddEntry(new VaultEntry { GroupPath = link.GroupPath, Title = link.Title });
-        _vault.AddEntry(new VaultEntry { GroupPath = "twins", Title = "Twin" });
-        _vault.AddEntry(new VaultEntry { GroupPath = "twins", Title = "Twin" });
         var own = link with { Uuid = _vault.EntryUuid(link) };
         List<FieldWrite> links =
         [
             new("GONE", _missing),
-            new("GONE_BY_NAME", "kp:///work/Closed#API_KEY"),
             new("NO_FIELD", FieldReferences.To(stripe, "Old key")),
             new("THROUGH", FieldReferences.To(own, "NO_FIELD")),
             new("LOOP", FieldReferences.To(own, "LOOP")),
-            new("TWINS", "kp:///twins/Twin#API_KEY"),
+            new("BY_PATH", "kp:///work/Stripe#Secret%20key"),
             new("SEARCH", "{REF:P@T:Stripe}"),
             new("WORKS", FieldReferences.To(stripe, "Secret key")),
         ];
@@ -402,14 +453,13 @@ public sealed class ReferenceReleaseTests : IDisposable
 
         FollowedReference Follow(string field) => _vault.FollowReference(link, field)!;
 
-        Assert.Equal((ReferenceProblem.ItemGone, new ReferenceTarget("00000000000000000000000000000000", null, "password")), (Follow("GONE").Problem, Follow("GONE").Missing));
-        Assert.Equal((ReferenceProblem.ItemGone, new ReferenceTarget(null, new EntryName("work", "Closed"), "API_KEY")), (Follow("GONE_BY_NAME").Problem, Follow("GONE_BY_NAME").Missing));
+        Assert.Equal((ReferenceProblem.ItemGone, new ReferenceTarget("00000000000000000000000000000000", "password")), (Follow("GONE").Problem, Follow("GONE").Missing));
         Assert.All(["NO_FIELD", "THROUGH"], field =>
-            Assert.Equal((ReferenceProblem.FieldGone, new ReferenceTarget(stripe.Uuid, null, "Old key"), stripe), (Follow(field).Problem, Follow(field).Missing, Follow(field).Lacking)));
+            Assert.Equal((ReferenceProblem.FieldGone, new ReferenceTarget(stripe.Uuid!, "Old key"), stripe), (Follow(field).Problem, Follow(field).Missing, Follow(field).Lacking)));
         Assert.Equal(
-            [ReferenceProblem.Loop, ReferenceProblem.SeveralItems, ReferenceProblem.NotFollowed, ReferenceProblem.TooLong, ReferenceProblem.None],
-            new[] { "LOOP", "TWINS", "SEARCH", "STEP_0", "WORKS" }.Select(field => Follow(field).Problem));
-        Assert.All(["LOOP", "TWINS", "SEARCH", "STEP_0", "WORKS"], field => Assert.Null(Follow(field).Missing));
+            [ReferenceProblem.Loop, ReferenceProblem.NotFollowed, ReferenceProblem.NotFollowed, ReferenceProblem.TooLong, ReferenceProblem.None],
+            new[] { "LOOP", "BY_PATH", "SEARCH", "STEP_0", "WORKS" }.Select(field => Follow(field).Problem));
+        Assert.All(["LOOP", "BY_PATH", "SEARCH", "STEP_0", "WORKS"], field => Assert.Null(Follow(field).Missing));
     }
 
     private EnvResolved Resolve(string text)

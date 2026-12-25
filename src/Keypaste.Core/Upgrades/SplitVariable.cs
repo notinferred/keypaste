@@ -24,10 +24,10 @@ internal sealed record SplitVariable(EntryName Home, string Field, EntryName Own
     /// <remarks>Vaults hold items made by it, so it never changes: another formula would make each item a second time.</remarks>
     internal static Guid IdOf(Guid home, string variable) => Agents.AcafIds.NameBased(_namespace, $"{home:N}/{variable}");
 
-    /// <summary>Whether a whole-value reference named this variable on its home item, by the item's UUID or its name.</summary>
+    /// <summary>Whether a whole-value reference named this variable on its home item, by the item's UUID.</summary>
     internal bool Moves(ReferenceTarget target) =>
         string.Equals(target.Field, Field, StringComparison.Ordinal)
-        && (target.Item is { } item ? string.Equals(item, Home.Uuid, StringComparison.OrdinalIgnoreCase) : target.Name == new EntryName(Home.GroupPath, Home.Title));
+        && string.Equals(target.Item, Home.Uuid, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether a project record's variable named this variable on its home item.</summary>
     internal bool Moves(ProjectVariableId variable) =>

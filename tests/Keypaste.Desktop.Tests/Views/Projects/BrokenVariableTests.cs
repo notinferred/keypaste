@@ -29,13 +29,11 @@ public sealed class BrokenVariableTests
 
     [Theory]
     [InlineData("deleted", "Missing: Sentry › DSN was deleted", true, "is missing")]
-    [InlineData("deleted, by name", "Missing: Sentry › DSN was deleted", true, "is missing")]
     [InlineData("gone", "Missing: its item isn't in this vault", false, "is missing")]
-    [InlineData("gone, by name", "Missing: Sentry › DSN isn't in this vault", false, "is missing")]
     [InlineData("field", "Missing: Sentry has no DSN", false, "is missing")]
-    [InlineData("two of one name", "Its link names more than one item", false, "can't be used")]
+    [InlineData("by path", "Its link lacks the item's ID; choose the item again", false, "can't be used")]
     [InlineData("loop", "Its link leads back to itself", false, "can't be used")]
-    [InlineData("by title", "keypaste doesn't follow this kind of link", false, "can't be used")]
+    [InlineData("by title", "Its link lacks the item's ID; choose the item again", false, "can't be used")]
     public Task A_link_that_gives_no_value_says_why_and_offers_what_puts_it_right(string cause, string words, bool restores, string counted) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-broken-words-", vault => Break(vault, cause));
@@ -374,7 +372,7 @@ public sealed class BrokenVariableTests
         var byUuid = FieldReferences.To(linked, "DSN");
         ProjectVariables.Set(vault, "billing", "dev", "SENTRY_DSN", cause switch
         {
-            "deleted, by name" or "gone, by name" or "two of one name" => "kp:///services/Sentry#DSN",
+            "by path" => "kp:///services/Sentry#DSN",
             "loop" => FieldReferences.To(linked, "AGAIN"),
             "by title" => "{REF:P@T:Sentry}",
             _ => byUuid,
@@ -385,18 +383,15 @@ public sealed class BrokenVariableTests
             case "field":
                 Assert.True(vault.RemoveField(_sentry, "DSN"));
                 break;
-            case "two of one name":
-                vault.AddEntry(new VaultEntry { GroupPath = _sentry.GroupPath, Title = _sentry.Title });
-                break;
             case "loop":
                 Assert.True(vault.SetFields(_sentry, [new FieldWrite("AGAIN", FieldReferences.To(linked, "AGAIN"))]));
                 break;
-            case "by title":
+            case "by path" or "by title":
                 break;
             default:
                 Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(_sentry));
 
-                if (cause.StartsWith("gone", StringComparison.Ordinal))
+                if (cause == "gone")
                 {
                     Assert.Equal(1, vault.EmptyRecycleBin());
                 }

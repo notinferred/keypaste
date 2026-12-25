@@ -6,7 +6,7 @@ namespace Keypaste.Core.Internal;
 
 internal sealed partial class KeePassInterop
 {
-    private const string _referenceRefused = "is a reference keypaste doesn't follow; only a reference to an item by its UUID, or a kp:/// reference to an item, is followed";
+    private const string _referenceRefused = "is a reference keypaste doesn't follow; only one that holds its item's ID is followed, so choose the item again in keypaste";
 
     /// <summary>
     /// Follows a field whose whole value is a reference, through every reference its source holds, to the first field that holds a value,
@@ -72,29 +72,7 @@ internal sealed partial class KeePassInterop
                 return FollowedReference.Refused(ReferenceProblem.NotFollowed, _referenceRefused, steps);
             }
 
-            (PwGroup Group, PwEntry Entry)? found;
-
-            if (target.Item is { } item)
-            {
-                found = LiveHolders(item) is [var one] ? one : null;
-            }
-            else if (ReservedGroups.IsReserved(target.Name!.GroupPath))
-            {
-                found = null;
-            }
-            else
-            {
-                List<(PwGroup Group, PwEntry Entry)> named = Matches(target.Name);
-
-                if (named.Count > 1)
-                {
-                    return FollowedReference.Refused(ReferenceProblem.SeveralItems, "is a reference to a name more than one item has", steps);
-                }
-
-                found = named.Count == 1 ? named[0] : null;
-            }
-
-            if (found is not { } source)
+            if (LiveHolders(target.Item) is not [var source])
             {
                 return FollowedReference.Refused(ReferenceProblem.ItemGone, "is a reference to an item the vault no longer has", steps, target);
             }

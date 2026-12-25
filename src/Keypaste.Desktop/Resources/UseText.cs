@@ -779,10 +779,8 @@ internal static class UseText
     internal static LinkReason LinkRefused(FollowedReference followed, string? deleted) => followed switch
     {
         { Problem: ReferenceProblem.ItemGone, Missing: { } missing } when deleted is not null => Around(Strings.MissingWasDeleted, LinkedField(deleted, missing.Field)),
-        { Problem: ReferenceProblem.ItemGone, Missing: { Name: { } name } missing } => Around(Strings.MissingNotInThisVault, LinkedField(name.Title, missing.Field)),
         { Problem: ReferenceProblem.ItemGone } => Whole(Strings.MissingItsItem),
         { Problem: ReferenceProblem.FieldGone, Missing: { } missing, Lacking: { } item } => Around(Strings.MissingField, EntryNameSanitizer.Sanitize(item.Title).Text, FieldLabel(missing.Field)),
-        { Problem: ReferenceProblem.SeveralItems } => Whole(Strings.LinkNamesSeveral),
         { Problem: ReferenceProblem.Loop } => Whole(Strings.LinkLoops),
         { Problem: ReferenceProblem.TooLong } => Whole(string.Format(CultureInfo.CurrentCulture, Strings.LinkTooLong, FieldReferences.MaximumDepth)),
         _ => Whole(Strings.LinkNotFollowed),

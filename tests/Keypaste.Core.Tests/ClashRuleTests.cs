@@ -136,7 +136,7 @@ public sealed class ClashRuleTests : IDisposable
         }
         else
         {
-            Assert.True(_vault.SetFields(home, [new FieldWrite("STRIPE_KEY", "kp:///work/Gone#KEY")]));
+            Assert.True(_vault.SetFields(home, [new FieldWrite("STRIPE_KEY", "kp:///work/Gone?id=00000000000000000000000000000000#KEY")]));
         }
 
         _vault.Save();

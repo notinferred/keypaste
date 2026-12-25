@@ -33,7 +33,7 @@ A project's variable reference may end with `?id=` and the variable's ID, such a
 
 ## Reference fields
 
-A field whose whole value is a reference gives the value of the field it names, under that field's type and rule, as one credential whose prompt and audit line name both fields. To a standard field, keypaste writes KeePass's own form, `{REF:<T|U|P|A|N>@I:<UUID>}`, which KeePassXC also resolves; to a custom field, it writes the item reference above with the item's UUID, which other KeePass apps show as text. A custom field's name that is not a variable name is percent-encoded after `#`, such as `#Secret%20key`. A reference may lead through others, up to 10 deep. One whose item or field is missing, that leads back to itself, or that searches by title or text rather than naming one item is refused, never given as its text.
+A field whose whole value is a reference gives the value of the field it names, under that field's type and rule, as one credential whose prompt and audit line name both fields. To a standard field, keypaste writes KeePass's own form, `{REF:<T|U|P|A|N>@I:<UUID>}`, which KeePassXC also resolves; to a custom field, it writes the item reference above with the item's UUID, which other KeePass apps show as text. A custom field's name that is not a variable name is percent-encoded after `#`, such as `#Secret%20key`. A reference may lead through others, up to 10 deep. One whose item or field is missing, that leads back to itself, or that names its item by title, text or path rather than by UUID is refused, never given as its text; link the field again in the app. Setting a field or a variable to a `kp://` reference without the item's UUID is refused.
 
 ## Where references go
 

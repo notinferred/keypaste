@@ -270,6 +270,12 @@ public sealed class EnvStore(Vault vault)
                 continue;
             }
 
+            if (FieldReferences.Unkept(value) is { } unkept)
+            {
+                refusals.Add(new(key, $"{key} {unkept}"));
+                continue;
+            }
+
             if (given is { } typed && !FitsType(key, value, typed, out var misfit))
             {
                 refusals.Add(new(key, misfit));

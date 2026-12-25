@@ -21,14 +21,11 @@ public enum ReferenceProblem
     /// <summary>The item it names doesn't have the field.</summary>
     FieldGone = 3,
 
-    /// <summary>More than one item has the name it gives.</summary>
-    SeveralItems = 4,
-
     /// <summary>It leads back to itself.</summary>
-    Loop = 5,
+    Loop = 4,
 
     /// <summary>It passes through more references than keypaste follows.</summary>
-    TooLong = 6,
+    TooLong = 5,
 }
 
 /// <summary>One field a reference was followed through.</summary>

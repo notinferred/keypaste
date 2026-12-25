@@ -201,7 +201,7 @@ public sealed class VaultAutoTypeTests : IDisposable
         using (var refused = vault.PlanAutoType(login, string.Empty, TimeProvider.System)!)
         {
             Assert.Equal(
-                "keypaste can't type this item: its notes hold a reference keypaste doesn't follow; only a reference to an item by its UUID, or a kp:/// reference to an item, is followed.",
+                "keypaste can't type this item: its notes hold a reference keypaste doesn't follow; only one that holds its item's ID is followed, so choose the item again in keypaste.",
                 refused.Refusal);
             Assert.Empty(refused.Steps);
         }
