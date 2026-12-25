@@ -146,19 +146,18 @@ public sealed class ClosedApp
 
     /// <summary>Starts the app, unless one runs or a start is under way, and returns at once.</summary>
     /// <param name="limited">What one start is limited for, such as the requester's kind and the vault's endpoint.</param>
-    /// <param name="vault">The vault the request is for, which the started app opens at.</param>
+    /// <param name="vault">The vault the request is for, which the started app opens at; null where there is no vault yet, which opens it on its first page.</param>
     /// <returns><see cref="ClosedAppOutcome.Started"/>, <see cref="ClosedAppOutcome.NotStarted"/>, or a failure with its reason.</returns>
-    public (ClosedAppOutcome Outcome, string Reason) StartWithoutWaiting(string limited, string vault)
+    public (ClosedAppOutcome Outcome, string Reason) StartWithoutWaiting(string limited, string? vault)
     {
         ArgumentException.ThrowIfNullOrEmpty(limited);
-        ArgumentException.ThrowIfNullOrEmpty(vault);
 
         var (outcome, reason, _, _) = Start(limited, vault);
         return (outcome, reason);
     }
 
     // Started also for a start under way, whose own deadline the requester then waits to; OnHolder when it is only the claim's holder that is waited on.
-    private (ClosedAppOutcome Outcome, string Reason, DateTimeOffset Deadline, bool OnHolder) Start(string limited, string vault)
+    private (ClosedAppOutcome Outcome, string Reason, DateTimeOffset Deadline, bool OnHolder) Start(string limited, string? vault)
     {
         var now = _clock.GetUtcNow();
 

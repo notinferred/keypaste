@@ -43,7 +43,7 @@ internal sealed class RelayRig : IAsyncDisposable
 
         List<RelayVault> vaults = [.. new[] { "vault" }.Concat(others).Select(Vault)];
         Vaults = vaults;
-        Options = new RelayOptions(BrowserIdentity.ChromeWebStore, () => vaults) { ClosedApp = app is null ? null : new ClosedApp(app, _home, TimeProvider.System) };
+        Options = new RelayOptions(BrowserIdentity.ChromeWebStore, () => HasVaults ? vaults : []) { ClosedApp = app is null ? null : new ClosedApp(app, _home, TimeProvider.System) };
         Owner = new FakeOwner(vaults[0].PipeName);
 
         if (owner)
@@ -63,6 +63,9 @@ internal sealed class RelayRig : IAsyncDisposable
     }
 
     internal RelayOptions Options { get; }
+
+    /// <summary>Whether the relay finds the rig's vaults; false is a computer where no vault was made yet.</summary>
+    internal bool HasVaults { get; set; } = true;
 
     /// <summary>The vaults the relay finds, the first the one it asks first.</summary>
     internal IReadOnlyList<RelayVault> Vaults { get; }

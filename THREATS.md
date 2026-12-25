@@ -998,7 +998,7 @@ When automatic loading is off for any link, the [folder file](docs/files.md) aut
 
 **Threat.** A same-user process starts the relay as a browser would, or speaks its pipe, to get logins released to a browser or a pairing.
 
-**Mitigation.** The relay holds no vault and cannot reach the vault's unlock methods or the audit log, and a browser's connection may only pair, list a page's logins by name and release the one picked. It may also fill a picked login's one-time code, ask for a generated password, propose saving a new login or updating a login's password, which only the person's answer makes (T-68), and ask for an unlock that finishes its request (T-69). An extension's request to unlock that names no pairing only puts one row on the locked app's unlock screen, which wakes nothing (T-81). Pairing needs the person to confirm a six-digit code the extension also shows. A refusal holds pairing requests back for a minute, doubling up to an hour.
+**Mitigation.** The relay holds no vault and cannot reach the vault's unlock methods or the audit log, and a browser's connection may only pair, list a page's logins by name and release the one picked. It may also fill a picked login's one-time code, ask for a generated password, propose saving a new login or updating a login's password, which only the person's answer makes (T-68), and ask for an unlock that finishes its request (T-69). An extension's request to unlock that names no pairing only puts one row on the locked app's unlock screen, which wakes nothing (T-81). Next extension: before pairing, a press on Open keypaste may also start the app, which answers with nothing but that it did (T-81). Pairing needs the person to confirm a six-digit code the extension also shows. A refusal holds pairing requests back for a minute, doubling up to an hour.
 
 **Limit.**
 
@@ -1149,12 +1149,14 @@ When automatic loading is off for any link, the [folder file](docs/files.md) aut
 - On Windows the app is started out of any job around the requester. A job that lets nothing leave and would end the app fails the start instead.
 - Each kind of requester, agent, terminal or browser, starts it at most once every 30 seconds per vault. A request within that time waits on the start under way.
 - A start that fails, or an app that does not open at the vault's unlock within 45 seconds, refuses the request with the reason (law 7).
-- Nothing is started for piped input, `--no-session`, a command without a terminal, or a browser request that asks no unlock.
+- Nothing is started for piped input, `--no-session`, a command without a terminal, or a browser request that asks neither an unlock nor a start.
+- Next extension: a browser not paired yet can start the app, for a person's press on Open keypaste in the extension's setup page or popup. The extension sends it only for a genuine press there, never for a website. The request carries nothing else, and a path or vault sent with it is ignored. The app opens as for any request, or on its first page when there is no vault yet. The answer says only that keypaste was started or runs, or that it was not, the same whatever the cause. It counts with a paired browser's starts, so it adds none.
 
 **Limit.**
 
 - Within those bounds, a same-user program can keep the unlock screen in view with its own words on it.
 - Any same-user program can start keypaste, at most once every 30 seconds for each kind of requester and vault, and keypaste can't tell its start from the person's tools'.
+- The relay can't check a pairing while keypaste is closed, so it starts the app for a request that names any made-up one. The press the extension requires is the extension's word: a changed extension, or a program that speaks to the relay as a browser does, can start the app with no press.
 - Only the person can tell a row they expected from one they did not.
 - On Windows, a requester in a job that lets nothing leave and ends its members can't start keypaste. The request is refused, saying so.
 - On Windows, a request during `keypaste uninstall` still starts a copy, since Windows' claim can't be looked at without taking it. The copy exits at once, and the request waits until the uninstall finishes or 45 seconds pass.
@@ -1163,7 +1165,7 @@ When automatic loading is off for any link, the [folder file](docs/files.md) aut
 - Unreleased: a request held as keypaste quits, after the endpoint's 2 seconds to finish, can go unrecorded, since the log may already be closed.
 - The trust boundary is the person's account (law 13).
 
-**Status.** 1.0.2, with its tests, starting the app included.
+**Status.** 1.0.2, with its tests, starting the app included; a start by a browser not paired yet next extension, the app's side unreleased.
 
 ## Known limits
 

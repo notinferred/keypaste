@@ -926,6 +926,102 @@ public sealed class RelayTests
         Assert.Equal(new BrowserShowRequest(shown) { VaultName = vault, Url = url, Vault = rig.VaultPath, Session = "session-one" }, Assert.IsType<BrowserShowRequest>(rig.Owner.Asked[^1]));
     }
 
+    /// <summary>A browser not paired yet starts the app once, at the first vault, and is told only that it did: nothing it sent reaches the start.</summary>
+    [Fact]
+    public async Task With_keypaste_closed_a_browser_not_paired_yet_starts_the_app_once_and_learns_nothing_else_T81()
+    {
+        using var app = new FakeAppStarter(() => null);
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+        var start = new JsonObject { ["what"] = "start", ["vault"] = "/tmp/other.kdbx", ["url"] = "https://example.com/", ["path"] = "/tmp/other", ["id"] = _pairing, ["key"] = Key() };
+
+        var answer = await rig.Browser.RequestAsync("open-keypaste", start, Token);
+        var again = await rig.Browser.RequestAsync("open-keypaste", new JsonObject { ["what"] = "start" }, Token);
+
+        Assert.Equal([rig.VaultPath], app.Vaults);
+        Assert.All([answer, again], each => Assert.Equal(["nonce", "success", "version"], each.Message!.AsObject().Select(member => member.Key).Order()));
+        Assert.Empty(rig.Owner.Heard);
+    }
+
+    [Fact]
+    public async Task With_no_vault_yet_a_start_names_none_and_is_limited_as_well_T81()
+    {
+        using var app = new FakeAppStarter(() => null);
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+        rig.HasVaults = false;
+
+        var answer = await StartAsync(rig);
+        var again = await StartAsync(rig);
+
+        Assert.NotNull(answer.Message);
+        Assert.NotNull(again.Message);
+        Assert.Equal([null], app.Vaults);
+    }
+
+    /// <summary>A start for a browser not paired yet and one for a page's logins count as one, so pairing or not gives a program no second start.</summary>
+    [Fact]
+    public async Task A_paired_browsers_start_holds_back_one_for_a_browser_not_paired_T81()
+    {
+        using var app = new FakeAppStarter(() => null, fails: "no such file");
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+
+        await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = Key() }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+        Assert.Equal(1, app.Starts);
+        await StartAsync(rig);
+
+        Assert.Equal(1, app.Starts);
+    }
+
+    [Fact]
+    public async Task An_app_already_running_is_not_started_again_for_a_browser_not_paired_yet_T81()
+    {
+        using var app = new FakeAppStarter(() => throw new InvalidOperationException("the app was started"));
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+        Assert.True(AppClaim.TryAcquire(rig.Home, out var claim));
+        using var held = claim;
+        using var listening = claim.Listen(() => Task.CompletedTask, _ => { });
+
+        Assert.NotNull((await StartAsync(rig)).Message);
+        Assert.Equal(0, app.Starts);
+    }
+
+    /// <summary>No app beside the relay, one that fails and one uninstalled are refused in the same bytes, which name no cause, path or vault.</summary>
+    [Fact]
+    public async Task A_start_that_cannot_happen_is_refused_the_same_way_whatever_the_cause_T81()
+    {
+        using var broken = new FakeAppStarter(() => null, fails: "could not start /Applications/keypaste.app");
+        using var removed = new FakeAppStarter(() => throw new InvalidOperationException("the app was started"));
+        await using var alone = await RelayRig.KeyedAsync(owner: false);
+        await using var failing = await RelayRig.KeyedAsync(broken, owner: false);
+        await using var uninstalled = await RelayRig.KeyedAsync(removed, owner: false);
+        UninstalledMark.Leave(uninstalled.Home, DateTimeOffset.UnixEpoch);
+
+        string[] refused = [(await StartAsync(alone)).Reply.ToJsonString(), (await StartAsync(failing)).Reply.ToJsonString(), (await StartAsync(uninstalled)).Reply.ToJsonString()];
+
+        Assert.Equal("""{"action":"open-keypaste","errorCode":"6","error":"Action cancelled or denied"}""", Assert.Single(refused.Distinct()));
+        Assert.Equal(1, broken.Starts);
+        Assert.Equal(0, removed.Starts);
+    }
+
+    /// <summary>Every other thing the person presses still needs a pairing, and starts nothing.</summary>
+    [Theory]
+    [InlineData("open")]
+    [InlineData("new-login")]
+    [InlineData("unlock")]
+    [InlineData("Start")]
+    [InlineData("")]
+    public async Task Only_start_starts_the_app_for_a_browser_not_paired_T81(string what)
+    {
+        using var app = new FakeAppStarter(() => throw new InvalidOperationException("the app was started"));
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+
+        var answer = await rig.Browser.RequestAsync("open-keypaste", new JsonObject { ["what"] = what }, Token);
+
+        Assert.Null(answer.Message);
+        Assert.Equal(0, app.Starts);
+    }
+
+    private static Task<Answer> StartAsync(RelayRig rig) => rig.Browser.RequestAsync("open-keypaste", new JsonObject { ["what"] = "start" }, Token);
+
     [Fact]
     public async Task Open_keypaste_the_owner_refuses_is_answered_with_its_reason()
     {
