@@ -160,7 +160,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.True(_personal.Watch.Merging.IsCompleted);
     }
 
-    /// <summary>A project in the second vault shows that vault's variables, and a line pasted into it is saved there, not in the first vault.</summary>
+    /// <summary>A project in the second vault shows that vault's variables, and a key typed into it is saved there, not in the first vault.</summary>
     [Fact]
     public async Task A_project_in_the_second_vault_reads_and_writes_that_vault()
     {
@@ -179,8 +179,8 @@ public sealed class OpenVaultsTests : IDisposable
         ShowIn(shell, "acme", ItemPlace.Environments);
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        Assert.Equal(["DATABASE_URL"], project.Variables.Select(variable => variable.Key));
-        await EnvPasting.SaveAsync(project, "QUEUE_URL=acme-queue");
+        Assert.Equal(["DATABASE_URL"], project.Table.Keys.Select(key => key.Name));
+        Assert.True(await project.SaveAsync("dev", "QUEUE_URL", "acme-queue"));
 
         Assert.Equal("acme-queue", _acme.Session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "QUEUE_URL"), "QUEUE_URL"));
         Assert.Empty(EnvResolution.List(_personal.Session.Unlocked!, "acme-api", "dev").Variables);

@@ -39,11 +39,11 @@ public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
         using var countdown = new ClipboardCountdown(new FakeClipboard(), TimeProvider.System);
         using var screen = new EnvSetsViewModel(fixture.Session, countdown);
         screen.OpenCommand.Execute("billing");
-        var folder = screen.OpenProject!.Folder;
+        var project = screen.OpenProject!;
 
-        folder.ReviewFile(file);
-        Assert.True(folder.IsReviewingMove, screen.Error);
-        await folder.ImportKeepCommand.ExecuteAsync(null);
+        await project.CheckFileAsync(file);
+        Assert.True(project.IsImporting, screen.Error);
+        await project.Import!.ImportCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);
         Assert.True(File.Exists(file));
 

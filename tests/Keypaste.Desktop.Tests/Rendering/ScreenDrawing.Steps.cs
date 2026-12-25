@@ -126,19 +126,6 @@ internal static partial class ScreenDrawing
         }),
         // The window takes no file while an agent's request asks.
         ["A21-drop-targets--import-drop"] = new(Asks: false),
-        ["A70-project-variables--narrow-720"] = new(NarrowStage),
-        ["A70-project-variables--narrow-720-projects"] = new(NarrowStage),
-        ["A70-project-variables--narrow-720-stages"] = new(sample => NarrowStage(sample) with { Menus = null }, Show: OpenStageMenu),
-        ["422b-remove-stage"] = new(Vault: LinkUnnamedValues),
-        ["A73-stage-rename--drops-protection"] = new(Vault: TagRenamed),
-        ["A73-stage-rename--taken"] = new(StagingOpen),
-        ["A74-items-in-stage--add-item"] = new(sample => sample with { Menus = null }, OfferItems, SearchItemsToAdd),
-        ["A74-items-in-stage--item-menu"] = new(WithoutResend, HoldInResend, OpenResendMenu),
-        ["A74-items-in-stage--taken-out"] = new(WithoutResend, HoldInResend, TakeResendOut),
-        // The strip drawn first is the tag's, which the window shows by itself; the agent's is under it.
-        ["A74-items-in-stage--ignored-tag"] = new(
-            sample => sample with { Strip = sample.Text.Single(run => run.EndsWith(" has access until lock", StringComparison.Ordinal)) },
-            (path, sample) => InProject(path, sample, (vault, project) => vault.CreateEntry(new VaultEntry { Title = _resend }, [new FieldWrite("Live key", "demo-live-key", Type: FieldType.Secret)], [$"env:{project}:Prod"]))),
         ["414-key-hints"] = new(sample => sample with { Menus = null }, Show: drawing =>
         {
             var field = drawing.Sample.Fields!.Single(field => field.Hover).Name;
@@ -182,7 +169,6 @@ internal static partial class ScreenDrawing
             TypeSender(drawing);
             SaveEdit(drawing);
         }),
-        ["A21-drop-targets--env-drop"] = new(sample => sample with { Item = sample.Item! with { Title = "dev" }, Tables = null }, Asks: false),
         ["A72-import-env--choose-project"] = new(),
         ["A05-several-vaults--search-all-vaults"] = new(ByVault, Show: OpenOwnFound),
         ["A13-search--all-vaults"] = new(ByVault, Show: OpenOwnFound),
@@ -291,22 +277,6 @@ internal static partial class ScreenDrawing
             Place("Security", "3"), Place("Agents", "3", agent: true), Place("Settings"),
         ];
     }
-
-    private static DrawnSample NarrowStage(DrawnSample sample) => sample with
-    {
-        Vault = "Personal",
-        Sidebar = [.. PersonalPlaces(sample, sample.Item!.Sub!), new("billing", "Projects", null, Agent: false, Selected: false)],
-        List = new(sample.Item.Sub, null, null, null, [Stage("dev", sample), Stage("staging", sample), Stage("prod", sample)]),
-    };
-
-    // The drawing renames dev, whose name the app keeps, so staging is renamed to a name another stage has.
-    private static DrawnSample StagingOpen(DrawnSample sample)
-    {
-        var staging = sample with { Item = sample.Item! with { Title = "staging" } };
-        return staging with { List = sample.List! with { Rows = [Stage("dev", staging), Stage("staging", staging), .. sample.List.Rows!.SkipWhile(row => row.Name != "prod")] } };
-    }
-
-    private static DrawnRow Stage(string name, DrawnSample sample) => new(name, "braces", null, Agent: false, Selected: sample.Item!.Title == name, Hover: false);
 
     private static void Focus(Control control)
     {

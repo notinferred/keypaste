@@ -148,6 +148,6 @@ internal sealed partial class ShellViewModel
     private void ReviewDotEnv(VaultSection vault, string project, string path) => Leave(() =>
     {
         ShowProject(project, vault);
-        (Content as EnvSetsViewModel)?.OpenProject?.Folder.ReviewChosen(path);
+        _ = (Content as EnvSetsViewModel)?.OpenProject?.CheckFileAsync(path);
     });
 }

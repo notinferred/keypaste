@@ -887,11 +887,7 @@ internal sealed partial class App : Application, IDisposable
 
         if (_shell is { } shell)
         {
-            shell.AskOpenHanded(path, () =>
-            {
-                _afterLock = unlock => unlock.TakeHanded(path);
-                _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
-            });
+            shell.AskOpenHanded(path, () => LockThen(unlock => unlock.TakeHanded(path)));
         }
         else
         {
@@ -1066,8 +1062,22 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>File › Open vault… or Open recent with a vault open: locks it, then picks or offers the file on the unlock screen.</summary>
     private void OpenAnother(string? path)
     {
-        _afterLock = path is null ? unlock => unlock.BrowseCommand.Press() : unlock => _ = unlock.Offer(path);
-        _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
+        LockThen(path is null ? unlock => unlock.BrowseCommand.Press() : unlock => _ = unlock.Offer(path));
+    }
+
+    // Changes not saved in a project are answered about before the lock that another file needs.
+    private void LockThen(Action<UnlockViewModel> then)
+    {
+        if (_shell?.AsksBeforeDroppingTable(Lock) != true)
+        {
+            Lock();
+        }
+
+        void Lock()
+        {
+            _afterLock = then;
+            _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
+        }
     }
 
     /// <summary>
@@ -1259,13 +1269,15 @@ internal sealed partial class App : Application, IDisposable
     private void LockAtPersonsAct()
     {
         void Lock() => _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
-        if (AskedBeforeDroppingShare(ShareLeave.Lock, Lock))
+        if (_shell is not { } shell)
         {
-            ComeForwardForPerson();
-            return;
+            Lock();
         }
-
-        Lock();
+        else if (shell.LockAtPersonsAct(Lock))
+        {
+            OpenWindow();
+            ComeForwardForPerson();
+        }
     }
 
     // The question is in the receive sheet, so the window comes forward to show it.
@@ -1724,8 +1736,16 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Keeps an imported file in place: locks the open vault and puts that file on the unlock screen.</summary>
     private void OpenInPlace(string path, string? keyfile, int? hardwareKeySlot)
     {
-        _openNext = (path, keyfile, hardwareKeySlot);
-        _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
+        if (_shell?.AsksBeforeDroppingTable(Lock) != true)
+        {
+            Lock();
+        }
+
+        void Lock()
+        {
+            _openNext = (path, keyfile, hardwareKeySlot);
+            _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
+        }
     }
 
     /// <summary>What the unlock screen says when an access change could not carry on with the vault open.</summary>

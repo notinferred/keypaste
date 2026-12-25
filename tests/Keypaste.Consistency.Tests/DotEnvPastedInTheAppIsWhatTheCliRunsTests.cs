@@ -2,6 +2,7 @@ using Keypaste.Cli;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
@@ -9,7 +10,7 @@ namespace Keypaste.Consistency.Tests;
 
 /// <summary>
 /// A whole <c>.env</c> pasted into a stage in Projects is exactly what <c>keypaste project export</c> gives, value for value, and
-/// what <c>keypaste project export --dotenv</c> and Copy as .env give back.
+/// what Copy as .env gives back.
 /// </summary>
 /// <remarks>
 /// The mutations this must catch: the screen parsing a pasted line differently from the CLI's reader (quotes, an
@@ -44,14 +45,12 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
         screen.OpenCommand.Execute("billing");
         var project = screen.OpenProject!;
 
-        await project.Paste.PasteCommand.ExecuteAsync(null);
-        Assert.True(project.Paste.IsPreviewing, screen.Error);
-        Assert.Equal(
-            [("DATABASE_URL", "new"), ("STRIPE_KEY", "replaces the current value"), ("SIGNING_SECRET", "new"), ("QUOTED_HASH", "new"), ("NOTE", "new"), ("EMPTY", "new")],
-            project.Paste.Rows.Select(row => (row.Key, row.Change)));
-        Assert.Equal("Add 5, replace 1", project.Paste.SaveLabel);
+        await project.Table.PasteCommand.ExecuteAsync(null);
+        Assert.True(project.IsImporting, screen.Error);
+        Assert.Equal(["STRIPE_KEY", "DATABASE_URL", "SIGNING_SECRET", "QUOTED_HASH", "NOTE", "EMPTY"], project.Import!.Lines.Select(line => line.Name));
+        Assert.NotNull(project.Import.Lines[0].Replaces);
 
-        await project.Paste.ConfirmCommand.ExecuteAsync(null);
+        await project.Import.ImportCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);
 
         Assert.True(fixture.Run("project", "export", "billing", "--reveal", "--stdout") == ExitCode.Success, fixture.Cli.Err);
@@ -73,7 +72,7 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
         var file = Path.Combine(Path.GetDirectoryName(fixture.VaultPath)!, "exported.env");
         Assert.True(fixture.Run("project", "export", "billing", file, "--reveal", "--yes") == ExitCode.Success, fixture.Cli.Err);
         var exported = File.ReadAllText(file);
-        await project.Copy.CopyDotEnvCommand.ExecuteAsync(null);
+        await project.Copy.CopyAsync("dev");
         await countdown.SettledAsync();
         Assert.Null(screen.Error);
         Assert.True(clipboard.ContentWasSetAsASecret);
@@ -81,7 +80,7 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
     }
 
     /// <summary>
-    /// A lower-case name pasted into a stage, or set with <c>keypaste project set</c>, lands on the stage's home and both front ends
+    /// A lower-case key typed in the table, or set with <c>keypaste project set</c>, lands on the project's own item and both front ends
     /// list and run it; a lower-case field of a login tagged into the stage is a variable to neither.
     /// </summary>
     [Fact]
@@ -96,19 +95,15 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
         Assert.True(fixture.Unlocked.AddTag(login, "env:billing"));
         fixture.Unlocked.Save();
 
-        var clipboard = new FakeClipboard();
-        clipboard.Plant("signing_secret=lower-paste-3a1f\n");
-        using var countdown = new ClipboardCountdown(clipboard, TimeProvider.System);
+        using var countdown = new ClipboardCountdown(new FakeClipboard(), TimeProvider.System);
         using var screen = new EnvSetsViewModel(fixture.Session, countdown);
         screen.OpenCommand.Execute("billing");
         var project = screen.OpenProject!;
 
-        await project.Paste.PasteCommand.ExecuteAsync(null);
-        Assert.Equal([("signing_secret", "new")], project.Paste.Rows.Select(row => (row.Key, row.Change)));
-        await project.Paste.ConfirmCommand.ExecuteAsync(null);
+        Assert.True(await project.SaveAsync("dev", "signing_secret", "lower-paste-3a1f"), screen.Error);
         Assert.Null(screen.Error);
 
-        Assert.Equal(["STRIPE_KEY", "api_url", "signing_secret"], project.Variables.Select(row => row.Key));
+        Assert.Equal(["STRIPE_KEY", "api_url", "signing_secret"], project.Table.Keys.Select(key => key.Name).Order(StringComparer.Ordinal));
 
         Assert.True(fixture.Run("project", "export", "billing", "--reveal", "--stdout") == ExitCode.Success, fixture.Cli.Err);
         var injected = fixture.Cli.Exported();

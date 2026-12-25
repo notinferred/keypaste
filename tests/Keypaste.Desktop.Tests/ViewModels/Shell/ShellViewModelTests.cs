@@ -379,7 +379,7 @@ public sealed class ShellViewModelTests : IDisposable
         using var shell = Shell();
 
         Assert.Equal("2", ((PlaceRow)shell.Place(ItemPlace.All)).Count);
-        Assert.Equal([new ProjectRow("billing", 2)], shell.Projects);
+        Assert.Equal([new ProjectRow("billing")], shell.Projects);
     }
 
     /// <summary>
@@ -415,15 +415,15 @@ public sealed class ShellViewModelTests : IDisposable
 
         using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: _clock);
 
-        Assert.Equal([new ProjectRow("acme", 1), new ProjectRow("shop", 1)], shell.Projects);
+        Assert.Equal([new ProjectRow("acme"), new ProjectRow("shop")], shell.Projects);
 
         shell.SelectedSidebarRow = shell.ProjectRowNamed("acme");
         var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
 
         Assert.Equal(["acme", "shop"], env.Projects);
         Assert.Equal("acme", env.OpenProject?.Name);
-        Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
-        Assert.DoesNotContain(env.OpenProject.Rows, row => row.Key == "OLD_KEY");
+        Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Table.Keys.Select(key => key.Name));
+        Assert.DoesNotContain(env.OpenProject.Table.Keys, key => key.Name == "OLD_KEY");
     }
 
     /// <summary>The sidebar lists every project of the vault, choosing one opens it, and the open one is the row chosen.</summary>
@@ -443,7 +443,7 @@ public sealed class ShellViewModelTests : IDisposable
         shell.SelectedSidebarRow = shell.ProjectRowNamed("shop");
         Assert.Equal("shop", env.OpenProject?.Name);
         Assert.Equal(shell.ProjectRowNamed("shop"), shell.SelectedSidebarRow);
-        Assert.Equal(["SHOP_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
+        Assert.Equal(["SHOP_KEY"], env.OpenProject!.Table.Keys.Select(key => key.Name));
 
         shell.SelectedSidebarRow = shell.ProjectRowNamed("billing");
         Assert.Equal("billing", env.OpenProject?.Name);
@@ -471,12 +471,11 @@ public sealed class ShellViewModelTests : IDisposable
         env.NewProject = "second";
         env.StartFolderCommand.Execute(null);
 
-        Eventually.Holds(() => env.OpenProject?.Folder.IsReviewingMove == true, TimeSpan.FromSeconds(5), () => env.Error ?? "no review");
+        Eventually.Holds(() => env.OpenProject?.Import is not null, TimeSpan.FromSeconds(5), () => env.Error ?? "no import check");
         var second = env.OpenProject!;
         Assert.Equal("second", second.Name);
-        Assert.Equal("Import .env", second.Folder.ReviewTitle);
-        Assert.Equal("dev", second.Folder.ReviewStage);
-        second.Folder.ImportKeepCommand.Press();
+        Assert.Equal(["dev"], second.Import!.Environments);
+        second.Import.ImportCommand.Press();
 
         Assert.Null(env.Error);
         Assert.Equal(["billing", "second"], env.Projects);
@@ -513,7 +512,7 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal(["billing", "second"], shell.SidebarRows.OfType<ProjectRow>().Select(row => row.Name));
         Assert.Equal("second", Assert.IsType<ProjectRow>(shell.SelectedSidebarRow).Name);
 
-        await EnvPasting.SaveAsync(env.OpenProject!, "NEW_KEY=v1");
+        Assert.True(await env.OpenProject!.SaveAsync("dev", "NEW_KEY", "v1"));
 
         Assert.Null(env.Error);
         Assert.Same(env, shell.Content);

@@ -281,7 +281,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A share link opens only in keypaste, which decrypts it on this computer; keypaste.com's page never shows a value, and a link from another host is fetched only once you agree to that host (1.0.0) [T-33].
 - A sign-in link confirms only a sign-in this computer asked for (1.0.0) [T-62].
 - Unreleased: a project folder's `.env` that you have keypaste keep up to date holds its values unencrypted, and any program running as you, an agent among them, reads it without asking [T-91].
-- An original `.env` that 1.0.1 or 1.0.2 kept inside the vault's encryption is never shown or restored and is deleted 7 days after its import; backups and synced copies keep it until they roll over [T-64].
+- Importing a `.env` keeps no copy of the file. One that 1.0.1 or 1.0.2 kept inside the vault's encryption is never shown or restored and is deleted 7 days after its import; backups and synced copies keep it until they roll over [T-64].
 
 ### Audit
 

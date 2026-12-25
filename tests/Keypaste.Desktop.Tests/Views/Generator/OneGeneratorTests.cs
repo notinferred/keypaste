@@ -26,31 +26,6 @@ namespace Keypaste.Desktop.Tests.Views.Generator;
 public sealed class OneGeneratorTests
 {
     [Fact]
-    public Task A_projects_replace_form_takes_the_generators_value_only_on_Apply() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-one-generator-");
-        var project = shell.OpenProject();
-        project.BeginReplace(project.Variables[0]);
-        RenderedShell.Drain();
-
-        shell.Tap(shell.Named<Button>("ReplacementEnvGenerate"));
-        AssertOnePopoverAt(shell, "ReplacementEnvGenerate");
-
-        // A click outside the popover cancels it.
-        shell.TapOutside();
-        Assert.Null(project.ReplacementGenerator);
-        Assert.False(project.ReplacementValue.HasValue);
-
-        shell.Tap(shell.Named<Button>("ReplacementEnvGenerate"));
-        var chosen = project.ReplacementGenerator!.Reveal();
-        shell.Tap(shell.Named<Button>("UseGenerated"));
-
-        Assert.Null(project.ReplacementGenerator);
-        Assert.Equal(chosen, project.ReplacementValue.Compose());
-        Assert.True(project.IsReplacing);
-    });
-
-    [Fact]
     public Task New_item_edit_and_a_field_form_open_the_same_popover_and_change_their_field_only_on_Apply() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-one-generator-sheet-");

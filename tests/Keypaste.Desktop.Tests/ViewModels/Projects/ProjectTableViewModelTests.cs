@@ -1,0 +1,417 @@
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Projects;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.ViewModels.Projects;
+
+/// <summary>A project's table: what is typed waits for one Save, reaches its own environment only, and can be taken back.</summary>
+[Trait("Level", "UI")]
+public sealed class ProjectTableViewModelTests : IDisposable
+{
+    private readonly TableFixture _on = new();
+
+    private ProjectTableViewModel Table => _on.Table;
+
+    public void Dispose() => _on.Dispose();
+
+    [Fact]
+    public async Task What_is_typed_waits_until_one_Save_writes_it_all()
+    {
+        var written = _on.Written;
+        Table.Type("NEXT_PUBLIC_SITE_URL", "staging", "https://next.acme.dev");
+        Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+
+        Assert.Equal(2, Table.ChangeCount);
+        Assert.True(_on.Cell("SESSION_SECRET", "prod").IsChanged);
+        Assert.False(_on.Cell("SESSION_SECRET", "staging").IsChanged);
+        Assert.Equal(written, _on.Written);
+
+        var saves = 0;
+        _on.Session.Saved += (_, _) => saves++;
+        Assert.True(await Table.SaveAllAsync());
+
+        Assert.Equal(1, saves);
+        Assert.False(Table.HasChanges);
+        Assert.Equal("https://next.acme.dev", _on.Saved("NEXT_PUBLIC_SITE_URL", "staging"));
+        Assert.Equal("made-up-session-new", _on.Saved("SESSION_SECRET", "prod"));
+        Assert.Equal("made-up-session-shared", _on.Saved("SESSION_SECRET", "staging"));
+        Assert.Equal("Saved 2 changes", _on.Said[^1].Words);
+    }
+
+    [Fact]
+    public async Task Undo_puts_back_what_a_Save_wrote()
+    {
+        Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+        Table.Type("ALGOLIA_APP_ID", "dev", "made-up-algolia");
+        Assert.True(await Table.SaveAllAsync());
+
+        await _on.UndoAsync(() => _on.Table.Find("ALGOLIA_APP_ID") is null);
+
+        Assert.Equal("made-up-session-shared", _on.Saved("SESSION_SECRET", "prod"));
+        Assert.Null(_on.Saved("ALGOLIA_APP_ID", "dev"));
+        Assert.Null(_on.Problem);
+    }
+
+    [Fact]
+    public void Escape_puts_back_what_the_cell_held()
+    {
+        var cell = _on.Cell("SESSION_SECRET", "dev");
+        Table.BeginEdit(cell);
+        Table.EditText!.TypeOver("half");
+        Assert.True(cell.IsChanged);
+
+        Table.CancelEdit();
+
+        Assert.False(cell.IsChanged);
+        Assert.Equal("made-up-session-dev", cell.Read());
+    }
+
+    [Fact]
+    public void Typing_the_value_the_vault_has_is_no_change()
+    {
+        Table.Type("SESSION_SECRET", "dev", "something-else");
+        Table.Type("SESSION_SECRET", "dev", "made-up-session-dev");
+
+        Assert.False(Table.HasChanges);
+    }
+
+    [Fact]
+    public async Task Discard_clears_the_changes_and_Undo_brings_them_back()
+    {
+        Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+        Table.AddKey("LATER_KEY");
+        Assert.True(Table.FinishNewKey());
+        Table.RemoveKey(Table.Find("NODE_ENV"));
+        Assert.Equal(3, Table.ChangeCount);
+
+        Table.DiscardCommand.Execute(null);
+        Assert.False(Table.HasChanges);
+        Assert.Null(Table.Find("LATER_KEY"));
+        Assert.Equal("made-up-session-shared", _on.Cell("SESSION_SECRET", "prod").Read());
+
+        await _on.UndoAsync(() => Table.ChangeCount == 3);
+        Assert.Equal("made-up-session-new", _on.Cell("SESSION_SECRET", "prod").Read());
+        Assert.True(Table.Find("NODE_ENV")!.IsRemoved);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_was_discarded_is_not_offered_once_the_vault_locks_or_the_project_closes(bool locks)
+    {
+        Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+        Table.DiscardCommand.Execute(null);
+        var offer = _on.Said[^1].Action!;
+        Assert.DoesNotContain(offer, _on.TakenBack);
+
+        if (locks)
+        {
+            _on.Session.Lock(VaultLockReason.Idle);
+        }
+        else
+        {
+            _on.Project.Dispose();
+        }
+
+        Assert.Contains(offer, _on.TakenBack);
+    }
+
+    [Fact]
+    public void The_changes_show_old_and_new_with_secrets_hidden_until_they_are_revealed()
+    {
+        Table.Type("NEXT_PUBLIC_SITE_URL", "staging", "https://next.acme.dev");
+        Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+        Table.ShowsChanges = true;
+
+        var site = Table.Changes.Single(change => change.Name == "NEXT_PUBLIC_SITE_URL").Lines.Single();
+        Assert.Equal(("https://staging.acme.dev", "https://next.acme.dev"), (site.Before.Text, site.After.Text));
+        var secret = Table.Changes.Single(change => change.Name == "SESSION_SECRET").Lines.Single();
+        Assert.Equal((Mask.Stored, Mask.Stored), (secret.Before.Text, secret.After.Text));
+
+        Table.RevealChanges();
+        secret = Table.Changes.Single(change => change.Name == "SESSION_SECRET").Lines.Single();
+        Assert.Equal(("made-up-session-shared", "made-up-session-new"), (secret.Before.Text, secret.After.Text));
+
+        Table.ShowsChanges = false;
+        Assert.Empty(Table.Changes);
+        Assert.False(Table.RevealsChanges);
+    }
+
+    [Fact]
+    public async Task A_logins_value_names_every_place_first_and_changes_in_each()
+    {
+        var dev = _on.Cell("RESEND_API_KEY", "dev");
+        Table.BeginEdit(dev);
+        Assert.Contains("Resend", Table.AlsoChanges, StringComparison.Ordinal);
+        Assert.Contains("staging", Table.AlsoChanges, StringComparison.Ordinal);
+        Assert.DoesNotContain("prod", Table.AlsoChanges, StringComparison.Ordinal);
+
+        Table.EditText!.TypeOver("made-up-resend-new");
+        Table.EndEdit();
+        Assert.Equal("made-up-resend-new", _on.Cell("RESEND_API_KEY", "staging").Read());
+        Assert.False(_on.Cell("RESEND_API_KEY", "prod").IsChanged);
+
+        Assert.True(await Table.SaveAllAsync());
+        Assert.Equal("made-up-resend-new", _on.Saved("RESEND_API_KEY", "dev"));
+        Assert.Equal("made-up-resend-new", _on.Saved("RESEND_API_KEY", "staging"));
+        Assert.Equal("made-up-resend-prod", _on.Saved("RESEND_API_KEY", "prod"));
+        Assert.Equal("Resend", _on.Cell("RESEND_API_KEY", "dev").LoginName);
+    }
+
+    [Fact]
+    public void A_logins_value_used_in_another_project_names_it_too()
+    {
+        Table.BeginEdit(_on.Cell("STRIPE_SECRET_KEY", "dev"));
+
+        Assert.Contains("billing dev", Table.AlsoChanges, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emptying_a_logins_value_changes_that_environment_alone()
+    {
+        var dev = _on.Cell("RESEND_API_KEY", "dev");
+        Table.BeginEdit(dev);
+
+        while (Table.EditText!.HasValue)
+        {
+            Table.EditText.RemoveAt(Table.EditText.MaskedLength - 1, 1);
+        }
+
+        Table.EndEdit();
+
+        Assert.False(dev.HasValue);
+        Assert.False(_on.Cell("RESEND_API_KEY", "staging").IsChanged);
+        Assert.Equal("made-up-resend-key", _on.Cell("RESEND_API_KEY", "staging").Read());
+    }
+
+    [Fact]
+    public async Task A_field_of_a_login_fills_a_missing_cell_and_stays_the_logins()
+    {
+        var picker = new LoginPickerViewModel(Table, _on.Cell("STRIPE_SECRET_KEY", "prod"), () => { });
+        var open = Assert.Single(picker.Logins, login => login.IsOpen);
+        Assert.Equal("Stripe", open.Title);
+
+        open.Fields.Single(field => field.Name == "Secret key").Use.Execute(null);
+
+        Assert.Equal("Stripe", _on.Cell("STRIPE_SECRET_KEY", "prod").LoginName);
+        Assert.True(await Table.SaveAllAsync());
+        Assert.Equal("made-up-stripe-secret", _on.Saved("STRIPE_SECRET_KEY", "prod"));
+        Assert.Equal("Stripe", _on.Cell("STRIPE_SECRET_KEY", "prod").LoginName);
+    }
+
+    [Fact]
+    public void The_filters_leave_the_keys_with_a_value_missing_and_those_with_the_same_secret()
+    {
+        Table.ChooseCommand.Execute(TableFilter.Missing);
+        Assert.Equal(["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"], Table.Rows.Select(row => row.Name));
+        Assert.Equal(2, Table.MissingCount);
+
+        // A row stays under the hand that filled it, until the filter is chosen again.
+        Table.Type("STRIPE_SECRET_KEY", "prod", "made-up-stripe-prod");
+        Assert.Equal(1, Table.MissingCount);
+        Assert.Equal(2, Table.Rows.Count);
+        Table.ChooseCommand.Execute(TableFilter.Missing);
+        Assert.Equal(["STRIPE_WEBHOOK_SECRET"], Table.Rows.Select(row => row.Name));
+
+        Table.ChooseCommand.Execute(TableFilter.SameSecret);
+        Assert.Equal(["RESEND_API_KEY", "SESSION_SECRET"], Table.Rows.Select(row => row.Name));
+        Assert.Equal(["prod"], _on.Cell("SESSION_SECRET", "staging").SameAs);
+        Assert.Empty(_on.Cell("SESSION_SECRET", "dev").SameAs);
+
+        // The same setting in two places is no mistake.
+        Assert.Empty(_on.Cell("NODE_ENV", "staging").SameAs);
+    }
+
+    [Fact]
+    public void Find_reads_names_and_settings_and_never_a_secret()
+    {
+        Table.Query = "session";
+        Assert.Equal(["SESSION_SECRET"], Table.Rows.Select(row => row.Name));
+
+        Table.Query = "shop.acme.dev";
+        Assert.Equal(["NEXT_PUBLIC_SITE_URL"], Table.Rows.Select(row => row.Name));
+
+        Table.Query = "made-up-session";
+        Assert.Empty(Table.Rows);
+
+        Table.Query = "algolia_app_id";
+        Assert.Equal("ALGOLIA_APP_ID", Table.OfferedName);
+    }
+
+    [Fact]
+    public void One_environment_shows_alone_and_a_hidden_one_loses_its_column_only()
+    {
+        Table.ShowOnly("prod");
+        Assert.Equal(["prod"], Table.Shown);
+
+        Table.ShowEvery();
+        Table.ToggleColumn("staging");
+        Assert.Equal(["dev", "prod"], Table.Shown);
+        Assert.Equal(["dev", "staging", "prod"], Table.Environments);
+
+        Table.ToggleColumn("dev");
+        Table.ToggleColumn("prod");
+        Assert.Equal(["prod"], Table.Shown);
+    }
+
+    [Fact]
+    public async Task A_new_key_takes_a_value_for_each_environment_and_leaves_the_rest_missing()
+    {
+        Table.AddKey("ALGOLIA_APP_ID");
+        var adding = Table.NewKey!;
+        Assert.False(adding.IsSame);
+        adding.ValueFor("dev").TypeOver("made-up-dev");
+        adding.ValueFor("prod").TypeOver("made-up-prod");
+        Assert.True(Table.FinishNewKey());
+
+        Assert.Equal(1, Table.ChangeCount);
+        Assert.Equal("ALGOLIA_APP_ID", Table.Rows[0].Name);
+        Assert.True(await Table.SaveAllAsync());
+
+        Assert.Equal("made-up-dev", _on.Saved("ALGOLIA_APP_ID", "dev"));
+        Assert.Null(_on.Saved("ALGOLIA_APP_ID", "staging"));
+        Assert.Equal("made-up-prod", _on.Saved("ALGOLIA_APP_ID", "prod"));
+    }
+
+    [Fact]
+    public async Task Same_in_all_gives_every_environment_the_first_value_and_no_link_between_them()
+    {
+        Table.AddKey("ALGOLIA_APP_ID");
+        Table.NewKey!.IsSame = true;
+        Table.NewKey.ValueFor("prod").TypeOver("made-up-same");
+        Assert.True(await Table.SaveAllAsync());
+        Assert.All(Table.Environments, environment => Assert.Equal("made-up-same", _on.Saved("ALGOLIA_APP_ID", environment)));
+
+        Assert.True(await _on.Project.SaveAsync("prod", "ALGOLIA_APP_ID", "made-up-own"));
+
+        Assert.Equal("made-up-same", _on.Saved("ALGOLIA_APP_ID", "dev"));
+        Assert.Equal("made-up-own", _on.Saved("ALGOLIA_APP_ID", "prod"));
+    }
+
+    [Theory]
+    [InlineData("session_secret", "SESSION_SECRET is already here")]
+    [InlineData("NOT A NAME", null)]
+    [InlineData("", null)]
+    public void A_name_that_is_taken_or_no_program_can_read_says_so_and_adds_nothing(string name, string? words)
+    {
+        Table.AddKey(name);
+        Table.NewKey!.ValueFor("dev").TypeOver("x");
+
+        Assert.False(Table.FinishNewKey());
+
+        Assert.NotNull(Table.NewKey.Problem);
+        Assert.StartsWith(words ?? string.Empty, Table.NewKey.Problem, StringComparison.Ordinal);
+        Assert.False(Table.HasChanges);
+    }
+
+    [Fact]
+    public async Task A_new_key_with_no_value_keeps_its_name_and_invents_none()
+    {
+        Table.AddKey("LATER_KEY");
+        Assert.True(await Table.SaveAllAsync());
+
+        Assert.All(_on.Table.Find("LATER_KEY")!.Cells, cell => Assert.False(cell.HasValue));
+        Assert.DoesNotContain(EnvResolution.List(_on.Session.Unlocked!, "shopfront", "dev").Variables, variable => variable.Key == "LATER_KEY");
+    }
+
+    [Fact]
+    public async Task Generate_makes_a_secret_and_an_earlier_value_can_come_back()
+    {
+        var cell = _on.Cell("SESSION_SECRET", "dev");
+        Table.Generate(cell);
+        var made = cell.Read();
+        Assert.NotEqual("made-up-session-dev", made);
+        Assert.True(await Table.SaveAllAsync());
+        Assert.Equal(made, _on.Saved("SESSION_SECRET", "dev"));
+
+        cell = _on.Cell("SESSION_SECRET", "dev");
+        var earlier = Table.EarlierOf(cell);
+        Assert.Equal("made-up-session-dev", earlier[0].Value);
+        Table.UseEarlier(cell, earlier[0]);
+        Assert.Equal("made-up-session-dev", cell.Read());
+        Assert.True(cell.IsChanged);
+    }
+
+    [Fact]
+    public async Task A_value_removed_leaves_its_key_and_a_key_removed_goes_everywhere()
+    {
+        Table.Clear(_on.Cell("SENTRY_AUTH_TOKEN", "staging"));
+        Table.RemoveKey(Table.Find("REVIEWS_ENABLED"));
+        Assert.Equal(2, Table.ChangeCount);
+        Assert.NotNull(Table.Find("REVIEWS_ENABLED"));
+
+        Assert.True(await Table.SaveAllAsync());
+
+        Assert.Null(_on.Saved("SENTRY_AUTH_TOKEN", "staging"));
+        Assert.Equal("made-up-sentry-dev", _on.Saved("SENTRY_AUTH_TOKEN", "dev"));
+        Assert.Null(Table.Find("REVIEWS_ENABLED"));
+        Assert.All(Table.Environments, environment => Assert.Null(_on.Saved("REVIEWS_ENABLED", environment)));
+    }
+
+    [Fact]
+    public void Two_values_of_several_lines_are_told_apart_and_say_there_is_more()
+    {
+        var (staging, prod) = (_on.Cell("JWT_SIGNING_KEY", "staging"), _on.Cell("JWT_SIGNING_KEY", "prod"));
+
+        Assert.Equal(4, staging.MoreLines);
+        Assert.Empty(staging.SameAs);
+        Assert.NotEqual(staging.Mark, prod.Mark);
+        Assert.Contains("4 more lines", staging.Label, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_environment_added_is_a_change_until_it_is_saved_with_nothing_in_it()
+    {
+        Assert.NotNull(Table.AddEnvironment("staging"));
+        Assert.NotNull(Table.AddEnvironment("not a name"));
+        Assert.Null(Table.AddEnvironment("preview"));
+        Assert.Equal(1, Table.ChangeCount);
+
+        Assert.True(await Table.SaveAllAsync());
+
+        Assert.Contains("preview", Table.Environments);
+        Assert.True(Table.IsSaved("preview"));
+        Assert.All(Table.Keys, key => Assert.False(key["preview"].HasValue));
+    }
+
+    [Fact]
+    public void A_lock_saves_nothing_and_clears_what_was_typed()
+    {
+        Table.BeginEdit(_on.Cell("SESSION_SECRET", "dev"));
+        var typing = Table.EditText!;
+        typing.TypeOver("half-typed");
+        Table.EndEdit();
+        var kept = _on.Cell("SESSION_SECRET", "dev").Draft!.Value!;
+
+        _on.Session.Lock(VaultLockReason.Idle);
+        _on.Project.Dispose();
+
+        Assert.True(typing.IsZeroed);
+        Assert.True(kept.IsZeroed);
+        Assert.Equal("made-up-session-dev", _on.Saved("SESSION_SECRET", "dev"));
+    }
+
+    [Fact]
+    public async Task A_save_that_is_refused_keeps_every_change()
+    {
+        Table.Type("SESSION_SECRET", "dev", "made-up-new");
+        _on.Session.Lock(VaultLockReason.Idle);
+
+        Assert.False(await Table.SaveAllAsync());
+
+        Assert.NotNull(_on.Problem);
+        Assert.True(Table.HasChanges);
+    }
+
+    [Fact]
+    public async Task A_copy_goes_to_the_clipboard_as_a_secret()
+    {
+        await Table.CopyAsync(_on.Cell("SESSION_SECRET", "dev"));
+
+        await Eventually.HoldsAsync(() => _on.Clipboard.Content == "made-up-session-dev", TimeSpan.FromSeconds(5), "it was not copied");
+        Assert.True(_on.Clipboard.ContentWasSetAsASecret);
+    }
+}

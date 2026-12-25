@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.EnvironmentsMenu"
+             x:DataType="vm:ProjectTableViewModel"
+             AutomationProperties.Name="{x:Static res:Strings.Environments}">
+
+  <StackPanel Classes="table-popover environments">
+    <ItemsControl ItemsSource="{Binding Toggles}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:EnvironmentToggle">
+          <Grid ColumnDefinitions="*,Auto" Classes="environment-row">
+            <Button Classes="menu-row" Command="{Binding ShowOnly}" ToolTip.Tip="{Binding OnlyLabel}" AutomationProperties.Name="{Binding OnlyLabel}">
+              <TextBlock Classes="mono" Text="{Binding Name}" />
+            </Button>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsShown, Mode=OneWay}" Command="{Binding Toggle}" OnContent="{x:Null}" OffContent="{x:Null}" AutomationProperties.Name="{Binding ToggleLabel}" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Separator />
+    <Button x:Name="NewEnvironment" Classes="menu-row" Command="{Binding NameEnvironmentCommand}" IsVisible="{Binding OffersNewEnvironment}" AutomationProperties.Name="{x:Static res:Strings.NewEnvironment}">
+      <Grid ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Icon="plus" />
+        <TextBlock Grid.Column="1" Text="{x:Static res:Strings.NewEnvironment}" />
+      </Grid>
+    </Button>
+    <StackPanel IsVisible="{Binding IsNamingEnvironment}" ctl:FormKeys.Confirm="{Binding ConfirmEnvironmentCommand}">
+      <TextBox x:Name="NewEnvironmentName" Classes="bare mono environment-name" Text="{Binding NewEnvironment}" PlaceholderText="{x:Static res:Strings.Name}" AutomationProperties.Name="{x:Static res:Strings.NewEnvironmentName}" />
+      <TextBlock Classes="caption danger" TextWrapping="Wrap" Text="{Binding NewEnvironmentProblem}" ctl:Announcer.Says="{Binding NewEnvironmentProblem}" IsVisible="{Binding HasNewEnvironmentProblem}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -318,7 +318,10 @@ public sealed class EnvStore(Vault vault)
                 continue;
             }
 
-            var target = entry ?? FreeName(taken, project, key);
+            var kept = entry is not null ? null : snapshot.Entries.FirstOrDefault(own =>
+                own.IsTaggedInto(project, environment) && string.Equals(Projects.ProjectTable.KeptName(own, project), key, StringComparison.Ordinal)
+                && own.AlsoIn(project, environment).Count == 0)?.Name;
+            var target = entry ?? kept ?? FreeName(taken, project, key);
             var onOwnItem = entry is null;
 
             if (!IsNewFieldName(key, target.Title, out var badName))
@@ -342,7 +345,7 @@ public sealed class EnvStore(Vault vault)
             {
                 AlsoIn = entry is null ? [] : entryAlso,
                 IsOwnItem = onOwnItem,
-                CreatesItem = entry is null,
+                CreatesItem = entry is null && kept is null,
                 Type = given ?? FieldTypes.KeepingLines(FieldTypeGuesser.Guess(key, value, isProtected: false), value),
                 TypeGuessed = given is null,
             });
@@ -519,7 +522,7 @@ public sealed class EnvStore(Vault vault)
             return new EnvRemoval(EnvRemoveOutcome.Refused, source, $"{unwritable} ({EntryName.Shown(source.Entry)})");
         }
 
-        if (HoldsOnly(holding[0].Entry, key) && KeepsEveryStage(snapshot, holding[0].Entry) && _vault.RecyclesItems)
+        if (LeavesNothing(snapshot, holding[0].Entry, source.HeldBy, key))
         {
             return _vault.RemoveEntry(source.Entry) == DeletionOutcome.Recycled
                 ? new EnvRemoval(EnvRemoveOutcome.ItemTrashed, source, string.Empty)
@@ -531,12 +534,16 @@ public sealed class EnvStore(Vault vault)
             : new EnvRemoval(EnvRemoveOutcome.NothingMatched, null, string.Empty);
     }
 
+    /// <summary>Whether an item goes to Trash with its one variable: it holds nothing else, and no stage is lost with it.</summary>
+    internal bool LeavesNothing(EnvSnapshot snapshot, EnvEntry holder, EntryName item, string key) =>
+        _vault.RecyclesItems && HoldsOnly(item, key) && KeepsEveryStage(snapshot, holder);
+
     /// <summary>Whether an item holds nothing but the one field: no standard value, no other custom field and no attachment.</summary>
-    private bool HoldsOnly(EnvEntry holder, string key) =>
-        _vault.Find(holder.Name) is { } item
-        && item.Username.Length == 0 && item.Password.Length == 0 && item.Url.Length == 0 && item.Notes.Length == 0
-        && _vault.Fields(holder.Name) is [var only] && string.Equals(only.Name, key, StringComparison.Ordinal)
-        && _vault.Attachments(holder.Name) is null or { Count: 0 };
+    private bool HoldsOnly(EntryName item, string key) =>
+        _vault.Find(item) is { } held
+        && held.Username.Length == 0 && held.Password.Length == 0 && held.Url.Length == 0 && held.Notes.Length == 0
+        && _vault.Fields(item) is [var only] && string.Equals(only.Name, key, StringComparison.Ordinal)
+        && _vault.Attachments(item) is null or { Count: 0 };
 
     /// <summary>Whether every stage the item is tagged into has another live item, so trashing it lists no stage the fewer.</summary>
     private static bool KeepsEveryStage(EnvSnapshot snapshot, EnvEntry holder) =>

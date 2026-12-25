@@ -40,7 +40,7 @@ public sealed class RenameProjectTests
         Assert.True(renamed.IsFocused, "saving the name left the keyboard on nothing");
     });
 
-    /// <summary>The row keeps its height, its icon and its count, and the name its place, size and weight; what it is goes to a screen reader alone.</summary>
+    /// <summary>The row keeps its height and its icon, and the name its place, size and weight; what it is goes to a screen reader alone.</summary>
     [Fact]
     public Task Its_row_stays_as_it_was_but_for_the_line_under_it() => HeadlessSession.On(() =>
     {
@@ -51,7 +51,6 @@ public sealed class RenameProjectTests
         var nav = shell.Named<ListBox>("Nav");
         var row = nav.ContainerFromItem(shell.Shell.ProjectRowNamed("billing")!)!;
         var (height, name) = (row.Bounds.Height, DrawnName.Of(shell, row, "billing"));
-        var count = shell.Shell.ProjectRowNamed("billing")!.CountText;
         var next = Top(shell, "website");
 
         var box = Begin(shell);
@@ -61,7 +60,7 @@ public sealed class RenameProjectTests
         Assert.Equal(next, Top(shell, "website"));
         name.AssertIs(DrawnName.Of(shell, box));
         var said = row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text).ToList();
-        Assert.Equal([count], said);
+        Assert.Empty(said);
         Assert.Equal("Project name", AutomationProperties.GetName(box));
         var line = row.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("name-line"));
         Assert.Equal(row.Bounds.Width, line.Bounds.Width);

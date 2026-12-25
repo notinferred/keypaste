@@ -177,10 +177,6 @@ internal static partial class ScreenDrawing
                     {
                         DrawNewProjectSeeded(id, sample!, output, width, scaling, check);
                     }
-                    else if (IsProjects(file, sample))
-                    {
-                        DrawProjectsSeeded(id, sample!, output, width, scaling, check);
-                    }
                     else if (IsTrash(sample))
                     {
                         DrawTrashSeeded(id, sample!, output, width, scaling, check);
@@ -248,7 +244,7 @@ internal static partial class ScreenDrawing
 
         if (IsProjects(file, sample))
         {
-            return ProjectsUnseeded(id, sample!);
+            return "it draws a project's list of environments, which the table replaced";
         }
 
         if (IsTrash(sample))

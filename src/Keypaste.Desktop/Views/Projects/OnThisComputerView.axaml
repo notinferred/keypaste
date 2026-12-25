@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.OnThisComputerView"
+             x:DataType="vm:ProjectFilesViewModel">
+
+  <DockPanel>
+    <Grid DockPanel.Dock="Top" Classes="table-tools" ColumnDefinitions="*,Auto" IsVisible="{Binding HasFolders}">
+      <Button x:Name="LinkAnother" Grid.Column="1" Command="{Binding LinkCommand}">
+        <StackPanel Classes="icon-words">
+          <ctl:KpIcon Icon="plus" />
+          <TextBlock Text="{x:Static res:Strings.LinkAFolder}" />
+        </StackPanel>
+      </Button>
+    </Grid>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <Panel>
+        <StackPanel Classes="project-page" IsVisible="{Binding HasFolders}">
+          <ctl:BoxedTable>
+            <ItemsControl x:Name="Folders" ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProjectFolderRow">
+                  <Border Classes="boxed-row flush folder-row">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                      <ctl:KpIcon Icon="{Binding Icon}" />
+                      <StackPanel Grid.Column="1" Classes="folder-words">
+                        <TextBlock Classes="mono" Text="{Binding Path}" />
+                        <TextBlock Classes="caption" Text="{Binding Lacks}" ctl:MachineRuns.Words="{Binding MachineWords}" IsVisible="{Binding HasLacks}" />
+                        <TextBlock Classes="caption" Text="{Binding OnDisk}" ctl:MachineRuns.Words="{Binding MachineWords}" IsVisible="{Binding IsOnDisk}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Classes="folder-state" Classes.needs-you="{Binding NeedsYou}">
+                        <ctl:KpIcon Classes="small success" Icon="check" IsVisible="{Binding IsUpToDate}" />
+                        <ctl:KpIcon Classes="small warn" Icon="alert-triangle" IsVisible="{Binding NeedsYou}" />
+                        <TextBlock Text="{Binding State}" ctl:MachineRuns.Words=".env" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="3" Classes="folder-acts">
+                        <Button Classes="sm" Content="{Binding ActionWords}" Command="{Binding Act}" IsVisible="{Binding HasAction}" />
+                        <Button Classes="sm" IsVisible="{Binding OffersChoices}" AutomationProperties.Name="{Binding ChoicesLabel}">
+                          <StackPanel Classes="icon-words">
+                            <TextBlock Classes="mono" Text="{Binding Environment}" />
+                            <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+                          </StackPanel>
+                          <Button.Flyout>
+                            <ctl:Popover Placement="BottomEdgeAlignedRight" VerticalOffset="{StaticResource KpTablePopoverGap}">
+                              <projects:EnvironmentChoices ItemsSource="{Binding Choices}" />
+                            </ctl:Popover>
+                          </Button.Flyout>
+                        </Button>
+                      </StackPanel>
+                      <Button Grid.Column="4" Classes="icon ghost" AutomationProperties.Name="{Binding MoreLabel}" ToolTip.Tip="{x:Static res:Strings.MoreActions}">
+                        <ctl:KpIcon Icon="ellipsis" />
+                        <Button.Flyout>
+                          <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="{x:Static res:Strings.StopUpdatingEnvAsks}" Command="{Binding Stop}" IsVisible="{Binding KeepsFile}">
+                              <MenuItem.Icon>
+                                <ctl:KpIcon Icon="minus" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Classes="danger" Header="{Binding UnlinkWords}" Command="{Binding Unlink}">
+                              <MenuItem.Icon>
+                                <ctl:KpIcon Icon="trash" />
+                              </MenuItem.Icon>
+                            </MenuItem>
+                          </ctl:ButtonMenu>
+                        </Button.Flyout>
+                      </Button>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ctl:BoxedTable>
+        </StackPanel>
+
+        <StackPanel Classes="project-hole" IsVisible="{Binding HasNoFolders}">
+          <Border Classes="file-tile large">
+            <ctl:KpIcon Icon="folder" />
+          </Border>
+          <TextBlock Classes="drop-env-title" Text="{x:Static res:Strings.LinkYourCodeFolder}" />
+          <TextBlock Classes="drop-env-line" Text="{x:Static res:Strings.KeepsItsEnvUpToDate}" ctl:MachineRuns.Words=".env" />
+          <Button x:Name="LinkFirst" Classes="primary" Content="{x:Static res:Strings.LinkAFolder}" Command="{Binding LinkCommand}" />
+        </StackPanel>
+      </Panel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

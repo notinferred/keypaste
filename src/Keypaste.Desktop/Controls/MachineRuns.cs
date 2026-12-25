@@ -46,7 +46,7 @@ internal sealed partial class MachineRuns : AvaloniaObject
     /// A path from the root, the home or a drive, a flag, a scope, a tag or a keypaste command, without the punctuation that ends a sentence. A space stays in
     /// a path when what follows it goes on being one: it holds a separator or ends in a file's extension (Application Support/Claude, my vault.kdbx).
     /// </summary>
-    [GeneratedRegex(@"(?<![\w/.~:\\-])(?:(?:~?/|[A-Za-z]:\\)(?:[^\s,;]|(?<![.:)]) (?=[^\s,;]*[/\\]|[^\s,;/\\]+\.[A-Za-z0-9]{1,8}\b))*[^\s,;.:)]|(?:read:|env:|tag:|--[a-z])[^\s,;]*[^\s,;.:)]|keypaste (?:mcp|run|log verify)\b)")]
+    [GeneratedRegex(@"(?<![\w/.~:\\-])(?:(?:~?/|~\\|[A-Za-z]:\\)(?:[^\s,;]|(?<![.:)]) (?=[^\s,;]*[/\\]|[^\s,;/\\]+\.[A-Za-z0-9]{1,8}\b))*[^\s,;.:)]|(?:read:|env:|tag:|--[a-z])[^\s,;]*[^\s,;.:)]|keypaste (?:mcp|run|log verify)\b)")]
     private static partial Regex Machine();
 
     /// <summary>A flag, which a word joiner after each hyphen keeps on one line; a line may otherwise end at <c>--</c>.</summary>

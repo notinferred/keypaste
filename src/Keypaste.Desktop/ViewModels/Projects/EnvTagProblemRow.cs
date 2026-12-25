@@ -11,7 +11,7 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <param name="Close">Puts the notice away.</param>
 internal sealed record EnvTagProblemRow(ProjectTagProblem Problem, RelayCommand Open, AsyncRelayCommand Change, RelayCommand Close)
 {
-    /// <summary>The same tag in lower case, when that puts the item in a stage, or null.</summary>
+    /// <summary>The same tag in lower case, when that puts the item in an environment, or null.</summary>
     internal static string? FixedOf(ProjectTagProblem problem) => ProjectTag.Read(problem.Tag.ToLowerInvariant()) is { Kind: ProjectTagKind.Member } member ? member.Tag : null;
 
     internal string? Fixed => FixedOf(Problem);
@@ -29,9 +29,9 @@ internal sealed record EnvTagProblemRow(ProjectTagProblem Problem, RelayCommand 
     /// <summary>The tag, which the sentence draws in the monospace.</summary>
     internal IReadOnlyList<string> MachineNames => [EntryNameSanitizer.Sanitize(Problem.Tag).Text];
 
-    /// <summary>What the notice says: that no stage reads the tag when only its case is wrong, otherwise why the tag is ignored.</summary>
+    /// <summary>What the notice says: that no environment reads the tag when only its case is wrong, otherwise why the tag is ignored.</summary>
     internal string Sentence => HasFix
-        ? UseText.TagIsNotAStage(Title, EntryNameSanitizer.Sanitize(Problem.Tag).Text)
+        ? UseText.TagIsNotAnEnvironment(Title, EntryNameSanitizer.Sanitize(Problem.Tag).Text)
         : EntryNameSanitizer.SanitizeProse(
             $"{Title} has the tag {Problem.Tag}, which puts it in no project: {Problem.Problem}."
                 + (Problem.Protects ? " Every agent request for the item is still asked live." : string.Empty),

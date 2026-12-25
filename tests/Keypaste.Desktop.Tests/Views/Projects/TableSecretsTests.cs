@@ -1,0 +1,154 @@
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Tests.Controls;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.Views.Projects;
+using Xunit;
+using Xunit.Sdk;
+
+namespace Keypaste.Desktop.Tests.Views.Projects;
+
+/// <summary>A secret in a project's table never reaches a screen reader: a box says its key and environment, whatever is typed, saved or shown in it.</summary>
+[Trait("Level", "UI")]
+public sealed class TableSecretsTests
+{
+    private const string _secret = "zq-made-up-7f3";
+
+    [Fact]
+    public Task A_cell_tells_its_key_and_environment_and_never_its_secret() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var project);
+        var table = project.Table;
+
+        table.BeginEdit(table.Find("SESSION_SECRET")!["dev"]);
+        shell.Settle();
+        var editor = shell.Named<SecretEditor>("CellEditor");
+        editor.SelectAll();
+        WindowInput.Type(shell.Window, _secret);
+        Assert.Equal(_secret, table.EditText!.Compose());
+        Assert.Equal("SESSION_SECRET in dev", ControlAutomationPeer.CreatePeerForElement(editor).GetName());
+        AutomationSurface.AssertNothingExposes(shell.Window, _secret);
+
+        table.EndEdit();
+        shell.Settle();
+        TellsNothing(shell);
+
+        table.SaveAllAsync().Finish();
+        shell.Settle();
+        Assert.False(table.HasChanges);
+        TellsNothing(shell);
+    });
+
+    [Fact]
+    public Task A_new_keys_values_tell_the_key_and_environment_and_never_the_secret() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var project);
+        project.Table.AddKey("NEW_SECRET");
+        shell.Settle();
+
+        foreach (var environment in project.Table.Shown)
+        {
+            var box = Assert.Single(shell.Window.GetVisualDescendants().OfType<SecretEditor>(), editor => ControlAutomationPeer.CreatePeerForElement(editor).GetName() == $"NEW_SECRET in {environment}");
+            box.Focus();
+            WindowInput.Type(shell.Window, _secret);
+            Assert.Equal(_secret, project.Table.NewKey!.ValueFor(environment).Compose());
+        }
+
+        AutomationSurface.AssertNothingExposes(shell.Window, _secret);
+    });
+
+    [Fact]
+    public Task The_changes_draw_a_revealed_secret_and_never_tell_it() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var project);
+        project.Table.Type("SESSION_SECRET", "dev", _secret);
+        project.Table.ShowsChanges = true;
+        RenderedShell.Drain();
+        project.Table.RevealChanges();
+        RenderedShell.Drain();
+
+        var list = shell.Named<Popup>("ChangesList").Child!;
+        Assert.Contains(list.GetVisualDescendants().OfType<RevealedValue>(), value => value.IsEffectivelyVisible && value.Rendered == _secret);
+        AutomationSurface.AssertNothingExposes(list, _secret);
+    });
+
+    /// <summary>The search the other tests rely on finds a value that a name, a help text or a list's words hold.</summary>
+    [Theory]
+    [InlineData("name")]
+    [InlineData("help")]
+    [InlineData("editor")]
+    [InlineData("listed")]
+    public Task A_secret_put_where_a_screen_reader_looks_is_found(string place) => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var project);
+        project.Table.Type("SESSION_SECRET", "dev", _secret);
+        shell.Settle();
+        var cell = Cell(shell);
+        AutomationSurface.AssertNothingExposes(shell.Window, _secret);
+
+        switch (place)
+        {
+            case "name":
+                AutomationProperties.SetName(cell, $"SESSION_SECRET in dev, {_secret}");
+                break;
+
+            case "help":
+                AutomationProperties.SetHelpText(cell, _secret);
+                break;
+
+            case "editor":
+                project.Table.BeginEdit(cell.Cell!);
+                shell.Settle();
+                AutomationProperties.SetName(shell.Named<SecretEditor>("CellEditor"), _secret);
+                break;
+
+            default:
+                var listed = new TableValueView { DataContext = TableValue.Of(_secret, isSecret: false, reveals: true) };
+                ((Panel)cell.GetVisualDescendants().OfType<RevealedValue>().Single().Parent!).Children.Add(listed);
+                shell.Settle();
+                break;
+        }
+
+        Assert.ThrowsAny<XunitException>(() => AutomationSurface.AssertNothingExposes(shell.Window, _secret));
+    });
+
+    // At rest, then revealed.
+    private static void TellsNothing(RenderedShell shell)
+    {
+        var cell = Cell(shell);
+        AutomationSurface.AssertNothingExposes(shell.Window, _secret);
+
+        cell.Focus(NavigationMethod.Directional);
+        shell.Settle();
+        WindowInput.Tap(shell.Window, cell.GetVisualDescendants().OfType<RevealButton>().Single());
+        shell.Settle();
+        var value = cell.GetVisualDescendants().OfType<RevealedValue>().Single();
+        Assert.Equal(_secret, value.Rendered);
+        Assert.StartsWith("SESSION_SECRET, dev: ", ControlAutomationPeer.CreatePeerForElement(cell).GetName(), StringComparison.Ordinal);
+        AutomationSurface.AssertNothingExposes(shell.Window, _secret);
+        value.EndReveal();
+    }
+
+    private static TableCellView Cell(RenderedShell shell) =>
+        shell.Window.GetVisualDescendants().OfType<TableCellView>().Single(view => view.Cell is { Environment: "dev", Row.Name: "SESSION_SECRET" });
+
+    private static RenderedShell Open(out EnvProjectViewModel project)
+    {
+        var shell = new RenderedShell("keypaste-table-secrets-", ProjectTableSample.Fill);
+        shell.Window.Width = 1240;
+        shell.Window.Height = 800;
+        var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+        projects.OpenCommand.Execute(ProjectTableSample.Shopfront);
+        shell.Settle();
+        project = projects.OpenProject!;
+        return shell;
+    }
+}

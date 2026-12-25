@@ -6,7 +6,6 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
-using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Shell;
@@ -52,48 +51,6 @@ public sealed partial class InteractionRulesTests
         Assert.NotEmpty(fields);
         Assert.All(fields, field => Assert.Matches(FixedName(), field.Value));
     }
-
-    [Fact]
-    public Task A_refused_pasted_line_says_why_in_its_preview_and_not_at_the_top_of_the_page() => HeadlessSession.On(async () =>
-    {
-        using var shell = new RenderedShell("keypaste-refused-line-");
-        var project = shell.OpenProject();
-        var page = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
-
-        shell.Clipboard.Plant("kpxc_note=value\n");
-        await project.Paste.PasteCommand.ExecuteAsync(null);
-        RenderedShell.Drain();
-
-        var row = Assert.Single(project.Paste.Rows);
-        Assert.True(row.IsRefused);
-        Assert.NotEmpty(row.Change);
-        Assert.False(project.Paste.ConfirmCommand.CanExecute(null));
-        Assert.Null(page.Error);
-
-        project.Paste.CancelCommand.Execute(null);
-        Assert.False(project.Paste.IsPreviewing);
-    });
-
-    [Fact]
-    public Task A_replacement_the_generator_cannot_make_says_so_under_its_field_and_not_at_the_top_of_the_page() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-replace-problem-");
-        var project = shell.OpenProject();
-        var page = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
-        project.BeginReplace(project.Variables[0]);
-        RenderedShell.Drain();
-
-        project.Generator.UseWords = true;
-        project.Generator.Separator = "too long";
-        project.GenerateIntoCommand.Press(project.ReplacementValue);
-        RenderedShell.Drain();
-
-        Assert.Equal(project.Generator.Error, shell.Named<TextBlock>("ReplaceProblem").Text);
-        Assert.Null(page.Error);
-
-        project.CancelReplaceCommand.Press();
-        Assert.False(project.HasReplaceProblem);
-    });
 
     [Fact]
     public Task Item_commands_are_off_while_the_pane_or_the_section_they_act_on_is_hidden() => HeadlessSession.On(() =>

@@ -1,28 +1,25 @@
 using Keypaste.Core;
 using Keypaste.Core.Projects;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
-// Delete project… and Remove stage…, each asked in the one sheet that lists what goes.
+// Delete project… and Remove environment…, each asked in the one sheet that lists what goes.
 internal sealed partial class EnvProjectViewModel
 {
-    // As many of a stage's own variables as its sheet names before it counts the rest.
+    // As many of an environment's own keys as its sheet names before it counts the rest.
     private const int _mostNamed = 3;
 
     /// <summary>What the sheet asks, or null while none waits for an answer.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsConfirmingRemoval), nameof(IsFormOpen))]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmRemovalCommand), nameof(CancelRemovalCommand))]
+    [NotifyPropertyChangedFor(nameof(IsConfirmingRemoval))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmRemovalCommand))]
     internal partial ProjectRemoval? Removal { get; private set; }
 
     internal bool IsConfirmingRemoval => Removal is not null;
-
-    /// <summary>Whether a stage can go: any but <c>dev</c>, which a command uses when it names none, and one no item is in yet.</summary>
-    private bool CanRemoveStage(string stage) =>
-        !string.Equals(stage, EnvProfileNames.Default, StringComparison.Ordinal) && MembersOf(stage).Count > 0;
 
     [RelayCommand]
     private void BeginDelete()
@@ -41,36 +38,15 @@ internal sealed partial class EnvProjectViewModel
             UseText.DeleteEnvironment(DisplayName),
             deletion.Recycles || deletion.ToTrash.Count == 0 ? Strings.DeleteProjectStatement : Strings.DeleteProjectErasingStatement,
             [
-                new("braces", string.Join(" · ", Profiles.Select(profile => EntryNameSanitizer.Sanitize(profile.Name).Text)), UseText.StagesAndVariables(Profiles.Count, Rows.Count)),
+                new("braces", string.Join(" · ", Table.Environments.Select(environment => EntryNameSanitizer.Sanitize(environment).Text)), UseText.EnvironmentsAndKeys(Table.Environments.Count, Table.Keys.Count)),
+                .. Files.Folders.Select(folder => new ProjectRemovalRow("folder", ShownPath.Of(folder.Path), Strings.LinkedFolder) { IsPath = true }),
                 .. Unprotected(deletion.Loosened),
             ],
             UseText.DeleteNamed(DisplayName),
             () => DeleteAsync(deletion));
     }
 
-    /// <summary>Remove stage… from the ⋯ menu: the stage in view.</summary>
-    [RelayCommand(CanExecute = nameof(CanRemoveSelectedStage))]
-    private void BeginRemoveSelectedStage() => BeginRemoveStage(SelectedProfile);
-
-    private bool CanRemoveSelectedStage => CanRemoveStage(SelectedProfile);
-
-    /// <summary>Asks before a stage goes; a variable being typed for it is asked about first, since it would go too.</summary>
-    internal void BeginRemoveStage(string stage)
-    {
-        if (string.Equals(stage, SelectedProfile, StringComparison.Ordinal))
-        {
-            LeaveRow(Paste.Draft() ?? ReplaceDraft(), () =>
-            {
-                Paste.Forget();
-                AskRemoveStage(stage);
-            });
-            return;
-        }
-
-        AskRemoveStage(stage);
-    }
-
-    private void AskRemoveStage(string stage)
+    internal void BeginRemoveEnvironment(string stage)
     {
         using var read = _session.Read();
 
@@ -100,31 +76,37 @@ internal sealed partial class EnvProjectViewModel
                 .. Unprotected(removal.Loosened),
             ],
             UseText.RemoveNamed(shown),
-            () => RemoveStageAsync(removal));
+            () => RemoveEnvironmentAsync(removal));
     }
 
     /// <summary>The row for items left in no protected stage, or none.</summary>
     private static IEnumerable<ProjectRemovalRow> Unprotected(IReadOnlyList<EntryName> loosened) =>
         loosened.Count == 0 ? [] : [new ProjectRemovalRow("lock-open", UseText.FirstNames([.. loosened.Select(TitleOf)]), Strings.AgentsMayNotHaveToAsk) { IsName = false }];
 
+    private static string TitleOf(EntryName entry) => EntryNameSanitizer.Sanitize(entry.Title).Text;
+
     [RelayCommand(CanExecute = nameof(IsConfirmingRemoval))]
     private async Task ConfirmRemovalAsync()
     {
         if (Removal is { } asked)
         {
-            Removal = null;
             await asked.Confirm().ConfigureAwait(true);
+
+            if (ReferenceEquals(Removal, asked))
+            {
+                Removal = null;
+            }
         }
     }
 
-    [RelayCommand(CanExecute = nameof(IsConfirmingRemoval))]
-    private void CancelRemoval() => Removal = null;
+    internal IRelayCommand CancelRemovalCommand { get; }
 
     private void CloseForms()
     {
-        CloseKeyForms();
+        Table.EndEdit();
+        Removal = null;
         CancelRename();
-        CancelRenameStage();
+        CancelRenameEnvironment();
         _report(null);
     }
 
@@ -140,7 +122,7 @@ internal sealed partial class EnvProjectViewModel
         Deleted?.Invoke();
     }
 
-    private async Task RemoveStageAsync(StageRemoval removal)
+    private async Task RemoveEnvironmentAsync(StageRemoval removal)
     {
         if (!await RemovedAsync(removal.TryApply, "remove it again").ConfigureAwait(true))
         {
@@ -148,12 +130,6 @@ internal sealed partial class EnvProjectViewModel
         }
 
         ReloadWithProjects();
-
-        if (string.Equals(SelectedProfile, removal.Stage, StringComparison.Ordinal))
-        {
-            SelectedProfile = Profiles.Count > 0 ? Profiles[0].Name : EnvProfileNames.Default;
-        }
-
         _announce(UseText.RemovedStage(EntryNameSanitizer.Sanitize(removal.Stage).Text), ToastTone.Success);
     }
 

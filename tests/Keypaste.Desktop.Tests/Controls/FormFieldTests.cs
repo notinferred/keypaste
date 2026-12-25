@@ -246,44 +246,6 @@ public sealed class FormFieldTests
     });
 
     [Fact]
-    public Task A_project_adds_a_variable_and_renames_a_stage_in_a_row_like_the_others() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-project-fields-", vault => ProjectVariables.Set(vault, "billing", "prod", "EXAMPLE_KEY", "demo"));
-        var project = shell.OpenProject();
-        project.Paste.FocusCommand.Execute(null);
-        shell.Settle();
-        var name = shell.Named<TextBox>("NewVariableName");
-        var row = shell.Named<FieldRow>("AddRow");
-        var listed = shell.Window.GetVisualDescendants().OfType<FieldRow>().First(found => found.IsEffectivelyVisible && found.Classes.Contains("variable-row"));
-        Assert.True(name.IsFocused);
-        Assert.Equal(listed.Bounds.Height, row.Bounds.Height);
-        Assert.Equal(listed.TranslatePoint(default, shell.Window)!.Value.X, row.TranslatePoint(default, shell.Window)!.Value.X);
-
-        project.BeginRenameStage("prod");
-        shell.Settle();
-        var stage = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(input => input is { Name: "StageRenameBox", IsEffectivelyVisible: true });
-        Assert.True(stage.IsFocused);
-        var line = stage.FindAncestorOfType<Border>()!;
-        Assert.Contains("name-line", line.Classes);
-        Assert.Equal(30, line.Bounds.Height);
-        var own = stage.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_BorderElement");
-        stage.Text = "dev";
-        shell.Settle();
-        Assert.True(project.HasStageRenameProblem);
-        Assert.Contains(":error", stage.Classes);
-        Assert.Equal(Application.Current!.FindResource(stage.ActualThemeVariant, "KpDangerLine"), line.BoxShadow);
-        Assert.Equal(default, own.BoxShadow);
-        Assert.Equal(30, line.Bounds.Height);
-        stage.Text = "preview";
-        shell.Settle();
-        Assert.False(project.HasStageRenameProblem);
-        Assert.DoesNotContain(":error", stage.Classes);
-        Assert.Equal(Application.Current!.FindResource(stage.ActualThemeVariant, "KpEditLine"), line.BoxShadow);
-        WindowInput.Escape(shell.Window);
-        Assert.False(project.IsRenamingStage);
-    });
-
-    [Fact]
     public Task Correcting_a_refused_setup_clears_its_message_and_line_without_exposing_the_key() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-setup-feedback-");

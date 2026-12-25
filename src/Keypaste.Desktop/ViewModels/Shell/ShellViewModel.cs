@@ -194,6 +194,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _statusTimer = _clock.CreateTimer(_ => Post(OnStatusTick), null, _statusTick, _statusTick);
     }
 
+    /// <summary>The .env files kept in projects' folders on this computer.</summary>
+    internal IProjectFiles ProjectFiles { get; init; } = new ProjectFilesStandIn();
+
+    /// <summary>What agents can read of each project.</summary>
+    internal IProjectAgents ProjectAgents { get; init; } = new ProjectAgentsStandIn();
+
     /// <summary>
     /// What the restore that opened this vault did, what a merge of another program's save carried and named, or where a save left
     /// another program's data, until it is dismissed or the vault locks; a later notice follows one naming a conflict or that data
@@ -743,13 +749,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal void ShowDone(string message) => ShowToast(message, ToastTone.Success);
 
-    /// <summary>Settings' Link the keypaste command, pressed on its General section so its outcome shows there.</summary>
-    private void LinkCli()
-    {
-        OpenSettings(SettingsSectionChoice.General);
-        (Content as SettingsViewModel)?.LinkCliCommand.Execute(null);
-    }
-
     internal void ShowToast(string message, ToastTone tone) => ShowToast(message, tone, null);
 
     internal void ShowToast(string message, ToastTone tone, ToastAction? offer)
@@ -859,7 +858,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void CloseDiscardPrompt()
     {
         _discard = null;
+        _saveDraft = null;
         _keep = null;
+        OffersSave = false;
         DiscardPrompt = null;
     }
 
@@ -869,6 +870,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// </summary>
     private void Leave(Action go, Action? keep = null)
     {
+        if (AsksBeforeDroppingTable(go, keep))
+        {
+            return;
+        }
+
         if (Content is IHoldsDraft { UnsavedDraft: { } draft })
         {
             AskDiscard(
@@ -909,6 +915,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (EditDroppedByLock is { } dropped)
         {
             Keep(dropped);
+        }
+
+        if (TableDroppedByLock is { } changes)
+        {
+            Keep(changes);
         }
 
         Toasts.KeepReportsFrom(UnlockedSections.Select(section => section.Session.Identity?.Key));
@@ -1160,9 +1171,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 new ProjectConnections
                 {
                     GeneratorPreferences = Preferences,
-                    AskDiscard = AskDiscard,
-                    OfferUndo = (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
                     ChangedElsewhere = ShowChangeInView,
+                    Files = ProjectFiles,
+                    Agents = ProjectAgents,
+                    Say = (said, details, undo) => Toasts.Show(said, ToastTone.Success, undo, details),
+                    Withdraw = Toasts.Withdraw,
+                    Warn = (said, details, settles) => Toasts.Show(said, ToastTone.Warning, settles, details),
                 }),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
@@ -1664,17 +1678,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal bool HasGeneratorPopover => GeneratorPopover is not null;
 
-    /// <summary>Whether New item, Edit or a form's generator covers the window as a sheet, which the menus wait behind as they do behind a dialog.</summary>
-    internal bool HasSheet =>
+    /// <summary>Whether a place's sheet shows over the window, as the window's panel for them tells.</summary>
+    internal bool HasOpenSheet { get; set; }
+
+    /// <summary>Whether New item, Edit or a form's generator is open, none of them a sheet over the window, which the menus wait behind as they do behind a dialog.</summary>
+    internal bool HasOpenForm =>
         EntriesInView is { IsAdding: true }
         || EntriesInView?.Detail is { IsEditing: true }
         || EntriesInView?.NewItem?.GeneratorPopover is not null
-        || EntriesInView?.Detail?.GeneratorPopover is not null
-        || ProjectsInView?.OpenProject?.GeneratorPopover is not null;
+        || EntriesInView?.Detail?.GeneratorPopover is not null;
 
     /// <summary>Whether a dialog, a sheet or a form covers the window, which nothing may move the focus or the page out from under.</summary>
     internal bool IsCovered =>
-        HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory || HasSheet || HasHandedPrompt || HasFolderPrompt || HasSmartGroupEditor || IsWaitingForTouch || !CanAskRemoval;
+        HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory || HasOpenForm || HasOpenSheet || HasHandedPrompt || HasFolderPrompt || HasSmartGroupEditor || IsWaitingForTouch || !CanAskRemoval;
 
     [RelayCommand]
     private void OpenGenerator()
@@ -1926,7 +1942,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         void Review(string project) => Leave(() =>
         {
             ShowProject(project, vault);
-            (Content as EnvSetsViewModel)?.OpenProject?.Paste.ImportFrom(item, session);
+            (Content as EnvSetsViewModel)?.OpenProject?.CheckItem(item);
         });
     }
 
@@ -1947,7 +1963,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (Content is EnvSetsViewModel { OpenProject: { } open } && string.Equals(open.Name, stage.Project, StringComparison.Ordinal))
         {
-            open.SelectedProfile = stage.Environment;
+            open.Table.ShowOnly(stage.Environment);
         }
     });
 
@@ -2605,12 +2621,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (!_disposed && sender is AppVaultSession session)
         {
-            // Whoever made the change, and whether or not the screen reads again: a form open on it holds that off.
-            if (Content is EnvSetsViewModel { OpenProject.ShowsAnItemThatNoLongerAnswers: true })
-            {
-                VaultMoved?.Invoke();
-            }
-
             _updatedAt.Remove(session);
             ReadVaultStatus();
 

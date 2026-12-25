@@ -98,66 +98,6 @@ public sealed class PopoverTests
         }, TimeSpan.FromSeconds(10), "the type chosen in the menu was not saved");
     });
 
-    [Fact]
-    public Task A_popover_opens_from_the_keyboard_and_Escape_returns_to_its_button() => HeadlessSession.On(async () =>
-    {
-        using var shell = new RenderedShell("keypaste-popover-keys-");
-        var project = shell.OpenProject();
-        shell.Clipboard.Plant("API_TOKEN=sample\n");
-        await project.Paste.PasteCommand.ExecuteAsync(null);
-        shell.Settle();
-        var chip = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && button.Classes.Contains("type-chip"));
-        Assert.True(chip.Focus(NavigationMethod.Tab));
-        WindowInput.Enter(shell.Window);
-        shell.Settle();
-        var types = Assert.IsType<Popover>(chip.Flyout);
-        Assert.True(types.IsOpen);
-        var presenter = Assert.IsType<FlyoutPresenter>(Menus.Presenter(types));
-        AssertFlyout(presenter);
-        Assert.True(Option(presenter, FieldType.Text).Focus(NavigationMethod.Tab));
-        WindowInput.Escape(TopLevel.GetTopLevel(presenter)!);
-        shell.Settle();
-        Assert.False(types.IsOpen);
-        Assert.True(chip.IsKeyboardFocusWithin);
-        Assert.True(project.Paste.IsPreviewing);
-    });
-
-    [Fact]
-    public Task The_type_picked_from_a_paste_preview_reaches_the_rebuilt_row_and_Cancel_forgets_it() => HeadlessSession.On(async () =>
-    {
-        using var shell = new RenderedShell("keypaste-paste-type-");
-        var project = shell.OpenProject();
-        shell.Clipboard.Plant("API_TOKEN=sample\n");
-        await project.Paste.PasteCommand.ExecuteAsync(null);
-        shell.Settle();
-
-        var preview = Assert.Single(project.Paste.Rows);
-        Assert.NotNull(preview.Chip);
-        var chip = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.DataContext is FieldTypeChip { TypeSubject: "API_TOKEN" } && button.IsEffectivelyVisible && button.Classes.Contains("type-chip"));
-        var types = Assert.IsType<Popover>(chip.Flyout);
-        Assert.True(chip.Focus(NavigationMethod.Tab));
-        types.ShowAt(chip);
-        shell.Settle();
-        var presenter = Menus.Presenter(types);
-        var unavailable = Option(presenter, FieldType.Reference);
-        Assert.False(unavailable.IsEffectivelyEnabled);
-        Assert.False(unavailable.Focus(NavigationMethod.Tab));
-        var text = Option(presenter, FieldType.Text);
-        Assert.True(text.Focus(NavigationMethod.Tab));
-        WindowInput.Enter(TopLevel.GetTopLevel(text)!);
-        shell.Settle();
-
-        Assert.False(types.IsOpen);
-        Assert.True(project.Paste.IsPreviewing);
-        var updated = Assert.Single(project.Paste.Rows);
-        Assert.NotSame(preview, updated);
-        Assert.Equal(FieldType.Text, updated.Type);
-        Assert.Contains(updated.TypeMenu!.Options, option => option is { IsChosen: true, IsGuessed: false, Type: FieldType.Text });
-        project.Paste.CancelCommand.Execute(null);
-        Assert.False(project.Paste.IsPreviewing);
-        Assert.Empty(project.Paste.Rows);
-    });
-
     /// <summary>
     /// At every zoom, in the middle and at each edge of the screen, a menu's box touches its button on the side it opens or the one it turns to
     /// for want of room, lines up with an end or the middle of the button, covers none of it and stays on the screen.

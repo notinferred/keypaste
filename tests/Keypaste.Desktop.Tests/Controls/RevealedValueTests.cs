@@ -40,6 +40,17 @@ public sealed class RevealedValueTests
         Assert.False(cell.IsRevealed);
     });
 
+    /// <summary>A row being built or taken away can be measured while it has no styles.</summary>
+    [Fact]
+    public Task It_can_be_measured_before_a_style_gives_it_a_size() => HeadlessSession.On(() =>
+    {
+        var cell = new RevealedValue { MaskedLength = Value.Length };
+
+        cell.Measure(Size.Infinity);
+
+        Assert.True(cell.DesiredSize is { Width: > 0, Height: > 0 });
+    });
+
     [Fact]
     public Task While_revealed_it_shows_the_value() => HeadlessSession.On(() =>
     {

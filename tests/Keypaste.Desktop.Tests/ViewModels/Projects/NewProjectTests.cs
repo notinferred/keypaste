@@ -1,8 +1,6 @@
 using Keypaste.Core;
-using Keypaste.Core.Processes;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
-using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
@@ -120,7 +118,7 @@ public sealed class NewProjectTests : IDisposable
     }
 
     [Fact]
-    public void Blank_opens_the_new_projects_first_stage_and_writes_nothing()
+    public void Blank_opens_the_new_projects_empty_table_and_writes_nothing()
     {
         var written = File.GetLastWriteTimeUtc(_fixture.Path_);
         using var screen = Adding();
@@ -130,8 +128,10 @@ public sealed class NewProjectTests : IDisposable
 
         Assert.False(screen.IsAdding);
         Assert.Equal("billing-api", screen.OpenProject?.Name);
-        Assert.Equal(EnvProfileNames.Default, screen.OpenProject?.SelectedProfile);
-        Assert.True(screen.ShowsStages);
+        Assert.True(screen.OpenProject!.Table.IsEmpty);
+        Assert.Equal(["dev", "prod"], screen.OpenProject.Table.Environments);
+        Assert.False(screen.OpenProject.Files.HasFolders);
+        Assert.True(screen.ShowsProject);
         Assert.Equal(written, File.GetLastWriteTimeUtc(_fixture.Path_));
 
         using var read = _session.Read();
@@ -139,7 +139,7 @@ public sealed class NewProjectTests : IDisposable
     }
 
     [Fact]
-    public async Task The_dotenv_start_opens_the_project_on_the_review_of_the_clipboards_lines()
+    public async Task The_dotenv_start_opens_the_project_on_the_import_check_of_the_clipboards_lines()
     {
         _clipboard.Plant("STRIPE_KEY=sk_test_new-project-0c1d\nPORT=8080\n");
         using var screen = Adding();
@@ -147,14 +147,14 @@ public sealed class NewProjectTests : IDisposable
 
         screen.StartDotEnvCommand.Execute(null);
         var opened = screen.OpenProject!;
-        await (opened.Paste.PasteCommand.ExecutionTask ?? Task.CompletedTask);
+        await (opened.Table.PasteCommand.ExecutionTask ?? Task.CompletedTask);
 
         Assert.Equal("billing-api", opened.Name);
-        Assert.True(opened.Paste.IsPreviewing);
+        Assert.Equal(["STRIPE_KEY", "PORT"], opened.Import!.Lines.Select(line => line.Name));
     }
 
     [Fact]
-    public async Task The_folder_start_reads_the_folder_with_the_starts_waiting_then_reviews_its_files()
+    public async Task The_folder_start_reads_the_folder_with_the_starts_waiting_then_links_it_and_checks_its_file()
     {
         var folder = FolderWithFile();
         _picker.DotEnvFolder = folder;
@@ -177,7 +177,8 @@ public sealed class NewProjectTests : IDisposable
         Assert.Null(screen.ReadingFolder);
         Assert.Equal(Strings.StartFolderLine, screen.FolderLine);
         Assert.Equal("billing-api", screen.OpenProject?.Name);
-        Assert.Equal(".env", screen.OpenProject?.Folder.ReviewFileName);
+        Assert.Equal(Path.Combine(folder, ".env"), screen.OpenProject?.Import?.File);
+        Assert.Equal([folder], screen.OpenProject!.Files.Folders.Select(linked => linked.Path));
     }
 
     [Fact]
@@ -196,7 +197,7 @@ public sealed class NewProjectTests : IDisposable
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public async Task Cancelling_a_scan_never_reviews_in_the_previous_project_or_a_fresh_draft_of_the_same_name(bool duringRead, bool beginAgain)
+    public async Task Cancelling_a_scan_never_opens_the_import_check_in_the_previous_project_or_a_fresh_draft_of_the_same_name(bool duringRead, bool beginAgain)
     {
         using var screen = Adding();
         var previous = Assert.IsType<EnvProjectViewModel>(screen.OpenProject);
@@ -224,7 +225,7 @@ public sealed class NewProjectTests : IDisposable
         Assert.Equal(beginAgain, screen.StartsReady);
         Assert.Null(screen.ReadingFolder);
         Assert.Same(previous, screen.OpenProject);
-        Assert.Null(previous.Folder.ReviewFileName);
+        Assert.Null(previous.Import);
     }
 
     [Fact]
@@ -249,7 +250,7 @@ public sealed class NewProjectTests : IDisposable
             await screen.StartFolderCommand.ExecuteAsync(null);
             Assert.Equal(other.Path_, _session.VaultPath);
             Assert.False(screen.StartsReady);
-            Assert.Null(screen.OpenProject?.Folder.ReviewFileName);
+            Assert.Null(screen.OpenProject?.Import);
         }
         finally
         {
@@ -271,61 +272,7 @@ public sealed class NewProjectTests : IDisposable
         Assert.True(screen.IsAdding);
         Assert.Equal("billing-api already exists.", screen.NewProjectProblem);
         Assert.Same(previous, screen.OpenProject);
-        Assert.Null(previous.Paste.PasteCommand.ExecutionTask);
-    }
-
-    /// <summary>The project Projects shows on entry, which opens as the screen is made, reaches everything its window connects.</summary>
-    [Fact]
-    public void The_project_shown_on_entering_projects_opens_connected()
-    {
-        var preferences = new DesktopPreferences(_fixture.Home);
-        var git = new NoMatches();
-
-        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new()
-        {
-            GeneratorPreferences = preferences,
-            FolderGit = git,
-        });
-
-        var project = screen.OpenProject!;
-        Assert.Equal("acme-api", project.Name);
-        Assert.Equal((preferences, git), (project.GeneratorPreferences, project.Folder.Git));
-    }
-
-    [Fact]
-    public async Task A_new_file_selected_while_the_first_import_is_queued_keeps_its_own_review()
-    {
-        var folder = FolderWithFile();
-        var first = Path.Combine(folder, ".env");
-        var second = Path.Combine(folder, ".env.local");
-        File.WriteAllText(second, "CURRENT_PORT=8001\n");
-        using var screen = Adding();
-        screen.NewProject = "billing-api";
-        screen.StartBlankCommand.Execute(null);
-        var project = screen.OpenProject!;
-        var review = project.Folder;
-        review.ReviewFolder(folder, [first, second]);
-        using var release = new ManualResetEventSlim();
-        var queued = _session.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
-        var move = review.ImportKeepCommand.ExecuteAsync(null);
-        try
-        {
-            review.ReviewFileName = ".env.local";
-            Assert.Equal("CURRENT_PORT", Assert.Single(review.MoveRows).Key);
-        }
-        finally
-        {
-            release.Set();
-            Assert.True(await queued);
-            await move;
-        }
-
-        Assert.True(File.Exists(first) && File.Exists(second));
-        Assert.True(review.IsReviewingMove, screen.Error);
-        Assert.Equal("CURRENT_PORT", Assert.Single(review.MoveRows).Key);
-        Assert.Empty(project.Variables);
-        Assert.Null(screen.Error);
-        Assert.True(review.ImportKeepCommand.CanExecute(null));
+        Assert.Null(previous.Table.PasteCommand.ExecutionTask);
     }
 
     private string FolderWithFile()
@@ -333,11 +280,5 @@ public sealed class NewProjectTests : IDisposable
         var folder = Directory.CreateDirectory(Path.Combine(_fixture.Home, "billing-api")).FullName;
         File.WriteAllText(Path.Combine(folder, ".env"), "PORT=8080\n");
         return folder;
-    }
-
-    private sealed class NoMatches : IProcessRunner
-    {
-        public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, System.Text.Encoding stdinEncoding, TimeSpan timeout) =>
-            new(true, 1, string.Empty, string.Empty);
     }
 }

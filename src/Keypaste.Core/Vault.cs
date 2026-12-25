@@ -1340,6 +1340,22 @@ public sealed class Vault : IDisposable
             VaultEdit.Of(name));
     }
 
+    /// <summary>Creates an empty item of a project's own, which keeps its title's name, or its stage, with no value. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="name">The item's name.</param>
+    /// <param name="tag">The stage's member tag.</param>
+    /// <exception cref="VaultException">The tag is refused, or the item's name is taken. Nothing is changed.</exception>
+    internal void CreateVariableItem(EntryName name, string tag)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(tag);
+
+        CheckNew([], [tag]);
+        Change(
+            () => _interop.CreateEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title }, [], [tag], createGroup: true),
+            VaultEdit.Of(name));
+    }
+
     /// <summary>Refuses a new entry's fields and tags before anything is written.</summary>
     private static void CheckNew(IReadOnlyList<FieldWrite> fields, IReadOnlyList<string> tags)
     {
@@ -2499,6 +2515,25 @@ public sealed class Vault : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             return _interop.ReadHistory(name);
+        }
+    }
+
+    /// <summary>What a custom field held in one of an entry's revisions.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="index">The revision, in <see cref="ReadHistory"/>'s order.</param>
+    /// <param name="field">The field.</param>
+    /// <returns>The value, or null when there is no such entry, revision or field.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public string? ReadRevisionField(EntryName name, int index, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadRevisionField(name, index, field);
         }
     }
 

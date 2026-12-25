@@ -53,6 +53,10 @@ internal static class PersonTime
         return UseText.DayAndClock(day, Clock(at));
     }
 
+    /// <summary>When something was replaced, as short as tells it apart: "Today, 14:02", "12 December", or with its year when that is another.</summary>
+    internal static string DayOrClock(DateTimeOffset at, DateTimeOffset now) =>
+        at.Date == now.Date ? DayAndClock(at, now) : at.Year == now.Year ? Read(at.DateTime, Culture.DateTimeFormat.MonthDayPattern, "d MMMM") : DayMonthYear(at);
+
     /// <summary>The month and the day, the month abbreviated, in the culture's order.</summary>
     internal static string MonthDay(DateTimeOffset at) =>
         Read(at.DateTime, Culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal), "MM-dd");

@@ -12,6 +12,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Projects;
@@ -228,11 +229,11 @@ public sealed class ProjectSwitcherTests
     });
 
     [Fact]
-    public Task Escape_closes_the_menu_and_choosing_the_open_project_keeps_its_stage() => HeadlessSession.On(() =>
+    public Task Escape_closes_the_menu_and_choosing_the_open_project_keeps_its_environment() => HeadlessSession.On(() =>
     {
         using var shell = At(1000, vault => ProjectVariables.Set(vault, "billing", "prod", "STRIPE_KEY", "live"));
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
-        project.SelectedProfile = "prod";
+        project.Table.ShowOnly("prod");
         RenderedShell.Drain();
 
         Assert.True(Name(shell).Focus(NavigationMethod.Tab));
@@ -243,7 +244,7 @@ public sealed class ProjectSwitcherTests
 
         OpenByMouse(shell, "billing");
         Assert.Same(project, ((EnvSetsViewModel)shell.Shell.Content!).OpenProject);
-        Assert.Equal("prod", project.SelectedProfile);
+        Assert.Equal("prod", project.Table.Only);
     });
 
     [Theory]
@@ -324,7 +325,7 @@ public sealed class ProjectSwitcherTests
 
         shell.Frame();
         Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).IsEmpty);
-        Assert.False(shell.Named<Border>("EnvironmentsColumn").IsVisible);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<ProjectView>(), project => project.IsEffectivelyVisible);
         Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Button>(), button => button.Name == "ProjectMenu" && button.IsEffectivelyVisible);
         Assert.Contains(shell.Window.GetVisualDescendants().OfType<EmptyState>(), empty => empty.IsEffectivelyVisible);
     });
@@ -334,8 +335,7 @@ public sealed class ProjectSwitcherTests
     {
         using var shell = At(1000);
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
-        project.Paste.FocusCommand.Execute(null);
-        project.Paste.NewName = "HALF_TYPED";
+        project.Table.AddKey("HALF_TYPED");
         RenderedShell.Drain();
 
         OpenByMouse(shell, "website");
@@ -343,6 +343,6 @@ public sealed class ProjectSwitcherTests
         shell.Shell.KeepDraftCommand.Press();
         RenderedShell.Drain();
         Assert.Equal("billing", OpenIn(shell));
-        Assert.Equal("HALF_TYPED", project.Paste.NewName);
+        Assert.Equal("HALF_TYPED", project.Table.NewKey?.Name);
     });
 }

@@ -603,63 +603,17 @@ public sealed class SecretHygieneTests
         var project = env.OpenProject;
         Assert.NotNull(project);
 
-        var row = Assert.Single(project.Variables);
-        Assert.Equal(SentinelEnvKey, row.Key);
-        Assert.Equal(SentinelEnvValue.Length, row.MaskedLength);
+        var cell = Assert.Single(Assert.Single(project.Table.Keys).Cells, cell => cell.HasValue);
+        Assert.Equal(SentinelEnvKey, cell.Row.Name);
+        Assert.Equal(Mask.StoredDots, cell.MaskedLength);
 
-        foreach (var text in Surface(env).Concat(Surface(project)).Concat(Surface(row)))
+        foreach (var text in Surface(env).Concat(Surface(project)).Concat(Surface(project.Table)).Concat(Surface(cell.Row)).Concat(Surface(cell)))
         {
             foreach (var sentinel in new[] { SentinelEnvValue, SentinelOtherEnvValue })
             {
                 Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal);
             }
         }
-    }
-
-    /// <summary>
-    /// Revealing is one value at a time, and it stops the moment the hold does.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The value legitimately reaches a screen here, which is what makes this the one sentinel that
-    /// is not blanket-forbidden. What has to hold instead is narrower: a reveal names which key it
-    /// is showing rather than what it holds, only one row can be revealing, and concealing gives the
-    /// slot back. The characters themselves never enter a view model at all — they go from
-    /// <see cref="EnvProjectViewModel.Reveal"/> straight to the control that draws them.
-    /// </para>
-    /// <para>
-    /// That the control does not publish them to the accessibility bus is
-    /// <c>RevealedValueTests</c>'s job, against a real visual tree.
-    /// </para>
-    /// </remarks>
-    [Fact]
-    public void Revealing_is_one_value_at_a_time_and_ends_when_hidden()
-    {
-        using var fixture = new SentinelVault();
-        using var session = Unlocked(fixture);
-        using var shell = new ShellViewModel(session, fixture.Home, authority: null);
-
-        shell.Current = Destinations.Of(DestinationKind.EnvSets);
-        var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
-        env.OpenCommand.Press(SentinelProject);
-
-        var project = env.OpenProject!;
-        var row = project.Variables.Single();
-
-        Assert.Null(project.RevealedKey);
-
-        // The value comes back to whoever asked — that is the feature — and the view model records
-        // only which key it was.
-        Assert.Equal(SentinelEnvValue, ((IRevealSource)row).Reveal());
-        Assert.Equal(SentinelEnvKey, project.RevealedKey);
-
-        foreach (var text in Surface(env).Concat(Surface(project)).Concat(Surface(row)))
-        {
-            Assert.DoesNotContain(SentinelEnvValue, text, StringComparison.Ordinal);
-        }
-
-        ((IRevealSource)row).Conceal();
-        Assert.Null(project.RevealedKey);
     }
 
     /// <summary>

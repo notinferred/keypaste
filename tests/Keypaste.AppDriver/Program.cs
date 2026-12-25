@@ -88,8 +88,6 @@ internal static class Program
         "       env-set <vault> <project> <environment> <KEY> [--decline]\n" +
         "       env-rm <vault> <project> <environment> <KEY>\n" +
         "       env-import <vault> <project> <environment> <file>\n" +
-        "       env-entry-add <vault> <project> <environment> <entry-path>\n" +
-        "       env-entry-rm <vault> <project> <environment> <entry-path>\n" +
         "       projects <vault>\n" +
         "       delete <vault> <entry-path>\n" +
         "       export <vault> <destination>\n" +
@@ -163,8 +161,6 @@ internal static class Program
                 ["env-set", var vault, var project, var environment, var key, "--decline"] => await driver.ReplaceEnvKeyAsync(vault, project, environment, key, decline: true).ConfigureAwait(true),
                 ["env-rm", var vault, var project, var environment, var key] => await driver.RemoveEnvKeyAsync(vault, project, environment, key).ConfigureAwait(true),
                 ["env-import", var vault, var project, var environment, var file] => await driver.ImportEnvAsync(vault, project, environment, file).ConfigureAwait(true),
-                ["env-entry-add", var vault, var project, var environment, var entry] => await driver.AddEnvEntryAsync(vault, project, environment, entry).ConfigureAwait(true),
-                ["env-entry-rm", var vault, var project, var environment, var entry] => await driver.RemoveEnvEntryAsync(vault, project, environment, entry).ConfigureAwait(true),
                 ["projects", var vault] => await driver.ListProjectsAsync(vault).ConfigureAwait(true),
                 ["delete", var vault, var entry] => await driver.DeleteAsync(vault, entry).ConfigureAwait(true),
                 ["export", var vault, var destination] => await driver.ExportAsync(vault, destination).ConfigureAwait(true),
@@ -496,77 +492,40 @@ internal sealed class Driver(string home)
     internal Task<int> AddEnvKeyAsync(string vault, string project, string environment, string key) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            // The add row: the name in Name, the value typed into Value, then Save, as a person's keystrokes reach it.
-            open.Paste.BeginSet(key);
+            // New key: its name, the value typed into its environment, then Save.
+            open.Table.AddKey(key);
+            Type(open.Table.NewKey!.ValueFor(environment));
 
-            foreach (var c in _newPassword)
+            if (!open.Table.FinishNewKey())
             {
-                open.Paste.NewValue.Type(c);
+                return Refused(open.Table.NewKey?.Problem);
             }
 
-            Press(open.Paste.SaveNewCommand, "Save");
-
-            if (open.Paste.NewProblem is { } problem)
-            {
-                open.Paste.CloseAddRowCommand.Execute(null);
-                return Refused(problem);
-            }
-
-            // A value the stage holds already, or one other stages read, is shown before it is saved.
-            if (open.Paste.IsPreviewing)
-            {
-                foreach (var row in open.Paste.Rows)
-                {
-                    Console.Out.WriteLine($"paste: {row.Key} {row.Status}");
-                }
-
-                if (!open.Paste.CanSave)
-                {
-                    open.Paste.CancelCommand.Execute(null);
-                    return Refused(screen.Error ?? string.Join("; ", open.Paste.Rows.Select(row => $"{row.Key} {row.Change}")));
-                }
-
-                Press(open.Paste.ConfirmCommand, open.Paste.SaveLabel);
-            }
-
+            Press(open.Table.SaveCommand, "Save");
             return screen.Error is not null ? Refused(screen.Error) : Did($"added {key} to {project}/{environment}");
         });
 
     internal Task<int> ReplaceEnvKeyAsync(string vault, string project, string environment, string key, bool decline) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            Press(Variable(open, key).ReplaceCommand, "Replace");
-            Console.Out.WriteLine($"asked: {open.ReplacePrompt}");
+            open.Table.BeginEdit(Cell(open, environment, key));
+
+            if (open.Table.AlsoChanges is { } places)
+            {
+                Console.Out.WriteLine($"changes: {places}");
+            }
+
+            open.Table.EditText!.Clear();
+            Type(open.Table.EditText);
 
             if (decline)
             {
-                Press(open.CancelReplaceCommand, "Cancel");
+                open.Table.CancelEdit();
                 return Did("declined");
             }
 
-            Type(open.ReplacementValue);
-            Press(open.ConfirmReplaceCommand, "Replace");
-            return open.IsReplacing || screen.Error is not null ? Refused(screen.Error) : Did($"replaced {key} in {project}/{environment}");
-        });
-
-    internal Task<int> AddEnvEntryAsync(string vault, string project, string environment, string entry) =>
-        WithProjectAsync(vault, project, environment, (screen, open) =>
-        {
-            Press(Listed(open, environment).AddEntry, "Add item");
-            open.EntryFilter = entry;
-            var chosen = open.EntryCandidates.SingleOrDefault(candidate => candidate.Display == entry)
-                ?? throw new DriverException($"'{entry}' is not offered to add to {project}/{environment}");
-            open.AddItemCommand.ExecuteAsync(chosen).GetAwaiter().GetResult();
-            return screen.Error is not null ? Refused(screen.Error) : Did($"added {entry} to {project}/{environment}");
-        });
-
-    internal Task<int> RemoveEnvEntryAsync(string vault, string project, string environment, string entry) =>
-        WithProjectAsync(vault, project, environment, (screen, open) =>
-        {
-            var member = Listed(open, environment).Members.SingleOrDefault(row => row.Display == entry)
-                ?? throw new DriverException($"'{entry}' is not listed in {project}/{environment}");
-            Press(member.Remove, "Remove");
-            return screen.Error is not null ? Refused(screen.Error) : Did($"removed {entry} from {project}/{environment}");
+            Press(open.Table.SaveCommand, "Save");
+            return screen.Error is not null ? Refused(screen.Error) : Did($"replaced {key} in {project}/{environment}");
         });
 
     /// <summary>Prints what the Projects screen lists for every project: environments, entries, where each value lives, and the tags it ignores.</summary>
@@ -582,65 +541,58 @@ internal sealed class Driver(string home)
             {
                 screen.OpenCommand.Execute(project);
                 var open = screen.OpenProject ?? throw new DriverException($"'{project}' did not open: {screen.Error}");
-                Console.Out.WriteLine($"project {open.DisplayName}");
+                Console.Out.WriteLine($"project {open.DisplayName}: {string.Join(", ", open.Table.Environments)}");
 
-                foreach (var environment in open.Environments)
+                foreach (var cell in open.Table.Keys.SelectMany(key => key.Cells).Where(cell => cell.HasValue))
                 {
-                    foreach (var member in environment.Members)
-                    {
-                        Console.Out.WriteLine($"entry {open.DisplayName}/{environment.DisplayName}: {member.Display} holds {member.KeysText}{(member.HasAlso ? $", {member.AlsoText}" : string.Empty)}");
-                    }
-                }
-
-                foreach (var row in open.Rows)
-                {
-                    foreach (var cell in row.Cells.Where(cell => cell.Sources.Count > 0))
-                    {
-                        Console.Out.WriteLine($"value {open.DisplayName}/{cell.Profile} {row.DisplayKey}: {cell.FullSourceNote}");
-                    }
+                    Console.Out.WriteLine($"value {open.DisplayName}/{cell.Environment} {cell.Row.ShownName}{(cell.LoginName is { } login ? $": {login}" : string.Empty)}");
                 }
             }
 
             return 0;
         });
 
-    private static EnvEnvironmentEntries Listed(EnvProjectViewModel open, string environment) =>
-        open.Environments.SingleOrDefault(listed => listed.Name == environment)
-            ?? throw new DriverException($"{open.Name} lists no environment '{environment}'");
-
     internal Task<int> RemoveEnvKeyAsync(string vault, string project, string environment, string key) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            Press(Variable(open, key).RemoveCommand, "Remove");
-            Press(open.ConfirmRemoveCommand, "Remove");
-            return open.IsRemoving || screen.Error is not null ? Refused(screen.Error) : Did($"removed {key} from {project}/{environment}");
+            open.Table.Clear(Cell(open, environment, key));
+            Press(open.Table.SaveCommand, "Save");
+            return screen.Error is not null ? Refused(screen.Error) : Did($"removed {key} from {project}/{environment}");
         });
 
     internal Task<int> ImportEnvAsync(string vault, string project, string environment, string file) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
-            open.Folder.ReviewFile(Path.GetFullPath(file));
+            open.CheckFileAsync(Path.GetFullPath(file)).GetAwaiter().GetResult();
 
-            if (!open.Folder.IsReviewingMove || open.Folder.HasMoveRefusal)
+            if (open.Import is not { } check)
             {
-                var refusal = screen.Error ?? open.Folder.MoveRefusal;
-                open.Folder.CancelMoveCommand.Execute(null);
-                return Refused(refusal);
+                return Refused(screen.Error);
             }
 
-            foreach (var row in open.Folder.MoveRows)
+            foreach (var line in check.Lines)
             {
-                Console.Out.WriteLine($"previewed: {row.Key}  {row.Change}");
+                Console.Out.WriteLine($"previewed: {line.Name}  {line.Replaces ?? "new"}");
             }
 
-            // Import and keep the file: the driver's file stays where the script left it.
-            Press(open.Folder.ImportKeepCommand, "Import and keep the file");
+            foreach (var target in check.Targets)
+            {
+                if (target.Environment == environment)
+                {
+                    target.GetsValues = true;
+                }
+                else
+                {
+                    target.GetsNames = true;
+                }
+            }
+
+            Press(check.ImportCommand, "Import");
             return screen.Error is not null ? Refused(screen.Error) : Did($"imported {file} into {project}/{environment}");
         });
 
-    private static EnvVariableRow Variable(EnvProjectViewModel open, string key) =>
-        open.Variables.SingleOrDefault(row => row.Key == key)
-            ?? throw new DriverException($"no single '{key}' in {open.Name}/{open.SelectedProfile}");
+    private static TableCell Cell(EnvProjectViewModel open, string environment, string key) =>
+        open.Table.Find(key)?[environment] ?? throw new DriverException($"no '{key}' in {open.Name}/{environment}");
 
     /// <summary>Unlocks the vault and opens one environment of a project on the Projects screen.</summary>
     private Task<int> WithProjectAsync(string vault, string project, string environment, Func<EnvSetsViewModel, EnvProjectViewModel, int> act) =>
@@ -649,7 +601,12 @@ internal sealed class Driver(string home)
             screen.OpenCommand.Execute(project);
 
             var open = screen.OpenProject ?? throw new DriverException($"'{project}' did not open: {screen.Error}");
-            open.SelectedProfile = environment;
+
+            if (!open.Table.Environments.Contains(environment) && open.Table.AddEnvironment(environment) is { } problem)
+            {
+                return Refused(problem);
+            }
+
             return act(screen, open);
         });
 

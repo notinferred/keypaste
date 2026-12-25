@@ -46,7 +46,7 @@ Set SENTRY_DSN on env/shop/SENTRY_DSN, created and tagged env:shop
 
 It asks for the value, so it stays out of your shell history.
 
-In the app, the stage's last row adds one: a Name and a Value. The Name turns into capitals as you type, so `sentry dsn` becomes `SENTRY_DSN`. In the app, a lower-case name such as `api_url` comes in by pasting `NAME=value` lines or importing a `.env`.
+In the app, New key adds one, with a value for each environment.
 
 ## 3. Write the `.env`
 
@@ -58,7 +58,7 @@ It writes the `dev` stage to `./.env`, asking first when the file is there; `--s
 
 ## From the desktop app
 
-New › Project… brings a `.env` from the clipboard or a folder into the project you name, and File › Import .env… into the project you choose, with a Stage menu. Import saves the values and leaves the file as it is ([desktop guide](desktop.md#projects)). Copy as .env puts a stage's values on the clipboard.
+New › Project… brings a `.env` from the clipboard or a folder into the project you name, and Import, or a drop on the window, brings one into an open project. A check shows its keys and which environments get the values before anything is saved ([desktop guide](desktop.md#projects)). Copy as .env, in an environment's ⋯, puts its values on the clipboard.
 
 ## Next steps
 

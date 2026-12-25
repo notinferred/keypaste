@@ -44,7 +44,7 @@ public sealed class TokenContrastTests
     /// <summary>Hairlines, rings and edges: quiet, where WCAG 1.4.11 exempts the decorative ones.</summary>
     private static readonly string[] _edgeTokens =
     [
-        "KpLine", "KpRingSurface", "KpAgentLine", "KpWarnLine", "KpCheckboxRing", "KpSwitchOff", "KpBorderControl", "KpBorderStrong",
+        "KpLine", "KpRingSurface", "KpAgentLine", "KpWarnLine", "KpCheckboxRing", "KpSwitchOff", "KpBorderControl",
         .. _controlEdges.Select(edge => edge.AtRest),
     ];
 
@@ -59,7 +59,7 @@ public sealed class TokenContrastTests
     [
         .. _grounds, "KpOnAccent", "KpAgentTint", "KpAgentTintStrong", "KpDangerTint", "KpDangerTintHover",
         "KpDangerTintPressed", "KpWarnTint", "KpSuccessTint", "KpScrim", "KpTimerAgent", "KpTimerPlain", "KpProgressTrack", "KpSpinnerRing",
-        "KpSkeleton", "KpCommandChip", "KpBgActiveHover", "KpBgRaised", "KpMatch",
+        "KpSkeleton", "KpBgActiveHover", "KpBgRaised", "KpMatch",
     ];
 
     public static TheoryData<string, string> TextPairs()

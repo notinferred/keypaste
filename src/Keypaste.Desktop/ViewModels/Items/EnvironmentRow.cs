@@ -1,7 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
-using Keypaste.Desktop.ViewModels.Projects;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
@@ -30,7 +29,7 @@ internal sealed class EnvironmentRow
         IsProtected = EnvProfileNames.IsProtected(environment.Environment);
         IsUnusable = environment.Problems.Count > 0;
         Status = IsUnusable
-            ? string.Join(", ", environment.Problems.Select(problem => $"{EntryNameSanitizer.Sanitize(problem.Key).Text} {EnvProfileCell.Shorten(problem)}"))
+            ? string.Join(", ", environment.Problems.Select(problem => $"{EntryNameSanitizer.Sanitize(problem.Key).Text} {Shorten(problem)}"))
             : environment.ApprovalRequired switch
             {
                 true => "approval required",
@@ -38,6 +37,15 @@ internal sealed class EnvironmentRow
                 null => string.Empty,
             };
     }
+
+    private static string Shorten(EnvProblem problem) => problem switch
+    {
+        { Reason: "" } => "unusable",
+        { Kind: EnvProblemKind.Expired } => "expired",
+        { Kind: EnvProblemKind.Placeholder } => "placeholder",
+        { Kind: EnvProblemKind.OnSeveralItems } => "on two items",
+        _ => DisplayTextSanitizer.Sanitize(problem.Reason).Text,
+    };
 
     /// <summary>The project and environment, as a project tag's chip names them.</summary>
     internal string Label { get; }

@@ -23,7 +23,11 @@ public enum DotEnvNoteKind
 /// <param name="Key">The variable name.</param>
 /// <param name="Value">The value, after quote and escape processing.</param>
 /// <param name="Line">The 1-based line the assignment started on.</param>
-public sealed record DotEnvVariable(string Key, string Value, int Line);
+public sealed record DotEnvVariable(string Key, string Value, int Line)
+{
+    /// <summary>The value with the text that was read as a comment after it, or null when nothing was cut.</summary>
+    public string? Whole { get; init; }
+}
 
 /// <summary>Where one variable stands in a <c>.env</c> file, in its text with CRLF collapsed to LF.</summary>
 /// <param name="Line">The 1-based line the assignment starts on.</param>
@@ -38,7 +42,11 @@ internal readonly record struct DotEnvSpan(int Line, int LastLine, int ValueStar
 /// What is wrong, in the shape <c>line 7: ...</c>. Never contains the value or the raw line — see
 /// <see cref="DotEnv"/>.
 /// </param>
-public sealed record DotEnvProblem(int Line, string Message);
+public sealed record DotEnvProblem(int Line, string Message)
+{
+    /// <summary>The last line that isn't read for it: the file's last when a quote is never closed.</summary>
+    public int LastLine { get; init; } = Line;
+}
 
 /// <summary>Something worth telling the user about a variable that was read successfully.</summary>
 /// <param name="Line">The 1-based line the variable is on.</param>
@@ -283,6 +291,7 @@ public static class DotEnv
         private int _valueStart;
         private int _valueEnd;
         private int _valueLine;
+        private string? _whole;
 
         internal DotEnvDocument Run()
         {
@@ -351,7 +360,7 @@ public static class DotEnv
             }
 
             _seen[key] = startLine;
-            _variables.Add(new DotEnvVariable(key, value, startLine));
+            _variables.Add(new DotEnvVariable(key, value, startLine) { Whole = _whole });
             _spans.Add(new DotEnvSpan(startLine, _valueLine, _valueStart, _valueEnd));
 
             if (LooksInterpolated(value))
@@ -364,6 +373,7 @@ public static class DotEnv
         private bool TryReadValue(string key, int startLine, out string value)
         {
             value = string.Empty;
+            _whole = null;
 
             SkipSpaces();
             _valueStart = _index;
@@ -491,6 +501,7 @@ public static class DotEnv
             {
                 _notes.Add(new DotEnvNote(startLine, key, DotEnvNoteKind.InlineCommentRemoved));
                 SkipToEndOfLine();
+                _whole = text[start.._index].Trim();
             }
 
             _valueEnd = start + raw.TrimEnd().Length;
@@ -551,7 +562,10 @@ public static class DotEnv
         }
 
         private void Fail(int line, string message) =>
-            _problems.Add(new DotEnvProblem(line, Invariant($"line {line}: {message}")));
+            _problems.Add(new DotEnvProblem(line, Invariant($"line {line}: {message}"))
+            {
+                LastLine = _index > 0 && text[_index - 1] == '\n' ? _line - 1 : _line,
+            });
 
         /// <summary>Strips a leading <c>export</c> keyword, which must be followed by whitespace.</summary>
         /// <remarks>

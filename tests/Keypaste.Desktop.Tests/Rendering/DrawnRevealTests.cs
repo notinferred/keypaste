@@ -11,6 +11,7 @@ using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.Views.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -39,6 +40,9 @@ public sealed class DrawnRevealTests
 
     public static TheoryData<string> Surfaces => ["current", "revision", "env", "field", "plain-field"];
 
+    /// <summary>A click in a project's table starts typing instead, which its own tests follow.</summary>
+    public static TheoryData<string> SurfacesAClickSelects => ["current", "revision", "field", "plain-field"];
+
     [Theory]
     [MemberData(nameof(Surfaces))]
     public Task A_click_on_Reveal_draws_the_value_and_a_second_takes_it_off_the_frame(string surface) => HeadlessSession.On(() =>
@@ -64,6 +68,8 @@ public sealed class DrawnRevealTests
 
         // Then with focus on the eye and the pointer already over it, so the only difference the click
         // can make is the click: both change IsPointerOver or focus on every ancestor.
+        toggle = shell.ToggleOf(cell);
+        ToolTip.SetServiceEnabled(toggle, false);
         toggle.Focus();
         shell.Hover(toggle);
 
@@ -161,7 +167,7 @@ public sealed class DrawnRevealTests
     /// as on a revision or Env.
     /// </summary>
     [Theory]
-    [MemberData(nameof(Surfaces))]
+    [MemberData(nameof(SurfacesAClickSelects))]
     public Task A_click_on_a_masked_cell_reveals_and_copies_nothing(string surface) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
@@ -185,23 +191,6 @@ public sealed class DrawnRevealTests
         AssertNoSecretIn(frame, style);
     });
 
-    /// <summary>Another stage's row in the list chooses that stage, and reveals nothing.</summary>
-    [Fact]
-    public Task A_click_on_another_stages_row_selects_it_and_reveals_nothing() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell(seed: vault => ProjectVariables.Set(vault, "billing", "staging", "STRIPE_KEY", "SENTINEL-STAGING-VALUE-c41d"));
-        var project = shell.OpenProject();
-        project.SelectedProfile = "dev";
-        RenderedShell.Drain();
-        var other = shell.Window.GetVisualDescendants().OfType<ListBoxItem>()
-            .Single(row => row.DataContext is EnvProfileColumn { Name: "staging" });
-
-        shell.Tap(other);
-
-        Assert.Equal("staging", project.SelectedProfile);
-        Assert.Null(RevealedValue.Shown);
-    });
-
     /// <summary>
     /// The keyboard's way to a value on Env: Tab reaches its eye, named by its key and never by its value, Space shows it, Tab on to
     /// its copy icon keeps it shown, and Space on the eye again hides it.
@@ -212,17 +201,18 @@ public sealed class DrawnRevealTests
         using var shell = new RenderedShell();
         var (cell, value) = shell.Open("env");
         var style = TextStyle.Of(cell);
-        var eye = shell.ToggleOf(cell);
+        Calm(shell);
 
-        for (var tab = 0; tab < 200 && !eye.IsFocused; tab++)
+        for (var tab = 0; tab < 200 && Focused() is not RevealButton; tab++)
         {
             shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             RenderedShell.Drain();
         }
 
-        Assert.True(eye.IsFocused, "Tab does not reach the value's eye");
-        Assert.Equal("Reveal STRIPE_KEY", AutomationProperties.GetName(eye));
+        var eye = Assert.IsType<RevealButton>(Focused());
+        Assert.Same(cell, eye.Target);
+        Assert.Equal("Reveal STRIPE_KEY, dev", AutomationProperties.GetName(eye));
 
         TapSpace(shell);
         var shown = shell.Frame();
@@ -238,18 +228,21 @@ public sealed class DrawnRevealTests
         TapSpace(shell);
         Assert.False(cell.IsRevealed);
         AssertNoSecretIn(shell.Frame(), style);
+
+        IInputElement? Focused() => shell.Window.FocusManager!.GetFocusedElement();
     });
 
-    /// <summary>A long value shown at the window's narrowest stays inside its row, cut short rather than drawn past the card's edge.</summary>
+    /// <summary>A long value shown at the window's narrowest stays inside its row, cut short rather than drawn over the next environment.</summary>
     [Fact]
-    public Task A_long_value_on_Env_stays_inside_its_row() => HeadlessSession.On(() =>
+    public Task A_long_value_in_a_project_stays_inside_its_cell() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell(seed: vault => ProjectVariables.Set(vault, "billing", "LONG_KEY", new string('x', 400)));
         shell.Window.Width = 720;
         shell.OpenProject();
+        shell.Window.Width = 720;
         RenderedShell.Drain();
-        var cell = shell.Window.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.DataContext is EnvVariableRow { Key: "LONG_KEY" });
-        var row = cell.GetVisualAncestors().OfType<FieldRow>().First(field => field.Classes.Contains("variable-row"));
+        var cell = shell.Window.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.Source is TableCell { Row.Name: "LONG_KEY" });
+        var row = cell.FindAncestorOfType<TableCellView>()!;
 
         cell.BeginReveal();
         RenderedShell.Drain();
@@ -257,7 +250,7 @@ public sealed class DrawnRevealTests
         Assert.True(cell.IsRevealed);
         var valueEnds = cell.TranslatePoint(new Point(cell.ShownRoom, 0), shell.Window)!.Value.X;
         var rowEnds = row.TranslatePoint(new Point(row.Bounds.Width, 0), shell.Window)!.Value.X;
-        Assert.True(valueEnds <= rowEnds, $"the value ends at {valueEnds} and its row at {rowEnds}");
+        Assert.True(valueEnds <= rowEnds, $"the value ends at {valueEnds} and its cell at {rowEnds}");
         cell.EndReveal();
     });
 
@@ -300,7 +293,8 @@ public sealed class DrawnRevealTests
         shell.Frame();
 
         Assert.Equal(longValue, cell.Rendered);
-        Assert.Equal(atRest.Size, cell.Bounds.Size);
+        Assert.Equal(atRest.Height, cell.Bounds.Height);
+        Assert.True(cell.Bounds.Width <= cell.FindAncestorOfType<TableCellView>()!.Bounds.Width, "the value is wider than its cell");
         Assert.True(cell.IsCut, "a value longer than its cell was not cut");
         var tip = Assert.IsAssignableFrom<Avalonia.Controls.Control>(Avalonia.Controls.ToolTip.GetTip(cell));
         Assert.Null(Avalonia.Automation.AutomationProperties.GetName(tip));

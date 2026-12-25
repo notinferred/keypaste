@@ -3036,51 +3036,20 @@ internal static partial class ScreenDrawing
 
         shell.Current = Destinations.Of(DestinationKind.EnvSets);
         var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
-        var project = screen.OpenProject!;
-        Save(window, output, "40b-env-dev");
-        project.SelectedProfile = "staging";
-        Save(window, output, "40-env-staging");
-
-        Revealing(window, "REDIS_URL", () => Save(window, output, "42-env-revealed"));
-
-        // A click on a value copies it: Copied where it was clicked, as Passwords does, and the clipboard's countdown toast; the row stays as it was.
-        PressValue(window, "CopyVariable:DATABASE_URL");
-        Save(window, output, "42b-env-copied");
-        shell.Clipboard.ClearNowCommand.Execute(null);
+        var table = screen.OpenProject!.Table;
+        Save(window, output, "40b-env-table");
+        table.BeginEdit(table.Find("DATABASE_URL")!["staging"]);
         WindowInput.Drain();
+        Save(window, output, "41-env-typing");
+        table.EditText!.Clear();
+        table.EndEdit();
+        WindowInput.Drain();
+        Save(window, output, "41b-env-unsaved");
+        table.DropChanges();
 
-        window.Width = 960;
+        // Where the sidebar is a rail, the project's name opens the menu of projects.
+        window.Width = 720 * InterfaceZoom.Factor;
         Save(window, output, "44-env-narrow");
-        Revealing(window, "DATABASE_URL", () => Save(window, output, "45-env-narrow-revealed"));
-        window.Width = _width;
-
-        // The add row while a variable is typed: the name in capitals as typed, a dot for each character of the value.
-        project.Paste.NewName = "stripe webhook-secret";
-        foreach (var c in "whsec_demo_render")
-        {
-            project.Paste.NewValue.Type(c);
-        }
-
-        Save(window, output, "41-env-add-row");
-        project.Paste.Forget();
-
-        // A whole .env pasted: new, replaced, unchanged and refused lines, by name only.
-        clipboard.Plant("STRIPE_WEBHOOK_SECRET=whsec_demo\nSENTRY_DSN=https://demo@sentry.example/1\nDATABASE_URL=postgres://replaced\nREDIS_URL=redis://localhost:6379\nkpxc_note=refused\n");
-        project.Paste.PasteCommand.Execute(null);
-        WindowInput.Drain();
-        Save(window, output, "41b-env-paste-preview");
-        window.Width = 720 * InterfaceZoom.Factor;
-        Save(window, output, "41c-env-paste-preview-720");
-        window.Width = _width;
-        project.Paste.CancelCommand.Press();
-
-        SaveMenu(window, "ProjectMore", output, "41k-env-more-menu");
-        SaveMenu(window, "NewButton", output, "41l-env-new-menu");
-
-        // Where the sidebar is a rail, the project's name opens the menu of projects: beside the item pane, then over it.
-        window.Width = 1000 * InterfaceZoom.Factor;
-        SaveMenu(window, "ProjectMenu", output, "41m-env-projects-menu-1000");
-        window.Width = 720 * InterfaceZoom.Factor;
         SaveMenu(window, "ProjectMenu", output, "41m-env-projects-menu-720");
         window.Width = _width;
 
@@ -3088,8 +3057,7 @@ internal static partial class ScreenDrawing
         screen.OpenCommand.Execute("acme-web");
         Save(window, output, "40c-env-list-switched");
         screen.OpenCommand.Execute("acme-api");
-        project = screen.OpenProject!;
-        project.SelectedProfile = "staging";
+        var project = screen.OpenProject!;
 
         // Rename… and Delete…, each saying what it changes before anything is written.
         project.BeginRenameCommand.Execute(null);
@@ -3100,55 +3068,19 @@ internal static partial class ScreenDrawing
         Save(window, output, "49b-env-delete");
         project.CancelRemovalCommand.Execute(null);
 
-        // A .env from anywhere, with its two choices.
-        var downloads = Directory.CreateDirectory(Path.Combine(demo.Home, "downloads")).FullName;
-        var chosen = Path.Combine(downloads, "staging.env");
-        File.WriteAllText(chosen, "SENTRY_DSN=https://demo@sentry.example/1\nFEATURE_FLAGS=beta\n");
-        project.Folder.ReviewFile(chosen);
-        Save(window, output, "49c-env-import-choices");
-        SaveDropDown(window, "ReviewStage", output, "49d-env-import-stage-menu");
-        project.Folder.ReviewStage = Resources.Strings.NewStageLabel;
-        project.Folder.NewReviewStage = "Preview EU";
-        Save(window, output, "49e-env-import-new-stage");
-        project.Folder.CancelMoveCommand.Execute(null);
+        // An environment renamed so that it stops being protected, and to a name another has.
+        project.BeginRenameEnvironment("prod");
+        project.EnvironmentRenameTo = "release";
+        Save(window, output, "49h-env-environment-rename-unprotected");
+        project.EnvironmentRenameTo = "staging";
+        Save(window, output, "49g-env-environment-rename-taken");
+        project.CancelRenameEnvironmentCommand.Execute(null);
 
-        // A stage renamed in its row: prod to release stops it being protected, which its sheet asks about first.
-        project.Columns.Single(column => column.Name == "prod").Rename!.Execute(null);
-        project.StageRenameTo = "release";
-        Save(window, output, "49f-env-stage-rename");
-        project.ConfirmRenameStageCommand.Execute(null);
-        Save(window, output, "49h-env-stage-rename-unprotected");
-        project.CancelLooseningCommand.Execute(null);
-        project.StageRenameTo = "staging";
-        Save(window, output, "49g-env-stage-rename-taken");
-        project.CancelRenameStageCommand.Execute(null);
-
-        project.SelectedProfile = "prod";
-        project.Copy.CopyDotEnvCommand.Execute(null);
+        project.Copy.CopyAsync("prod").GetAwaiter().GetResult();
         WindowInput.Drain();
         Save(window, output, "41e-env-copy-protected");
         project.Copy.CancelCopyCommand.Press();
-        project.SelectedProfile = "staging";
 
-        // A folder's .env with names the stage lacks: its review.
-        var folder = Directory.CreateDirectory(Path.Combine(demo.Home, "acme-api")).FullName;
-        var plain = Path.Combine(folder, ".env");
-        File.WriteAllText(plain, "SENTRY_DSN=https://demo@sentry.example/1\nFEATURE_FLAGS=beta\nDATABASE_URL=postgres://local\n");
-        project.Folder.ReviewFile(plain);
-        Save(window, output, "41g-env-move-review");
-        project.Folder.CancelMoveCommand.Press();
-
-        project.Environments[0].AddEntry.Press();
-        Save(window, output, "46-env-add-entry");
-        project.CancelAddEntryCommand.Press();
-
-        project.BeginReplace(project.Variables.First(row => row.Key == "DATABASE_URL"));
-        Save(window, output, "46b-env-replace");
-        project.CancelReplaceCommand.Press();
-
-        // A stage with no variable yet, and a new project with none at all: the paste row is the next step.
-        project.SelectedProfile = "qa";
-        Save(window, output, "41h-env-empty-stage");
         screen.BeginAddCommand.Press();
         screen.NewProject = "fresh-api";
         screen.ConfirmAddCommand.Press();
@@ -3156,20 +3088,11 @@ internal static partial class ScreenDrawing
         screen.OpenCommand.Press("acme-api");
 
         // A tag KeePassXC or a phone app wrote with a capital, left unsaved.
-        project = screen.OpenProject!;
-        session.Unlocked!.AddTag(project.Environments[0].Members[0].Entry, "env:acme-api:Prod");
+        session.Unlocked!.AddTag(_apiHome, "env:acme-api:Prod");
         screen.Reload();
         Save(window, output, "48-env-ignored-tag");
 
         window.Close();
-
-        static void Revealing(Window window, string key, Action draw)
-        {
-            var cell = window.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.DataContext is EnvVariableRow row && row.Key == key);
-            cell.BeginReveal();
-            draw();
-            cell.EndReveal();
-        }
     }
 
     /// <summary>Environments in a vault that holds none yet: the empty state, with New environment and Import .env.</summary>

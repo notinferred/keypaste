@@ -199,7 +199,7 @@ public sealed class GuiEditIsVisibleToTheCliTests
         var project = screen.Model.OpenProject;
         Assert.NotNull(project);
 
-        await EnvPasting.SaveAsync(project, "STRIPE_KEY=sk_gui_consistency_4a1d");
+        await project.SaveAsync("dev", "STRIPE_KEY", "sk_gui_consistency_4a1d");
 
         Assert.Null(screen.Model.Error);
 
@@ -226,11 +226,11 @@ public sealed class GuiEditIsVisibleToTheCliTests
         screen.Model.OpenCommand.Execute("billing");
         var project = screen.Model.OpenProject!;
 
-        await EnvPasting.SaveAsync(project, "STRIPE_KEY=sk_gui_consistency_4a1d");
+        await project.SaveAsync("dev", "STRIPE_KEY", "sk_gui_consistency_4a1d");
 
         Assert.Null(screen.Model.Error);
 
-        var stored = project.Read(project.Variables.Single(row => row.Key == "STRIPE_KEY"));
+        var stored = project.Table.ReadSaved(project.Table.SavedCell("STRIPE_KEY", "dev")!);
         Assert.NotNull(stored);
 
         Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--reveal", "--stdout"));
@@ -247,29 +247,27 @@ public sealed class GuiEditIsVisibleToTheCliTests
         screen.Model.OpenCommand.Execute("billing");
         var project = screen.Model.OpenProject!;
 
-        await EnvPasting.SaveAsync(project, "STRIPE_KEY=sk_gui_consistency_4a1d");
+        await project.SaveAsync("dev", "STRIPE_KEY", "sk_gui_consistency_4a1d");
 
         Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing"));
         Assert.Contains("STRIPE_KEY", fixture.Cli.Out, StringComparison.Ordinal);
 
-        project.BeginRemove(project.Variables.Single());
-        await project.ConfirmRemoveCommand.ExecuteAsync(null);
+        project.Table.RemoveKey(project.Table.Find("STRIPE_KEY"));
+        await project.Table.SaveAllAsync();
 
         Assert.Null(screen.Model.Error);
 
-        // The variable's own item stays, empty, with its history; no variable line names it.
         fixture.Run("project", "show", "billing");
         Assert.DoesNotContain("      STRIPE_KEY", fixture.Cli.Out.Split('\n'));
     }
 
     /// <summary>
-    /// A name pasted into the GUI, which keeps its case as the CLI's does, is refused exactly when the CLI refuses it.
+    /// A new key's name is refused in the GUI exactly when the CLI refuses it.
     /// </summary>
     /// <remarks>
     /// The mutation this rules out is the one that always happens: a form needs an error message, so
     /// somebody writes a regular expression next to it. Both sides are driven with the same table
-    /// and required to agree. A typed name is normalized before either could refuse it, so the paste is
-    /// what carries a name as written. The GUI accepting <c>STRIPE_KEY</c> above and <c>lowercase</c> here,
+    /// and required to agree. The GUI accepting <c>STRIPE_KEY</c> above and <c>lowercase</c> here,
     /// and <c>env set</c> succeeding across this project, keep that agreement from being two refusals.
     /// </remarks>
     [Theory]
@@ -280,21 +278,20 @@ public sealed class GuiEditIsVisibleToTheCliTests
     [InlineData("HAS SPACE")]
     [InlineData("HAS-HYPHEN")]
     [InlineData("")]
-    public async Task The_gui_refuses_every_variable_name_the_cli_refuses(string key)
+    public void The_gui_refuses_every_variable_name_the_cli_refuses(string key)
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         Assert.Equal(UnlockOutcome.Opened, fixture.Unlock());
-        var clipboard = new FakeClipboard();
-        using var countdown = new ClipboardCountdown(clipboard, TimeProvider.System);
+        using var countdown = new ClipboardCountdown(new FakeClipboard(), TimeProvider.System);
         using var screen = new EnvSetsViewModel(fixture.Session, countdown);
 
         screen.OpenCommand.Execute("billing");
         var project = screen.OpenProject!;
 
-        clipboard.Plant(key + "=value-for-" + key + "\n");
-        await project.Paste.PasteCommand.ExecuteAsync(null);
+        project.Table.AddKey(key);
+        project.Table.NewKey!.ValueFor("dev").TypeOver("value-for-" + key);
 
-        var guiRefused = !project.Paste.CanSave;
+        var guiRefused = !project.Table.FinishNewKey();
 
         var cliExit = fixture.RunAnswering(["value-for-" + key], "project", "set", "billing", key);
 

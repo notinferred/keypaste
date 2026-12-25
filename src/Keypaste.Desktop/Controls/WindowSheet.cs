@@ -36,9 +36,17 @@ internal sealed class WindowSheet : Control
     /// <summary>Marks the panel that spans the window, where every sheet of the views inside it is shown.</summary>
     public static readonly AttachedProperty<bool> HostsSheetsProperty = AvaloniaProperty.RegisterAttached<WindowSheet, Panel, bool>("HostsSheets");
 
+    /// <summary>Whether any sheet shows in a panel marked with <see cref="HostsSheetsProperty"/>, kept by the sheets themselves so none is left out.</summary>
+    public static readonly AttachedProperty<bool> HasOpenSheetProperty = AvaloniaProperty.RegisterAttached<WindowSheet, Panel, bool>("HasOpenSheet");
+
+    private static readonly AttachedProperty<int> _openSheetsProperty = AvaloniaProperty.RegisterAttached<WindowSheet, Panel, int>("OpenSheets");
+
     private Border? _scrim;
 
     private Panel? _host;
+
+    // The host that counts this sheet as open.
+    private Panel? _covers;
 
     private Control? _before;
 
@@ -92,6 +100,10 @@ internal sealed class WindowSheet : Control
 
     public static void SetHostsSheets(Panel panel, bool value) => panel.SetValue(HostsSheetsProperty, value);
 
+    public static bool GetHasOpenSheet(Panel panel) => panel.GetValue(HasOpenSheetProperty);
+
+    public static void SetHasOpenSheet(Panel panel, bool value) => panel.SetValue(HasOpenSheetProperty, value);
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -113,6 +125,31 @@ internal sealed class WindowSheet : Control
             }
 
             scrim.IsVisible = IsOpen;
+            Cover();
+        }
+    }
+
+    private void Cover()
+    {
+        var covers = IsOpen ? _host : null;
+
+        if (covers == _covers)
+        {
+            return;
+        }
+
+        Count(_covers, -1);
+        Count(covers, 1);
+        _covers = covers;
+
+        static void Count(Panel? host, int change)
+        {
+            if (host is not null)
+            {
+                var open = host.GetValue(_openSheetsProperty) + change;
+                host.SetValue(_openSheetsProperty, open);
+                host.SetCurrentValue(HasOpenSheetProperty, open > 0);
+            }
         }
     }
 
@@ -226,6 +263,8 @@ internal sealed class WindowSheet : Control
             LogicalChildren.Add(_scrim);
             VisualChildren.Add(_scrim);
         }
+
+        Cover();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -237,6 +276,7 @@ internal sealed class WindowSheet : Control
         if (_host is { } host && _scrim is { } scrim)
         {
             _host = null;
+            Cover();
             Dispatcher.UIThread.Post(() =>
             {
                 if (_host is null)

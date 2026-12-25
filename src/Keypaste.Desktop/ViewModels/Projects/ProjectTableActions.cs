@@ -1,0 +1,38 @@
+using Keypaste.Core;
+using Keypaste.Desktop.ViewModels.Shell;
+
+namespace Keypaste.Desktop.ViewModels.Projects;
+
+/// <summary>What a project's table asks of the screen it is on.</summary>
+internal sealed record ProjectTableActions
+{
+    /// <summary>Says a problem, or takes the last one away with null.</summary>
+    internal Action<string?> Report { get; init; } = _ => { };
+
+    /// <summary>Says what was done, with a line under it and what undoes it, either of which may be absent.</summary>
+    internal Action<string, string?, ToastAction?> Say { get; init; } = (_, _, _) => { };
+
+    /// <summary>Takes back an offer that can no longer do anything.</summary>
+    internal Action<ToastAction> Withdraw { get; init; } = _ => { };
+
+    /// <summary>Says what was done and what it left for the person to settle.</summary>
+    internal Action<string, string?, ToastAction?> Warn { get; init; } = (_, _, _) => { };
+
+    /// <summary>Copies a value and counts the copy as a use of its item.</summary>
+    internal Func<EntryName, Func<Task>, Task> CopyCounted { get; init; } = (_, copy) => copy();
+
+    /// <summary>What a save did to the .env files it reaches, for its notice; null when it reached none.</summary>
+    internal Func<IReadOnlyCollection<string>, Task<SaveNote?>> Saved { get; init; } = _ => Task.FromResult<SaveNote?>(null);
+
+    /// <summary>Has the list of projects read again, once a save adds or takes away what it counts.</summary>
+    internal Action ProjectsChanged { get; init; } = () => { };
+
+    /// <summary>Shows a change made after the project was left on whatever is in view.</summary>
+    internal Action ChangedElsewhere { get; init; } = () => { };
+
+    /// <summary>How Generate makes a value: as the generator last did.</summary>
+    internal Func<SecretRecipe> Recipe { get; init; } = () => SecretRecipe.For(Core.Settings.GeneratorOptions.Default.Password);
+
+    /// <summary>Opens the import check on text that was pasted.</summary>
+    internal Action<string> Import { get; init; } = _ => { };
+}

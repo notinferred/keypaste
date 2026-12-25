@@ -134,9 +134,9 @@ public sealed class FourPlacesJourneyTests
             // A project's variables, from Projects; the vault's All items returns to the items.
             PressRow(main, "Nav", row => row is ProjectRow { Name: "billing" });
             var env = Assert.IsType<EnvSetsViewModel>(shell.Content);
-            Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Variables.Select(row => row.Key));
-            Assert.True(Named<Button>(main, "CopyAsDotEnv").IsEffectivelyEnabled);
-            AccentElements.AssertOne(main, null, "a project's variables, which have no primary action while nothing is open");
+            Assert.Equal(["STRIPE_KEY"], env.OpenProject!.Table.Keys.Select(key => key.Name));
+            Assert.True(Named<Button>(main, "ImportEnv").IsEffectivelyEnabled);
+            AccentElements.AssertOne(main, Named<Button>(main, "NewKey"), "a project's table, whose primary action is New key while nothing waits to be saved");
             Assert.False(shell.HasBack);
             PressRow(main, "Nav", row => row is PlaceRow { Place: ItemPlace.All, IsTop: false });
             Assert.IsType<EntriesViewModel>(shell.Content);
