@@ -25,7 +25,7 @@ public sealed class AgentsViewModelTests
         Assert.Equal(
             ["keypaste-services dev: Without asking, until lock", "Development: Asks once", "Production: Asks once", "Everything else: Asks", "Private keys and passkeys: Asks"],
             page.Uses.Select(row => row.Spoken));
-        Assert.Equal(["Can see: All projects", "Read values into the conversation: Asks", UseText.WithParts("Add and change items: Some ask", show: false), "Suggest settings: When I bring it up"], page.Others.Select(row => row.Spoken));
+        Assert.Equal(["Can see: All projects", UseText.WithParts("Read values into the conversation: Asks, except private keys, passkeys and setup keys", show: false), UseText.WithParts("Add and change items: Some ask", show: false), "Suggest settings: When I bring it up"], page.Others.Select(row => row.Spoken));
         Assert.True(page.ShowsToday);
         Assert.Equal(["2 min ago", "8 min ago", "9:38"], page.Today.Select(row => row.When));
     }
@@ -94,7 +94,7 @@ public sealed class AgentsViewModelTests
         using AgentsSample on = new();
         on.WithClaude();
         using var screen = Screen(on);
-        var whole = screen.Page!.Others.Single(row => row.Words.ShowsParts is not null);
+        var whole = screen.Page!.Others.Single(row => row.Words.Key == "changing");
         whole.PressCommand.Execute(null);
         Assert.True(whole.IsOpen);
         var parts = screen.Page.Others.Where(row => row.IsPart).ToList();
@@ -104,6 +104,38 @@ public sealed class AgentsViewModelTests
         whole.PressCommand.Execute(null);
         Assert.DoesNotContain(screen.Page.Others, row => row.IsPart);
         Assert.True(whole.Signs.IsNo);
+    }
+
+    [Fact]
+    public void Reading_opens_what_has_to_be_named_and_the_keys_marked_not_secret()
+    {
+        using AgentsSample on = new() { KeysNotSecret = 2 };
+        on.WithClaude();
+        using var screen = Screen(on);
+        var whole = screen.Page!.Others.Single(row => row.Words.Key == "reading");
+        Assert.Equal(("Asks", "except private keys, passkeys, setup keys and keys marked not secret"), (whole.Value, whole.Except));
+        whole.PressCommand.Execute(null);
+        Assert.Equal(["Everything it can see: Asks", "Private keys, passkeys and setup keys: Never", "Keys marked not secret: Without asking"], Parts());
+        Assert.False(screen.Page.Others.Last(row => row.IsPart).CanPress);
+
+        Choose(screen.Page.Others.First(row => row.IsPart), "Never");
+        Assert.Equal(["Everything it can see: Never", "Private keys, passkeys and setup keys: Never", "Keys marked not secret: Never"], Parts());
+        Assert.Equal(("Never", string.Empty), (whole.Value, whole.Except));
+
+        IEnumerable<string> Parts() => screen.Page!.Others.Where(row => row.IsPart).Select(row => row.Spoken);
+    }
+
+    [Fact]
+    public void Nothing_changes_until_the_person_says_which_vault_this_is()
+    {
+        using AgentsSample on = new();
+        on.WithClaude();
+        on.Access.Keep(on.Current.Sentences with { Vaults = [Assert.Single(on.Current.Sentences.Vaults) with { Root = "another" }] });
+        using var screen = Screen(on);
+        var before = on.Current.Sentences;
+        Choose(screen.Page!.Uses[0], "Never");
+        Assert.Equal(Strings.SayWhichVaultFirst, screen.Problem);
+        Assert.Same(before, on.Current.Sentences);
     }
 
     [Fact]

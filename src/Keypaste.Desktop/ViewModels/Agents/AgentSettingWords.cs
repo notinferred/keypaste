@@ -14,6 +14,9 @@ internal sealed record AgentSettingWords(string Key, IReadOnlyList<Word> Name, s
     /// <summary>Until when, after the answer.</summary>
     internal string Until { get; init; } = string.Empty;
 
+    /// <summary>What it names and gets another answer, on a line of its own.</summary>
+    internal string Except { get; init; } = string.Empty;
+
     /// <summary>What its menu offers.</summary>
     internal IReadOnlyList<AgentSettingChoice> Choices { get; init; } = [];
 

@@ -97,7 +97,8 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// <inheritdoc/>
     public async Task<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change)
     {
-        var problem = await _access.SaveAsync(change);
+        // Until the person says which vault this is, a sentence can't say which one it is for.
+        var problem = _access.Current.MayBe.Count > 0 ? Strings.SayWhichVaultFirst : await _access.SaveAsync(change);
         Problem = Sheet is null ? problem ?? string.Empty : string.Empty;
         return problem;
     }

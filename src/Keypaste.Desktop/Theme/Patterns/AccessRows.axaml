@@ -52,6 +52,9 @@
     <Setter Property="Margin" Value="{StaticResource KpAccessPartInset}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
+  <Style Selector="Border.may-line.part TextBlock.may-except">
+    <Setter Property="Margin" Value="{StaticResource KpAccessPartInset}" />
+  </Style>
   <Style Selector="Button.may-row.open > Grid > ctl|KpIcon">
     <Setter Property="RenderTransform" Value="rotate(180deg)" />
   </Style>
@@ -116,5 +119,12 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- What a row leaves out, under its name and never cut. -->
+  <Style Selector="StackPanel.may-about">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.may-except">
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 </Styles>

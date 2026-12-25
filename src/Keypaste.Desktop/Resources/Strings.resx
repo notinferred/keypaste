@@ -1786,7 +1786,7 @@
   <data name="FollowAllAgents" xml:space="preserve"><value>Follow All agents</value></data>
   <data name="WhenIBringItUp" xml:space="preserve"><value>When I bring it up</value></data>
   <data name="Anytime" xml:space="preserve"><value>Anytime</value></data>
-  <data name="NamesNeverValues" xml:space="preserve"><value>Names, never values</value></data>
+  <data name="NamesNeverValues" xml:space="preserve"><value>Names, never secret values</value></data>
   <data name="ProjectsEllipsis" xml:space="preserve"><value>Projects…</value></data>
   <data name="YouPickEllipsis" xml:space="preserve"><value>You pick…</value></data>
   <data name="YouPick" xml:space="preserve"><value>You pick</value></data>
@@ -1817,13 +1817,20 @@
   <data name="PerProject" xml:space="preserve"><value>Per project</value></data>
   <data name="DontAsk" xml:space="preserve"><value>Don’t ask</value></data>
   <data name="EveryKeyItCanSee" xml:space="preserve"><value>Every key it can see, and new ones it makes.</value></data>
-  <data name="TheseStillAsk" xml:space="preserve"><value>Private keys, passkeys, reading and other changes still ask.</value></data>
+  <data name="TheseStillAsk" xml:space="preserve"><value>Private keys, passkeys, reading secret values and other changes still ask.</value></data>
   <data name="WhatYouSetStays" xml:space="preserve"><value>What you set for one project or item stays as it is.</value></data>
   <data name="AsTheRowsSay" xml:space="preserve"><value>As its page says, row by row.</value></data>
   <data name="SomeAsk" xml:space="preserve"><value>Some ask</value></data>
   <data name="SomeNever" xml:space="preserve"><value>Some never</value></data>
   <data name="FollowsTheProject" xml:space="preserve"><value>Follows the project</value></data>
   <data name="UntilValue" xml:space="preserve"><value>Until {0}</value></data>
+  <data name="KeysMarkedNotSecret" xml:space="preserve"><value>Keys marked not secret</value></data>
+  <data name="ExceptKeysMarkedNotSecret" xml:space="preserve"><value>except keys marked not secret</value></data>
+  <data name="ExceptPrivateKeysAndCodes" xml:space="preserve"><value>except private keys, passkeys and setup keys</value></data>
+  <data name="ExceptPrivateKeysAndMarked" xml:space="preserve"><value>except private keys, passkeys, setup keys and keys marked not secret</value></data>
+  <data name="ExceptWhereReadingIsNever" xml:space="preserve"><value>except where reading is Never</value></data>
+  <data name="ExceptWhereReadingIsNotNever" xml:space="preserve"><value>except where reading isn’t Never</value></data>
+  <data name="SayWhichVaultFirst" xml:space="preserve"><value>Nothing changed. First say which vault this is.</value></data>
   <data name="InValueJoin" xml:space="preserve"><value> in </value></data>
   <data name="AnswerLabel" xml:space="preserve"><value>Answer</value></data>
   <data name="Ticked" xml:space="preserve"><value>Ticked</value></data>

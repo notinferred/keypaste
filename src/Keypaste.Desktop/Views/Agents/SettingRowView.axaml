@@ -5,9 +5,12 @@
              x:Class="Keypaste.Desktop.Views.Agents.SettingRowView"
              x:DataType="vm:AgentSettingRow">
   <!-- One button for both: with a menu it opens it, and without one it does what the row does. -->
-  <Button Name="Setting" Classes="may-row" Classes.open="{Binding IsOpen}" Command="{Binding PressCommand}" AutomationProperties.Name="{Binding Spoken}">
+  <Button Name="Setting" Classes="may-row" Classes.open="{Binding IsOpen}" Command="{Binding PressCommand}" IsHitTestVisible="{Binding CanPress}" Focusable="{Binding CanPress}" AutomationProperties.Name="{Binding Spoken}">
     <Grid ColumnDefinitions="*,Auto,Auto">
-      <ctl:WordsText Classes="may-name" SetsNamesApart="True" Words="{Binding Name}" />
+      <StackPanel Classes="may-about">
+        <ctl:WordsText Classes="may-name" SetsNamesApart="True" Words="{Binding Name}" />
+        <TextBlock Classes="may-small may-except" Text="{Binding Except}" IsVisible="{Binding HasExcept}" />
+      </StackPanel>
       <StackPanel Grid.Column="1" Classes="may-values">
         <StackPanel Classes="may-answer">
           <ContentControl Classes="answer-signs" Content="{Binding Signs}" ContentTemplate="{StaticResource AnswerSigns}" IsVisible="{Binding HasSigns}" />
@@ -15,7 +18,7 @@
         </StackPanel>
         <TextBlock Classes="may-small" Text="{Binding Until}" IsVisible="{Binding HasUntil}" />
       </StackPanel>
-      <ctl:KpIcon Grid.Column="2" Icon="chevron-down" />
+      <ctl:KpIcon Grid.Column="2" Icon="chevron-down" IsVisible="{Binding CanPress}" />
     </Grid>
     <Button.Flyout>
       <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="setting" ItemContainerTheme="{StaticResource SettingChoiceItem}" />

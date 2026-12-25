@@ -349,9 +349,9 @@ public sealed class LinkedAccess
         return new AccessRequest(this, who, action, Judged([new MappedItem(string.Empty, null, tags, [.. folders.Select(folder => folder.ToLowerInvariant())])], null), field, kind);
     }
 
-    /// <summary>What a row of a page is about, placed in this vault as a sentence about it would be.</summary>
-    internal IReadOnlyList<PlacedSentence> Placed(Who who, AccessActions actions, AccessPlace place, RuledType? kind) =>
-        _map.Place(_map.Said(new AccessSentence("row", who, actions, place, kind, AccessRule.Ask), Vault), _vault);
+    /// <summary>What a row of a page is about whatever is done there, placed in this vault as a sentence about it would be.</summary>
+    internal IReadOnlyList<PlacedSentence> Placed(Who who, AccessPlace place, RuledType? kind) =>
+        _map.Place(_map.Said(new AccessSentence("row", who, AccessRows.Every, place, kind, AccessRule.Ask), Vault), _vault);
 
     /// <summary>Whether a request is about what a row is, whatever the asker sees of it.</summary>
     internal bool IsAbout(PlacedSentence row, AccessRequest request) => request.JudgedIn.Any(judged => Covers(row, CaseOf(request, judged), request.Action));

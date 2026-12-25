@@ -246,11 +246,44 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private IEnumerable<AgentSettingWords> Reading()
     {
         var rows = _page.Doing(AccessActions.Read);
+        var (general, named) = (rows[0], rows[1]);
 
-        return rows.Count == 1
-            ? [Said(rows[0], rows[0].Name)]
-            : [Whole("reading", rows[0].Name[0].Text, [.. rows.Select(row => row.Answer)], _showsReading, () => _showsReading = !_showsReading),
-                .. _showsReading ? rows.Select(row => Said(row, row == rows[0] ? [new Word(SettingWords.Place(row.Place)[0].Text)] : row.Name) with { IsPart = true }) : []];
+        // Nobody chose what those that have to be named get, so it is told beside the answer and isn't one of them.
+        List<AccessRule> answers = [.. rows.Where(row => row != named || row.IsOwn).Select(row => row.Answer)];
+        var leavesNamed = !named.IsOwn && named.Answer != general.Answer;
+        var leavesMarked = _access.KeysNotSecret > 0 && general.Answer == AccessRule.Ask;
+
+        yield return Whole("reading", general.Name[0].Text, answers, _showsReading, () => _showsReading = !_showsReading) with
+        {
+            Except = (leavesNamed, leavesMarked) switch
+            {
+                (true, true) => Strings.ExceptPrivateKeysAndMarked,
+                (true, false) => Strings.ExceptPrivateKeysAndCodes,
+                (false, true) => Strings.ExceptKeysMarkedNotSecret,
+                _ => string.Empty,
+            },
+        };
+
+        if (!_showsReading)
+        {
+            yield break;
+        }
+
+        foreach (var row in rows)
+        {
+            yield return Said(row, row == general ? [new Word(SettingWords.Place(row.Place)[0].Text)] : row.Name) with { IsPart = true };
+        }
+
+        if (_access.KeysNotSecret > 0)
+        {
+            var isNever = general.Answer == AccessRule.Block;
+            yield return new AgentSettingWords("not-secret", [new Word(Strings.KeysMarkedNotSecret)], SettingWords.Answer(isNever ? AccessRule.Block : AccessRule.Allow))
+            {
+                Signs = AnswerSigns.Of([isNever ? AccessRule.Block : AccessRule.Allow]),
+                Except = !rows.Any(row => row != named && (row.Answer == AccessRule.Block) != isNever) ? string.Empty : isNever ? Strings.ExceptWhereReadingIsNotNever : Strings.ExceptWhereReadingIsNever,
+                IsPart = true,
+            };
+        }
     }
 
     private IEnumerable<AgentSettingWords> Changing()
@@ -287,7 +320,8 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private AgentSettingWords Said(AccessRow row, IReadOnlyList<Word> name) => new(row.Key, name, row.AnswerWords)
     {
         Signs = row.FollowsUse ? AnswerSigns.None : AnswerSigns.Of([row.Answer]),
-        Until = string.Join(", ", ((string[])[row.Except, row.EndWords(Now)]).Where(words => words.Length > 0)),
+        Except = row.Except,
+        Until = row.EndWords(Now),
         Choices = [.. Answers(row), .. Ends(row), .. Removes(row)],
     };
 
@@ -295,7 +329,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     {
         if (row.Actions == AccessActions.Make)
         {
-            yield return Choice(Strings.FollowsTheProject, row.FollowsUse, AgentAccessPage.Remove(row));
+            yield return Choice(Strings.FollowsTheProject, row.FollowsUse, _page.Remove(row));
         }
 
         foreach (var answer in new[] { AccessRule.Ask, AccessRule.Allow, AccessRule.Block })
@@ -313,8 +347,8 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     // Asks takes an answer away where that is what is left without it; where something wider answers otherwise, only Remove does.
     private IEnumerable<AgentSettingChoice> Removes(AccessRow row) => (IsBesideAll, row) switch
     {
-        (true, _) => Following(AgentAccessPage.Remove(row)),
-        (_, { IsOwn: true, Answer: AccessRule.Ask }) => [AgentSettingChoice.Rule, Choice(Strings.Remove, false, AgentAccessPage.Remove(row))],
+        (true, _) => Following(_page.Remove(row)),
+        (_, { IsOwn: true, Answer: AccessRule.Ask }) => [AgentSettingChoice.Rule, Choice(Strings.Remove, false, _page.Remove(row))],
         _ => [],
     };
 }

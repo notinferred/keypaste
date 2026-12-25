@@ -60,6 +60,8 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
 
     public VaultHoldings Holds { get; private set; }
 
+    public int KeysNotSecret { get; set; }
+
     public IReadOnlyList<AgentTool> Tools { get; } =
     [
         new(McpClient.ClaudeCodeId, Claude, "/reload-plugins"),

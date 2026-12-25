@@ -15,7 +15,7 @@ internal sealed partial class AgentSettingRow : ObservableObject
 
     /// <summary>What it says.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Name), nameof(Value), nameof(Signs), nameof(HasSigns), nameof(Until), nameof(HasUntil), nameof(Choices), nameof(HasMenu), nameof(Spoken), nameof(IsOpen), nameof(IsPart))]
+    [NotifyPropertyChangedFor(nameof(Name), nameof(Value), nameof(Signs), nameof(HasSigns), nameof(Until), nameof(HasUntil), nameof(Except), nameof(HasExcept), nameof(CanPress), nameof(Choices), nameof(HasMenu), nameof(Spoken), nameof(IsOpen), nameof(IsPart))]
     internal partial AgentSettingWords Words { get; set; }
 
     /// <summary>What it is about.</summary>
@@ -35,6 +35,15 @@ internal sealed partial class AgentSettingRow : ObservableObject
 
     /// <summary>Whether it says until when.</summary>
     internal bool HasUntil => Until.Length > 0;
+
+    /// <summary>What gets another answer.</summary>
+    internal string Except => Words.Except;
+
+    /// <summary>Whether something does.</summary>
+    internal bool HasExcept => Except.Length > 0;
+
+    /// <summary>Whether a press does anything.</summary>
+    internal bool CanPress => HasMenu || Words.Press is not null;
 
     /// <summary>What its menu offers.</summary>
     internal IReadOnlyList<AgentSettingChoice> Choices => Words.Choices;
@@ -56,7 +65,7 @@ internal sealed partial class AgentSettingRow : ObservableObject
     {
         get
         {
-            var words = $"{Word.Join(Name)}: {Value}{(HasUntil ? $", {Until}" : string.Empty)}";
+            var words = $"{Word.Join(Name)}: {Value}{(HasExcept ? $", {Except}" : string.Empty)}{(HasUntil ? $", {Until}" : string.Empty)}";
             return Words.ShowsParts is { } show ? UseText.WithParts(words, show) : words;
         }
     }

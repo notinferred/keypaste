@@ -153,10 +153,11 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     internal AccessDecision Decide(LinkedAccess access, AccessActions action, DateTimeOffset now) =>
         AccessRequest.DecideAll(Keys.Select(key => Request(access, key, action)).OfType<AccessRequest>(), now);
 
-    private static ArgumentException Several => new("Only a command, a web request, a new value for a key and a pick are about several keys.", nameof(Keys));
+    private static ArgumentException Several => new("Only a command, a web request and a pick are about several keys, and a new value is for one.", nameof(Keys));
 
     private static bool Carries(AskedFor asked, IReadOnlyList<AskedKey>? keys) =>
-        keys is null or { Count: < 2 } || asked is AskedFor.Command or AskedFor.WebRequest or AskedFor.Pick or AskedFor.Replace or AskedFor.Setting;
+        keys is null or { Count: < 2 } || asked is AskedFor.Command or AskedFor.WebRequest or AskedFor.Pick
+        || (asked == AskedFor.Replace && keys is [var now, var next] && (now.Name, now.Title, now.Item, now.Field) == (next.Name, next.Title, next.Item, next.Field));
 
     private AccessRequest? Request(LinkedAccess access, AskedKey key, AccessActions action) =>
         key.Item is { } item && action != AccessActions.Make

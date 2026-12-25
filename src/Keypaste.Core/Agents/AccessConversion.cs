@@ -175,19 +175,22 @@ public static class AccessConversion
     /// <summary>What the sentences written so far answer throughout one scope, as <see cref="LinkedAccess"/> weighs them, or the defaults where none covers it.</summary>
     private static AccessRule Said(IReadOnlyList<TypeRule> kept, TypeRule scope)
     {
-        var around = kept.Where(held => Holds(held, scope)).ToList();
-        var own = around.Where(held => held.Agent is not null).ToList();
+        var covering = kept.Where(held => Holds(held, scope)).ToList();
+        return IsRefused(covering) || (scope.Type is { NamedOnly: true } && IsRefused([.. covering.Where(held => held.Type is not null || held.Rule == AccessRule.Block)])) ? AccessRule.Block : AccessRule.Ask;
 
-        if (own.Count > 0)
+        bool IsRefused(List<TypeRule> around)
         {
-            around.RemoveAll(held => held.Agent is null && (held.Rule != AccessRule.Block || own.Exists(mine => Holds(held, mine))));
+            var own = around.Where(held => held.Agent is not null).ToList();
+
+            if (own.Count > 0)
+            {
+                around = [.. around.Where(held => held.Agent is not null || (held.Rule == AccessRule.Block && !own.Exists(mine => Holds(held, mine))))];
+            }
+
+            return around.Count == 0
+                ? scope.Type is { NamedOnly: true }
+                : around.Exists(held => held.Rule == AccessRule.Block && !around.Exists(other => other != held && Holds(held, other)));
         }
-
-        return IsRefused(around) || (scope.Type is { NamedOnly: true } && IsRefused([.. around.Where(held => held.Type is not null || held.Rule == AccessRule.Block)])) ? AccessRule.Block : AccessRule.Ask;
-
-        bool IsRefused(List<TypeRule> held) => held.Count == 0
-            ? scope.Type is { NamedOnly: true }
-            : held.Exists(rule => rule.Rule == AccessRule.Block && !held.Exists(other => other != rule && Holds(rule, other)));
     }
 
     /// <summary>Each rule's scope and each place two or more of them overlap, a rule for every type also as it meets the kinds an Allow or Ask of it leaves out.</summary>

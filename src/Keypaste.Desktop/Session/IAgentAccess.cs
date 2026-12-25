@@ -17,6 +17,9 @@ internal interface IAgentAccess : IAccessReader
     /// <summary>What the vault holds.</summary>
     VaultHoldings Holds { get; }
 
+    /// <summary>How many keys are marked not secret, whose values an agent may read without asking unless reading is refused there.</summary>
+    int KeysNotSecret { get; }
+
     /// <summary>What an agent did today, or all of them for null, the latest first.</summary>
     IReadOnlyList<AgentDeed> Today(string? agent);
 

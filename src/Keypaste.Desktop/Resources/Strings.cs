@@ -460,6 +460,11 @@ public static class Strings
     public static string EveryKeyItCanSee => Manager.GetString("EveryKeyItCanSee", CultureInfo.CurrentUICulture)!;
     public static string EveryTime => Manager.GetString("EveryTime", CultureInfo.CurrentUICulture)!;
     public static string Everyone => Manager.GetString("Everyone", CultureInfo.CurrentUICulture)!;
+    public static string ExceptKeysMarkedNotSecret => Manager.GetString("ExceptKeysMarkedNotSecret", CultureInfo.CurrentUICulture)!;
+    public static string ExceptPrivateKeysAndCodes => Manager.GetString("ExceptPrivateKeysAndCodes", CultureInfo.CurrentUICulture)!;
+    public static string ExceptPrivateKeysAndMarked => Manager.GetString("ExceptPrivateKeysAndMarked", CultureInfo.CurrentUICulture)!;
+    public static string ExceptWhereReadingIsNever => Manager.GetString("ExceptWhereReadingIsNever", CultureInfo.CurrentUICulture)!;
+    public static string ExceptWhereReadingIsNotNever => Manager.GetString("ExceptWhereReadingIsNotNever", CultureInfo.CurrentUICulture)!;
     public static string ExitFullScreen => Manager.GetString("ExitFullScreen", CultureInfo.CurrentUICulture)!;
     public static string Expired => Manager.GetString("Expired", CultureInfo.CurrentUICulture)!;
     public static string ExpiredDaysAgo => Manager.GetString("ExpiredDaysAgo", CultureInfo.CurrentUICulture)!;
@@ -782,6 +787,7 @@ public static class Strings
     public static string KeysLeftInNNotes => Manager.GetString("KeysLeftInNNotes", CultureInfo.CurrentUICulture)!;
     public static string KeysLeftInNNotesOne => Manager.GetString("KeysLeftInNNotesOne", CultureInfo.CurrentUICulture)!;
     public static string KeysLeftInNotes => Manager.GetString("KeysLeftInNotes", CultureInfo.CurrentUICulture)!;
+    public static string KeysMarkedNotSecret => Manager.GetString("KeysMarkedNotSecret", CultureInfo.CurrentUICulture)!;
     public static string Keywords => Manager.GetString("Keywords", CultureInfo.CurrentUICulture)!;
     public static string Kind => Manager.GetString("Kind", CultureInfo.CurrentUICulture)!;
     public static string KindIs => Manager.GetString("KindIs", CultureInfo.CurrentUICulture)!;
@@ -1272,6 +1278,7 @@ public static class Strings
     public static string SavedVariableInValue => Manager.GetString("SavedVariableInValue", CultureInfo.CurrentUICulture)!;
     public static string SavedVariablesInValue => Manager.GetString("SavedVariablesInValue", CultureInfo.CurrentUICulture)!;
     public static string Saving => Manager.GetString("Saving", CultureInfo.CurrentUICulture)!;
+    public static string SayWhichVaultFirst => Manager.GetString("SayWhichVaultFirst", CultureInfo.CurrentUICulture)!;
     public static string Screen => Manager.GetString("Screen", CultureInfo.CurrentUICulture)!;
     public static string Search => Manager.GetString("Search", CultureInfo.CurrentUICulture)!;
     public static string SearchFinds => Manager.GetString("SearchFinds", CultureInfo.CurrentUICulture)!;

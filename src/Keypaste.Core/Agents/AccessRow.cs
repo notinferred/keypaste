@@ -18,14 +18,26 @@ public sealed record AccessRow(IReadOnlyList<Word> Name, AccessActions Actions, 
     /// <summary>When the answer ends, or null for when the person removes it.</summary>
     public AccessEnd? End { get; init; }
 
-    /// <summary>Whether the person gave this answer, rather than keypaste.</summary>
+    /// <summary>Whether something is said of the very thing it is about.</summary>
     public bool IsOwn { get; init; }
 
-    /// <summary>What inside it gets another answer, such as <c>except shopfront production</c>, or nothing.</summary>
+    /// <summary>Whether the person gave this answer, here or for something wider, rather than keypaste.</summary>
+    public bool IsGiven { get; init; }
+
+    /// <summary>Whether the page has it whatever is said.</summary>
+    internal bool IsGeneral { get; init; }
+
+    /// <summary>Whether it is about everything the agent can see, or every environment of a kind.</summary>
+    internal bool IsWide { get; init; }
+
+    /// <summary>What it is about, as the engine finds it in the open vault.</summary>
+    internal IReadOnlyList<PlacedSentence> Placed { get; init; } = [];
+
+    /// <summary>All that it names and that gets another answer, such as <c>except shopfront production</c>, or nothing.</summary>
     public string Except { get; init; } = string.Empty;
 
     /// <summary>What tells it from the other rows, whatever its answer is.</summary>
-    public string Key => $"{For.Kind} {For.Name}|{Place.Vault} {Place.Project} {Place.Stage} {Place.Stages} {Place.Folder} {Place.Item} {Place.Field} {Place.Pattern} {Place.InSight}|{(Actions.HasFlag(AccessActions.Use) ? AccessActions.Use : Actions)}|{string.Join(' ', Kinds.Select(kind => kind.Token))}";
+    public string Key => $"{Place.Vault} {Place.Project} {Place.Stage} {Place.Stages} {Place.Folder} {Place.Item} {Place.Field} {Place.Pattern} {Place.Names?.Project} {Place.InSight}|{Actions}|{string.Join(' ', Kinds.Select(kind => kind.Token))}";
 
     /// <summary>The answer in words.</summary>
     public string AnswerWords => FollowsUse ? "Follows the project" : AsksOnce ? "Asks once" : SettingWords.Answer(Answer);
@@ -34,7 +46,7 @@ public sealed record AccessRow(IReadOnlyList<Word> Name, AccessActions Actions, 
     /// <param name="now">The time, whose offset is the person's.</param>
     /// <returns>The words.</returns>
     public string EndWords(DateTimeOffset now) =>
-        !IsOwn || FollowsUse || (End is null && Answer != AccessRule.Allow) ? string.Empty : EndWords(End, now);
+        !IsGiven || FollowsUse || (End is null && Answer != AccessRule.Allow) ? string.Empty : EndWords(End, now);
 
     /// <summary>When an answer ends in words.</summary>
     /// <param name="end">When it ends, or null for when the person removes it.</param>
