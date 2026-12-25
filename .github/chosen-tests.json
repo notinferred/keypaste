@@ -1,0 +1,47 @@
+{
+ "candidate": "984400c050ccaf8cfe42a0ffd10e6a1e930e89bb",
+ "old": "984400c050ccaf8cfe42a0ffd10e6a1e930e89bb",
+ "old_tests": [],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "Level=Integration",
+   "name": "core-integration"
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "",
+   "name": "format",
+   "format": true
+  },
+  {
+   "project": "tests/Keypaste.Cli.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Cli.Tests.TaggedProjectTests",
+    "Keypaste.Cli.Tests.ProjectVariableTypesTests"
+   ],
+   "trait": "",
+   "name": "cli"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Views.Items.NewItemKeyboardTests",
+    "Keypaste.Desktop.Tests.Views.Items.ItemEditTests",
+    "Keypaste.Desktop.Tests.ViewModels.Items.ItemKindTests",
+    "Keypaste.Desktop.Tests.Views.Items.ItemKindViewTests",
+    "Keypaste.Desktop.Tests.ViewModels.Items.EntryFieldsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Items.FieldTypeRowsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectTableViewModelTests"
+   ],
+   "trait": "",
+   "name": "desktop"
+  }
+ ]
+}
