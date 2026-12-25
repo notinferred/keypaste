@@ -269,6 +269,11 @@ internal sealed partial class ShellViewModel
             return;
         }
 
+        if (EntriesInView is { HoldsNoForm: false })
+        {
+            ShowToast(EntriesViewModel.UndoneBesideForm, ToastTone.Success);
+        }
+
         FollowFolders(SectionOf(session));
     }
 

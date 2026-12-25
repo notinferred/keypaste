@@ -58,7 +58,7 @@ internal sealed partial class EntryDetailViewModel
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        if (await ReadChosenAsync(row, Strings.ChooseAPrivateKey).ConfigureAwait(true) is not { } file)
+        if (await ReadChosenAsync(() => Fields.FirstOrDefault(now => now.Name == row.Name && now.Type == row.Type), $"{row.DisplayName} is no longer on this item.", Strings.ChooseAPrivateKey).ConfigureAwait(true) is not ({ } file, { } holder))
         {
             return;
         }
@@ -67,7 +67,7 @@ internal sealed partial class EntryDetailViewModel
         {
             if (KeyHalves.TryPrivateKey(KeyHalves.Text(file), out var key, out var refusal))
             {
-                await ReplaceAsync(row, key).ConfigureAwait(true);
+                await ReplaceAsync(holder, key).ConfigureAwait(true);
             }
             else
             {
@@ -89,7 +89,7 @@ internal sealed partial class EntryDetailViewModel
     };
 
     /// <summary>The field that holds the certificate the item is for.</summary>
-    private EntryFieldRow? CertificateField => ItemCertificate is null ? null : Fields.FirstOrDefault(row => row.HasCertificateFacts);
+    private EntryFieldRow? CertificateField => _certificateField is { } holder ? Fields.FirstOrDefault(row => row.Name == holder) : null;
 
     /// <summary>Whether the header offers to replace the item's certificate.</summary>
     internal bool OffersReplaceCertificate => CertificateField is { IsWritable: true };
@@ -98,7 +98,12 @@ internal sealed partial class EntryDetailViewModel
     [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task ReplaceCertificateAsync()
     {
-        if (CertificateField is not { } row || !CanReplace(row) || await ReadChosenAsync(row, Strings.ChooseACertificate).ConfigureAwait(true) is not { } file)
+        if (ItemCertificate is not { } chosen || !CanReplace(CertificateField))
+        {
+            return;
+        }
+
+        if (await ReadChosenAsync(() => ItemCertificate is { } now && IsSame(now, chosen) ? CertificateField : null, "That certificate is no longer on this item, so nothing changed.", Strings.ChooseACertificate).ConfigureAwait(true) is not ({ } file, { } field))
         {
             return;
         }
@@ -107,7 +112,7 @@ internal sealed partial class EntryDetailViewModel
         {
             if (KeyHalves.CertificatesOf(file, out var heldKey) is { } certificates)
             {
-                await ReplaceAsync(row, certificates, heldKey ? "The file holds a private key too, which keypaste left out." : null).ConfigureAwait(true);
+                await ReplaceAsync(field, certificates, heldKey ? "The file holds a private key too, which keypaste left out." : null).ConfigureAwait(true);
             }
             else
             {
@@ -118,9 +123,15 @@ internal sealed partial class EntryDetailViewModel
         {
             CryptographicOperations.ZeroMemory(file);
         }
+
+        static bool IsSame(CertificateFacts one, CertificateFacts other) => (one.Subject, one.Issuer, one.Expires) == (other.Subject, other.Issuer, other.Expires);
     }
 
-    private async Task<byte[]?> ReadChosenAsync(EntryFieldRow row, string title)
+    /// <summary>Reads the file the person chooses for a field, and finds that field again, since another program's save can rename it or put something else under its name while they choose.</summary>
+    /// <param name="find">The field as the item holds it now, or null once it is gone.</param>
+    /// <param name="gone">What to say once it is gone.</param>
+    /// <param name="title">The file picker's title.</param>
+    private async Task<(byte[] File, EntryFieldRow Field)?> ReadChosenAsync(Func<EntryFieldRow?> find, string gone, string title)
     {
         if (_picker is null || await _picker.PickKeyFileAsync(title).ConfigureAwait(true) is not { } path)
         {
@@ -130,14 +141,20 @@ internal sealed partial class EntryDetailViewModel
         var failure = string.Empty;
         var file = await Task.Run(() => KeyFile.Read(path, out failure)).ConfigureAwait(true);
 
-        if (StillCanReplace(row))
+        var field = _disposed ? null : find();
+
+        if (!_disposed && field is null)
         {
-            if (file is null)
+            Report(gone);
+        }
+        else if (field is not null && StillCanReplace(field))
+        {
+            if (file is not null)
             {
-                Report(failure);
+                return (file, field);
             }
 
-            return file;
+            Report(failure);
         }
 
         CryptographicOperations.ZeroMemory(file);
@@ -147,20 +164,20 @@ internal sealed partial class EntryDetailViewModel
     private async Task ReplaceAsync(EntryFieldRow row, string value, string? leftOut = null)
     {
         var old = ReadField(row.Name);
-        var unfit = Unfit(row, value);
 
         if (Bare(old) == Bare(value))
         {
             // A held key pastes again and again, and the notice of the first paste says it all while it stands.
-            var same = _replaced is { } last && last.Field == row.Name && OffersUndo?.Invoke(last.Said) == true ? null : $"{row.DisplayName} already holds that one, so nothing changed.";
-            Report(string.Join(' ', new[] { same, unfit }.OfType<string>()) is { Length: > 0 } again ? again : null);
+            var undoes = _replaced is { } last && last.Field == row.Name && OffersUndo?.Invoke(last.Said) == true;
+            var same = undoes ? null : $"{row.DisplayName} already holds that one, so nothing changed.";
+            Report(string.Join(' ', new[] { same, Unfit(row, value, undoes) }.OfType<string>()) is { Length: > 0 } again ? again : null);
             return;
         }
 
-        var item = Name;
         var held = !string.IsNullOrEmpty(old);
 
         var keeps = true;
+        Func<Vault, bool>? undo = null;
 
         // Nothing asks before a replacement, so one that would lose the old value for good is left to Edit.
         var replaced = await WriteOrSayAsync(
@@ -171,8 +188,8 @@ internal sealed partial class EntryDetailViewModel
                     return false;
                 }
 
-                keeps = !held || vault.KeepsNextRevision(name);
-                return keeps && vault.SetFields(name, [new FieldWrite(row.Name, value, Type: row.StoredType)]);
+                keeps = vault.KeepsNextRevision(name);
+                return (keeps || !held) && ChangeField(vault, name, row.Name, keeps, () => vault.SetFields(name, [new FieldWrite(row.Name, value, Type: row.StoredType)]), out undo);
             },
             () => keeps ? null : $"This vault wouldn't keep the old {row.DisplayName} in the item's history, so nothing changed. To replace it for good, open Edit.").ConfigureAwait(true);
 
@@ -181,17 +198,21 @@ internal sealed partial class EntryDetailViewModel
             var replacement = held ? UseText.FieldReplaced(row.DisplayName) : UseText.FieldAdded(row.DisplayName);
             _replaced = (row.Name, replacement);
             ListedFactsChanged?.Invoke(Name);
-            OfferUndo?.Invoke(replacement, row.DisplayName, PutBackField(item), false);
+            OfferUndo?.Invoke(replacement, row.DisplayName, undo, false);
             FieldRebuilt?.Invoke(row.Name);
-            Report(string.Join(' ', new[] { unfit, leftOut }.OfType<string>()) is { Length: > 0 } said ? said : null);
+            Report(string.Join(' ', new[] { Unfit(row, value, undo is not null), leftOut }.OfType<string>()) is { Length: > 0 } said ? said : null);
         }
 
         static string? Bare(string? held) => held?.ReplaceLineEndings("\n").Trim();
     }
 
     /// <summary>What to say when a new key or certificate is not for the other half the item keeps beside it, or when that can't be told; null when it fits or there is none.</summary>
-    private string? Unfit(EntryFieldRow row, string value)
+    /// <param name="row">The field that holds the new one.</param>
+    /// <param name="value">The new key or certificate.</param>
+    /// <param name="undoes">Whether Undo is offered for it.</param>
+    private string? Unfit(EntryFieldRow row, string value, bool undoes)
     {
+        var orUndo = undoes ? ", or undo" : string.Empty;
         var isKey = row.Type == FieldType.PrivateKey;
         var halves = Fields
             .Where(other => isKey ? other.Type == FieldType.Certificate || other.Name is KindFieldNames.PublicKey or KindFieldNames.Fingerprint : other.Type == FieldType.PrivateKey)
@@ -203,11 +224,11 @@ internal sealed partial class EntryDetailViewModel
         if (isKey)
         {
             var stale = halves.Where(half => half.Fits == false).Select(half => half.DisplayName).ToList();
-            return stale.Count > 0 ? $"The new key doesn't fit what this item keeps beside it: {string.Join(", ", stale)}. Replace that too, or undo." : Unsure(halves.Any(half => half.Fits is null));
+            return stale.Count > 0 ? $"The new key doesn't fit what this item keeps beside it: {string.Join(", ", stale)}. Replace that too{orUndo}." : Unsure(halves.Any(half => half.Fits is null));
         }
 
         return halves.Count == 0 || halves.Any(half => half.Fits == true) ? null
-            : halves.TrueForAll(half => half.Fits == false) ? "This certificate doesn't fit the private key kept with it. Replace the key too, or undo."
+            : halves.TrueForAll(half => half.Fits == false) ? $"This certificate doesn't fit the private key kept with it. Replace the key too{orUndo}."
             : Unsure(true);
 
         static string? Unsure(bool unsure) => unsure ? "keypaste can't tell whether this private key and what is kept with it belong together. Check them before you use them." : null;

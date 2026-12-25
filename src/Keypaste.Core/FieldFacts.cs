@@ -16,6 +16,11 @@ public sealed record PrivateKeyFacts(string KeyType, string Fingerprint);
 /// <param name="IsForTls">Whether it is for a server or client connection, or names no purpose; false for an authority's, which signs others.</param>
 public sealed record CertificateFacts(string Subject, string Issuer, DateTimeOffset Expires, IReadOnlyList<string> Names, bool IsForTls);
 
+/// <summary>The certificate an item is the item of, and the field that holds it.</summary>
+/// <param name="Field">The field's name, as the vault holds it.</param>
+/// <param name="Facts">What the certificate says about itself.</param>
+public sealed record CertificateItem(string Field, CertificateFacts Facts);
+
 /// <summary>Reads what identifies a Private key or a Certificate field from its value, so the app can show that instead of the value.</summary>
 public static class FieldFacts
 {

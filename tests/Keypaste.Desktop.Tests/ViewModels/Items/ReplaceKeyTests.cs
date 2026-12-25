@@ -17,6 +17,7 @@ namespace Keypaste.Desktop.Tests.ViewModels.Items;
 public sealed class ReplaceKeyTests : IDisposable
 {
     private const string _unfit = "The new key doesn't fit what this item keeps beside it: Public key. Replace that too, or undo.";
+    private const string _unfitWithoutUndo = "The new key doesn't fit what this item keeps beside it: Public key. Replace that too.";
     private const string _unsure = "keypaste can't tell whether this private key and what is kept with it belong together. Check them before you use them.";
 
     private static readonly EntryName _ssh = new(string.Empty, "deploy");
@@ -180,7 +181,7 @@ public sealed class ReplaceKeyTests : IDisposable
         await Key(detail).PasteKeyCommand!.PressAsync();
 
         Assert.Equal(before, File.ReadAllBytes(_temp.Path_));
-        Assert.Equal("Private key already holds that one, so nothing changed. " + _unfit, context.Entries.Error);
+        Assert.Equal("Private key already holds that one, so nothing changed. " + _unfitWithoutUndo, context.Entries.Error);
     }
 
     [Fact]
@@ -195,7 +196,7 @@ public sealed class ReplaceKeyTests : IDisposable
 
         await Key(detail).PasteKeyCommand!.PressAsync();
 
-        Assert.Equal("Private key already holds that one, so nothing changed. " + _unfit, context.Entries.Error);
+        Assert.Equal("Private key already holds that one, so nothing changed. " + _unfitWithoutUndo, context.Entries.Error);
     }
 
     [Fact]
@@ -357,6 +358,211 @@ public sealed class ReplaceKeyTests : IDisposable
         Assert.Equal("Private key added", context.Entries.Notice);
     }
 
+    /// <summary>With nothing kept, an Undo of a key given to an empty field could never work, so none is offered.</summary>
+    [Fact]
+    public async Task A_key_added_where_history_keeps_nothing_offers_no_Undo()
+    {
+        using var context = Open();
+        Assert.True(context.Vault.SetFields(_ssh, [new FieldWrite("Private key", string.Empty)]));
+
+        foreach (var name in new[] { "one.bin", "two.bin" })
+        {
+            using var content = new MemoryStream(RandomNumberGenerator.GetBytes(3_500_000));
+            Assert.True(context.Vault.AddAttachment(_ssh, name, content, out _));
+        }
+
+        var detail = context.Open(_ssh);
+        context.Clipboard.Plant(Pem(_new));
+
+        await Key(detail).PasteKeyCommand!.PressAsync();
+
+        Assert.Equal(Pem(_new) + "\n", context.Vault.ReadField(_ssh, "Private key"));
+        Assert.Equal("Private key added", context.Entries.Notice);
+        Assert.False(context.Entries.CanUndo);
+        Assert.False(context.Entries.OffersUndoKey);
+        Assert.Equal(_unfitWithoutUndo, context.Entries.Error);
+    }
+
+    [Fact]
+    public async Task Undo_shows_the_old_key_again_on_the_open_page()
+    {
+        using var context = Open();
+        var detail = context.Open(_ssh);
+        var before = Key(detail).KeyText;
+        context.Clipboard.Plant(Pem(_new));
+        await Key(detail).PasteKeyCommand!.PressAsync();
+        Assert.NotEqual(before, Key(detail).KeyText);
+
+        await context.Entries.UndoCommand.PressAsync();
+
+        Assert.Same(detail, context.Entries.Detail);
+        Assert.Equal(before, Key(detail).KeyText);
+    }
+
+    [Fact]
+    public async Task Undo_shows_the_old_certificate_again_on_the_open_page_and_in_the_list()
+    {
+        using var context = Open();
+        Assert.True(context.Vault.SetFields(_tls, [new FieldWrite("Certificate", Certificate(_old, days: 10))]));
+        context.Entries.Reload();
+        var detail = context.Open(_tls);
+        var before = CertificateRow(detail, "Certificate").CertificateExpires;
+        _picker.KeyFilePath = Chosen("renewed.pem", Certificate(_old));
+        await detail.ReplaceCertificateCommand.PressAsync();
+        Assert.False(detail.CertificateExpiresSoon);
+
+        await context.Entries.UndoCommand.PressAsync();
+
+        Assert.True(context.Entries.Selected!.ExpiresSoon);
+        Assert.Same(detail, context.Entries.Detail);
+        Assert.True(detail.CertificateExpiresSoon);
+        Assert.Equal(before, CertificateRow(detail, "Certificate").CertificateExpires);
+    }
+
+    /// <summary>The header warns about the certificate that expires first, so that is the one its Replace… takes the place of.</summary>
+    [Fact]
+    public async Task Replace_in_the_header_takes_the_place_of_the_certificate_the_header_speaks_for()
+    {
+        using var context = Open();
+        var good = Certificate(_old, days: 365);
+        Assert.True(context.Vault.SetFields(_tls, [new FieldWrite("Certificate", good), new FieldWrite("Staging certificate", Certificate(_old, days: 1), Type: FieldType.Certificate)]));
+        context.Entries.Reload();
+        var detail = context.Open(_tls);
+        Assert.True(detail.CertificateExpiresSoon);
+        var renewed = Certificate(_old, days: 200);
+        _picker.KeyFilePath = Chosen("renewed.pem", renewed);
+
+        await detail.ReplaceCertificateCommand.PressAsync();
+
+        Assert.Equal(good, context.Vault.ReadField(_tls, "Certificate"));
+        Assert.Equal(renewed.Trim(), context.Vault.ReadField(_tls, "Staging certificate")!.Trim());
+        Assert.Equal("Staging certificate replaced · the old one is kept in History", context.Entries.Notice);
+        Assert.False(detail.CertificateExpiresSoon);
+    }
+
+    /// <summary>Another program's save can rename the certificate's field while the file is chosen, and put something else under the name it had.</summary>
+    [Fact]
+    public async Task Replace_in_the_header_follows_a_certificate_renamed_while_the_file_was_chosen()
+    {
+        using var context = Open();
+        var detail = context.Open(_tls);
+        var old = context.Vault.ReadField(_tls, "Certificate");
+        var renewed = Certificate(_old, days: 200);
+        _picker.KeyFilePath = Chosen("renewed.pem", renewed);
+        _picker.WhileKeyFilePickerOpen = () =>
+        {
+            Assert.True(context.Vault.SetFields(_tls, [new FieldWrite("Old site", old, Type: FieldType.Certificate), new FieldWrite("Certificate", "theirs", Type: FieldType.Text)]));
+            context.Entries.ShowChangeFromElsewhere();
+        };
+
+        await detail.ReplaceCertificateCommand.PressAsync();
+
+        Assert.Equal("theirs", context.Vault.ReadField(_tls, "Certificate"));
+        Assert.Equal(renewed.Trim(), context.Vault.ReadField(_tls, "Old site")!.Trim());
+    }
+
+    /// <summary>With the certificate itself gone or renewed meanwhile, the file chosen for it takes no other's place.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Replace_in_the_header_stops_once_its_certificate_is_gone(bool renewedElsewhere)
+    {
+        using var context = Open();
+        Assert.True(context.Vault.SetFields(_tls, [new FieldWrite("Staging certificate", Certificate(_old, days: 200), Type: FieldType.Certificate)]));
+        context.Entries.Reload();
+        var detail = context.Open(_tls);
+        var staging = context.Vault.ReadField(_tls, "Staging certificate");
+        var theirs = renewedElsewhere ? Certificate(_old, days: 300) : null;
+        _picker.KeyFilePath = Chosen("renewed.pem", Certificate(_old, days: 365));
+        _picker.WhileKeyFilePickerOpen = () =>
+        {
+            Assert.True(theirs is null ? context.Vault.RemoveField(_tls, "Certificate") : context.Vault.SetFields(_tls, [new FieldWrite("Certificate", theirs)]));
+            context.Entries.ShowChangeFromElsewhere();
+        };
+
+        await detail.ReplaceCertificateCommand.PressAsync();
+
+        Assert.Equal((theirs, staging), (context.Vault.ReadField(_tls, "Certificate"), context.Vault.ReadField(_tls, "Staging certificate")));
+        Assert.Equal("That certificate is no longer on this item, so nothing changed.", context.Entries.Error);
+        Assert.Null(context.Entries.Notice);
+    }
+
+    [Fact]
+    public async Task An_imported_key_leaves_what_took_its_fields_name_while_the_file_was_chosen()
+    {
+        using var context = Open();
+        var detail = context.Open(_ssh);
+        _picker.KeyFilePath = Chosen("new.pem", Pem(_new));
+        _picker.WhileKeyFilePickerOpen = () =>
+        {
+            Assert.True(context.Vault.RemoveField(_ssh, "Private key"));
+            Assert.True(context.Vault.SetFields(_ssh, [new FieldWrite("Private key", "theirs", Type: FieldType.Text)]));
+            context.Entries.ShowChangeFromElsewhere();
+        };
+
+        await Key(detail).ImportKeyCommand!.PressAsync();
+
+        Assert.Equal("theirs", context.Vault.ReadField(_ssh, "Private key"));
+        Assert.Equal("Private key is no longer on this item.", context.Entries.Error);
+    }
+
+    /// <summary>Undo takes back this one replacement, never what another program saved in the item around it.</summary>
+    [Theory]
+    [InlineData("before the replacement", 1)]
+    [InlineData("before the replacement", 3)]
+    [InlineData("after it", 1)]
+    [InlineData("after it", 3)]
+    [InlineData("just before Undo", 1)]
+    [InlineData("just before Undo", 3)]
+    public async Task Undo_keeps_what_another_program_saved(string when, int edits)
+    {
+        using var context = Open(merges: true);
+        var detail = context.Open(_ssh);
+        context.Clipboard.Plant(Pem(_new));
+
+        if (when == "before the replacement")
+        {
+            SaveElsewhere("Passphrase", "SENTINEL-THEIRS", edits);
+        }
+
+        await Key(detail).PasteKeyCommand!.PressAsync();
+        Assert.Equal(Pem(_new) + "\n", context.Vault.ReadField(_ssh, "Private key"));
+
+        if (when != "before the replacement")
+        {
+            SaveElsewhere("Passphrase", "SENTINEL-THEIRS", edits);
+        }
+
+        if (when == "after it")
+        {
+            Assert.True(context.Session.Merge()!.Merged);
+        }
+
+        await context.Entries.UndoCommand.PressAsync();
+
+        Assert.Null(context.Entries.Error);
+        using var file = ClaimedVault.Open(_temp.Path_, TempVault.Password);
+        Assert.Equal((Pem(_old), "SENTINEL-THEIRS"), (file.ReadField(_ssh, "Private key"), file.ReadField(_ssh, "Passphrase")));
+        Assert.Equal((FieldType.PrivateKey, true), file.Fields(_ssh)!.Where(field => field.Name == "Private key").Select(field => (field.Type!.Value, field.IsProtected)).Single());
+    }
+
+    /// <summary>A key another program saved over the replacement isn't this one's to take back.</summary>
+    [Fact]
+    public async Task Undo_leaves_a_key_another_program_put_in_the_same_field()
+    {
+        using var context = Open(merges: true);
+        var detail = context.Open(_ssh);
+        context.Clipboard.Plant(Pem(_new));
+        await Key(detail).PasteKeyCommand!.PressAsync();
+        SaveElsewhere("Private key", "SENTINEL-THIRD-KEY", edits: 1);
+        Assert.True(context.Session.Merge()!.Merged);
+
+        await context.Entries.UndoCommand.PressAsync();
+
+        Assert.Equal("SENTINEL-THIRD-KEY", context.Vault.ReadField(_ssh, "Private key"));
+        Assert.Equal(EntriesViewModel.CouldNotUndo, context.Entries.Error);
+    }
+
     [Fact]
     public async Task A_renewed_certificate_of_the_same_key_is_taken_without_a_warning()
     {
@@ -438,6 +644,21 @@ public sealed class ReplaceKeyTests : IDisposable
 
     private static EntryFieldRow Key(EntryDetailViewModel detail) => detail.Fields.Single(field => field.Name == "Private key");
 
+    private static EntryFieldRow CertificateRow(EntryDetailViewModel detail, string name) => detail.Fields.Single(field => field.Name == name);
+
+    /// <summary>As another program writes the item: each edit a version of its own, and one save.</summary>
+    private void SaveElsewhere(string field, string value, int edits)
+    {
+        using var other = ClaimedVault.Open(_temp.Path_, TempVault.Password);
+
+        for (var edit = 1; edit <= edits; edit++)
+        {
+            Assert.True(other.SetFields(_ssh, [new FieldWrite(field, edit == edits ? value : $"draft {edit}")]));
+        }
+
+        other.Save();
+    }
+
     private static string Pem(ECDsa key) => key.ExportPkcs8PrivateKeyPem();
 
     private static string Certificate(ECDsa key, int days = 90)
@@ -446,7 +667,7 @@ public sealed class ReplaceKeyTests : IDisposable
         return certificate.ExportCertificatePem();
     }
 
-    private UnlockedScreens Open() => new(_temp.Path_, TempVault.Password, picker: _picker);
+    private UnlockedScreens Open(bool merges = false) => new(_temp.Path_, TempVault.Password, home: merges ? _temp.Home : null, picker: _picker, merges: merges);
 
     private string Chosen(string name, string text)
     {

@@ -169,6 +169,38 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.NotNull(_session.Unlocked.Find(new EntryName(string.Empty, "gmail")));
     }
 
+    /// <summary>The notice's Undo of a move takes the item out of the folder in view, and an edit of it stays open, typed in or not.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Undo_of_a_move_leaves_an_edit_of_the_moved_item_open(bool typed)
+    {
+        using var shell = Shell();
+        var entries = Items(shell);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        entries.Chosen = [entries.Selected];
+        Assert.True(entries.MoveChosenAsync("Work/AWS").Finish());
+        shell.SelectedSidebarRow = Folder(shell, "Work / AWS");
+        entries = Items(shell);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+
+        if (typed)
+        {
+            detail.DraftUsername = "half-typed";
+        }
+
+        Assert.Single(shell.Toasts.Shown).ActCommand.Execute(null);
+        Eventually.Holds(() => shell.Toasts.Shown.Any(toast => toast.Message == EntriesViewModel.UndoneBesideForm), TimeSpan.FromSeconds(30), "Undo never said it was done");
+
+        Assert.NotNull(_session.Unlocked!.Find(new EntryName("Work", "github")));
+        Assert.Same(detail, Items(shell).Detail);
+        Assert.True(detail.IsEditing);
+        Assert.Equal(typed ? "half-typed" : "me", detail.DraftUsername);
+        Assert.Equal("1", Folder(shell, "Work").Count);
+    }
+
     /// <summary>Undo of a move puts back every item or none: one item's old folder gone since leaves both where the move put them, and says so.</summary>
     [Fact]
     public void Undoing_a_move_one_item_cannot_return_from_moves_none_back()

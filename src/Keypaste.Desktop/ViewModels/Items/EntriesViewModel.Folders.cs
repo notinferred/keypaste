@@ -286,7 +286,7 @@ internal sealed partial class EntriesViewModel
 
     /// <summary>
     /// Shows where everything is once items or folders changed place, whichever way: the list, its sections by folder and the open item's
-    /// pane. The open item closes where the list no longer holds it, unless it has an unsaved edit.
+    /// pane. The open item closes where the list no longer holds it, unless a form is open.
     /// </summary>
     /// <param name="from">A folder renamed or deleted, by the path it had, or null when only items moved.</param>
     /// <param name="to">The path it has now, or null once deleted.</param>
@@ -307,7 +307,7 @@ internal sealed partial class EntriesViewModel
         }
 
         _pinned = null;
-        ReadList(holdsOpenItem: UnsavedDraft is not null);
+        ReadList(holdsOpenItem: !HoldsNoForm);
     }
 
     /// <summary>The path a folder beneath <paramref name="from"/> has once that folder is at <paramref name="to"/>, or null once it is deleted.</summary>

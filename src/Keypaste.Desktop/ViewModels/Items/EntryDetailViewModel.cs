@@ -2084,7 +2084,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag))];
             Kind = vault.Find(Name) is { } entry ? EntryKinds.Of(entry) : Kind;
-            ItemCertificate = vault.ReadCertificateItem(Name);
+            var certificate = vault.ReadCertificateItem(Name);
+            _certificateField = certificate?.Field;
+            ItemCertificate = certificate?.Facts;
             Exclusions = vault.ReadExclusions(Name) ?? Exclusions;
             ReadNotesStartHidden(vault);
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
@@ -2302,12 +2304,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         var shown = row.DisplayName;
         var saidKept = KeepsRemovedField;
         var kept = true;
+        Func<Vault, bool>? undo = null;
 
         var removed = await WriteAsync(
             (vault, name) =>
             {
                 kept = vault.KeepsNextRevision(name);
-                return (kept || !saidKept) && row.RemoveFrom(vault, name);
+                return (kept || !saidKept) && ChangeField(vault, name, row.StoredName!, kept, () => row.RemoveFrom(vault, name), out undo);
             },
             $"{shown} is no longer on this item.").ConfigureAwait(true);
 
@@ -2315,8 +2318,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             RemovingField = null;
 
-            // The deletion is the item's newest revision, so Undo makes the one before it current again; any later write ends the offer.
-            OfferUndo?.Invoke(UseText.FieldDeleted(shown, kept), shown, kept ? PutBackField(Name) : null, true);
+            OfferUndo?.Invoke(UseText.FieldDeleted(shown, kept), shown, undo, true);
         }
         else if (saidKept && !kept)
         {

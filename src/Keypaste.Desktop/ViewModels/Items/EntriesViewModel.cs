@@ -1058,7 +1058,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             })];
     }
 
-    /// <summary>Reads the vault again after a merge or a terminal's edit, and the open item too, which <see cref="Reload"/> leaves to the pane that made the change; a draft or an edit holds this off until its form closes.</summary>
+    /// <summary>Reads the vault again after a merge, a terminal's edit or an undo, and the open item too, which <see cref="Reload"/> leaves to the pane that made the change; a draft or an edit holds this off until its form closes.</summary>
     /// <remarks>A renamed item already has a new pane, and a removed one none.</remarks>
     internal void ShowChangeFromElsewhere()
     {
@@ -1077,6 +1077,18 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         if (open is not null && ReferenceEquals(open, Detail))
         {
             open.ReadAgain();
+        }
+    }
+
+    /// <summary>Shows an item an undo changed or put back, its open pane too, whose rows still hold what the change left; a form open by then stays, and the change shows once it closes.</summary>
+    private void ShowPutBack(EntryName name, AppVaultSession vault)
+    {
+        var holdsNoForm = HoldsNoForm;
+        ShowChangeFromElsewhere();
+
+        if (holdsNoForm)
+        {
+            SelectIfListed(name, vault);
         }
     }
 
@@ -1240,7 +1252,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         detail.OpenStage = stage => OpenStage?.Invoke(stage, session);
         detail.OpenAgents = () => OpenAgents?.Invoke(session);
         detail.OffersUndo = said => CanUndo && Notice == said;
-        detail.OfferUndo = (notice, field, reverse, deletes) => Offer(reverse is null ? null : new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true, Deletes: deletes), notice, field);
+        detail.OfferUndo = (notice, field, reverse, deletes) => Offer(reverse is null ? null : new Undoable(reverse, () => ShowPutBack(name, session), Vault: session, Linked: true, Deletes: deletes), notice, field);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
     }
 
@@ -1668,7 +1680,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             outcome == DeletionOutcome.Recycled
                 ? new Undoable(
                     vault => PutBack(vault, recycled),
-                    () => Reselect(row.Name, session),
+                    () => ShowPutBack(row.Name, session),
                     Restores: true,
                     Vault: session)
                 : null,
@@ -1682,6 +1694,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         vault.RestoreRecycled(recycled) is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot;
 
     internal const string CouldNotUndo = "That could not be undone, because the vault has changed since. Nothing was changed. Make the change by hand.";
+
+    /// <summary>What an undo says beside a form it left open, since what it changed may not show until the form closes.</summary>
+    internal const string UndoneBesideForm = "Undone. What you have open stays as it was.";
 
     /// <summary>Reverses the last delete, move, duplicate or folder's deletion through its inverse write.</summary>
     [RelayCommand(CanExecute = nameof(CanUndo))]
@@ -1716,10 +1731,16 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
+
+        if (!HoldsNoForm)
+        {
+            Toast?.Invoke(UndoneBesideForm, ToastTone.Success);
+        }
+
         last.Show();
     }
 
-    /// <summary>Whether no form or draft on this screen would be left behind by a drag taking an item or a file to its item.</summary>
+    /// <summary>Whether no form or draft on this screen would be left behind by a drag taking an item or a file to its item, or by an undo showing what it changed.</summary>
     internal bool HoldsNoForm => UnsavedDraft is null && !IsAdding && Detail is not { IsEditing: true };
 
     /// <summary>Follows an item an edit gave another title.</summary>
@@ -1781,7 +1802,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Pin(made, session);
         Reselect(made, session);
         Offer(
-            new Undoable(vault => vault.RemoveEntry(made, out _) != DeletionOutcome.NothingMatched, () => Reselect(row.Name, session), Vault: session),
+            new Undoable(vault => vault.RemoveEntry(made, out _) != DeletionOutcome.NothingMatched, () => ShowPutBack(row.Name, session), Vault: session),
             Duplicated(row.Title, made.Title, write.Value.Dropped));
     }
 

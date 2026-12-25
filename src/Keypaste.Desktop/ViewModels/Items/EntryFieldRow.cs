@@ -307,6 +307,8 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
 
     internal override IReadOnlyList<string> ReadNames => [Name];
 
+    internal override string StoredName => Name;
+
     internal override bool IsVariable => EnvConvention.IsVariableField(Name, Owner.Name.Title);
 
     internal override bool RemoveFrom(Vault vault, EntryName item) => vault.RemoveField(item, Name);
