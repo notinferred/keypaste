@@ -126,12 +126,12 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         LoadWords = AwaitsLoad ? LoadWordsOf(agent!) : [];
 
         AgentSettingRow.Show(Uses, IsBesideAll ? [] : [.. _page.CanUse().Select(row => Said(row, row.Name))]);
-        AgentSettingRow.Show(Others, IsBesideAll ? [] : [Seen(), .. Reading(), .. Changing(), Suggests()]);
+        AgentSettingRow.Show(Others, IsBesideAll ? [] : [Seen(), .. Reading(), .. Changing(), .. Suggesting()]);
         AgentSettingRow.Show(Own, !IsBesideAll ? [] :
         [
             .. _page.Overrides().Select(row => Said(row, row.Name)),
             .. _page.HasOwnSight ? [Seen()] : (IEnumerable<AgentSettingWords>)[],
-            .. _page.HasOwnSuggest ? [Suggests()] : (IEnumerable<AgentSettingWords>)[],
+            .. _page.HasOwnSuggest ? Suggesting() : [],
         ]);
 
         Today.Clear();
@@ -226,6 +226,8 @@ internal sealed partial class AgentPageViewModel : ObservableObject
             ],
         };
     }
+
+    private IEnumerable<AgentSettingWords> Suggesting() => AgentAccessPage.OffersSuggesting ? [Suggests()] : [];
 
     private AgentSettingWords Suggests()
     {

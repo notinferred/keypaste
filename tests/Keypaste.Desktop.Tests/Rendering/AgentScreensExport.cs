@@ -99,9 +99,13 @@ public sealed class AgentScreensExport
         Screen("AA2-agent-page-override", new AgentsSample().WithThree().Keep(_cursor, "prod", AccessRule.Block), on => on.Screen.Open(on.Screen.Agents[1]));
         Screen("AA2-agent-page-change", new AgentsSample().WithClaude().WithDeeds().Keep(Who.AllAgents, "dev", AccessRule.Allow), on => on.OpenMenu("keypaste-services dev"));
         Screen("AA2-agent-page-exceptions", Excepted(), _ => { });
+        Screen("AA2-agent-page-reading-open", Marked(), on =>
+        {
+            on.Row("Read values into the conversation").PressCommand.Execute(null);
+            on.ScrollTo(200);
+        });
         Screen("AA2-agent-page-not-loaded", Claude(AgentPresence.NotLoaded), _ => { });
         Screen("AA2-agent-page-can-see", Claude(), on => on.OpenMenu("Can see"));
-        Screen("AA2-agent-page-suggest-settings", Claude(), on => on.OpenMenu("Suggest settings"));
         Screen("AA2-agent-page-can-see-all-items", Claude(), on =>
         {
             Kept(on, "Projects…", picker => picker.Tiles[0].IsTaken = true);
@@ -134,12 +138,20 @@ public sealed class AgentScreensExport
         var place = on.Access.Place("keypaste-services", "dev");
         AccessPlace vault = new() { Vault = on.Access.Current.Vault };
         Say(AccessActions.Use, vault with { Stages = StageKind.Production }, null, AccessRule.Block);
-        Say(AccessActions.Use | AccessActions.Make, vault with { Project = place.ProjectId, Names = new ProjectNames(place.Project, null) }, null, AccessRule.Allow);
+        Say(AccessActions.Use, vault with { Project = place.ProjectId, Names = new ProjectNames(place.Project, null) }, null, AccessRule.Allow);
         Say(AccessActions.Read | AccessActions.Use, vault, new RuledType(FieldType.Certificate), AccessRule.Block);
         return on;
 
         void Say(AccessActions actions, AccessPlace at, RuledType? kind, AccessRule answer) =>
             on.Access.Keep(on.Access.Current.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, actions, at, kind, answer)));
+    }
+
+    // Reading, with keys the person marked not secret.
+    private static AgentsSample Marked()
+    {
+        var on = Claude();
+        on.KeysNotSecret = 2;
+        return on;
     }
 
     private static AgentsSample Made() => new AgentsSample().WithClaude().WithDeeds(made: true).Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);

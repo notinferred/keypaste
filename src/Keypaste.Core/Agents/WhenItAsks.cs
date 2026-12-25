@@ -12,6 +12,6 @@ public enum WhenItAsks
     /// <summary>As the rows say, which match none of the others.</summary>
     Picked = 2,
 
-    /// <summary>Not for using keys or making new ones; private keys, passkeys, reading and other changes still ask.</summary>
+    /// <summary>Not for using keys; private keys, passkeys, reading and other changes still ask.</summary>
     Never = 3,
 }

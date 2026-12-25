@@ -38,7 +38,7 @@ public sealed class AgentYesTests : IDisposable
     {
         TheoryData<AskedFor, YesSize, bool, bool, bool, string> all = [];
 
-        foreach (var asked in new[] { AskedFor.Command, AskedFor.WebRequest, AskedFor.Read, AskedFor.Make, AskedFor.Save, AskedFor.Rename, AskedFor.Trash, AskedFor.DeleteForever, AskedFor.Replace, AskedFor.Pick })
+        foreach (var asked in new[] { AskedFor.Command, AskedFor.WebRequest, AskedFor.Read, AskedFor.Save, AskedFor.Rename, AskedFor.Trash, AskedFor.DeleteForever, AskedFor.Pick })
         {
             foreach (var size in new[] { YesSize.Key, YesSize.Environment, YesSize.Project, YesSize.Projects, YesSize.Sight })
             {
@@ -72,7 +72,7 @@ public sealed class AgentYesTests : IDisposable
         var yes = AgentYes.First(ask, _vault, _now)! with
         {
             Size = size,
-            With = switches ? AccessActions.Make | AccessActions.Replace | AccessActions.DeleteForever : _none,
+            With = switches ? AccessActions.DeleteForever : _none,
             WithPrivateKeys = privateKeys,
             ForAllAgents = forAll,
             Until = until switch { "keypaste locks" => AccessEnd.AtLock, "18:00 today" => AccessEnd.At(_six), _ => null },
@@ -93,7 +93,7 @@ public sealed class AgentYesTests : IDisposable
 
     private static IReadOnlyList<(AskedFor, YesSize)> NotOffered { get; } =
     [
-        (AskedFor.Make, YesSize.Key), (AskedFor.Save, YesSize.Key),
+        (AskedFor.Save, YesSize.Key),
         (AskedFor.Pick, YesSize.Environment), (AskedFor.Pick, YesSize.Project), (AskedFor.Pick, YesSize.Projects), (AskedFor.Pick, YesSize.Sight),
     ];
 
@@ -134,15 +134,8 @@ public sealed class AgentYesTests : IDisposable
 
         foreach (var place in _vault.Places)
         {
-            var isInside = covered switch
-            {
-                "shopfront dev keys" or "shopfront dev" => place is { Project: "shopfront", Environment: "dev" },
-                "shopfront, all environments" or "shopfront" => place.Project == "shopfront",
-                "All projects" or "Everything it can see" => true,
-                _ => false,
-            };
             var answer = access.RequestForNewItem(_claude, AccessActions.Make, "password", new RuledType(FieldType.Secret), place.Tags, []).Decide(at).Answer;
-            Assert.True((holds && isInside && IsOn(rows, "Make new secrets")) == (answer == AccessRule.Allow), $"\"{label}: {covered}\" left making in {place.Project} {place.Environment} at {answer}");
+            Assert.True(answer == AccessRule.Ask, $"\"{label}: {covered}\" left making in {place.Project} {place.Environment} at {answer}");
         }
     }
 
@@ -151,7 +144,7 @@ public sealed class AgentYesTests : IDisposable
         AccessActions.Read => "Read values",
         AccessActions.Commands or AccessActions.WebRequests => "Use",
         AccessActions.Save => "Save keys it was given",
-        AccessActions.Edit => "Edit, move and Trash",
+        AccessActions.Edit => "Move to Trash or mark expired",
         AccessActions.Replace => "Replace secrets",
         _ => "Delete forever",
     };
@@ -173,18 +166,24 @@ public sealed class AgentYesTests : IDisposable
         Assert.Equal(AccessRule.Ask, Ask(AskedFor.Command).Decide(_vault.Current, _now).Answer);
     }
 
-    /// <summary>Using brings making with it, so a yes with Make new secrets off has to say that making asks.</summary>
-    [Fact]
-    public void WithMakingOff_MakingAsks()
+    /// <summary>A yes says nothing of making or replacing secrets, which its card doesn't show.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AfterAYesToUse_MakingAsks(bool forAll)
     {
-        var yes = AgentYes.First(Ask(AskedFor.Command), _vault, _now)!;
-        _vault.Keep(YesTerms.Of(yes with { With = _none }, _vault, _now));
+        var yes = AgentYes.First(Ask(AskedFor.Command), _vault, _now)! with { ForAllAgents = forAll };
+        var before = Hidden();
+        _vault.Keep(YesTerms.Of(yes, _vault, _now));
 
+        Assert.Equal(before, Hidden());
         Assert.Equal(AccessRule.Allow, Ask(AskedFor.Command).Decide(_vault.Current, _now).Answer);
         Assert.Equal(AccessRule.Ask, Ask(AskedFor.Make).Decide(_vault.Current, _now).Answer);
+
+        List<AccessSentence> Hidden() => [.. _vault.Current.Sentences.Access.Where(sentence => (sentence.Actions & (AccessActions.Make | AccessActions.Replace)) != 0)];
     }
 
-    /// <summary>What was set to never isn't offered as a switch, and a yes given beside it leaves it never.</summary>
+    /// <summary>A yes to use leaves making never where it was.</summary>
     [Fact]
     public void ANeverOnMaking_IsLeftAlone()
     {
@@ -222,12 +221,13 @@ public sealed class AgentYesTests : IDisposable
     [Theory]
     [InlineData(AskedFor.Add)]
     [InlineData(AskedFor.MoveIn)]
+    [InlineData(AskedFor.Make)]
+    [InlineData(AskedFor.Replace)]
     public void AYesForOneTime_IsOfferedNoLastingYes(AskedFor asked) => Assert.Null(AgentYes.First(Ask(asked), _vault, _now));
 
     [Theory]
     [InlineData(AskedFor.Command, YesSize.Environment)]
     [InlineData(AskedFor.Read, YesSize.Key)]
-    [InlineData(AskedFor.Make, YesSize.Environment)]
     [InlineData(AskedFor.Rename, YesSize.Project)]
     [InlineData(AskedFor.DeleteForever, YesSize.Key)]
     [InlineData(AskedFor.Pick, YesSize.Key)]

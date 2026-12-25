@@ -13,8 +13,11 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
 {
     private (LinkedAccess Access, AccessRows Rows)? _read;
 
-    /// <summary>What adding and changing items is made of, in the order it is shown.</summary>
-    public static IReadOnlyList<AccessActions> Changes { get; } = [AccessActions.Make, AccessActions.Save, AccessActions.Edit, AccessActions.Replace, AccessActions.DeleteForever];
+    /// <summary>What adding and changing items is made of, in the order it is shown. Making and replacing secrets aren't here until agents can.</summary>
+    public static IReadOnlyList<AccessActions> Changes { get; } = [AccessActions.Save, AccessActions.Edit, AccessActions.DeleteForever];
+
+    /// <summary>Whether a page offers when an agent may suggest a setting, which none can yet.</summary>
+    public static bool OffersSuggesting => false;
 
     /// <summary>Whose page it is.</summary>
     public Who Who => who;
@@ -36,7 +39,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
     public IReadOnlyList<AccessRow> Overrides() => [.. new[] { AccessActions.Use, AccessActions.Read }.Concat(Changes).SelectMany(Rows.Own)];
 
     /// <summary>How many things this agent has that all agents don't.</summary>
-    public int OverrideCount => Overrides().Count + (HasOwnSight ? 1 : 0) + (HasOwnSuggest ? 1 : 0);
+    public int OverrideCount => Overrides().Count + (HasOwnSight ? 1 : 0) + (OffersSuggesting && HasOwnSuggest ? 1 : 0);
 
     /// <summary>Whether what it can see is set for it alone.</summary>
     public bool HasOwnSight => reader.Current.Sentences.Seen.Any(sentence => !sentence.IsDefault && !sentence.HasEnded && sentence.Who == who && IsHere(sentence.Place));
@@ -77,24 +80,20 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         List<(AccessActions Actions, AccessPlace Place, AccessRule Answer)[]> ways = when switch
         {
             WhenItAsks.EveryTime => [[(AccessActions.Use, every, AccessRule.Ask)], [(AccessActions.Use, seen, AccessRule.Ask), (AccessActions.Use, every, AccessRule.Ask)]],
-            WhenItAsks.Never => [[(AccessActions.Use | AccessActions.Make, seen, AccessRule.Allow)]],
+            WhenItAsks.Never => [[(AccessActions.Use, seen, AccessRule.Allow)]],
             _ => [[], [(AccessActions.Use, seen, AccessRule.Ask)]],
         };
 
-        // What is said of making alone stays, unless the choice is about making too.
         var cleared = access.Sentences.Access.Where(sentence => IsMine(sentence) && sentence.Kind is null && AccessRows.IsWide(sentence.Place) && sentence.Place.Vault == access.Vault && (sentence.Actions & AccessActions.Use) == AccessActions.Use)
-            .Aggregate(access.Sentences, (kept, sentence) => Without(kept, sentence, sentence.Answer == AccessRule.Block ? AccessActions.Use : AccessActions.Use | AccessActions.Make));
-        cleared = when != WhenItAsks.Never ? cleared
-            : cleared.Access.Where(sentence => IsMine(sentence) && sentence.Kind is null && IsWhole(sentence.Place)).Aggregate(cleared, (kept, sentence) => Without(kept, sentence, AccessActions.Make));
+            .Aggregate(access.Sentences, (kept, sentence) => Without(kept, sentence, AccessActions.Use));
 
-        return Best(before, from writer in Writers from way in ways select Write(writer, way), IsNamed, probe => IsNamed(probe) && !probe.Kind.NamedOnly && probe.Action != AccessActions.Make, when == WhenItAsks.Never ? AccessRule.Allow : AccessRule.Ask,
+        return Best(before, from writer in Writers from way in ways select Write(writer, way), IsNamed, probe => IsNamed(probe) && !probe.Kind.NamedOnly, when == WhenItAsks.Never ? AccessRule.Allow : AccessRule.Ask,
             after => new AgentAccessPage(new Fixed(reader, after), who, isAlone, now, itemName).When() == when);
 
         AccessSentences Write(Who by, (AccessActions Actions, AccessPlace Place, AccessRule Answer)[] way) => way.Aggregate(cleared, (kept, one) =>
             reader.Read(kept).With(new AccessSentence(AccessStatement.NewId(), by, one.Actions, one.Place, null, one.Answer)));
 
-        // Making goes by using, so it moves with it.
-        bool IsNamed(AccessProbe probe) => named.Exists(row => before.IsOf(row, rows, probe, isNever: true) || (probe.Action == AccessActions.Make && before.IsOf(row with { Actions = AccessActions.Make }, rows, probe, isNever: true)));
+        bool IsNamed(AccessProbe probe) => named.Exists(row => before.IsOf(row, rows, probe, isNever: true));
     };
 
     /// <summary>
@@ -178,8 +177,6 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
 
     private AccessSentences Written(LinkedAccess access, AccessSentences kept, AccessRow row, AccessRule answer, AccessEnd? end, IReadOnlyList<Who> writers, bool isAdded = false)
     {
-        // What is asked of making where the row isn't about it.
-        var making = (row.Actions & AccessActions.Use) != 0 ? AccessActions.Make : AccessActions.None;
         var before = RowsOf(access, also: row.Place);
         var rows = (row.Actions & AccessActions.Use) != 0 ? before.Using() : before.Doing(row.Actions);
 
@@ -187,10 +184,9 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         List<AccessRow> replaced = [.. rows.Where(other => other.Key == row.Key || (isAdded && other.Kinds.Count == 0 && (AccessRows.IsSame(other.Place, row.Place) || (row.Place is { Item: { } item, Field: null } && other.Place.Item == item))))];
         var others = rows.Except(replaced).ToList();
         var isNever = answer == AccessRule.Block || row.Answer == AccessRule.Block || replaced.Exists(other => other.Answer == AccessRule.Block);
-        return Best(before, Ways(), IsNamed, probe => IsNamed(probe) && probe.Action != making && (answer == AccessRule.Block || !probe.Kind.NamedOnly || row.Kinds.Contains(probe.Kind)), answer, _ => true, IsHeld);
+        return Best(before, Ways(), IsNamed, probe => IsNamed(probe) && (answer == AccessRule.Block || !probe.Kind.NamedOnly || row.Kinds.Contains(probe.Kind)), answer, _ => true, IsHeld);
 
-        // Making goes by using, so it moves with it.
-        bool IsNamed(AccessProbe probe) => before.IsOf(row, others, probe, isNever) || (probe.Action == making && before.IsOf(row with { Actions = AccessActions.Make }, others, probe, isNever));
+        bool IsNamed(AccessProbe probe) => before.IsOf(row, others, probe, isNever);
 
         // Of two rows that don't hold each other the stricter answers, so none of them is loosened past what the other says.
         bool IsHeld(AccessProbe probe, AccessRule next) => others.Exists(other => other.IsOwn && AccessRows.IsLooser(next, other.Answer)
@@ -233,7 +229,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
     // The first way that gives the answer to everything named and moves nothing else; short of that, the one that gives it to most and moves nothing.
     private AccessSentences Best(AccessRows before, IEnumerable<AccessSentences> ways, Func<AccessProbe, bool> isNamed, Func<AccessProbe, bool> isCounted, AccessRule answer, Func<LinkedAccess, bool> isRight, Func<AccessProbe, AccessRule, bool>? isHeld = null)
     {
-        var probes = before.Probes(AccessRows.Every);
+        var probes = before.Probes(AccessRows.Shown);
         var named = probes.Select(isNamed).ToList();
         var counted = probes.Select(isCounted).ToList();
         (AccessSentences? Way, int Short) best = (null, int.MaxValue);
@@ -241,7 +237,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         foreach (var way in ways)
         {
             var read = reader.Read(way);
-            var after = RowsOf(read, before.Spots).Probes(AccessRows.Every, before);
+            var after = RowsOf(read, before.Spots).Probes(AccessRows.Shown, before);
 
             if (after.Where((probe, index) => (!named[index] && (probe.Now.Answer != probes[index].Now.Answer || probe.IfSeen.Answer != probes[index].IfSeen.Answer))
                 || (AccessRows.IsLooser(probe.IfSeen.Answer, probes[index].IfSeen.Answer) && isHeld?.Invoke(probes[index], probe.IfSeen.Answer) == true)).Any())
@@ -265,12 +261,9 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         return best.Way ?? reader.Current.Sentences;
     }
 
-    private static bool IsWhole(AccessPlace place) => AccessRows.IsWide(place) && place.Stages is null;
-
-    // A yes or an ask for using keys takes making them with it, which goes by using them; a never on making stays until its own row is changed.
     private static AccessSentences Cleared(AccessSentences sentences, AccessRow row, Who target, AccessRule? only = null) => sentences.Access
         .Where(sentence => !sentence.IsDefault && sentence.Who == target && (only is null || sentence.Answer == only) && AccessRows.IsSame(sentence.Place, row.Place) && (sentence.Kind is { } kind ? row.Kinds.Contains(kind) : row.Kinds.Count == 0))
-        .Aggregate(sentences, (kept, sentence) => Without(kept, sentence, row.Actions == AccessActions.Use && (sentence.Actions & AccessActions.Use) != 0 && sentence.Answer != AccessRule.Block ? row.Actions | AccessActions.Make : row.Actions));
+        .Aggregate(sentences, (kept, sentence) => Without(kept, sentence, row.Actions));
 
     private static AccessSentences Without(AccessSentences sentences, AccessSentence one, AccessActions actions) => sentences with
     {

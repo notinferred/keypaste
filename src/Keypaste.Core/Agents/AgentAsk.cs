@@ -115,11 +115,10 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>What Always allow would answer from then on; nothing where a yes is only ever for this one time.</summary>
     public AccessActions Lasting => For switch
     {
-        AskedFor.Command or AskedFor.WebRequest or AskedFor.Make or AskedFor.Pick or AskedFor.Setting => AccessActions.Use,
+        AskedFor.Command or AskedFor.WebRequest or AskedFor.Pick or AskedFor.Setting => AccessActions.Use,
         AskedFor.Read => AccessActions.Read,
         AskedFor.Save => AccessActions.Save,
         AskedFor.Rename or AskedFor.Edit or AskedFor.Trash => AccessActions.Edit,
-        AskedFor.Replace => AccessActions.Replace,
         AskedFor.DeleteForever => AccessActions.DeleteForever,
         _ => AccessActions.None,
     };
@@ -131,6 +130,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
         AskedFor.WebRequest => AccessActions.WebRequests,
         AskedFor.Make or AskedFor.Add => AccessActions.Make,
         AskedFor.MoveIn => AccessActions.Edit,
+        AskedFor.Replace => AccessActions.Replace,
         _ => Lasting,
     };
 

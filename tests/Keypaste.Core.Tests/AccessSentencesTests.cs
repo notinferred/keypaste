@@ -188,6 +188,22 @@ public sealed class AccessSentencesTests
         Assert.Equal(AccessRule.Block, Decide([never with { Kind = _private }, Says(_claude, AccessActions.Use, _shopfront, AccessRule.Allow)], _inDev, _dev, _private));
     }
 
+    /// <summary>No screen says a yes covers making or replacing secrets, so a request for either asks where the sentences allow it, and a never stays one.</summary>
+    [Theory]
+    [InlineData(AccessActions.Make)]
+    [InlineData(AccessActions.Replace)]
+    public void MakingAndReplacing_AskAtMost(AccessActions action)
+    {
+        var yes = Says(_claude, action | AccessActions.Use, _everywhere, AccessRule.Allow);
+        Assert.Equal([(AccessRule.Allow, AccessRule.Ask), (AccessRule.Ask, AccessRule.Ask), (AccessRule.Block, AccessRule.Block)], new[] { yes, yes with { Answer = AccessRule.Ask }, yes with { Answer = AccessRule.Block } }.Select(sentence =>
+        {
+            var access = _map.Follow(Over([sentence]));
+            var request = Request(access, _claude, action, _inDev, _secret, _dev);
+            return (access.Decide(request, _now).Answer, request.Decide(_now).Answer);
+        }));
+        Assert.Equal(AccessRule.Allow, Decide([yes], _inDev, _dev));
+    }
+
     [Fact]
     public void MakingASecret_FollowsUsingThatStagesKeys_UnlessASentenceSaysOtherwise()
     {
@@ -580,7 +596,9 @@ public sealed class AccessSentencesTests
 
     private static (AccessRule Answer, string? By) Make(AccessSentence[] written, string tag)
     {
-        var (answer, by) = _map.Follow(Over(written)).RequestForNewItem(_claude, AccessActions.Make, RequestSubject.OfField(_key), _secret, [tag], []).Decide(_now);
+        // What the sentences come to, before a request is answered.
+        var access = _map.Follow(Over(written));
+        var (answer, by) = access.Decide(access.RequestForNewItem(_claude, AccessActions.Make, RequestSubject.OfField(_key), _secret, [tag], []), _now);
         return (answer, by);
     }
 }

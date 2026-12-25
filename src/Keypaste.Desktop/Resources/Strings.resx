@@ -1816,7 +1816,7 @@
   <data name="EveryTime" xml:space="preserve"><value>Every time</value></data>
   <data name="PerProject" xml:space="preserve"><value>Per project</value></data>
   <data name="DontAsk" xml:space="preserve"><value>Don’t ask</value></data>
-  <data name="EveryKeyItCanSee" xml:space="preserve"><value>Every key it can see, and new ones it makes.</value></data>
+  <data name="EveryKeyItCanSee" xml:space="preserve"><value>Every key it can see.</value></data>
   <data name="TheseStillAsk" xml:space="preserve"><value>Private keys, passkeys, reading secret values and other changes still ask.</value></data>
   <data name="WhatYouSetStays" xml:space="preserve"><value>What you set for one project or item stays as it is.</value></data>
   <data name="AsTheRowsSay" xml:space="preserve"><value>As its page says, row by row.</value></data>

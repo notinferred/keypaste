@@ -22,10 +22,10 @@ public sealed class AgentSuggestionTests : IDisposable
     public void Dispose() => _vault.Dispose();
 
     [Theory]
-    [InlineData(AccessRule.Allow, YesSize.Environment, "production", "Stop asking for shopfront production?", "Use: shopfront production keys|Answer: Without asking|Make new secrets: on|For: Claude Code|Until: keypaste locks", "Claude Code can without asking: use shopfront production keys, make new secrets too; until keypaste locks")]
+    [InlineData(AccessRule.Allow, YesSize.Environment, "production", "Stop asking for shopfront production?", "Use: shopfront production keys|Answer: Without asking|For: Claude Code|Until: keypaste locks", "Claude Code can without asking: use shopfront production keys; until keypaste locks")]
     [InlineData(AccessRule.Block, YesSize.Environment, "production", "Never use shopfront production?", "Use: shopfront production keys|Answer: Never|For: Claude Code|Until: I remove it", "Claude Code can never: use shopfront production keys; until I remove it")]
-    [InlineData(AccessRule.Allow, YesSize.Project, "dev", "Stop asking for shopfront?", "Use: shopfront, all environments|Answer: Without asking|Make new secrets: on|For: Claude Code|Until: keypaste locks", "Claude Code can without asking: use shopfront, all environments, make new secrets too; until keypaste locks")]
-    [InlineData(AccessRule.Allow, YesSize.Production, null, "Stop asking for production?", "Use: Production keys, all projects|Answer: Without asking|Make new secrets: on|For: Claude Code|Until: keypaste locks", "Claude Code can without asking: use production keys, all projects, make new secrets too; until keypaste locks")]
+    [InlineData(AccessRule.Allow, YesSize.Project, "dev", "Stop asking for shopfront?", "Use: shopfront, all environments|Answer: Without asking|For: Claude Code|Until: keypaste locks", "Claude Code can without asking: use shopfront, all environments; until keypaste locks")]
+    [InlineData(AccessRule.Allow, YesSize.Production, null, "Stop asking for production?", "Use: Production keys, all projects|Answer: Without asking|For: Claude Code|Until: keypaste locks", "Claude Code can without asking: use production keys, all projects; until keypaste locks")]
     [InlineData(AccessRule.Block, YesSize.Development, null, "Never use development?", "Use: Development keys, all projects|Answer: Never|For: Claude Code|Until: I remove it", "Claude Code can never: use development keys, all projects; until I remove it")]
     public void What_the_card_says_is_what_the_engine_answers_and_what_Activity_keeps(AccessRule answer, YesSize size, string? environment, string question, string rows, string logged)
     {

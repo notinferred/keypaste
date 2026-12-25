@@ -129,7 +129,7 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         AgentDeed Used(string words, string name, int minutes) => new([new Word(words), new Word(name, IsName: true)], Now.AddMinutes(-minutes));
         _deeds.AddRange(
         [
-            .. made ? [Used("Made ", "SESSION_SECRET", 2), Used("3 commands used ", "DATABASE_URL", 8)] : (IEnumerable<AgentDeed>)[Used("3 commands used ", "DATABASE_URL", 2), Used("A web request used ", "RESEND_API_KEY", 8)],
+            .. made ? [Used("Saved ", "STRIPE_KEY", 2), Used("3 commands used ", "DATABASE_URL", 8)] : (IEnumerable<AgentDeed>)[Used("3 commands used ", "DATABASE_URL", 2), Used("A web request used ", "RESEND_API_KEY", 8)],
             new([new Word("Denied "), new Word("VERCEL_TOKEN", IsName: true)], new DateTimeOffset(2026, 12, 24, 9, 38, 0, TimeSpan.Zero)),
         ]);
         return this;

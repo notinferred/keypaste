@@ -25,7 +25,6 @@ public sealed record AgentSuggestion(AgentYes Yes)
         return new(new AgentYes(ask, size)
         {
             Answer = answer,
-            With = answer == AccessRule.Allow ? AccessActions.Make : AccessActions.None,
             Until = answer == AccessRule.Allow ? AccessEnd.AtLock : null,
         });
     }

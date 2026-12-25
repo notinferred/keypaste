@@ -36,7 +36,7 @@ public sealed class AccessAnswerModelTests
     private sealed record Asked(Who Who, AccessActions Action, string Item, string Field, RuledType Kind, KeyStage? AskedIn, MappedItem In);
 
     private static AccessRule Decide(LinkedAccess access, Asked request) =>
-        access.Request(request.Who, request.Action, request.Item, request.Field, request.Kind, request.AskedIn)!.Decide(default).Answer;
+        access.Decide(access.Request(request.Who, request.Action, request.Item, request.Field, request.Kind, request.AskedIn)!, default).Answer;
 
     /// <summary>One sentence as plain facts. Its stage list says which stage names it is about, null for no such limit.</summary>
     private sealed record Fact(AccessSentence Sentence)

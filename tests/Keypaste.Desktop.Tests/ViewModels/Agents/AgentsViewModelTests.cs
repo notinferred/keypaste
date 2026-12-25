@@ -25,7 +25,7 @@ public sealed class AgentsViewModelTests
         Assert.Equal(
             ["keypaste-services dev: Without asking, until lock", "Development: Asks once", "Production: Asks once", "Everything else: Asks", "Private keys and passkeys: Asks"],
             page.Uses.Select(row => row.Spoken));
-        Assert.Equal(["Can see: All projects", UseText.WithParts("Read values into the conversation: Asks, except private keys, passkeys and setup keys", show: false), UseText.WithParts("Add and change items: Some ask", show: false), "Suggest settings: When I bring it up"], page.Others.Select(row => row.Spoken));
+        Assert.Equal(["Can see: All projects", UseText.WithParts("Read values into the conversation: Asks, except private keys, passkeys and setup keys", show: false), UseText.WithParts("Add and change items: Asks", show: false)], page.Others.Select(row => row.Spoken));
         Assert.True(page.ShowsToday);
         Assert.Equal(["2 min ago", "8 min ago", "9:38"], page.Today.Select(row => row.When));
     }
@@ -98,7 +98,7 @@ public sealed class AgentsViewModelTests
         whole.PressCommand.Execute(null);
         Assert.True(whole.IsOpen);
         var parts = screen.Page.Others.Where(row => row.IsPart).ToList();
-        Assert.Equal(["Make new secrets: Follows the project", "Save keys it was given: Asks", "Edit, move and Trash: Asks", "Replace secrets: Asks", "Delete forever: Asks"], parts.Select(row => row.Spoken));
+        Assert.Equal(["Save keys it was given: Asks", "Move to Trash or mark expired: Asks", "Delete forever: Asks"], parts.Select(row => row.Spoken));
         Choose(parts[^1], "Never");
         Assert.Equal("Delete forever: Never", screen.Page.Others.Last(row => row.IsPart).Spoken);
         whole.PressCommand.Execute(null);

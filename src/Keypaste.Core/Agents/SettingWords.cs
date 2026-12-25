@@ -14,7 +14,7 @@ public static class SettingWords
         AccessActions.Use or AccessActions.Commands or AccessActions.WebRequests => "Use",
         AccessActions.Make => "Make new secrets",
         AccessActions.Save => "Save keys it was given",
-        AccessActions.Edit => "Edit, move and Trash",
+        AccessActions.Edit => "Move to Trash or mark expired",
         AccessActions.Replace => "Replace secrets",
         AccessActions.DeleteForever => "Delete forever",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "a row is about one action"),

@@ -67,6 +67,9 @@ internal sealed class AccessRows
     /// <summary>Every action.</summary>
     internal static AccessActions Every { get; } = Enum.GetValues<AccessActions>().Aggregate((all, one) => all | one);
 
+    /// <summary>The actions a page compares: all but making and replacing secrets, which no row shows and no agent can do.</summary>
+    internal static AccessActions Shown { get; } = Every & ~(AccessActions.Make | AccessActions.Replace);
+
     /// <summary>What the page tries.</summary>
     internal IReadOnlyList<AccessSpot> Spots { get; }
 

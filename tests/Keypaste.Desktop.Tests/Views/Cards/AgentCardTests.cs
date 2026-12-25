@@ -165,21 +165,21 @@ public sealed class AgentCardTests
     });
 
     [Fact]
-    public Task The_second_step_works_from_the_keyboard_and_a_switch_keeps_it() => Shown(on => on.Migrate(), (_, card, window, clock) =>
+    public Task The_second_step_works_from_the_keyboard_and_a_switch_keeps_it() => Shown(on => on.Rename(), (_, card, window, clock) =>
     {
         clock.Advance(PromptWindow.FrontDelay);
         card.Arm();
         Named<Button>(window, "Always").Focus(NavigationMethod.Tab);
         Tap(window, PhysicalKey.Enter);
         Assert.True(card.IsChoosing);
-        Assert.StartsWith("Use: ", AutomationProperties.GetName(Focused(window)), StringComparison.Ordinal);
+        Assert.StartsWith("Move to Trash or mark expired: ", AutomationProperties.GetName(Focused(window)), StringComparison.Ordinal);
 
         Tap(window, PhysicalKey.Tab);
-        var make = Assert.IsType<ToggleSwitch>(Focused(window));
-        Assert.Equal("Make new secrets", ControlAutomationPeer.CreatePeerForElement(make).GetName());
+        var delete = Assert.IsType<ToggleSwitch>(Focused(window));
+        Assert.Equal("Delete forever", ControlAutomationPeer.CreatePeerForElement(delete).GetName());
         Tap(window, PhysicalKey.Space);
-        Assert.False(card.Terms!.Yes.With.HasFlag(AccessActions.Make));
-        Assert.Same(make, Focused(window));
+        Assert.True(card.Terms!.Yes.With.HasFlag(AccessActions.DeleteForever));
+        Assert.Same(delete, Focused(window));
 
         List<string> stops = [];
         for (var stop = 0; stop < 4; stop++)
@@ -209,7 +209,7 @@ public sealed class AgentCardTests
             Assert.Equal(size, Assert.Single(card.Rows[0].Choices.Index(), choice => choice.Item.IsChosen).Index);
             Assert.Equal(covers[size], Word.Join(card.Rows[0].Value));
             Assert.Equal(AccessRule.Allow, card.Ask.Decide(card.Terms!.Read(on.Access), clock.GetLocalNow()).Answer);
-            Assert.Equal(size > 0, card.Rows.Any(row => row.Label == "Make new secrets"));
+            Assert.DoesNotContain(card.Rows, row => row.Label.Contains("secret", StringComparison.Ordinal));
             Assert.Equal(size == 4, card.Rows.Any(row => row.Label == "Private keys and passkeys"));
         }
     });
@@ -379,7 +379,7 @@ public sealed class AgentCardTests
         var before = on.Access.Current.Sentences;
         var card = on.Suggest("You told me to stop asking.", AccessRule.Allow, YesSize.Environment, on.Shop);
         Assert.Equal(("Claude Code suggests a setting", "Stop asking for shopfront dev?"), (card.Head, card.Question));
-        Assert.Equal(["Use: shopfront dev keys", "Answer: Without asking, was Asks", "Make new secrets", "For: Claude Code", "Until: keypaste locks"], card.Rows.Select(row => row.Spoken));
+        Assert.Equal(["Use: shopfront dev keys", "Answer: Without asking, was Asks", "For: Claude Code", "Until: keypaste locks"], card.Rows.Select(row => row.Spoken));
         Shown(card, (window, clock) =>
         {
             var change = Named<Button>(window, "Keep");

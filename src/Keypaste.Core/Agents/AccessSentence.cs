@@ -329,10 +329,11 @@ public sealed class AccessRequest
         return LinkedAccess.Strictest(requests.Select(request => request.Decide(now)));
     }
 
-    /// <summary>The answer.</summary>
+    /// <summary>The answer. Making and replacing secrets ask at most, whatever the sentences say, for no screen says that a yes would cover them.</summary>
     /// <param name="now">The time, which ends a sentence that holds until one.</param>
     /// <returns>The answer; <see cref="AccessRule.Block"/> where no sentence covers it.</returns>
-    public AccessDecision Decide(DateTimeOffset now) => _access.Decide(this, now);
+    public AccessDecision Decide(DateTimeOffset now) =>
+        _access.Decide(this, now) is var decided && decided.Answer == AccessRule.Allow && (Action is AccessActions.Make or AccessActions.Replace) ? decided with { Answer = AccessRule.Ask } : decided;
 
     /// <summary>How much of the item the asker knows, whatever it asks to do: the most any stage judged shows, unless every one says never.</summary>
     /// <param name="now">The time.</param>

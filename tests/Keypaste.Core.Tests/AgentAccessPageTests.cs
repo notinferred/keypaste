@@ -36,7 +36,7 @@ public sealed class AgentAccessPageTests : IDisposable
     {
         Assert.Equal(["Development: Asks once", "Production: Asks once", "Everything else: Asks", "Private keys and passkeys: Asks"], Page().CanUse().Select(Line));
         Assert.Equal(["Read values into the conversation: Asks", "Private keys, passkeys and setup keys: Never"], Page().Doing(AccessActions.Read).Select(Line));
-        Assert.Equal(["Make new secrets: Follows the project", "Save keys it was given: Asks", "Edit, move and Trash: Asks", "Replace secrets: Asks", "Delete forever: Asks"], AgentAccessPage.Changes.Select(action => Line(Assert.Single(Page().Doing(action)))));
+        Assert.Equal(["Save keys it was given: Asks", "Move to Trash or mark expired: Asks", "Delete forever: Asks"], AgentAccessPage.Changes.Select(action => Line(Assert.Single(Page().Doing(action)))));
         Assert.Equal(WhenItAsks.PerProject, Page().When());
         Assert.Equal("All projects", SeenChoice.Of(_vault.Current, _claude).Words());
     }
@@ -99,14 +99,13 @@ public sealed class AgentAccessPageTests : IDisposable
     }
 
     [Fact]
-    public void Not_asking_covers_using_and_making_keys_and_leaves_the_rest()
+    public void Not_asking_covers_using_keys_and_leaves_the_rest()
     {
         _vault.Keep(Page().Ask(WhenItAsks.Never)(_vault.Current));
         var place = _vault.Place("keypaste-services", "production");
         AgentAsk ask = new(_claude, "Claude Code", AskedFor.Command, [_production]) { In = place, What = "npm run deploy" };
         Assert.Equal(AccessRule.Allow, ask.Decide(_vault.Current, _now).Answer);
-        Assert.Equal(AccessRule.Allow, (ask with { For = AskedFor.Make }).Decide(_vault.Current, _now).Answer);
-        Assert.All([AskedFor.Read, AskedFor.Save, AskedFor.Rename, AskedFor.Replace, AskedFor.DeleteForever], other => Assert.Equal(AccessRule.Ask, (ask with { For = other }).Decide(_vault.Current, _now).Answer));
+        Assert.All([AskedFor.Read, AskedFor.Make, AskedFor.Save, AskedFor.Rename, AskedFor.Replace, AskedFor.DeleteForever], other => Assert.Equal(AccessRule.Ask, (ask with { For = other }).Decide(_vault.Current, _now).Answer));
         Assert.Equal(AccessRule.Ask, (ask with { Keys = [_production with { Kind = new RuledType(FieldType.PrivateKey) }] }).Decide(_vault.Current, _now).Answer);
         Assert.Equal("Private keys and passkeys: Asks", Line(Page().CanUse()[^1]));
     }
@@ -168,7 +167,9 @@ public sealed class AgentAccessPageTests : IDisposable
         _vault.Keep(Page(_cursor, isAlone: false).Suggest(SuggestWhen.Never)(_vault.Current));
         Assert.Equal(SuggestWhen.Never, _vault.Current.Suggests(_cursor).When);
         Assert.Equal(SuggestWhen.BroughtUp, _vault.Current.Suggests(_claude).When);
-        Assert.Equal(1, Page(_cursor, isAlone: false).OverrideCount);
+
+        // No row says it until an agent can suggest one.
+        Assert.Equal(0, Page(_cursor, isAlone: false).OverrideCount);
     }
 
     [Fact]
@@ -177,7 +178,7 @@ public sealed class AgentAccessPageTests : IDisposable
         var page = Page(_cursor, isAlone: false);
         _vault.Keep(page.See(SeenChoice.Everything)(_vault.Current));
         _vault.Keep(page.Suggest(SuggestWhen.Never)(_vault.Current));
-        Assert.Equal(2, page.OverrideCount);
+        Assert.Equal(1, page.OverrideCount);
         _vault.Keep(page.FollowSight()(_vault.Current));
         Assert.True(SeenChoice.Of(_vault.Current, _cursor).IsSame(SeenChoice.EveryProject));
         _vault.Keep(page.FollowSuggest()(_vault.Current));
@@ -376,17 +377,17 @@ public sealed class AgentAccessPageTests : IDisposable
                select new Change($"added {place.Name} as {one.Answer}", page => page.Add(place.Place, one.Answer, one.End), Its(row with { Answer = AccessRule.Block }, one.Answer, isAdded: true), ForOthers(row), one.Answer, row.Key),
             .. from when in new[] { WhenItAsks.EveryTime, WhenItAsks.PerProject, WhenItAsks.Never }
                let answer = when == WhenItAsks.Never ? AccessRule.Allow : AccessRule.Ask
-               select new Change($"asking {when}", page => page.Ask(when), probe => every.Exists(row => Its(row, answer)(probe)) || (when == WhenItAsks.Never && probe.Action == AccessActions.Make), probe => every.Exists(row => ForOthers(row)(probe)) || (when == WhenItAsks.Never && probe.Action == AccessActions.Make), answer, null),
+               select new Change($"asking {when}", page => page.Ask(when), probe => every.Exists(row => Its(row, answer)(probe)), probe => every.Exists(row => ForOthers(row)(probe)), answer, null),
         ];
 
         Func<Probe, AccessRule, bool> Held(AccessRow row) => (probe, next) => rows.Exists(other => other.IsOwn && Strictness(next) < Strictness(other.Answer) && Rank(other.Place) > Rank(row.Place) && Covers(other, probe));
 
         // What is said of this agent alone stands in no other agent's way.
-        Func<Probe, bool> ForOthers(AccessRow row) => probe => Names(row, probe, withMaking: true);
+        Func<Probe, bool> ForOthers(AccessRow row) => probe => Names(row, probe);
 
         // Nothing covers private keys unnamed but a never, so they move only with one.
         Func<Probe, bool> Its(AccessRow row, AccessRule answer, bool isAdded = false) => probe =>
-            Names(row, probe, withMaking: true)
+            Names(row, probe)
             && (row.Kinds.Count > 0 || probe.Kind is not (FieldType.PrivateKey or FieldType.Passkey) || answer == AccessRule.Block || row.Answer == AccessRule.Block)
             && !rows.Exists(other => IsMoreExact(other, row) && !(isAdded && IsReplaced(other, row)) && Covers(other, probe));
 
@@ -397,6 +398,7 @@ public sealed class AgentAccessPageTests : IDisposable
     private IEnumerable<string> Wrong(Change change, bool isAlone)
     {
         var (before, other) = (Decisions(_claude), Decisions(_cursor));
+        var hidden = Hidden().ToList();
         _vault.Keep(change.Make(Page(isAlone: isAlone))(_vault.Current));
         var (after, others) = (Decisions(_claude), Decisions(_cursor));
         var rows = Rows(isAlone);
@@ -406,14 +408,15 @@ public sealed class AgentAccessPageTests : IDisposable
             .. after.Where(one => one.Value != before[one.Key] && !change.Names(one.Key)).Select(one => $"{change.Name} moved {one.Key} from {before[one.Key]} to {one.Value}"),
             .. after.Where(one => Strictness(one.Value) < Strictness(before[one.Key]) && change.IsHeld(one.Key, one.Value)).Select(one => $"{change.Name} loosened {one.Key}, which has a row of its own, from {before[one.Key]} to {one.Value}"),
             .. others.Where(one => one.Value != other[one.Key] && (!isAlone || !change.NamesForOthers(one.Key))).Select(one => $"{change.Name} moved another agent's {one.Key} from {other[one.Key]} to {one.Value}"),
-            .. after.Where(one => one.Value != change.Answer && change.Names(one.Key) && IsAbout(change, one.Key) && !(row?.Answer == change.Answer && Tells(row, one.Key)) && !IsSaid(rows, row, one.Key, one.Value))
+            .. after.Where(one => one.Value != change.Answer && change.Names(one.Key) && !(row?.Answer == change.Answer && Tells(row, one.Key)) && !IsSaid(rows, row, one.Key, one.Value))
                 .Where(one => one.Key.Kind is not (FieldType.PrivateKey or FieldType.Passkey) || change.Answer == AccessRule.Block || row?.Kinds.Count > 0)
                 .Select(one => $"{change.Name} left {one.Key} at {one.Value}, and says {(row is null ? "nothing" : Line(row) + " " + row.Except)}"),
             .. Untrue(rows).Select(one => $"after {change.Name}: {one}"),
+            .. Hidden().Except(hidden).Concat(hidden.Except(Hidden())).Select(one => $"{change.Name} changed what is said of {one.Item2}, which no row shows"),
         ];
 
-        // Making goes along with using and has a row that says what it gets.
-        static bool IsAbout(Change change, Probe probe) => probe.Action != AccessActions.Make || change.Key?.Contains($"|{AccessActions.Make}|", StringComparison.Ordinal) == true;
+        IEnumerable<(string, AccessActions)> Hidden() => _vault.Current.Sentences.Access
+            .Select(sentence => (sentence.Id, sentence.Actions & (AccessActions.Make | AccessActions.Replace))).Where(one => one.Item2 != AccessActions.None);
     }
 
     private AccessPlace In(string environment, bool isWhole = false)
@@ -450,10 +453,10 @@ public sealed class AgentAccessPageTests : IDisposable
                 break;
             case "project yes with production never":
                 Say(Who.AllAgents, AccessActions.Use, all with { Stages = StageKind.Production }, null, AccessRule.Block);
-                Say(mine, AccessActions.Use | AccessActions.Make, In("dev", isWhole: true), null, AccessRule.Allow);
+                Say(mine, AccessActions.Use, In("dev", isWhole: true), null, AccessRule.Allow);
                 break;
             case "without asking":
-                Say(mine, AccessActions.Use | AccessActions.Make, all with { InSight = true }, null, AccessRule.Allow);
+                Say(mine, AccessActions.Use, all with { InSight = true }, null, AccessRule.Allow);
                 break;
             case "one item":
                 Say(mine, ruled, all with { Item = _production.Item }, null, AccessRule.Allow);
@@ -506,6 +509,7 @@ public sealed class AgentAccessPageTests : IDisposable
         _vault.Keep(_vault.Current.Sentences with { Access = [.. _vault.Current.Sentences.Access, .. said.Where(sentence => !_vault.Current.Sentences.Access.Any(one => one.Id == sentence.Id))] });
     }
 
+    // Making and replacing secrets are left out: no row shows them, no agent can do either, and a request for one asks at most.
     private Dictionary<Probe, AccessRule> Decisions(Who? who = null) => (
         from at in Spots
         from action in new[] { AccessActions.Commands, AccessActions.WebRequests, AccessActions.Read }.Concat(AgentAccessPage.Changes)
@@ -527,12 +531,11 @@ public sealed class AgentAccessPageTests : IDisposable
 
     private static bool IsProduction(Spot at) => at.Environment == "production";
 
-    // Making goes with using, so a change of the one may move the other.
-    private bool Names(AccessRow row, Probe probe, bool withMaking)
+    private bool Names(AccessRow row, Probe probe)
     {
         var place = row.Place;
         var at = Spots.Single(spot => spot.Name == probe.At);
-        return ((row.Actions & probe.Action) != 0 || (withMaking && probe.Action == AccessActions.Make && (row.Actions & AccessActions.Use) != 0))
+        return (row.Actions & probe.Action) != 0
             && (row.Kinds.Count == 0 || row.Kinds.Any(kind => kind.Type == probe.Kind && !kind.SetupKey))
             && (place.Item is null || string.Equals(place.Item, at.Key?.Item, StringComparison.OrdinalIgnoreCase))
             && (place.Field is null || place.Field.Name == at.FieldName)
@@ -553,7 +556,7 @@ public sealed class AgentAccessPageTests : IDisposable
 
     // Nothing but a never covers private keys unnamed.
     private bool Covers(AccessRow row, Probe probe) =>
-        Names(row, probe, withMaking: false) && (row.Kinds.Count > 0 || row.Answer == AccessRule.Block || probe.Kind is not (FieldType.PrivateKey or FieldType.Passkey));
+        Names(row, probe) && (row.Kinds.Count > 0 || row.Answer == AccessRule.Block || probe.Kind is not (FieldType.PrivateKey or FieldType.Passkey));
 
     // A row for something narrower: a place inside the other's, or a kind of value or one way of using it there. One nobody gave takes nothing from one that was.
     private static bool IsMoreExact(AccessRow row, AccessRow other)

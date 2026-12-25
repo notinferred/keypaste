@@ -30,7 +30,8 @@ public sealed class AgentsViewTests
         foreach (var (name, open) in new (string, Action<AgentsViewModel>)[]
         {
             ("page", _ => { }),
-            ("parts", screen => screen.Page!.Others.Single(row => row.Words.ShowsParts is not null).PressCommand.Execute(null)),
+            ("reading", screen => screen.Page!.Others.Single(row => row.Words.Key == "reading").PressCommand.Execute(null)),
+            ("changing", screen => screen.Page!.Others.Single(row => row.Words.Key == "changing").PressCommand.Execute(null)),
             ("tools", screen => screen.StartConnectCommand.Execute(null)),
             ("projects", screen => OpenConnect(screen)),
             ("picker", screen => OpenConnect(screen).Picker.Tiles[2].IsTaken = true),
