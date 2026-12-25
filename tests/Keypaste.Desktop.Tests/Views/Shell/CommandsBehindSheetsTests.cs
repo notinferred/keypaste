@@ -54,11 +54,13 @@ public sealed class CommandsBehindSheetsTests
             vault.AddEntry(new VaultEntry { GroupPath = _database.GroupPath, Title = _database.Title, Password = RenderedShell.Current });
             vault.SetFields(_database, [new FieldWrite("DB_HOST", "db.internal", Protect: false, Type: FieldType.Text, TypeGuessed: true)]);
         }, secondVault: "other");
+        // An agent gets the field without asking, so Security lists it though a Secret is held for it.
+        shell.LetHaveSecrets("claude-code");
         Assert.Null(shell.Session.ConfirmTypes(_database, [("DB_HOST", FieldType.Secret)]));
         var security = shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
         await security.Checking;
         shell.Settle();
-        security.ChosenSection = security.Sections.Single(section => section.Finding?.Page is GuessedFieldRow);
+        security.ChosenSection = security.Sections.Single(section => section.Finding?.Page is GuessedFieldRow { Field: "DB_HOST" });
         shell.Settle();
         shell.Tap(shell.Named<Button>("ConfirmGuessedType"));
         Assert.True(security.ShowsLoosening);

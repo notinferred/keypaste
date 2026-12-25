@@ -50,6 +50,31 @@ public sealed class SecurityRowsTests
         shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<Grid>()
             .First(row => row.Classes.Contains("login-row") && row.DataContext is PasswordRow { Entry: var entry } && entry == title);
 
+    /// <summary>A set type is saved in the vault before this computer's rules are written, so a check that reads between the two is followed by one that reads both.</summary>
+    [Fact]
+    public Task A_type_set_while_a_check_reads_is_still_found() => HeadlessSession.On(async () =>
+    {
+        var database = new EntryName("services", "Database");
+
+        // With a second vault the session has a home, where the type an agent goes by is kept.
+        using var shell = new RenderedShell("keypaste-security-between-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = database.GroupPath, Title = database.Title, Password = RenderedShell.Current });
+            vault.SetFields(database, [new FieldWrite("DB_HOST", "db.internal", Protect: false, Type: FieldType.Text, TypeGuessed: true)]);
+        }, secondVault: "other");
+        shell.LetHaveSecrets("claude-code");
+        var security = shell.Shell.Recommendations;
+        var ended = 0;
+        shell.Session.Saved += (_, _) => ended += RenderedShell.RunUntil(security.Checking, TimeSpan.FromSeconds(30)) ? 1 : 0;
+
+        Assert.Null(shell.Session.ConfirmTypes(database, [("DB_HOST", FieldType.Secret)]));
+
+        Assert.NotEqual(0, ended);
+        await security.Checking;
+        shell.Settle();
+        Assert.Single(security.Sections, section => section.Finding?.Page is GuessedFieldRow { Field: "DB_HOST" });
+    });
+
     /// <summary>The hairline over Shared links sets its group apart above its row's fill: choosing Shared links fills its row and leaves the line outside it.</summary>
     [Fact]
     public Task The_line_over_Shared_links_is_outside_its_rows_selection() => HeadlessSession.On(async () =>

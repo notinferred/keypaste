@@ -2161,6 +2161,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             else
             {
                 session.Saved += OnSaved;
+                session.TypesConfirmed += OnTypesConfirmed;
                 session.WritingChanged += OnWritingChanged;
                 session.Merged += OnMerged;
                 session.Edited += OnEdited;
@@ -2180,6 +2181,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void Unfollow(AppVaultSession session)
     {
         session.Saved -= OnSaved;
+        session.TypesConfirmed -= OnTypesConfirmed;
         session.WritingChanged -= OnWritingChanged;
         session.Merged -= OnMerged;
         session.Edited -= OnEdited;
@@ -2641,6 +2643,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Say(Vault.UnflushedText, stays: true);
         }
     }
+
+    /// <summary>The check the save started may have read the rules before they held the types, so it runs again.</summary>
+    private void OnTypesConfirmed(object? sender, EventArgs e) => Post(() =>
+    {
+        if (!_disposed && sender is AppVaultSession { IsUnlocked: true } session)
+        {
+            ScanOf(session).Check();
+        }
+    });
 
     private void OnSaved(object? sender, EventArgs e) => Post(() =>
     {

@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -264,6 +265,18 @@ internal sealed class RenderedShell : IDisposable
             : Named<SecretEditor>(name);
         Assert.True(editor.IsFocused, $"{name} did not take the keyboard");
         return editor;
+    }
+
+    /// <summary>Lets one agent have every Secret without asking, by this computer's rules for the vault, which only a session with a home keeps.</summary>
+    internal void LetHaveSecrets(string agent)
+    {
+        var rules = new SealedAgentRules(
+            AgentRulesFile.For(_directory, Session.Identity!),
+            () => Session.Unlocked,
+            edit => SessionHost.Saved(Session.Write(edit, changed => changed)));
+        var scope = new TypeRule(new RuledType(FieldType.Secret), agent, ThisVault: false, Project: null, AccessRule.Allow);
+
+        Assert.True(rules.TryChange(held => held.Setting(scope, AccessRule.Allow, confirmed: true), out var problem), problem);
     }
 
     internal T Show<T>(DestinationKind kind)
