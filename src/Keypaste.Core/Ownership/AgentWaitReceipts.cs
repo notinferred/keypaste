@@ -12,7 +12,7 @@ namespace Keypaste.Core.Ownership;
 internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider clock)
 {
     // Reserved from approver names and within a launch endpoint's limit on macOS.
-    private const string Prefix = VaultIdentity.LockedAppPrefix + "r-";
+    private const string _prefix = VaultIdentity.LockedAppPrefix + "r-";
     private static readonly SearchValues<char> _hex = SearchValues.Create("0123456789abcdef");
     private static readonly TimeSpan _lineBound = TimeSpan.FromSeconds(1);
 
@@ -58,8 +58,8 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
 
     /// <summary>A peer can name only an app receipt pipe, never an arbitrary pipe or path.</summary>
     internal static bool IsName(string? name) =>
-        name is not null && name.Length == Prefix.Length + 14 && name.StartsWith(Prefix, StringComparison.Ordinal)
-        && name.AsSpan(Prefix.Length).IndexOfAnyExcept(_hex) < 0;
+        name is not null && name.Length == _prefix.Length + 14 && name.StartsWith(_prefix, StringComparison.Ordinal)
+        && name.AsSpan(_prefix.Length).IndexOfAnyExcept(_hex) < 0;
 
     /// <summary>Registers a held agent wait until its bridge acknowledges the result or its time runs out.</summary>
     internal string? Follow(UnlockWait held, LockedAppEndpoint source, string reference)
@@ -75,7 +75,7 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
             _pending.Add(new Watch(held.Token, held.VaultKey, source, reference, clock.GetTimestamp()));
             if (_name is null)
             {
-                _name = Prefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(7));
+                _name = _prefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(7));
                 _drained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 _ = ListenAsync(_name, _drained.Task);
             }

@@ -173,6 +173,8 @@ public sealed class SessionAuthorityEnvTests : IDisposable
             Assert.Equal("prompt", line.GetProperty("method").GetString());
             Assert.Equal("session-one", line.GetProperty("session").GetString());
         });
+        var dev = ProjectMemberships.Read(_vault).IdsOf("dev").Single();
+        Assert.All(lines, line => Assert.Equal(dev, line.GetProperty("args").GetProperty("project").GetProperty("id").GetString()));
         Assert.Equal(["env/dev/variables"], lines[0].GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()).Distinct());
 
         var text = AuditText();

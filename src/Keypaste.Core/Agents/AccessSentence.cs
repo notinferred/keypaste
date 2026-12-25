@@ -142,7 +142,19 @@ public enum StageKind
     Production = 2,
 }
 
-/// <summary>Where a sentence applies. Each part that is set narrows it, and one with none set is everywhere.</summary>
+/// <summary>What a project and stage were called when last seen, for a person to read; <see cref="AccessPlace.Project"/> says which they are.</summary>
+/// <param name="Project">The project's name.</param>
+/// <param name="Stage">The stage's name, or null for the whole project.</param>
+public sealed record ProjectNames(string Project, string? Stage)
+{
+    /// <summary>For a sentence carried over by name, whether it was written for this vault alone, so finding no such project is a question and not merely another vault's name.</summary>
+    public bool IsExpected { get; init; }
+}
+
+/// <summary>
+/// Where a sentence applies. Each part that is set narrows it, and one with none set is everywhere. A project, stage, folder and item go
+/// by their IDs, which a rename, a move and another of the same name leave alone, in the vault the sentence was written for.
+/// </summary>
 public sealed record AccessPlace
 {
     private readonly string? _item;
@@ -151,7 +163,7 @@ public sealed record AccessPlace
     /// <summary>Everywhere.</summary>
     public static AccessPlace Everywhere { get; } = new();
 
-    /// <summary>One vault, by <see cref="LinkedAccess.Vault"/>.</summary>
+    /// <summary>One vault, by its path (<see cref="Home.VaultIdentity.Key"/>), so a copy of its file is another.</summary>
     public string? Vault { get; init; }
 
     /// <summary>
@@ -160,11 +172,14 @@ public sealed record AccessPlace
     /// </summary>
     public bool InSight { get; init; }
 
-    /// <summary>One project, by name. The sentence's <see cref="AccessStatement.Links"/> hold the ID it is found by, whatever it is called. A yes is about one vault's project, so it needs <see cref="Vault"/> too.</summary>
+    /// <summary>One project, by any ID it has.</summary>
     public string? Project { get; init; }
 
-    /// <summary>One stage of <see cref="Project"/>, by name, found as the project is.</summary>
+    /// <summary>One stage of <see cref="Project"/>, by any ID it has.</summary>
     public string? Stage { get; init; }
+
+    /// <summary>What they were called when last seen. Alone, with no <see cref="Project"/>, the name a carried-over sentence is still to be matched by.</summary>
+    public ProjectNames? Names { get; init; }
 
     /// <summary>Stages of one kind.</summary>
     public StageKind? Stages { get; init; }
@@ -186,56 +201,24 @@ public sealed record AccessPlace
     /// <summary>One field of <see cref="Item"/>.</summary>
     public RequestSubject? Field { get; init; }
 
-    /// <summary>
-    /// What one <c>--expose</c> pattern reaches, kept as the pattern since it also covers items added later. One that names a project by its
-    /// tag becomes that <see cref="Project"/> once <see cref="LinkedAccess.Read"/> has read it, so it never passes to another under the name.
-    /// </summary>
+    /// <summary>What one <c>--expose</c> pattern reaches, kept as the pattern since it also covers items added later. A project is named by <see cref="Project"/>, never by the pattern.</summary>
     public string? Pattern { get; init; }
 
     /// <summary>Whether it has a part narrower than a vault.</summary>
-    internal bool IsPartOfAVault => Project is not null || Stages is not null || Folder is not null || Item is not null || Pattern is not null;
+    internal bool IsPartOfAVault => Project is not null || Names is not null || Stages is not null || Folder is not null || Item is not null || Pattern is not null;
 
-    /// <summary>Whether the parts fit together: a stage a project's, a field an item's, and what is in sight or in a folder goes by that alone.</summary>
+    /// <summary>Whether the parts fit together: a stage a project's, a field an item's, what is in sight or in a folder going by that alone, and whatever has an ID in one vault.</summary>
     internal bool IsWhole =>
         (Stage is null || Project is not null) && (Field is null || Item is not null)
-        && !(InSight && IsPartOfAVault) && (Folder is null || Project is null);
-}
-
-/// <summary>What a sentence about a project, a stage or a folder was found to mean in one vault, which finds it again and is kept with it.</summary>
-/// <param name="Vault">The vault, by <see cref="LinkedAccess.Vault"/>.</param>
-/// <param name="Project">The project's name when last found, or null for a folder.</param>
-/// <param name="Stage">The stage's name when last found, or null for the whole project.</param>
-public sealed record PlaceLink(string Vault, string? Project, string? Stage)
-{
-    /// <summary>The project's ID, which one made again under its name doesn't have; null for a yes given for a project without one.</summary>
-    public string? ProjectId { get; init; }
-
-    /// <summary>The stage's ID.</summary>
-    public string? StageId { get; init; }
-
-    /// <summary>For an ask or never, the items it covers and those in Trash it covered.</summary>
-    public IReadOnlyList<string> Items { get; init; } = [];
-
-    /// <summary>Whether the project or stage is gone, which ends a yes for good and leaves an ask or never on the items it had.</summary>
-    public bool IsLost { get; init; }
-
-    /// <summary>Whether a later sentence took this one's place in this vault alone.</summary>
-    public bool IsReplaced { get; init; }
-
-    /// <inheritdoc/>
-    public bool Equals(PlaceLink? other) =>
-        other is not null
-        && (Vault, Project, Stage, ProjectId, StageId, IsLost, IsReplaced) == (other.Vault, other.Project, other.Stage, other.ProjectId, other.StageId, other.IsLost, other.IsReplaced)
-        && Items.SequenceEqual(other.Items, StringComparer.Ordinal);
-
-    /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Vault, Project, Stage, ProjectId, StageId, IsLost, Items.Count);
+        && !(InSight && IsPartOfAVault) && (Folder is null || (Project is null && Names is null))
+        && (Vault is not null || (Project is null && Names is null && Folder is null && Item is null))
+        && (Pattern is null || !EntryExposure.TryReadProject(Pattern, out _, out _, out _));
 }
 
 /// <summary>What every sentence has: who it is for, where, and an ID that stays its own.</summary>
 /// <param name="Id">Its ID, which a decision names it by.</param>
 /// <param name="Who">Who it is for.</param>
-/// <param name="Place">Where, as it was written; <see cref="LinkedAccess.PlaceOf"/> names a project as it is called now.</param>
+/// <param name="Place">Where.</param>
 public abstract record AccessStatement(string Id, Who Who, AccessPlace Place)
 {
     /// <summary>Whether keypaste supplied it, so anything the person wrote beats it.</summary>
@@ -244,11 +227,11 @@ public abstract record AccessStatement(string Id, Who Who, AccessPlace Place)
     /// <summary>When it stops holding, or null for no end.</summary>
     public AccessEnd? End { get; init; }
 
-    /// <summary>What its project, stage or folder was last found to be in each vault it was found in.</summary>
-    public IReadOnlyList<PlaceLink> Links { get; init; } = [];
+    /// <summary>For an ask or never about a folder, the items it covers and those in Trash it covered, which it stays on once the folder is gone.</summary>
+    public IReadOnlyList<string> FolderItems { get; init; } = [];
 
-    /// <summary>For one about every vault, whether a later sentence took its place wherever the name in <see cref="Place"/> is meant, so that only <see cref="Links"/> are left.</summary>
-    public bool IsNameReplaced { get; init; }
+    /// <summary>For a never on a field, the item's other custom fields and attachments when it was written, or null until it is first read.</summary>
+    public IReadOnlyList<RequestSubject>? OtherFields { get; init; }
 
     /// <summary>A new random ID.</summary>
     /// <returns>Sixteen lower-case hex characters.</returns>
@@ -289,6 +272,12 @@ public sealed record KeyStage(string Project, string Stage);
 /// <param name="Kind">The kind.</param>
 public sealed record FieldKind(string Item, RequestSubject Field, RuledType Kind);
 
+/// <summary>An item in one of the stages it is judged by.</summary>
+/// <param name="Item">The item, with an empty ID for one not made yet.</param>
+/// <param name="In">The stage, or null for a key in no project.</param>
+/// <param name="Doubted">Each stage it left or may be in, where an ask or never still holds.</param>
+internal sealed record JudgedItem(MappedItem Item, ItemPlace? In, IReadOnlyList<ItemPlace> Doubted);
+
 /// <summary>
 /// One request: one action on one field of one item, or on one an item is to be made for. Only <see cref="LinkedAccess"/> makes one, and
 /// what made it decides it, so sentences and places read at different moments never meet.
@@ -297,7 +286,7 @@ public sealed class AccessRequest
 {
     private readonly LinkedAccess _access;
 
-    internal AccessRequest(LinkedAccess access, Who who, AccessActions action, IReadOnlyList<(MappedItem Item, ItemPlace? In)> judgedIn, RequestSubject field, RuledType kind)
+    internal AccessRequest(LinkedAccess access, Who who, AccessActions action, IReadOnlyList<JudgedItem> judgedIn, RequestSubject field, RuledType kind)
     {
         ArgumentNullException.ThrowIfNull(who);
         ArgumentNullException.ThrowIfNull(field);
@@ -322,7 +311,7 @@ public sealed class AccessRequest
     /// What it is judged as: the item, with an empty ID for one not made yet, in the stage asked for, or in every stage it is in when none
     /// was named or it isn't in the one that was, so neither gets more; no stage for a key in no project. Two live items with one ID are both judged.
     /// </summary>
-    internal IReadOnlyList<(MappedItem Item, ItemPlace? In)> JudgedIn { get; }
+    internal IReadOnlyList<JudgedItem> JudgedIn { get; }
 
     /// <summary>One answer to several requests made together, such as each key of a command or each field of an item to be moved.</summary>
     /// <param name="requests">The requests.</param>

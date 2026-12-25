@@ -38,12 +38,12 @@ public sealed class AccessSentencesTests
     ];
 
     private static readonly AccessPlace _everywhere = AccessPlace.Everywhere;
-    private static readonly AccessPlace _shopfront = new() { Vault = _vault, Project = "shopfront" };
-    private static readonly AccessPlace _shopfrontDev = _shopfront with { Stage = "dev" };
-    private static readonly AccessPlace _shopfrontProd = _shopfront with { Stage = "prod" };
+    private static readonly AccessPlace _shopfront = new() { Vault = _vault, Project = "shopfrnt" };
+    private static readonly AccessPlace _shopfrontDev = _shopfront with { Stage = "stage0" };
+    private static readonly AccessPlace _shopfrontProd = _shopfront with { Stage = "stage1" };
     private static readonly AccessPlace _production = new() { Stages = StageKind.Production };
     private static readonly AccessPlace _inSight = new() { InSight = true };
-    private static readonly AccessPlace _bank = new() { Item = _login };
+    private static readonly AccessPlace _bank = new() { Vault = _vault, Item = _login };
 
     private static readonly AccessActions[] _actions = [.. Enum.GetValues<AccessActions>().Where(action => int.PopCount((int)action) == 1)];
 
@@ -112,8 +112,8 @@ public sealed class AccessSentencesTests
 
         // A yes about a stage the key isn't in gives nothing for saying the stage's name.
         Assert.Equal(AccessRule.Ask, Decide([devFree], _inProd, _dev));
-        Assert.Equal(AccessRule.Block, Decide([Says(_all, AccessActions.Use, _shopfront, AccessRule.Block), Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Project = "blog" }, AccessRule.Allow)], _inTwoProjects));
-        Assert.Equal(AccessRule.Allow, Decide([Says(_all, AccessActions.Use, _shopfront, AccessRule.Block), Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Project = "blog" }, AccessRule.Allow)], _inTwoProjects, _blog));
+        Assert.Equal(AccessRule.Block, Decide([Says(_all, AccessActions.Use, _shopfront, AccessRule.Block), Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Project = "blogblog" }, AccessRule.Allow)], _inTwoProjects));
+        Assert.Equal(AccessRule.Allow, Decide([Says(_all, AccessActions.Use, _shopfront, AccessRule.Block), Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Project = "blogblog" }, AccessRule.Allow)], _inTwoProjects, _blog));
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class AccessSentencesTests
         Assert.Equal(AccessRule.Block, Decide([never, Says(_claude, AccessActions.Use, _everywhere, AccessRule.Allow)], _inDev, _dev));
         Assert.Equal(AccessRule.Block, Decide([never, Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault }, AccessRule.Allow)], _inDev, _dev));
         Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, _shopfront, AccessRule.Allow)], _inDev, _dev));
-        Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, new AccessPlace { Item = _inDev }, AccessRule.Allow)], _inDev, _dev));
+        Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Item = _inDev }, AccessRule.Allow)], _inDev, _dev));
         Assert.Equal(AccessRule.Block, Decide([never with { Kind = _private }, Says(_claude, AccessActions.Use, _shopfront, AccessRule.Allow)], _inDev, _dev, _private));
     }
 
@@ -170,7 +170,7 @@ public sealed class AccessSentencesTests
     [Fact]
     public void AnAnswerForOneField_NeverReachesItsSetupKeyOrAPrivateKey()
     {
-        var field = Says(_claude, AccessActions.Read, new AccessPlace { Item = _inDev, Field = _key }, AccessRule.Allow);
+        var field = Says(_claude, AccessActions.Read, new AccessPlace { Vault = _vault, Item = _inDev, Field = _key }, AccessRule.Allow);
 
         Assert.Equal(AccessRule.Allow, Decide([field], _inDev, _dev, _code, AccessActions.Read));
         Assert.Equal(AccessRule.Block, Decide([field], _inDev, _dev, _setupKey, AccessActions.Read));
@@ -228,7 +228,7 @@ public sealed class AccessSentencesTests
         var hidden = new SightSentence("hidden", _all, _shopfrontProd, Sight.Never);
         var everything = new SightSentence("everything", _claude, _everywhere, Sight.Shown);
         var defaults = _map.Follow(AccessSentences.Defaults);
-        var shut = _map.Follow(With(Over(Says(_all, AccessActions.Use, new AccessPlace { Item = _inProd }, AccessRule.Allow)), hidden));
+        var shut = _map.Follow(With(Over(Says(_all, AccessActions.Use, new AccessPlace { Vault = _vault, Item = _inProd }, AccessRule.Allow)), hidden));
 
         Assert.Equal((Sight.Shown, "default-projects"), See(defaults, _claude, AccessActions.Read, _inProd, _private));
         Assert.Equal((Sight.Unlisted, null), See(defaults, _claude, AccessActions.Read, _login, _secret));
@@ -270,8 +270,12 @@ public sealed class AccessSentencesTests
     {
         AccessPlace[] unfit =
         [
-            new() { Stage = "dev" }, new() { Vault = _vault, Field = _key },
-            new() { InSight = true, Item = _inDev }, _shopfront with { Folder = _work },
+            new() { Vault = _vault, Stage = "stage0" }, new() { Vault = _vault, Field = _key },
+            new() { Vault = _vault, InSight = true, Item = _inDev }, _shopfront with { Folder = _work },
+
+            // What goes by an ID is in one vault, and a pattern names no project.
+            new() { Item = _inDev }, _shopfront with { Vault = null }, new() { Folder = _work }, new() { Names = new ProjectNames("shopfront", null) },
+            new() { Vault = _vault, Pattern = "tag:env:shopfront" },
         ];
 
         Assert.Throws<ArgumentException>(() => Ask(_map.Follow(AccessSentences.Defaults), _claude, AccessActions.Use, _inDev, _secret));
@@ -295,7 +299,7 @@ public sealed class AccessSentencesTests
         Assert.Equal(AccessRule.Allow, Decide([free, Says(_claude, AccessActions.Use, _everywhere, AccessRule.Block)], _inDev, _dev));
         Assert.Equal(AccessRule.Block, Decide([never, Says(_claude, AccessActions.Use, _everywhere, AccessRule.Allow)], _inDev, _dev));
         Assert.All(
-            new[] { _shopfront, _production, new() { Vault = _vault }, new() { Item = _inProd }, new() { Pattern = "env/**" }, new() { Stages = StageKind.Any } },
+            new[] { _shopfront, _production, new() { Vault = _vault }, new() { Vault = _vault, Item = _inProd }, new() { Pattern = "env/**" }, new() { Stages = StageKind.Any } },
             place => Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, place, AccessRule.Allow)], _inProd, _prod)));
 
         // A never for all agents about one place isn't undone by a yes that doesn't name it.
@@ -365,7 +369,7 @@ public sealed class AccessSentencesTests
         var never = Over(Says(_all, AccessActions.Use, _production, AccessRule.Block), Says(_all, AccessActions.Use, new AccessPlace { Stages = StageKind.Development }, AccessRule.Allow));
 
         Assert.Equal(AccessRule.Allow, Ask(map.Follow(never), _claude, AccessActions.Commands, _inDev, _secret).Answer);
-        Assert.Equal(AccessRule.Block, Ask(map.Follow(never with { ProductionStages = ["live"] }), _claude, AccessActions.Commands, _inDev, _secret).Answer);
+        Assert.Equal(AccessRule.Block, Ask(map.Follow(never with { ProductionStages = ["stage4"] }), _claude, AccessActions.Commands, _inDev, _secret).Answer);
     }
 
     [Fact]
@@ -384,7 +388,7 @@ public sealed class AccessSentencesTests
     [Fact]
     public void AYesForAFieldsPrivateKey_BeatsANeverForTheField()
     {
-        var never = Says(_claude, AccessActions.Read, new AccessPlace { Item = _inDev, Field = _key }, AccessRule.Block);
+        var never = Says(_claude, AccessActions.Read, new AccessPlace { Vault = _vault, Item = _inDev, Field = _key }, AccessRule.Block);
 
         Assert.Equal(AccessRule.Allow, Decide([never, never with { Id = "named", Kind = _private, Answer = AccessRule.Allow }], _inDev, _dev, _private, AccessActions.Read));
         Assert.Equal(AccessRule.Block, Decide([never, never with { Id = "named", Kind = _private, Answer = AccessRule.Allow }], _inDev, _dev, _secret, AccessActions.Read));
@@ -423,7 +427,7 @@ public sealed class AccessSentencesTests
         AccessPlace[] places =
         [
             _everywhere, _shopfront, _shopfrontDev, _shopfrontProd, _production, new() { Stages = StageKind.Any }, new() { Stages = StageKind.Development },
-            new() { Vault = _vault }, new() { Item = _inBoth }, new() { Item = _inBoth, Field = _key }, new() { Vault = _vault, Project = "blog" }, new() { Pattern = "env/**" },
+            new() { Vault = _vault }, new() { Vault = _vault, Item = _inBoth }, new() { Vault = _vault, Item = _inBoth, Field = _key }, new() { Vault = _vault, Project = "blogblog" }, new() { Pattern = "env/**" },
             new() { Vault = _vault, Folder = _work }, _inSight, new() { Vault = _vault, InSight = true },
         ];
         List<(Who Who, AccessActions Action, string Item, RuledType Kind, KeyStage? Asked)> requests =
@@ -466,7 +470,7 @@ public sealed class AccessSentencesTests
                     Assert.True(by.Answer == AccessRule.Allow && by.End?.Time != _now && (by.Kind == kind || (by.Kind is null && !kind.NamedOnly)), $"{by} let out {kind.Token} of {item}");
                     Assert.True(by.Who == who || (by.Who == _all && who != Who.Terminals), $"{by} let in {who}");
                     Assert.True((by.Actions & action) != 0 || (action == AccessActions.Make && (by.Actions & AccessActions.Use) != 0), $"{by} allowed {action}");
-                    Assert.True(request.JudgedIn.Any(judged => LiesIn(by.Place, judged.Item, judged.In?.Named)), $"{by} let out {item} asked for in {asked}");
+                    Assert.True(request.JudgedIn.Any(judged => LiesIn(by.Place, judged.Item, judged.In)), $"{by} let out {item} asked for in {asked}");
                 }
 
                 var before = Ask(without, who, action, item, kind, asked).Answer;
@@ -480,14 +484,14 @@ public sealed class AccessSentencesTests
     }
 
     /// <summary>Whether a place holds the generated test's field of an item in a stage, told without the code under test. Under the defaults, what a project uses is in sight.</summary>
-    private static bool LiesIn(AccessPlace place, MappedItem item, KeyStage? stage) =>
+    private static bool LiesIn(AccessPlace place, MappedItem item, ItemPlace? stage) =>
         (place.Item is null || place.Item == item.Id)
         && (place.Folder is null || item.Folders.Contains(place.Folder))
         && (place.Pattern is null || item.Name!.GroupPath.StartsWith("env/", StringComparison.Ordinal))
         && (place.Project is null || place.Project == stage?.Project)
         && (place.Stage is null || place.Stage == stage?.Stage)
         && (!place.InSight || stage is not null)
-        && (place.Stages is not { } kind || (stage is not null && (kind == StageKind.Any || (kind == StageKind.Production) == (stage.Stage == "prod"))));
+        && (place.Stages is not { } kind || (stage is not null && (kind == StageKind.Any || (kind == StageKind.Production) == (stage.Named.Stage == "prod"))));
 
     private static AccessSentence Says(Who who, AccessActions actions, AccessPlace place, AccessRule answer, RuledType? kind = null) =>
         new(AccessStatement.NewId(), who, actions, place, kind, answer);
@@ -500,7 +504,7 @@ public sealed class AccessSentencesTests
 
     private static MappedItem Item(string id, string group, params string[] tags) => new(id, new EntryName(group, id), tags, []);
 
-    private static AccessMap Map(params MappedItem[] items) => new(_vault, _records, items, new HashSet<string> { _work, _aws });
+    private static AccessMap Map(params MappedItem[] items) => AccessMaps.Of(_vault, _records, items, _work, _aws);
 
     private static AccessRequest Request(LinkedAccess access, Who who, AccessActions action, string item, RuledType kind, KeyStage? asked = null) =>
         access.Request(who, action, item, RequestSubject.OfField(_key), kind, asked)!;

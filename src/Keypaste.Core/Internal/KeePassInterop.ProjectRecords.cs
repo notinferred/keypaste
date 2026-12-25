@@ -22,6 +22,7 @@ internal sealed partial class KeePassInterop
                     found.Entry.CreationTime,
                     RecordFields(found.Entry))
                 {
+                    Modified = found.Entry.LastModificationTime,
                     History = [.. found.Entry.History.Select(RecordFields)],
                 }),
         ];

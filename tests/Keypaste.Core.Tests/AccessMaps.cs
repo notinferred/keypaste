@@ -1,0 +1,36 @@
+using Keypaste.Core.Agents;
+using Keypaste.Core.Projects;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>The places of a vault that exists only as its records and items, each item linked to the projects its tags name, as keypaste leaves it.</summary>
+internal static class AccessMaps
+{
+    internal static AccessMap Of(string vault, IReadOnlyList<ProjectRecord> records, IReadOnlyList<MappedItem> items, params string[] folders)
+    {
+        ProjectPlaces places = new(records);
+        List<MappedItem> held = [.. items.Select(item => item.Held is null ? item with { Held = Linked(places, item) } : item)];
+        return new AccessMap(vault, $"root of {vault}", new ProjectMemberships(records, () => [.. held.Select(item => item.Held!)]), held, folders.ToHashSet(StringComparer.Ordinal));
+    }
+
+    /// <summary>A live project or stage of a real vault, by its ID, as a sentence written there names it.</summary>
+    internal static AccessPlace PlaceIn(Vault vault, string key, string project, string? stage = null)
+    {
+        var memberships = ProjectMemberships.Read(vault);
+        var id = memberships.IdsOf(project).Single();
+        return new AccessPlace { Vault = key, Project = id, Stage = stage is null ? null : memberships.StageIdsOf(id, stage).Single() };
+    }
+
+    private static IdentifiedItem Linked(ProjectPlaces places, MappedItem item)
+    {
+        IdentifiedItem tagged = new(item.Id, item.Tags, null);
+        List<ItemLink> links =
+        [
+            .. from named in tagged.Named
+               from project in places.LiveNamed(named.Project).Take(1)
+               from stage in project.LiveStages(named.Environment).Take(1)
+               select new ItemLink(project.Id, stage.Id, ProjectMemberships.TagFor(tagged, named), LinkState.Member),
+        ];
+        return links.Count == 0 ? tagged : new IdentifiedItem(item.Id, item.Tags, new ItemIdentity(item.Id, 1, links));
+    }
+}

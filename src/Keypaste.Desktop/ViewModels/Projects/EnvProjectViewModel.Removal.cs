@@ -135,14 +135,15 @@ internal sealed partial class EnvProjectViewModel
     private async Task DeleteAsync(ProjectDeletion deletion)
     {
         var endGrants = TerminalGrantsOf?.Invoke(Name, null);
+        var links = Seal.Links();
 
-        if ((deletion.ToTrash.Count > 0 || deletion.ToUntag.Count > 0) && !await RemovedAsync(deletion.TryApply, "delete it again").ConfigureAwait(true))
+        if (deletion.ChangesVault && !await RemovedAsync(deletion.TryApply, "delete it again").ConfigureAwait(true))
         {
             return;
         }
 
         endGrants?.Invoke();
-        _report(Seal.RemoveAll());
+        _report(Seal.RemoveAll(links));
         _announce(UseText.DeletedEnvironment(DisplayName), ToastTone.Success);
         Deleted?.Invoke();
     }

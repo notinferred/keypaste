@@ -173,17 +173,38 @@ public sealed class ProjectEditsTests : IDisposable
         Assert.Equal(["API_KEY", "STRIPE_KEY"], EnvResolution.List(_vault, "acme", "dev").Variables.Select(variable => variable.Key));
     }
 
+    /// <summary>A yes for the removed stage ended with it, so the stage comes back as another, and a reference to the old ID still finds it.</summary>
     [Fact]
-    public void Restoring_a_removed_stages_item_brings_the_stage_back_under_its_id()
+    public void Restoring_a_removed_stages_item_brings_the_stage_back_under_a_new_id()
     {
         ProjectRecords.Ensure(_vault, "acme");
-        var before = ProjectRecords.Find(_vault, "acme")!.Stages.Single(stage => stage.Name == "prod").Id;
+        var before = ProdId();
         Assert.True(StageRemoval.Preview(_vault, "acme", "prod").TryApply(_vault, out _));
 
         Assert.Equal(RestoreOutcome.Restored, _vault.RestoreRecycled(Assert.Single(_vault.ReadRecycled()).Id));
 
         Assert.Equal("prod-key", EnvResolution.List(_vault, "acme", "prod").Variables.Single().Value);
-        Assert.Equal(before, ProjectRecords.Find(_vault, "acme")!.Stages.Single(stage => stage.Name == "prod").Id);
+        Assert.NotEqual(before, ProdId());
+        Assert.Contains(new ProjectAlias(before, ProdId()), ProjectRecords.Find(_vault, "acme")!.Earlier);
+    }
+
+    [Fact]
+    public void A_pick_in_a_stage_removed_and_made_again_is_kept_for_the_new_one()
+    {
+        ProjectRecords.Ensure(_vault, "acme");
+        var before = ProdId();
+        Assert.True(StageRemoval.Preview(_vault, "acme", "prod").TryApply(_vault, out _));
+        ProjectVariables.Set(_vault, "acme", "prod", "API_KEY", "again");
+
+        Assert.True(ProjectRecords.Pick(_vault, "acme", "prod", ProjectVariables.Home("acme", "prod"), "API_KEY"));
+        Assert.NotEqual(before, ProdId());
+        Assert.Equal(ProdId(), Assert.Single(ProjectRecords.Find(_vault, "acme")!.Picks).Stage);
+    }
+
+    private string ProdId()
+    {
+        var memberships = ProjectMemberships.Read(_vault);
+        return memberships.StageIdsOf(memberships.IdsOf("acme").Single(), "prod").Single();
     }
 
     [Fact]
