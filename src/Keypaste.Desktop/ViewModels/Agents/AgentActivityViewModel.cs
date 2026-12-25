@@ -139,6 +139,9 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <summary>Shows another vault's agents and rules, set by the shell.</summary>
     internal Action<VaultChoice>? ShowVault { get; init; }
 
+    /// <summary>The requests nobody answered in time, over the agents, or null where none is kept.</summary>
+    internal WaitingForYouViewModel? WaitingForYou { get; init; }
+
     /// <summary>Takes what each look at this computer's AI tools found, set by the shell.</summary>
     internal Action<IReadOnlyList<McpToolFinding>>? Found { get; init; }
 

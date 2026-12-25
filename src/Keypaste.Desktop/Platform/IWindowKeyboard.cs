@@ -24,6 +24,11 @@ internal interface IWindowKeyboard
     /// <param name="cameInFront">Called on the UI thread with each app the person goes to while the card is up, as <see cref="InUse"/> names it, where the system says so.</param>
     void Show(Window card, Action<nint> cameInFront);
 
+    /// <summary>Shows <paramref name="card"/> over the app in use, which keeps the keyboard until the person clicks the card or asks for it.</summary>
+    /// <param name="card">The card, not shown now.</param>
+    /// <param name="cameInFront">As for <see cref="Show"/>.</param>
+    void ShowAside(Window card, Action<nint> cameInFront);
+
     /// <summary>Asks for the keyboard again for a card already up.</summary>
     void Take(Window card);
 

@@ -31,6 +31,9 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
         Refresh();
     }
 
+    /// <summary>The requests nobody answered in time, over the agents, or null where none are kept.</summary>
+    internal WaitingForYouViewModel? WaitingForYou { get; init; }
+
     /// <summary>The agents connected.</summary>
     internal ObservableCollection<AgentListRow> Agents { get; } = [];
 
@@ -98,9 +101,18 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     public async Task<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change)
     {
         // Until the person says which vault this is, a sentence can't say which one it is for.
-        var problem = _access.Current.MayBe.Count > 0 ? Strings.SayWhichVaultFirst : await _access.SaveAsync(change);
+        var isUnfit = false;
+        var problem = _access.Current.MayBe.Count > 0 ? Strings.SayWhichVaultFirst : await _access.SaveAsync(Fitting) ?? (isUnfit ? Strings.AnotherSettingStandsInTheWay : null);
         Problem = Sheet is null ? problem ?? string.Empty : string.Empty;
         return problem;
+
+        // The very sentences given come back where no way to change them fits.
+        AccessSentences Fitting(LinkedAccess access)
+        {
+            var changed = change(access);
+            isUnfit = ReferenceEquals(changed, access.Sentences);
+            return changed;
+        }
     }
 
     /// <inheritdoc/>

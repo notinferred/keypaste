@@ -33,6 +33,8 @@ internal sealed class AppAuthority : IDisposable
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
     /// <param name="started">What a test does to each unlock's authority as it starts; nothing unless a test gives one.</param>
     /// <param name="line">The line this app's requests to a locked vault wait in, where a request waits for a reload too, or null for one of this vault's own.</param>
+    /// <param name="unanswered">Where the requests nobody answered are listed, or null to end each with its card.</param>
+    /// <param name="saveEnded">Told how each save the person allowed for an agent ended, or null.</param>
     internal AppAuthority(
         AppVaultSession session,
         string? approverOverride,
@@ -44,7 +46,9 @@ internal sealed class AppAuthority : IDisposable
         Func<IReadOnlyList<Core.Audit.AuditCheckpointKey>>? otherKeys = null,
         Core.Ownership.OwnerPairings? pairings = null,
         Action<Core.Ownership.SessionAuthority>? started = null,
-        Core.Ownership.WaitingToUnlock? line = null)
+        Core.Ownership.WaitingToUnlock? line = null,
+        UnansweredRequests? unanswered = null,
+        Action<Core.Ownership.SaveEnd>? saveEnded = null)
     {
         ArgumentNullException.ThrowIfNull(session);
 
@@ -60,7 +64,9 @@ internal sealed class AppAuthority : IDisposable
             otherKeys,
             pairings,
             started,
-            line);
+            line,
+            unanswered,
+            saveEnded);
     }
 
     /// <summary>What <c>keypaste lock</c> does to the app: locks the session as requested, started from the thread <paramref name="post"/> runs it on and run off it.</summary>

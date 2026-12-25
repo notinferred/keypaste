@@ -29,7 +29,13 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 - **AI tools start only when you pick them:** Agents and Connect an AI tool now find the tools on this computer without starting any. Until now, opening Agents ran `--version` on each tool with a command of its own, such as Claude Code or Codex. There a tool is started only once you tick it, or press Connect…, Repair…, Change… or Disconnect… on its page, so one whose command no longer starts is listed until then, when keypaste says so.
 
-- **One waiting line for every card:** Every request that asks you, an agent's, a terminal edit's or a paired browser's, now waits its turn in one line of at most twelve, three from each asker, and the rest are refused as busy, so a looping client holds at most three places. A request's 45 seconds start when its card first shows, so time spent waiting never counts against it. A browser's request goes ahead of those still waiting. A card that runs out of time, or whose asker gives up, stays saying "Expired, nothing was given" until you dismiss it, so the next card never appears under a click aimed at it. A card's window title no longer names a vault, since other programs can read window titles; the card itself still does.
+- **One waiting line for every card:** Every request that asks you, an agent's, a terminal edit's or a paired browser's, now waits its turn in one line of at most twelve, three from each asker, and the rest are refused as busy, so a looping client holds at most three places. A request's 45 seconds start when its card first shows, so time spent waiting never counts against it. A browser's request goes ahead of those still waiting. A card whose asker gives up, or one that runs out of time and can't be answered later, such as a browser's, stays saying "Expired, nothing was given" until you dismiss it. A card's window title no longer names a vault, since other programs can read window titles; the card itself still does.
+
+- **Answer an agent's request later:** An agent's request you don't answer in 45 seconds no longer ends. Its card steps aside into Waiting for you, at the top of Agents, which says what is asked, who asks and how long ago, and Agents shows how many wait from any page. Pick one to open its card again, for up to an hour. A save or a change to an item is made as soon as you allow it; a value or a command is given when the agent asks again. Locking the vault ends them all. Twelve wait at most, three from each agent.
+
+- **Keep typing where you are:** A request's card no longer takes the keyboard as it appears, so what you type stays in the app you're in. One click on Allow answers it, once the card has been still for a second, or press the Search from any app keys to answer from the keyboard; the keyboard then goes back to where it was. Unlocking still takes the keyboard, so your master password goes only to keypaste. Settings › General › Window › Keep typing where I am turns it off.
+
+- **How a save ended:** After you allow an agent's save, a small notice says it is saved and goes after four seconds. If it couldn't be saved, the notice says why and stays until you dismiss it. It never takes the keyboard.
 
 ### New
 
@@ -337,6 +343,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Commands you can paste:** The commands `keypaste setup` and Connect show for an AI tool are now quoted for your system's terminal. Before, `--expose **` pasted into a terminal could turn into file names or an error.
 - **The line a `.env` problem is on:** Importing a `.env` with a line keypaste can't read now names that line. With comments or blank lines just before it, it named the first of those.
 - **Unlocking for your browser on a busy computer:** What your browser asks of a locked keypaste now goes on after you unlock even if keypaste was slow to answer while it waited. Before, one late answer ended the request.
 - **Scrolling past a menu keeps its choice:** The mouse wheel over a closed menu, such as one in Settings you just chose from, now scrolls the page. Before, it changed the choice.

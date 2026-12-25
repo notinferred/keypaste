@@ -35,6 +35,9 @@ public sealed record SavePrompt
     /// <summary>Where the value goes: the item's path, or the project and environment, sanitized.</summary>
     public required string Where { get; init; }
 
+    /// <summary>Where it goes in few words: the item's title, or the project and environment.</summary>
+    public string Place => ForProject && Where.LastIndexOf('/', StringComparison.Ordinal) is var at and >= 0 ? $"{Where[..at]} {Where[(at + 1)..]}" : ItemTitle;
+
     /// <summary>The field or variable it is saved as, sanitized.</summary>
     public required string Field { get; init; }
 
@@ -55,6 +58,9 @@ public sealed record SavePrompt
 
     /// <summary>Whether saving replaces a value the place already holds, which the person confirms before it is saved.</summary>
     public bool Replaces { get; init; }
+
+    /// <summary>For a replace, when the value it replaces last changed and by whom where known, such as <c>item changed 3 Dec 2026</c>; never the value.</summary>
+    public string Changed { get; init; } = string.Empty;
 
     /// <summary>The prompt for one request, sanitizing everything untrusted on the way in.</summary>
     /// <param name="client">The client's asserted name, or null.</param>

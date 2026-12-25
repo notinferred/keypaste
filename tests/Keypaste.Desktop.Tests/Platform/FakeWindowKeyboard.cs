@@ -29,6 +29,17 @@ internal sealed class FakeWindowKeyboard : IWindowKeyboard
         Take(card);
     }
 
+    /// <summary>How many cards were shown with the keyboard left where it was.</summary>
+    internal int Aside { get; private set; }
+
+    public void ShowAside(Window card, Action<nint> cameInFront)
+    {
+        Aside++;
+        CameInFront = cameInFront;
+        card.ShowActivated = false;
+        card.Show();
+    }
+
     public void Take(Window card)
     {
         Taken++;

@@ -4,7 +4,9 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Requests;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.Views.Cards;
 
@@ -228,7 +230,10 @@ internal sealed class WindowApprovalChannel(
         RaisedNotice? raised = null;
         var started = _clock.GetTimestamp();
         var asked = _clock.GetLocalNow();
-        var withdrawals = Withdrawals.Current;
+        var outlook = CardOutlook.Current;
+
+        // A card no call waits on doesn't follow the agent's own call, which is over before it.
+        var withdrawals = outlook?.FollowsCall != false ? Withdrawals.Current : [];
         var entry = PromptTurns.Asking;
         var held = false;
 
@@ -245,8 +250,8 @@ internal sealed class WindowApprovalChannel(
             shown?.Close();
         }
 
-        // An end nobody chose, its time run out or its asker gone, leaves the card up saying so until the person dismisses
-        // it; a lock or a reload takes it down with the vault.
+        // An end nobody chose, its asker gone or its time run out on a question that ends with it, leaves the card up
+        // saying so until the person dismisses it; a lock or a reload takes it down with the vault.
         void Expire()
         {
             if (window is null)
@@ -292,8 +297,9 @@ internal sealed class WindowApprovalChannel(
             }
 
             // Expired: its time ran out, or whoever asked gave up. Any other withdrawal, a lock, a reload or a quit, is the owner's.
-            var expired = !Withdrawals.ByOwner
-                && (Remaining() <= _expiryTolerance || withdrawals.Any(token => token.IsCancellationRequested));
+            // One whose time ran out and whose question stays open steps aside into the list instead, since nothing has ended.
+            var gaveUp = withdrawals.Any(token => token.IsCancellationRequested);
+            var expired = !Withdrawals.ByOwner && (gaveUp || (Remaining() <= _expiryTolerance && outlook?.StaysOpen != true));
 
             if (expired && entry is not null && _screen.Turns is { } line)
             {
@@ -309,6 +315,15 @@ internal sealed class WindowApprovalChannel(
             _ => UiThread.Post(() => request.Tick(Remaining())), null, _tick, _tick);
 
         request.Vault = vault?.Invoke();
+
+        if (outlook is { Prompt: { } asks } && (outlook.Reopened is not null || outlook.AgentAsksAgain))
+        {
+            request.NobodyWaits(
+                outlook.Reopened is { } again ? WaitingWords.Asked(UseText.AgoInWords(again.Asked, _clock.GetUtcNow())) : string.Empty,
+                WaitingWords.Afterwards(asks, request.Agent, outlook.AgentAsksAgain));
+        }
+
+        request.AnswerKeys = _screen.LeavesKeyboard() ? _screen.AnswerKeys() : null;
         Interlocked.Increment(ref _screen.Queued);
 
         UiThread.Post(() =>
@@ -325,7 +340,9 @@ internal sealed class WindowApprovalChannel(
             try
             {
                 request.Tick(Remaining());
-                window = create();
+                var leaves = _screen.LeavesKeyboard();
+                window = leaves ? _screen.Keyboard.Create(create) : create();
+                window.LeavesKeyboard = leaves;
 
                 // Before the card shows, because showing it can give keypaste the focus that decides whether this is in the background.
                 var earned = notices?.Earned() == true;
@@ -336,7 +353,7 @@ internal sealed class WindowApprovalChannel(
                     _ = _screen.ArmAsync(request, shown, cancellationToken);
                 };
                 shown.Deactivated += (_, _) => request.Disarm();
-                _screen.Add(new Showing(request, shown, entry, cancellationToken));
+                _screen.Add(new Showing(request, shown, entry, cancellationToken, outlook?.Reopened is not null));
                 Shown?.Invoke(this, shown);
 
                 if (earned)
@@ -388,6 +405,6 @@ internal sealed class WindowApprovalChannel(
         }
     }
 
-    /// <summary>A card, its window, the token that withdraws it, and its place in the waiting line, or null when it has none.</summary>
-    internal sealed record Showing(PromptViewModel Request, PromptWindow Window, PromptTurns.Entry? Entry, CancellationToken Withdrawn);
+    /// <summary>A card, its window, the token that withdraws it, its place in the waiting line, or null when it has none, and whether the person asked for it themselves, from the list.</summary>
+    internal sealed record Showing(PromptViewModel Request, PromptWindow Window, PromptTurns.Entry? Entry, CancellationToken Withdrawn, bool ByPerson = false);
 }

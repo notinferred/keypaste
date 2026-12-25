@@ -83,7 +83,7 @@ public sealed class McpClientSetupTests : IDisposable
         Assert.Equal(McpSetupStatus.Done, McpClientSetup.Apply(plan, runner).Status);
 
         Assert.All(runner.Calls, call => Assert.Equal(claude, call.FileName));
-        Assert.Equal(plan.Display, string.Join('\n', runner.Calls.Select(call => "claude " + string.Join(' ', call.Arguments.Select(Quoted)))));
+        Assert.Equal(plan.Display, string.Join('\n', runner.Calls.Select(call => TypedCommand.TryWrite(["claude", .. call.Arguments], detection.Platform, out var line) ? line : "not pasteable")));
         Assert.Equal(plan.Steps.OfType<McpClientCommand>().Select(command => command.Started), runner.Calls.Select(call => (IReadOnlyList<string>)[call.FileName, .. call.Arguments]));
     }
 
@@ -507,16 +507,14 @@ public sealed class McpClientSetupTests : IDisposable
     [Fact]
     public void A_displayed_argument_with_a_space_is_quoted()
     {
-        var command = new McpClientCommand(new McpClientProgram("/usr/bin/node", ["/opt/claude/cli.js"]), "claude", ["mcp", "add", "C:\\Program Files\\keypaste\\keypaste.exe"], MayFail: false);
+        var command = new McpClientCommand(new McpClientProgram("/usr/bin/node", ["/opt/claude/cli.js"]), "claude", ["mcp", "add", "C:\\Program Files\\keypaste\\keypaste.exe"], MayFail: false) { Platform = McpClientPlatform.Windows };
 
+        Assert.True(command.CanBePasted);
         Assert.Equal("claude mcp add \"C:\\Program Files\\keypaste\\keypaste.exe\"", command.Display);
         Assert.Equal(["/usr/bin/node", "/opt/claude/cli.js", "mcp", "add", "C:\\Program Files\\keypaste\\keypaste.exe"], command.Started);
     }
 
     private static McpServerPins Pins(string? vault) => new(vault is null ? [] : [vault], AuditLogPath: null, ApproverName: null);
-
-    private static string Quoted(string value) =>
-        value.Length > 0 && !value.Any(c => char.IsWhiteSpace(c) || c is '"' or '\'') ? value : "\"" + value.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
 
     private static string Exe(string name) => OperatingSystem.IsWindows() ? name + ".exe" : name;
 
@@ -604,12 +602,13 @@ public sealed class McpClientSetupTests : IDisposable
     [InlineData("another", false)]
     public void Claude_Desktops_extension_is_seen_beside_the_entry_that_would_bring_the_same_tools_twice(string name, bool seen)
     {
-        var extension = Path.Combine(Home, "Library", "Application Support", "Claude", "Claude Extensions", "local.mcpb.keypaste.keypaste");
+        var client = McpClientCatalog.Find("claude-desktop")!;
+        var machine = OperatingSystem.IsWindows() ? Machine() : McpClientMachine.From(variable => variable == "HOME" ? Home : null, McpClientPlatform.MacOS);
+        var extension = Path.Combine(Path.GetDirectoryName(client.Configuration!.PathOn(machine))!, "Claude Extensions", "local.mcpb.keypaste.keypaste");
         Directory.CreateDirectory(extension);
         File.WriteAllText(Path.Combine(extension, "manifest.json"), $$"""{ "name": "{{name}}" }""");
-        var machine = McpClientMachine.From(variable => variable == "HOME" ? Home : null, McpClientPlatform.MacOS);
 
-        Assert.Equal(seen, McpClientSetup.Locate(McpClientCatalog.Find("claude-desktop")!, machine).HasExtension);
+        Assert.Equal(seen, McpClientSetup.Locate(client, machine).HasExtension);
     }
 
     private sealed class RecordingRunner : IProcessRunner

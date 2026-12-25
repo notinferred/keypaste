@@ -87,6 +87,7 @@
           <TextBlock Grid.Row="5" Classes="fact" Text="Process" />
           <TextBlock Grid.Row="5" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
         </Grid>
+        <views:PromptAfterwards />
         <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
           <Button Name="Deny" Classes="answer danger secondary" Content="Deny" Command="{Binding DenyCommand}" />
           <Button Name="AllowOnce" Classes="answer primary" Content="Run once" Command="{Binding AllowOnceCommand}" />

@@ -32,7 +32,7 @@ public sealed class AgentScreensExport
     private static readonly double[] _columns = [40, 450, 860];
 
     private static readonly string[] _others = ["shopfront", "mobile-api"];
-    private static readonly Who _cursor = Who.Agent("Cursor");
+    private static readonly Who _cursor = Who.Agent("cursor");
 
     private readonly List<string> _failures = [];
     private string _output = string.Empty;
@@ -48,9 +48,10 @@ public sealed class AgentScreensExport
         Cards("AA4-cards-first-time", on => [("Reading a value", on.Card(on.ReadSite())), ("A private key", on.Card(on.Sign())), ("Changing an item", on.Card(on.Rename()))]);
         Cards("AA4-cards-other", on => [("A web request", on.Card(on.Send())), ("A key that isn’t saved", Typed(on.Card(on.AddWebhook()))), ("Something outside its projects", on.Card(on.Pick()))]);
         Cards("AA4-cards-after", on => [("A key the agent hands over", on.Card(on.Save())), ("An edit that would give it more", on.Card(on.MoveIn())), ("Nobody answered yet", Waiting(on.Card(on.Seed())))]);
+        Cards("AA4-cards-expiry", on => [("Expires soon", on.Card(on.SeedExpiring(5))), ("Has expired", on.Card(on.SeedExpiring(-3))), ("Not near its date", on.Card(on.SeedExpiring(60)))]);
         Cards("AA7-add-and-change-cards", on => [("Making a secret", on.Card(on.Make())), ("Then, after Always allow", Step(on.Card(on.Make()))), ("A key a service issues", Typed(on.Card(on.AddStripe())))]);
         Cards("AA7-add-and-change-cards-saving", on => [("keypaste makes it", on.Card(on.Make())), ("You type it", Typed(on.Card(on.AddCron()))), ("The agent sends it", on.Card(on.Save()))]);
-        Cards("AA7-add-and-change-cards-more", on => [("Replacing a secret", on.Card(on.Switch())), ("Always allow, after a rename", Step(on.Card(on.Rename()))), ("A key that isn’t saved", on.Card(on.AddCronAlsoInDev(), () => "made up"))]);
+        Cards("AA7-add-and-change-cards-more", on => [("Replacing a secret", on.Card(on.Switch())), ("Always allow, after moving to Trash", Step(on.Card(on.Trash()))), ("A key that isn’t saved", on.Card(on.AddCronAlsoInDev(), () => "made up"))]);
         Cards("details", on => [("Details", Detailed(on.Card(on.Deploy()))), ("Picked", Chosen(on.Card(on.Pick()))), ("Wide yes", Step(on.Card(on.Deploy()), 3))]);
     });
 
@@ -77,6 +78,21 @@ public sealed class AgentScreensExport
             Pick(picker);
             picker.Find = "github";
             picker.Items.Single(row => row.Name == "GitHub recovery codes").Toggle();
+        });
+        Screen("AA1-connect-ask-once", new AgentsSample(), on =>
+        {
+            See(on);
+            on.Screen.Connect!.StopsOwnQuestion = true;
+        });
+        Screen("AA1-connect-into-a-file", new AgentsSample(), on =>
+        {
+            on.Connect().Tiles.Single(tile => tile.Name == "Cursor").IsTaken = true;
+            on.Screen.Connect!.ContinueCommand.Execute(null);
+        });
+        Screen("AA1-connect-no-prompt", new AgentsSample(), on =>
+        {
+            on.Connect().Tiles.Single(tile => tile.Name == "Claude Desktop").IsTaken = true;
+            on.Screen.Connect!.ContinueCommand.Execute(null);
         });
         Screen("AA1-connect-connected", new AgentsSample(), on =>
         {
@@ -159,7 +175,7 @@ public sealed class AgentScreensExport
         return on;
 
         void Keep(Func<AgentAccessPage, Func<LinkedAccess, AccessSentences>> change) =>
-            on.Access.Keep(change(new AgentAccessPage(on.Access, Who.Agent("Claude Code"), true, AgentsSample.Now, _ => null))(on.Access.Current));
+            on.Access.Keep(change(new AgentAccessPage(on.Access, Who.Agent(AgentsSample.Claude), true, AgentsSample.Now, _ => null))(on.Access.Current));
     }
 
     // Reading, with keys the person marked not secret.
@@ -233,7 +249,7 @@ public sealed class AgentScreensExport
     private static AgentCardViewModel Waiting(AgentCardViewModel card)
     {
         card.InLine(1, 2);
-        card.Wait();
+        card.NobodyWaits("Asked 12 minutes ago", "Runs when Claude Code asks again");
         return card;
     }
 

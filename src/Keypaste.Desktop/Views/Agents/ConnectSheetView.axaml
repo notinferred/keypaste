@@ -40,6 +40,28 @@
           </ctl:BoxedTable>
           <TextBlock Classes="body danger" Text="{Binding NameProblem}" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" />
         </StackPanel>
+        <TextBlock Name="LookingWords" Classes="sheet-load" Text="{Binding LookingWords}" IsVisible="{Binding IsLooking}" />
+        <StackPanel IsVisible="{Binding ShowsPlan}">
+          <TextBlock Name="PlanWords" Classes="sheet-load" Text="{Binding PlanWords}" ctl:MachineRuns.InText="{Binding GoesInAFile}" />
+          <ctl:BoxedTable Classes="diff load-lines">
+            <SelectableTextBlock Name="PlanLines" Classes="diff-lines plain" Text="{Binding Plan.Lines, FallbackValue=''}" />
+          </ctl:BoxedTable>
+          <StackPanel Classes="sheet-lines">
+            <TextBlock Name="PlanAlso" Text="{Binding Plan.Also, FallbackValue=''}" IsVisible="{Binding Plan.Also, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Name="PlanNext" Text="{Binding NextWords}" IsVisible="{Binding NextWords, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Name="CantCopy" Text="{Binding CantCopy}" IsVisible="{Binding CantCopy, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+          <StackPanel IsVisible="{Binding Plan.OwnQuestion, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+            <StackPanel Classes="sheet-lines">
+              <TextBlock Name="OwnQuestionWords" Text="{Binding Plan.OwnQuestion.Words, FallbackValue=''}" />
+              <CheckBox Name="StopsOwnQuestion" Content="{x:Static res:Strings.StopItForFindingAndAsking}" IsChecked="{Binding StopsOwnQuestion}" />
+              <TextBlock Text="{x:Static res:Strings.OnlyWhenKeypasteAddsIt}" IsVisible="{Binding StopsOwnQuestion}" />
+            </StackPanel>
+            <ctl:BoxedTable Classes="diff load-lines" IsVisible="{Binding StopsOwnQuestion}">
+              <SelectableTextBlock Name="OwnQuestionChanges" Classes="diff-lines plain" Text="{Binding Plan.OwnQuestion.Changes, FallbackValue=''}" />
+            </ctl:BoxedTable>
+          </StackPanel>
+        </StackPanel>
         <Grid Classes="seen-label" ColumnDefinitions="*,Auto">
           <TextBlock Classes="section-heading" Text="{x:Static res:Strings.WhatCanItSee}" />
           <StackPanel Grid.Column="1">
@@ -55,6 +77,7 @@
         <ctl:BoxedTable Classes="diff load-lines" IsVisible="{Binding ShowsLines}">
           <SelectableTextBlock Name="LoadLines" Classes="diff-lines plain" Text="{Binding Lines}" />
         </ctl:BoxedTable>
+        <TextBlock Name="QuestionLeft" Classes="sheet-load" Text="{Binding QuestionLeft}" IsVisible="{Binding QuestionLeft, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ctl:Announcer.Says="{Binding QuestionLeft}" />
       </StackPanel>
       <TextBlock Classes="body danger sheet-load" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
     </StackPanel>
@@ -68,7 +91,9 @@
       <StackPanel Grid.Column="1">
         <Button Name="Cancel" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" IsVisible="{Binding !Loads}" />
         <Button Name="Continue" Classes="primary" Content="{x:Static res:Strings.Continue}" Command="{Binding ContinueCommand}" IsVisible="{Binding ChoosesTool}" />
-        <Button Name="Connect" Classes="primary" Content="{x:Static res:Strings.Connect}" Command="{Binding ConnectCommand}" IsVisible="{Binding ChoosesSight}" />
+        <Button Name="CopyPlan" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyLinesCommand}" IsVisible="{Binding OffersCopy}" />
+        <Button Name="CopyPrompt" Content="{x:Static res:Strings.CopyPrompt}" Command="{Binding CopyPromptCommand}" IsVisible="{Binding OffersPrompt}" />
+        <Button Name="Connect" Classes="primary" Content="{Binding ConnectWords}" Command="{Binding ConnectCommand}" IsVisible="{Binding ChoosesSight}" />
         <Button Name="CopyLines" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyCommand}" IsVisible="{Binding ShowsLines}" AutomationProperties.Name="{x:Static res:Strings.CopyIt}" />
         <Button Name="Done" Classes="primary" Content="{x:Static res:Strings.Done}" Command="{Binding CloseCommand}" IsVisible="{Binding Loads}" />
       </StackPanel>

@@ -262,6 +262,23 @@ public sealed class PromptTurns
         return true;
     }
 
+    /// <summary>Shows <paramref name="entry"/>'s card now, starting its turn, as the person asked for that one; the card shown before keeps its place.</summary>
+    /// <param name="entry">A request in the line.</param>
+    internal void ShowNow(Entry entry)
+    {
+        lock (_lock)
+        {
+            if (!_line.Contains(entry))
+            {
+                return;
+            }
+
+            _current = Show(entry);
+        }
+
+        Tell();
+    }
+
     private void Leave(Entry entry)
     {
         lock (_lock)

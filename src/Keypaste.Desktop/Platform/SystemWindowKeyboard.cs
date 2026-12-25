@@ -27,7 +27,23 @@ internal sealed class SystemWindowKeyboard : IWindowKeyboard
         ArgumentNullException.ThrowIfNull(cameInFront);
 
         card.Show();
+        Follow(card, cameInFront);
+        Take(card);
+    }
 
+    // Windows shows it without activating it; an X11 window manager is told the window wants no focus as it appears, and may give it anyway.
+    public void ShowAside(Window card, Action<nint> cameInFront)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(cameInFront);
+
+        card.ShowActivated = false;
+        card.Show();
+        Follow(card, cameInFront);
+    }
+
+    private static void Follow(Window card, Action<nint> cameInFront)
+    {
         if (OperatingSystem.IsWindows())
         {
             // A click tells a card Windows refused the keyboard nothing beforehand, since it counts as active already, so each app is noted as it comes in front.
@@ -46,8 +62,6 @@ internal sealed class SystemWindowKeyboard : IWindowKeyboard
                 GC.KeepAlive(changed);
             };
         }
-
-        Take(card);
     }
 
     public void Take(Window card)

@@ -65,11 +65,11 @@
                 </ctl:BoxedTable>
               </StackPanel>
 
-              <StackPanel Classes="section" IsVisible="{Binding OffersSearchShortcut}">
+              <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Window}" />
                 <ctl:BoxedTable>
                   <ctl:GroupedRows>
-                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.SearchFromAnyApp}">
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.SearchFromAnyApp}" IsVisible="{Binding OffersSearchShortcut}">
                       <TextBlock Name="SearchShortcutShown" Classes="cell mono" Classes.warn="{Binding HasSearchShortcutNote}" Text="{Binding SearchShortcutShown}" />
                       <ctl:FieldRow.Actions>
                         <!-- Change lists the offered keys and Off; choosing one registers it at once. -->
@@ -82,6 +82,16 @@
                             <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" Opening="OnSearchShortcutMenuOpening" />
                           </Button.Flyout>
                         </Button>
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.KeepTypingWhereIAm}">
+                      <TextBlock Name="KeepTypingLine" Classes="cell muted" Text="{x:Static res:Strings.ClickACardToUseItUnlockingTakesTheKeyboard}" />
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="KeepTyping"
+                                      AutomationProperties.Name="{x:Static res:Strings.KeepTypingWhereIAm}"
+                                      AutomationProperties.HelpText="{x:Static res:Strings.KeepTypingWhereIAmHelp}"
+                                      ToolTip.Tip="{x:Static res:Strings.KeepTypingWhereIAmHelp}"
+                                      IsChecked="{Binding KeepTyping}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>

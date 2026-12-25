@@ -1,6 +1,8 @@
 using Keypaste.Core.Agents;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
 using Xunit;
@@ -11,7 +13,7 @@ namespace Keypaste.Desktop.Tests.ViewModels.Agents;
 [Trait("Level", "Integration")]
 public sealed class AgentsViewModelTests
 {
-    private static readonly Who _cursor = Who.Agent("Cursor");
+    private static readonly Who _cursor = Who.Agent("cursor");
 
     [Fact]
     public void Of_one_agent_the_page_holds_every_setting()
@@ -20,7 +22,7 @@ public sealed class AgentsViewModelTests
         on.WithClaude().WithDeeds().Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
         using var screen = Screen(on);
         var page = screen.Page!;
-        Assert.Equal(AgentsSample.Claude, page.Title);
+        Assert.Equal("Claude Code", page.Title);
         Assert.False(screen.OffersAll);
         Assert.Equal(
             ["keypaste-services dev: Without asking, until lock", "Development: Asks once", "Production: Asks once", "Everything else: Asks", "Private keys and passkeys: Asks"],
@@ -86,6 +88,25 @@ public sealed class AgentsViewModelTests
         on.SaveProblem = null;
         Choose(screen.Page.Uses[0], "Never");
         Assert.False(screen.HasProblem);
+    }
+
+    [Fact]
+    public async Task A_change_no_way_fits_says_so_and_keeping_what_the_rows_say_is_no_such_change()
+    {
+        using AgentsSample on = new();
+        on.WithClaude();
+        using var screen = Screen(on);
+        var before = on.Current.Sentences;
+        Assert.Equal(Strings.AnotherSettingStandsInTheWay, await screen.SaveAsync(access => access.Sentences));
+        Assert.Equal(Strings.AnotherSettingStandsInTheWay, screen.Problem);
+        Assert.Equal(before.Access, on.Current.Sentences.Access);
+
+        var kept = on.Current.Sentences;
+        screen.Page!.ChangeWhenCommand.Execute(null);
+        screen.When!.Tiles.Single(tile => tile.Name == Strings.YouPick).IsTaken = true;
+        screen.When.SaveCommand.Execute(null);
+        Assert.Null(screen.Sheet);
+        Assert.Same(kept, on.Current.Sentences);
     }
 
     [Fact]
@@ -209,7 +230,7 @@ public sealed class AgentsViewModelTests
         Assert.True(screen.IsEmpty);
         screen.StartConnectCommand.Execute(null);
         var sheet = screen.Connect!;
-        Assert.Equal(["Claude Code", "Codex", "Cursor", "Copilot", "Gemini CLI", "Another"], sheet.Tiles.Select(tile => tile.Name));
+        Assert.Equal(["Claude Code", "Codex", "Gemini CLI", "Devin", "VS Code", "Cursor", "Claude Desktop", "Another"], sheet.Tiles.Select(tile => tile.Name));
         Assert.True(sheet.Tiles[0].IsTaken);
         sheet.ContinueCommand.Execute(null);
         Assert.Equal("Connect Claude Code", sheet.Title);
@@ -218,10 +239,69 @@ public sealed class AgentsViewModelTests
         sheet.ConnectCommand.Execute(null);
         Assert.Equal(["connect Claude Code"], on.Asked);
         Assert.Equal(SeenKind.All, SeenChoice.Of(on.AtConnect!, Who.Agent(AgentsSample.Claude)).Kind);
-        Assert.Equal(("/reload-plugins", true, "Waiting for Claude Code…"), (sheet.Lines, sheet.Waits, sheet.WaitWords));
+        Assert.Equal(("Start Claude Code again to load it.", true, "Waiting for Claude Code…"), (sheet.LoadWords, sheet.Waits, sheet.WaitWords));
         Assert.Equal(AccessRule.Ask, Decide(on, "dev"));
         on.WithClaude();
         Assert.Equal("Claude Code has loaded it", sheet.WaitWords);
+    }
+
+    [Fact]
+    public void What_would_change_is_shown_and_nothing_happens_before_the_press()
+    {
+        using AgentsSample on = new();
+        using var screen = Screen(on);
+        var sheet = Opened(screen, "Claude Code");
+        Assert.Empty(on.Asked);
+        Assert.Equal(
+            ("claude mcp add --scope user --transport stdio keypaste -- /usr/local/bin/keypaste mcp --all-vaults --client-label claude-code --allow-run --expose '**'", "Run it for me", "Then start a new Claude Code session."),
+            (sheet.Plan!.Lines, sheet.ConnectWords, sheet.NextWords));
+        Assert.True(sheet.OffersCopy && sheet.OffersPrompt);
+        sheet.StopsOwnQuestion = true;
+        sheet.ConnectCommand.Execute(null);
+        Assert.Equal(["connect Claude Code and stop its question"], on.Asked);
+    }
+
+    [Fact]
+    public void A_tool_set_up_through_its_file_shows_the_lines_and_the_file()
+    {
+        using AgentsSample on = new();
+        using var screen = Screen(on);
+        var sheet = Opened(screen, "Claude Desktop");
+        Assert.Equal("Add it for me", sheet.ConnectWords);
+        Assert.Contains("claude_desktop_config.json", sheet.PlanWords, StringComparison.Ordinal);
+        Assert.Contains("\"mcpServers\"", sheet.Plan!.Lines, StringComparison.Ordinal);
+        Assert.Equal((true, false, "Claude Desktop can't set itself up, so there is no prompt to copy."), (sheet.OffersCopy, sheet.OffersPrompt, sheet.CantCopy));
+        Assert.Null(sheet.Plan.OwnQuestion);
+    }
+
+    [Fact]
+    public void A_tool_that_cant_be_added_says_why_and_offers_nothing_to_press()
+    {
+        using AgentsSample on = new() { PlanProblem = "Codex was not found." };
+        using var screen = Screen(on);
+        var sheet = Opened(screen, "Codex");
+        Assert.Equal(("Codex was not found.", false, false, false), (sheet.Problem, sheet.IsLooking, sheet.OffersCopy, sheet.ConnectCommand.CanExecute(null)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_is_copied_runs_nothing_keeps_what_it_can_see_and_waits_for_the_tool(bool prompt)
+    {
+        using AgentsSample on = new();
+        FakeClipboard clipboard = new();
+        using ClipboardCountdown countdown = new(clipboard, on.Clock);
+        using AgentsViewModel screen = new(on, on, countdown, on.Clock, () => { });
+        var sheet = Opened(screen, "Claude Code");
+        sheet.Picker.Tiles[0].IsTaken = true;
+        var command = sheet.Plan!.Lines;
+        await (prompt ? sheet.CopyPromptCommand : sheet.CopyLinesCommand).ExecuteAsync(null);
+        Assert.Equal(prompt ? $"Set up keypaste, my password vault, as an MCP server for you. Show me this command, then run it:\n\n{command}\n\nThen tell me to start a new Claude Code session." : command, clipboard.Content);
+        Assert.Empty(on.Asked);
+        Assert.Equal(SeenKind.All, SeenChoice.Of(on.Current, Who.Agent(AgentsSample.Claude)).Kind);
+        Assert.Equal((true, true, "Connect Claude Code"), (sheet.Loads, sheet.Waits, sheet.Title));
+        on.WithClaude();
+        Assert.False(sheet.Waits);
     }
 
     [Fact]
@@ -256,7 +336,7 @@ public sealed class AgentsViewModelTests
         sheet.Picker.ProjectRows[0].Toggle();
         sheet.Picker.ProjectRows[2].Toggle();
         sheet.ConnectCommand.Execute(null);
-        Assert.Equal("1 project", SeenChoice.Of(on.Current, Who.Agent("Codex")).Words());
+        Assert.Equal("1 project", SeenChoice.Of(on.Current, Who.Agent("codex")).Words());
         Assert.Equal("All projects", SeenChoice.Of(on.Current, Who.Agent(AgentsSample.Claude)).Words());
         Assert.Equal(["Not loaded"], screen.Agents.Where(row => row.Name == "Codex").Select(row => row.State));
     }
@@ -360,15 +440,23 @@ public sealed class AgentsViewModelTests
         on.WithThree();
         using var screen = Screen(on);
         screen.Open(screen.Agents[1]);
-        on.Drop("Cursor");
+        on.Drop("cursor");
         Assert.Equal(["Claude Code", "Codex"], screen.Agents.Select(row => row.Name));
         Assert.True(screen.ShowsAll);
-        on.Drop("Codex");
+        on.Drop("codex");
         Assert.Equal("Claude Code", screen.Page!.Title);
         Assert.True(screen.Page.HoldsSettings);
-        on.Drop("Claude Code");
+        on.Drop(AgentsSample.Claude);
         Assert.True(screen.IsEmpty);
         Assert.Null(screen.Page);
+    }
+
+    private static ConnectAgentViewModel Opened(AgentsViewModel screen, string tool)
+    {
+        screen.StartConnectCommand.Execute(null);
+        screen.Connect!.Tiles.Single(tile => tile.Name == tool).IsTaken = true;
+        screen.Connect.ContinueCommand.Execute(null);
+        return screen.Connect;
     }
 
     private static AgentsViewModel Screen(AgentsSample on) => new(on, on, null, on.Clock, () => on.Asked.Add("log"));
@@ -377,7 +465,7 @@ public sealed class AgentsViewModelTests
 
     private static AccessRule Decide(AgentsSample on, string environment)
     {
-        AgentAsk ask = new(Who.Agent(AgentsSample.Claude), AgentsSample.Claude, AskedFor.Command, [on.Database with { Item = null }]) { In = on.Access.Place(AgentsSample.Services, environment) };
+        AgentAsk ask = new(Who.Agent(AgentsSample.Claude), "Claude Code", AskedFor.Command, [on.Database with { Item = null }]) { In = on.Access.Place(AgentsSample.Services, environment) };
         return ask.Decide(on.Current, AgentsSample.Now).Answer;
     }
 }

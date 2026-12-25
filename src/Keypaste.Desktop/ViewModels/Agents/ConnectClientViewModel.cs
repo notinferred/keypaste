@@ -442,6 +442,21 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     private partial McpSetupPlan? Pending { get; set; }
 
     /// <summary>Composes the plan the action runs; nothing is written.</summary>
+    /// <summary>The plan that would run, or null.</summary>
+    internal McpSetupPlan? Plan => Pending;
+
+    /// <summary>Whether a tool whose configuration was read and holds no keypaste gets no command that clears an earlier entry.</summary>
+    internal bool ClearsOnlyWhatIsThere { get; init; }
+
+    /// <summary>Where the tool can be told not to ask its own question before finding and asking, or null.</summary>
+    internal McpOwnQuestion? OwnQuestion { get; private set; }
+
+    /// <summary>Whether connecting also stops that question; only for a person who chose it.</summary>
+    internal bool StopsOwnQuestion { get; set; }
+
+    /// <summary>Why that question was left as it was although the tool is connected, or null.</summary>
+    internal string? OwnQuestionProblem { get; private set; }
+
     internal Task PreviewAsync() => Removes ? PreviewRemoveAsync() : PreviewConnectAsync();
 
     private async Task PreviewConnectAsync()
@@ -499,7 +514,9 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         var client = Client;
         var machine = _connector.Machine;
-        var detection = await Task.Run(() => McpClientSetup.Detect(client, machine, _connector.Runner)).ConfigureAwait(true);
+        var (detection, holdsNone) = await Task.Run(() => (
+            McpClientSetup.Detect(client, machine, _connector.Runner),
+            ClearsOnlyWhatIsThere && McpClientConfig.Read(client, machine).Presence == McpEntryPresence.Absent)).ConfigureAwait(true);
 
         // A choice changed while the tool was looked for has composed its own plan, which this one must not replace.
         if (preview != _previews)
@@ -528,9 +545,10 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
             return;
         }
 
-        Pending = plan;
+        OwnQuestion = detection.OwnQuestion;
+        Pending = holdsNone ? plan.WithoutClearing() : plan;
         _pendingRegistration = registration;
-        Describe(plan, ConnectNotes(client, target));
+        Describe(Pending, ConnectNotes(client, target));
     }
 
     /// <summary>
@@ -619,6 +637,11 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
             return;
         }
 
+        if (StopsOwnQuestion && OwnQuestion is { } question)
+        {
+            plan = plan.Stopping(question);
+        }
+
         var registration = _pendingRegistration;
         var copies = _copies;
         IsRunning = true;
@@ -634,6 +657,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         }
 
         Forget();
+        OwnQuestionProblem = result.OwnQuestionProblem;
 
         var removing = plan.Action == McpSetupAction.Remove;
         var client = plan.Client;

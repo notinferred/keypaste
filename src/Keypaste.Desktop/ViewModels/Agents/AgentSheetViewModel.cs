@@ -25,7 +25,7 @@ internal abstract partial class AgentSheetViewModel(string title, Action close) 
     /// <summary>Why nothing was changed, or empty.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProblem))]
-    internal partial string Problem { get; private set; } = string.Empty;
+    internal partial string Problem { get; private protected set; } = string.Empty;
 
     /// <summary>Whether it says why nothing was changed.</summary>
     internal bool HasProblem => Problem.Length > 0;

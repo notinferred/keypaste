@@ -59,7 +59,7 @@ public sealed class AgentActivityViewTests
 
         Assert.True(window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ConnectSheet").IsEffectivelyVisible);
         // What it runs is on show, the tool's own command, with the whole plan as its box's description.
-        Assert.Contains("claude mcp add --scope user --transport stdio keypaste --", model.Connection!.Preview, StringComparison.Ordinal);
+        Assert.Contains("claude mcp add --scope user --transport stdio keypaste " + (OperatingSystem.IsWindows() ? "\"--\" " : "-- "), model.Connection!.Preview, StringComparison.Ordinal);
         var lines = window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(block => block.Name == "ConnectLines");
         Assert.True(lines.IsEffectivelyVisible);
         Assert.Equal(model.Connection.Preview, lines.Text);
@@ -355,6 +355,9 @@ public sealed class AgentActivityViewTests
         var focused = agents.Window.FocusManager!.GetFocusedElement() as Control;
         Assert.True(focused is not null && Sheet(agents).IsVisualAncestorOf(focused), $"the keyboard is on {focused?.GetType().Name} {focused?.Name}, outside the sheet");
         Assert.NotEqual("ConfirmDisconnect", focused?.Name);
+        Assert.Equal(
+            button == "DisconnectTool",
+            agents.Window.GetVisualDescendants().OfType<TextBlock>().Any(text => text is { Text: "A command it already started can still finish.", IsEffectivelyVisible: true }));
 
         agents.Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, Avalonia.Input.RawInputModifiers.None);
         agents.Settle();

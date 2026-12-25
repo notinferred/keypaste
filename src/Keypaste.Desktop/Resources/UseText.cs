@@ -1257,6 +1257,44 @@ internal static class UseText
     /// <summary>The end of that wait.</summary>
     internal static string HasLoaded(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValueHasLoadedIt, tool);
 
+    /// <summary>What the connect sheet says over the command that adds keypaste to a tool.</summary>
+    internal static string CommandAddsKeypasteTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ThisCommandAddsKeypasteToValue, tool);
+
+    /// <summary>What it says over the lines that go into a file.</summary>
+    internal static string LinesAddKeypasteTo(string tool, string file) => string.Format(CultureInfo.CurrentCulture, Strings.TheseLinesAddKeypasteToValue, tool, file);
+
+    /// <summary>The wait while a tool is looked for.</summary>
+    internal static string LookingFor(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.LookingForValue, tool);
+
+    /// <summary>What to do once keypaste is added.</summary>
+    internal static string Then(string next) => string.Format(CultureInfo.CurrentCulture, Strings.ThenValue, next);
+
+    /// <summary>Why a tool has no prompt to copy.</summary>
+    internal static string CantSetItselfUp(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValueCantSetItselfUp, tool);
+
+    /// <summary>Why a command can't be copied while something has to be made first.</summary>
+    internal static string OnlyKeypasteCanMake(string path) => string.Format(CultureInfo.CurrentCulture, Strings.OnlyKeypasteCanMakeValue, path);
+
+    /// <summary>What to do with a copied prompt.</summary>
+    internal static string PasteThisInto(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.PasteThisIntoValue, tool);
+
+    /// <summary>What to do with copied lines.</summary>
+    internal static string AddTheseLinesIn(string file) => string.Format(CultureInfo.CurrentCulture, Strings.AddTheseLinesInValue, file);
+
+    /// <summary>Why a tool asks its own question although that was to stop.</summary>
+    internal static string StillAsksToo(string tool, string why) => string.Format(CultureInfo.CurrentCulture, Strings.ValueStillAsksToo, tool, why);
+
+    /// <summary>What to paste into a tool so that it adds keypaste itself.</summary>
+    /// <param name="lines">The command it runs, or the lines it adds.</param>
+    /// <param name="file">The file the lines go into, or null for a command.</param>
+    /// <param name="next">What the person does afterwards, or null for nothing.</param>
+    internal static string SetUpPrompt(string lines, string? file, string? next)
+    {
+        var end = next is null ? Strings.ThenTellMeItIsDone : string.Format(CultureInfo.CurrentCulture, Strings.ThenTellMeToValue, next);
+        var start = file is null ? Strings.SetUpPromptCommand : string.Format(CultureInfo.CurrentCulture, Strings.SetUpPromptLines, file);
+        return $"{start}\n\n{lines}\n\n{end}";
+    }
+
     /// <summary>What to type in a connected tool that hasn't loaded keypaste yet.</summary>
     internal static string TypeIn(string command, string tool) => string.Format(CultureInfo.CurrentCulture, Strings.TypeValueInTool, command, tool);
 

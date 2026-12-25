@@ -112,6 +112,31 @@ public sealed class AgentCardTests
     });
 
     [Fact]
+    public Task A_card_that_left_the_keyboard_alone_counts_its_second_again_for_the_step_a_click_opens() => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        var card = on.Card(on.Migrate());
+        ManualClock clock = new(on.Clock.GetUtcNow()) { Zone = TimeZoneInfo.Utc };
+        AgentCardWindow window = new(card) { Clock = clock, LeavesKeyboard = true, ShowActivated = false };
+        window.Show();
+        WindowInput.Drain();
+        DrawnFrame.Capture(window);
+        clock.Advance(PromptWindow.StillDelay);
+        WindowInput.Tap(window, Named<Button>(window, "Always"));
+        Assert.True(card.IsChoosing);
+
+        clock.Advance(PromptWindow.FrontDelay);
+        WindowInput.Tap(window, Named<Button>(window, "Keep"));
+        Assert.False(card.IsAnswered);
+
+        DrawnFrame.Capture(window);
+        clock.Advance(PromptWindow.StillDelay);
+        WindowInput.Tap(window, Named<Button>(window, "Keep"));
+        Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
+        window.Close();
+    });
+
+    [Fact]
     public Task Changing_what_a_yes_covers_arms_the_card_again() => Shown(on => on.Migrate(), (_, card, window, clock) =>
     {
         OpenStep(window, clock);
@@ -165,7 +190,7 @@ public sealed class AgentCardTests
     });
 
     [Fact]
-    public Task The_second_step_works_from_the_keyboard_and_a_switch_keeps_it() => Shown(on => on.Rename(), (_, card, window, clock) =>
+    public Task The_second_step_works_from_the_keyboard_and_a_switch_keeps_it() => Shown(on => on.Trash(), (_, card, window, clock) =>
     {
         clock.Advance(PromptWindow.FrontDelay);
         card.Arm();
@@ -263,17 +288,51 @@ public sealed class AgentCardTests
         Assert.Equal(typed, card.Composed());
     });
 
-    [Fact]
-    public Task A_request_nobody_answered_waits_with_its_age_and_can_still_be_answered() => Shown(on => on.Seed(), (_, card, window, clock) =>
+    [Theory]
+    [InlineData(5, "DATABASE_URL expires in 5 days, 29 December", false)]
+    [InlineData(-3, "DATABASE_URL expired 3 days ago, 21 December", true)]
+    [InlineData(60, "", false)]
+    public Task A_key_near_its_expiry_says_so_once_and_can_still_be_allowed(int days, string said, bool warns) => Shown(on => on.SeedExpiring(days), (_, card, window, clock) =>
     {
-        card.Wait();
-        WindowInput.Drain();
-        Assert.False(Named<Control>(window, "TimeBar").IsEffectivelyVisible);
-        Assert.Equal("12 minutes ago", Text(window, "Age"));
-        Assert.False(card.IsAnswered);
+        var line = Named<Control>(window, "Expiry");
+        Assert.Equal(said.Length > 0, line.IsEffectivelyVisible);
+        Assert.Equal(warns, line.Classes.Contains("warn"));
+        Assert.Equal(said, Word.Join(card.ExpiryWords));
+        Assert.Equal(said.Length > 0 ? 2 : 1, card.Opening.Split("expire", StringSplitOptions.None).Length);
+        Assert.Empty(card.ExpirySaid);
+
         clock.Advance(PromptWindow.FrontDelay);
         WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
         Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
+    });
+
+    [Fact]
+    public Task Among_keys_to_pick_from_only_the_one_picked_says_when_it_expires() => Shown(
+        on => on.Pick() is var pick ? pick with { Keys = [pick.Keys[0], pick.Keys[1] with { Expires = on.Clock.GetLocalNow().AddDays(5) }] } : pick,
+        (_, card, _, _) =>
+        {
+            Assert.False(card.HasExpiry);
+            card.Picked = card.Options[1];
+            Assert.EndsWith(" expires in 5 days, 29 December", card.ExpirySaid, StringComparison.Ordinal);
+            card.Picked = card.Options[0];
+            Assert.False(card.HasExpiry);
+        });
+
+    [Fact]
+    public Task Opened_from_the_waiting_list_it_says_when_it_was_asked_and_what_follows_an_allow() => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        var card = on.CardAgain(on.Seed(), "Asked 12 minutes ago", "Runs when Claude Code asks again");
+        Shown(card, (window, clock) =>
+        {
+            Assert.Equal("Asked 12 minutes ago", Text(window, "AskedAgo"));
+            Assert.Equal("Runs when Claude Code asks again", Named<TextBlock>(window, "AfterwardsText").Text);
+            Assert.EndsWith("Asked 12 minutes ago. Runs when Claude Code asks again.", card.Opening, StringComparison.Ordinal);
+            Assert.False(card.IsAnswered);
+            clock.Advance(PromptWindow.FrontDelay);
+            WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
+            Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
+        });
     });
 
     [Fact]
@@ -339,7 +398,7 @@ public sealed class AgentCardTests
     public Task Every_control_has_a_name_and_every_kind_of_card_says_itself_once() => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
-        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch()];
+        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Trash(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch()];
 
         foreach (var ask in asks)
         {

@@ -23,19 +23,22 @@ public sealed partial class SessionSaver
     private readonly Func<SessionLifetime, Func<Vault, bool>, AgentSave> _write;
     private readonly TimeProvider _clock;
     private readonly Action<string>? _narrate;
+    private readonly Action<SaveEnd>? _ended;
 
     internal SessionSaver(
         ApprovalGate gate,
         Func<SessionLifetime, Vault?> unlockedFor,
         Func<SessionLifetime, Func<Vault, bool>, AgentSave> write,
         TimeProvider clock,
-        Action<string>? narrate)
+        Action<string>? narrate,
+        Action<SaveEnd>? ended = null)
     {
         _gate = gate;
         _unlockedFor = unlockedFor;
         _write = write;
         _clock = clock;
         _narrate = narrate;
+        _ended = ended;
     }
 
     /// <summary>Decides one request: checks the place, asks the person for the value, then writes and saves it.</summary>
@@ -93,13 +96,16 @@ public sealed partial class SessionSaver
         }
         catch (VaultException failure)
         {
-            return Refused(AuditMethod.InvalidRequest, failure.Message);
+            return Unsavable(failure.Message);
         }
 
         if (check.Refusal is { } refusal)
         {
-            return Refused(AuditMethod.InvalidRequest, SessionEditor.Said(refusal));
+            return check.IsOfTheRequest ? Refused(AuditMethod.InvalidRequest, SessionEditor.Said(refusal)) : Unsavable(SessionEditor.Said(refusal));
         }
+
+        // Why the vault can't take it names what is there, so an agent that can't see all of that is told nothing of it (T-4).
+        SaveReply Unsavable(string why) => Refused(SeesPlace(vault, request, sight) ? AuditMethod.InvalidRequest : AuditMethod.OutOfScope, why);
 
         // The same check a request for the value would meet, on the item that will hold it, so an agent cannot plant a value
         // where it could not see one, nor learn by asking that a place it cannot see exists.
@@ -124,12 +130,19 @@ public sealed partial class SessionSaver
             ForProject = request.ForProject,
             Creates = check.Creates,
             Replaces = check.Replaces,
+            Changed = check.Replaces ? ValueChanges.Of(vault, holder, request.Named) : string.Empty,
         };
         var said = await _gate.AskSavingAsync($"save\0{where}\0{request.Named}", prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
+        SaveReply Ended(SaveReply reply, string? problem)
+        {
+            _ended?.Invoke(new SaveEnd(prompt.Identity.Agent, prompt.Field, prompt.Place, problem, !lifetime.IsLive));
+            return reply;
+        }
+
         if (!lifetime.IsLive || waiting.IsCancellationRequested)
         {
-            return Withdrawn(lifetime);
+            return said.Answer == ApprovalAnswer.ApprovedOnce ? Ended(Withdrawn(lifetime), SaveEnd.Withdrawn(lifetime, waiting)) : Withdrawn(lifetime);
         }
 
         if (said is not { Answer: ApprovalAnswer.ApprovedOnce, Value: { Length: > 0 } value })
@@ -151,10 +164,11 @@ public sealed partial class SessionSaver
 
         if (cancellationToken.IsCancellationRequested || !lifetime.TryCommitAfter(waiting))
         {
-            return Withdrawn(lifetime);
+            return Ended(Withdrawn(lifetime), SaveEnd.Withdrawn(lifetime, waiting));
         }
 
         EditResult? result = null;
+        var isOutdated = false;
         string? unmarked = null;
         var made = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it") { Where = where };
         var written = LoggedWrite.Run(
@@ -162,6 +176,11 @@ public sealed partial class SessionSaver
             lifetime,
             open =>
             {
+                if (isOutdated = ValueSaves.HasChangedSince(open, request, check, scene))
+                {
+                    return false;
+                }
+
                 if ((result = ValueSaves.Apply(open, request, check, value, scene)).Done is null)
                 {
                     return false;
@@ -182,31 +201,53 @@ public sealed partial class SessionSaver
             },
             () => record(made));
 
+        if (isOutdated)
+        {
+            return await DecideAsync(request, connectionId, lifetime, record, waiting, cancellationToken).ConfigureAwait(false);
+        }
+
         if (written.Late && result?.Refusal is { } late)
         {
-            return Refused(AuditMethod.VaultChanged, $"a person entered a value, and then: {SessionEditor.Said(late)}");
+            return Ended(Refused(AuditMethod.VaultChanged, $"a person entered a value, and then: {SessionEditor.Said(late)}"), SessionEditor.Said(late));
         }
 
         if (unmarked is not null)
         {
-            return Refused(AuditMethod.VaultChanged, $"a person entered a value, and then it could not be marked as typed for this agent, so it was not saved: {unmarked}");
+            return Ended(Refused(AuditMethod.VaultChanged, $"a person entered a value, and then it could not be marked as typed for this agent, so it was not saved: {unmarked}"), unmarked);
         }
 
         if (written.Unrecorded)
         {
             _narrate?.Invoke($"saved nothing at {prompt.Where}: {LoggedWrite.Unrecorded}");
-            return Refused(AuditMethod.Failed, LoggedWrite.Unrecorded);
+            return Ended(Refused(AuditMethod.Failed, LoggedWrite.Unrecorded), LoggedWrite.Unrecorded);
         }
 
         if (!written.Made)
         {
             _narrate?.Invoke($"saved nothing at {prompt.Where}: {written.SaveReason}");
             var after = written.Recorded ? "a person entered a value, and it was recorded and then not saved, so it was not made" : "a person entered a value, and the vault was not saved";
-            return Refused(written.SaveMethod, $"{after}: {written.SaveReason}");
+            return Ended(Refused(written.SaveMethod, $"{after}: {written.SaveReason}"), written.SaveReason);
         }
 
         _narrate?.Invoke($"saved {prompt.Field} at {prompt.Where} for {prompt.Client}; the agent was not given it");
-        return made with { Recorded = true };
+        return Ended(made with { Recorded = true }, null);
+    }
+
+    /// <summary>Whether the agent can see every item a save at the request's place could concern: the ones holding the variable, or the item named.</summary>
+    private static bool SeesPlace(Vault vault, SaveRequest request, IAgentSight sight)
+    {
+        List<EntryName> places = request.ForProject
+            ? [.. EnvResolution.SourcesOf(vault, request.Project, request.Environment).Where(source => string.Equals(source.Key, request.Key, StringComparison.OrdinalIgnoreCase)).Select(source => source.Entry)]
+            : [EntryName.Parse(request.Item)];
+
+        if (places.Count == 0)
+        {
+            places.Add(new EnvStore(vault).NewItemFor(request.Project, request.Key));
+        }
+
+        // A path several items share says no one item's tags, so only the path itself can put it within reach.
+        var shared = SessionValues.SharedNames(vault);
+        return places.TrueForAll(place => sight.Permits(place, shared.Contains(place) ? [] : vault.Tags(place) ?? [], request.Named));
     }
 
     private static SaveReply Withdrawn(SessionLifetime lifetime) =>

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Keypaste.Core.Clients;
 using Xunit;
 
 namespace Keypaste.Processes.Tests;
@@ -18,6 +19,10 @@ public sealed partial class ConnectClientTests
 {
     private const string _secret = "SENTINEL-CONNECT-PASSWORD-7a41c2";
     private const string _otherSecret = "SENTINEL-CONNECT-OTHER-3d90b6";
+    private static readonly string _everything = OperatingSystem.IsWindows() ? "\"**\"" : "'**'";
+
+    private static readonly string _add = "claude mcp add --scope user --transport stdio keypaste " + (OperatingSystem.IsWindows() ? "\"--\" " : "-- ");
+
     private const string _claude = "claude-code";
 
     [Fact]
@@ -34,13 +39,13 @@ public sealed partial class ConnectClientTests
         var plan = ToolHome.Say(app, "^preview end", $"connect {_claude}").Preview();
         Assert.Equal("claude mcp remove --scope user keypaste", plan[0]);
         Assert.Equal(2, plan.Count);
-        Assert.StartsWith("claude mcp add --scope user --transport stdio keypaste -- ", plan[1], StringComparison.Ordinal);
-        Assert.EndsWith(" mcp --all-vaults --client-label claude-code --allow-run --expose **", plan[1], StringComparison.Ordinal);
+        Assert.StartsWith(_add, plan[1], StringComparison.Ordinal);
+        Assert.EndsWith(" mcp --all-vaults --client-label claude-code --allow-run --expose " + _everything, plan[1], StringComparison.Ordinal);
 
         Assert.False(File.Exists(home.ClaudeConfig), "a plan shown and not run wrote the tool's configuration");
         var connected = ToolHome.Say(app, "^check end", "confirm");
         Assert.StartsWith("Connected Claude Code", connected.Message(), StringComparison.Ordinal);
-        Assert.Equal(plan[1][(plan[1].IndexOf("keypaste -- ", StringComparison.Ordinal) + "keypaste -- ".Length)..], home.Registered());
+        Assert.Equal(plan[1], _add + home.Registered());
         ToolHome.AssertClean(home.ClaudeConfig, session);
         Assert.Equal("Claude Code can reach keypaste.", connected.Check());
         Assert.Equal("connected", ToolHome.State(app, _claude));
@@ -83,10 +88,10 @@ public sealed partial class ConnectClientTests
         home.Keypaste("init", Workspace.Master, Workspace.Master, other);
         home.Keypaste("use", other);
         var pinned = ToolHome.Say(app, "^preview end", $"connect {_claude}").Preview();
-        Assert.EndsWith(" mcp --all-vaults --client-label claude-code --allow-run --expose **", pinned[1], StringComparison.Ordinal);
+        Assert.EndsWith(" mcp --all-vaults --client-label claude-code --allow-run --expose " + _everything, pinned[1], StringComparison.Ordinal);
         var repinned = ToolHome.Say(app, "^check end", "confirm");
         Assert.StartsWith("Connected Claude Code", repinned.Message(), StringComparison.Ordinal);
-        Assert.Equal(pinned[1][(pinned[1].IndexOf("keypaste -- ", StringComparison.Ordinal) + "keypaste -- ".Length)..], home.Registered());
+        Assert.Equal(pinned[1], _add + home.Registered());
         ToolHome.AssertClean(home.ClaudeConfig, session);
         Assert.Equal("Claude Code can reach keypaste.", repinned.Check());
         ToolHome.AssertNoSecretIn(app);
@@ -266,7 +271,9 @@ public sealed partial class ConnectClientTests
         internal string Registered()
         {
             var server = JsonElement.Parse(File.ReadAllText(ClaudeConfig)).GetProperty("mcpServers").GetProperty("keypaste");
-            return string.Join(' ', [server.GetProperty("command").GetString()!, .. server.GetProperty("args").EnumerateArray().Select(a => a.GetString()!)]);
+            string[] words = [server.GetProperty("command").GetString()!, .. server.GetProperty("args").EnumerateArray().Select(a => a.GetString()!)];
+            Assert.True(TypedCommand.TryWrite(words, McpClientMachine.CurrentPlatform, out var line));
+            return line;
         }
 
         internal static string State(HeldApp app, string tool)

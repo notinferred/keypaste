@@ -85,6 +85,9 @@ public sealed record SessionServerOptions
     /// <summary>Told of each terminal's edit once it is saved, or null.</summary>
     public Action<EditDone>? Edited { get; init; }
 
+    /// <summary>Told how each save the person allowed for an agent ended, on the thread that made it, or null; it must not throw.</summary>
+    public Action<SaveEnd>? SaveEnded { get; init; }
+
     /// <summary>Makes the share service a terminal's <c>share</c> and <c>share revoke</c> go through, saving through the save it is given; null when this owner makes and ends no share links.</summary>
     public Func<Func<Action<Vault>, string?>, ShareService>? Shares { get; init; }
 
@@ -178,7 +181,7 @@ public sealed class SessionServer : IDisposable
                 : null;
 
             var saver = options.WriteEdit is { } save
-                ? new SessionSaver(gate, options.UnlockedFor, save, options.Clock, options.Narrate)
+                ? new SessionSaver(gate, options.UnlockedFor, save, options.Clock, options.Narrate, options.SaveEnded)
                 : null;
 
             var changer = options.WriteEdit is { } change
@@ -186,7 +189,7 @@ public sealed class SessionServer : IDisposable
                 : null;
 
             var values = options.WriteEdit is { } typed
-                ? new SessionValues(gate, typed, options.Clock, options.Narrate)
+                ? new SessionValues(gate, typed, options.Clock, options.Narrate, options.SaveEnded)
                 : null;
 
             var browsers = options.BrowserPairings is { } pairings && options.WriteEdit is { } pair

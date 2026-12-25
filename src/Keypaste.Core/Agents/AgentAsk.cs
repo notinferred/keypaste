@@ -73,6 +73,9 @@ public sealed record AskedKey(string Name, string Title, string? Item, RequestSu
 
     /// <summary>When it was last used, for the two values of a key that is being switched.</summary>
     public DateTimeOffset? LastUsed { get; init; }
+
+    /// <summary>When its item expires or expired, or null for one with no such date.</summary>
+    public DateTimeOffset? Expires { get; init; }
 }
 
 /// <summary>
@@ -112,13 +115,16 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <summary>When it asked.</summary>
     public DateTimeOffset At { get; init; }
 
+    /// <summary>How many days before its expiry a key is said to expire soon, as Settings reminds of it; with 0 only one that has expired is.</summary>
+    public int ExpiryReminderDays { get; init; } = Settings.AppSettings.DefaultExpiryReminderDays;
+
     /// <summary>What Always allow would answer from then on; nothing where a yes is only ever for this one time.</summary>
     public AccessActions Lasting => For switch
     {
         AskedFor.Command or AskedFor.WebRequest or AskedFor.Pick or AskedFor.Setting => AccessActions.Use,
         AskedFor.Read => AccessActions.Read,
-        AskedFor.Save => AccessActions.Save,
-        AskedFor.Rename or AskedFor.Edit or AskedFor.Trash => AccessActions.Edit,
+        AskedFor.Save when !IsOverAKey => AccessActions.Save,
+        AskedFor.Trash => AccessActions.Edit,
         AskedFor.DeleteForever => AccessActions.DeleteForever,
         _ => AccessActions.None,
     };
@@ -129,8 +135,9 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
         AskedFor.Command or AskedFor.Pick or AskedFor.Setting => AccessActions.Commands,
         AskedFor.WebRequest => AccessActions.WebRequests,
         AskedFor.Make or AskedFor.Add => AccessActions.Make,
-        AskedFor.MoveIn => AccessActions.Edit,
+        AskedFor.Rename or AskedFor.Edit or AskedFor.MoveIn => AccessActions.Edit,
         AskedFor.Replace => AccessActions.Replace,
+        AskedFor.Save when IsOverAKey => AccessActions.Replace,
         _ => Lasting,
     };
 
@@ -139,19 +146,23 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     /// <returns>The request for that key alone.</returns>
     public AgentAsk Picked(AskedKey key) => this with { Keys = [key] };
 
-    /// <summary>The answer to it.</summary>
+    /// <summary>The answer to it. Renaming, editing and moving an item ask at most, for no setting says that a yes would cover them.</summary>
     /// <param name="access">What decides.</param>
     /// <param name="now">The time.</param>
     /// <returns>The strictest answer for its keys.</returns>
     public AccessDecision Decide(LinkedAccess access, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(access);
-        return Decide(access, Doing, now);
+        var decided = Decide(access, Doing, now);
+        return decided.Answer == AccessRule.Allow && (For is AskedFor.Rename or AskedFor.Edit or AskedFor.MoveIn) ? decided with { Answer = AccessRule.Ask } : decided;
     }
 
     /// <summary>The answer for doing something else with the same keys.</summary>
     internal AccessDecision Decide(LinkedAccess access, AccessActions action, DateTimeOffset now) =>
         AccessRequest.DecideAll(Keys.Select(key => Request(access, key, action)).OfType<AccessRequest>(), now);
+
+    // A value sent for a key that is there takes the place of the one it has.
+    private bool IsOverAKey => For == AskedFor.Save && Keys.Any(key => key.Item is not null);
 
     private static ArgumentException Several => new("Only a command, a web request and a pick are about several keys, and a new value is for one.", nameof(Keys));
 

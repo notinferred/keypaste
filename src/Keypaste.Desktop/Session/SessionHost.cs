@@ -58,6 +58,8 @@ internal sealed class SessionHost : IDisposable
     private readonly Func<IReadOnlyList<AuditCheckpointKey>>? _otherKeys;
     private readonly Action<SessionAuthority>? _started;
     private readonly WaitingToUnlock? _line;
+    private readonly UnansweredRequests? _unanswered;
+    private readonly Action<SaveEnd>? _saveEnded;
     private readonly Lock _gate = new();
 
     // Held while an unlock's owner starts or stops, which waits for its connections; the window reads under _gate meanwhile.
@@ -77,6 +79,8 @@ internal sealed class SessionHost : IDisposable
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
     /// <param name="started">What a test does to each unlock's authority as it starts; nothing unless a test gives one.</param>
     /// <param name="line">The line this app's requests to a locked vault wait in, where a request waits for a reload too, or null for one of this vault's own.</param>
+    /// <param name="unanswered">Where the requests nobody answered are listed, or null to end each with its card.</param>
+    /// <param name="saveEnded">Told how each save the person allowed for an agent ended, or null.</param>
     internal SessionHost(
         AppVaultSession session,
         string? approverOverride,
@@ -88,7 +92,9 @@ internal sealed class SessionHost : IDisposable
         Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys = null,
         OwnerPairings? pairings = null,
         Action<SessionAuthority>? started = null,
-        WaitingToUnlock? line = null)
+        WaitingToUnlock? line = null,
+        UnansweredRequests? unanswered = null,
+        Action<SaveEnd>? saveEnded = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(approvals);
@@ -103,6 +109,8 @@ internal sealed class SessionHost : IDisposable
         _otherKeys = otherKeys;
         _started = started;
         _line = line;
+        _unanswered = unanswered;
+        _saveEnded = saveEnded;
         _pairings = pairings ?? new OwnerPairings(BrowserPairings.In(session.Home));
         _pairings.Changed += OnPairingsChanged;
 
@@ -515,7 +523,7 @@ internal sealed class SessionHost : IDisposable
             return;
         }
 
-        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _started, _line, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty), why => AlwaysAllowNotKept?.Invoke(this, why));
+        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _started, _line, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty), _unanswered, _saveEnded, why => AlwaysAllowNotKept?.Invoke(this, why));
         _hosted = hosted;
 
         // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
@@ -635,6 +643,9 @@ internal sealed class SessionHost : IDisposable
         /// <summary>The unlock this answers for.</summary>
         internal SessionLifetime Lifetime { get; }
 
+        /// <summary>Where the requests it leaves unanswered are listed, or null for nowhere.</summary>
+        private UnansweredRequests? Unanswered { get; init; }
+
         /// <summary>The vault's endpoint, or null when it could not be bound.</summary>
         internal string? Endpoint { get; }
 
@@ -714,6 +725,8 @@ internal sealed class SessionHost : IDisposable
             Action<SessionAuthority>? started,
             WaitingToUnlock? line,
             Action? untilLockedChanged = null,
+            UnansweredRequests? unanswered = null,
+            Action<SaveEnd>? saveEnded = null,
             Action<string>? alwaysAllowNotKept = null)
         {
             var auditPath = KeypasteHome.AuditPath(session.Home);
@@ -749,6 +762,7 @@ internal sealed class SessionHost : IDisposable
                     // through this session, never on a later unlock's vault.
                     WriteEdit = (asked, edit) => Saved(session.WriteFor(asked, edit, changed => changed)),
                     Edited = edited,
+                    SaveEnded = saveEnded,
                     Unexpected = unexpected,
 
                     // A terminal's share and share revoke make and end links as the share sheet does, recording them through this session's save.
@@ -759,6 +773,7 @@ internal sealed class SessionHost : IDisposable
                     PairingNotKept = () => session.SayNotSaved(lifetime, DroppedEdit.Of(vault, Resources.Strings.BrowserPairings)),
                 });
                 started?.Invoke(server.Authority);
+                unanswered?.Follow(server.Gate, lifetime, () => OpenVaults.NameShown(session));
 
                 if (untilLockedChanged is not null)
                 {
@@ -771,7 +786,7 @@ internal sealed class SessionHost : IDisposable
                 }
 
                 var (endpoint, failure) = BindForAgents(server, approverOverride, vault);
-                var hosted = new Hosted(server, session, lifetime, audit, endpoint, failure);
+                var hosted = new Hosted(server, session, lifetime, audit, endpoint, failure) { Unanswered = unanswered };
                 audit = null;
                 server = null;
                 return hosted;
@@ -821,6 +836,7 @@ internal sealed class SessionHost : IDisposable
             // No time limit: reads end on the stop token, each delivery ends a second after it, and every handler must finish once withdrawn or stopped.
             Stopped(_agents);
 
+            Unanswered?.Leave(_server.Gate);
             _server.Dispose();
             _stop.Dispose();
 

@@ -2,6 +2,8 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Agents;
+using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Agents;
 
@@ -12,7 +14,9 @@ namespace Keypaste.Desktop.Tests.Views.Agents;
 internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
 {
     internal const string Services = "keypaste-services";
-    internal const string Claude = "Claude Code";
+    internal const string Claude = McpClient.ClaudeCodeId;
+
+    internal static readonly McpClientMachine Computer = McpClientMachine.From(name => name == "HOME" ? "/Users/sam" : null, McpClientPlatform.MacOS);
 
     internal static readonly DateTimeOffset Now = new(2026, 12, 24, 14, 20, 0, TimeSpan.Zero);
 
@@ -43,7 +47,7 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     /// <summary>Why the next save fails, or null for one that works.</summary>
     internal string? SaveProblem { get; set; }
 
-    /// <summary>Why the next connection fails, or null for one that works.</summary>
+    /// <summary>Why running a plan fails, or null for one that works.</summary>
     internal string? ConnectProblem { get; set; }
 
     /// <summary>What the tools were asked, in order.</summary>
@@ -62,14 +66,10 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
 
     public int KeysNotSecret { get; set; }
 
-    public IReadOnlyList<AgentTool> Tools { get; } =
-    [
-        new(McpClient.ClaudeCodeId, Claude, "/reload-plugins"),
-        new("codex", "Codex", null),
-        new("cursor", "Cursor", null),
-        new("vscode", "Copilot", null),
-        new("gemini-cli", "Gemini CLI", "/mcp refresh"),
-    ];
+    public IReadOnlyList<AgentTool> Tools { get; } = AgentTools.For(McpClientPlatform.MacOS);
+
+    /// <summary>Why a tool can't be added, or null where it can.</summary>
+    internal string? PlanProblem { get; set; }
 
     public LinkedAccess Read(AccessSentences sentences) => Access.Read(sentences);
 
@@ -87,17 +87,41 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         return new((string?)null);
     }
 
-    public Task<string?> ConnectAsync(AgentTool tool, CancellationToken cancelled)
+    /// <summary>Made by the real engine for a made-up Mac with every tool on it, and running it only notes that it ran.</summary>
+    public Task<(ToolPlan? Plan, string? Problem)> PlanAsync(AgentTool tool)
     {
-        Asked.Add($"connect {tool.Name}");
-        AtConnect = Current;
-
-        if (ConnectProblem is null)
+        if (PlanProblem is { } problem)
         {
-            Set(new ConnectedAgent(tool.Name, tool.Id, AgentPresence.NotLoaded));
+            return Task.FromResult<(ToolPlan?, string?)>((null, problem));
         }
 
-        return Task.FromResult(ConnectProblem);
+        var client = McpClientCatalog.Find(tool.Id)!;
+        var question = client.OwnQuestion is { } format ? new McpOwnQuestion(format, client.OwnQuestionFile!(Computer)!, IsStopped: false) : null;
+        McpClientDetection found = new(
+            McpClientPlatform.MacOS,
+            Found: true,
+            client.Executable is { } command ? new McpClientProgram($"/usr/local/bin/{command}", []) : null,
+            client.Executable is null ? client.Configuration!.PathOn(Computer) : null,
+            Problem: null)
+        {
+            OwnQuestion = question,
+        };
+        Assert.True(McpServerRegistration.TryCreate(new McpServerCommand("/usr/local/bin/keypaste", [McpServerLocator.BridgeArgument]), McpServerPins.EveryVault, client.Id, [], out var registration, out var error), error);
+        Assert.True(McpClientSetup.TryConnect(client, found, registration, link: null, out var plan, out error), error);
+        return Task.FromResult<(ToolPlan?, string?)>((AgentTools.Describe(plan.WithoutClearing(), Computer, question, Run), null));
+
+        Task<ToolSetUp> Run(bool stopsOwnQuestion)
+        {
+            Asked.Add(stopsOwnQuestion ? $"connect {tool.Name} and stop its question" : $"connect {tool.Name}");
+            AtConnect = Current;
+
+            if (ConnectProblem is null)
+            {
+                Set(new ConnectedAgent(tool.Id, tool.Id, AgentPresence.NotLoaded));
+            }
+
+            return Task.FromResult(new ToolSetUp(ConnectProblem));
+        }
     }
 
     public string LinesFor(string name) => $"keypaste-mcp --as \"{name}\"";
@@ -117,8 +141,8 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     internal AgentsSample WithThree()
     {
         WithClaude();
-        Set(new ConnectedAgent("Cursor", "cursor", AgentPresence.Seen));
-        Set(new ConnectedAgent("Codex", "codex", AgentPresence.Seen));
+        Set(new ConnectedAgent("cursor", "cursor", AgentPresence.Seen));
+        Set(new ConnectedAgent("codex", "codex", AgentPresence.Seen));
         return this;
     }
 

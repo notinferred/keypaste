@@ -106,13 +106,15 @@ public sealed partial class SessionValues
     private readonly OneUseValues _oneUse;
     private readonly ValueDenials _denials = new();
     private readonly Action<string>? _narrate;
+    private readonly Action<SaveEnd>? _ended;
 
-    internal SessionValues(ApprovalGate gate, Func<SessionLifetime, Func<Vault, bool>, AgentSave> write, TimeProvider clock, Action<string>? narrate)
+    internal SessionValues(ApprovalGate gate, Func<SessionLifetime, Func<Vault, bool>, AgentSave> write, TimeProvider clock, Action<string>? narrate, Action<SaveEnd>? ended = null)
     {
         _gate = gate;
         _write = write;
         _clock = clock;
         _narrate = narrate;
+        _ended = ended;
         _oneUse = new OneUseValues(clock);
     }
 
@@ -161,7 +163,8 @@ public sealed partial class SessionValues
             switch (lookup.Kind)
             {
                 case VariableLookupKind.Refused:
-                    return ValueSurvey.Refused(AuditMethod.InvalidRequest, $"the variable's ID cannot be followed: {lookup.Refusal}");
+                    // An agent isn't told where the ID leads, which can be outside what it sees (T-4).
+                    return ValueSurvey.Refused(sight is null ? AuditMethod.InvalidRequest : AuditMethod.OutOfScope, $"the variable's ID cannot be followed: {lookup.Refusal}");
                 case VariableLookupKind.Found:
                     (project, variable) = (lookup.Project!, lookup.Key!);
                     break;
@@ -308,7 +311,7 @@ public sealed partial class SessionValues
 
             if (chose is { Answer: ApprovalAnswer.ApprovedOnce, Choice: StageReuseChoice.Reuse })
             {
-                return Write(
+                return Ended(ask, lifetime, Write(
                     ask,
                     lifetime,
                     record,
@@ -319,7 +322,7 @@ public sealed partial class SessionValues
                             ? new EnvSetKey(survey.Project, survey.Stage, survey.Variable, null, NewSecret.Of(value))
                             : null,
                     item: null,
-                    waiting);
+                    waiting));
             }
 
             if (chose is not { Answer: ApprovalAnswer.ApprovedOnce, Choice: StageReuseChoice.EnterAnother })
@@ -332,7 +335,8 @@ public sealed partial class SessionValues
 
         if (!lifetime.IsLive || waiting.IsCancellationRequested)
         {
-            return Recorded(Withdrawn(lifetime), null);
+            var withdrawn = Recorded(Withdrawn(lifetime), null);
+            return said is { Answer: ApprovalAnswer.ApprovedOnce, Action: ValueAction.Save or ValueAction.Link } ? Ended(ask, lifetime, withdrawn) : withdrawn;
         }
 
         switch (said)
@@ -346,7 +350,7 @@ public sealed partial class SessionValues
 
             case { Answer: ApprovalAnswer.ApprovedOnce, Action: ValueAction.Save, Value: { Length: > 0 } typed, Target: { } index }:
                 var target = survey.SaveTargets[index];
-                return survey.ForField
+                return Ended(ask, lifetime, survey.ForField
                     ? WriteField(ask, lifetime, record, typed, waiting)
                     : Write(
                         ask,
@@ -356,7 +360,7 @@ public sealed partial class SessionValues
                         ValueRequestRules.TypedByThePerson,
                         _ => new EnvSetKey(survey.Project, survey.Stage, survey.Variable, target.IsStageItem ? null : target.Path, NewSecret.Of(typed)),
                         item: null,
-                        waiting);
+                        waiting));
 
             // Released by the caller as an approved read of that field, which checks it again and writes its own line (SECURITY.md law 3).
             case { Answer: ApprovalAnswer.ApprovedOnce, Action: ValueAction.UseExisting, Target: { } suggested } when suggested < prompt.Suggestions.Count:
@@ -364,11 +368,24 @@ public sealed partial class SessionValues
 
             case { Answer: ApprovalAnswer.ApprovedOnce, Action: ValueAction.Link, Target: { } linked }:
                 var link = survey.LinkTargets[linked];
-                return Write(ask, lifetime, record, ValueOutcome.Linked, null, _ => new TagItem(survey.Project, survey.Stage, link.Path, Tagging: true), link.Path, waiting);
+                return Ended(ask, lifetime, Write(ask, lifetime, record, ValueOutcome.Linked, null, _ => new TagItem(survey.Project, survey.Stage, link.Path, Tagging: true), link.Path, waiting));
 
             default:
                 return Recorded(Answered(ask, lifetime, said.Answer), null);
         }
+    }
+
+    /// <summary>Tells the owner how a write the person chose ended.</summary>
+    private ValueDecided Ended(ValueAsk ask, SessionLifetime lifetime, ValueDecided decided)
+    {
+        var prompt = ask.Prompt;
+        _ended?.Invoke(new SaveEnd(
+            prompt.Identity.Agent,
+            prompt.Variable,
+            prompt.Place,
+            decided.Reply.Decision == AuditDecision.Granted ? null : decided.Reply.Reason,
+            !lifetime.IsLive));
+        return decided;
     }
 
     /// <summary>A refusal for a question nobody allowed, holding a denied name back until the vault locks.</summary>

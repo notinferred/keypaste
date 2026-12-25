@@ -82,6 +82,8 @@ internal sealed class AgentCardSample : IDisposable
 
     internal AgentAsk Rename() => Ask(AskedFor.Rename, "So both environments use the same name.", Dev, "Resend", Old);
 
+    internal AgentAsk Trash() => Ask(AskedFor.Trash, "Nothing uses it any more.", Dev, string.Empty, Old);
+
     internal AgentAsk Send() => Ask(AskedFor.WebRequest, "Send one test email.", Dev, "POST api.resend.com/emails", Resend);
 
     internal AgentAsk AddWebhook() => Ask(AskedFor.Add, "Needed to verify webhooks from Resend.", Dev, string.Empty, Unsaved("RESEND_WEBHOOK_SECRET"));
@@ -93,6 +95,9 @@ internal sealed class AgentCardSample : IDisposable
     internal AgentAsk MoveIn() => Ask(AskedFor.MoveIn, "The deploy script needs it.", Dev, string.Empty, GitHub);
 
     internal AgentAsk Seed() => Ask(AskedFor.Command, "Fill the local database.", Dev, "npm run seed", Database) with { At = Clock.GetLocalNow().AddMinutes(-12) };
+
+    /// <summary>A command with a key that expires, or expired, some days from now.</summary>
+    internal AgentAsk SeedExpiring(int days) => Ask(AskedFor.Command, "Fill the local database.", Dev, "npm run seed", Database with { Expires = Clock.GetLocalNow().AddDays(days) });
 
     internal AgentAsk Make() => Ask(AskedFor.Make, "Sign the login sessions.", Shop, string.Empty, Unsaved("SESSION_SECRET"));
 
@@ -116,6 +121,14 @@ internal sealed class AgentCardSample : IDisposable
 
     /// <summary>A card for a request, with its time started.</summary>
     internal AgentCardViewModel Card(AgentAsk ask, Func<string?>? other = null) => Started(new(ask, Access, Clock, otherValue: other));
+
+    /// <summary>A card opened again from the waiting list.</summary>
+    internal AgentCardViewModel CardAgain(AgentAsk ask, string askedAgo, string afterwards)
+    {
+        AgentCardViewModel card = new(ask, Access, Clock);
+        card.NobodyWaits(askedAgo, afterwards);
+        return Started(card);
+    }
 
     private AgentCardViewModel Started(AgentCardViewModel card)
     {

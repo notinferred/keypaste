@@ -272,7 +272,10 @@
                             Classes.stopped="{Binding DotStopped}"
                             ToolTip.Tip="{Binding DotWords}"
                             IsVisible="{Binding ShowsDot}" />
-                    <TextBlock Grid.Column="4" Classes="place-count" Text="{Binding Count}" />
+                    <TextBlock Grid.Column="4" Classes="place-count" Text="{Binding Count}" IsVisible="{Binding ShowsCount}" />
+                    <Border Grid.Column="4" Name="AgentsWaiting" Classes="waiting-badge" IsVisible="{Binding ShowsWaiting}">
+                      <TextBlock Text="{Binding Count}" />
+                    </Border>
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -327,7 +330,7 @@
           </DockPanel>
         </Border>
 
-        <!-- The icon rail below the rail's width or once the sidebar is hidden: the same places as icons, the counts hidden and the agent mark kept. -->
+        <!-- The icon rail below the rail's width or once the sidebar is hidden: the same places as icons, the counts hidden except of requests waiting, and the agent mark kept. -->
         <Border Name="Rail" Grid.Column="0" Classes="side-pane rail" IsVisible="{Binding ShowsRail}">
           <DockPanel KeyboardNavigation.TabNavigation="Local">
             <ListBox Name="RailFoot"
@@ -349,6 +352,9 @@
                             Classes.refusing="{Binding DotDanger}"
                             Classes.stopped="{Binding DotStopped}"
                             IsVisible="{Binding ShowsDot}" />
+                    <Border Name="RailAgentsWaiting" Classes="waiting-badge on-rail" IsVisible="{Binding ShowsWaiting}">
+                      <TextBlock Text="{Binding Count}" />
+                    </Border>
                   </Panel>
                 </DataTemplate>
               </ListBox.ItemTemplate>

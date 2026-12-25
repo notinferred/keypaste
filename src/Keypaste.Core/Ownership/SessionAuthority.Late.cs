@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ownership;
@@ -18,12 +19,34 @@ public sealed partial class SessionAuthority
     /// <summary>Asks for a value the person may allow later. Only the answer is kept, so the value is read, logged and released when the agent asks again.</summary>
     /// <param name="connectionId">The connection it came on.</param>
     /// <param name="request">The request's frame without its session or its reason, which tells an identical one.</param>
+    /// <param name="reason">The agent's reason.</param>
     /// <param name="waits">Whether the agent waits for the person now.</param>
     /// <param name="decide">Decides it.</param>
-    private async ValueTask<T> AnsweredLaterAsync<T>(string connectionId, byte[] request, bool waits, Func<ValueTask<T>> decide)
+    /// <param name="refused">The reply that nobody has answered yet.</param>
+    /// <returns>The reply, and the reason the person saw, which its line records.</returns>
+    private async ValueTask<(T Reply, string Seen)> AnsweredLaterAsync<T>(string connectionId, byte[] request, string reason, bool waits, Func<ValueTask<T>> decide, Func<AuditMethod, string, T> refused)
     {
-        LateAsk.Current = new LateAsk(AskedBy(connectionId), finishes: false, Hashed(request)) { AgentWaits = waits };
-        return await decide().ConfigureAwait(false);
+        var late = new LateAsk(AskedBy(connectionId), finishes: false, Hashed(request), reason) { AgentWaits = waits };
+
+        if (IsAskedInAnotherCall(late))
+        {
+            return (refused(AuditMethod.TimedOut, NotAnsweredYet), late.Reason);
+        }
+
+        LateAsk.Current = late;
+        return (await decide().ConfigureAwait(false), late.Reason);
+    }
+
+    // An agent that doesn't wait, whose own earlier call still waits on the card, is told so rather than given a second card.
+    private bool IsAskedInAnotherCall(LateAsk late)
+    {
+        if (late.AgentWaits || _environments?.Gate.AskedInCall(late.ConnectionId, late.Request) is not { } asked)
+        {
+            return false;
+        }
+
+        late.Reason = asked.Reason;
+        return true;
     }
 
     /// <summary>
@@ -32,16 +55,23 @@ public sealed partial class SessionAuthority
     /// </summary>
     /// <param name="connectionId">The connection it came on.</param>
     /// <param name="request">The request's frame without its session or its reason, which tells an identical one.</param>
+    /// <param name="reason">The agent's reason.</param>
     /// <param name="waits">Whether the agent waits for the person now.</param>
     /// <param name="decide">Decides, makes and records it.</param>
-    /// <param name="waiting">The reply that nobody has answered yet, recorded with why.</param>
+    /// <param name="waiting">The reply that nobody has answered yet, recorded with why and with the reason the person saw.</param>
     /// <param name="cancellationToken">Cancelled when the agent stops waiting, which withdraws the question only while its call lasts.</param>
-    private async ValueTask<T> FinishedLaterAsync<T>(string connectionId, byte[] request, bool waits, Func<CancellationToken, ValueTask<T>> decide, Func<string, T> waiting, CancellationToken cancellationToken)
+    private async ValueTask<T> FinishedLaterAsync<T>(string connectionId, byte[] request, string reason, bool waits, Func<CancellationToken, ValueTask<T>> decide, Func<string, string, T> waiting, CancellationToken cancellationToken)
         where T : class
     {
         var asker = AskedBy(connectionId);
         var hash = Hashed(request);
         var key = asker + "\0" + hash;
+        var late = new LateAsk(asker, finishes: true, hash, reason) { AgentWaits = waits };
+
+        if (IsAskedInAnotherCall(late))
+        {
+            return waiting(NotAnsweredYet, late.Reason);
+        }
 
         if (_finishing.TryGetValue(key, out var earlier) && earlier.Late.Question is { } question)
         {
@@ -60,13 +90,12 @@ public sealed partial class SessionAuthority
                 return (T)await earlier.Work.ConfigureAwait(false);
             }
 
-            return waiting(waits ? StaysOpen : NotAnsweredYet);
+            return waiting(waits ? StaysOpen : NotAnsweredYet, earlier.Late.Reason);
         }
 
 #pragma warning disable CA2000 // Outlives this call with the question it was left with, and holds no timer.
         var stop = new CancellationTokenSource();
 #pragma warning restore CA2000
-        var late = new LateAsk(asker, finishes: true, hash) { AgentWaits = waits };
         var left = late.NextLeft;
         Task<T> work;
 
@@ -86,7 +115,7 @@ public sealed partial class SessionAuthority
         var kept = new Finishing(late, WithoutType(work));
         _finishing[key] = kept;
         _ = ForgottenAsync(key, kept);
-        return waiting(waits ? StaysOpen : NotAnsweredYet);
+        return waiting(waits ? StaysOpen : NotAnsweredYet, reason);
 
         static async Task<object> WithoutType(Task<T> work) => await work.ConfigureAwait(false);
     }

@@ -1470,7 +1470,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal IAgentTools? AgentTools { get; set; }
 
     private AgentsViewModel AgentsScreen(IAgentAccess access, IAgentTools tools) =>
-        new(access, tools, Clipboard, _clock, () => Current = Destinations.Of(DestinationKind.Log));
+        new(access, tools, Clipboard, _clock, () => Current = Destinations.Of(DestinationKind.Log)) { WaitingForYou = _waitingForYou };
 
     /// <summary>Agents, on the vault in view or the one its picker chose, since each vault keeps its own agents' rules.</summary>
     private AgentActivityViewModel Activity()
@@ -1484,6 +1484,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Found = TakeToolsFound,
             VaultChoices = authority is null ? [] : VaultChoices(withAll: false),
             ShowVault = choice => ShowAnother(choice, chosen => _agentsVault = chosen, null),
+            WaitingForYou = _waitingForYou,
         };
     }
 
@@ -2064,7 +2065,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             var activity = Authority!.Activity;
             // Every request waiting for the person: the one asked now and those behind it in the line, the count its cards' "n of N" gives.
-            var waiting = activity.InLine;
+            // Beside those, the ones nobody answered in time, unless their card is up again and so already in the line.
+            var waiting = activity.InLine + (_waitingForYou?.Rows.Count(row => !row.IsUp) ?? 0);
             var clients = Core.Clients.McpClientCards.Count(Authority.Clients);
 
             AgentsRefusing = Authority.LastAuditFailure is not null;
@@ -2097,6 +2099,32 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         };
         SetCount(DestinationKind.AgentActivity, 0);
         AgentsRow.Waiting = 0;
+    }
+
+    private WaitingForYouViewModel? _waitingForYou;
+
+    /// <summary>The requests nobody answered in time, which Agents lists and its row counts, or null where none is kept.</summary>
+    internal UnansweredRequests? Unanswered
+    {
+        get;
+        init
+        {
+            field = value;
+
+            if (value is null)
+            {
+                return;
+            }
+
+            _waitingForYou = new WaitingForYouViewModel(value, _clock, _post);
+            _waitingForYou.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(WaitingForYouViewModel.Count))
+                {
+                    ReadAuthority();
+                }
+            };
+        }
     }
 
     private NavItem AgentsRow => FootPlaces.Single(item => item.Destination.Kind == DestinationKind.AgentActivity);
@@ -2822,6 +2850,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _looking.Cancel();
         _looking.Dispose();
         Removal?.Dispose();
+        _waitingForYou?.Dispose();
         _session.Locked -= ForgetRecentSearches;
         _session.LockingSoon -= OnLockingSoon;
         _session.WaitingForTouch -= OnWaitingForTouch;

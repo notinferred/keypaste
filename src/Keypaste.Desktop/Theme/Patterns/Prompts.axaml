@@ -474,6 +474,12 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <Style Selector="StackPanel.claim-note.warn > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector="StackPanel.claim-note.warn > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
   <Style Selector="Panel.claim-note-slot">
     <Setter Property="Height" Value="{StaticResource KpCardHeadHeight}" />
   </Style>

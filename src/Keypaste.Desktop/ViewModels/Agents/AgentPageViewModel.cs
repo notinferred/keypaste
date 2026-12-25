@@ -52,7 +52,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     internal bool HoldsSettings => !IsBesideAll;
 
     /// <summary>What it is called.</summary>
-    internal string Title => Agent is null ? Strings.AllAgents : ShownName.Of(Agent.Name, LongestName);
+    internal string Title => Agent is null ? Strings.AllAgents : ShownName.Of(Agent.Title, LongestName);
 
     /// <summary>The tool's mark, or null for the plain icon.</summary>
     internal string? Mark => Marks.OfTool(Agent?.Tool);
@@ -164,8 +164,28 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         Strings.AddAProjectOrItem,
         _access,
         Now,
-        (places, answer, end) => _owner.SaveAsync(access => places.Aggregate(access, (kept, place) => _access.Read(_page.Add(place, answer, end)(kept))).Sentences),
+        (places, answer, end) => _owner.SaveAsync(access => Added(access, places, answer, end)),
         () => _owner.Show(null)));
+
+    // All of the places or none, so what the sheet said holds for each.
+    private AccessSentences Added(LinkedAccess access, IEnumerable<AccessPlace> places, AccessRule answer, AccessEnd? end)
+    {
+        var kept = access;
+
+        foreach (var place in places)
+        {
+            var changed = _page.Add(place, answer, end)(kept);
+
+            if (ReferenceEquals(changed, kept.Sentences))
+            {
+                return access.Sentences;
+            }
+
+            kept = _access.Read(changed);
+        }
+
+        return kept.Sentences;
+    }
 
     /// <summary>Opens the sheet that chooses when it asks.</summary>
     [RelayCommand]

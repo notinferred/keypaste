@@ -61,6 +61,9 @@ public sealed record SuppliedValuePrompt
     /// <summary>Whether the value becomes a project's variable rather than an item's field.</summary>
     public bool ForProject => Project.Length > 0;
 
+    /// <summary>Where it goes in few words: the item's title, or the project and environment.</summary>
+    public string Place => ForProject ? $"{Project} {Stage}" : Targets.Count > 0 ? Targets[0].Title : string.Empty;
+
     /// <summary>The prompt for one request, sanitizing everything untrusted on the way in.</summary>
     /// <param name="client">The client's asserted name, or null.</param>
     /// <param name="label">The bridge's label, or null.</param>

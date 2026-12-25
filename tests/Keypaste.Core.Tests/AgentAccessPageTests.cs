@@ -205,7 +205,7 @@ public sealed class AgentAccessPageTests : IDisposable
 
         foreach (var name in new[]
         {
-            "nothing", "never on use and reading", "never on edit and delete", "never on secrets", "never on everything", "never on private keys", "project yes with production never",
+            "nothing", "never on use and reading", "never on edit and delete", "never on secrets", "never on everything", "never on private keys", "private keys held back", "project yes with production never",
             "without asking", "one item", "yes for an environment", "yes for one key", "yes for all agents", "one field", "no commands", "web requests only", "no new secrets", "converted rules", "converted agent",
         })
         {
@@ -390,10 +390,10 @@ public sealed class AgentAccessPageTests : IDisposable
         // What a row for a narrower place says, which a wider one for a kind of value may tighten and never loosen.
         internal Func<Probe, AccessRule, bool> IsHeld { get; init; } = (_, _) => false;
 
-        // Where a place is set to ask, private keys and passkeys that went unasked there ask too, and nothing else about them moves.
+        // Where a place is set to ask, private keys and passkeys that went unasked there ask too, and go unasked again with it.
         internal Func<Probe, bool> IsPlaced { get; init; } = _ => false;
 
-        internal bool HoldsBack(Probe probe, AccessRule was, AccessRule now) => (Answer, was, now) == (AccessRule.Ask, AccessRule.Allow, AccessRule.Ask)
+        internal bool HoldsBack(Probe probe, AccessRule was, AccessRule now) => (Answer, was, now) is (AccessRule.Ask, AccessRule.Allow, AccessRule.Ask) or (AccessRule.Allow, AccessRule.Ask, AccessRule.Allow)
             && (probe.Kind is FieldType.PrivateKey or FieldType.Passkey) && IsPlaced(probe);
     }
 
@@ -415,7 +415,7 @@ public sealed class AgentAccessPageTests : IDisposable
                select new Change($"added {place.Name} as {one.Answer}", page => page.Add(place.Place, one.Answer, one.End), Its(row with { Answer = AccessRule.Block }, one.Answer, isAdded: true), ForOthers(row), one.Answer, row.Key) { IsPlaced = probe => Names(row, probe) },
             .. from when in new[] { WhenItAsks.EveryTime, WhenItAsks.PerProject, WhenItAsks.Never }
                let answer = when == WhenItAsks.Never ? AccessRule.Allow : AccessRule.Ask
-               select new Change($"asking {when}", page => page.Ask(when), probe => every.Exists(row => Its(row, answer)(probe)), probe => every.Exists(row => ForOthers(row)(probe)), answer, null) { IsPlaced = probe => every.Exists(row => Names(row, probe)) },
+               select new Change($"asking {when}", page => page.Ask(when), probe => every.Exists(row => Its(row, answer)(probe)), probe => every.Exists(row => ForOthers(row)(probe)), answer, null),
         ];
 
         Func<Probe, AccessRule, bool> Held(AccessRow row) => (probe, next) => rows.Exists(other => other.IsOwn && Strictness(next) < Strictness(other.Answer) && Rank(other.Place) > Rank(row.Place) && Covers(other, probe));
@@ -488,6 +488,11 @@ public sealed class AgentAccessPageTests : IDisposable
                 break;
             case "never on private keys":
                 Say(mine, ruled, all, new RuledType(FieldType.PrivateKey), AccessRule.Block);
+                break;
+            case "private keys held back":
+                Say(mine, AccessActions.Use, all with { InSight = true }, new RuledType(FieldType.PrivateKey), AccessRule.Allow);
+                Say(mine, AccessActions.Use, all with { InSight = true }, new RuledType(FieldType.Passkey), AccessRule.Allow);
+                Say(mine, AccessActions.Use, In("dev"), null, AccessRule.Ask);
                 break;
             case "project yes with production never":
                 Say(Who.AllAgents, AccessActions.Use, all with { Stages = StageKind.Production }, null, AccessRule.Block);

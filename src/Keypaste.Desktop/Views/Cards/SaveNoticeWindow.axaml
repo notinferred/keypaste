@@ -1,0 +1,57 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+                    xmlns:views="using:Keypaste.Desktop.Views.Cards"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    xmlns:res="using:Keypaste.Desktop.Resources"
+                    x:Class="Keypaste.Desktop.Views.Cards.SaveNoticeWindow"
+                    x:DataType="vm:SaveNoticeViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="{x:Static res:Strings.HowASaveEnded}"
+                    Width="{StaticResource KpCardWindowWidth}"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    ShowActivated="False"
+                    ShowInTaskbar="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="Manual">
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Waiting.axaml" />
+  </Window.Styles>
+
+  <!-- How a save the person allowed ended, where its card was. It never takes the keyboard: one that worked goes by itself, and one that
+       didn't stays with its reason until it is dismissed. -->
+  <Border Classes="claim agent">
+    <Panel>
+      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Spoken}" />
+      <StackPanel Classes="claim-body">
+        <Grid Classes="claim-head-row" ColumnDefinitions="*,Auto">
+          <DockPanel Background="Transparent">
+            <Panel>
+              <ctl:KpIcon Name="ToolMark" Icon="bot" Mark="{Binding Mark}" />
+            </Panel>
+            <TextBlock Name="AgentText" Classes="claim-head" Text="{Binding Agent}" />
+          </DockPanel>
+        </Grid>
+        <Grid Classes="save-end" ColumnDefinitions="Auto,*">
+          <ctl:KpIcon Classes="ok" Icon="check" IsVisible="{Binding Saved}" />
+          <ctl:KpIcon Classes="warn" Icon="alert-triangle" IsVisible="{Binding Failed}" />
+          <StackPanel Grid.Column="1">
+            <TextBlock Name="TitleText" Classes="save-end-title" Text="{Binding Title}" />
+            <TextBlock Name="DetailText" Classes="claim-line" Text="{Binding Detail}" />
+          </StackPanel>
+        </Grid>
+        <UniformGrid Classes="claim-answers" IsVisible="{Binding Failed}">
+          <Button Name="Dismiss" Classes="answer secondary" Content="{x:Static res:Strings.Dismiss}" Command="{Binding DismissCommand}" />
+          <Button Name="OpenKeypaste" Classes="answer primary" Content="{x:Static res:Strings.OpenKeypaste}" Command="{Binding OpenKeypasteCommand}" />
+        </UniformGrid>
+      </StackPanel>
+    </Panel>
+  </Border>
+
+</views:PromptWindow>

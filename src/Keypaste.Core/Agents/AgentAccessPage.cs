@@ -64,7 +64,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
 
     /// <summary>The sentences once it asks so for everything. What the person set for one project, folder or item stays, and so does what has to be named.</summary>
     /// <param name="when">When it is to ask; <see cref="WhenItAsks.Picked"/> changes nothing.</param>
-    /// <returns>The change.</returns>
+    /// <returns>The change, which gives back the very sentences it was given where no way fits.</returns>
     public Func<LinkedAccess, AccessSentences> Ask(WhenItAsks when) => access =>
     {
         if (when == WhenItAsks.Picked || !CanChange)
@@ -73,29 +73,54 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         }
 
         AccessPlace seen = new() { Vault = access.Vault, InSight = true };
-        var every = seen with { InSight = false, Stages = StageKind.Any };
+        var whole = seen with { InSight = false };
+        var every = whole with { Stages = StageKind.Any };
         var before = RowsOf(access);
         var rows = before.Using();
         var named = rows.Where(row => row is { IsGeneral: true, Kinds.Count: 0 }).ToList();
         List<(AccessActions Actions, AccessPlace Place, AccessRule Answer)[]> ways = when switch
         {
-            WhenItAsks.EveryTime => [[(AccessActions.Use, every, AccessRule.Ask)], [(AccessActions.Use, seen, AccessRule.Ask), (AccessActions.Use, every, AccessRule.Ask)]],
+            WhenItAsks.EveryTime => [[(AccessActions.Use, whole, AccessRule.Ask)], [(AccessActions.Use, every, AccessRule.Ask)], [(AccessActions.Use, seen, AccessRule.Ask), (AccessActions.Use, every, AccessRule.Ask)]],
             WhenItAsks.Never => [[(AccessActions.Use, seen, AccessRule.Allow)]],
             _ => [[], [(AccessActions.Use, seen, AccessRule.Ask)]],
         };
 
-        var cleared = access.Sentences.Access.Where(sentence => IsMine(sentence) && sentence.Kind is null && AccessRows.IsWide(sentence.Place) && sentence.Place.Vault == access.Vault && (sentence.Actions & AccessActions.Use) == AccessActions.Use)
-            .Aggregate(access.Sentences, WithoutUse);
+        var privateKeys = rows.Single(row => row is { IsGeneral: true, Kinds.Count: > 0 });
+        var wide = access.Sentences.Access.Where(sentence => IsMine(sentence) && sentence.Kind is null && AccessRows.IsWide(sentence.Place) && sentence.Place.Vault == access.Vault && (sentence.Actions & AccessActions.Use) == AccessActions.Use).ToList();
 
-        return Best(before, from writer in Writers from way in ways select Write(writer, way), IsNamed, IsNamed, when == WhenItAsks.Never ? AccessRule.Allow : AccessRule.Ask,
-            after => new AgentAccessPage(new Fixed(reader, after), who, isAlone, now, itemName).When() == when, isAsked: probe => named.Exists(row => before.IsOf(row, rows, probe, isNever: true)));
+        return Best(access, before, from writer in Writers from way in ways from written in Both(writer, way) select written, IsNamed, IsNamed, when == WhenItAsks.Never ? AccessRule.Allow : AccessRule.Ask,
+            after => new AgentAccessPage(new Fixed(reader, after), who, isAlone, now, itemName).When() == when);
 
-        AccessSentences Write(Who by, (AccessActions Actions, AccessPlace Place, AccessRule Answer)[] way) => way.Aggregate(cleared, (kept, one) =>
-            reader.Read(kept).With(new AccessSentence(AccessStatement.NewId(), by, one.Actions, one.Place, null, one.Answer)));
+        // Then, where the choice alone would move private keys, what they get now is kept for them by name.
+        IEnumerable<AccessSentences> Both(Who by, (AccessActions Actions, AccessPlace Place, AccessRule Answer)[] way)
+        {
+            yield return Write(by, way, isKept: false);
+            yield return Write(by, way, isKept: true);
+        }
 
-        // A never refuses private keys and the like too, which this choice says nothing of, so it stays for those.
-        AccessSentences WithoutUse(AccessSentences kept, AccessSentence sentence) => sentence.Answer != AccessRule.Block ? Without(kept, sentence, AccessActions.Use)
-            : AccessRows.NamedKinds.Where(kind => !kept.Access.Any(one => one.Who == sentence.Who && one.Kind == kind && AccessRows.IsSame(one.Place, sentence.Place) && (one.Actions & AccessActions.Use) != 0)).Aggregate(Without(kept, sentence, AccessActions.Use), (left, kind) => reader.Read(left).With(sentence with { Id = AccessStatement.NewId(), Actions = AccessActions.Use, Kind = kind }));
+        AccessSentences Write(Who by, (AccessActions Actions, AccessPlace Place, AccessRule Answer)[] way, bool isKept)
+        {
+            var cleared = wide.Aggregate(access.Sentences, (kept, sentence) => WithoutUse(kept, sentence, isKept));
+
+            // An agent's own answer stands before all agents', so theirs for private keys is given to it as well.
+            var given = isKept && by != Who.AllAgents && privateKeys.Answer == AccessRule.Allow
+                ? privateKeys.Kinds.Aggregate(cleared, (kept, kind) => reader.Read(kept).With(new AccessSentence(AccessStatement.NewId(), by, AccessActions.Use, privateKeys.Place, kind, AccessRule.Allow) { End = privateKeys.End }))
+                : cleared;
+            return way.Aggregate(given, (kept, one) => reader.Read(kept).With(new AccessSentence(AccessStatement.NewId(), by, one.Actions, one.Place, null, one.Answer)));
+        }
+
+        // A never refuses private keys and the like too, and an ask holds them back. This choice says nothing of them, so it stays for those.
+        AccessSentences WithoutUse(AccessSentences kept, AccessSentence sentence, bool isKept)
+        {
+            IReadOnlyList<RuledType> held = sentence.Answer switch
+            {
+                AccessRule.Block => AccessRows.NamedKinds,
+                AccessRule.Ask when isKept && sentence.Place.Stages is not null => AccessRows.PrivateKeys,
+                _ => [],
+            };
+            return held.Where(kind => !kept.Access.Any(one => one.Who == sentence.Who && one.Kind == kind && AccessRows.IsSame(one.Place, sentence.Place) && (one.Actions & AccessActions.Use) != 0))
+                .Aggregate(Without(kept, sentence, AccessActions.Use), (left, kind) => reader.Read(left).With(sentence with { Id = AccessStatement.NewId(), Actions = AccessActions.Use, Kind = kind }));
+        }
 
         bool IsNamed(AccessProbe probe) => named.Exists(row => before.IsOf(row, rows, probe, isNever: false));
     };
@@ -107,7 +132,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
     /// <param name="row">The row.</param>
     /// <param name="answer">The answer.</param>
     /// <param name="end">When it ends, or null for when the person removes it.</param>
-    /// <returns>The change.</returns>
+    /// <returns>The change, which gives back the very sentences it was given where no way fits.</returns>
     public Func<LinkedAccess, AccessSentences> Answer(AccessRow row, AccessRule answer, AccessEnd? end) => access =>
     {
         ArgumentNullException.ThrowIfNull(row);
@@ -118,7 +143,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
     /// <param name="place">The place.</param>
     /// <param name="answer">The answer.</param>
     /// <param name="end">When it ends, or null for when the person removes it.</param>
-    /// <returns>The change.</returns>
+    /// <returns>The change, which gives back the very sentences it was given where no way fits.</returns>
     public Func<LinkedAccess, AccessSentences> Add(AccessPlace place, AccessRule answer, AccessEnd? end) => access =>
     {
         ArgumentNullException.ThrowIfNull(place);
@@ -188,7 +213,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         List<AccessRow> replaced = [.. rows.Where(other => other.Key == row.Key || (isAdded && other.Kinds.Count == 0 && (AccessRows.IsSame(other.Place, row.Place) || (row.Place is { Item: { } item, Field: null } && other.Place.Item == item))))];
         var others = rows.Except(replaced).ToList();
         var isNever = answer == AccessRule.Block || row.Answer == AccessRule.Block || replaced.Exists(other => other.Answer == AccessRule.Block);
-        return Best(before, Ways(), IsNamed, probe => IsNamed(probe) && (answer == AccessRule.Block || !probe.Kind.NamedOnly || row.Kinds.Contains(probe.Kind)), answer, _ => true, IsHeld, probe => before.IsOf(row, others, probe, isNever: true));
+        return Best(access, before, Ways(), IsNamed, probe => IsNamed(probe) && (answer == AccessRule.Block || !probe.Kind.NamedOnly || row.Kinds.Contains(probe.Kind)), answer, _ => true, IsHeld, probe => before.IsOf(row, others, probe, isNever: true));
 
         bool IsNamed(AccessProbe probe) => before.IsOf(row, others, probe, isNever);
 
@@ -231,7 +256,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
     }
 
     // The first way that gives the answer to everything named and moves nothing else; short of that, the one that gives it to most and moves nothing.
-    private AccessSentences Best(AccessRows before, IEnumerable<AccessSentences> ways, Func<AccessProbe, bool> isNamed, Func<AccessProbe, bool> isCounted, AccessRule answer, Func<LinkedAccess, bool> isRight, Func<AccessProbe, AccessRule, bool>? isHeld = null, Func<AccessProbe, bool>? isAsked = null)
+    private AccessSentences Best(LinkedAccess access, AccessRows before, IEnumerable<AccessSentences> ways, Func<AccessProbe, bool> isNamed, Func<AccessProbe, bool> isCounted, AccessRule answer, Func<LinkedAccess, bool> isRight, Func<AccessProbe, AccessRule, bool>? isHeld = null, Func<AccessProbe, bool>? isAsked = null)
     {
         var probes = before.Probes(AccessRows.Shown);
         var named = probes.Select(isNamed).ToList();
@@ -262,11 +287,12 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
             }
         }
 
-        return best.Way ?? reader.Current.Sentences;
+        // A copy even where the way changes nothing, for the very sentences given say that none fits.
+        return best.Way is { } found ? found with { } : access.Sentences;
 
-        // Where the person has a place ask, private keys and passkeys that went unasked there ask too.
+        // Where the person has a place ask, private keys and passkeys that went unasked there ask too, and go unasked again with it.
         bool IsMoved(AccessProbe probe, AccessDecision was, AccessDecision now) => was.Answer != now.Answer
-            && !(answer == AccessRule.Ask && (was.Answer, now.Answer) == (AccessRule.Allow, AccessRule.Ask) && AccessRows.PrivateKeys.Contains(probe.Kind) && isAsked?.Invoke(probe) == true);
+            && !((answer, was.Answer, now.Answer) is (AccessRule.Ask, AccessRule.Allow, AccessRule.Ask) or (AccessRule.Allow, AccessRule.Ask, AccessRule.Allow) && AccessRows.PrivateKeys.Contains(probe.Kind) && isAsked?.Invoke(probe) == true);
     }
 
     private static AccessSentences Cleared(AccessSentences sentences, AccessRow row, Who target, AccessRule? only = null) => sentences.Access

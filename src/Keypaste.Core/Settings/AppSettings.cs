@@ -115,6 +115,8 @@ public sealed record AppSettings
     internal const string CloseAskedKey = "close_asked";
     internal const string ScreenSectionName = "screen";
     internal const string HideFromCaptureKey = "hide_from_capture";
+    internal const string CardsSectionName = "cards";
+    internal const string KeepTypingKey = "keep_typing";
     internal const string InternetSectionName = "internet";
     internal const string OfflineModeKey = "offline_mode";
     internal const string ProtectionSectionName = "protection";
@@ -292,6 +294,10 @@ public sealed record AppSettings
     /// <summary>Whether the desktop app asks Windows to leave its windows out of the system's screen captures; off until chosen.</summary>
     /// <remarks>In its own section, <c>[[screen]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
     public bool HideFromCapture { get; init; }
+
+    /// <summary>Whether a request's card appears without taking the keyboard from the app in use; on until turned off, and only a 0 in the file turns it off.</summary>
+    /// <remarks>In its own section, <c>[[cards]]</c>, written only once turned off. The unlock card, which asks for the master password, always takes the keyboard.</remarks>
+    public bool KeepTyping { get; init; } = true;
 
     /// <summary>Whether keypaste sends nothing over the internet, whatever its other settings say, which it leaves as they are; off until turned on.</summary>
     /// <remarks>
@@ -505,6 +511,11 @@ public sealed record AppSettings
             answers = answers with { OfflineMode = settings.OfflineMode };
         }
 
+        if (document.Tables.FirstOrDefault(IsCardsSection) is { } cards)
+        {
+            settings = settings with { KeepTyping = NumberOf(cards, KeepTypingKey) != 0 };
+        }
+
         if (document.Tables.FirstOrDefault(IsProtectionSection) is { } protection)
         {
             settings = settings with
@@ -689,6 +700,7 @@ public sealed record AppSettings
         var updates = existing.Tables.FirstOrDefault(IsUpdatesSection);
         var tray = existing.Tables.FirstOrDefault(IsTraySection);
         var screen = existing.Tables.FirstOrDefault(IsScreenSection);
+        var cards = existing.Tables.FirstOrDefault(IsCardsSection);
         var internet = existing.Tables.FirstOrDefault(IsInternetSection);
         var protection = existing.Tables.FirstOrDefault(IsProtectionSection);
         var searches = existing.Tables.FirstOrDefault(IsRetiredSearchSection);
@@ -830,6 +842,16 @@ public sealed record AppSettings
                 }
             }
 
+            if (cards is not null || !settings.KeepTyping)
+            {
+                writer.BlankLine().Table(CardsSectionName).Number(KeepTypingKey, settings.KeepTyping ? 1 : 0, "0 lets a request's card take the keyboard as it appears");
+
+                if (cards is not null && !TryWrite(writer, cards.Pairs.Where(pair => pair.Key is not KeepTypingKey)))
+                {
+                    return false;
+                }
+            }
+
             if (protection is not null || !settings.LockOnSleep || !settings.LockWithScreen
                 || settings.ClearCopiedSeconds != DefaultClearCopiedSeconds || settings.HideRevealedSeconds != DefaultHideRevealedSeconds)
             {
@@ -860,7 +882,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(HiddenSuggestionSectionName).Text(HiddenSuggestionKindKey, kind, _hiddenSuggestionComment);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, internet) && !ReferenceEquals(other, protection) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, cards) && !ReferenceEquals(other, internet) && !ReferenceEquals(other, protection) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
             {
                 var kept = table.Pairs.Where(pair => !IsRetiredNotice(table, pair)).ToList();
 
@@ -993,6 +1015,8 @@ public sealed record AppSettings
 
     private static int? NumberOf(TomlTable table, string key) =>
         table.TryGet(key, out var pair) && pair.Value.Kind == TomlValueKind.Number ? pair.Value.Number : null;
+
+    private static bool IsCardsSection(TomlTable table) => string.Equals(table.Name, CardsSectionName, StringComparison.Ordinal);
 
     private static bool IsScreenSection(TomlTable table) => string.Equals(table.Name, ScreenSectionName, StringComparison.Ordinal);
 

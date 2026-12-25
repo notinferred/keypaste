@@ -9,7 +9,8 @@ namespace Keypaste.Core.Approval;
 /// Otherwise the answer alone is kept, and the value is read, logged and released only when the agent asks again.
 /// </param>
 /// <param name="request">What tells an identical request, exactly as the agent sent it but for its reason.</param>
-internal sealed class LateAsk(string connectionId, bool finishes, string request)
+/// <param name="reason">The agent's reason.</param>
+internal sealed class LateAsk(string connectionId, bool finishes, string request, string reason)
 {
     private static readonly AsyncLocal<LateAsk?> _current = new();
 
@@ -27,6 +28,12 @@ internal sealed class LateAsk(string connectionId, bool finishes, string request
     internal bool Finishes { get; } = finishes;
 
     internal string Request { get; } = request;
+
+    /// <summary>The reason the person saw: this request's own, or that of an earlier identical one whose card they answered.</summary>
+    internal string Reason { get; set; } = reason;
+
+    /// <summary>What the person typed with Use once for this run, kept with its question while that stays open.</summary>
+    internal IReadOnlyList<EnvVariable> Typed { get; set; } = [];
 
     /// <summary>Whether the agent's own call waits for the answer. One that doesn't is answered only when the agent asks again.</summary>
     internal bool AgentWaits { get; init; } = true;

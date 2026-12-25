@@ -189,6 +189,7 @@ public sealed class SetupVerbTests
         Assert.Empty(harness.ProcessRunner.RealCalls);
         Assert.Contains("  claude-code      claude mcp remove --scope user keypaste", harness.Out, StringComparison.Ordinal);
         Assert.Contains($"  claude-code      starts: {Program(harness, "claude")} mcp remove --scope user keypaste", harness.Out, StringComparison.Ordinal);
+        Assert.Contains(OperatingSystem.IsWindows() ? "--expose \"**\"" : "--expose '**'", harness.Out, StringComparison.Ordinal);
         Assert.Contains($"  cursor           edit {cursor}: set mcpServers.keypaste ", harness.Out, StringComparison.Ordinal);
         Assert.Equal("{}", File.ReadAllText(cursor));
         Assert.Empty(harness.Prompt.PromptsSeen);

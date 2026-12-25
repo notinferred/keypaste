@@ -69,7 +69,8 @@ internal sealed partial class WhenSheetViewModel : AgentSheetViewModel
     [RelayCommand]
     private async Task SaveAsync()
     {
-        if (await TryAsync(() => _save(Chosen)))
+        // The rows say what the person picked, so there is nothing to save.
+        if (Chosen == WhenItAsks.Picked || await TryAsync(() => _save(Chosen)))
         {
             _close();
         }

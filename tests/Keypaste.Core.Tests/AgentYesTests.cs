@@ -38,7 +38,7 @@ public sealed class AgentYesTests : IDisposable
     {
         TheoryData<AskedFor, YesSize, bool, bool, bool, string> all = [];
 
-        foreach (var asked in new[] { AskedFor.Command, AskedFor.WebRequest, AskedFor.Read, AskedFor.Save, AskedFor.Rename, AskedFor.Trash, AskedFor.DeleteForever, AskedFor.Pick })
+        foreach (var asked in new[] { AskedFor.Command, AskedFor.WebRequest, AskedFor.Read, AskedFor.Save, AskedFor.Trash, AskedFor.DeleteForever, AskedFor.Pick })
         {
             foreach (var size in new[] { YesSize.Key, YesSize.Environment, YesSize.Project, YesSize.Projects, YesSize.Sight })
             {
@@ -223,12 +223,14 @@ public sealed class AgentYesTests : IDisposable
     [InlineData(AskedFor.MoveIn)]
     [InlineData(AskedFor.Make)]
     [InlineData(AskedFor.Replace)]
+    [InlineData(AskedFor.Rename)]
+    [InlineData(AskedFor.Edit)]
     public void AYesForOneTime_IsOfferedNoLastingYes(AskedFor asked) => Assert.Null(AgentYes.First(Ask(asked), _vault, _now));
 
     [Theory]
     [InlineData(AskedFor.Command, YesSize.Environment)]
     [InlineData(AskedFor.Read, YesSize.Key)]
-    [InlineData(AskedFor.Rename, YesSize.Project)]
+    [InlineData(AskedFor.Trash, YesSize.Project)]
     [InlineData(AskedFor.DeleteForever, YesSize.Key)]
     [InlineData(AskedFor.Pick, YesSize.Key)]
     public void ACardStartsWith(AskedFor asked, YesSize size) => Assert.Equal(size, AgentYes.First(Ask(asked), _vault, _now)!.Size);
