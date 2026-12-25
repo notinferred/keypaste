@@ -54,10 +54,11 @@ internal static class KeptEnvDisk
     private const string _replaced = "replaced";
     private const int _exchanges = 20;
 
+    /// <summary>The names a file that was replaced can have, by how far the write came.</summary>
+    private static readonly string[] _cameOut = [_replaced, _before, _next];
+
     /// <summary>How long a program that had the file open is given to finish its save.</summary>
     private static readonly TimeSpan _saveTime = TimeSpan.FromSeconds(2);
-
-    private static readonly DateTime _untouched = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     /// <summary>Finds the file itself, following a link that stays in the folder.</summary>
     /// <param name="folder">The folder's canonical path.</param>
@@ -133,8 +134,8 @@ internal static class KeptEnvDisk
     /// <param name="path">The file <see cref="Locate"/> found.</param>
     /// <param name="expected">What the file held when it was judged, or null for no file.</param>
     /// <param name="next">What it holds afterwards.</param>
-    /// <param name="ready">Called once everything is ready, just before the file is replaced; a problem stops the write.</param>
-    internal static KeptEnvDiskProblem Replace(string path, byte[]? expected, ReadOnlySpan<byte> next, Func<KeptEnvDiskProblem> ready)
+    /// <param name="ready">Called with the name of the folder it is written from once everything is ready, just before the file is replaced; a problem stops the write.</param>
+    internal static KeptEnvDiskProblem Replace(string path, byte[]? expected, ReadOnlySpan<byte> next, Func<string, KeptEnvDiskProblem> ready)
     {
         var aside = Aside(path);
         var staged = Path.Combine(aside, _next);
@@ -157,7 +158,7 @@ internal static class KeptEnvDisk
                 return KeptEnvDiskProblem.ChangedMeanwhile;
             }
 
-            if (ready() is not KeptEnvDiskProblem.None and var problem)
+            if (ready(Path.GetFileName(aside)) is not KeptEnvDiskProblem.None and var problem)
             {
                 return problem;
             }
@@ -288,18 +289,18 @@ internal static class KeptEnvDisk
     }
 
     /// <summary>
-    /// Settles what earlier writes left beside the file. What the last one replaced goes back where a program that had it open saved it
-    /// since; the file itself goes back where a write was stopped and it is missing; and copies of keypaste's go.
+    /// Settles what earlier writes left beside the file. What one replaced goes back where a program that had it open saved it since; the
+    /// file itself goes back where a write was stopped and it is missing; and copies of keypaste's go.
     /// </summary>
     /// <param name="path">The file.</param>
     /// <param name="now">Whether to settle also what a program may still be saving, as when nobody looks again.</param>
-    /// <param name="isWritten">Whether bytes are what keypaste last wrote.</param>
-    /// <param name="isKeypastes">Whether a copy is one keypaste wrote or replaced; one that doesn't is somebody's edit, and stays.</param>
-    /// <param name="wentBack">Whether somebody's save went back in the file's place.</param>
-    /// <returns>Whether all of it was settled.</returns>
-    internal static bool ClearLeftovers(string path, bool now, Func<byte[], bool> isWritten, Func<byte[], bool> isKeypastes, out bool wentBack)
+    /// <param name="isKeypastes">Whether a copy, by its folder's name, is one keypaste wrote or replaced; one that isn't is somebody's save, and stays while it can't go back.</param>
+    /// <param name="mayGoBack">Whether a copy may take the place of the file as it is.</param>
+    /// <param name="wentBack">The folder's name of the copy that went back in the file's place, or null.</param>
+    /// <returns>Whether nothing is left that a program may still be saving.</returns>
+    internal static bool ClearLeftovers(string path, bool now, Func<string, byte[], bool> isKeypastes, Func<string, byte[], bool> mayGoBack, out string? wentBack)
     {
-        wentBack = false;
+        wentBack = null;
 
         try
         {
@@ -308,16 +309,17 @@ internal static class KeptEnvDisk
 
             foreach (var aside in settled)
             {
-                var replaced = Path.Combine(aside, _replaced);
-
-                if (aside == asides[0] && File.Exists(replaced) && !IsUntouched(replaced) && Read(path, out var bytes) == KeptEnvDiskProblem.None && bytes is not null && isWritten(bytes))
-                {
-                    File.Move(replaced, path, overwrite: true);
-                    wentBack = true;
-                }
-
+                var name = Path.GetFileName(aside);
                 PutBack(Path.Combine(aside, _before), path);
-                Clear(aside, file => Path.GetFileName(file) == _part || IsUntouched(file) || (Read(file, out var copy) == KeptEnvDiskProblem.None && copy is not null && isKeypastes(copy)));
+                Clear(aside, file => Path.GetFileName(file) == _part || (Read(file, out var copy) == KeptEnvDiskProblem.None && copy is not null && isKeypastes(name, copy)));
+
+                if (wentBack is null && _cameOut.Select(file => Path.Combine(aside, file)).FirstOrDefault(File.Exists) is { } theirs
+                    && Read(path, out var bytes) == KeptEnvDiskProblem.None && bytes is not null && mayGoBack(name, bytes))
+                {
+                    File.Move(theirs, path, overwrite: true);
+                    wentBack = name;
+                    Clear(aside, _ => false);
+                }
             }
 
             return settled.Count == asides.Count;
@@ -326,9 +328,23 @@ internal static class KeptEnvDisk
         {
             return false;
         }
-
-        static bool IsUntouched(string file) => File.GetLastWriteTimeUtc(file) == _untouched;
     }
+
+    /// <summary>Whether a write that was stopped had replaced the file, by which of the two lies in its folder; null when that is gone.</summary>
+    /// <param name="path">The file.</param>
+    /// <param name="aside">The folder's name.</param>
+    /// <param name="isNew">Whether bytes are what it was to write.</param>
+    internal static bool? WasReplaced(string path, string aside, Func<byte[], bool> isNew)
+    {
+        var folder = Path.Combine(Path.GetDirectoryName(path)!, aside);
+        return File.Exists(Path.Combine(folder, _replaced)) ? true
+            : File.Exists(Path.Combine(folder, _before)) ? File.Exists(path)
+            : Read(Path.Combine(folder, _next), out var staged) == KeptEnvDiskProblem.None && staged is not null ? !isNew(staged)
+            : null;
+    }
+
+    /// <summary>Whether a folder of an earlier write is still beside the file.</summary>
+    internal static bool IsBeside(string path, string aside) => Directory.Exists(Path.Combine(Path.GetDirectoryName(path)!, aside));
 
     /// <summary>Gives a set-aside file its name back where nothing has taken it, as after a replacement Windows stopped halfway.</summary>
     private static void PutBack(string aside, string path)
@@ -415,22 +431,16 @@ internal static class KeptEnvDisk
         }
     }
 
-    /// <summary>
-    /// Keeps the file that came out until <see cref="ClearLeftovers"/>, with a time of its own, so that a save by a program that still has
-    /// it open shows; false where somebody saved it before that.
-    /// </summary>
+    /// <summary>Keeps the file that came out until <see cref="ClearLeftovers"/>, unless somebody saved it before that.</summary>
     private static bool Kept(string file, byte[] expected)
     {
-        File.SetLastWriteTimeUtc(file, _untouched);
-
-        if (Holds(file, expected))
+        if (!Holds(file, expected))
         {
-            File.Move(file, Path.Combine(Path.GetDirectoryName(file)!, _replaced));
-            return true;
+            return false;
         }
 
-        File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
-        return false;
+        File.Move(file, Path.Combine(Path.GetDirectoryName(file)!, _replaced));
+        return true;
     }
 
     private static bool Holds(string path, byte[]? expected) =>

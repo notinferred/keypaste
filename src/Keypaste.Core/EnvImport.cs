@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Xml;
 
 namespace Keypaste.Core;
 
@@ -56,7 +57,7 @@ public static class EnvImport
         }
 
         // The terminal's card names what a placeholder fills in from the variable's own item, so those are the person's to approve there.
-        if (document.Variables.FirstOrDefault(v => FieldReferences.TryTarget(v.Value, out _)) is { } linked)
+        if (document.Variables.FirstOrDefault(v => FieldReferences.TryTarget(string.Concat(v.Value.Where(XmlConvert.IsXmlChar)), out _)) is { } linked)
         {
             return EnvWritePlan.Refused(project, profile, LinkRefusal(linked.Key, linked.Value)!);
         }
@@ -165,9 +166,12 @@ public static class EnvImport
     /// Why a value read from a file or a paste isn't taken, or null when it is: stored, its text would give another field's value, and only
     /// the person links a variable to a field, in keypaste.
     /// </summary>
-    internal static string? LinkRefusal(string key, string value) =>
-        FieldReferences.IsReference(value) || KeePassPlaceholders.HoldsPlaceholder(value)
+    internal static string? LinkRefusal(string key, string value)
+    {
+        var kept = string.Concat(value.Where(XmlConvert.IsXmlChar));
+        return FieldReferences.IsReference(kept) || KeePassPlaceholders.HoldsPlaceholder(kept)
             ? $"{key} holds text that names another field rather than a value; link {key} to that field in keypaste instead" : null;
+    }
 
     /// <summary>The variables with each linked one's value replaced by its reference.</summary>
     private static List<KeyValuePair<string, string>> Linked(IEnumerable<KeyValuePair<string, string>> variables, IReadOnlyDictionary<string, EntryReference> links) =>

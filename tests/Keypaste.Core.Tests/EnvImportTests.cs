@@ -250,6 +250,7 @@ public sealed class EnvImportTests : IDisposable
     [Theory]
     [InlineData("{REF:P@I:0123456789ABCDEF0123456789ABCDEF}", true)]
     [InlineData("kp:///services/Mail#password", true)]
+    [InlineData("{REF:P@I:0123456789ABCDEF\u00010123456789ABCDEF}", true)]
     [InlineData("postgres://u:{PASSWORD}@db", false)]
     public void Text_from_a_file_or_a_paste_never_links_a_variable(string value, bool leadsToAnotherItem)
     {

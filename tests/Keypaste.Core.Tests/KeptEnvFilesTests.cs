@@ -326,6 +326,93 @@ public sealed class KeptEnvFilesTests : IDisposable
         Assert.Equal("9090", Values()["PORT"]);
     }
 
+    [Fact]
+    public void A_late_save_to_an_earlier_copy_goes_back_to_its_own_stage_once_the_newer_edit_is_settled()
+    {
+        TurnOn();
+        Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
+        File.WriteAllText(Path.Combine(Assert.Single(Directory.GetDirectories(_folder.Path_)), "replaced"), $"API_KEY={_devKey}\nPORT=1\n");
+        Assert.True(_files.Switch(_folder.Path_, ".env", "dev").Done);
+        Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
+        File.AppendAllText(EnvPath, "MINE=1\n");
+        SomeSecondsLater();
+
+        _files.Refresh();
+        Assert.Equal("prod: MINE", Shown());
+        Assert.True(_files.PutBack(_files.Difference(_folder.Path_, ".env")!).Done);
+        _files.Refresh();
+
+        Assert.Equal("dev: PORT", Shown());
+        Assert.True(_files.PutBack(_files.Difference(_folder.Path_, ".env")!).Done);
+        SomeSecondsLater();
+        Assert.Equal(KeptEnvStatus.UpToDate, Assert.Single(_files.Refresh()).Status);
+        Assert.Equal(_prodKey, Values()["API_KEY"]);
+        Assert.Empty(Directory.GetDirectories(_folder.Path_));
+
+        string Shown() => _files.Difference(_folder.Path_, ".env") is { } shown ? $"{shown.Stage}: {string.Join(",", shown.Rows.Select(row => row.Name))}" : "nothing";
+    }
+
+    [Fact]
+    public void A_file_another_account_owns_is_switched_and_known_for_what_it_holds()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS(), "owners as Unix has them");
+        TurnOn();
+        Sudo("chown", "root", EnvPath);
+        Sudo("chmod", "666", EnvPath);
+
+        Assert.Equal(KeptEnvStatus.UpToDate, _files.Switch(_folder.Path_, ".env", "prod").State!.Status);
+        Assert.Equal(_prodKey, Values()["API_KEY"]);
+        SomeSecondsLater();
+        Assert.Equal(KeptEnvStatus.UpToDate, Assert.Single(_files.Refresh()).Status);
+        Assert.Empty(Directory.GetDirectories(_folder.Path_));
+
+        static void Sudo(params string[] arguments)
+        {
+            using var run = System.Diagnostics.Process.Start("sudo", ["-n", .. arguments]);
+            run.WaitForExit();
+            Assert.SkipWhen(run.ExitCode != 0, "this account can't give a file to another");
+        }
+    }
+
+    [Fact]
+    public void A_write_that_fails_once_the_file_is_replaced_is_known_for_what_it_wrote()
+    {
+        TurnOn();
+        _meanwhile = () => Directory.CreateDirectory(Path.Combine(Assert.Single(Directory.GetDirectories(_folder.Path_)), "replaced"));
+
+        Assert.Equal(KeptEnvStatus.CannotWrite, _files.Switch(_folder.Path_, ".env", "prod").State!.Status);
+        Assert.Equal(_prodKey, Values()["API_KEY"]);
+        _meanwhile = null;
+        Assert.Equal(KeptEnvStatus.UpToDate, Assert.Single(_files.Refresh()).Status);
+        Assert.Equal(_prodKey, Values()["API_KEY"]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_one_value_two_stages_differ_in_edited_after_a_stop_is_never_shown_as_the_others(bool copyIsThere)
+    {
+        Save("prod", ("PORT", "8080"));
+        Save("dev", ("SENTRY", "made-up-sentry-1"));
+        TurnOn();
+        byte[] marks = [];
+        _meanwhile = () => marks = File.ReadAllBytes(MarksPath);
+        Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
+        File.WriteAllBytes(MarksPath, marks);
+        File.WriteAllText(EnvPath, File.ReadAllText(EnvPath).Replace(_prodKey, "edited-1", StringComparison.Ordinal));
+
+        if (!copyIsThere)
+        {
+            Directory.Delete(Assert.Single(Directory.GetDirectories(_folder.Path_)), recursive: true);
+        }
+
+        var state = Assert.Single(_files.Refresh());
+
+        Assert.Equal(copyIsThere ? KeptEnvStatus.ChangedByHand : KeptEnvStatus.NotConfirmed, state.Status);
+        Assert.Equal(copyIsThere ? "prod" : null, _files.Difference(_folder.Path_, ".env")?.Stage);
+        Assert.Equal("edited-1", Values()["API_KEY"]);
+    }
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(true, true)]
@@ -342,6 +429,9 @@ public sealed class KeptEnvFilesTests : IDisposable
 
         if (!written)
         {
+            var aside = Assert.Single(Directory.GetDirectories(_folder.Path_));
+            File.Delete(Path.Combine(aside, "replaced"));
+            File.Move(EnvPath, Path.Combine(aside, "next"));
             File.WriteAllBytes(EnvPath, dev);
         }
 
@@ -358,16 +448,23 @@ public sealed class KeptEnvFilesTests : IDisposable
         Assert.Equal(written || !edited ? _prodKey : _devKey, Values()["API_KEY"]);
     }
 
-    [Fact]
-    public void A_moved_vault_can_be_confirmed_turned_off_and_on_again()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_moved_vaults_file_can_be_turned_off_and_on_again(bool confirmed)
     {
         TurnOn();
         using var vault = ClaimedVault.Open(Copy(), EnvStoreTests.MasterPassword, _clock);
         var files = Files(vault);
-        Assert.True(files.Confirm(Assert.Single(files.Refresh())).Done);
+        var asked = Assert.Single(files.Refresh());
+        Assert.True(!confirmed || files.Confirm(asked).Done);
         Assert.True(files.TurnOff(_folder.Path_, ".env", removeFile: false).Done);
 
-        Assert.Empty(files.Preview(_folder.Path_, ".env", "app", "dev").Refusal);
+        var written = File.ReadAllText(EnvPath);
+        File.WriteAllText(EnvPath, written + "MINE=1\n");
+        Assert.Equal(["MINE"], files.Preview(_folder.Path_, ".env", "app", "dev").NeedsImport);
+        File.WriteAllText(EnvPath, written);
+        Assert.Equal(KeptEnvStatus.UpToDate, files.TurnOn(files.Preview(_folder.Path_, ".env", "app", "dev")).State!.Status);
         Assert.Equal(KeptEnvDoubt.NoRecord, Assert.Single(_files.Refresh()).Doubt);
     }
 

@@ -37,17 +37,27 @@ internal sealed record KeptEnvMark(string Folder, string Name, KeptEnvPlace Chos
     /// <summary>The private keys the file has held, for each stage.</summary>
     public List<KeptEnvPrivateKey> PrivateKeys { get; init; } = [];
 
-    /// <summary>What the file holds once a write that has begun is done; the next look tells whether one that was stopped was.</summary>
+    /// <summary>What to remember once the write that has begun is done; the next look tells whether one that was stopped was.</summary>
     public KeptEnvMark? Next { get; init; }
 
-    /// <summary>What it held before the last write, for as long as a program that had it open may still save over that.</summary>
-    public KeptEnvMark? Before { get; init; }
+    /// <summary>The folder beside the file that <see cref="Next"/> is written from.</summary>
+    public string? NextFrom { get; init; }
+
+    /// <summary>What each file held that a write replaced and that still lies beside this one, by its folder's name.</summary>
+    public Dictionary<string, KeptEnvCopy> Copies { get; init; } = [];
 
     /// <summary>Whether a mark that was read lacks nothing.</summary>
     internal static bool IsWhole(KeptEnvMark? mark) =>
-        mark is { Folder: not null, Name: not null, Chosen: { ProjectId: not null, StageId: not null }, Values: not null, Without: not null, PrivateKeys: not null }
-        && (mark.Next is null || IsWhole(mark.Next)) && (mark.Before is null || IsWhole(mark.Before));
+        mark is { Folder: not null, Name: not null, Chosen: { ProjectId: not null, StageId: not null }, Values: not null, Without: not null, PrivateKeys: not null, Copies: not null }
+        && mark.Copies.Values.All(copy => copy is { File: not null, Values: not null }) && (mark.Next is null || IsWhole(mark.Next));
 }
+
+/// <summary>What a file that a write replaced held, so that a save which reaches it late is judged by that and by nothing written since.</summary>
+/// <param name="Place">The stage it held, or null for a file keypaste hadn't written.</param>
+/// <param name="File">Its whole mark.</param>
+/// <param name="Reader">What read it.</param>
+/// <param name="Values">Each variable's mark by name.</param>
+internal sealed record KeptEnvCopy(KeptEnvPlace? Place, string File, KeptEnvReader Reader, Dictionary<string, string> Values);
 
 /// <summary>A private key a file has held.</summary>
 /// <param name="Stage">The stage's ID.</param>
@@ -113,8 +123,10 @@ internal sealed class KeptEnvMarks(string path)
     }
 
     /// <summary>Whether another vault on this computer keeps a file that is still there, open or locked.</summary>
-    internal bool AnotherVaultKeeps(string folder) =>
-        Others().SelectMany(other => other.Read()).Any(mark => string.Equals(mark.Folder, folder, PathIdentity.Comparison) && System.IO.File.Exists(Path.Combine(mark.Folder, mark.Name)));
+    /// <param name="folder">The folder.</param>
+    /// <param name="isOurs">Whether a project is this vault's own, so that the other is this one before it was moved, or its copy.</param>
+    internal bool AnotherVaultKeeps(string folder, Func<string, bool> isOurs) =>
+        Others().SelectMany(other => other.Read()).Any(mark => !isOurs(mark.Chosen.ProjectId) && string.Equals(mark.Folder, folder, PathIdentity.Comparison) && System.IO.File.Exists(Path.Combine(mark.Folder, mark.Name)));
 
     /// <summary>Makes this vault the one that keeps a file, as when it was moved and its marks from before stayed under its earlier path.</summary>
     internal void TakeOver(string folder, string name)

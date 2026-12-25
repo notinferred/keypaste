@@ -154,7 +154,9 @@ public sealed partial class KeptEnvFiles(
                 return preview with { Refusal = "keypaste already keeps this file" };
             }
 
-            if (_marks.AnotherVaultKeeps(preview.Folder))
+            var places = new ProjectPlaces(ProjectRecords.Parse(current.Snapshot.Records));
+
+            if (_marks.AnotherVaultKeeps(preview.Folder, project => places.Find(places.KeyOf(project)) is not null))
             {
                 return preview with { Refusal = "another vault on this computer already keeps a file in this folder" };
             }
@@ -697,6 +699,7 @@ public sealed partial class KeptEnvFiles(
         {
             if (turnedOnWithout is not null)
             {
+                _marks.TakeOver(folder, name);
                 _marks.Set(folder, name, null);
             }
 
@@ -828,6 +831,7 @@ public sealed partial class KeptEnvFiles(
         if (problem == KeptEnvDiskProblem.None && doubt == KeptEnvDoubt.None)
         {
             mark = MarkOf(current, choice, mark!, path, last);
+            doubt = DoubtOf(choice, mark);
             problem = KeptEnvDisk.Read(path, out bytes);
         }
 
@@ -860,7 +864,7 @@ public sealed partial class KeptEnvFiles(
             return look with { Status = KeptEnvStatus.Unreadable, Why = why };
         }
 
-        List<KeptEnvRow> rows = IsLast(current, choice, mark, bytes) ? [] : Compare(current, place, text!, held, mark, names?.Project, names?.Stage);
+        List<KeptEnvRow> rows = IsLast(current, choice, mark?.File, bytes) ? [] : Compare(current, place, text!, held, mark, names?.Project, names?.Stage);
 
         return look with
         {
@@ -871,25 +875,44 @@ public sealed partial class KeptEnvFiles(
         };
     }
 
-    /// <summary>The mark of what the file holds, once what earlier writes left is settled.</summary>
-    private KeptEnvMark MarkOf(Current current, KeptEnvChoice choice, KeptEnvMark mark, string path, bool last)
+    /// <summary>The mark of what the file holds, once what earlier writes left is settled; null where nothing tells which of two stages it holds.</summary>
+    private KeptEnvMark? MarkOf(Current current, KeptEnvChoice choice, KeptEnvMark mark, string path, bool last)
     {
-        var isSettled = KeptEnvDisk.ClearLeftovers(path, last, bytes => IsLast(current, choice, mark.Next ?? mark, bytes),
-            copy => new[] { mark, mark.Next, mark.Before }.Any(each => IsLast(current, choice, each, copy)), out var wentBack);
-        _waits |= !isSettled;
         var now = mark;
 
-        if (wentBack && mark.Before is { } before)
+        if (mark.Next is { } next)
         {
-            now = mark with { Place = before.Place, File = before.File, Reader = before.Reader, Values = before.Values };
-        }
-        else if (mark.Next is { } next && KeptEnvDisk.Read(path, out var bytes) == KeptEnvDiskProblem.None && bytes is not null && !IsLast(current, choice, mark, bytes))
-        {
-            // One changed by hand since is what it shares more values with.
-            now = IsLast(current, choice, next, bytes) || Shared(next, bytes) > Shared(mark, bytes) ? next : mark;
+            KeptEnvDisk.Read(path, out var bytes);
+            var written = bytes is null || IsLast(current, choice, mark.File, bytes) ? false
+                : IsLast(current, choice, next.File, bytes) ? true
+                : KeptEnvDisk.WasReplaced(path, mark.NextFrom ?? string.Empty, staged => IsLast(current, choice, next.File, staged))
+                    ?? ((mark.Place ?? choice.Place) == next.Place ? true : null);
+
+            if (written is null)
+            {
+                _marks.Set(choice.Folder, choice.Name, null);
+                return null;
+            }
+
+            now = written == true ? next : mark with { Next = null, NextFrom = null };
         }
 
-        now = now with { Next = null, Before = isSettled ? null : now.Before };
+        _waits |= !KeptEnvDisk.ClearLeftovers(
+            path,
+            last,
+            (aside, copy) => new[] { now.File, mark.Next?.File, now.Copies.GetValueOrDefault(aside)?.File }.Any(each => IsLast(current, choice, each, copy)),
+            (aside, bytes) => now.Copies.ContainsKey(aside) && IsLast(current, choice, now.File, bytes),
+            out var wentBack);
+
+        if (wentBack is not null && now.Copies[wentBack] is var back)
+        {
+            now = now with { Place = back.Place, File = back.File, Reader = back.Reader, Values = back.Values };
+        }
+
+        if (now.Copies.Keys.Any(aside => !KeptEnvDisk.IsBeside(path, aside)))
+        {
+            now = now with { Copies = now.Copies.Where(each => KeptEnvDisk.IsBeside(path, each.Key)).ToDictionary(StringComparer.Ordinal) };
+        }
 
         if (now != mark)
         {
@@ -897,14 +920,10 @@ public sealed partial class KeptEnvFiles(
         }
 
         return now;
-
-        int Shared(KeptEnvMark each, byte[] bytes) => current.Key is { } key && TryParse(bytes, each.Reader, out var text, out _)
-            ? text!.Values.Count(value => each.Values.GetValueOrDefault(value.Key) is { } was
-                && string.Equals(was, KeptEnvMarks.OfValue(key, choice.Folder, choice.Name, each.Place!.StageId, value.Key, value.Value), StringComparison.Ordinal)) : 0;
     }
 
-    private static bool IsLast(Current current, KeptEnvChoice choice, KeptEnvMark? mark, byte[] bytes) =>
-        mark?.File is { } last && current.Key is { } key && string.Equals(last, KeptEnvMarks.OfFile(key, choice.Folder, choice.Name, bytes), StringComparison.Ordinal);
+    private static bool IsLast(Current current, KeptEnvChoice choice, string? file, byte[] bytes) =>
+        file is not null && current.Key is { } key && string.Equals(file, KeptEnvMarks.OfFile(key, choice.Folder, choice.Name, bytes), StringComparison.Ordinal);
 
     /// <summary>What a person changed by hand: each value that is neither the vault's nor the one keypaste last wrote, and each line of theirs that is gone.</summary>
     private static List<KeptEnvRow> Compare(Current current, KeptEnvPlace? place, KeptEnvText text, KeptEnvValues? held, KeptEnvMark? mark, string? project, string? stage)
@@ -1012,18 +1031,22 @@ public sealed partial class KeptEnvFiles(
                     .Concat(text.Names.Where(name => !next.Values.ContainsKey(name))),
             ];
             var logged = false;
-            var problem = KeptEnvDisk.Replace(look.Path, look.Bytes, bytes, () => Ready(choice, look, () =>
-                _marks.Set(choice.Folder, choice.Name, last with { Next = mark }) && (logged = Log(by, EnvFileAct.Write, true, file, project, stage, names))));
+            var problem = KeptEnvDisk.Replace(look.Path, look.Bytes, bytes, aside => Ready(choice, look, () =>
+                _marks.Set(choice.Folder, choice.Name, last with { Next = mark = Replacing(aside), NextFrom = aside }) && (logged = Log(by, EnvFileAct.Write, true, file, project, stage, names))));
 
             if (problem != KeptEnvDiskProblem.None)
             {
-                _marks.Set(choice.Folder, choice.Name, last);
+                // One that failed when the file may have been replaced is settled at the next look.
+                if (KeptEnvDisk.Read(look.Path, out var there) == KeptEnvDiskProblem.None && (Same(there, look.Bytes) || (problem == KeptEnvDiskProblem.ChangedMeanwhile && !Same(there, bytes))))
+                {
+                    _marks.Set(choice.Folder, choice.Name, last);
+                }
+
                 LogFailure(logged, by, EnvFileAct.Write, file, project, stage, names);
                 Stamped(choice);
                 return before with { Status = KeptEnvStatus.CannotWrite, Problem = problem };
             }
 
-            mark = mark with { Before = last with { Before = null } };
             _waits = true;
         }
 
@@ -1034,6 +1057,11 @@ public sealed partial class KeptEnvFiles(
 
         Stamped(choice);
         return state with { At = mark.At, NewPrivateKeys = Untold(mark) };
+
+        KeptEnvMark Replacing(string aside) => look.Bytes is null || current.Key is not { } key ? mark : mark with
+        {
+            Copies = new(mark.Copies, StringComparer.Ordinal) { [aside] = new(last.Place, KeptEnvMarks.OfFile(key, choice.Folder, choice.Name, look.Bytes), last.Reader, last.Values) },
+        };
     }
 
     /// <summary>What to remember of a file as it is written.</summary>
