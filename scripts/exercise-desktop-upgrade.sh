@@ -459,8 +459,6 @@ read_token() {
 
 fixture_settings() {
   printf '[[settings]]\nidle_timeout_seconds = 28800\n'
-  # The runner cannot confirm a Mac account password to set up quick unlock. Both launches use the vault password.
-  if [ "$PLATFORM" = macos ]; then printf '\n[[quick_unlock_off]]\nvault = "%s"\n' "$VAULT_NATIVE"; fi
 }
 
 # Everything the transitions must preserve, made by the CLI/MCP.
@@ -882,9 +880,8 @@ unlock_settings() {
     /^\[\[/ { section=$0; next }
     { sub(/[[:space:]]+#.*/, "") }
     FILENAME == ARGV[1] && section=="[[settings]]" && /^idle_timeout_seconds = / { idle++; if ($0!="idle_timeout_seconds = 28800") bad=1 }
-    FILENAME == ARGV[1] && section=="[[quick_unlock_off]]" && /^vault = / { off++; if ($0!="vault = " vault) bad=1 }
     FILENAME == ARGV[2] && section=="[[vault]]" && /^path = / { recent++; if ($0!="path = " vault) bad=1 }
-    END { exit bad || idle!=1 || off!=1 || recent!=1 }
+    END { exit bad || idle!=1 || recent!=1 }
   ' "$HOME_DIR/app.toml" "$HOME_DIR/recent.toml"
 }
 
@@ -1330,11 +1327,8 @@ selftest() {
   check_variable 0.3.0 '' policy-file UPGRADE_TOKEN 'get env/upgrade/UPGRADE_TOKEN --show' || die 'published password read'
   cases=$((cases + 5))
 
-  local settings
-  settings="$(PLATFORM=macos VAULT_NATIVE='/temp/test vault.kdbx' fixture_settings)"
-  [ "$settings" = $'[[settings]]\nidle_timeout_seconds = 28800\n\n[[quick_unlock_off]]\nvault = "/temp/test vault.kdbx"' ] || die 'macOS vault settings'
-  [ "$(PLATFORM=linux fixture_settings)" = $'[[settings]]\nidle_timeout_seconds = 28800' ] || die 'Linux vault settings'
-  cases=$((cases + 2))
+  [ "$(fixture_settings)" = $'[[settings]]\nidle_timeout_seconds = 28800' ] || die 'vault settings'
+  cases=$((cases + 1))
 
   check_unlock() ( # check_unlock <refused command or none> <conversion>
     local refused="$1"

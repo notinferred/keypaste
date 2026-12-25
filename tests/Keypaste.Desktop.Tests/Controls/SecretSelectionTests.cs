@@ -26,6 +26,7 @@ public sealed class SecretSelectionTests
         using var screen = new RenderedUnlock();
         var field = await screen.OpenField("Password");
         var editor = field.Editor!;
+        WindowInput.HoldCaret(editor);
         WindowInput.Click(screen.Window, field);
         WindowInput.Type(screen.Window, "eye9F2d9");
         WindowInput.Tap(screen.Window, field.Eye!);
@@ -555,10 +556,12 @@ public sealed class SecretSelectionTests
         Assert.True(editor.CaretBlinkInterval > TimeSpan.Zero);
         var value = Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!.NewPassword;
         value.Replace("abcdef");
+        WindowInput.HoldCaret(editor);
         WindowInput.Drain();
         Assert.True(editor.DrawsCaret);
         var lit = shell.Frame();
         var box = lit.Of(editor, shell.Window);
+        editor.ClearValue(SecretEditor.CaretBlinkIntervalProperty);
         await Eventually.HoldsAsync(() => !editor.DrawsCaret, TimeSpan.FromSeconds(3), "The caret never blinked.");
         Assert.True(editor.HasCaret && editor.ShowsValue);
         var dim = shell.Frame();

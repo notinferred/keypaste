@@ -16,7 +16,7 @@ internal sealed class GuessedFieldRow : IOpensItem
         Icon = owner.IconOf(finding.EntryUuid);
         Field = EntryNameSanitizer.Sanitize(finding.Field).Text;
         OpenCommand = new RelayCommand(() => owner.Open(this));
-        ConfirmTypeCommand = new AsyncRelayCommand(() => owner.ConfirmTypeAsync(this));
+        ConfirmTypeCommand = owner.Changes.Command(() => owner.ConfirmTypeAsync(this));
     }
 
     internal GuessedField Finding { get; }

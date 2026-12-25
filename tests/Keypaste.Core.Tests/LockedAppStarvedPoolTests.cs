@@ -1,10 +1,11 @@
+using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>A locked app whose thread pool has no thread free still takes each request to wait that arrives meanwhile, and holds it once a thread is free.</summary>
+/// <summary>A locked app whose thread pool has no thread free still takes each request to wait that arrives meanwhile, holds it once a thread is free, and quits in time.</summary>
 /// <remarks>
 /// Alone in its collection, because it caps this process's pool and holds every thread of it, which would hold up any
 /// test running beside it.
@@ -50,6 +51,125 @@ public sealed class LockedAppStarvedPoolTests : IDisposable
         await Eventually.HoldsAsync(() => Volatile.Read(ref added) == requesters, _wait, "the app was not told of every request held");
         Assert.Equal(requesters, waiting.Waiting.Count);
         Assert.Null(unreachable);
+    }
+
+    /// <summary>
+    /// With no other thread free the quit alone tries the lines, so on a disk that takes 300 ms for each it stops trying between two once its
+    /// time is over. A bridge that cancels then must hear that the app wrote none: told of a write under way, it would leave the line to the app.
+    /// </summary>
+    [Fact]
+    public async Task QuittingOnAStalledDiskWhileNoPoolThreadIsFree_StopsTryingInTime_AndHandsEveryAgentsLineBack()
+    {
+        using var log = new OwnerLog(_home);
+        using var busy = AuditLog.AcquireWriteLock(log.Path);
+        Assert.NotNull(busy);
+        var tries = 0;
+        WaitingToUnlock? waiting = null;
+        waiting = new WaitingToUnlock(TimeProvider.System, () =>
+        {
+            if (waiting!.IsClosing)
+            {
+                Interlocked.Increment(ref tries);
+                Thread.Sleep(300);
+            }
+
+            return log.Log;
+        });
+
+        var (tried, told, underWay) = await StarvedPool.RunAsync(() =>
+        {
+            List<UnlockWait> agents = [];
+
+            // Each line is owed as the quit begins: a terminal's after a failed try, an agent's left to a thread that is not free.
+            for (var i = 0; i < WaitingToUnlock.MostWaiting; i++)
+            {
+                var kind = i % 2 == 0 ? UnlockWaitKind.Terminal : UnlockWaitKind.Agent;
+                var held = waiting.TryAdd(kind, $"asker {i / WaitingToUnlock.MostPerRequester}", _vault, "a value", out _);
+                Assert.NotNull(held);
+
+                if (kind == UnlockWaitKind.Agent)
+                {
+                    Assert.True(waiting.StartCancellation(held.Token, _vault.Key));
+                    agents.Add(held);
+                }
+                else
+                {
+                    waiting.Refuse(held.Token);
+                }
+            }
+
+            waiting.Close();
+
+            return (Volatile.Read(ref tries),
+                agents.Select(request => waiting.AgentRecord(request.Token, _vault.Key)).ToList(),
+                agents.Count(request => waiting.StartCancellation(request.Token, _vault.Key)));
+        });
+
+        Assert.Equal(0, underWay);
+        Assert.Equal(Enumerable.Repeat<bool?>(false, WaitingToUnlock.MostWaiting / 2), told);
+
+        // Two agents' lines begin in the first half second and two terminals' in the second.
+        Assert.InRange(tried, 1, 4);
+    }
+
+    /// <summary>A line whose first try failed early in a quit is tried again even if another's first try used up the quit's time.</summary>
+    [Fact]
+    public async Task QuittingWhileNoPoolThreadIsFree_TriesAnOwedLineAgain_AfterAnothersFirstTryTookTheWholeSecond()
+    {
+        using var log = new OwnerLog(_home);
+        var tries = 0;
+        var waiting = new WaitingToUnlock(TimeProvider.System, () =>
+        {
+            var attempt = Interlocked.Increment(ref tries);
+            if (attempt == 2)
+            {
+                Thread.Sleep(1200);
+            }
+
+            return attempt <= 2 ? null : log.Log;
+        });
+
+        await StarvedPool.RunAsync(() =>
+        {
+            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "tried early", out _));
+            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "tried late", out _));
+            waiting.Close();
+            return true;
+        });
+
+        Assert.Contains("tried early", Assert.Single(log.Lines()).GetRawText(), StringComparison.Ordinal);
+    }
+
+    /// <summary>An agent's line that failed early in the quit's last pass goes back to its bridge even if a terminal's write then took the rest of the time.</summary>
+    [Fact]
+    public async Task QuittingWhileNoPoolThreadIsFree_HandsAnAgentsLineBack_AfterATerminalsWriteTookTheRest()
+    {
+        using var log = new OwnerLog(_home);
+        using var busy = AuditLog.AcquireWriteLock(log.Path);
+        Assert.NotNull(busy);
+        var tries = 0;
+        var waiting = new WaitingToUnlock(TimeProvider.System, () =>
+        {
+            // Each line's first try is one and two; the quit's first pass makes three, the agent's, and four, the terminal's.
+            if (Interlocked.Increment(ref tries) == 4)
+            {
+                Thread.Sleep(1500);
+            }
+
+            return log.Log;
+        });
+
+        var (record, underWay) = await StarvedPool.RunAsync(() =>
+        {
+            var agent = waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _);
+            Assert.NotNull(agent);
+            Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _));
+            waiting.Close();
+            return (waiting.AgentRecord(agent.Token, _vault.Key), waiting.StartCancellation(agent.Token, _vault.Key));
+        });
+
+        Assert.False(underWay);
+        Assert.False(record);
     }
 
     public void Dispose()

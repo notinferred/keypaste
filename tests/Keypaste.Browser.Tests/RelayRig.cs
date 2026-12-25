@@ -43,7 +43,7 @@ internal sealed class RelayRig : IAsyncDisposable
 
         List<RelayVault> vaults = [.. new[] { "vault" }.Concat(others).Select(Vault)];
         Vaults = vaults;
-        Options = new RelayOptions(BrowserIdentity.ChromeWebStore, () => vaults) { ClosedApp = app is null ? null : new ClosedApp(app, _home, TimeProvider.System) };
+        Options = new RelayOptions(BrowserIdentity.ChromeWebStore, () => HasVaults ? vaults : []) { ClosedApp = app is null ? null : new ClosedApp(app, _home, StartClock) };
         Owner = new FakeOwner(vaults[0].PipeName);
 
         if (owner)
@@ -63,6 +63,9 @@ internal sealed class RelayRig : IAsyncDisposable
     }
 
     internal RelayOptions Options { get; }
+
+    /// <summary>Whether the relay finds the rig's vaults; false is a computer where no vault was made yet.</summary>
+    internal bool HasVaults { get; set; } = true;
 
     /// <summary>The vaults the relay finds, the first the one it asks first.</summary>
     internal IReadOnlyList<RelayVault> Vaults { get; }
@@ -92,6 +95,9 @@ internal sealed class RelayRig : IAsyncDisposable
 
     /// <summary>The relay, until it returns its exit code.</summary>
     internal Task<int> Running { get; }
+
+    /// <summary>The clock starts of a closed app are limited and waited on.</summary>
+    internal StillClock StartClock { get; } = new();
 
     /// <summary>What the relay wrote to standard error.</summary>
     internal StringWriter Error { get; } = new();
@@ -156,6 +162,23 @@ internal sealed class RelayRig : IAsyncDisposable
         _stop.Dispose();
         Error.Dispose();
         Directory.Delete(_home, recursive: true);
+    }
+}
+
+/// <summary>A clock whose time never passes, so no limit on it runs out however slow the test, while its timers still end; it counts them, each a wait.</summary>
+internal sealed class StillClock : TimeProvider
+{
+    private readonly DateTimeOffset _now = System.GetUtcNow();
+    private int _waits;
+
+    internal int Waits => Volatile.Read(ref _waits);
+
+    public override DateTimeOffset GetUtcNow() => _now;
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        Interlocked.Increment(ref _waits);
+        return System.CreateTimer(callback, state, dueTime, period);
     }
 }
 

@@ -25,6 +25,7 @@ internal sealed partial class ProjectSetupViewModel : ObservableObject, IDisposa
         _picker = picker;
         _report = report;
         _reload = reload;
+        _session.Changes.Follow(ChooseCommand);
     }
 
     [ObservableProperty]
@@ -76,7 +77,7 @@ internal sealed partial class ProjectSetupViewModel : ObservableObject, IDisposa
         _project.RunCommandCopied?.Invoke();
     }
 
-    private bool CanChoose => IsVisible && !IsLinking && _picker is not null;
+    private bool CanChoose => _session.Changes.Allowed && IsVisible && !IsLinking && _picker is not null;
 
     [RelayCommand(CanExecute = nameof(CanChoose))]
     private async Task ChooseAsync()

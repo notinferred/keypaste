@@ -95,7 +95,7 @@ internal sealed partial class EnvProjectViewModel
         var deleted = variable.Deleted;
         var reason = variable.Followed is { Refusal: not null } followed ? UseText.LinkRefused(followed, deleted?.Title) : new LinkReason(string.Empty, row.Selected.Note, string.Empty);
 
-        return new BrokenLink(reason, new RelayCommand(() => LeaveRow(Paste.Draft() ?? ReplaceDraft(), () =>
+        return new BrokenLink(reason, Changes.Command(() => LeaveRow(Paste.Draft() ?? ReplaceDraft(), () =>
         {
             CloseKeyForms();
             CloseEntryForms();
@@ -104,7 +104,7 @@ internal sealed partial class EnvProjectViewModel
         {
             IsMissing = variable.Followed is { Problem: ReferenceProblem.ItemGone or ReferenceProblem.FieldGone },
             LinkName = UseText.LinkVariable(row.DisplayKey),
-            Restore = deleted is null ? null : new AsyncRelayCommand(() => RestoreAsync(variable, deleted)),
+            Restore = deleted is null ? null : Changes.Command(() => RestoreAsync(variable, deleted)),
             RestoreLabel = deleted is null ? string.Empty : UseText.RestoreNamed(deleted.DisplayTitle),
         };
     }
@@ -152,7 +152,7 @@ internal sealed partial class EnvProjectViewModel
             OpenLabel = opens is null ? string.Empty : UseText.OpenNamed(TitleOf(opens)),
             OpenIcon = row.Variable?.ItemIcon,
             Broken = row.Variable is { IsBroken: true } variable ? BrokenLinkOf(row, variable) : null,
-            TakeOut = held is null ? null : new AsyncRelayCommand(() => TakeOutAsync(held, SelectedProfile)),
+            TakeOut = held is null ? null : Changes.Command(() => TakeOutAsync(held, SelectedProfile)),
         };
     }
 

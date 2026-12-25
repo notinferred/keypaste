@@ -22,6 +22,16 @@ internal static class UiThread
     /// <summary>Runs <paramref name="action"/> on the running app's UI thread once every key and press already waiting there is handled.</summary>
     internal static void PostAfterInput(Action action) => Application.Current?.Dispatcher.Post(action, DispatcherPriority.Background);
 
+    /// <summary>Runs <paramref name="action"/> on the running app's UI thread, for a caller that waits for it.</summary>
+    /// <returns>Done once it has run, and at once with no app, whose window there is then nothing to do for.</returns>
+    internal static Task InvokeAsync(Action action, DispatcherPriority priority = default) =>
+        Application.Current?.Dispatcher.InvokeAsync(action, priority).GetTask() ?? Task.CompletedTask;
+
+    /// <summary>Runs <paramref name="work"/> on the running app's UI thread, for a caller that waits for all of it.</summary>
+    /// <returns>Done once the work is, and at once with no app, whose window there is then nothing to do for.</returns>
+    internal static Task InvokeAsync(Func<Task> work, DispatcherPriority priority = default) =>
+        Application.Current?.Dispatcher.InvokeAsync(work, priority) ?? Task.CompletedTask;
+
     /// <summary>
     /// Keeps the UI thread at its own work until <paramref name="work"/> is done or <paramref name="limit"/> passes, for a caller there that must
     /// not return before then and whose work needs the thread.

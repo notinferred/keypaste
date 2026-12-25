@@ -92,8 +92,8 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     /// <summary>Any vault's lock forgets every vault's recent searches.</summary>
     private void ForgetRecentSearches(object? sender, VaultLockReason reason) => _recentSearches.Clear();
 
-    /// <summary>Why Save search cannot keep exactly what the list shows, or null: a smart group belongs to one vault, so a search of every vault cannot be one.</summary>
-    internal string? SaveSearchProblem => SearchBar.Scope == SearchScope.AllVaults ? Strings.CannotSaveEveryVaultsSearch : null;
+    /// <summary>Why Save search cannot keep exactly what the list shows, or null: a smart group belongs to one vault, so a search of every vault cannot be one, and a vault that can't be changed takes none.</summary>
+    internal string? SaveSearchProblem => SearchBar.Scope == SearchScope.AllVaults ? Strings.CannotSaveEveryVaultsSearch : _itemsVault.Session.Changes.ReadOnlyNote;
 
     string ISearchBarHost.ScopeDetail(SearchScope scope) =>
         scope == SearchScope.AllVaults ? UseText.VaultsOpen(UnlockedSections.Count) : UseText.Items(CountIn(scope));

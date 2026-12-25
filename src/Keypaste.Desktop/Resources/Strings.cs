@@ -1000,6 +1000,7 @@ public static class Strings
     public static string NotCheckedYet => Manager.GetString("NotCheckedYet", CultureInfo.CurrentUICulture)!;
     public static string NotInstalled => Manager.GetString("NotInstalled", CultureInfo.CurrentUICulture)!;
     public static string NotNow => Manager.GetString("NotNow", CultureInfo.CurrentUICulture)!;
+    public static string NotSavedReviewConflictedCopy => Manager.GetString("NotSavedReviewConflictedCopy", CultureInfo.CurrentUICulture)!;
     public static string NotSet => Manager.GetString("NotSet", CultureInfo.CurrentUICulture)!;
     public static string NotSetUp => Manager.GetString("NotSetUp", CultureInfo.CurrentUICulture)!;
     public static string Notes => Manager.GetString("Notes", CultureInfo.CurrentUICulture)!;
@@ -1673,6 +1674,7 @@ public static class Strings
     public static string ValueHoursOne => Manager.GetString("ValueHoursOne", CultureInfo.CurrentUICulture)!;
     public static string ValueInstalledThisCopy => Manager.GetString("ValueInstalledThisCopy", CultureInfo.CurrentUICulture)!;
     public static string ValueIsProtectedClipboardClears => Manager.GetString("ValueIsProtectedClipboardClears", CultureInfo.CurrentUICulture)!;
+    public static string ValueIsStillOnForYourNextPasswordUnlock => Manager.GetString("ValueIsStillOnForYourNextPasswordUnlock", CultureInfo.CurrentUICulture)!;
     public static string ValueJoinsValueWithValue => Manager.GetString("ValueJoinsValueWithValue", CultureInfo.CurrentUICulture)!;
     public static string ValueLinesPasted => Manager.GetString("ValueLinesPasted", CultureInfo.CurrentUICulture)!;
     public static string ValueLinesPastedOne => Manager.GetString("ValueLinesPastedOne", CultureInfo.CurrentUICulture)!;

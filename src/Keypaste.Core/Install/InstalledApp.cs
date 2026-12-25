@@ -9,9 +9,9 @@ namespace Keypaste.Core.Install;
 public interface IAppStarter
 {
     /// <summary>Starts the app detached, at <paramref name="vault"/>'s unlock and without the keyboard, and returns without waiting for it.</summary>
-    /// <param name="vault">The vault the request is for, a full path, which the unlock screen offers.</param>
+    /// <param name="vault">The vault the request is for, a full path, which the unlock screen offers; null where there is no vault yet, which opens the app on its first page.</param>
     /// <returns>Null once it was started, or why it could not be.</returns>
-    string? Start(string vault);
+    string? Start(string? vault);
 }
 
 /// <summary>What starts the app: a program, its arguments before the vault's path, and whether it leaves the requester's job.</summary>
@@ -106,11 +106,9 @@ public sealed class InstalledApp : IAppStarter
     }
 
     /// <inheritdoc/>
-    public string? Start(string vault)
+    public string? Start(string? vault)
     {
-        ArgumentException.ThrowIfNullOrEmpty(vault);
-
-        var arguments = Command.Arguments.Append(Path.GetFullPath(vault)).ToList();
+        var arguments = Arguments(Command, vault);
 
         if (OperatingSystem.IsWindows())
         {
@@ -177,6 +175,17 @@ public sealed class InstalledApp : IAppStarter
         {
             return $"could not start {Command.Program}: {ex.Message}";
         }
+    }
+
+    /// <summary>What the app is started with: the command's own arguments, then the vault's full path when there is one.</summary>
+    /// <param name="command">What starts the app.</param>
+    /// <param name="vault">The vault, or null for none.</param>
+    /// <returns>The arguments.</returns>
+    internal static IReadOnlyList<string> Arguments(AppStartCommand command, string? vault)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        return vault is null ? command.Arguments : [.. command.Arguments, Path.GetFullPath(vault)];
     }
 
     private static bool IsProgram(string path)

@@ -2,6 +2,7 @@ using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Platform;
 
@@ -76,6 +77,14 @@ internal sealed class DrivenMenuMotion : IDisposable
     {
         Keypaste.Desktop.Controls.MenuMotion.RequestFrame = (_, frame) => _waiting.Add(frame);
         Keypaste.Desktop.Controls.MenuMotion.ReducesMotion = () => reduced;
+    }
+
+    /// <summary>Has each menu's motion end ahead of all else that waits, as on a computer too slow to draw it.</summary>
+    internal static DrivenMenuMotion OverAtOnce()
+    {
+        var driven = new DrivenMenuMotion(reduced: false);
+        Keypaste.Desktop.Controls.MenuMotion.RequestFrame = (_, frame) => Dispatcher.UIThread.Post(() => frame(driven._now += Keypaste.Desktop.Controls.MenuMotion.Entering), DispatcherPriority.Send);
+        return driven;
     }
 
     /// <summary>Draws a frame now, which starts what began since the last one, then another <paramref name="by"/> later.</summary>

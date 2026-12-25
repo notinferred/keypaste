@@ -98,8 +98,8 @@
     <Setter Property="Height" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Padding" Value="0" />
   </Style>
-  <!-- A favorite's star takes the accent, as Mail's flag marks a message. -->
-  <Style Selector="Button.favorite > ctl|KpIcon">
+  <!-- A favorite's star takes the accent, as Mail's flag marks a message, and while it can't be changed the dim of any button that is off. -->
+  <Style Selector="Button.favorite:not(:disabled) > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
 
@@ -466,6 +466,10 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpItemToolbarSpacing}" />
   </Style>
+  <!-- A button that shows its icon alone, where the item's name needs the room its words take. -->
+  <Style Selector="StackPanel.item-toolbar > Button.icon TextBlock.gives-way">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
   <!-- While a save runs its controls are off, but what is being saved reads as it did: only Save looks off. -->
   <Style Selector="DockPanel.saving TextBox:disabled">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
@@ -534,10 +538,10 @@
   <Style Selector="TextBlock.field-note">
     <Setter Property="Margin" Value="{StaticResource KpFieldNoteMargin}" />
   </Style>
-  <!-- A value's chip or icon beside its words. -->
-  <Style Selector="StackPanel.value-line">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpValueLineSpacing}" />
+  <!-- A value's chip or icon beside its words; in a WrapPanel, words that don't fit beside it go under it whole. -->
+  <Style Selector="WrapPanel.value-line">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpValueLineSpacing}" />
+    <Setter Property="LineSpacing" Value="{StaticResource KpFieldLinesSpacing}" />
   </Style>
   <Style Selector="Grid.value-line">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpValueLineSpacing}" />
@@ -551,14 +555,18 @@
     <Setter Property="Margin" Value="{StaticResource KpCertFactsMargin}" />
     <Setter Property="ctl:FieldRow.FixedLabelWidth" Value="{StaticResource KpCertFactsLabelWidth}" />
   </Style>
-  <Style Selector="Grid.expiry-line > TextBlock.warn">
+  <Style Selector="Grid.expiry-date > TextBlock.warn">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
-  <Style Selector="Grid.expiry-line, Grid.held-type">
+  <!-- The date a certificate expires, with when it warns beside it or, where they don't both fit, under it. -->
+  <Style Selector="ctl|HeaderRow.expiry-line">
+    <Setter Property="Spacing" Value="{StaticResource KpMarkWordsSpacing}" />
+  </Style>
+  <Style Selector="Grid.expiry-date, Grid.held-type, Grid.agents-get">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpMarkWordsSpacing}" />
   </Style>
   <!-- What agents get, and a type held for confirmation, under a field's value. -->
-  <Style Selector="StackPanel.agents-get">
+  <Style Selector="Grid.agents-get">
     <Setter Property="Margin" Value="{StaticResource KpAgentsGetMargin}" />
   </Style>
   <Style Selector="Grid.held-type">

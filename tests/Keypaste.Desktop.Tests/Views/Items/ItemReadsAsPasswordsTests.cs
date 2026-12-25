@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -339,7 +340,7 @@ public sealed class ItemReadsAsPasswordsTests
         Assert.Null(username.CompletionShown);
     });
 
-    /// <summary>A keep another program's change stopped says why in the Items banner, and keeps the field's edit and what was typed.</summary>
+    /// <summary>A save another program's change stopped says why under the field that was changed, where it can be seen, and keeps the edit and what was typed.</summary>
     [Fact]
     public Task A_refused_save_says_why_and_keeps_the_edit() => HeadlessSession.On(() =>
     {
@@ -359,9 +360,13 @@ public sealed class ItemReadsAsPasswordsTests
         entries.Detail.SaveCommand.Press();
         shell.Settle();
 
-        var error = shell.Named<ToastBox>("EntriesError");
-        Assert.True(error.IsEffectivelyVisible, "the refusal was not said");
-        Assert.Contains(error.GetVisualDescendants().OfType<TextBlock>(), text => text.Text?.Contains("changed this vault", StringComparison.Ordinal) == true);
+        shell.Frame();
+        var said = shell.Named<ContentControl>("NotesSaveProblem").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text?.Contains("changed this vault", StringComparison.Ordinal) == true);
+        Assert.True(said.IsEffectivelyVisible, "the refusal was not said under Notes");
+        var pane = said.FindAncestorOfType<ScrollViewer>()!;
+        var line = new Rect(said.Bounds.Size).TransformToAABB(said.TransformToVisual(pane)!.Value);
+        Assert.True(line is { Width: > 0, Height: > 0 } && new Rect(pane.Bounds.Size).Contains(line), $"the reason is at {line}, out of the pane's {pane.Bounds.Size}");
+        Assert.False(shell.Named<ToastBox>("EntriesError").IsEffectivelyVisible, "the refusal was said twice");
         Assert.True(entries.Detail.IsEditing, "the refused keep ended the edit");
         Assert.True(shell.Named<Control>("NotesEditor").IsEffectivelyVisible);
         Assert.True(entries.Detail.NewNotes.Holds("mine"), "the refused save lost the notes typed");

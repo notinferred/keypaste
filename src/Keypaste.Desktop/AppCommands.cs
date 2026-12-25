@@ -183,11 +183,11 @@ internal sealed class AppCommands : IShellMenus
         var exportReferences = Routed(Strings.ExportEnvKeypasteLabel, Project, project => project.Copy.ExportReferencesCommand) with { Icon = "download" };
         var newProject = Routed(Strings.NewProjectLabel, Unmodal, shell => shell.NewProjectCommand);
         var importFromAnotherApp = new AppCommand(ImportHeader, [], CanImport, () => Unmodal()?.ImportCommand.Press());
-        var importEnv = new AppCommand(Strings.ImportEnvLabel, [], () => Unmodal() is not null, () => Unmodal()?.ImportEnvCommand.Press());
+        var importEnv = new AppCommand(Strings.ImportEnvLabel, [], () => Unmodal()?.ImportEnvCommand.CanExecute(null) == true, () => Unmodal()?.ImportEnvCommand.Press());
         var file = new AppMenuGroup(Strings.FileMenu,
         [
-            new AppCommand(Strings.NewItemLabel, Chord(Key.N), () => Unmodal() is { ShowsVaultActions: true }, OpenNewMenu),
-            Folder(Strings.NewItemByKind, [.. TemplateChoice.All.Select(kind => new AppCommand(kind.MenuLabel, [], () => Unmodal() is not null, () => Unmodal()?.NewItemOfKindCommand.Press(kind.Template)))]),
+            new AppCommand(Strings.NewItemLabel, Chord(Key.N), () => Unmodal() is { ShowsVaultActions: true, CanAdd: true }, OpenNewMenu),
+            Folder(Strings.NewItemByKind, [.. TemplateChoice.All.Select(kind => new AppCommand(kind.MenuLabel, [], () => Unmodal() is { CanAdd: true }, () => Unmodal()?.NewItemOfKindCommand.Press(kind.Template)))]),
             newProject,
             Routed(Strings.NewFolderLabel, Unmodal, shell => shell.NewFolderCommand),
             // ⌥⌘G on macOS, as New's menu and the tray name it; elsewhere none, since Windows reports AltGr as Ctrl+Alt.
@@ -332,7 +332,6 @@ internal sealed class AppCommands : IShellMenus
         var duplicateRow = Routed(Strings.Duplicate, ItemsInView, items => items.DuplicateCommand) with { Icon = "copy", Keys = [DuplicateKeys(Mac)] };
         // The menu bar's takes the chord, so it is off while a field or an edit holds the keyboard; the right-click row shows the chord and always runs.
         var duplicate = duplicateRow with { CanRun = () => !InField() && Pane() is not { IsEditing: true } && OneItemInView() is not null && duplicateRow.CanRun() };
-        var favorite = Routed(Strings.AddToFavorites, PaneOutOfEdit, detail => detail.ToggleFavoriteCommand) with { Says = () => Pane()?.FavoriteLabel ?? Strings.AddToFavorites };
         var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => Pane()?.Name);
         var restore = Routed(Strings.Restore, Trash, trash => trash.RestoreCommand) with { Icon = "restore" };
         var purge = Routed(Strings.DeleteForever, Trash, trash => trash.PurgeCommand) with { Icon = "trash", IsDestructive = true };
@@ -410,14 +409,14 @@ internal sealed class AppCommands : IShellMenus
         _revisionMenu = [copyRevision, restoreRevision];
         _stageMenu =
         [
-            new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null)) { Icon = "pencil" },
+            new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { Rename: { } rename } && rename.CanExecute(null), () => Target<EnvProfileColumn>()?.Rename?.Execute(null)) { Icon = "pencil" },
             _line,
-            new AppCommand(Strings.RemoveStageLabel, [], () => Target<EnvProfileColumn>() is { Remove: not null }, () => Target<EnvProfileColumn>()?.Remove?.Execute(null)) { Icon = "trash", IsDestructive = true },
+            new AppCommand(Strings.RemoveStageLabel, [], () => Target<EnvProfileColumn>() is { Remove: { } remove } && remove.CanExecute(null), () => Target<EnvProfileColumn>()?.Remove?.Execute(null)) { Icon = "trash", IsDestructive = true },
         ];
         _vaultMenu =
         [
-            new AppCommand(Strings.NewFolderLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.NewFolder(Target<VaultRow>()?.Vault)) { Icon = "folder-plus" },
-            new AppCommand(Strings.NewSmartGroupLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.BeginSmartGroup(Target<VaultRow>()!.Vault, null)) { Icon = "search" },
+            new AppCommand(Strings.NewFolderLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false, Vault.CanChange: true }, () => Unmodal()?.NewFolder(Target<VaultRow>()?.Vault)) { Icon = "folder-plus" },
+            new AppCommand(Strings.NewSmartGroupLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false, Vault.CanChange: true }, () => Unmodal()?.BeginSmartGroup(Target<VaultRow>()!.Vault, null)) { Icon = "search" },
             _line,
             new AppCommand(Strings.LockThisVault, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, LockVault) { Icon = "lock" },
             _line,
@@ -425,15 +424,15 @@ internal sealed class AppCommands : IShellMenus
         ];
         _folderMenu =
         [
-            new AppCommand(Strings.RenameFolderLabel, [], () => Unmodal() is not null && Target<FolderRow>() is not null, () => Unmodal()?.RenameFolder(Target<FolderRow>()!)) { Icon = "folder-pen" },
+            new AppCommand(Strings.RenameFolderLabel, [], () => Unmodal() is not null && Target<FolderRow>() is { Vault.CanChange: true }, () => Unmodal()?.RenameFolder(Target<FolderRow>()!)) { Icon = "folder-pen" },
             _line,
-            new AppCommand(Strings.DeleteFolderLabel, [], () => Unmodal() is not null && Target<FolderRow>() is not null, () => Unmodal()?.DeleteFolder(Target<FolderRow>()!)) { Icon = "trash", IsDestructive = true },
+            new AppCommand(Strings.DeleteFolderLabel, [], () => Unmodal() is not null && Target<FolderRow>() is { Vault.CanChange: true }, () => Unmodal()?.DeleteFolder(Target<FolderRow>()!)) { Icon = "trash", IsDestructive = true },
         ];
         _smartGroupMenu =
         [
-            new AppCommand(Strings.EditSmartGroupLabel, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => Unmodal()?.BeginSmartGroup(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group)) { Icon = "pencil" },
+            new AppCommand(Strings.EditSmartGroupLabel, [], () => Unmodal() is not null && Target<SmartGroupRow>() is { Vault.CanChange: true }, () => Unmodal()?.BeginSmartGroup(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group)) { Icon = "pencil" },
             _line,
-            new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => ForgetIn(shell => shell.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group))) { Icon = "trash", IsDestructive = true },
+            new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is { Vault.CanChange: true }, () => ForgetIn(shell => shell.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group))) { Icon = "trash", IsDestructive = true },
         ];
         _agentMenu = [agentSettings, connect, repair, _line, disconnect];
         // Copy, Reveal and Edit do what their keys do on the row, so the keys shown are the ones that work there. Copy name shows none: ⇧⌘C copies the username.

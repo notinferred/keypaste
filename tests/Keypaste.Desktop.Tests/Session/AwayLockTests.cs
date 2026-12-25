@@ -376,6 +376,12 @@ public sealed class AwayLockTests
         internal static async Task<Running> UnlockedAsync(TempVault fixture, IQuickUnlockKeys? quickUnlock = null)
         {
             var running = new Running(fixture, quickUnlock);
+
+            if (quickUnlock is not null)
+            {
+                running.App.Vaults!.InView.Session.TurnedOnEarlier(fixture.Path_);
+            }
+
             running._lifetime.MainWindow!.Show();
             await running.UnlockAsync(fixture);
             await Eventually.HoldsAsync(() => running.Root is ShellView, TimeSpan.FromSeconds(10), "the vault never opened");

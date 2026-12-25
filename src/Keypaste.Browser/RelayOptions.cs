@@ -28,7 +28,7 @@ internal sealed record RelayVault(string Path, string PipeName, string LockedApp
 /// </remarks>
 internal sealed record RelayOptions(BrowserIdentity Identity, Func<IReadOnlyList<RelayVault>> Vaults)
 {
-    /// <summary>Starts the app installed with the relay when the person's click finds keypaste closed; null starts nothing, as a command installed alone.</summary>
+    /// <summary>Starts the app installed with the relay when the person's click, in a paired browser or one not paired yet, finds keypaste closed; null starts nothing, as a command installed alone.</summary>
     internal ClosedApp? ClosedApp { get; init; }
 
     /// <summary>The clock the relay's own waits run on: its polls for an unlock, their deadline and its bound on an owner's answer; each pipe's connect is timed by the system.</summary>

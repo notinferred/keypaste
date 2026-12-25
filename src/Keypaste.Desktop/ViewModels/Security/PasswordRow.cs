@@ -26,8 +26,9 @@ internal sealed class PasswordRow : IRecommendationRow
 
         _sharers = sharers;
         OpenCommand = new RelayCommand(() => owner.Open(this));
-        ChangePasswordCommand = new RelayCommand(() => owner.ChangePassword(this));
-        DismissCommand = new AsyncRelayCommand(() => owner.DismissAsync(this));
+        ChangePasswordCommand = owner.Changes.Command(() => owner.ChangePassword(this));
+        // A weak password's dismissal is written in the vault, any other's on this computer.
+        DismissCommand = finding.Problem == PasswordProblem.Weak ? owner.Changes.Command(() => owner.DismissAsync(this)) : owner.Dismisses(() => owner.DismissAsync(this));
         ReviewAgainCommand = new RelayCommand(() => owner.ReviewAgain(this));
     }
 

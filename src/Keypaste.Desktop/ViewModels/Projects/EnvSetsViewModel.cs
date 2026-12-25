@@ -59,14 +59,14 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         _openItem = openItem;
         _connections = connections ?? new();
 
-        BeginAddCommand = new RelayCommand(BeginAdd, () => !IsAdding);
+        BeginAddCommand = session.Changes.Command(BeginAdd, () => !IsAdding);
         CancelAddCommand = new RelayCommand(CancelAdd, () => IsAdding);
         ConfirmAddCommand = new RelayCommand(StartBlank, () => IsAdding);
         StartBlankCommand = new RelayCommand(StartBlank, () => StartsReady);
         StartDotEnvCommand = new RelayCommand(StartDotEnv, () => StartsReady);
         StartFolderCommand = new AsyncRelayCommand(StartFolderAsync, () => StartsReady && _picker is not null);
         OpenTakenCommand = new RelayCommand(OpenTaken, () => IsNameTaken);
-        BeginImportCommand = new RelayCommand(BeginAdd, () => !IsAdding);
+        BeginImportCommand = session.Changes.Command(BeginAdd, () => !IsAdding);
 
         Reload();
     }
@@ -339,7 +339,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         EnvTagProblemRow Row(ProjectTagProblem problem) => new(
             problem,
             new RelayCommand(() => _openItem?.Invoke(problem.Entry)),
-            new AsyncRelayCommand(() => ChangeTagAsync(problem)),
+            _session.Changes.Command(() => ChangeTagAsync(problem)),
             new RelayCommand(() =>
             {
                 _closedTags.Add(problem);

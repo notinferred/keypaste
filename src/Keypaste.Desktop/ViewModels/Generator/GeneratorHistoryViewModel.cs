@@ -26,6 +26,7 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
         _session = session;
         _clipboard = clipboard;
         _close = close;
+        ClearCommand = session.Changes.Command(() => IsConfirmingClear = true, () => Rows.Count > 0);
         Refresh();
     }
 
@@ -123,10 +124,7 @@ internal sealed partial class GeneratorHistoryViewModel : ObservableObject
         Refresh();
     }
 
-    private bool HasRows() => Rows.Count > 0;
-
-    [RelayCommand(CanExecute = nameof(HasRows))]
-    private void Clear() => IsConfirmingClear = true;
+    internal RelayCommand ClearCommand { get; }
 
     [RelayCommand]
     private async Task ConfirmClearAsync()

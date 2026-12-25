@@ -41,7 +41,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private readonly Action<Action>? _post;
     private readonly ITimer? _statusTimer;
     private VaultFileWatch? _ownWatch;
-    private readonly Dictionary<AppVaultSession, VaultFileWatch?> _followed = [];
+    private readonly Dictionary<AppVaultSession, FollowedWatch?> _followed = [];
     private AppVaultSession? _statusSession;
     private ITimer? _countdownTimer;
     private TimeSpan _lockWindow;
@@ -129,8 +129,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             }
         };
         BackCommand = new RelayCommand(() => Current = Destinations.UpOf(Current), () => HasBack);
-        ShareCommand = new RelayCommand<EntryName>(OpenShare, item => item is not null && Share is null);
-        ImportCommand = new AsyncRelayCommand(() => OpenImportSheetAsync(), () => _picker is not null && !HasImport);
+        ShareCommand = new RelayCommand<EntryName>(OpenShare, item => item is not null && Share is null && SharedFrom(item).Changes.Allowed);
+        ImportCommand = new AsyncRelayCommand(() => OpenImportSheetAsync(), () => _picker is not null && !HasImport && CanImport);
         ExportCommand = new RelayCommand(OpenExportSheet, () => _picker is not null && VaultForScreens.Session.IsUnlocked && !HasImport);
         CancelTouchCommand = new RelayCommand(_session.CancelHardwareKeyWait, () => IsWaitingForTouch);
 
@@ -292,9 +292,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>What agents did with this vault's entries, read every few seconds; null where nothing serves agents.</summary>
     internal EntryActivitySource? EntryActivity { get; }
-
-    /// <summary>Told when the person opens a place where a system dialog interrupts nothing.</summary>
-    internal Action? CalmMoment { get; init; }
 
 
     /// <summary>The preferences the app was composed from.</summary>
@@ -552,7 +549,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         else if (shown != vault)
         {
             // A reused page's vault picker would write its old choice back.
-            (Content as IDisposable)?.Dispose();
+            EndPage();
             Content = null;
             _openingSettingsSection = SettingsSectionChoice.ThisVault;
             Show(_current);
@@ -825,11 +822,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(ShowsItemsPlace));
             BackCommand.NotifyCanExecuteChanged();
 
-            if (destination.Kind is DestinationKind.AgentActivity or DestinationKind.Settings)
-            {
-                CalmMoment?.Invoke();
-            }
-
             if (destination.Kind != DestinationKind.EnvSets)
             {
                 _openProject = null;
@@ -1031,10 +1023,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(EntriesInView), nameof(ProjectsInView), nameof(ShowsSaveSearch), nameof(DrawsOwnPanes), nameof(ShowsVaultActions))]
     internal partial ObservableObject? Content { get; private set; }
 
-    /// <summary>Raised before <see cref="Content"/> changes, since a page that goes takes the keyboard with it.</summary>
+    /// <summary>Raised before the page in view is emptied and another takes its place, since a page that goes takes the keyboard with it.</summary>
     internal event Action? PageChanging;
 
-    partial void OnContentChanging(ObservableObject? value) => PageChanging?.Invoke();
+    private void EndPage()
+    {
+        PageChanging?.Invoke();
+
+        // Each vault's check lives as long as its unlock, and is disposed with the shell or the vault's lock.
+        if (Content is not RecommendationsViewModel)
+        {
+            (Content as IDisposable)?.Dispose();
+        }
+    }
 
     partial void OnContentChanged(ObservableObject? value)
     {
@@ -1162,11 +1163,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             previousProjects.PropertyChanged -= OnProjectsChanged;
         }
 
-        // Each vault's check lives as long as its unlock, and is disposed with the shell or the vault's lock.
-        if (Content is not RecommendationsViewModel)
-        {
-            (Content as IDisposable)?.Dispose();
-        }
+        EndPage();
 
         if (_crashes is not null)
         {
@@ -1303,7 +1300,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             _openingSettingsSection = (Content as SettingsViewModel)?.Section;
 
             // The view is made anew too: a control that kept a refused value isn't told of a setting that never changed.
-            (Content as IDisposable)?.Dispose();
+            EndPage();
             Content = null;
             Show(_current);
         }
@@ -1453,7 +1450,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         var home = VaultForItems;
         var others = OthersListed(home);
         var inView = ReferenceEquals(home.Session, _session);
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title, namesVault: _itemsVault.IsLocked) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title, namesVault: _itemsVault.IsLocked) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, OpenAgents = OpenAgents, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1479,6 +1476,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         MoveTo(Destinations.Of(DestinationKind.AgentActivity));
         (Content as AgentActivityViewModel)?.OpenSettings(agent);
+    });
+
+    /// <summary>Opens Agents on the rules of <paramref name="session"/>'s vault.</summary>
+    private void OpenAgents(AppVaultSession session) => Leave(() =>
+    {
+        _agentsVault = SectionOf(session);
+        MoveTo(Destinations.Of(DestinationKind.AgentActivity));
     });
 
     /// <summary>Agents, on the vault in view or the one its picker chose, since each vault keeps its own agents' rules.</summary>
@@ -1900,7 +1904,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         // Another open vault can hold the item's UUID, so the share must read the vault the item is listed under.
-        _shareVault = EntriesInView?.VaultOfOpen(item) ?? VaultForScreens.Session;
+        _shareVault = SharedFrom(item);
         var share = Sharing(_shareVault, item, CloseShare);
         Share = share;
     }
@@ -1913,8 +1917,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         share?.Dispose();
     }
 
+    /// <summary>The vault Share shares an item from.</summary>
+    private AppVaultSession SharedFrom(EntryName item) => EntriesInView?.VaultOfOpen(item) ?? VaultForScreens.Session;
+
     /// <summary>New project…, from the File menu, New's menu and Projects' +: Projects, in the vault New's menu names, with its create form open.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAdd))]
     private void NewProject() => StartProject(VaultForItems);
 
     private void StartProject(VaultSection vault) => Leave(() =>
@@ -1933,7 +1940,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     });
 
     /// <summary>Import .env…, in the File menu: the import sheet with a <c>.env</c> chosen, where the person says which project it goes into.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanImport))]
     private Task ImportEnvAsync() => OpenImportSheetAsync(ImportKind.DotEnv);
 
     /// <summary>
@@ -2153,15 +2160,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
             if (_followed.TryGetValue(session, out var followed))
             {
-                if (ReferenceEquals(followed, watch))
+                if (ReferenceEquals(followed?.Watch, watch))
                 {
                     continue;
                 }
 
-                if (followed is not null)
-                {
-                    followed.Changed -= OnWatchChanged;
-                }
+                followed?.Stop();
             }
             else
             {
@@ -2172,14 +2176,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.Edited += OnEdited;
                 session.QuickUnlockChanged += OnSetUpChanged;
                 session.Locked += ForgetRecentSearches;
+                session.Changes.Changed += OnCanChange;
             }
 
-            if (watch is not null)
-            {
-                watch.Changed += OnWatchChanged;
-            }
-
-            _followed[session] = watch;
+            _followed[session] = watch is null ? null : new FollowedWatch(watch, () => OnWatchChanged(session, watch));
         }
     }
 
@@ -2192,31 +2192,63 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         session.Edited -= OnEdited;
         session.QuickUnlockChanged -= OnSetUpChanged;
         session.Locked -= ForgetRecentSearches;
+        session.Changes.Changed -= OnCanChange;
         _recentSearches.Remove(session);
 
-        if (_followed.TryGetValue(session, out var watch) && watch is not null)
+        if (_followed.Remove(session, out var watch))
         {
-            watch.Changed -= OnWatchChanged;
+            watch?.Stop();
         }
 
-        _followed.Remove(session);
         _updatedAt.Remove(session);
     }
 
-    /// <summary>A vault's watch saw its file change or a merge start or finish: the title bar reads the vault in view again, and the sidebar its marks.</summary>
-    private void OnWatchChanged(object? sender, EventArgs e) => Post(() =>
+    /// <summary>One vault's watch and what answers it, which is given its vault here, since the watch answers on its own thread while the window's changes the list of vaults.</summary>
+    private sealed class FollowedWatch
     {
-        if (sender is not VaultFileWatch watch)
+        private readonly EventHandler _changed;
+
+        internal FollowedWatch(VaultFileWatch watch, Action changed)
         {
-            return;
+            Watch = watch;
+            _changed = (_, _) => changed();
+            watch.Changed += _changed;
         }
 
+        internal VaultFileWatch Watch { get; }
+
+        internal void Stop() => Watch.Changed -= _changed;
+    }
+
+    /// <summary>A vault's watch saw its file change or a merge start or finish: the title bar reads the vault in view again, and the sidebar its marks.</summary>
+    private void OnWatchChanged(AppVaultSession session, VaultFileWatch watch)
+    {
+        // Asked on the watch's own thread, since a file on a slow drive can take a while to answer.
+        session.Changes.Look();
+        Post(() => ShowWatched(watch));
+    }
+
+    private void ShowWatched(VaultFileWatch watch)
+    {
         if (watch.Watches(ShownSession))
         {
             ReadVaultStatus();
         }
 
         RebuildSidebar();
+    }
+
+    /// <summary>A vault's file was marked read-only or can be written again: the controls that change that vault go off or come back.</summary>
+    private void OnCanChange(object? sender, EventArgs e) => Post(() =>
+    {
+        if (sender is not VaultChanges changes)
+        {
+            return;
+        }
+
+        changes.Refresh();
+        NotifyNew();
+        ListSuggestions();
     });
 
     /// <summary>Whether the screen in view reads <paramref name="session"/>'s vault, which a merge or a reload of it shows again.</summary>
