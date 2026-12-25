@@ -322,6 +322,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Try again makes one link:** While Share's Try again makes a link, Create and copy link waits, so a second link can't be made at the same time.
 - **The notice of a copy no longer covers a sheet's buttons:** At a large text size, where a sheet reaches the window's foot, a notice such as "Share link copied" stands below the title bar until the sheet closes.
 - **A vault with a long path on Windows:** Saving, upgrading, restoring and creating a vault work when its path, or its backup copy's, is longer than 260 characters, on a network folder too.
+- **Text the vault can't hold:** A character a vault file can't store, such as an invisible one pasted with a text, is refused where it's entered, with the field named, and your other changes save. An import leaves out only that character and says where it was.
 - **Plain words when a save fails:** The app and the terminal say why in a few words, such as `Couldn't save: the disk is full.`, where they showed a folder's path and the system's own sentence.
 - **Opening keypaste from a website's password box, on a Mac:** With the cursor in a password box in your browser, opening keypaste from the menu bar, with the search shortcut or by starting it again left its window behind the browser, and a master password typed next went into the web page. keypaste now comes in front.
 - **Open at login on a Mac:** keypaste showed its window at each login. It now starts in the menu bar with no window, as on Windows and Linux.

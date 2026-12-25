@@ -138,6 +138,7 @@ internal sealed partial class KeePassInterop
             pwEntry.CustomData.Set(_browserDraft, "true");
         }
 
+        RefuseUnstorable(pwEntry);
         destination.AddEntry(pwEntry, true);
         return (title, pwEntry.Uuid.ToHexString());
     }

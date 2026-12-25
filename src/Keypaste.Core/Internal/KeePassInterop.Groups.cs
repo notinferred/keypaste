@@ -587,6 +587,11 @@ internal sealed partial class KeePassInterop
             return current;
         }
 
+        if (!CanHold(groupPath))
+        {
+            throw new VaultException($"The group name {Requests.SaveRequestRules.Unstorable}. Choose another.");
+        }
+
         PwGroup? bin = Bin();
         string path = string.Empty;
 

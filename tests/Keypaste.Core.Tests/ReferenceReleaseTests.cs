@@ -289,8 +289,8 @@ public sealed class ReferenceReleaseTests : IDisposable
     }
 
     /// <summary>
-    /// The vault's format leaves some control characters out of a value it keeps as plain text. A text is judged as it would read back, a save
-    /// that would change one replaces nothing, and a protected value comes back as it was given.
+    /// The vault's format leaves some control characters out of a value it keeps as plain text. A text is judged as it would read back, one
+    /// that would change isn't taken as plain text, and a protected value comes back as it was given.
     /// </summary>
     [Theory]
     [InlineData("{RE\u0001F:P@I:<id>}")]
@@ -306,8 +306,8 @@ public sealed class ReferenceReleaseTests : IDisposable
         _vault.Save();
         Assert.Equal(value, Kept("KEPT"));
 
-        Assert.True(_vault.SetFields(_demo, [new FieldWrite("PLAIN", value, Protect: false)]));
-        Assert.Throws<VaultException>(_vault.Save);
+        Assert.Throws<VaultException>(() => _vault.SetFields(_demo, [new FieldWrite("PLAIN", value, Protect: false)]));
+        _vault.Save();
         Assert.Null(Kept("PLAIN"));
 
         string? Kept(string field)

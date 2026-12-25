@@ -71,6 +71,7 @@ internal sealed partial class KeePassInterop
                     key = _database.MasterKey;
                     _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
                     KeepInferredKinds();
+                    SettleUnstorable();
                     GiveLineEndsTheFileKeeps();
                     MarkRecords();
                     seen = version();

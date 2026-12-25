@@ -205,14 +205,14 @@ public sealed class ExportSource : IDisposable
 
         return new ImportedEntry(
             name,
-            item.Username,
+            KeePassInterop.AsSaved(item.Username),
             item.Password,
-            item.Urls.Count > 0 ? item.Urls[0] : string.Empty,
-            item.Notes,
+            item.Urls.Count > 0 ? KeePassInterop.AsSaved(item.Urls[0]) : string.Empty,
+            KeePassInterop.AsSaved(item.Notes),
             parts.Fields,
             parts.Tags,
             parts.Attachments,
-            item.History,
+            [.. item.History.Select(version => version with { Username = KeePassInterop.AsSaved(version.Username), Url = KeePassInterop.AsSaved(version.Url), Notes = KeePassInterop.AsSaved(version.Notes) })],
             item.Created,
             item.Modified)
         {
@@ -242,6 +242,22 @@ public sealed class ExportSource : IDisposable
     private static ItemParts Parts(ExportItem item)
     {
         List<(string Part, string Reason)> losses = [];
+
+        // The rest of such a text lands; only the characters the file can't keep are left out.
+        foreach (var (part, texts) in ((string, IEnumerable<string>)[])
+        [
+            ("the username", [item.Username]),
+            ("the website", item.Urls),
+            ("the notes", [item.Notes]),
+            ("an earlier version", item.History.SelectMany(version => (string[])[version.Username, version.Url, version.Notes])),
+        ])
+        {
+            if (!texts.All(KeePassInterop.CanHold))
+            {
+                losses.Add(Unkept(part));
+            }
+        }
+
         List<FieldWrite> fields = [];
         HashSet<string> fieldNames = new(StringComparer.Ordinal);
 
@@ -257,7 +273,13 @@ public sealed class ExportSource : IDisposable
             }
             else
             {
-                fields.Add(new FieldWrite(field.Name, field.Value, field.Protect));
+                var kept = field.Protect ? field.Value : KeePassInterop.AsSaved(field.Value);
+                fields.Add(new FieldWrite(field.Name, kept, field.Protect));
+
+                if (!string.Equals(kept, field.Value, StringComparison.Ordinal))
+                {
+                    losses.Add(Unkept(Named("field", field.Name)));
+                }
             }
         }
 
@@ -300,7 +322,7 @@ public sealed class ExportSource : IDisposable
 
         for (var more = 1; more < item.Urls.Count; more++)
         {
-            fields.Add(new FieldWrite(Invariant($"{_moreUrlsField}{more}"), item.Urls[more], Protect: false));
+            fields.Add(new FieldWrite(Invariant($"{_moreUrlsField}{more}"), KeePassInterop.AsSaved(item.Urls[more]), Protect: false));
         }
 
         if (!string.IsNullOrWhiteSpace(item.Totp))
@@ -343,6 +365,8 @@ public sealed class ExportSource : IDisposable
         return new ItemParts(fields, tags, attachments, losses);
     }
 
+    private static (string Part, string Reason) Unkept(string part) => ($"a character in {part}", "keypaste can't store it");
+
     private static string Named(string kind, string name) => name.Length == 0 ? $"a {kind} with no name" : $"{kind} {name}";
 
     /// <summary>The path an item lands at below the group everything lands under: its folders, each made a group name keypaste writes; empty for none.</summary>
@@ -375,7 +399,7 @@ public sealed class ExportSource : IDisposable
         }
 
         notes.Add(error);
-        var made = new string([.. name.Select(c => c is '/' or '\\' || char.IsControl(c) ? '-' : c)]).Trim();
+        var made = KeePassInterop.AsSaved(new string([.. name.Select(c => c is '/' or '\\' || char.IsControl(c) ? '-' : c)])).Trim();
 
         return made.Length == 0 ? _untitled : made;
     }

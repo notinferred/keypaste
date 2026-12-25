@@ -319,14 +319,22 @@ internal sealed partial class KeePassInterop
             throw new VaultException($"'{name.Title}' has no field '{missing.Name}'.");
         }
 
-        KeepRevision(entry);
-        List<EntryField> before = FieldsOf(entry);
+        List<(string Name, ProtectedString Value)> written = [];
 
         foreach (FieldWrite write in writes)
         {
             ProtectedString? existing = entry.Strings.Get(write.Name);
             bool protect = write.Protect ?? existing?.IsProtected ?? FieldWrite.ProtectsNew(write.Type);
-            entry.Strings.Set(write.Name, new ProtectedString(protect, write.Value ?? existing!.ReadString()));
+            written.Add((write.Name, new ProtectedString(protect, write.Value ?? existing!.ReadString())));
+            RefuseUnstorable(write.Name, written[^1].Value);
+        }
+
+        KeepRevision(entry);
+        List<EntryField> before = FieldsOf(entry);
+
+        foreach (var (field, value) in written)
+        {
+            entry.Strings.Set(field, value);
         }
 
         // A typed field whose value keypaste writes stays the field it typed, and a new field keeps the type its write gives.
@@ -439,6 +447,22 @@ internal sealed partial class KeePassInterop
             return new ItemEditResult(ItemEditOutcome.Unchanged, name);
         }
 
+        foreach (var (field, value) in StandardValues(edit))
+        {
+            RefuseUnstorable(field, new ProtectedString(false, value));
+        }
+
+        // Every value a field keeps is read before any name leaves, so two fields can trade names.
+        List<(string Name, ProtectedString Value)> written = [];
+
+        foreach (FieldEdit field in edit.Fields.Where(field => field.To is not null))
+        {
+            ProtectedString? existing = field.From is null ? null : entry.Strings.Get(field.From);
+            bool protect = field.Protect ?? existing?.IsProtected ?? true;
+            written.Add((field.To!, field.Value is null && existing is not null ? existing.WithProtection(protect) : new ProtectedString(protect, field.Value ?? string.Empty)));
+            RefuseUnstorable(field.To!, written[^1].Value);
+        }
+
         var identified = Identify(entry);
         KeepRevision(entry);
 
@@ -450,16 +474,6 @@ internal sealed partial class KeePassInterop
         foreach (var (field, value) in StandardValues(edit))
         {
             KeepProtection(entry, field, value);
-        }
-
-        // Every value a field keeps is read before any name leaves, so two fields can trade names.
-        List<(string Name, ProtectedString Value)> written = [];
-
-        foreach (FieldEdit field in edit.Fields.Where(field => field.To is not null))
-        {
-            ProtectedString? existing = field.From is null ? null : entry.Strings.Get(field.From);
-            bool protect = field.Protect ?? existing?.IsProtected ?? true;
-            written.Add((field.To!, field.Value is null && existing is not null ? existing.WithProtection(protect) : new ProtectedString(protect, field.Value ?? string.Empty)));
         }
 
         foreach (FieldEdit field in edit.Fields.Where(field => field.From is not null))
