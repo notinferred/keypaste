@@ -18,7 +18,22 @@ internal sealed partial class EntryDetailViewModel
     internal partial CertificateFacts? ItemCertificate { get; private set; }
 
     /// <summary>Whether the item's certificate expires inside the warning window, which its header's tile takes the warning colour for.</summary>
-    internal bool CertificateExpiresSoon => ItemCertificate is { } facts && CertificateWarnDays > 0 && FieldFacts.DaysLeft(facts, Now) <= CertificateWarnDays;
+    internal bool CertificateExpiresSoon => ItemCertificate is { } facts && CertificateWarnDays > 0 && FieldFacts.DaysLeft(facts, CertificatesCountedAt) <= CertificateWarnDays;
+
+    /// <summary>When the days left were last counted: as the pane opened, and with the list's rows after that, so both say one number.</summary>
+    internal DateTimeOffset CertificatesCountedAt { get; private set; }
+
+    /// <summary>Counts the days left again, in the header and in each certificate's row.</summary>
+    internal void CountCertificateDays(DateTimeOffset now)
+    {
+        CertificatesCountedAt = now;
+        OnPropertyChanged(nameof(CertificateExpiresSoon));
+
+        foreach (var row in Fields)
+        {
+            row.CertificateDaysCounted();
+        }
+    }
 
     /// <summary>Now, by the session's clock.</summary>
     internal DateTimeOffset Now => _session.Clock.GetUtcNow();

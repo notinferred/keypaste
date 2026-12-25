@@ -926,6 +926,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     {
         _all = [.. RowsOf(_session), .. _alsoListed.SelectMany(RowsOf)];
         _sorted = null;
+        CountCertificateDays();
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
         OnPropertyChanged(nameof(ShowsListMenus));
@@ -938,6 +939,20 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         Filter();
         ApplyAttention();
+    }
+
+    /// <summary>Counts the days before each certificate expires, for every row and the open item at one time: as the list is read and as an item opens, since a window can stay open for days.</summary>
+    private void CountCertificateDays()
+    {
+        var now = _session.Clock.GetUtcNow();
+
+        // Rows holds rows of _all, or a query's copies of them.
+        foreach (var row in _all.Concat(Rows))
+        {
+            row.CountCertificateDays(now);
+        }
+
+        Detail?.CountCertificateDays(now);
     }
 
     /// <summary>One vault's items as the list's rows, naming the vault where the list holds several or is asked to; names and times, never a value.</summary>
@@ -980,7 +995,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         var titleTells = SameNameTells.OfTitles(entries);
         HashSet<string> heldTwice = [.. entries.GroupBy(entry => entry.Uuid!, StringComparer.Ordinal).Where(holders => holders.Count() > 1).Select(holders => holders.Key)];
         var vaultName = NamesVaults ? _titleOf(session) : string.Empty;
-        var now = session.Clock.GetUtcNow();
 
         return [.. entries
             .Select(entry => new EntryRow(entry.Title, entry.GroupPath)
@@ -992,8 +1006,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 SharedNameTell = tells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 SharedTitleTell = titleTells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 Kind = EntryKinds.Of(entry),
-                CertificateDaysLeft = certificates.TryGetValue(entry.Uuid!, out var certificate) ? FieldFacts.DaysLeft(certificate, now) : null,
-                CertificateIsForTls = certificate?.IsForTls,
+                Certificate = certificates.GetValueOrDefault(entry.Uuid!),
                 CertificateWarnDays = WarnDays,
                 Variable = variables.GetValueOrDefault((entry.Uuid!, EntryName.Of(entry))) is var variable ? variable?.Variable : null,
                 StageLine = variable is null ? string.Empty : UseText.StageLine(variable.Where),
@@ -1327,7 +1340,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     private static SortValue SortValueOf(EntryRow row, string column) => column switch
     {
         TableStates.Title => new(row.DisplayTitle),
-        TableStates.Kind => new(EntryKinds.Label(row.Kind)),
+        TableStates.Kind => new(row.KindLabel),
         TableStates.Modified => SortValue.At(row.ModifiedTicks),
         _ => SortValue.At(row.RecentTicks),
     };
@@ -1426,6 +1439,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             }
 
             Detail = name is null ? null : pane ?? Build(name, vault!);
+            CountCertificateDays();
 
             if (Detail is not null && _activity?.Current is { } picture)
             {
