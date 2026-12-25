@@ -17,7 +17,7 @@ namespace Keypaste.Core.Tests;
 /// where Git would commit it untold, with nothing of a stage left after a switch and no trace of a value outside the folder.
 /// </summary>
 [Trait("Level", "Integration")]
-public sealed class KeptEnvFilesTests : IDisposable
+public sealed partial class KeptEnvFilesTests : IDisposable
 {
     private const string _devKey = "sk-made-up-dev-4Hq7";
     private const string _prodKey = "sk-made-up-prod-9Zt2";
@@ -913,7 +913,7 @@ public sealed class KeptEnvFilesTests : IDisposable
 
         Assert.Equal(KeptEnvStatus.StageGone, Assert.Single(_files.Refresh()).Status);
         Assert.Equal(before, File.ReadAllText(EnvPath));
-        Assert.Equal("this folder already holds a project that is no longer in the vault", Preview().Refusal);
+        Assert.Empty(_files.Folders);
     }
 
     [Fact]

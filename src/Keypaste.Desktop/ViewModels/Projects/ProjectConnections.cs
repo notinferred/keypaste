@@ -22,7 +22,7 @@ internal sealed record ProjectConnections
     internal Action<string, string?, ToastAction?> Warn { get; init; } = (_, _, _) => { };
 
     /// <summary>The .env files kept on this computer.</summary>
-    internal IProjectFiles Files { get; init; } = new ProjectFilesStandIn();
+    internal IProjectFiles Files { get; init; } = new KeptProjectFiles(null);
 
     /// <summary>What agents can read of a project.</summary>
     internal IProjectAgents Agents { get; init; } = new ProjectAgentsStandIn();

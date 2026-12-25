@@ -4,6 +4,7 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
@@ -46,7 +47,7 @@ public sealed class NewProjectTests : IDisposable
 
     private EnvSetsViewModel Adding()
     {
-        var screen = new EnvSetsViewModel(_session, _countdown, _picker);
+        var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new ProjectConnections { Files = new MadeUpProjectFiles() });
         screen.BeginAddCommand.Execute(null);
         Assert.True(screen.IsAdding);
         return screen;

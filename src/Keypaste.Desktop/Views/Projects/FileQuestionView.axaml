@@ -32,6 +32,8 @@
           <StackPanel Classes="file-choice">
             <Separator />
             <TextBlock Classes="first" Text="{Binding OnDisk}" ctl:MachineRuns.Words="{Binding MachineWords}" />
+            <TextBlock Text="{Binding CopiedLine}" IsVisible="{Binding HasCopiedLine}" />
+            <TextBlock Text="{Binding GitLine}" ctl:MachineRuns.Words="{Binding MachineWords}" IsVisible="{Binding HasGitLine}" />
             <CheckBox IsChecked="{Binding IgnoresFirst}" IsVisible="{Binding OffersIgnore}" AutomationProperties.Name="{x:Static res:Strings.AddEnvToGitignoreFirst}">
               <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.AddEnvToGitignoreFirst}" ctl:MachineRuns.Words=".env|.gitignore" />
             </CheckBox>
@@ -59,6 +61,45 @@
         </StackPanel>
       </DataTemplate>
 
+      <DataTemplate DataType="vm:AskAboutFileViewModel">
+        <StackPanel Classes="sheet-body" ctl:FormKeys.Cancel="{Binding Cancel}">
+          <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Question}" ctl:MachineRuns.Words="{Binding MachineWords}" ctl:Announcer.Says="{Binding Question}" />
+          <ItemsControl x:Name="WhyAsked" ItemsSource="{Binding Lines}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProjectFolderNote">
+                <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding Text}" ctl:MachineRuns.Words="{Binding MachineWords}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Classes="file-choice" IsVisible="{Binding AsksForReader}">
+            <Separator />
+            <TextBlock Classes="first" Text="{x:Static res:Strings.WhatReadsEnvHere}" ctl:MachineRuns.Words=".env" />
+            <ItemsControl x:Name="Readers" ItemsSource="{Binding Readers}" AutomationProperties.Name="{x:Static res:Strings.WhatReadsEnvHere}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:EnvironmentChoice">
+                  <RadioButton GroupName="EnvReader" Content="{Binding Name}" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding Choose}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <Grid Classes="sheet-foot" ColumnDefinitions="Auto,*,Auto">
+            <Button Content="{x:Static res:Strings.NotNow}" Command="{Binding Cancel}" />
+            <ItemsControl x:Name="FileAnswers" Grid.Column="2" ItemsSource="{Binding Answers}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel ItemSpacing="{StaticResource KpSheetFooterGap}" LineSpacing="{StaticResource KpSheetFooterGap}" HorizontalAlignment="Right" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FileAnswer">
+                  <Button Classes.primary="{Binding IsFirst}" Content="{Binding Words}" Command="{Binding Give}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+        </StackPanel>
+      </DataTemplate>
+
       <DataTemplate DataType="vm:HandEditsViewModel">
         <Grid Classes="sheet-scrolls" RowDefinitions="Auto,*,Auto" ctl:FormKeys.Cancel="{Binding Cancel}">
           <StackPanel Classes="hand-title">
@@ -67,7 +108,7 @@
           </StackPanel>
           <ScrollViewer Grid.Row="1" Classes="sheets-scroll">
             <StackPanel Classes="sheet-body">
-              <ctl:BoxedTable>
+              <ctl:BoxedTable IsVisible="{Binding HasRows}">
                 <ScrollViewer Classes="import-lines" HorizontalScrollBarVisibility="Disabled">
                   <StackPanel>
                     <Border Classes="hand-head">
@@ -80,11 +121,14 @@
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:HandEditRow">
                           <Border Classes="import-line two">
-                            <Grid ColumnDefinitions="Auto,*,*" RowDefinitions="Auto,Auto">
+                            <Grid ColumnDefinitions="Auto,*,*" RowDefinitions="Auto,Auto,Auto">
                               <ctl:KpIcon Icon="{Binding Icon}" />
                               <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                               <projects:TableValueView Grid.Row="1" Grid.Column="1" DataContext="{Binding Ours}" />
                               <projects:TableValueView Grid.Row="1" Grid.Column="2" DataContext="{Binding Theirs}" />
+                              <ctl:KpIcon Grid.Row="2" Classes="small warn" Icon="alert-triangle" IsVisible="{Binding IsRefused}" />
+                              <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Classes="caption" TextWrapping="Wrap" Text="{Binding Refusal}" IsVisible="{Binding IsRefused}" />
+                              <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Classes="caption" TextWrapping="Wrap" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
                             </Grid>
                           </Border>
                         </DataTemplate>
@@ -99,6 +143,8 @@
                   <TextBlock Text="{Binding RevealLabel}" />
                 </StackPanel>
               </Button>
+              <TextBlock x:Name="WhyNotTaken" Classes="body" TextWrapping="Wrap" Text="{Binding Stands}" ctl:MachineRuns.Words=".env" IsVisible="{Binding HasStands}" />
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.PutBackReplacesAll}" />
               <StackPanel Classes="icon-words then" IsVisible="{Binding HasThen}">
                 <ctl:KpIcon Icon="refresh-cw" />
                 <TextBlock Text="{Binding Then}" ctl:MachineRuns.Words="{Binding MachineWords}" />

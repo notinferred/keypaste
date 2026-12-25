@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Keypaste.Core.Agents;
 
 namespace Keypaste.Core.Projects;
@@ -67,6 +68,14 @@ internal sealed record KeptEnvChoice(string Folder, string Name, KeptEnvPlace Pl
     internal bool IsAt(string folder, string name) => string.Equals(Folder, folder, PathIdentity.Comparison) && string.Equals(Name, name, PathIdentity.Comparison);
 }
 
+/// <summary>A folder a project is linked to, whether or not a file is kept there.</summary>
+/// <param name="Folder">The folder, by its canonical path.</param>
+/// <param name="Place">The project, and the stage its file holds or last held.</param>
+internal sealed record KeptEnvLink(string Folder, KeptEnvPlace Place)
+{
+    internal bool IsAt(string folder) => string.Equals(Folder, folder, PathIdentity.Comparison);
+}
+
 /// <summary>
 /// This computer's kept files, in the vault: only a program holding the open vault can turn one on, switch it or name a folder, so no
 /// agent and no file on the disk can. The record is the home's own, since a folder's path means nothing on another computer.
@@ -76,21 +85,31 @@ internal static class KeptEnvChoices
     internal const string FilesField = "files";
 
     private const string _keyField = "key";
+    private const string _foldersField = "folders";
 
     /// <summary>The title of a home's record.</summary>
     internal static string Title(string home) => $"env-files-{home}";
 
     /// <summary>The choices a home made, or none.</summary>
-    internal static IReadOnlyList<KeptEnvChoice> Read(Vault vault, string home)
+    internal static IReadOnlyList<KeptEnvChoice> Read(Vault vault, string home) => Read(vault, home, FilesField, KeptEnvJson.Default.ListKeptEnvChoice);
+
+    /// <summary>The folders a home linked, in the order they were, or none.</summary>
+    internal static IReadOnlyList<KeptEnvLink> ReadLinks(Vault vault, string home) => Read(vault, home, _foldersField, KeptEnvJson.Default.ListKeptEnvLink);
+
+    /// <summary>Replaces a home's linked folders. The caller saves.</summary>
+    internal static bool WriteLinks(Vault vault, string home, IReadOnlyList<KeptEnvLink> links) =>
+        (links.Count > 0 || Field(vault, home, _foldersField) is not null) && Set(vault, home, _foldersField, JsonSerializer.Serialize([.. links], KeptEnvJson.Default.ListKeptEnvLink));
+
+    private static List<T> Read<T>(Vault vault, string home, string field, JsonTypeInfo<List<T>> type)
     {
-        if (Field(vault, home, FilesField) is not { Length: > 0 } text)
+        if (Field(vault, home, field) is not { Length: > 0 } text)
         {
             return [];
         }
 
         try
         {
-            return JsonSerializer.Deserialize(text, KeptEnvJson.Default.ListKeptEnvChoice) ?? [];
+            return JsonSerializer.Deserialize(text, type) ?? [];
         }
         catch (JsonException)
         {
@@ -119,5 +138,6 @@ internal static class KeptEnvChoices
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(List<KeptEnvChoice>))]
+[JsonSerializable(typeof(List<KeptEnvLink>))]
 [JsonSerializable(typeof(List<KeptEnvMark>))]
 internal sealed partial class KeptEnvJson : JsonSerializerContext;

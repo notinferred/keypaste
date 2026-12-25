@@ -64,6 +64,25 @@ internal sealed class EnvFileKeeper : IDisposable
     /// <summary>Raised off the window's thread after each pass, and at a lock.</summary>
     internal event EventHandler? Changed;
 
+    /// <summary>Asks something of the open vault's kept files off the window's thread, and says that they changed once it is done.</summary>
+    /// <param name="ask">What is asked, which may read and write the disk.</param>
+    /// <param name="locked">The answer while the vault is locked, or once it locks on the way.</param>
+    internal Task<T> AskAsync<T>(Func<KeptEnvFiles, T> ask, T locked) => Task.Run(() =>
+    {
+        try
+        {
+            return Files is { } files ? ask(files) : locked;
+        }
+        catch (ObjectDisposedException)
+        {
+            return locked;
+        }
+        finally
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    });
+
     /// <inheritdoc/>
     public void Dispose()
     {

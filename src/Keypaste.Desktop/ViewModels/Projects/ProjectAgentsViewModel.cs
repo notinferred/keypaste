@@ -45,7 +45,7 @@ internal sealed partial class ProjectAgentsViewModel : ObservableObject
                 answer == AgentAnswer.Same,
                 UseText.CellIs(name, Environments[at], [WordsOf(answer)])))]);
         })];
-        Files = [.. _files.Folders.Where(folder => folder.KeepsFile).Select(folder => UseText.AgentsCanReadFile(ShownPath.Of(folder.Path), ProjectFilesViewModel.Shown(folder.Environment)))];
+        Files = [.. _files.Folders.Where(folder => folder is { KeepsFile: true, Environment.Length: > 0 }).Select(folder => UseText.AgentsCanReadFile(ShownPath.Of(folder.Path), ProjectFilesViewModel.Shown(folder.Environment)))];
         OnPropertyChanged(nameof(MachineWords));
     }
 

@@ -1,10 +1,11 @@
+using Keypaste.Core.Projects;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Projects;
 
-/// <summary>What the screens ask of the kept .env files, against the stand-in: the page On this computer and what agents can read.</summary>
+/// <summary>What the screens ask of the kept .env files, the disk aside: the page On this computer and what agents can read.</summary>
 [Trait("Level", "UI")]
 public sealed class ProjectFilesViewModelTests : IDisposable
 {
@@ -79,8 +80,9 @@ public sealed class ProjectFilesViewModelTests : IDisposable
         foreach (var stop in Enum.GetValues<EnvFileStop>())
         {
             Keep(stop);
-            Assert.Equal(stop != EnvFileStop.None, Files.NeedsYou);
-            Assert.Equal(stop == EnvFileStop.None ? "On this computer" : "On this computer, needs you", Files.PageLabel);
+            var follows = stop is EnvFileStop.None or EnvFileStop.Waiting;
+            Assert.Equal(!follows, Files.NeedsYou);
+            Assert.Equal(follows ? "On this computer" : "On this computer, needs you", Files.PageLabel);
         }
     }
 
@@ -126,10 +128,28 @@ public sealed class ProjectFilesViewModelTests : IDisposable
         {
             Keep(stop);
             var row = Assert.Single(Files.Rows);
-            Assert.Equal(stop != EnvFileStop.None, row.NeedsYou);
-            Assert.Equal(stop != EnvFileStop.None, row.HasAction);
+            Assert.Equal(stop is not (EnvFileStop.None or EnvFileStop.Waiting), row.NeedsYou);
+            Assert.True(!row.NeedsYou || row.HasAction || row.OffersChoices, $"{stop} has nothing that settles it");
+            Assert.Equal(stop == EnvFileStop.None, row.IsUpToDate);
             Assert.False(string.IsNullOrWhiteSpace(row.State));
         }
+    }
+
+    [Fact]
+    public async Task A_restored_vaults_file_asks_which_environment_and_an_unknown_one_whether_to_go_on()
+    {
+        var file = new KeptEnvState(_folder, ".env", "shopfront", "dev", KeptEnvStatus.NotConfirmed);
+        _on.Files.Set("shopfront", Folder(EnvFileStop.NotConfirmed) with { File = file with { Doubt = KeptEnvDoubt.OtherStage, FileStage = "prod" } });
+        Files.Rows[0].Act!.Execute(null);
+        var asked = Assert.IsType<AskAboutFileViewModel>(Files.Question);
+        Assert.Equal(["Use dev", "Use prod"], asked.Answers.Select(answer => answer.Words));
+        await asked.Answers[1].Give.PressAsync();
+        Assert.Equal("prod", Holds);
+
+        _on.Files.Set("shopfront", Folder(EnvFileStop.NotConfirmed) with { File = file with { Doubt = KeptEnvDoubt.NoRecord } });
+        Files.Rows[0].Act!.Execute(null);
+        await Assert.IsType<AskAboutFileViewModel>(Files.Question).Answers.Single(answer => answer.Words == Desktop.Resources.Strings.StopUpdatingIt).Give.PressAsync();
+        Assert.False(Assert.Single(Files.Folders).KeepsFile);
     }
 
     [Fact]

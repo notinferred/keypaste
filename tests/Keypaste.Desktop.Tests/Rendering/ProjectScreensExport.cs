@@ -4,12 +4,13 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
-using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.Views.Projects;
 using Xunit;
@@ -180,12 +181,12 @@ public sealed class ProjectScreensExport
         }, _new);
         Draw("PR1-new-project-import-not-ignored", on =>
         {
-            on.Files.Facts = _ => new EnvFileFacts(WouldBeSaved: true, IsInHistory: false);
+            on.Files.Facts = _ => new EnvFileFacts(KeptEnvGit.NotIgnored, IsInHistory: false);
             on.Import(_pasted);
         }, _new);
         Draw("PR1-new-project-import-in-git", on =>
         {
-            on.Files.Facts = _ => new EnvFileFacts(WouldBeSaved: false, IsInHistory: true);
+            on.Files.Facts = _ => new EnvFileFacts(KeptEnvGit.Tracked, IsInHistory: true);
             on.Import(_pasted);
         }, _new);
         Draw("PR1-new-project-import-replaces", on => on.Import("NEXT_PUBLIC_SITE_URL=http://localhost:4000\nNODE_ENV=development\nSEARCH_ENABLED=true\nALGOLIA_API_KEY=made-up-algolia\nSESSION_SECRET=made-up-session-new\n"));
@@ -224,7 +225,7 @@ public sealed class ProjectScreensExport
         Here("PR7-on-this-computer-file-trouble", _ => { }, folders: [Folder("shopfront", stop: EnvFileStop.FileDeleted), Folder("shopfront-emails", stop: EnvFileStop.CannotWrite)]);
         Here("PR7-on-this-computer-changed-by-hand", on =>
         {
-            on.Files.Edits = _ => Edits(on.App);
+            on.Files.Edits = _ => Edits();
             on.Project.Files.Rows[0].Act!.Execute(null);
         }, folders: [Folder("shopfront", stop: EnvFileStop.ChangedByHand)]);
         Here("PR7-on-this-computer-off", _ => { }, folders: [Folder("shopfront", keeps: false), Folder("shopfront-emails")]);
@@ -232,10 +233,64 @@ public sealed class ProjectScreensExport
         Here("PR7-on-this-computer-narrow", _ => { }, 540, Folder("shopfront"), Folder("shopfront-emails", stop: EnvFileStop.ChangedByHand));
         Here("PR7-on-this-computer-keep-a-file", on => on.Project.Files.Rows[0].Act!.Execute(null), folders: [Folder("shopfront", keeps: false)]);
         Here("PR7-on-this-computer-stop-updating", on => on.Project.Files.Rows[0].Stop.Execute(null), folders: [Folder("shopfront")]);
+        Here("PR7-on-this-computer-more-trouble", _ => { }, folders:
+        [
+            Folder("shopfront", stop: EnvFileStop.LeavesOut) with { File = FileIn("shopfront") with { IsBehind = true } },
+            Folder("shopfront-emails", "staging", EnvFileStop.NotConfirmed),
+            Folder("shopfront-jobs", stop: EnvFileStop.GitSavesIt),
+            Folder("shopfront-docs", stop: EnvFileStop.NotKept) with { File = FileIn("shopfront-docs") },
+            Folder("shopfront-old", string.Empty, EnvFileStop.EnvironmentGone) with { File = FileIn("shopfront-old") },
+            Folder("shopfront-admin", stop: EnvFileStop.CannotWrite) with { File = FileIn("shopfront-admin") with { Problem = KeptEnvDiskProblem.ReadOnly } },
+        ]);
+        Here("PR7-on-this-computer-what-to-know", _ => { }, folders:
+        [
+            Folder("shopfront") with
+            {
+                File = FileIn("shopfront") with
+                {
+                    LeftOut = [new KeptEnvLeftOut("LOGIN_CODE", "is a one-time code, which changes every 30 seconds")],
+                    Overrides = [new KeptEnvOverride(".env.local", ["SEARCH_LIMIT"])],
+                    UsingOthers = ["DATABASE_URL"],
+                    NewPrivateKeys = ["SIGNING_KEY"],
+                },
+            },
+            Folder("shopfront-emails", "staging") with { File = FileIn("shopfront-emails") with { EditedCopies = [Path.Combine(_code, "shopfront-emails", ".env.keypaste-made-up")] } },
+        ]);
+        Here("PR7-on-this-computer-left-out", on => on.Project.Files.Rows[0].Act!.Execute(null), folders:
+        [
+            Folder("shopfront", stop: EnvFileStop.LeavesOut) with
+            {
+                File = FileIn("shopfront") with
+                {
+                    LeftOut = [new KeptEnvLeftOut("RESEND_API_KEY", KeptEnvFiles.Words(KeptEnvFormProblem.Dollar)) { Form = KeptEnvFormProblem.Dollar }],
+                    Unanswered = ["RESEND_API_KEY"],
+                    IsBehind = true,
+                    Suggestion = new KeptEnvSuggestion(KeptEnvReader.Expanding, ["Vite"]),
+                },
+            },
+        ]);
+        Here("PR7-on-this-computer-not-confirmed", on => on.Project.Files.Rows[0].Act!.Execute(null), folders: [Folder("shopfront", stop: EnvFileStop.NotConfirmed) with { File = FileIn("shopfront") with { Doubt = KeptEnvDoubt.NoRecord } }]);
+        Here("PR7-on-this-computer-restored-vault", on => on.Project.Files.Rows[0].Act!.Execute(null), folders: [Folder("shopfront", stop: EnvFileStop.NotConfirmed) with { File = FileIn("shopfront") with { Doubt = KeptEnvDoubt.OtherStage, FileStage = "prod" } }]);
+        Here("PR7-on-this-computer-git-saves-it", on => on.Project.Files.Rows[0].Act!.Execute(null), folders: [Folder("shopfront", stop: EnvFileStop.GitSavesIt) with { File = FileIn("shopfront") }]);
+        Here("PR7-on-this-computer-keep-a-file-in-git", on =>
+        {
+            on.Files.Facts = _ => new EnvFileFacts(KeptEnvGit.Tracked, IsInHistory: true);
+            on.Project.Files.Rows[0].Act!.Execute(null);
+        }, folders: [Folder("shopfront", keeps: false)]);
+        Here("PR7-on-this-computer-changed-by-hand-refused", on =>
+        {
+            on.Files.Edits = _ => Edits(new HandEdit("SESSION_SECRET") { Value = "{PASSWORD}", Refusal = "SESSION_SECRET holds a link to another item" });
+            on.Project.Files.Rows[0].Act!.Execute(null);
+        }, folders: [Folder("shopfront", stop: EnvFileStop.ChangedByHand)]);
+        Here("PR7-on-this-computer-unreadable", on =>
+        {
+            on.Files.Edits = _ => new HandChanges([]) { Environment = "dev", Unreadable = "line 4 opens a quote that never closes" };
+            on.Project.Files.Rows[0].Act!.Execute(null);
+        }, folders: [Folder("shopfront", stop: EnvFileStop.Unreadable)]);
         Here("PR8-switch-prod", on => Drawn.Wait(on.Project.Files.HoldAsync(on.Project.Files.Folders[0], "prod")), folders: [Folder("shopfront")]);
         Here("PR8-switch-changed-by-hand-first", on =>
         {
-            on.Files.Edits = _ => Edits(on.App);
+            on.Files.Edits = _ => Edits();
             Drawn.Wait(on.Project.Files.HoldAsync(on.Project.Files.Folders[0], "staging"));
         }, folders: [Folder("shopfront", stop: EnvFileStop.ChangedByHand)]);
         Draw("PR7-on-this-computer-agents", on =>
@@ -248,20 +303,19 @@ public sealed class ProjectScreensExport
     private static ProjectFolder Folder(string name, string environment = "dev", EnvFileStop stop = EnvFileStop.None, bool keeps = true) =>
         new(Path.Combine(_code, name), environment) { KeepsFile = keeps, Stop = stop };
 
-    private static IReadOnlyList<HandEdit> Edits(RenderedShell app)
-    {
-        (string Key, string Text)[] typed = [("NEXT_PUBLIC_SITE_URL", "http://localhost:4000"), ("RESEND_API_KEY", "made-up-by-hand"), ("SEARCH_LIMIT", "20")];
-        return [.. typed.Select(each => Edit(app, each.Key, each.Text))];
-    }
+    private static KeptEnvState FileIn(string name) => new(Path.Combine(_code, name), KeptEnvFiles.FileName, ProjectTableSample.Shopfront, "dev", KeptEnvStatus.UpToDate);
 
-    private static HandEdit Edit(RenderedShell app, string key, string text) => new(key) { Value = Value(app, text) };
-
-    private static SecretField Value(RenderedShell app, string text)
+    private static HandChanges Edits(params IReadOnlyList<HandEdit> more) => new(
+    [
+        new("NEXT_PUBLIC_SITE_URL") { Value = "http://localhost:4000" },
+        new("RESEND_API_KEY") { Value = "made-up-by-hand" },
+        new("SEARCH_LIMIT") { Value = "20" },
+        .. more,
+    ])
     {
-        var value = new SecretField(app.Shell.Clipboard) { TakesLines = true };
-        value.Load(text);
-        return value;
-    }
+        Environment = "dev",
+        Refusal = more.Select(edit => edit.Refusal).FirstOrDefault(refusal => refusal is not null),
+    };
 
     private static void Type(ProjectTableViewModel table, string key, string environment, string value)
     {
@@ -321,7 +375,7 @@ public sealed class ProjectScreensExport
 
         internal ProjectTableViewModel Table => Project.Table;
 
-        internal ProjectFilesStandIn Files => (ProjectFilesStandIn)App.Shell.ProjectFiles;
+        internal MadeUpProjectFiles Files => App.Files;
 
         internal List<TopLevel> Popups { get; } = [];
 

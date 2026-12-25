@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -50,9 +49,9 @@ public sealed class SheetsInTheSmallestWindowTests
         using var shell = Opened();
         var project = shell.OpenProject();
         Shrink(shell);
-        var files = (ProjectFilesStandIn)shell.Shell.ProjectFiles;
+        var files = shell.Files;
         files.Set("billing", new ProjectFolder(Path.Combine(Path.GetTempPath(), "billing"), "dev") { KeepsFile = true, Stop = EnvFileStop.ChangedByHand });
-        files.Edits = _ => [.. Enumerable.Range(0, 30).Select(at => Edited(shell, $"NAME_{at}", $"sample-{at}"))];
+        files.Edits = _ => new HandChanges([.. Enumerable.Range(0, 30).Select(at => new HandEdit($"NAME_{at}") { Value = $"sample-{at}" })]) { Environment = "dev" };
 
         project.ShowPage(ProjectPage.Here);
         shell.Settle();
@@ -61,13 +60,6 @@ public sealed class SheetsInTheSmallestWindowTests
 
         AssertFits(shell, shell.Named<Button>("TakeTheirs"));
     });
-
-    private static HandEdit Edited(RenderedShell shell, string key, string text)
-    {
-        var value = new SecretField(shell.Shell.Clipboard);
-        value.Load(text);
-        return new HandEdit(key) { Value = value };
-    }
 
     private static RenderedShell Opened() => new("keypaste-smallest-sheets-", vault =>
     {

@@ -194,8 +194,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _statusTimer = _clock.CreateTimer(_ => Post(OnStatusTick), null, _statusTick, _statusTick);
     }
 
-    /// <summary>The .env files kept in projects' folders on this computer.</summary>
-    internal IProjectFiles ProjectFiles { get; init; } = new ProjectFilesStandIn();
+    /// <summary>The .env files kept in projects' folders on this computer, in place of the open vault's own; null shows those.</summary>
+    internal IProjectFiles? ProjectFiles { get; init; }
 
     /// <summary>What agents can read of each project.</summary>
     internal IProjectAgents ProjectAgents { get; init; } = new ProjectAgentsStandIn();
@@ -1172,7 +1172,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 {
                     GeneratorPreferences = Preferences,
                     ChangedElsewhere = ShowChangeInView,
-                    Files = ProjectFiles,
+                    Files = ProjectFiles ?? new KeptProjectFiles(OpenOf(itemsVault)?.EnvFiles),
                     Agents = ProjectAgents,
                     Say = (said, details, undo) => Toasts.Show(said, ToastTone.Success, undo, details),
                     Withdraw = Toasts.Withdraw,

@@ -1283,6 +1283,48 @@ internal static class UseText
         : string.Format(CultureInfo.CurrentCulture, Strings.EqualToOthersValue, Count(environments.Count));
     internal static string Replaces(IReadOnlyList<string> environments) => string.Format(CultureInfo.CurrentCulture, Strings.ReplacesValue, And(environments));
 
+    internal static string ThatWasntDone(string why) => string.Format(CultureInfo.CurrentCulture, Strings.ThatWasntDoneValue, why);
+
+    internal static string CantBeTaken(string why) => string.Format(CultureInfo.CurrentCulture, Strings.CantBeTakenValue, why);
+
+    internal static string LeftOut(string key, string why) => string.Format(CultureInfo.CurrentCulture, Strings.LeftOutValue, key, why);
+
+    internal static string OverridesEnv(string file, string keys) => string.Format(CultureInfo.CurrentCulture, Strings.OverridesEnvValue, file, keys);
+
+    internal static string UsesOtherKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.UsesOtherKeysValue, keys);
+
+    internal static string PrivateKeyInIt(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.PrivateKeyInItValue, keys);
+
+    internal static string KeysLeftOutOfEnvIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.KeysLeftOutOfEnvInValue, folder);
+
+    internal static string FolderUses(string programs) => string.Format(CultureInfo.CurrentCulture, Strings.FolderUsesValue, programs);
+
+    internal static string FolderIsCopiedBy(string service) => string.Format(CultureInfo.CurrentCulture, Strings.FolderIsCopiedByValue, service);
+
+    internal static string GoOnWithEnvIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.GoOnWithEnvInValue, folder);
+
+    internal static string NoRecordOfIt(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.NoRecordOfItValue, environment);
+
+    internal static string OtherFolderHere(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.OtherFolderHereValue, environment);
+
+    internal static string WhichEnvironmentIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.WhichEnvironmentInValue, folder);
+
+    internal static string OtherEnvironmentChosen(string chosen, string held) => string.Format(CultureInfo.CurrentCulture, Strings.OtherEnvironmentChosenValue, chosen, held);
+
+    internal static string Use(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.UseValue, environment);
+
+    internal static string GitSavesEnvIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.GitSavesEnvInValue, folder);
+
+    internal static string GitDidntSayIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.GitDidntSayInValue, folder);
+
+    internal static string TakingChangesToo(string others) => string.Format(CultureInfo.CurrentCulture, Strings.TakingChangesTooValue, others);
+
+    internal static string CantReadEnv(string why) => string.Format(CultureInfo.CurrentCulture, Strings.CantReadEnvValue, why);
+
+    internal static string EnvWasntUpdatedIn(string folder, string why) => string.Format(CultureInfo.CurrentCulture, Strings.EnvWasntUpdatedInValue, folder, why);
+
+    internal static string NoEnvGetsIt(string why) => string.Format(CultureInfo.CurrentCulture, Strings.NoEnvGetsItValue, why);
+
     internal static string SecretsStayInFile(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.SecretsStayInFileValue, environment);
 
     internal static string SecretsOnThisDisk(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.SecretsOnThisDiskValue, environment);
@@ -1353,7 +1395,6 @@ internal static class UseText
 
     internal static string CountMissing(int count) => string.Format(CultureInfo.CurrentCulture, Strings.CountMissingValue, Count(count));
 
-    internal static string EnvFilesUpdated(int count) => Plural(count, Strings.EnvFilesUpdatedValueOne, Strings.EnvFilesUpdatedValue);
     internal static string From(string place) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromValue, place);
     internal static string RenameEnvironment(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.RenameEnvironmentValue, environment);
 

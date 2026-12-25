@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Projects;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -9,7 +10,7 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <summary>A project's folders on this computer and the .env keypaste keeps in them, which the page On this computer shows.</summary>
 internal sealed partial class ProjectFilesViewModel : ObservableObject, IDisposable
 {
-    internal const string FileName = ".env";
+    internal const string FileName = KeptEnvFiles.FileName;
 
     private readonly IProjectFiles _files;
     private readonly ProjectTableViewModel _table;
@@ -54,7 +55,10 @@ internal sealed partial class ProjectFilesViewModel : ObservableObject, IDisposa
     internal bool ShowsHandEdits => Question is HandEditsViewModel;
 
     /// <summary>Whether a folder's file has a problem only the person can settle.</summary>
-    internal bool NeedsYou => Folders.Any(folder => folder is { KeepsFile: true, Stop: not EnvFileStop.None });
+    internal bool NeedsYou => Folders.Any(folder => folder.KeepsFile && IsForYou(folder.Stop));
+
+    /// <summary>Opens the import check on a folder's own file, for an environment to take what it holds.</summary>
+    internal Func<string, string, Task> CheckFile { get; init; } = (_, _) => Task.CompletedTask;
 
     /// <summary>What a screen reader calls the page's tab.</summary>
     internal string PageLabel => NeedsYou ? Strings.OnThisComputerNeedsYou : Strings.OnThisComputer;
@@ -84,7 +88,8 @@ internal sealed partial class ProjectFilesViewModel : ObservableObject, IDisposa
     /// <summary>Links a folder already chosen, unless it is linked, and says whether it is now.</summary>
     internal async Task<bool> LinkAsync(string folder) =>
         Folders.Any(held => PathIdentity.SameFile(held.Path, folder))
-        || Said(await _files.LinkAsync(Project, folder, _table.Environments[0]).ConfigureAwait(true));
+        || (await _table.MakeAsync().ConfigureAwait(true)
+            && Said(await _files.LinkAsync(Project, folder, _table.Environments.First(_table.IsSaved)).ConfigureAwait(true)));
 
     /// <summary>Has a folder hold another environment. A change made by hand is settled first.</summary>
     internal async Task HoldAsync(ProjectFolder folder, string environment)
@@ -98,21 +103,21 @@ internal sealed partial class ProjectFilesViewModel : ObservableObject, IDisposa
 
         _table.EndEdit();
 
-        if (folder.Stop == EnvFileStop.ChangedByHand)
+        if (folder.Stop is EnvFileStop.ChangedByHand or EnvFileStop.Unreadable)
         {
             await AskHandEditsAsync(folder, environment).ConfigureAwait(true);
             return;
         }
 
-        if (!Said(await _files.HoldAsync(Project, folder.Path, environment).ConfigureAwait(true)))
+        if (!Said(await _files.HoldAsync(folder.Path, environment).ConfigureAwait(true)))
         {
             return;
         }
 
         var held = folder.Environment;
-        _actions.Say(UseText.EnvNowHolds(Shown(environment)), SwapNote(environment), ToastAction.Undo(() => _ = PutBackAsync()));
+        SayWritten(folder.Path, UseText.EnvNowHolds(Shown(environment)), SwapNote(environment), held.Length > 0 ? ToastAction.Undo(() => _ = PutBackAsync()) : null);
 
-        async Task PutBackAsync() => Said(await _files.HoldAsync(Project, folder.Path, held).ConfigureAwait(true));
+        async Task PutBackAsync() => Said(await _files.HoldAsync(folder.Path, held).ConfigureAwait(true));
     }
 
     private string SwapNote(string environment)
@@ -127,29 +132,93 @@ internal sealed partial class ProjectFilesViewModel : ObservableObject, IDisposa
     /// <summary>What a save did to the files it reaches, for its notice.</summary>
     internal async Task<SaveNote?> UpdateAsync(IReadOnlyCollection<string> environments)
     {
-        List<ProjectFolder> kept = [.. Folders.Where(folder => folder.KeepsFile)];
-        List<ProjectFolder> reached = [.. kept.Where(folder => folder.Stop == EnvFileStop.None && environments.Contains(folder.Environment, StringComparer.Ordinal))];
-        var written = await _files.UpdateAsync(Project, environments).ConfigureAwait(true);
+        await _files.FollowAsync().ConfigureAwait(true);
+        Read();
+        List<ProjectFolder> reached = [.. Folders.Where(folder => folder.KeepsFile && environments.Contains(folder.Environment, StringComparer.Ordinal))];
 
-        if (written.ChangedByHand is { } waiting)
+        if (reached.Find(folder => folder.Stop != EnvFileStop.None) is { } waiting)
         {
-            return new SaveNote(Strings.EnvWaitsForHandEdit, Folders.Any(folder => folder.Path == waiting)
-                ? new ToastAction(Strings.SeeChanges, () => _ = SeeAsync(waiting)) { Stands = TimeSpan.FromSeconds(10) }
-                : null);
+            return NoteOf(waiting, string.Empty);
         }
 
-        return written.Updated switch
+        if (reached.Count == 0)
         {
-            0 => null,
+            return null;
+        }
 
-            // With files in several folders, the folders say which were written, unless a login's value reached another project's too.
-            var updated when kept.Count > 1 && reached.Count == updated => new SaveNote($"{UseText.EnvUpdatedIn([.. reached.Select(folder => NameOf(folder.Path))])} {Strings.RestartYourApp}"),
-            1 => new SaveNote($"{Strings.EnvUpdated} {Strings.RestartYourApp}"),
-            var updated => new SaveNote(UseText.EnvFilesUpdated(updated)),
-        };
+        // With files in several folders, the folders say which were written.
+        var updated = Folders.Count(folder => folder.KeepsFile) > 1 ? UseText.EnvUpdatedIn([.. reached.Select(folder => NameOf(folder.Path))]) : Strings.EnvUpdated;
+        var keys = reached.SelectMany(folder => TellPrivateKeys(folder) ?? []).Distinct(StringComparer.Ordinal).ToList();
+        return new SaveNote(string.Join(' ', ((string?[])[updated, Strings.RestartYourApp, keys.Count > 0 ? UseText.PrivateKeyInIt(Named(keys)) : null]).OfType<string>()));
     }
 
-    private Task SeeAsync(string path) => !_disposed && Folders.FirstOrDefault(folder => folder.Path == path) is { } folder ? AskHandEditsAsync(folder, null) : Task.CompletedTask;
+    /// <summary>How a folder's file was left by something done to it elsewhere, for that notice.</summary>
+    /// <param name="folder">The folder's path.</param>
+    /// <param name="written">What to say when it is as it should be.</param>
+    internal SaveNote? NoteOf(string folder, string written)
+    {
+        Read();
+        return Find(folder) is { KeepsFile: true } held ? NoteOf(held, written) : new SaveNote(written);
+    }
+
+    private SaveNote NoteOf(ProjectFolder folder, string written)
+    {
+        if (folder.Stop == EnvFileStop.None)
+        {
+            return new SaveNote(TellPrivateKeys(folder) is { } keys ? $"{written} {UseText.PrivateKeyInIt(Named(keys))}" : written);
+        }
+
+        var words = folder.Stop switch
+        {
+            EnvFileStop.ChangedByHand => Strings.EnvWaitsForHandEdit,
+            EnvFileStop.LeavesOut when folder.File?.IsBehind != true => Strings.EnvUpdatedWithoutKeys,
+            var stop => UseText.EnvWasntUpdatedIn(NameOf(folder.Path), WordsOf(stop)),
+        };
+
+        return new SaveNote(words, AnswerTo(folder.Stop) is { } answer
+            ? new ToastAction(answer, () => _ = SeeAsync(folder.Path)) { Stands = TimeSpan.FromSeconds(10) }
+            : null);
+    }
+
+    /// <summary>The private keys that first went into a file, which counts as told once this names them; null when there is none.</summary>
+    private IReadOnlyList<string>? TellPrivateKeys(ProjectFolder folder)
+    {
+        if (folder.File is not { NewPrivateKeys: { Count: > 0 } keys })
+        {
+            return null;
+        }
+
+        _ = _files.ToldOfPrivateKeysAsync(folder);
+        return keys;
+    }
+
+    /// <summary>Remembers what the page told, as it is left.</summary>
+    internal void Leave()
+    {
+        foreach (var folder in Folders)
+        {
+            TellPrivateKeys(folder);
+        }
+    }
+
+    /// <summary>Says something was done to a folder's file only once the file is so; a question it still leaves is asked, and anything else is in its line.</summary>
+    private void SayWritten(string path, string said, string? details, ToastAction? undo)
+    {
+        Read();
+
+        if (Find(path) is { Stop: EnvFileStop.LeavesOut } folder)
+        {
+            AskWhatIsLeftOut(folder);
+        }
+        else if (Find(path) is { KeepsFile: true, Stop: EnvFileStop.None })
+        {
+            _actions.Say(said, details, undo);
+        }
+    }
+
+    private ProjectFolder? Find(string path) => Folders.FirstOrDefault(folder => PathIdentity.SameFile(folder.Path, path));
+
+    private Task SeeAsync(string path) => !_disposed && Find(path) is { KeepsFile: true, Stop: not EnvFileStop.None } folder ? SettleAsync(folder) : Task.CompletedTask;
 
     private void OnTableChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -181,6 +250,7 @@ internal sealed partial class ProjectFilesViewModel : ObservableObject, IDisposa
         Folders = _files.FoldersOf(Project);
         Rows = [.. Folders.Select(RowFor)];
         Tell();
+        _ = SeeAgainAsync();
     }
 
     private void Tell() => OnPropertyChanged(string.Empty);

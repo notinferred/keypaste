@@ -20,6 +20,9 @@ internal sealed class ProjectFolderRow
 
     internal bool IsOnDisk => OnDisk is not null;
 
+    /// <summary>What else there is to know of its file, a line each.</summary>
+    internal IReadOnlyList<ProjectFolderNote> Notes { get; init; } = [];
+
     /// <summary>What <see cref="MachineWords"/> sets in monospace in its lines.</summary>
     internal required string MachineWords { get; init; }
 

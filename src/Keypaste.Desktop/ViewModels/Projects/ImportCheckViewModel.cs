@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
@@ -16,7 +15,7 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
 
     private readonly ProjectTableViewModel _table;
     private readonly List<ImportKey> _read = [];
-    private readonly byte[]? _fileRead;
+    private readonly string? _copiedLine;
 
     /// <param name="table">The project's table.</param>
     /// <param name="document">What was read.</param>
@@ -31,8 +30,10 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
     {
         _table = table;
         File = file;
-        _fileRead = fileRead;
+        FileRead = fileRead;
         IsInGitHistory = facts.IsInHistory;
+        Git = facts.Git;
+        _copiedLine = facts.SyncedBy is { } service ? UseText.FolderIsCopiedBy(service) : null;
         OffersIgnore = facts.WouldBeSaved;
         IgnoresFirst = facts.WouldBeSaved;
         var refused = EnvImport.Refused(document);
@@ -62,6 +63,9 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
     internal string Source => File is { } file ? UseText.From(ShownPath.Of(file)) : Strings.Pasted;
 
     internal bool IsInGitHistory { get; }
+
+    /// <summary>What the person is shown Git does with the file.</summary>
+    internal KeptEnvGit Git { get; }
 
     /// <summary>Every line that isn't taken, first and last of each run. While there is one, the file it came from is left as it is.</summary>
     internal IReadOnlyList<(int First, int Last)> LinesLeftOut { get; }
@@ -103,9 +107,8 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
 
     internal bool LeavesFile => AsksAboutFile && !OffersFileChoice;
 
-    /// <summary>Whether a file holds what it held when it was read, so removing it loses nothing.</summary>
-    /// <param name="bytes">What it holds now.</param>
-    internal bool IsWhatWasRead(ReadOnlySpan<byte> bytes) => _fileRead is { } read && SHA256.HashData(bytes).AsSpan().SequenceEqual(read);
+    /// <summary>The hash of what the file held when it was read, by which it is known to be the same when it is written or removed.</summary>
+    internal byte[]? FileRead { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RemovesFile), nameof(AfterFile), nameof(ShowsIgnore))]
@@ -117,7 +120,7 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
         set => KeepsFile = !value;
     }
 
-    internal string AfterFile => RemovesFile ? Strings.NoSecretsStayInFolder : Holds is { } held ? UseText.SecretsStayInFile(ProjectFilesViewModel.Shown(held)) : string.Empty;
+    internal string AfterFile => RemovesFile ? Strings.NoSecretsStayInFolder : Holds is { } held ? string.Join(' ', ((string?[])[UseText.SecretsStayInFile(ProjectFilesViewModel.Shown(held)), _copiedLine, Git == KeptEnvGit.Unknown ? Strings.GitCouldntSay : null]).OfType<string>()) : string.Empty;
 
     internal bool OffersIgnore { get; }
 

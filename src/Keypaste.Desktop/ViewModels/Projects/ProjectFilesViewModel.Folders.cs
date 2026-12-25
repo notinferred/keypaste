@@ -1,4 +1,6 @@
+using System.Globalization;
 using Keypaste.Core;
+using Keypaste.Core.Projects;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -9,25 +11,104 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 // Each folder's line, and the questions asked before a file is kept, left or written over.
 internal sealed partial class ProjectFilesViewModel
 {
+    private static bool IsForYou(EnvFileStop stop) => stop is not (EnvFileStop.None or EnvFileStop.Waiting);
+
     private static string WordsOf(EnvFileStop stop) => stop switch
     {
         EnvFileStop.ChangedByHand => Strings.ChangedByHand,
         EnvFileStop.NotIgnored => Strings.GitDoesntIgnoreIt,
         EnvFileStop.FolderGone => Strings.FolderNotFound,
         EnvFileStop.FileDeleted => Strings.FileWasDeleted,
+        EnvFileStop.Unreadable => Strings.CantReadIt,
+        EnvFileStop.EnvironmentGone => Strings.EnvironmentIsGone,
+        EnvFileStop.GitSavesIt => Strings.GitSavesIt,
+        EnvFileStop.GitCantSay => Strings.GitDidntAnswer,
+        EnvFileStop.Waiting => Strings.WaitsForASave,
+        EnvFileStop.NotConfirmed => Strings.NotConfirmed,
+        EnvFileStop.LeavesOut => Strings.SomeKeysLeftOut,
+        EnvFileStop.NotKept => Strings.NotKeptHere,
         _ => Strings.CantWriteIt,
     };
 
-    private static string AnswerTo(EnvFileStop stop) => stop switch
+    /// <summary>What the button beside a problem does, or null where the file follows by itself or its environment's button settles it.</summary>
+    private static string? AnswerTo(EnvFileStop stop) => stop switch
     {
         EnvFileStop.ChangedByHand => Strings.SeeChanges,
         EnvFileStop.NotIgnored => Strings.AddToGitignore,
         EnvFileStop.FolderGone => Strings.FindIt,
         EnvFileStop.FileDeleted => Strings.PutItBack,
+        EnvFileStop.Unreadable or EnvFileStop.GitSavesIt or EnvFileStop.GitCantSay or EnvFileStop.LeavesOut => Strings.SeeWhy,
+        EnvFileStop.NotConfirmed => Strings.Choose,
+        EnvFileStop.NotKept => Strings.KeepItUpToDate,
+        EnvFileStop.Waiting or EnvFileStop.EnvironmentGone => null,
         _ => Strings.TryAgain,
     };
 
-    private List<EnvironmentChoice> ChoicesFor(string path) => [.. _table.Environments.Select(environment => new EnvironmentChoice(
+    // A file another question stands before can't be switched until that is answered.
+    private static bool TakesAnother(EnvFileStop stop) =>
+        stop is EnvFileStop.None or EnvFileStop.ChangedByHand or EnvFileStop.Unreadable or EnvFileStop.LeavesOut or EnvFileStop.EnvironmentGone;
+
+    /// <summary>What else there is to know of a kept file, a line each.</summary>
+    private static IEnumerable<string> NotesOf(ProjectFolder folder)
+    {
+        if (folder.File is not { } file)
+        {
+            yield break;
+        }
+
+        switch (folder.Stop)
+        {
+            case EnvFileStop.CannotWrite when KeptEnvFiles.Words(file.Problem) is { Length: > 0 } why:
+                yield return char.ToUpper(why[0], CultureInfo.CurrentCulture) + why[1..] + ".";
+                break;
+
+            case EnvFileStop.LeavesOut when file.IsBehind:
+                yield return Strings.EnvHasOldValues;
+                break;
+
+            case EnvFileStop.EnvironmentGone:
+                yield return Strings.EnvironmentIsGoneWhy;
+                break;
+
+            case EnvFileStop.NotKept:
+                yield return Strings.NotKeptWhy;
+                break;
+        }
+
+        if (folder.Stop == EnvFileStop.None)
+        {
+            foreach (var left in file.LeftOut)
+            {
+                yield return LeftOut(left);
+            }
+        }
+
+        foreach (var other in file.Overrides)
+        {
+            yield return UseText.OverridesEnv(Shown(other.File), Named(other.Names));
+        }
+
+        if (file.UsingOthers.Count > 0)
+        {
+            yield return UseText.UsesOtherKeys(Named(file.UsingOthers));
+        }
+
+        if (file.NewPrivateKeys.Count > 0)
+        {
+            yield return UseText.PrivateKeyInIt(Named(file.NewPrivateKeys));
+        }
+
+        if (file.EditedCopies.Count > 0)
+        {
+            yield return CopiesOf(file.EditedCopies);
+        }
+    }
+
+    private static string LeftOut(KeptEnvLeftOut left) => UseText.LeftOut(Shown(left.Name), EntryNameSanitizer.SanitizeProse(left.Reason.TrimEnd('.'), 512).Text);
+
+    private static string CopiesOf(IReadOnlyList<string> copies) => KeptEnvFiles.Words([.. copies.Select(ShownPath.Of)]) + ".";
+
+    private List<EnvironmentChoice> ChoicesFor(string path) => [.. _table.Environments.Where(_table.IsSaved).Select(environment => new EnvironmentChoice(
         Shown(environment),
         Folders.Any(folder => folder.Path == path && folder.Environment == environment),
         _table.NotIn(environment) is { Count: > 0 } lacks ? UseText.CountMissing(lacks.Count) : null,
@@ -39,24 +120,25 @@ internal sealed partial class ProjectFilesViewModel
         var stopped = kept && folder.Stop != EnvFileStop.None;
         var gone = folder.Stop == EnvFileStop.FolderGone;
         var path = kept ? FileIn(folder.Path) : ShownPath.Of(folder.Path);
-        var asksToUnlink = kept && !gone;
+        var asksToUnlink = kept && !gone && folder.Stop != EnvFileStop.NotKept;
 
         return new ProjectFolderRow
         {
             Path = path,
             Icon = kept ? "file" : "folder",
-            Environment = Shown(folder.Environment),
+            Environment = folder.Environment.Length > 0 ? Shown(folder.Environment) : Strings.Choose,
             Lacks = kept && !stopped && _table.NotIn(folder.Environment) is { Count: > 0 } lacks ? UseText.NotInIt(Named(lacks)) : null,
-            OnDisk = kept && IsProduction(folder.Environment) ? UseText.SecretsOnThisDisk(Shown(folder.Environment)) : null,
+            OnDisk = kept && HoldsValues(folder) && IsProduction(folder.Environment) ? UseText.SecretsOnThisDisk(Shown(folder.Environment)) : null,
+            Notes = [.. NotesOf(folder).Select(note => new ProjectFolderNote(note, WordsWith([.. folder.File!.LeftOut.Select(left => left.Name), .. folder.File.Overrides.SelectMany(other => other.Names.Append(other.File)), .. folder.File.UsingOthers, .. folder.File.NewPrivateKeys])))],
             MachineWords = WordsWith([.. _table.Environments, .. _table.NotIn(folder.Environment)]),
-            State = stopped ? WordsOf(folder.Stop) : kept ? Strings.UpToDate : Strings.EnvIsntKept,
+            State = stopped ? WordsOf(folder.Stop) : kept ? Strings.UpToDate : gone ? Strings.FolderNotFound : Strings.EnvIsntKept,
             IsUpToDate = kept && !stopped,
-            NeedsYou = stopped,
-            ActionWords = stopped ? AnswerTo(folder.Stop) : kept ? null : Strings.KeepItUpToDate,
-            Act = new AsyncRelayCommand(() => stopped ? SettleAsync(folder) : AskKeepAsync(folder)),
-            Choices = kept && !gone ? ChoicesFor(folder.Path) : [],
+            NeedsYou = kept && IsForYou(folder.Stop),
+            ActionWords = stopped || gone ? AnswerTo(folder.Stop) : kept ? null : Strings.KeepItUpToDate,
+            Act = new AsyncRelayCommand(() => stopped || gone ? SettleAsync(folder) : AskKeepAsync(folder)),
+            Choices = kept && TakesAnother(folder.Stop) ? ChoicesFor(folder.Path) : [],
             ChoicesLabel = UseText.EnvironmentIn(path, Shown(folder.Environment)),
-            KeepsFile = kept,
+            KeepsFile = kept && folder.Stop != EnvFileStop.NotKept,
             MoreLabel = UseText.MoreFor(path),
             Stop = new RelayCommand(() => AskStop(folder, unlinks: false)),
             Unlink = new AsyncRelayCommand(() => asksToUnlink ? Asked(() => AskStop(folder, unlinks: true)) : UnlinkAsync(folder)),
@@ -70,27 +152,49 @@ internal sealed partial class ProjectFilesViewModel
         }
     }
 
+    // The file has its environment's values, whether or not they are the latest; before it is confirmed or kept, nobody here can say.
+    private static bool HoldsValues(ProjectFolder folder) => folder.Stop is not (EnvFileStop.FolderGone or EnvFileStop.FileDeleted or EnvFileStop.NotConfirmed or EnvFileStop.NotKept or EnvFileStop.EnvironmentGone);
+
     private async Task SettleAsync(ProjectFolder folder)
     {
         switch (folder.Stop)
         {
-            case EnvFileStop.ChangedByHand:
+            case EnvFileStop.ChangedByHand or EnvFileStop.Unreadable:
                 await AskHandEditsAsync(folder, null).ConfigureAwait(true);
+                break;
+
+            case EnvFileStop.LeavesOut:
+                AskWhatIsLeftOut(folder);
+                break;
+
+            case EnvFileStop.NotConfirmed:
+                AskToConfirm(folder);
+                break;
+
+            case EnvFileStop.GitSavesIt or EnvFileStop.GitCantSay:
+                AskAboutGit(folder);
+                break;
+
+            case EnvFileStop.NotKept:
+                await AskKeepAsync(folder).ConfigureAwait(true);
                 break;
 
             case EnvFileStop.FolderGone:
                 if (_picker is not null && await _picker.PickDotEnvFolderAsync(null).ConfigureAwait(true) is { } moved
-                    && Said(await _files.RelinkAsync(Project, folder.Path, Path.GetFullPath(moved)).ConfigureAwait(true)))
+                    && Said(await _files.RelinkAsync(folder.Path, Path.GetFullPath(moved)).ConfigureAwait(true)))
                 {
-                    _actions.Say(Strings.EnvIsUpToDate, null, null);
+                    if (folder.KeepsFile)
+                    {
+                        SayWritten(moved, Strings.EnvIsUpToDate, null, null);
+                    }
                 }
 
                 break;
 
             default:
-                if (Said(await _files.FixAsync(Project, folder.Path).ConfigureAwait(true)))
+                if (Said(await _files.FixAsync(folder).ConfigureAwait(true)))
                 {
-                    _actions.Say(Strings.EnvIsUpToDate, null, null);
+                    SayWritten(folder.Path, Strings.EnvIsUpToDate, null, null);
                 }
 
                 break;
@@ -99,9 +203,12 @@ internal sealed partial class ProjectFilesViewModel
 
     private async Task UnlinkAsync(ProjectFolder folder)
     {
-        if (Said(await _files.UnlinkAsync(Project, folder.Path).ConfigureAwait(true)))
+        var done = await _files.UnlinkAsync(folder.Path).ConfigureAwait(true);
+
+        if (Said(done.Problem))
         {
-            _actions.Say(Strings.Unlinked, null, ToastAction.Undo(() => _ = PutBackAsync()));
+            // A file kept in a folder that is gone, or that this vault doesn't have on, has nothing to be put back to.
+            _actions.Say(Strings.Unlinked, done.EditedCopies.Count > 0 ? CopiesOf(done.EditedCopies) : null, folder.KeepsFile || folder.Environment.Length == 0 ? null : ToastAction.Undo(() => _ = PutBackAsync()));
         }
 
         async Task PutBackAsync() => Said(await _files.LinkAsync(Project, folder.Path, folder.Environment).ConfigureAwait(true));
@@ -117,21 +224,30 @@ internal sealed partial class ProjectFilesViewModel
             return;
         }
 
+        IReadOnlyList<string> environments = [.. _table.Environments.Where(_table.IsSaved)];
         KeepFileViewModel? asked = null;
-        Question = asked = new KeepFileViewModel(folder.Path, _table.Environments, folder.Environment, facts, new AsyncRelayCommand(KeepAsync), Close);
+        Question = asked = new KeepFileViewModel(folder.Path, environments, environments.Contains(folder.Environment, StringComparer.Ordinal) ? folder.Environment : environments[0], facts, new AsyncRelayCommand(KeepAsync), Close);
 
         async Task KeepAsync()
         {
             var environment = asked!.Environment;
 
-            if (!Said(await _files.KeepAsync(Project, folder.Path, environment, asked is { OffersIgnore: true, IgnoresFirst: true }).ConfigureAwait(true)))
+            // Nothing in the folder's own file is written over before keypaste has it.
+            if (await _files.NeedsImportAsync(Project, folder.Path, environment).ConfigureAwait(true))
+            {
+                Close();
+                await CheckFile(Path.Combine(folder.Path, FileName), environment).ConfigureAwait(true);
+                return;
+            }
+
+            if (!Said(await _files.KeepAsync(Project, folder.Path, environment, new EnvFileKeep(facts.Git, asked is { OffersIgnore: true, IgnoresFirst: true })).ConfigureAwait(true)))
             {
                 return;
             }
 
             Close();
             var lacks = _table.NotIn(environment);
-            _actions.Say(UseText.EnvHolds(Shown(environment)), lacks.Count > 0 ? UseText.NotInIt(Named(lacks)) + "." : Strings.KeypasteKeepsItUpToDate, null);
+            SayWritten(folder.Path, UseText.EnvHolds(Shown(environment)), lacks.Count > 0 ? UseText.NotInIt(Named(lacks)) + "." : Strings.KeypasteKeepsItUpToDate, null);
         }
     }
 
@@ -145,8 +261,9 @@ internal sealed partial class ProjectFilesViewModel
 
     private async Task StopAsync(ProjectFolder folder, bool unlinks, bool removeFile)
     {
-        if (!Said(await _files.StopAsync(Project, folder.Path, removeFile).ConfigureAwait(true))
-            || (unlinks && !Said(await _files.UnlinkAsync(Project, folder.Path).ConfigureAwait(true))))
+        var stopped = await _files.StopAsync(folder.Path, removeFile).ConfigureAwait(true);
+
+        if (!Said(stopped.Problem) || (unlinks && !Said((await _files.UnlinkAsync(folder.Path).ConfigureAwait(true)).Problem)))
         {
             return;
         }
@@ -154,39 +271,140 @@ internal sealed partial class ProjectFilesViewModel
         Close();
         _actions.Say(
             unlinks ? Strings.Unlinked : Strings.StoppedUpdatingEnv,
-            removeFile ? Strings.EnvRemoved : Strings.EnvIsStillThere,
+            string.Join(' ', ((string?[])[removeFile ? Strings.EnvRemoved : Strings.EnvIsStillThere, stopped.EditedCopies.Count > 0 ? CopiesOf(stopped.EditedCopies) : null]).OfType<string>()),
             ToastAction.Undo(() => _ = PutBackAsync()));
 
-        async Task PutBackAsync() => Said(await _files.KeepAsync(Project, folder.Path, folder.Environment, ignoreInGit: false).ConfigureAwait(true));
+        async Task PutBackAsync() => Said(await _files.KeepAsync(Project, folder.Path, folder.Environment, new EnvFileKeep(folder.File?.Git ?? KeptEnvGit.Ignored) { Reader = folder.File?.Reader ?? KeptEnvReader.Any }).ConfigureAwait(true));
+    }
+
+    // Each with the programs that read the file alike, whose names are the same in every language.
+    private static readonly (KeptEnvReader Reader, string Programs)[] _readers =
+    [
+        (KeptEnvReader.Expanding, "Vite, Next.js, dotenv-expand"),
+        (KeptEnvReader.Literal, "dotenv, node --env-file, Docker Compose"),
+        (KeptEnvReader.Python, "python-dotenv"),
+        (KeptEnvReader.LiteralAndPython, "python-dotenv, Docker Compose"),
+    ];
+
+    /// <summary>Asks what becomes of the keys the file can't be given. What reads the file is asked once a folder, with what the folder suggests chosen.</summary>
+    private void AskWhatIsLeftOut(ProjectFolder folder)
+    {
+        var file = folder.File!;
+        List<KeptEnvLeftOut> left = [.. file.LeftOut.Where(each => file.Unanswered.Contains(each.Name, StringComparer.Ordinal))];
+        List<string> lines = [.. left.Select(LeftOut)];
+        KeptEnvReader? chosen = file.Suggestion?.Reader;
+        List<EnvironmentChoice> readers = [];
+        List<FileAnswer> answers = [Answer(folder.Path, Strings.LeaveThemOut, () => _files.GoWithoutAsync(folder))];
+
+        if (file.IsBehind)
+        {
+            lines.Add(Strings.EnvHasOldValues);
+        }
+
+        if (file.Suggestion is { } found)
+        {
+            lines.Add(UseText.FolderUses(UseText.And([.. found.Readers.Select(Shown)])));
+        }
+
+        if (file.Reader == KeptEnvReader.Any && left.Exists(each => each.Form is KeptEnvFormProblem.Dollar or KeptEnvFormProblem.Backslash or KeptEnvFormProblem.Quotes))
+        {
+            var write = new AsyncRelayCommand(() => AnsweredAsync(folder.Path, () => _files.WriteForAsync(folder.Path, chosen!.Value)), () => chosen is not null);
+            answers.Add(new FileAnswer(Strings.WriteItForThat, write, IsFirst: true));
+            readers.AddRange(_readers.Select(each => new EnvironmentChoice(each.Programs, each.Reader == chosen, null, new RelayCommand(() =>
+            {
+                chosen = each.Reader;
+
+                foreach (var (choice, (reader, _)) in readers.Zip(_readers))
+                {
+                    choice.IsChosen = reader == chosen;
+                }
+
+                write.NotifyCanExecuteChanged();
+            }))));
+        }
+
+        Question = new AskAboutFileViewModel(UseText.KeysLeftOutOfEnvIn(NameOf(folder.Path)), lines, WordsWith([NameOf(folder.Path), .. left.Select(each => each.Name)]), answers, Close) { Readers = readers };
+    }
+
+    /// <summary>Asks whether to go on with a file this computer doesn't remember the person choosing.</summary>
+    private void AskToConfirm(ProjectFolder folder)
+    {
+        var file = folder.File!;
+        var name = NameOf(folder.Path);
+        var environment = Shown(folder.Environment);
+
+        if (file is { Doubt: KeptEnvDoubt.OtherStage, FileStage: { } chosen })
+        {
+            Ask(
+                UseText.WhichEnvironmentIn(name),
+                UseText.OtherEnvironmentChosen(Shown(chosen), environment),
+                [name, chosen, folder.Environment],
+                folder.Path,
+                (UseText.Use(environment), () => _files.ConfirmAsync(folder)),
+                (UseText.Use(Shown(chosen)), () => _files.HoldAsync(folder.Path, chosen)));
+            return;
+        }
+
+        Ask(
+            UseText.GoOnWithEnvIn(name),
+            file.Doubt == KeptEnvDoubt.OtherFolder ? UseText.OtherFolderHere(environment) : UseText.NoRecordOfIt(environment),
+            [name, folder.Environment],
+            folder.Path,
+            (Strings.StopUpdatingIt, async () => (await _files.StopAsync(folder.Path, removeFile: false).ConfigureAwait(true)).Problem),
+            (Strings.KeepItUpToDate, () => _files.ConfirmAsync(folder)));
+    }
+
+    private void AskAboutGit(ProjectFolder folder)
+    {
+        var name = NameOf(folder.Path);
+        var saves = folder.Stop == EnvFileStop.GitSavesIt;
+        Ask(
+            saves ? UseText.GitSavesEnvIn(name) : UseText.GitDidntSayIn(name),
+            saves ? Strings.GitSavesItWhy : Strings.GitDidntSayWhy,
+            [name, "git rm --cached .env"],
+            folder.Path,
+            (Strings.WriteItAnyway, () => _files.WriteAnywayAsync(folder)),
+            (Strings.TryAgain, () => _files.FixAsync(folder)));
+    }
+
+    /// <summary>Asks something about a folder's file. The last answer is the one offered first.</summary>
+    private void Ask(string question, string why, IReadOnlyList<string> machineWords, string path, params IReadOnlyList<(string Words, Func<Task<string?>> Act)> answers) =>
+        Question = new AskAboutFileViewModel(question, [why], WordsWith(machineWords), [.. answers.Select((answer, at) => Answer(path, answer.Words, answer.Act, at == answers.Count - 1))], Close);
+
+    private FileAnswer Answer(string path, string words, Func<Task<string?>> act, bool isFirst = false) => new(words, new AsyncRelayCommand(() => AnsweredAsync(path, act)), isFirst);
+
+    private async Task AnsweredAsync(string path, Func<Task<string?>> act)
+    {
+        if (Said(await act().ConfigureAwait(true)))
+        {
+            Close();
+            SayWritten(path, Strings.EnvIsUpToDate, null, null);
+        }
     }
 
     /// <summary>Shows what was changed by hand, and with an environment asked for, has the file hold it once that is settled.</summary>
     internal async Task AskHandEditsAsync(ProjectFolder folder, string? then)
     {
-        var edits = await _files.HandEditsAsync(Project, folder.Path).ConfigureAwait(true);
-
-        if (_disposed)
+        if (await _files.HandEditsAsync(folder.Path).ConfigureAwait(true) is not { } changes || _disposed)
         {
-            foreach (var edit in edits)
-            {
-                edit.Dispose();
-            }
-
             return;
         }
 
-        Question = new HandEditsViewModel(
+        HandEditsViewModel? asked = null;
+        Question = asked = new HandEditsViewModel(
             _table,
-            folder,
-            edits,
+            folder.Path,
+            changes,
             then is null ? null : Shown(then),
             new AsyncRelayCommand(() => SettledAsync(take: false)),
-            new AsyncRelayCommand(() => SettledAsync(take: true)),
+            new AsyncRelayCommand(() => SettledAsync(take: true), () => asked?.CanTake == true),
             Close);
 
         async Task SettledAsync(bool take)
         {
-            if (!Said(await _files.SettleAsync(Project, folder.Path, take).ConfigureAwait(true)))
+            var environment = asked!.Changes.Environment;
+
+            if (!Said(await _files.SettleAsync(asked.Changes, take).ConfigureAwait(true)))
             {
                 return;
             }
@@ -198,13 +416,40 @@ internal sealed partial class ProjectFilesViewModel
                 _table.Reload();
             }
 
-            if (then is not null && Folders.FirstOrDefault(held => PathIdentity.SameFile(held.Path, folder.Path)) is { } settled)
+            Read();
+
+            if (then is not null && Find(folder.Path) is { } settled)
             {
                 await HoldAsync(settled, then).ConfigureAwait(true);
                 return;
             }
 
-            _actions.Say(take ? UseText.TakenInto(Shown(folder.Environment)) : Strings.KeypastesValuesAreBack, Strings.EnvIsUpToDateSentence, null);
+            SayWritten(folder.Path, take ? UseText.TakenInto(Shown(environment)) : Strings.KeypastesValuesAreBack, Strings.EnvIsUpToDateSentence, null);
+        }
+    }
+
+    /// <summary>Shows a file changed again while its changes are looked at as it is now, so the buttons do what is seen.</summary>
+    private async Task SeeAgainAsync()
+    {
+        if (Question is not HandEditsViewModel { IsSettling: false } asked)
+        {
+            return;
+        }
+
+        var changes = await _files.HandEditsAsync(asked.Folder).ConfigureAwait(true);
+
+        if (!ReferenceEquals(Question, asked) || asked.IsSettling)
+        {
+            return;
+        }
+
+        if (changes is null)
+        {
+            Close();
+        }
+        else
+        {
+            asked.Show(changes);
         }
     }
 

@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Projects;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -84,7 +85,7 @@ public sealed class ImportCheckTests : IDisposable
     public async Task The_folders_env_is_kept_up_to_date_unless_it_is_to_be_removed()
     {
         var folder = Path.Combine(_on.Home, "shopfront");
-        _on.Files.Facts = _ => new EnvFileFacts(WouldBeSaved: true, IsInHistory: false);
+        _on.Files.Facts = _ => new EnvFileFacts(KeptEnvGit.NotIgnored, IsInHistory: false);
         await _on.Project.CheckAsync(_text, Path.Combine(folder, ".env"));
         Assert.True(Check.ShowsIgnore);
         Assert.True(Check.IgnoresFirst);
@@ -101,20 +102,6 @@ public sealed class ImportCheckTests : IDisposable
         await Check.ImportCommand.ExecuteAsync(null);
         Assert.False(Assert.Single(_on.Files.FoldersOf("shopfront")).KeepsFile);
         Assert.Null(_on.Problem);
-    }
-
-    [Fact]
-    public async Task A_file_changed_since_it_was_read_is_never_removed()
-    {
-        var file = await ReadFileAsync("LATER=x\n");
-        Check.RemovesFile = true;
-        await File.AppendAllTextAsync(file, "WRITTEN_SINCE=y\n", TestContext.Current.CancellationToken);
-
-        await Check.ImportCommand.ExecuteAsync(null);
-
-        Assert.Equal("x", _on.Saved("LATER", "dev"));
-        Assert.Equal(Desktop.Resources.Strings.EnvChangedSoItStays, _on.Problem);
-        Assert.Empty(_on.Files.FoldersOf("shopfront"));
     }
 
     [Theory]

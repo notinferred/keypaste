@@ -71,7 +71,8 @@ internal sealed class TableCell : ObservableObject, IRevealSource, ICountsCopies
     /// <summary>Whether several items hold the key here with different values, so there is none to show, reveal or copy until the person chooses.</summary>
     internal bool NeedsAChoice => Draft is null && Saved.IsOnSeveralItems;
 
-    internal string? ProblemDetail => Problem is null ? null : EntryNameSanitizer.SanitizeProse(string.Join("; ", Saved.Problems.Select(problem => $"{problem.Key} {problem.Reason}")), 1024).Text;
+    /// <summary>What is wrong with it, and that a kept .env goes without it as an agent does.</summary>
+    internal string? ProblemDetail => Problem is null ? null : UseText.NoEnvGetsIt(EntryNameSanitizer.SanitizeProse(string.Join("; ", Saved.Problems.Select(problem => $"{problem.Key} {problem.Reason}")).TrimEnd('.'), 1024).Text);
 
     internal bool IsFile => Draft is null && Saved.IsFile;
 

@@ -9,25 +9,52 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 internal sealed partial class HandEditsViewModel : ObservableObject, IDisposable
 {
     private readonly ProjectTableViewModel _table;
-    private readonly ProjectFolder _folder;
-    private readonly IReadOnlyList<HandEdit> _edits;
     private readonly string? _then;
 
-    internal HandEditsViewModel(ProjectTableViewModel table, ProjectFolder folder, IReadOnlyList<HandEdit> edits, string? then, IAsyncRelayCommand putBack, IAsyncRelayCommand take, Action cancel)
+    internal HandEditsViewModel(ProjectTableViewModel table, string folder, HandChanges changes, string? then, IAsyncRelayCommand putBack, IAsyncRelayCommand take, Action cancel)
     {
         _table = table;
-        _folder = folder;
-        _edits = edits;
+        Folder = folder;
+        Changes = changes;
         _then = then;
         PutBack = putBack;
         Take = take;
         Cancel = SheetCancel.Of(cancel, putBack, take);
-        Read();
+        Show(changes);
     }
 
-    internal string File => ProjectFilesViewModel.FileIn(_folder.Path);
+    internal string Folder { get; }
+
+    /// <summary>What is shown, which is what the buttons settle.</summary>
+    internal HandChanges Changes { get; private set; }
+
+    internal string File => ProjectFilesViewModel.FileIn(Folder);
 
     internal string MachineWords => ProjectFilesViewModel.WordsWith(_then is null ? [] : [_then]);
+
+    internal bool IsSettling => PutBack.IsRunning || Take.IsRunning;
+
+    /// <summary>Shows the file as it is now.</summary>
+    internal void Show(HandChanges changes)
+    {
+        Changes = changes;
+        Read();
+        OnPropertyChanged(string.Empty);
+        Take.NotifyCanExecuteChanged();
+    }
+
+    internal bool HasRows => Rows.Count > 0;
+
+    /// <summary>Whether every change can be taken: they go into keypaste together or not at all.</summary>
+    internal bool CanTake => Changes is { Refusal: null, Unreadable: null } && HasRows;
+
+    /// <summary>Why nothing can be taken as the file is, and the way out, or null.</summary>
+    internal string? Stands => Changes.Unreadable is { } unreadable ? $"{UseText.CantReadEnv(unreadable)} {Strings.CorrectOrPutBack}"
+        : Changes.Refusal is not { } refusal ? null
+        : Rows.Any(row => row.IsRefused) ? Strings.CorrectThenTake
+        : UseText.CantBeTaken(refusal);
+
+    internal bool HasStands => Stands is not null;
 
     [ObservableProperty]
     internal partial IReadOnlyList<HandEditRow> Rows { get; private set; } = [];
@@ -45,9 +72,9 @@ internal sealed partial class HandEditsViewModel : ObservableObject, IDisposable
 
     internal string RevealLabel => Reveals ? Strings.HideValues : Strings.RevealValues;
 
-    internal IRelayCommand PutBack { get; }
+    internal IAsyncRelayCommand PutBack { get; }
 
-    internal IRelayCommand Take { get; }
+    internal IAsyncRelayCommand Take { get; }
 
     internal IRelayCommand Cancel { get; }
 
@@ -71,31 +98,38 @@ internal sealed partial class HandEditsViewModel : ObservableObject, IDisposable
     {
         List<HandEditRow> rows = [];
 
-        foreach (var edit in _edits)
+        foreach (var edit in Changes.Edits)
         {
-            var ours = _table.SavedCell(edit.Key, _folder.Environment);
-            var theirs = edit.Value?.Compose();
+            var ours = _table.SavedCell(edit.Key, Changes.Environment);
+            var theirs = edit.Value;
             var hidden = ours?.Row.IsHidden == true || (theirs is not null && ProjectTable.IsSecret(edit.Key, theirs));
             HoldsSecrets |= hidden;
             rows.Add(new HandEditRow(
                 EntryNameSanitizer.Sanitize(edit.Key).Text,
                 TableKeyIcon.For(edit.Key),
                 Side(ours is null ? null : _table.ReadSaved(ours), hidden),
-                Side(theirs, hidden)));
+                Side(theirs, hidden),
+                edit.Refusal is { } refusal ? UseText.CantBeTaken(refusal) : null,
+                NoteOf(edit)));
         }
 
-        Rows = rows;
+        // What stands against taking them is seen without scrolling to it.
+        Rows = [.. rows.OrderByDescending(row => row.IsRefused)];
 
         TableValue Side(string? value, bool hidden) => value is null ? TableValue.NotThere : TableValue.Of(value, hidden, Reveals);
+    }
+
+    // What taking a change does beyond this environment.
+    private string? NoteOf(HandEdit edit)
+    {
+        List<string> others = [.. edit.AlsoIn.Select(place => ProjectFilesViewModel.Shown(place.Project == _table.Project ? place.Environment : $"{place.Project}/{place.Environment}"))];
+        var notes = string.Join(' ', ((string?[])[others.Count > 0 ? UseText.TakingChangesToo(UseText.And(others)) : null, edit.ChangedInKeypasteToo ? Strings.ChangedInKeypasteToo : null]).OfType<string>());
+        return edit.Refusal is null && notes.Length > 0 ? notes : null;
     }
 
     public void Dispose()
     {
         Rows = [];
-
-        foreach (var edit in _edits)
-        {
-            edit.Dispose();
-        }
+        Changes = new HandChanges([]);
     }
 }

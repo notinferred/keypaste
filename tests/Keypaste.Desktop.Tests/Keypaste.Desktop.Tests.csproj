@@ -28,6 +28,8 @@
     <Compile Include="../Keypaste.Core.Tests/PublisherMetadata.cs" Link="PublisherMetadata.cs" />
     <!-- Every vault these tests create takes a token Argon2 cost, so the suite does not pay the production cost per vault. -->
     <Compile Include="../Keypaste.Core.Tests/CheapKeyDerivation.cs" Link="CheapKeyDerivation.cs" />
+    <!-- A folder that is a git repository. -->
+    <Compile Include="../Keypaste.Core.Tests/GitFolder.cs" Link="GitFolder.cs" />
     <!-- A project's variables written as env set writes them, for fixtures. -->
     <Compile Include="../Keypaste.Core.Tests/ProjectVariables.cs" Link="ProjectVariables.cs" />
     <!-- A copied reference read back as an agent's run reads it. -->

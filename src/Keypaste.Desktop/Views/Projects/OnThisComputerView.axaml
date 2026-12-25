@@ -31,6 +31,13 @@
                         <TextBlock Classes="mono" Text="{Binding Path}" />
                         <TextBlock Classes="caption" Text="{Binding Lacks}" ctl:MachineRuns.Words="{Binding MachineWords}" IsVisible="{Binding HasLacks}" />
                         <TextBlock Classes="caption" Text="{Binding OnDisk}" ctl:MachineRuns.Words="{Binding MachineWords}" IsVisible="{Binding IsOnDisk}" />
+                        <ItemsControl ItemsSource="{Binding Notes}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProjectFolderNote">
+                              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Text}" ctl:MachineRuns.Words="{Binding MachineWords}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                       </StackPanel>
                       <StackPanel Grid.Column="2" Classes="folder-state" Classes.needs-you="{Binding NeedsYou}">
                         <ctl:KpIcon Classes="small success" Icon="check" IsVisible="{Binding IsUpToDate}" />

@@ -164,7 +164,7 @@ public sealed class ProjectsJourneyTests
                 Assert.True(File.Exists(dotEnv));
                 Assert.Equal(_imported, unlocked.ReadField(Own("IMPORTED_KEY"), "IMPORTED_KEY"));
 
-                // The .env of the project's folder: a check that is cancelled writes nothing, and its import links the folder.
+                // The .env of the project's folder: a check that is cancelled writes nothing, and its import keeps that file up to date.
                 picker.DotEnvPath = Path.Combine(billingDirectory, ".env");
                 Press(main, Named<Button>(main, "ImportEnv"));
                 await Until(() => project.IsImporting, () => screen.Error ?? "no import check");
@@ -175,7 +175,10 @@ public sealed class ProjectsJourneyTests
                 Press(main, Named<Button>(main, "ConfirmImport"));
                 Assert.Null(screen.Error);
                 Assert.Equal(_moved, unlocked.ReadField(Own("FOLDER_KEY"), "FOLDER_KEY"));
-                Assert.Equal([billingDirectory], project.Files.Folders.Select(folder => folder.Path));
+                await Until(() => project.Files.Rows is [{ IsUpToDate: true }], () => screen.Error ?? "the folder's .env is not kept");
+                Assert.Equal(PathIdentity.Canonical(billingDirectory), Assert.Single(project.Files.Folders).Path);
+                Assert.Contains(_moved, File.ReadAllText(Path.Combine(billingDirectory, ".env")), StringComparison.Ordinal);
+                Assert.Contains(_imported, File.ReadAllText(Path.Combine(billingDirectory, ".env")), StringComparison.Ordinal);
 
                 // What the app wrote is what an agent's run resolves.
                 using (var reread = ClaimedVault.Open(vault, TempVault.Password))
