@@ -1,6 +1,6 @@
 # Upgrade vaults
 
-Each `v<version>/vault.kdbx` was written by that published release's own CLI, and `v1.0.2/notes.kdbx` by its own library, holding the shapes of keypaste's own data the vault upgrade converts (`Keypaste.Core.Upgrades`), and is never changed afterwards. `VaultUpgradeTests`, the CLI's and the app's upgrade tests and `KeePassXC/UpgradeTests` copy it and upgrade the copy. When no supported vault needs the upgrade any more, the upgrade and its vaults here are removed together.
+Each `v<version>/vault.kdbx` was written by that published release's own CLI, and `v1.0.2/notes.kdbx` and `v1.0.2/rules/` by its own library, holding the shapes of keypaste's own data the vault upgrade converts (`Keypaste.Core.Upgrades`), and is never changed afterwards. `VaultUpgradeTests`, the CLI's and the app's upgrade tests and `KeePassXC/UpgradeTests` copy it and upgrade the copy. When no supported vault needs the upgrade any more, the upgrade and its vaults here are removed together.
 
 The master password of every vault here is `keypaste-fixture-password`. These are test data and hold no real secret.
 
@@ -38,3 +38,12 @@ printf '%s\n%s\n' $P "kp:///env/shop/.env#API_KEY" | keypaste set ops/Deploy --f
 | | `BANNER`, several lines | none | masked |
 
 `v1.0.2/vault.kdbx` holds the home items `env/shop/.env` (`API_KEY`, `DATABASE_URL`, `GITHUB_2FA` and the lower-case `api_url`) and `env/shop/.env.prod` (`API_KEY`), the project's record with its variables' IDs, a `kp:///` reference to a home item's variable, an untyped setup key under a custom name, untyped plain and protected fields, and an attachment. 1.0.2's CLI wrote no field type; the tests add the `hidden` and `multiline` tokens its app's Type menu wrote, as that app wrote them.
+
+`v1.0.2/rules/` holds a vault and the rules 1.0.2 sealed for it. It was made on 2026-12-25 on GitHub's Linux runner by a small program built against the `Keypaste.Core` of the tag `v1.0.2`, through the calls that app made (`SealedAgentRules.TryChange`). The published 1.0.2 lists these rules with `keypaste agents`, and refuses a file that says `format = 2`.
+
+| File | What it is |
+|---|---|
+| `vault.kdbx` | A login, a card, an identity, a login in the project `shop` and that project's variables |
+| `agents.toml` | The rules, which 1.0.2 kept as `agents/<vault key>.toml` |
+| `agents.id` | The ID of the keypaste folder they were sealed in |
+| `answers.tsv` | What 1.0.2 answered each agent for each field; an empty agent is one with no rules of its own |

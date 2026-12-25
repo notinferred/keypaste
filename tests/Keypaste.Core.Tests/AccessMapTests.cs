@@ -970,14 +970,11 @@ public sealed class AccessMapTests : IDisposable
             shop.AddEntry(entry, true);
             entry.Strings.Set(PwDefs.TitleField, new ProtectedString(false, ".env"));
             entry.Strings.Set("BLOCKED", new ProtectedString(true, "x"));
-            entry.Strings.Set("RECORDED", new ProtectedString(true, "y"));
+            entry.Strings.Set("OTHER", new ProtectedString(true, "y"));
             entry.AddTag("env:shop");
             home = entry.Uuid.ToHexString().ToLowerInvariant();
         });
-        var rules = AgentRules.Defaults
-            .Setting(new TypeRule(_secret, null, ThisVault: false, null, AccessRule.Ask), AccessRule.Block, confirmed: true)
-            .Remembering(new RememberedAnswer(_agent.Name!, home, RequestSubject.OfField("BLOCKED"), AccessRule.Block), confirmed: true)
-            .Confirming(new ConfirmedType(home, "RECORDED", FieldType.Secret));
+        EarlierRules rules = new([], [new(_agent.Name!, Run: null)], [new(_agent.Name!, home, "BLOCKED", AccessRule.Block)]);
         var text = new RuledType(FieldType.Text);
 
         using var vault = ClaimedVault.Open(path, EnvStoreTests.MasterPassword);
@@ -985,11 +982,11 @@ public sealed class AccessMapTests : IDisposable
         var identity = VaultIdentity.Of(_directory, path);
         var items = vault.ReadAccessPlaces().Items;
         string Own(string field) => items.Single(item => item.Subjects.Contains(RequestSubject.OfField(field))).Id;
-        Assert.DoesNotContain(home, new[] { Own("BLOCKED"), Own("RECORDED") });
-        FieldKind[] fields = [new(Own("BLOCKED"), "BLOCKED", text), new(Own("RECORDED"), "RECORDED", text)];
-        var converted = LinkedAccess.Read(vault, identity, AccessConversion.Convert(rules, AccessMaps.Known(vault, Id, identity), fields, [home]));
+        Assert.DoesNotContain(home, new[] { Own("BLOCKED"), Own("OTHER") });
+        (string Item, RequestSubject Field)[] fields = [(Own("BLOCKED"), "BLOCKED"), (Own("OTHER"), "OTHER")];
+        var converted = LinkedAccess.Read(vault, identity, AccessConversion.Convert(rules, AccessMaps.Known(vault, Id, identity), items));
 
-        Assert.All(fields, field => Assert.Equal(AccessRule.Block, converted.Request(_agent, AccessActions.Read, field.Item, field.Field, text)!.Decide(default).Answer));
+        Assert.Equal([AccessRule.Block, AccessRule.Ask], fields.Select(field => converted.Request(_agent, AccessActions.Read, field.Item, field.Field, text)!.Decide(default).Answer));
         Assert.Empty(converted.Attention);
     }
 
@@ -1001,8 +998,8 @@ public sealed class AccessMapTests : IDisposable
     {
         var home = new string('b', 32);
         var item = isOwnItem ? SplitVariable.IdOf(Guid.ParseExact(home, "N"), "KEY").ToString("N") : home;
-        var rules = AgentRules.Defaults.Remembering(new RememberedAnswer(_agent.Name!, home, RequestSubject.OfField("KEY"), AccessRule.Block), confirmed: true);
-        var converted = AccessConversion.Convert(rules, AccessMaps.Known("v"), [], [home]);
+        EarlierRules rules = new([], [new(_agent.Name!, Run: null)], [new(_agent.Name!, home, "KEY", AccessRule.Block)]);
+        var converted = AccessConversion.Convert(rules, AccessMaps.Known("v"), []);
         var back = AccessMaps.Of("v", [], [new MappedItem(item, new EntryName("services", "KEY"), [], []) { Subjects = ["KEY"] }]);
         Assert.Equal(AccessRule.Block, back.Follow(converted).Request(_agent, AccessActions.Read, item, "KEY", _secret)!.Decide(default).Answer);
     }

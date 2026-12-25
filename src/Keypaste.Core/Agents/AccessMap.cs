@@ -13,6 +13,9 @@ internal sealed record MappedItem(string Id, EntryName? Name, IReadOnlyList<stri
     /// <summary>What it holds that says which projects it is in, or null for one not made yet, which goes where its tags say.</summary>
     internal IdentifiedItem? Held { get; init; }
 
+    /// <summary>What it is for; none for one not made yet.</summary>
+    internal ItemKind Kind { get; init; }
+
     /// <summary>Its custom fields and attachments.</summary>
     internal IReadOnlyList<RequestSubject> Subjects { get; init; } = [];
 }

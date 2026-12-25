@@ -92,6 +92,9 @@ public sealed record RulesFileRead(AgentRules Rules, string? Seal, bool Present)
     /// switch, each rule by category and each remembered answer but an Always block (<see cref="AgentRulesUpgrade"/>).
     /// </summary>
     public int Reset { get; init; }
+
+    /// <summary>What a file without a format version says in full, which <see cref="Rules"/> leaves out; null for any other.</summary>
+    internal EarlierRules? Earlier { get; init; }
 }
 
 /// <summary>
@@ -320,14 +323,14 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
         if (!Toml.TryDecode(bytes, _limits, out var text, out var error)
             || !Toml.TryParse(text, _limits, out var document, out error)
-            || !TryParse(document, out var rules, out var seal, out var covered, out var reset, out error))
+            || !TryParse(document, out var rules, out var seal, out var covered, out var reset, out var earlier, out error))
         {
             read = null;
             problem = $"{path}: {error}";
             return false;
         }
 
-        read = new RulesFileRead(rules, seal, Present: true) { Covered = covered, Reset = reset };
+        read = new RulesFileRead(rules, seal, Present: true) { Covered = covered, Reset = reset, Earlier = earlier };
         problem = string.Empty;
         return true;
     }
@@ -792,12 +795,13 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
     private static bool CanWrite(string value) => new TomlWriter(_limits).CanWrite(_nameKey, value);
 
-    private static bool TryParse(TomlDocument document, [NotNullWhen(true)] out AgentRules? rules, out string? seal, out string covered, out int reset, out string error)
+    private static bool TryParse(TomlDocument document, [NotNullWhen(true)] out AgentRules? rules, out string? seal, out string covered, out int reset, out EarlierRules? earlier, out string error)
     {
         rules = null;
         seal = null;
         covered = string.Empty;
         reset = 0;
+        earlier = null;
         var parsed = AgentRules.Defaults;
         List<KnownAgent> agents = [];
         List<TypeRule> typeRules = [];
@@ -937,20 +941,29 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
-        var earlier = retired.Format is null;
-        List<RememberedAnswer> kept = earlier ? answers.FindAll(AgentRulesUpgrade.Survives) : answers;
-        rules = (parsed with { Agents = agents }).Read(typeRules, records, recordsFull, kept, earlier ? [] : picks);
+        var isEarlier = retired.Format is null;
+        List<RememberedAnswer> kept = isEarlier ? answers.FindAll(AgentRulesUpgrade.Survives) : answers;
+        rules = (parsed with { Agents = agents }).Read(typeRules, records, recordsFull, kept, isEarlier ? [] : picks);
 
-        if (earlier)
+        if (isEarlier)
         {
             retired.Answers = answers;
             retired.Picks = picks;
+            earlier = new EarlierRules(
+                [
+                    .. retired.Rules.Where(rule => AgentRulesUpgrade.IsRetiredAgentKey(rule.Key)).Select(rule => new EarlierRule(null, AgentRulesUpgrade.CategoryOf(rule.Key), Ruled(rule.Text))),
+                    .. retired.Agents.Select(rule => new EarlierRule(rule.Agent, AgentRulesUpgrade.CategoryOf(rule.Key), Ruled(rule.Text))),
+                ],
+                agents,
+                answers);
         }
 
         covered = Covered(rules, numberedRuns, retired, fills);
-        reset = earlier ? retired.Rules.Count + retired.Agents.Count + (answers.Count - kept.Count) + picks.Count : 0;
+        reset = isEarlier ? retired.Rules.Count + retired.Agents.Count + (answers.Count - kept.Count) + picks.Count : 0;
         error = string.Empty;
         return true;
+
+        static AccessRule Ruled(string word) => TryWord(word, out var rule) ? rule : throw new ArgumentException($"{word} is no rule", nameof(word));
     }
 
     private static bool TryRules(TomlTable table, AgentRules start, Retired retired, out AgentRules rules, out string error)

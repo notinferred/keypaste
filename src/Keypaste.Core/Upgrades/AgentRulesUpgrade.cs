@@ -48,8 +48,13 @@ internal static class AgentRulesUpgrade
     /// <summary>The username setting, which only <c>[[rules]]</c> held.</summary>
     internal const string UsernameKey = "username";
 
-    // The category keys in the order those builds wrote them.
+    // The category keys, in the order those builds wrote them and EarlierCategory lists them.
     private static readonly string[] _categoryKeys = ["password", "custom", "variable", "card", "identity", "totp", "notes", "attachment"];
+
+    /// <summary>The category a key names.</summary>
+    /// <param name="key">A key <see cref="IsRetiredAgentKey"/> takes.</param>
+    /// <returns>The category.</returns>
+    internal static EarlierCategory CategoryOf(string key) => (EarlierCategory)Array.IndexOf(_categoryKeys, key);
 
     /// <summary>Whether a key is one an earlier build wrote in <c>[[rules]]</c>.</summary>
     /// <param name="key">The key.</param>

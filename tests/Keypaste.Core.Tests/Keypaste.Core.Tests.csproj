@@ -19,6 +19,7 @@
   <ItemGroup>
     <None Include="ReleaseVaults/*/*.kdbx" CopyToOutputDirectory="PreserveNewest" />
     <None Include="UpgradeVaults/*/*.kdbx" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="UpgradeVaults/*/rules/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The programs these tests start, such as the child an agent's run starts in the capture tests: built beside them, never referenced. -->

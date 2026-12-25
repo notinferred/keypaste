@@ -142,6 +142,25 @@ public enum StageKind
     Production = 2,
 }
 
+/// <summary>Fields by where they are rather than by their type, as keypaste 1.0.2 grouped them for its rules; a field can be in two.</summary>
+public enum FieldGroup
+{
+    /// <summary>Each item's password.</summary>
+    Passwords = 0,
+
+    /// <summary>A project's keys: the custom fields of an item in one.</summary>
+    ProjectKeys = 1,
+
+    /// <summary>The custom fields of a card in no project.</summary>
+    CardFields = 2,
+
+    /// <summary>The custom fields of an identity in no project.</summary>
+    IdentityFields = 3,
+
+    /// <summary>The custom fields of every item in no project, a card's and an identity's among them.</summary>
+    CustomFields = 4,
+}
+
 /// <summary>What a project and stage were called when last seen, for a person to read; <see cref="AccessPlace.Project"/> says which they are.</summary>
 /// <param name="Project">The project's name.</param>
 /// <param name="Stage">The stage's name, or null for the whole project.</param>
@@ -204,15 +223,19 @@ public sealed record AccessPlace
     /// <summary>One field of <see cref="Item"/>.</summary>
     public RequestSubject? Field { get; init; }
 
+    /// <summary>One group of fields of every item, in <see cref="Vault"/> or in every vault. No narrower part goes with it.</summary>
+    public FieldGroup? Fields { get; init; }
+
     /// <summary>What one <c>--expose</c> pattern reaches, kept as the pattern since it also covers items added later. A project is named by <see cref="Project"/>, never by the pattern.</summary>
     public string? Pattern { get; init; }
 
     /// <summary>Whether it has a part narrower than a vault.</summary>
-    internal bool IsPartOfAVault => Project is not null || Names is not null || Stages is not null || Folder is not null || Item is not null || Pattern is not null;
+    internal bool IsPartOfAVault => Project is not null || Names is not null || Stages is not null || Folder is not null || Item is not null || Fields is not null || Pattern is not null;
 
     /// <summary>Whether the parts fit together: a stage a project's, a field an item's, what is in sight or in a folder going by that alone, and whatever has an ID in one vault.</summary>
     internal bool IsWhole =>
         (Stage is null || Project is not null) && (Field is null || Item is not null)
+        && (Fields is null || !(this with { Fields = null }).IsPartOfAVault)
         && !(InSight && IsPartOfAVault) && (Folder is null || (Project is null && Names is null))
         && (Vault is not null || (Project is null && Names is null && Folder is null && Item is null))
         && (Pattern is null || !EntryExposure.TryReadProject(Pattern, out _, out _, out _));
@@ -268,12 +291,6 @@ public sealed record SuggestSentence(string Id, Who Who, SuggestWhen When);
 /// <param name="Project">The project.</param>
 /// <param name="Stage">The stage.</param>
 public sealed record KeyStage(string Project, string Stage);
-
-/// <summary>A kind of value one field holds, or held.</summary>
-/// <param name="Item">The item's UUID as hex, lower-case.</param>
-/// <param name="Field">The field.</param>
-/// <param name="Kind">The kind.</param>
-public sealed record FieldKind(string Item, RequestSubject Field, RuledType Kind);
 
 /// <summary>An item in one of the stages it is judged by.</summary>
 /// <param name="Item">The item, with an empty ID for one not made yet.</param>

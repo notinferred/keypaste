@@ -109,7 +109,6 @@ public sealed class LinkedAccess
     private readonly VaultInUse _vault;
     private readonly IReadOnlyList<PlacedSentence> _access;
     private readonly IReadOnlyList<PlacedSentence> _seen;
-    private readonly ILookup<string, FieldKind> _keptKinds;
     private readonly IReadOnlySet<string> _production;
 
     internal LinkedAccess(AccessMap map, AccessSentences sentences, bool hasChanged, IReadOnlyList<PlacedSentence> access, IReadOnlyList<PlacedSentence> seen, VaultInUse vault, IReadOnlySet<string> production)
@@ -121,7 +120,6 @@ public sealed class LinkedAccess
         _seen = seen;
         _vault = vault;
         _production = production;
-        _keptKinds = sentences.KeptKinds.ToLookup(kept => kept.Item, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>Reads what sentences mean in the open vault, which writes nothing.</summary>
@@ -390,16 +388,8 @@ public sealed class LinkedAccess
         }
     }
 
-    internal AccessDecision Decide(AccessRequest request, DateTimeOffset now) => Strictest(
-        (from judged in request.JudgedIn
-         from kind in KindsOf(request, judged.Item)
-         select DecideIn(new Case(request, kind, judged, now)))
-        .Concat(from judged in request.JudgedIn
-                where !YesesOn(_access, new Case(request, request.Kind, judged, now), request.Action).Exists(placed => placed.Place.Field is not null)
-                from kind in LostKindsOf(request, judged.Item)
-                let decided = DecideIn(new Case(request, kind, judged, now))
-                where decided.Answer != AccessRule.Allow
-                select decided with { Answer = AccessRule.Ask }));
+    internal AccessDecision Decide(AccessRequest request, DateTimeOffset now) =>
+        Strictest(request.JudgedIn.Select(judged => DecideIn(new Case(request, request.Kind, judged, now))));
 
     internal (Sight Sight, string? By) Sees(AccessRequest request, DateTimeOffset now)
     {
@@ -411,7 +401,7 @@ public sealed class LinkedAccess
         decisions.OrderByDescending(decision => DecidedRule.Strictness(decision.Answer)).ThenBy(decision => decision.By, StringComparer.Ordinal).FirstOrDefault()
         ?? new AccessDecision(AccessRule.Block, null);
 
-    /// <summary>A request in one of the stages and as one of the kinds it is judged by.</summary>
+    /// <summary>A request in one of the stages it is judged in.</summary>
     /// <param name="Request">The request.</param>
     /// <param name="Kind">The kind.</param>
     /// <param name="Judged">The item and where.</param>
@@ -423,15 +413,6 @@ public sealed class LinkedAccess
 
         internal ItemPlace? In => Judged.In;
     }
-
-    private IEnumerable<RuledType> KindsOf(AccessRequest request, MappedItem item) =>
-        _keptKinds[item.Id].Where(kept => kept.Field == request.Field).Select(kept => kept.Kind).Prepend(request.Kind).Distinct();
-
-    /// <summary>The kinds kept for a field the item no longer has, which one it isn't known to have had may be, renamed.</summary>
-    private IEnumerable<RuledType> LostKindsOf(AccessRequest request, MappedItem item) =>
-        request.Field.IsCustom && !_keptKinds[item.Id].Any(kept => kept.Field == request.Field)
-            ? _keptKinds[item.Id].Where(kept => kept.Field.IsCustom && !item.Subjects.Contains(kept.Field)).Select(kept => kept.Kind).Distinct()
-            : [];
 
     private AccessDecision SeenIn(Case asked)
     {
@@ -563,6 +544,7 @@ public sealed class LinkedAccess
             && (!place.InSight || asked.IsShown)
             && (place.Item is null || string.Equals(place.Item, item.Id, StringComparison.Ordinal))
             && (place.Field is null || (isNever ? field.IsUnderBlockOf(place.Field) : field == place.Field))
+            && (place.Fields is not { } group || IsIn(group, asked, placed.Answer == AccessRule.Allow))
             && (place.Folder is null || item.Folders.Contains(place.Folder, StringComparer.Ordinal))
             && (place.Pattern is null || (placed.Pattern is { } pattern && item.Name is { } name && IsReached(pattern.Reach(name, item.Tags), field, isNever)))
             && ((place.Stages is null && place.Project is null && place.Names is null) || IsWhere(placed, asked.In) || IsByDoubt(placed, asked));
@@ -578,6 +560,26 @@ public sealed class LinkedAccess
     /// <summary>Whether an ask or never holds because the item left its place, or may be in it, and not because of where it is asked for.</summary>
     private bool IsByDoubt(PlacedSentence placed, Case asked) =>
         placed.Answer != AccessRule.Allow && !IsWhere(placed, asked.In) && asked.Judged.Doubted.Any(place => IsWhere(placed, place));
+
+    /// <summary>Whether a field is in a group; in an item that may be in a project or not, in both of the groups it would be in, and in neither for a yes.</summary>
+    private static bool IsIn(FieldGroup group, Case asked, bool isYes)
+    {
+        var field = asked.Request.Field;
+
+        if (group == FieldGroup.Passwords)
+        {
+            return !field.IsAttachment && string.Equals(field.Name, "password", StringComparison.Ordinal);
+        }
+
+        var isDoubted = asked.Judged.Doubted.Count > 0;
+        return field is { IsAttachment: false, IsCustom: true } && !(isYes && isDoubted) && group switch
+        {
+            FieldGroup.ProjectKeys => asked.In is not null || isDoubted,
+            FieldGroup.CardFields => asked is { In: null, Item.Kind: ItemKind.Card },
+            FieldGroup.IdentityFields => asked is { In: null, Item.Kind: ItemKind.Identity },
+            _ => asked.In is null,
+        };
+    }
 
     /// <summary>Whether what a pattern reaches of an item covers a field; a never takes the whole item.</summary>
     private static bool IsReached(ExposureReach reach, RequestSubject field, bool isNever) =>
@@ -599,6 +601,7 @@ public sealed class LinkedAccess
         if (inner.State == PlaceState.Unknown || IsByDoubt(inner, asked) || (small.Item is null && IsByDoubt(outer, asked))
             || (wide.Item is not null && small.Item is null)
             || (wide.Field is not null && small.Field != wide.Field)
+            || (wide.Fields is not null && small.Fields != wide.Fields && small.Field is null)
             || (outer.Kind is not null && inner.Kind is null && (small.Field is null || wide.Field is not null)))
         {
             return false;

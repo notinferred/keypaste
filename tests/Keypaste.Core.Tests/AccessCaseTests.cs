@@ -200,37 +200,6 @@ public sealed class AccessCaseTests : IDisposable
         Assert.Equal(AccessRule.Ask, other.Follow(kept).Request(_agent, AccessActions.Read, _b, "KEY", _secret)!.Decide(default).Answer);
     }
 
-    /// <summary>What a set answer refuses for a field whose recorded kind differs from the kind it has now.</summary>
-    [Fact]
-    public void Conversion_KeepsARefusalByTheRecordedKind()
-    {
-        var rules = AgentRules.Defaults
-            .Setting(new TypeRule(_secret, null, ThisVault: false, null, AccessRule.Ask), AccessRule.Block, confirmed: true)
-            .Confirming(new ConfirmedType(_a, "KEY", FieldType.Secret));
-        Assert.Equal(AccessRule.Block, rules.Decide(_agent.Name, _a, "KEY", FieldType.Text, []).Rule);
-        Assert.Equal(AccessRule.Block, Converted(rules, FieldType.Text, null));
-    }
-
-    [Fact]
-    public void Conversion_KeepsARefusalWhereRecordsAreFull()
-    {
-        var rules = AgentRules.Defaults.Setting(new TypeRule(_secret, null, ThisVault: false, null, AccessRule.Ask), AccessRule.Block, confirmed: true).WithRecordsFull();
-        Assert.Equal(AccessRule.Block, rules.Decide(_agent.Name, _a, "KEY", FieldType.Text, []).Rule);
-        Assert.Equal(AccessRule.Block, Converted(rules, FieldType.Text, null));
-    }
-
-    /// <summary>Asked for in another of its projects, a shared item goes by that one.</summary>
-    [Theory]
-    [InlineData(null, AccessRule.Block)]
-    [InlineData("shop", AccessRule.Block)]
-    [InlineData("blog", AccessRule.Ask)]
-    public void Conversion_KeepsAProjectsRefusalForASharedItem(string? asked, AccessRule expected)
-    {
-        var rules = AgentRules.Defaults.Setting(new TypeRule(null, null, ThisVault: false, "shop", AccessRule.Ask), AccessRule.Block, confirmed: true);
-        Assert.Equal(AccessRule.Block, rules.Decide(_agent.Name, _a, "KEY", FieldType.Secret, ["shop", "blog"]).Rule);
-        Assert.Equal(expected, Converted(rules, FieldType.Secret, asked is null ? null : new KeyStage(asked, "dev"), "env:shop", "env:blog"));
-    }
-
     /// <summary>A deleted project's items come back from Trash with their tags; its yes has ended.</summary>
     [Theory]
     [InlineData(true, null)]
@@ -432,26 +401,6 @@ public sealed class AccessCaseTests : IDisposable
         Assert.Equal(AccessRule.Allow, Decide(Map([Record("p", "shop"), Record("q", "blog")], doubted), written, _a));
     }
 
-    /// <summary>A field judged as the kind it was goes on so once another app renames it: a field that turns up in its place asks.</summary>
-    [Fact]
-    public void AKeptKindWhoseFieldIsGone_HasTheItemsOtherFieldsAsk()
-    {
-        MappedItem Holding(params RequestSubject[] subjects) => Item(_a) with { Subjects = subjects };
-        AccessRule Of(AccessSentences sentences, RequestSubject field, params RequestSubject[] subjects) =>
-            Map([], Holding(subjects)).Follow(sentences).Request(_agent, AccessActions.Read, _a, field, new RuledType(FieldType.Text))!.Decide(default).Answer;
-        var kept = Written(Says("never", _all, AccessRule.Block, AccessPlace.Everywhere) with { Kind = _secret }, Says("wide", _agent, AccessRule.Allow, AccessPlace.Everywhere)) with { KeptKinds = [new FieldKind(_a, "KEY", _secret)] };
-
-        Assert.Equal((AccessRule.Block, AccessRule.Allow), (Of(kept, "KEY", "KEY", "OTHER"), Of(kept, "OTHER", "KEY", "OTHER")));
-        Assert.Equal((AccessRule.Ask, AccessRule.Allow), (Of(kept, "RENAMED", "RENAMED", "OTHER"), Of(kept, "username", "RENAMED", "OTHER")));
-
-        var named = kept with { Access = [.. kept.Access, Says("named", _agent, AccessRule.Allow, new AccessPlace { Vault = _key, Item = _a, Field = "RENAMED" })] };
-        Assert.Equal((AccessRule.Allow, AccessRule.Ask), (Of(named, "RENAMED", "RENAMED", "OTHER"), Of(named, "OTHER", "RENAMED", "OTHER")));
-
-        // One that says its kind settles it as well.
-        named = named with { Access = [.. named.Access.Select(sentence => sentence.Id == "named" ? sentence with { Kind = new RuledType(FieldType.Text) } : sentence)] };
-        Assert.Equal((AccessRule.Allow, AccessRule.Ask), (Of(named, "RENAMED", "RENAMED", "OTHER"), Of(named, "OTHER", "RENAMED", "OTHER")));
-    }
-
     /// <summary>A name read in a file that only has the vault's path is another project's, so the sentence isn't bound to it.</summary>
     [Fact]
     public void ANeverCarriedOverByName_IsBoundToNothingInAnotherVaultsFile()
@@ -582,12 +531,6 @@ public sealed class AccessCaseTests : IDisposable
     private static string Id => "real";
 
     private VaultIdentity Identity => VaultIdentity.Of(_directory, _vault.Path);
-
-    private static AccessRule Converted(AgentRules rules, FieldType type, KeyStage? asked, params string[] tags)
-    {
-        var map = Map([Record("p", "shop"), Record("q", "blog")], Item(_a, tags));
-        return map.Follow(AccessConversion.Convert(rules, AccessMaps.Known(_key), [new FieldKind(_a, "KEY", new RuledType(type))], [])).Request(_agent, AccessActions.Read, _a, "KEY", new RuledType(type), asked)!.Decide(default).Answer;
-    }
 
     private AccessPlace Real(string project, string? stage = null) => AccessMaps.PlaceIn(_vault, Id, project, stage);
 

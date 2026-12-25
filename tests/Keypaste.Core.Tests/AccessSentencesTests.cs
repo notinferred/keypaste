@@ -387,16 +387,17 @@ public sealed class AccessSentencesTests
         Assert.Equal(AccessRule.Block, Ask(map.Follow(never with { Stages = [new KnownStage("stage4", IsProduction: true)] }), _claude, AccessActions.Commands, _inDev, _secret).Answer);
     }
 
+    /// <summary>A yes for a project's stage doesn't open what a never on every project's keys refuses, and one naming the key does.</summary>
     [Fact]
-    public void AFieldWithAKeptKind_StaysUnderItsBlock_WhateverTypeItGets()
+    public void ANeverForAGroupOfFields_GivesWayOnlyToTheFieldItself()
     {
-        var never = Over(Says(_all, AccessActions.Use, _everywhere, AccessRule.Block, _secret), Says(_claude, AccessActions.Use, _shopfront, AccessRule.Allow));
-        var kept = _map.Follow(never with { KeptKinds = [new FieldKind(_inDev.ToUpperInvariant(), RequestSubject.OfField(_key), _secret)] });
-        var text = new RuledType(FieldType.Text);
+        var never = Says(_all, AccessActions.Use, new AccessPlace { Vault = _vault, Fields = FieldGroup.ProjectKeys }, AccessRule.Block);
+        var stage = Says(_claude, AccessActions.Use, _shopfrontDev, AccessRule.Allow);
+        var key = Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Item = _inDev, Field = _key }, AccessRule.Allow);
 
-        Assert.Equal(AccessRule.Allow, Ask(_map.Follow(never), _claude, AccessActions.Commands, _inDev, text).Answer);
-        Assert.Equal(AccessRule.Block, Ask(kept, _claude, AccessActions.Commands, _inDev, text).Answer);
-        Assert.Equal(AccessRule.Allow, Ask(kept, _claude, AccessActions.Commands, _inProd, text).Answer);
+        Assert.Equal(AccessRule.Block, Ask(_map.Follow(Over(never, stage)), _claude, AccessActions.Commands, _inDev, _secret).Answer);
+        Assert.Equal(AccessRule.Allow, Ask(_map.Follow(Over(never, key)), _claude, AccessActions.Commands, _inDev, _secret).Answer);
+        Assert.Equal(AccessRule.Ask, Ask(_map.Follow(Over(never)), _claude, AccessActions.Commands, _login, _secret).Answer);
     }
 
     /// <summary>One about a kind of value in a field is more exact than one about the field.</summary>
@@ -443,7 +444,7 @@ public sealed class AccessSentencesTests
         [
             _everywhere, _shopfront, _shopfrontDev, _shopfrontProd, _production, new() { Stages = StageKind.Any }, new() { Stages = StageKind.Development },
             new() { Vault = _vault }, new() { Vault = _vault, Item = _inBoth }, new() { Vault = _vault, Item = _inBoth, Field = _key }, new() { Vault = _vault, Project = "blogblog" }, new() { Pattern = "env/**" },
-            new() { Vault = _vault, Folder = _work }, _inSight, new() { Vault = _vault, InSight = true },
+            new() { Vault = _vault, Folder = _work }, new() { Fields = FieldGroup.ProjectKeys }, new() { Vault = _vault, Fields = FieldGroup.CustomFields }, _inSight, new() { Vault = _vault, InSight = true },
         ];
         List<(Who Who, AccessActions Action, string Item, RuledType Kind, KeyStage? Asked)> requests =
         [

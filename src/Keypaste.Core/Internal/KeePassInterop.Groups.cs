@@ -476,6 +476,7 @@ internal sealed partial class KeePassInterop
             items.Add(new MappedItem(id, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }, TagsOf(entry), within)
             {
                 Held = Identify(entry),
+                Kind = KindOf(entry),
                 Subjects = [.. entry.Strings.Select(field => field.Key).Where(field => !PwDefs.IsStandardField(field)).Select(RequestSubject.OfField), .. entry.Binaries.Select(attachment => RequestSubject.OfAttachment(attachment.Key))],
             });
         }

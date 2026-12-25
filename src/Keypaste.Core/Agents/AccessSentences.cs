@@ -27,9 +27,6 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     /// <summary>Each vault the sentences were read in, which their places name by <see cref="KnownVault.Id"/>.</summary>
     public IReadOnlyList<KnownVault> Vaults { get; init; } = [];
 
-    /// <summary>Kinds a field is judged as besides its own: those it had when a Block on the kind was carried over, so changing its type doesn't free it.</summary>
-    public IReadOnlyList<FieldKind> KeptKinds { get; init; } = [];
-
     /// <summary>These without the sentences that have ended. keypaste calls it as it locks, and keeps no other sentences where a lock doesn't reach them.</summary>
     /// <param name="now">The time.</param>
     /// <param name="hasLocked">Whether keypaste locked, or was closed, since they were written.</param>
