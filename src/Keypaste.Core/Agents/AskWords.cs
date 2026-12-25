@@ -253,12 +253,15 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     {
         if (name.Field.Length == 0)
         {
-            return [new Word(ShownName.Of(name.Name, room), IsName: true)];
+            return [Within(name.Name, room)];
         }
 
         var field = ShownName.Of(name.Field, _fieldLength);
-        return [new Word(ShownName.Of(name.Name, Math.Max(_shortest, room - field.Length - 1)), IsName: true), new Word(" "), new Word(field, IsName: !name.IsOwnWord)];
+        return [Within(name.Name, Math.Max(_shortest, room - field.Length - 1)), new Word(" "), new Word(field, IsName: !name.IsOwnWord)];
     }
+
+    // Quotation marks around a name take room too.
+    private static Word Within(string name, int room) => new(ShownName.Of(name, room) is var whole && whole.Length > room ? ShownName.Of(name, room - 2) : whole, IsName: true);
 
     // A file goes by its own name and not by that of the variable a command gets it in.
     private static bool IsRenamed(AgentAsk ask, AskedKey key) =>

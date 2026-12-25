@@ -512,7 +512,7 @@ public sealed class AgentCardTests
     public Task Two_rows_that_read_alike_open_Details_with_each_ones_place() => Shown(on => on.PickAlike(), (on, card, _, _) =>
     {
         Assert.True(card.ShowsDetails);
-        Assert.Equal(["Stripe: Clients of the agency, spring", "Stripe: Clients of the agency, summer"], card.Words.Facts.Where(fact => fact.IsKey).Select(fact => $"{fact.Label}: {Word.Join(fact.Text)}"));
+        Assert.Equal(["Stripe: Clients of the agency, first half of spring", "Stripe: Clients of the agency, first half of summer"], card.Words.Facts.Where(fact => fact.IsKey).Select(fact => $"{fact.Label}: {Word.Join(fact.Text)}"));
         Assert.True(on.Card(on.PickFields()).ShowsDetails);
         Assert.False(on.Card(on.Pick()).ShowsDetails);
     });

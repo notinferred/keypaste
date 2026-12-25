@@ -104,7 +104,7 @@ internal sealed class AgentCardSample : IDisposable
     internal AgentAsk TrashShared(int environments) => Ask(AskedFor.Trash, "Nothing uses it any more.", Shop, string.Empty, In("shopfront", "dev", "PAYMENTS_KEY") with { Elsewhere = [.. new[] { ShopProduction, Access.Place("shopfront", "staging"), Production }.Take(environments - 1)] });
 
     /// <summary>Two items of one title in folders whose names differ only in their end.</summary>
-    internal AgentAsk PickAlike() => Pick() with { Reason = "A Stripe key for test payments.", Keys = [Cloudflare with { Title = "Stripe", Where = "Clients of the agency, spring" }, CloudflareLogin with { Title = "Stripe", Where = "Clients of the agency, summer" }] };
+    internal AgentAsk PickAlike() => Pick() with { Reason = "A Stripe key for test payments.", Keys = [Cloudflare with { Title = "Stripe", Where = "Clients of the agency, first half of spring" }, CloudflareLogin with { Title = "Stripe", Where = "Clients of the agency, first half of summer" }] };
 
     /// <summary>Two values of one item.</summary>
     internal AgentAsk PickFields() => Pick() with { Reason = "A Stripe key for test payments.", Keys = [Cloudflare with { Title = "Stripe", IsOnlySecret = false }, Cloudflare with { Title = "Stripe", Field = RequestSubject.OfField("API key"), IsOnlySecret = false }] };
