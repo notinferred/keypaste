@@ -20,7 +20,8 @@ namespace Keypaste.Desktop.Controls;
 /// <para>
 /// <b>It holds no password.</b> The editor sends each key to the <see cref="Sink"/>, a buffer that zeroes what it frees, and draws one
 /// dot per character with its caret among them; the arrows, Home, End and a click move the caret, and typing, Backspace, Delete and paste
-/// act where it stands. Nothing can be selected, cut, copied or undone, and neither this field's peer nor the editor's has a value pattern.
+/// replace a selection or act where it stands. Cut, Copy and undo stay disabled even when the eye is on.
+/// Neither this field's peer nor the editor's has a value pattern.
 /// </para>
 /// <para>
 /// <b>Its eye.</b> Every hidden input has an eye inside its end (DESIGN Interaction 9). It shows the value through a
@@ -48,6 +49,14 @@ internal sealed class MaskedInput : TemplatedControl
     /// <summary>What the eye shows, read only while shown; the sink's entered characters when unset.</summary>
     internal static readonly StyledProperty<IRevealSource?> RevealSourceProperty =
         AvaloniaProperty.Register<MaskedInput, IRevealSource?>(nameof(RevealSource));
+
+    /// <summary>Whether the field stays masked, with no eye, as the unlock card's master password does (DESIGN, browser-field).</summary>
+    internal static readonly StyledProperty<bool> StaysMaskedProperty =
+        AvaloniaProperty.Register<MaskedInput, bool>(nameof(StaysMasked));
+
+    /// <summary>Whether a shown value wraps to its lines, as a secret in Edit does, rather than staying on one.</summary>
+    internal static readonly StyledProperty<bool> DrawsLinesProperty =
+        SecretEditor.DrawsLinesProperty.AddOwner<MaskedInput>();
 
     private SecretEditor? _editor;
     private RevealedValue? _revealed;
@@ -88,6 +97,18 @@ internal sealed class MaskedInput : TemplatedControl
         set => SetValue(RevealSourceProperty, value);
     }
 
+    internal bool StaysMasked
+    {
+        get => GetValue(StaysMaskedProperty);
+        set => SetValue(StaysMaskedProperty, value);
+    }
+
+    internal bool DrawsLines
+    {
+        get => GetValue(DrawsLinesProperty);
+        set => SetValue(DrawsLinesProperty, value);
+    }
+
     /// <summary>The editor the characters are typed into.</summary>
     internal SecretEditor? Editor => _editor;
 
@@ -103,11 +124,8 @@ internal sealed class MaskedInput : TemplatedControl
     /// <summary>The paste this field last started, for a test to await.</summary>
     internal Task PasteCompleted => _editor?.PasteCompleted ?? Task.CompletedTask;
 
-    /// <summary>Pastes where the caret stands, as the paste gesture does, for the Edit menu.</summary>
-    internal void Paste() => _editor?.Paste();
-
-    /// <summary>What its eye shows: <see cref="RevealSource"/>, or what was typed into the sink.</summary>
-    private IRevealSource? Revealing => RevealSource ?? Sink?.RevealEntered();
+    /// <summary>What its eye shows: <see cref="RevealSource"/>, or what was typed into the sink; nothing where the field stays masked.</summary>
+    private IRevealSource? Revealing => StaysMasked ? null : RevealSource ?? Sink?.RevealEntered();
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -119,6 +137,7 @@ internal sealed class MaskedInput : TemplatedControl
         _eye = e.NameScope.Find<RevealButton>("PART_Eye");
         NameEditor();
         AimEye();
+        OnShownChanged();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -140,9 +159,13 @@ internal sealed class MaskedInput : TemplatedControl
 
         base.OnPropertyChanged(change);
 
-        if (change.Property == SinkProperty || change.Property == RevealSourceProperty)
+        if (change.Property == SinkProperty || change.Property == RevealSourceProperty || change.Property == StaysMaskedProperty)
         {
             AimEye();
+        }
+        else if (change.Property == MaskedLengthProperty)
+        {
+            OnShownChanged();
         }
         else if (change.Property == AutomationProperties.NameProperty || change.Property == AutomationProperties.LabeledByProperty)
         {
@@ -161,6 +184,19 @@ internal sealed class MaskedInput : TemplatedControl
         {
             _editor?.Focus(e.NavigationMethod, e.KeyModifiers);
         }
+        else if (ReferenceEquals(e.Source, _editor))
+        {
+            // A refused submission hands the keyboard back without a navigation method.
+            PseudoClasses.Set(":keyboard-edit", e.NavigationMethod != NavigationMethod.Pointer);
+            OnShownChanged();
+        }
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        PseudoClasses.Set(":keyboard-edit", false);
+        OnShownChanged();
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -200,7 +236,15 @@ internal sealed class MaskedInput : TemplatedControl
         base.OnKeyDown(e);
     }
 
-    private void OnShownChanged() => PseudoClasses.Set(":revealed", _revealed is not null && ReferenceEquals(RevealedValue.Shown, _revealed));
+    private void OnShownChanged()
+    {
+        var shown = _revealed is not null && ReferenceEquals(RevealedValue.Shown, _revealed);
+        // The eye owns the reveal. While typing, the editor must draw the same glyphs it hit-tests, and only the editor draws lines.
+        var editing = shown && _editor is { Sink.Length: > 0 } editor && (editor.IsFocused || DrawsLines);
+        _editor?.ShowFromEye(editing ? _revealed : null);
+        PseudoClasses.Set(":revealed", shown && !editing);
+        PseudoClasses.Set(":editing-reveal", editing);
+    }
 
     // The editor is what has the keyboard, so a screen reader names it as it names the field.
     private void NameEditor()

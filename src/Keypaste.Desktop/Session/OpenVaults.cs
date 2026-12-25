@@ -21,7 +21,7 @@ internal sealed record OpenVault(AppVaultSession Session, AppAuthority Authority
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>They lock together.</b> A lock the person or the app makes, the idle lock, Ctrl/Cmd+L, a minimize, closing into the
+/// <b>They lock together.</b> A lock the person or the app makes, the idle lock, Ctrl/Cmd+L, the computer's sleep, its screen lock, closing into the
 /// menu bar or tray and quitting, locks every vault; a lock only one vault's state calls for, <c>keypaste lock</c> naming
 /// it, an access change or a reload refused, locks that vault alone, and so does <see cref="LockAlone"/>. Each person's
 /// action in the window touches every vault, so no vault idles out under a person using another.
@@ -48,14 +48,14 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     /// <param name="serve">Composes the authority serving a session, sharing <see cref="Turns"/> and <see cref="KeysBesides"/>.</param>
     /// <param name="preferences">The preferences whose idle timeout every vault follows as it changes, or null.</param>
     /// <param name="turns">The one prompt queue every open vault's gate takes its turn from, which the prompt on screen counts behind it, or null for one of its own.</param>
-    /// <param name="showForBrowser">Brings keypaste forward for what the person pressed in a page's list, as <see cref="OwnerPairings.Show"/> says, or null where nothing has a window.</param>
+    /// <param name="showForBrowser">Brings keypaste forward for what the person pressed in a page's list, as <see cref="OwnerPairings.ShowAsync"/> says, or null where nothing has a window.</param>
     internal OpenVaults(
         AppVaultSession inView,
         Func<AppVaultSession> newSession,
         Func<OpenVaults, AppVaultSession, AppAuthority> serve,
         DesktopPreferences? preferences = null,
         PromptTurns? turns = null,
-        Action<BrowserShow, string, NewLoginPage>? showForBrowser = null)
+        Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? showForBrowser = null)
     {
         ArgumentNullException.ThrowIfNull(inView);
         ArgumentNullException.ThrowIfNull(newSession);
@@ -100,6 +100,9 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
 
     internal IReadOnlyList<OpenVault> Unlocked => [.. All.Where(vault => vault.Session.IsUnlocked)];
 
+    /// <summary>Whether a person's lock would close anything, one whose unlock waits for Windows Hello or Touch ID included.</summary>
+    internal bool CanLock => All.Any(vault => vault.Session.CanLock);
+
     /// <summary>The vaults the window lists: every one open, but the vault in view while it stays closed.</summary>
     internal IReadOnlyList<OpenVault> Listed
     {
@@ -114,6 +117,9 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
 
     /// <summary>Raised on the locking thread when any open vault locks, after the vaults it locks with have locked.</summary>
     internal event EventHandler<VaultLockReason>? Locked;
+
+    /// <summary>Raised when a lock of any open vault loses a change the window asked for, as <see cref="AppVaultSession.NotSavedAtLock"/> says.</summary>
+    internal event EventHandler<DroppedEdit>? NotSavedAtLock;
 
     /// <summary>Raised on the opening thread when any open vault opens, after a locked place that named its file has given way.</summary>
     internal event EventHandler? Opened;
@@ -149,9 +155,12 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     internal OpenVault? Named(string name) =>
         Listed.FirstOrDefault(vault => PathOf(vault.Session) is { } path && string.Equals(Path.GetFileNameWithoutExtension(path), name, StringComparison.Ordinal));
 
-    /// <summary>Whether a lock for <paramref name="reason"/> locks every vault, as a person's lock and the app's do, rather than one vault's state.</summary>
+    /// <summary>
+    /// Whether one vault's lock for <paramref name="reason"/> locks every other after it, as a person's lock and the app's do, rather than one vault's
+    /// state. The computer's sleep and screen lock reach each vault on their own (<see cref="LockEachAsync"/>).
+    /// </summary>
     internal static bool LocksTogether(VaultLockReason reason) =>
-        reason is VaultLockReason.Idle or VaultLockReason.Manual or VaultLockReason.Minimized or VaultLockReason.Closed or VaultLockReason.Shutdown;
+        reason is VaultLockReason.Idle or VaultLockReason.Manual or VaultLockReason.Closed or VaultLockReason.Shutdown;
 
     /// <summary>Opens a place for another vault: a locked session, with its own claim and authority on its own pipe, unlocked as the first is.</summary>
     /// <returns>The vault's place.</returns>
@@ -240,6 +249,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         var vault = new OpenVault(session, authority, new VaultFileWatch(session));
 #pragma warning restore CA2000
         session.Locked += OnLocked;
+        session.NotSavedAtLock += OnNotSavedAtLock;
         session.Opened += OnOpened;
 
         lock (_gate)
@@ -284,17 +294,52 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     }
 
     /// <summary>Locks every vault for <paramref name="reason"/>.</summary>
-    internal void LockAll(VaultLockReason reason)
+    internal void LockAll(VaultLockReason reason) => LockTogether(All, reason);
+
+    // A connection's save can hold up its vault's endpoint, so every vault closes, and the window hears of it, before any endpoint is waited for.
+    private static void LockTogether(IReadOnlyList<OpenVault> vaults, VaultLockReason reason, Action? said = null)
     {
-        foreach (var vault in All)
+        List<AppVaultSession> closed = [.. vaults.Select(vault => vault.Session).Where(session => session.CloseNow(reason))];
+
+        foreach (var session in closed)
         {
-            vault.Session.Lock(reason);
+            session.SayLocked();
         }
+
+        said?.Invoke();
+
+        foreach (var session in closed)
+        {
+            session.StopServing();
+        }
+    }
+
+    /// <summary>
+    /// Locks the vault at <paramref name="path"/> alone for <c>keypaste lock</c>, in every place that has it open or is unlocking it; on
+    /// any thread.
+    /// </summary>
+    /// <returns>Whether there was anything to lock.</returns>
+    internal bool LockRequested(string path)
+    {
+        var holding = All.Where(vault => vault.Session.Holds(path)).ToList();
+        LockTogether(holding, VaultLockReason.Requested);
+        return holding.Count > 0;
     }
 
     /// <summary>Locks every vault as <see cref="LockAll"/> does, on a thread of its own, for a lock asked on the UI thread.</summary>
     /// <returns>Completes once every vault's endpoint has stopped.</returns>
     internal Task LockAllAsync(VaultLockReason reason) => AppVaultSession.OnItsOwnThread(() => LockAll(reason));
+
+    /// <summary>Locks every vault at once, each on a thread of its own, so none waits for another that is still saving.</summary>
+    /// <param name="reason">Why: the computer's sleep or its screen lock.</param>
+    /// <returns>Completes once every vault has locked and none holds its key.</returns>
+    internal Task LockEachAsync(VaultLockReason reason) => Task.WhenAll(All.Select(vault => LockThenDropKeyAsync(vault.Session, reason)));
+
+    private static async Task LockThenDropKeyAsync(AppVaultSession session, VaultLockReason reason)
+    {
+        await session.LockAsync(reason).ConfigureAwait(false);
+        await session.KeyDropped.ConfigureAwait(false);
+    }
 
     /// <summary>Locks one vault and leaves every other as it is.</summary>
     /// <param name="vault">The vault.</param>
@@ -370,8 +415,9 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
                     NameShown(held) ?? "another vault",
                     identity.Key,
                     () => held.UnlockedFor(lifetime),
-                    Core.Projects.FolderAllowances.For(held.Home, identity, () => held.UnlockedFor(lifetime), save),
-                    save));
+                    Core.Projects.FolderAllowances.For(held.Home, identity, () => held.UnlockedFor(lifetime), save, held.FoldersNotKept(lifetime, identity)),
+                    save,
+                    lifetime.Id));
             }
         }
 
@@ -450,6 +496,12 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
             _preferences.Changed -= OnPreferencesChanged;
         }
 
+        // Every vault closes before any is waited for, and what each left to save finishes meanwhile.
+        foreach (var vault in vaults)
+        {
+            vault.Session.CloseNow(VaultLockReason.Shutdown);
+        }
+
         foreach (var vault in vaults)
         {
             Drop(vault);
@@ -459,23 +511,22 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     private void Drop(OpenVault vault)
     {
         vault.Session.Locked -= OnLocked;
+        vault.Session.NotSavedAtLock -= OnNotSavedAtLock;
         vault.Session.Opened -= OnOpened;
         vault.Watch.Dispose();
         vault.Authority.Dispose();
     }
 
+    private List<OpenVault> LockedWith(object? sender, VaultLockReason reason) =>
+        LocksTogether(reason) && !ReferenceEquals(sender, Volatile.Read(ref _alone)) ? [.. All.Where(vault => !ReferenceEquals(vault.Session, sender))] : [];
+
     private void OnLocked(object? sender, VaultLockReason reason)
     {
-        if (LocksTogether(reason) && !ReferenceEquals(sender, Volatile.Read(ref _alone)))
-        {
-            foreach (var other in All.Where(vault => !ReferenceEquals(vault.Session, sender)))
-            {
-                other.Session.Lock(reason);
-            }
-        }
-
-        Locked?.Invoke(sender, reason);
+        // One closed with these already is not closed again, so each vault's own turn here waits for no other's endpoint.
+        LockTogether(LockedWith(sender, reason), reason, () => Locked?.Invoke(sender, reason));
     }
+
+    private void OnNotSavedAtLock(object? sender, DroppedEdit lost) => NotSavedAtLock?.Invoke(sender, lost);
 
     private void OnOpened(object? sender, EventArgs e)
     {
@@ -505,6 +556,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
             Close(vault);
         }
 
+        _preferences?.PutBack();
         LocalAccount.Hold(session.Home, path);
         Opened?.Invoke(sender, e);
     }

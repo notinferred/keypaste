@@ -168,6 +168,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.All(lines, line =>
         {
             Assert.Equal("run", line.GetProperty("tool").GetString());
+            Assert.Equal("terminal", line.GetProperty("actor").GetString());
             Assert.Equal("keypaste run --session", line.GetProperty("client").GetProperty("name").GetString());
             Assert.Equal("prompt", line.GetProperty("method").GetString());
             Assert.Equal("session-one", line.GetProperty("session").GetString());

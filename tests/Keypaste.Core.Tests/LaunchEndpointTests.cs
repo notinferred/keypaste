@@ -32,6 +32,7 @@ public sealed class LaunchEndpointTests : IDisposable
     private readonly Vault _vault;
     private readonly AuditLog _audit;
     private readonly SessionServer _server;
+    private Action? _onRead;
 
     public LaunchEndpointTests()
     {
@@ -49,7 +50,11 @@ public sealed class LaunchEndpointTests : IDisposable
             Vault = VaultIdentity.Of(_directory, VaultPath),
             Lifetime = _lifetime,
             CurrentLifetime = () => _lifetime,
-            UnlockedFor = lifetime => ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null,
+            UnlockedFor = lifetime =>
+            {
+                _onRead?.Invoke();
+                return ReferenceEquals(lifetime, _lifetime) && lifetime.IsLive ? _vault : null;
+            },
             Channel = _channel,
             Rules = IAgentRules.Defaults,
             Audit = () => _audit,
@@ -94,9 +99,36 @@ public sealed class LaunchEndpointTests : IDisposable
         var line = Assert.Single(AuditLines());
         Assert.Equal("granted", line.GetProperty("decision").GetString());
         Assert.Equal("prompt", line.GetProperty("method").GetString());
+        Assert.Equal("person", line.GetProperty("actor").GetString());
         Assert.Equal("1 variable(s), confirmed in the app", line.GetProperty("reason").GetString());
         Assert.Equal(["env/dev/variables"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
         Assert.DoesNotContain(_token, AuditText(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A pass is spent as its run is judged, so a run another program's save overtakes then is refused for the save, never judged again with a spent pass.</summary>
+    [Fact]
+    public async Task A_run_whose_pass_is_spent_when_another_program_saves_is_judged_once()
+    {
+        await using var served = Served.Start(LaunchEndpoint.NewName(), _server.Authority);
+        await using var client = await AttachedAsync(served.Name);
+        var claim = Claim();
+        var pass = _server.Authority.IssueLaunch(claim, "session-one");
+        var reads = 0;
+
+        // The first read asks whether a reload is awaited; the save lands before the judgement's own.
+        _onRead = () =>
+        {
+            if (Interlocked.Increment(ref reads) == 2)
+            {
+                ForeignEdit.InFile(VaultPath, EnvStoreTests.MasterPassword, database => database.RootGroup.Notes = "saved elsewhere");
+            }
+        };
+
+        var reply = await client.ReleaseEnvAsync(Launched(claim, pass), Token).AsTask().WaitAsync(_wait, Token);
+
+        Assert.Equal((EnvOutcome.ChangedOnDisk, AuditMethod.VaultChanged), (reply!.Set.Outcome, reply.Refusal));
+        Assert.Empty(_server.Authority.Line.WaitingForReload);
+        Assert.Equal("vault-changed", Assert.Single(AuditLines()).GetProperty("method").GetString());
     }
 
     /// <summary>A run without a pass is the owner's prompt's business, which this endpoint never reaches: it is refused unasked, whatever the person would answer, and recorded.</summary>

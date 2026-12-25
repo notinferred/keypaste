@@ -1,5 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -11,9 +14,103 @@ namespace Keypaste.Desktop.Controls;
 /// </summary>
 internal sealed class SelectableValueText : SelectableTextBlock
 {
-    public SelectableValueText() => Focusable = true;
+    // Fewer lines than this are drawn as any text is; past it, only those in view.
+    private const int _linesDrawnWhole = 200;
+
+    private Rect? _inView;
+
+    static SelectableValueText() => AffectsMeasure<SelectableValueText>(FieldCell.BesideFirstLineProperty);
+
+    public SelectableValueText()
+    {
+        Focusable = true;
+        EffectiveViewportChanged += (_, e) =>
+        {
+            _inView = e.EffectiveViewport;
+
+            if (TextWrapping != TextWrapping.NoWrap)
+            {
+                InvalidateVisual();
+            }
+        };
+    }
 
     protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
+
+    // Kept from the measure, since it is then arranged no wider than its longest line.
+    private double _rowWidth = double.PositiveInfinity;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        _rowWidth = availableSize.Width;
+        return base.MeasureOverride(availableSize);
+    }
+
+    // The first line ends before the buttons beside it and the rest at the row's end, in one layout, so a click, a selection and the drawn text agree.
+    protected override TextLayout CreateTextLayout(string? text)
+    {
+        var even = base.CreateTextLayout(text);
+        var beside = FieldCell.GetBesideFirstLine(this);
+        var stop = Math.Max(1, _rowWidth - beside);
+
+        if (beside <= 0 || string.IsNullOrEmpty(text) || TextWrapping == TextWrapping.NoWrap || even.TextLines[0].Width <= stop)
+        {
+            return even;
+        }
+
+        var (width, most) = (even.MaxWidth, even.TextLines[0].Length);
+        even.Dispose();
+        var face = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
+        var style = new GenericTextRunProperties(face, FontSize, TextDecorations, Foreground, fontFeatures: FontFeatures);
+        using var first = new TextLayout(text[..most], face, FontSize, Foreground, TextAlignment, TextWrapping, maxWidth: stop, lineHeight: LineHeight, maxLines: 1, fontFeatures: FontFeatures, letterSpacing: LetterSpacing);
+        return new TextLayout(
+            new BrokenText(text, [first.TextLines[0].Length], style),
+            new GenericTextParagraphProperties(FlowDirection, TextAlignment, true, false, style, TextWrapping, LineHeight, 0, LetterSpacing),
+            TextTrimming,
+            width,
+            maxLines: MaxLines);
+    }
+
+    protected override void RenderTextLayout(DrawingContext context, Point origin)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var lines = TextLayout.TextLines;
+
+        if (lines.Count <= _linesDrawnWhole || _inView is not { } view)
+        {
+            base.RenderTextLayout(context, origin);
+            return;
+        }
+
+        var (start, end) = (Math.Min(SelectionStart, SelectionEnd), Math.Max(SelectionStart, SelectionEnd));
+        var top = origin.Y;
+
+        foreach (var line in lines)
+        {
+            if (top > view.Bottom)
+            {
+                break;
+            }
+
+            if (top + line.Height >= view.Top)
+            {
+                var from = Math.Max(start, line.FirstTextSourceIndex);
+                var length = Math.Min(end, line.FirstTextSourceIndex + line.Length) - from;
+
+                if (length > 0 && SelectionBrush is { } brush)
+                {
+                    foreach (var part in line.GetTextBounds(from, length))
+                    {
+                        context.FillRectangle(brush, new Rect(origin.X + part.Rectangle.X, top, part.Rectangle.Width, line.Height));
+                    }
+                }
+
+                line.Draw(context, new Point(origin.X + line.Start, top));
+            }
+
+            top += line.Height;
+        }
+    }
 
     /// <summary>Where the insertion point is: the end of the selection a click or a key last moved.</summary>
     private int Caret => SelectionEnd;

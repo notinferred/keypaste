@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Security.Principal;
 using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
@@ -92,20 +93,83 @@ public sealed class ApproverClient : IAsyncDisposable
         CancellationToken cancellationToken,
         TimeProvider? clock = null)
     {
-        ArgumentNullException.ThrowIfNull(pipeName);
-
-        return await ConnectPipeAsync(pipeName, timeout, cancellationToken).ConfigureAwait(false) is { } pipe
-            ? new ApproverClient(pipe, clock ?? TimeProvider.System)
-            : null;
+        var (client, _) = await ConnectAsync(pipeName, timeout, cancellationToken, clock).ConfigureAwait(false);
+        return client;
     }
 
-    /// <summary>Connects to an owner's pipe as <see cref="TryConnectAsync"/> does, or reports that nothing answered.</summary>
+    /// <summary>Connects as <see cref="TryConnectAsync"/> does, and tells an approver this process could not reach from no approver at all.</summary>
+    /// <param name="pipeName">From <see cref="ApproverEndpoint.Resolve"/>.</param>
+    /// <param name="timeout">How long to wait for the approver to answer the door.</param>
+    /// <param name="cancellationToken">Cancels the attempt.</param>
+    /// <param name="clock">As for <see cref="TryConnectAsync"/>.</param>
+    /// <returns>A connected client; or null, with whether something is there that refused this process or did not take its connection.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="pipeName"/> is null.</exception>
+    public static async ValueTask<(ApproverClient? Client, bool OutOfReach)> ConnectAsync(
+        string pipeName,
+        TimeSpan timeout,
+        CancellationToken cancellationToken,
+        TimeProvider? clock = null)
+    {
+        ArgumentNullException.ThrowIfNull(pipeName);
+
+        var (pipe, outOfReach) = await ConnectPipeAsync(pipeName, timeout, cancellationToken).ConfigureAwait(false);
+        return (pipe is null ? null : new ApproverClient(pipe, clock ?? TimeProvider.System), outOfReach);
+    }
+
+    /// <summary>Connects to an owner's pipe as <see cref="ConnectAsync"/> does.</summary>
     /// <param name="pipeName">The pipe.</param>
     /// <param name="timeout">How long to wait for it to answer the door.</param>
     /// <param name="cancellationToken">Cancels the attempt.</param>
-    /// <returns>The connected pipe, or null.</returns>
-    internal static async ValueTask<NamedPipeClientStream?> ConnectPipeAsync(
+    /// <param name="orPersonsOwn">Whether, on Windows, a pipe refused as another's is taken when the person's own account owns it (<see cref="PersonsPipe"/>); only for a request to lock.</param>
+    /// <returns>The connected pipe; or null, with whether something is there that this process could not reach.</returns>
+    internal static async ValueTask<(NamedPipeClientStream? Pipe, bool OutOfReach)> ConnectPipeAsync(
         string pipeName,
+        TimeSpan timeout,
+        CancellationToken cancellationToken,
+        bool orPersonsOwn = false)
+    {
+        var reached = await OpenAsync(pipeName, PipeOptions.CurrentUserOnly, timeout, cancellationToken).ConfigureAwait(false);
+
+        return orPersonsOwn && OperatingSystem.IsWindows() && reached is { Pipe: null, OutOfReach: true }
+            ? await OpenAsync(pipeName, PipeOptions.None, timeout, cancellationToken).ConfigureAwait(false)
+            : reached;
+    }
+
+    /// <summary>
+    /// Asks the app to lock a vault over a pipe the person's own account owns, which every other request is refused: from an administrator
+    /// terminal, the pipe of an app opened normally. It attaches, asks for the lock and hangs up, so nothing else can be asked over it.
+    /// </summary>
+    /// <param name="pipeName">From <see cref="ApproverEndpoint.Resolve"/>.</param>
+    /// <param name="vaultPath">The vault.</param>
+    /// <param name="timeout">How long to wait for the app to answer the door.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>Whether the app was reached; then its answer to attaching and, when it attached, to the lock, each null when it gave none.</returns>
+    public static async ValueTask<(bool Reached, AttachReply? Attached, LockReply? Reply)> LockOnPersonsPipeAsync(
+        string pipeName,
+        string vaultPath,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pipeName);
+
+        var (pipe, _) = await ConnectPipeAsync(pipeName, timeout, cancellationToken, orPersonsOwn: true).ConfigureAwait(false);
+
+        if (pipe is null)
+        {
+            return (false, null, null);
+        }
+
+        await using var client = new ApproverClient(pipe, TimeProvider.System);
+        var attached = await client.AttachAsync(new AttachRequest(vaultPath), cancellationToken).ConfigureAwait(false);
+        var reply = attached is { Attached: true, Session: { } session }
+            ? await client.LockAsync(new LockRequest { Vault = vaultPath, Session = session }, cancellationToken).ConfigureAwait(false)
+            : null;
+        return (true, attached, reply);
+    }
+
+    private static async ValueTask<(NamedPipeClientStream? Pipe, bool OutOfReach)> OpenAsync(
+        string pipeName,
+        PipeOptions whose,
         TimeSpan timeout,
         CancellationToken cancellationToken)
     {
@@ -114,7 +178,7 @@ public sealed class ApproverClient : IAsyncDisposable
             ".",
             pipeName,
             PipeDirection.InOut,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly,
+            PipeOptions.Asynchronous | whose,
             TokenImpersonationLevel.Identification);
 
         var asked = Stopwatch.GetTimestamp();
@@ -122,20 +186,33 @@ public sealed class ApproverClient : IAsyncDisposable
         try
         {
             await Task.Factory.StartNew(
-                () => ConnectWithin(pipe, asked, timeout, cancellationToken),
+                () =>
+                {
+                    ConnectWithin(pipe, asked, timeout, cancellationToken);
+
+                    if (whose == PipeOptions.None && OperatingSystem.IsWindows())
+                    {
+                        PersonsPipe.Check(pipe);
+                    }
+                },
                 CancellationToken.None,
                 TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach,
                 TaskScheduler.Default).ConfigureAwait(false);
 
-            return pipe;
+            return (pipe, false);
         }
+        // SocketException: a socket that refuses this process on macOS or Linux; none there, or one a crash left, runs out of time instead.
+        // InvalidOperationException: an app that quit as its pipe's owner was read, by this check or CurrentUserOnly's; it was there, and what it holds is unknown.
         // ArgumentOutOfRangeException: a socket path too long for this system (ApproverEndpoint.SocketPathProblem), which nothing can listen on.
-        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or IOException or UnauthorizedAccessException or ArgumentOutOfRangeException)
+        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or IOException or UnauthorizedAccessException or InvalidOperationException or SocketException or ArgumentOutOfRangeException)
         {
             await pipe.DisposeAsync().ConfigureAwait(false);
-            return null;
+            return (null, ex is UnauthorizedAccessException or InvalidOperationException or SocketException || (ex is TimeoutException && EveryInstanceIsTaken(pipeName)));
         }
     }
+
+    /// <summary>Whether a connect that ran out of time found the pipe there with no connection free, which only Windows can tell from nothing there.</summary>
+    private static bool EveryInstanceIsTaken(string pipeName) => OperatingSystem.IsWindows() && ApproverEndpoint.MayListen(pipeName);
 
     private static void ConnectWithin(
         NamedPipeClientStream pipe,

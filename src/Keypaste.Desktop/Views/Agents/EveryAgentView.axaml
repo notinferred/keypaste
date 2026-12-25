@@ -1,0 +1,221 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:agentsvm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.EveryAgentView"
+             x:DataType="agentsvm:AgentRulesViewModel">
+
+  <!-- Agents › Every agent: what every agent can see, gets when it asks and may run, unless its own page or a more specific rule says
+       otherwise. A change that gives agents more waits on DESIGN's Confirmation form, a sheet over the Agents screen. -->
+  <StackPanel Name="AgentRulesCard" Classes="sections">
+    <ctl:Note Name="AgentRulesIgnored" IsVisible="{Binding IsIgnored}">
+      <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+        <TextBlock Grid.Column="1" Name="AgentRulesIgnoredText" Classes="form-text"
+                   ctl:Announcer.Says="{Binding Ignored}" Text="{Binding Ignored}" />
+      </Grid>
+    </ctl:Note>
+    <TextBlock Name="AgentRulesProblem" Classes="body danger" TextWrapping="Wrap" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" Text="{Binding Problem}" />
+
+    <!-- One boxed table (A50): what agents can see, hosts and references, what they get when they ask, each type's own under Per type,
+         run, and how long a new Always allow lasts, each a menu or a switch at the row's end. -->
+    <ctl:BoxedTable Name="EveryAgentTable" IsVisible="{Binding !HasProblem}">
+      <ctl:GroupedRows>
+        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.CanSee}">
+          <TextBlock Name="EveryAgentCanSee" Classes="cell" Text="{Binding CanSee}" ToolTip.Tip="{Binding CanSee}" />
+          <ctl:FieldRow.Actions>
+            <Button Name="CanSeeMenu" Classes="quiet">
+              <AutomationProperties.Name>
+                <MultiBinding StringFormat="{}{0}, {1}">
+                  <Binding Source="{x:Static res:Strings.CanSee}" />
+                  <Binding Path="CanSee" />
+                </MultiBinding>
+              </AutomationProperties.Name>
+              <StackPanel>
+                <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+              </StackPanel>
+              <Button.Flyout>
+                <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding CanSeeMenu}" ItemContainerTheme="{StaticResource MarkedChoiceItem}" />
+              </Button.Flyout>
+            </Button>
+          </ctl:FieldRow.Actions>
+        </ctl:FieldRow>
+        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.ShowHostsAndReferences}">
+          <ctl:FieldRow.Actions>
+            <ToggleSwitch Name="ShowHostsAndReferences"
+                          AutomationProperties.Name="{x:Static res:Strings.AgentsSeeHostsAndReferences}"
+                          AutomationProperties.HelpText="{x:Static res:Strings.AgentsSeeAnItemsHostFieldAndWhichItemsItReferences}"
+                          ToolTip.Tip="{x:Static res:Strings.AgentsSeeAnItemsHostFieldAndWhichItemsItReferences}"
+                          IsChecked="{Binding ShowsLinkedHosts}" />
+          </ctl:FieldRow.Actions>
+        </ctl:FieldRow>
+        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.WhenAnAgentAsks}">
+          <ctl:FieldRow.Actions>
+            <Button Name="EveryAgentAsks" Classes="quiet"
+                    AutomationProperties.HelpText="{x:Static res:Strings.EachKindOfValueIsAskedAllowedOrBlocked}"
+                    ToolTip.Tip="{x:Static res:Strings.EachKindOfValueIsAskedAllowedOrBlocked}">
+              <AutomationProperties.Name>
+                <MultiBinding StringFormat="{}{0}, {1}">
+                  <Binding Source="{x:Static res:Strings.WhenAnAgentAsks}" />
+                  <Binding Path="AsksHeld" />
+                </MultiBinding>
+              </AutomationProperties.Name>
+              <StackPanel>
+                <TextBlock Text="{Binding AsksHeld}" VerticalAlignment="Center" />
+                <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+              </StackPanel>
+              <Button.Flyout>
+                <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding AsksMenu}" ItemContainerTheme="{StaticResource MarkedChoiceItem}" />
+              </Button.Flyout>
+            </Button>
+          </ctl:FieldRow.Actions>
+        </ctl:FieldRow>
+        <!-- Each type's own menu, under Per type, which opens while a type differs from its default. -->
+        <Border Classes="table-expander">
+          <Expander Name="EveryAgentPerType" Header="{x:Static res:Strings.PerType}" IsExpanded="{Binding PerTypeOpen, Mode=TwoWay}"
+                    AutomationProperties.Name="{x:Static res:Strings.PerType}">
+            <ItemsControl Name="CategoryRules" ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <ctl:GroupedRows />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="agentsvm:CategoryRow">
+                  <ctl:FieldRow Classes="boxed" Label="{Binding Name}">
+                    <ctl:FieldRow.Actions>
+                      <Button Name="CategoryAsks" Classes="quiet">
+                        <AutomationProperties.Name>
+                          <MultiBinding StringFormat="{}{0}, {1}">
+                            <Binding Path="Name" />
+                            <Binding Path="Held" />
+                          </MultiBinding>
+                        </AutomationProperties.Name>
+                        <StackPanel>
+                          <TextBlock Text="{Binding Held}" VerticalAlignment="Center" />
+                          <TextBlock Classes="cell-small" Text="{x:Static res:Strings.DefaultWord}" IsVisible="{Binding IsDefault}" />
+                          <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+                        </StackPanel>
+                        <Button.Flyout>
+                          <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding Menu}" ItemContainerTheme="{StaticResource MarkedChoiceItem}" />
+                        </Button.Flyout>
+                      </Button>
+                    </ctl:FieldRow.Actions>
+                  </ctl:FieldRow>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Expander>
+        </Border>
+        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LetAgentsRunCommands}">
+          <TextBlock Classes="cell muted" Text="{x:Static res:Strings.EachRunIsStillAsked}" />
+          <ctl:FieldRow.Actions>
+            <ToggleSwitch Name="RunCommands"
+                          AutomationProperties.Name="{x:Static res:Strings.LetAgentsRunCommands}"
+                          AutomationProperties.HelpText="{x:Static res:Strings.EachRunIsStillAskedAnAgentsPageCanChangeIt}"
+                          IsChecked="{Binding RunsCommands}" />
+          </ctl:FieldRow.Actions>
+        </ctl:FieldRow>
+        <!-- How long a new Always allow lasts: no drawing has it, and nothing else sets it. -->
+        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.AlwaysAllowLasts}">
+          <ctl:FieldRow.Actions>
+            <Button Name="AlwaysAllowLasts" Classes="quiet"
+                    AutomationProperties.HelpText="{x:Static res:Strings.HowLongANewAlwaysAllowLasts}"
+                    ToolTip.Tip="{x:Static res:Strings.HowLongANewAlwaysAllowLasts}">
+              <AutomationProperties.Name>
+                <MultiBinding StringFormat="{}{0}, {1}">
+                  <Binding Source="{x:Static res:Strings.AlwaysAllowLasts}" />
+                  <Binding Path="LastsHeld" />
+                </MultiBinding>
+              </AutomationProperties.Name>
+              <StackPanel>
+                <TextBlock Text="{Binding LastsHeld}" VerticalAlignment="Center" />
+                <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+              </StackPanel>
+              <Button.Flyout>
+                <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding LastsMenu}" ItemContainerTheme="{StaticResource MarkedChoiceItem}" />
+              </Button.Flyout>
+            </Button>
+          </ctl:FieldRow.Actions>
+        </ctl:FieldRow>
+      </ctl:GroupedRows>
+    </ctl:BoxedTable>
+
+    <!-- Rules narrower than the table above: for an agent, this vault, a project or every type. The most specific rule decides. -->
+    <StackPanel Name="ScopedRulesSection" Classes="section" IsVisible="{Binding !HasProblem}">
+      <TextBlock Classes="section-heading table-inset" Text="{x:Static res:Strings.MoreSpecificRules}" />
+      <ctl:BoxedTable IsVisible="{Binding HasScopedRules}">
+        <ItemsControl Name="ScopedRules" ItemsSource="{Binding ScopedRules}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <ctl:GroupedRows />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="agentsvm:ScopedRuleRow">
+              <Grid Classes="rule-row" ColumnDefinitions="*,Auto,Auto">
+                  <TextBlock Classes="cell" Text="{Binding Scope}" ToolTip.Tip="{Binding Scope}" />
+                  <TextBlock Grid.Column="1" Classes="cell muted" Text="{Binding Words}" />
+                  <Button Grid.Column="2" Name="RemoveScopedRule" Classes="sm ghost" Content="{x:Static res:Strings.Remove}"
+                          AutomationProperties.Name="{Binding Scope, StringFormat='Remove the rule for {0}'}"
+                          Command="{Binding $parent[UserControl].((agentsvm:AgentRulesViewModel)DataContext).RemoveRuleCommand}" CommandParameter="{Binding}" VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ctl:BoxedTable>
+      <ctl:BoxedTable Classes="rule-editor">
+        <ctl:GroupedRows>
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.FieldType}">
+            <ComboBox Name="NewRuleType" Classes="field rule-choice" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding NewType}" AutomationProperties.Name="{x:Static res:Strings.FieldType}" />
+          </ctl:FieldRow>
+          <!-- With one answer, the agent and the project are said rather than offered: the rule's reach stays in view. -->
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Agent}">
+            <Panel>
+              <ComboBox Name="NewRuleAgent" Classes="field rule-choice" ItemsSource="{Binding AgentOptions}" SelectedItem="{Binding NewAgent}" AutomationProperties.Name="{x:Static res:Strings.Agent}" IsVisible="{Binding ChoosesAgent}" />
+              <TextBlock Name="NewRuleOnlyAgent" Classes="size-13" VerticalAlignment="Center" Text="{Binding NewAgent.Words, FallbackValue={x:Null}}" IsVisible="{Binding !ChoosesAgent}" />
+            </Panel>
+          </ctl:FieldRow>
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Vault}">
+            <ComboBox Name="NewRuleVault" Classes="field rule-choice" ItemsSource="{Binding VaultOptions}" SelectedItem="{Binding NewVault}" AutomationProperties.Name="{x:Static res:Strings.Vault}" />
+          </ctl:FieldRow>
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Project}">
+            <Panel>
+              <ComboBox Name="NewRuleProject" Classes="field rule-choice" ItemsSource="{Binding ProjectOptions}" SelectedItem="{Binding NewProject}" AutomationProperties.Name="{x:Static res:Strings.Project}" IsVisible="{Binding ChoosesProject}" />
+              <TextBlock Name="NewRuleOnlyProject" Classes="size-13" VerticalAlignment="Center" Text="{Binding NewProject.Words, FallbackValue={x:Null}}" IsVisible="{Binding !ChoosesProject}" />
+            </Panel>
+          </ctl:FieldRow>
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Rule}">
+            <WrapPanel Classes="button-row">
+              <Border Classes="segmented" HorizontalAlignment="Left">
+                <ItemsControl Name="NewRuleAnswer" ItemsSource="{Binding NewRuleChoices}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="agentsvm:NewRuleChoice">
+                      <ctl:ChoiceSegment Classes="segment"
+                                         IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                         Command="{Binding $parent[UserControl].((agentsvm:AgentRulesViewModel)DataContext).ChooseNewRuleCommand}"
+                                         CommandParameter="{Binding}"
+                                         AutomationProperties.Name="{Binding Words}">
+                        <TextBlock Text="{Binding Words}" VerticalAlignment="Center" />
+                      </ctl:ChoiceSegment>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+              <Button Name="AddScopedRule" Classes="sm" Content="{x:Static res:Strings.SetRule}" Command="{Binding AddRuleCommand}" />
+            </WrapPanel>
+          </ctl:FieldRow>
+        </ctl:GroupedRows>
+      </ctl:BoxedTable>
+      <TextBlock Name="ScopeNow" Classes="caption" TextWrapping="Wrap" Text="{Binding ScopeNow}" />
+    </StackPanel>
+
+  </StackPanel>
+
+</UserControl>

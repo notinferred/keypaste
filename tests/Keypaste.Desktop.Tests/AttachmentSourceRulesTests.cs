@@ -37,7 +37,7 @@ public sealed partial class AttachmentSourceRulesTests
     public void A_launch_added_to_an_attachment_file_is_found() =>
         Assert.NotEmpty(HandingOn().Matches(Read(_attachmentFiles[1]) + "\n_launching.Opener(saved, wait);"));
 
-    private static string Read(string file) => File.ReadAllText(Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "ViewModels", file));
+    private static string Read(string file) => File.ReadAllText(Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "ViewModels", "Items", file));
 
     private static string RepoRoot()
     {

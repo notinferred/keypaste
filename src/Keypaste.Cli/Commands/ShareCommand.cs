@@ -26,6 +26,8 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class ShareCommand
 {
+    private const string _oneLinePassphrase = "A passphrase is one line.";
+
     private static readonly TimeSpan _defaultTtl = TimeSpan.FromHours(24);
 
     private static readonly Argument<string> _item = Syntax.Operand("item", "the item, or a kp:// reference, which names its own field");
@@ -71,12 +73,7 @@ internal static class ShareCommand
     /// <summary>Runs a subcommand over the context's transport, or a new one of its own.</summary>
     private static int Sending(ParseResult line, CliContext context, Func<ParseResult, CliContext, HttpMessageHandler, int> body)
     {
-        if (context.ShareTransport is { } given)
-        {
-            return body(line, context, given);
-        }
-
-        using var handler = ShareClient.CreateTransport();
+        using var handler = context.NewServiceTransport();
         return body(line, context, handler);
     }
 
@@ -150,6 +147,11 @@ internal static class ShareCommand
             return Refuse(context, endpointError, ExitCode.UsageError);
         }
 
+        if (OnlineTerms.Offline(context) is { } offline)
+        {
+            return Refuse(context, offline, OnlineTerms.ExitOf(offline));
+        }
+
         // Asked before the password, so a person who is not signed in is not made to unlock the vault for nothing.
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
         if (ShareEndpoint.IsDefault(endpoint) && new AccountStore(home).Read() is null)
@@ -172,7 +174,6 @@ internal static class ShareCommand
         var print = line.GetValue(Reveal) || line.GetValue(FormerPrint);
         var json = line.GetValue(CliOptions.Json);
         var copied = false;
-        byte[]? baseline = null;
 
         // Copies or prints the link and says what was made, whether this keypaste made it or the app holding the vault did.
         int Handed(string link, ShareInfo info, ReadOnlySpan<char> generated, Func<string, string> uncopied)
@@ -185,7 +186,7 @@ internal static class ShareCommand
                     context.Stdout.WriteLine(link);
                 }
             }
-            else if (context.Clipboard.TrySet(link, out var clipboardError) != ClipboardStatus.Ok)
+            else if (context.Clipboard.TrySet(link, clearedLater: true, out var clipboardError) != ClipboardStatus.Ok)
             {
                 context.Refuse(uncopied(clipboardError));
                 return ExitCode.InternalError;
@@ -193,7 +194,6 @@ internal static class ShareCommand
             else
             {
                 copied = true;
-                baseline = ClipboardBaseline.Take(context.Clipboard);
             }
 
             Announce(context, info, endpoint, print, generated);
@@ -240,7 +240,7 @@ internal static class ShareCommand
             var info = new ShareInfo(
                 id,
                 done.Item,
-                ShareService.Picked(field) is { } picked ? string.Join(", ", picked) : field,
+                ShareContents.OfWord(field).Text,
                 recipient is { Length: > 0 } label ? Clean(label) : null,
                 handover.Expires - ttl,
                 handover.Expires,
@@ -264,7 +264,11 @@ internal static class ShareCommand
                 });
         }
 
-        var route = new OwnerRoute("share", Routed, RoutedDone) { Closed = OwnerEdit.ClosedOnShare("share", "no link was made") };
+        var route = new OwnerRoute("share", Routed, RoutedDone)
+        {
+            Closed = OwnerEdit.ClosedOnShare("share", "no link was made"),
+            ForMoreInput = typesPassphrase ? _oneLinePassphrase : null,
+        };
 
         var exit = VaultSession.OpenHeld(path, line, context, route, vault =>
         {
@@ -279,13 +283,24 @@ internal static class ShareCommand
                 return EditLines.ExitOf(refusal.Kind);
             }
 
+            if (ShareService.Ambiguous(vault, entry, field) is { } ambiguous)
+            {
+                context.Stderr.WriteLine($"keypaste share: {ambiguous}");
+                return EditLines.ExitOf(EditRefusalKind.Invalid);
+            }
+
             using var passphrase = noPassphrase ? null : typesPassphrase ? ReadPassphrase(context) : ShareService.GeneratePassphrase();
             if (typesPassphrase && passphrase is null)
             {
                 return ExitCode.UsageError;
             }
 
-            var outcome = service.CreateAsync(vault, new ShareRequest(entry, field, ttl, views, passphrase, recipient), CancellationToken.None)
+            if (WholeInput.RefusesMore(context, "share", typesPassphrase ? _oneLinePassphrase : ValueFile.OnlyTheMasterPassword))
+            {
+                return ExitCode.UsageError;
+            }
+
+            var outcome = service.CreateAsync(vault, new ShareRequest(entry, ShareContents.OfWord(field), ttl, views, passphrase, recipient), CancellationToken.None)
                 .GetAwaiter().GetResult();
             if (!outcome.Ok)
             {
@@ -304,7 +319,8 @@ internal static class ShareCommand
 
         if (copied)
         {
-            context.ClipboardClear.ClearAfter(context.Clipboard, baseline, TimeSpan.FromSeconds(GetCommand.DefaultTimeoutSeconds), context.Stderr);
+            // A copy left behind is said, not failed: the link is made, and a script that tried again would make a second one.
+            context.ClearCopyAfter("share", TimeSpan.FromSeconds(GetCommand.DefaultTimeoutSeconds));
         }
 
         return exit;
@@ -318,10 +334,17 @@ internal static class ShareCommand
         }
 
         var service = Service(context, handler, ShareEndpoint.Default);
+        var online = !line.GetValue(_offline);
+
+        if (online && OnlineTerms.Offline(context) is { } offline)
+        {
+            context.Stderr.WriteLine($"  {offline}, so this is what this computer knows");
+            online = false;
+        }
 
         return VaultSession.Open(path, line, context, vault =>
         {
-            var rows = service.ListAsync(vault, online: !line.GetValue(_offline), CancellationToken.None).GetAwaiter().GetResult();
+            var rows = service.ListAsync(vault, online, CancellationToken.None).GetAwaiter().GetResult();
 
             if (line.GetValue(CliOptions.Json))
             {
@@ -404,7 +427,7 @@ internal static class ShareCommand
             }
 
             return Revoked(context, json, info.Id);
-        });
+        }, evenReadOnly: !expired);
     }
 
     /// <summary>Says the link was ended, as <c>share revoke</c> does whether it saved the vault or the app did.</summary>
@@ -434,7 +457,11 @@ internal static class ShareCommand
 
     private static SecretBuffer? ReadPassphrase(CliContext context)
     {
-        var first = context.Prompt.ReadSecret("Passphrase: ");
+        if (!WholeInput.TryRead(context, "share", "Passphrase: ", _oneLinePassphrase, out var first))
+        {
+            return null;
+        }
+
         if (first is null || first.Length == 0)
         {
             first?.Dispose();
@@ -445,7 +472,7 @@ internal static class ShareCommand
         if (!ShareService.IsValidPassphrase(first.Value))
         {
             first.Dispose();
-            context.Stderr.WriteLine($"keypaste share: {ShareService.PassphraseLengthRule}, of Latin letters, digits, spaces and punctuation");
+            context.Stderr.WriteLine($"keypaste share: {ShareService.PassphraseLengthRule}, of Latin letters, digits, spaces and punctuation, with no hidden characters");
             return null;
         }
 
@@ -454,7 +481,13 @@ internal static class ShareCommand
             return first;
         }
 
-        using var second = context.Prompt.ReadSecret("Repeat passphrase: ");
+        if (!WholeInput.TryRead(context, "share", "Repeat passphrase: ", _oneLinePassphrase, out var repeated))
+        {
+            first.Dispose();
+            return null;
+        }
+
+        using var second = repeated;
         if (second is null || !first.ValueEquals(second))
         {
             first.Dispose();
@@ -561,6 +594,7 @@ internal static class ShareCommand
             new ShareClient(handler, endpoint),
             context.Clock,
             home,
+            AuditActor.Terminal,
             () => AuditLog.TryOpen(auditPath, context.Clock, out var log, out _) ? log : null);
     }
 

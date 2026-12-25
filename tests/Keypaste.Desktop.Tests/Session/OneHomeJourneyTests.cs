@@ -10,8 +10,14 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Agents;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.JourneyDriver;
 
@@ -167,7 +173,7 @@ public sealed class OneHomeJourneyTests
                     new AuditRecord
                     {
                         Tool = "request_credential",
-                        Client = new AuditClient(_client, "1.0", _label),
+                        Client = new AuditClient(AuditActor.Agent, _client, "1.0", _label),
                         Decision = AuditDecision.Denied,
                         Method = AuditMethod.Prompt,
                         Reason = "the journey's own record",

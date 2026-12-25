@@ -84,6 +84,10 @@ public sealed record EntryName(string GroupPath, string Title)
         return slash < 0 ? new EntryName(string.Empty, path) : new EntryName(path[..slash], path[(slash + 1)..]);
     }
 
+    /// <summary>The item's location in a value prompt.</summary>
+    internal string ShownFolder() =>
+        GroupPath.Length == 0 ? "No folder" : EntryNameSanitizer.SanitizePath(GroupPath).Text.Replace("/", " › ", StringComparison.Ordinal);
+
     /// <summary>An entry as every prompt and audit line shows it.</summary>
     /// <param name="entry">The entry.</param>
     /// <returns>Group separators kept, everything else scrubbed.</returns>

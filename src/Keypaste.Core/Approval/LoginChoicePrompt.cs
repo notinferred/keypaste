@@ -7,7 +7,7 @@ namespace Keypaste.Core.Approval;
 /// <param name="Title">Its title, sanitized.</param>
 /// <param name="Username">Its username as stored, sanitized, or empty.</param>
 /// <param name="LastChanged">When it was last changed, or null when the vault doesn't say.</param>
-/// <param name="Folder">Its folder, or empty for the vault's top, with the vault's name while several are open.</param>
+/// <param name="Folder">Its folder, or empty for No folder, with the vault's name while several are open.</param>
 public sealed record LoginChoice(string Uuid, string Title, string Username, DateTimeOffset? LastChanged, string Folder);
 
 /// <summary>

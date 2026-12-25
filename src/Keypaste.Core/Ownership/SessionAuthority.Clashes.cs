@@ -51,6 +51,11 @@ public sealed partial class SessionAuthority
             return (AuditMethod.InvalidRequest, $"{named} {EnvResolution.OnSeveralItems} with different values in a vault another keypaste holds; pick one there");
         }
 
+        if (vault.WriteBlock is { } block)
+        {
+            return (AuditMethod.Failed, $"{named} {EnvResolution.OnSeveralItems} with different values, and no pick can be kept: {VaultWriteBlocks.Why(block)}");
+        }
+
         if (clashes.Count > SessionValues.MaximumAskedPerRequest)
         {
             return (AuditMethod.InvalidRequest, string.Create(

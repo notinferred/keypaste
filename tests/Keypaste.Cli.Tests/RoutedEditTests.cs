@@ -72,8 +72,8 @@ public sealed class RoutedEditTests : IDisposable
         {
             "set" => (["set", "Work/github", .. vault], ["gh-after"]),
             "set --field" => (["set", "Work/github", "--field", "OTHER", .. vault], ["other-after"]),
-            "set --username" => (["set", "Work/new", "--username", "dan", "--url", "https://new.example", .. vault], ["new-after"]),
-            "set --username --password" => (["set", "Work/github", "--username", "dan", "--password", .. vault], ["gh-after"]),
+            "set --username" => (["set", "Work/new", "--username", "alex", "--url", "https://new.example", "--password", .. vault], ["new-after"]),
+            "set --username --password" => (["set", "Work/github", "--username", "alex", "--password", .. vault], ["gh-after"]),
             "set --generate" => (["set", "Work/github", "--generate", .. vault], []),
             "rm" => (["rm", "Work/github", "--yes", .. vault], []),
             "rm --field" => (["rm", "Work/github", "--field", "KEY", .. vault], []),
@@ -205,11 +205,11 @@ public sealed class RoutedEditTests : IDisposable
             using (Hold(OwnerKind.DesktopApp))
             {
                 _harness.AssertExit(ExitCode.Success, _harness.Run(
-                    "set", "Work/github", "--username", "dan-routed", "--notes", "routed-notes", "--generate", "--length", "32", "--vault", _harness.VaultPath));
+                    "set", "Work/github", "--username", "alex-routed", "--notes", "routed-notes\r\nlines", "--generate", "--length", "32", "--vault", _harness.VaultPath));
             }
 
             Assert.Equal("keypaste set", owner.Channel.LastEdit!.Command);
-            Assert.Contains("Changes the username of Work/github from none to 'dan-routed'.", owner.Channel.LastEdit.Changes);
+            Assert.Contains("Changes the username of Work/github from none to 'alex-routed'.", owner.Channel.LastEdit.Changes);
             Assert.DoesNotContain(owner.Channel.LastEdit.Changes, change => change.Contains("routed-notes", StringComparison.Ordinal));
             Assert.Contains(
                 owner.AuditLines().Select(line => JsonElement.Parse(line)).Select(line => (
@@ -220,8 +220,8 @@ public sealed class RoutedEditTests : IDisposable
 
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
         var entry = vault.Find(new EntryName("Work", "github"))!;
-        Assert.Equal("dan-routed", entry.Username);
-        Assert.Equal("routed-notes", entry.Notes);
+        Assert.Equal("alex-routed", entry.Username);
+        Assert.Equal("routed-notes\nlines", entry.Notes);
         Assert.Equal(32, entry.Password.Length);
         Assert.DoesNotContain(entry.Password, _harness.Out + _harness.Err, StringComparison.Ordinal);
         Assert.Contains(
@@ -259,32 +259,29 @@ public sealed class RoutedEditTests : IDisposable
     /// asked once: the holder answers that the item is not there before anyone is asked, and the password goes with the
     /// details as one edit.
     /// </summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Details_for_a_new_item_ask_for_its_password_and_the_person_once(bool typed)
+    [Fact]
+    public async Task Details_for_a_new_item_ask_for_its_password_and_the_person_once()
     {
-        string[] asked = typed ? ["Value: ", "Confirm value: "] : ["Value: "];
+        string[] asked = ["Value: ", "Confirm value: "];
 
         await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
         {
             using (Hold(OwnerKind.DesktopApp))
             {
-                _harness.Prompt.Interactive = typed;
-                _harness.Prompt.Enqueue([.. Enumerable.Repeat("new-routed-password", asked.Length)]);
-                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/new", "--username", "dan", "--vault", _harness.VaultPath));
+                _harness.Prompt.Interactive = true;
+                _harness.Prompt.Enqueue("new-routed-password", "new-routed-password");
+                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/new", "--username", "alex", "--vault", _harness.VaultPath));
             }
 
-            // A piped run also reads stdin once more, unprompted, to find a master password an older script pipes first.
-            Assert.Equal(asked, _harness.Prompt.PromptsSeen.Where(prompt => prompt.Length > 0));
+            Assert.Equal(asked, _harness.Prompt.PromptsSeen);
             Assert.Equal(1, owner.Channel.EditsAsked);
-            Assert.Contains("Creates Work/new with the username 'dan' and the password the terminal sent.", owner.Channel.LastEdit!.Changes);
+            Assert.Contains("Creates Work/new with the username 'alex' and the password the terminal sent.", owner.Channel.LastEdit!.Changes);
             Assert.DoesNotContain(owner.Channel.LastEdit.Changes, change => change.Contains("new-routed-password", StringComparison.Ordinal));
         }
 
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
         var entry = vault.Find(new EntryName("Work", "new"))!;
-        Assert.Equal(("dan", "new-routed-password"), (entry.Username, entry.Password));
+        Assert.Equal(("alex", "new-routed-password"), (entry.Username, entry.Password));
         Assert.Contains("keypaste set: 'Work/new' is a new item, so it needs a password too; --generate makes one", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("  ✓ created Work/new", _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("new-routed-password", _harness.Out + _harness.Err, StringComparison.Ordinal);
@@ -301,8 +298,9 @@ public sealed class RoutedEditTests : IDisposable
         {
             using (Hold(OwnerKind.DesktopApp))
             {
-                _harness.Prompt.Enqueue("new-routed-password");
-                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/new", "--username", "dan", "--vault", _harness.VaultPath));
+                _harness.Prompt.Interactive = true;
+                _harness.Prompt.Enqueue("new-routed-password", "new-routed-password");
+                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/new", "--username", "alex", "--vault", _harness.VaultPath));
             }
 
             Assert.Single(_harness.Err.Split('\n'), line => line.StartsWith("asking ", StringComparison.Ordinal));
@@ -325,7 +323,7 @@ public sealed class RoutedEditTests : IDisposable
 
         using (Hold(OwnerKind.DesktopApp))
         {
-            _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/github", "--username", "dan", "--vault", _harness.VaultPath));
+            _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/github", "--username", "alex", "--vault", _harness.VaultPath));
         }
 
         Assert.Single(_harness.Err.Split('\n'), line => line.StartsWith("asking ", StringComparison.Ordinal));
@@ -353,7 +351,7 @@ public sealed class RoutedEditTests : IDisposable
         {
             using (Hold(OwnerKind.DesktopApp))
             {
-                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/github", "--username", "dan", "--vault", _harness.VaultPath));
+                _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/github", "--username", "alex", "--vault", _harness.VaultPath));
             }
 
             // Piped stdin is still read once, unprompted, for a master password an older script pipes first.
@@ -363,7 +361,7 @@ public sealed class RoutedEditTests : IDisposable
 
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
         var entry = vault.Find(new EntryName("Work", "github"))!;
-        Assert.Equal(("dan", "gh-before"), (entry.Username, entry.Password));
+        Assert.Equal(("alex", "gh-before"), (entry.Username, entry.Password));
         Assert.DoesNotContain("is a new item", _harness.Err, StringComparison.Ordinal);
     }
 
@@ -441,7 +439,7 @@ public sealed class RoutedEditTests : IDisposable
         using (Hold(OwnerKind.DesktopApp))
         {
             _harness.Prompt.Enqueue("duplicate-routed-password");
-            _harness.AssertExit(ExitCode.InternalError, _harness.Run("set", "Work/github", "--username", "dan", "--vault", _harness.VaultPath));
+            _harness.AssertExit(ExitCode.InternalError, _harness.Run("set", "Work/github", "--username", "alex", "--vault", _harness.VaultPath));
         }
 
         Assert.Contains("keypaste set: 'github' in 'Work' names 2 items.", _harness.Err, StringComparison.Ordinal);
@@ -462,7 +460,7 @@ public sealed class RoutedEditTests : IDisposable
         using (Hold(OwnerKind.DesktopApp))
         {
             _harness.Prompt.Enqueue("refused-routed-password");
-            _harness.AssertExit(ExitCode.UsageError, _harness.Run("set", "Work/new ", "--username", "dan", "--vault", _harness.VaultPath));
+            _harness.AssertExit(ExitCode.UsageError, _harness.Run("set", "Work/new ", "--username", "alex", "--vault", _harness.VaultPath));
         }
 
         Assert.Contains("keypaste set: The item title cannot begin or end with whitespace.", _harness.Err, StringComparison.Ordinal);
@@ -481,7 +479,7 @@ public sealed class RoutedEditTests : IDisposable
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
         string[] arguments = withDetails
-            ? ["set", "Work/new ", "--username", "dan", "--password", "--vault", _harness.VaultPath]
+            ? ["set", "Work/new ", "--username", "alex", "--password", "--vault", _harness.VaultPath]
             : ["set", "Work/new ", "--vault", _harness.VaultPath];
 
         using (Hold(OwnerKind.DesktopApp))

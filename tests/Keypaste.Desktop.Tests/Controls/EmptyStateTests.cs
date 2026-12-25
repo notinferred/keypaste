@@ -1,8 +1,14 @@
+using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Tests.Rendering;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;
@@ -25,6 +31,79 @@ public sealed class EmptyStateTests
         window.Close();
         return shown;
     }
+
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight, 1)]
+    [InlineData(FlowDirection.RightToLeft, 2)]
+    public Task The_empty_list_centres_its_line_and_only_a_raised_list_moves_it(FlowDirection direction, int scale) => HeadlessSession.On(() =>
+    {
+        var sample = ComponentSheet.Parts.Single(part => part.Id == "empty-state");
+        var box = Assert.IsType<Panel>(sample.Build());
+        var window = ComponentSheet.Cell(box, sample.Width, sample.Height);
+        window.FlowDirection = direction;
+        window.Show();
+        try
+        {
+            window.SetRenderScaling(scale);
+            WindowInput.Drain();
+            var empty = Assert.IsType<EmptyState>(Assert.Single(box.Children));
+            var line = empty.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_Text");
+            Assert.Equal("Star an item to keep it here", line.Text);
+            Assert.Equal(320, box.Bounds.Width);
+            Assert.Equal(100, box.Bounds.Height);
+            Assert.Equal(160, empty.Bounds.Center.X, 0);
+            Assert.Equal(50, empty.Bounds.Center.Y, 0);
+            Assert.False(empty.Focusable);
+            empty.Classes.Add("raised");
+            WindowInput.Drain();
+            Assert.Equal(20, empty.Bounds.Center.Y, 0);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task An_empty_table_wraps_its_instruction_and_keeps_its_named_action_available() => HeadlessSession.On(() =>
+    {
+        var button = new Button { Classes = { "link", "sm" }, Content = "Show all" };
+        var presses = 0;
+        button.Click += (_, _) => presses++;
+        var empty = new EmptyState
+        {
+            Classes = { "table", "caption" },
+            Text = "No variables in this stage yet. Paste a .env anywhere in the list.",
+            MachineWords = ".env",
+            Content = button,
+        };
+        var window = new Window { Width = 240, Height = 170, Content = empty };
+        window.Show();
+        try
+        {
+            WindowInput.Drain();
+            var line = empty.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_Text");
+            Assert.Equal(empty.Text, line.Text);
+            Assert.True(line.Bounds.Height > line.LineHeight);
+            Assert.Contains(line.Inlines!.OfType<Run>(), run => run.Text == ".env");
+            Assert.True(line.Bounds.Right <= button.TranslatePoint(default, empty)!.Value.X);
+            Assert.True(button.TranslatePoint(new Point(button.Bounds.Width, 0), window)!.Value.X <= window.ClientSize.Width);
+            window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            WindowInput.Drain();
+            Assert.True(button.IsFocused);
+            Assert.Equal("Show all", ControlAutomationPeer.CreatePeerForElement(button).GetName());
+            WindowInput.Tap(window, button);
+            Assert.Equal(1, presses);
+            button.IsEnabled = false;
+            WindowInput.Tap(window, button);
+            Assert.Equal(1, presses);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 
     [Fact]
     public Task A_line_alone_draws_no_step_and_no_icon() => HeadlessSession.On(() =>

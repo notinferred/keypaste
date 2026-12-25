@@ -38,6 +38,8 @@ internal static class HookCommand
     /// <summary>How long a load waits for the person's answers: the load's own prompt, and for each missing variable another stage's offer and the value prompt.</summary>
     private static readonly TimeSpan _answerBound = TimeSpan.FromSeconds((Core.Approval.ApprovalLimits.MaximumWindowSeconds * ((2 * Core.Ownership.SessionValues.MaximumAskedPerRequest) + 1)) + 15);
 
+    private const string _outOfReach = $"{ApproverEndpoint.OutOfReach}; `keypaste doctor` says what to do";
+
     /// <summary>How long reaching the approver and asking whether a grant stands may take.</summary>
     private static readonly TimeSpan _checkBound = TimeSpan.FromSeconds(5);
 
@@ -50,10 +52,10 @@ internal static class HookCommand
     internal static CliVerb Command { get; } = new(
         "hook",
         "load a folder's project values into your terminal\n\n"
-            + "prints the line to add to your shell's startup file; keypaste never edits it. once added, entering a folder "
-            + "whose sealed .env.keypaste names a project loads its dev stage, or the one `keypaste stage` picked, into that terminal while the keypaste app "
-            + "has the vault unlocked: the first time, it asks you there, and then that terminal keeps its answer until the vault locks. "
-            + "leaving the folder or locking unloads it and puts back any earlier values. a protected stage such as prod never "
+            + "prints the line to add to your shell's startup file. keypaste never edits it. with automatic loading on for a folder, "
+            + "entering it loads the dev stage of the project its sealed .env.keypaste names, or the stage `keypaste stage` picked, "
+            + "while the keypaste app has the vault unlocked. the first time, it asks you there. that terminal keeps its answer until the vault locks. "
+            + "leaving the folder, turning off automatic loading or locking unloads it and puts back any earlier values. a protected stage such as prod never "
             + "loads on its own. shells: zsh, bash (Git Bash too), fish and pwsh (PowerShell 5.1 and 7).",
         PrintLine)
     {
@@ -188,15 +190,15 @@ internal static class HookCommand
         }
 
         // A sealed file that changed since its names loaded is asked about again, its denial included.
-        if (!string.Equals(turn.State.File, target.Digest, StringComparison.Ordinal) && (turn.State.Loaded.Count > 0 || turn.State.Declined))
+        if (!string.Equals(turn.State.File, target.Digest, StringComparison.Ordinal) && (turn.State.Loaded.Count > 0 || turn.State.Declined || turn.State.Held is not null))
         {
             turn.Unload();
-            turn.State = turn.State with { Declined = false, Noted = false, File = null };
+            turn.State = turn.State with { Declined = false, Noted = false, File = null, Held = null };
         }
 
         if (chosen is not null)
         {
-            turn.State = turn.State with { Chosen = chosen, Declined = false, Noted = false };
+            turn.State = turn.State with { Chosen = chosen, Declined = false, Noted = false, Held = null };
         }
 
         var stage = turn.State.Chosen ?? EnvProfileNames.Default;
@@ -239,7 +241,7 @@ internal static class HookCommand
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
         {
             // Fails closed: a pipe that cannot be reached is no grant, and what was loaded unloads.
-            Unavailable(turn, "keypaste could not be reached", context);
+            Unavailable(turn, _outOfReach, context);
         }
 
         return turn.Emit(context);
@@ -263,19 +265,21 @@ internal static class HookCommand
         }
 
         using var reach = new CancellationTokenSource(_checkBound);
-        var attachment = await SessionPipe.AttachAsync(pipe, request.Vault, reach.Token);
+        var attachment = await SessionPipe.AttachAsync(pipe, request.Vault, context, reach.Token);
+
+        var outOfReach = attachment.OutOfReach;
 
         // Nothing loaded yet and not yet said: entering the folder puts a row on the locked app's unlock screen and returns at once, so the
         // prompt never waits; the first prompt after the unlock loads the stage.
-        if (attachment is { Client: null, Refusal: null } && turn.State.Loaded.Count == 0 && !turn.State.Noted
-            && await LockedVault.TellAsync(request.Vault, $"load {target.Shown} ({request.Stage})", context, reach.Token))
+        if (!outOfReach && attachment is { Client: null, Refusal: null } && turn.State.Loaded.Count == 0 && !turn.State.Noted
+            && await LockedVault.TellAsync(request.Vault, $"load {target.Shown} ({request.Stage})", context, () => outOfReach = true, reach.Token))
         {
             Unavailable(turn, "keypaste is locked; unlock it in the keypaste app and the next prompt here loads it", context);
             return;
         }
 
         // With keypaste closed, entering the folder starts the app installed with this keypaste at its unlock, once, and returns at once.
-        if (attachment is { Client: null, Refusal: null } && turn.State.Loaded.Count == 0 && !turn.State.Noted
+        if (!outOfReach && attachment is { Client: null, Refusal: null } && turn.State.Loaded.Count == 0 && !turn.State.Noted
             && LockedVault.StartApp(request.Vault, context))
         {
             Unavailable(turn, "keypaste is opening; unlock it in the keypaste app and the next prompt here loads it", context);
@@ -286,7 +290,9 @@ internal static class HookCommand
 
         if (attachment is not { Client: { } client, Session: { } session })
         {
-            Unavailable(turn, attachment.Refusal is { } refusal ? Shown(refusal) : "keypaste is locked or not running", context);
+            var chosen = context.Environment.Get(KeypasteHome.EnvironmentVariable);
+            Unavailable(turn, attachment.Refusal is { } refusal ? Shown(refusal) : outOfReach ? _outOfReach
+                : KeypasteHome.Using(chosen) is null ? "keypaste is locked or not running" : KeypasteHome.NoApp(chosen, "the vault unlocked"), context);
             return;
         }
 
@@ -308,8 +314,33 @@ internal static class HookCommand
             return;
         }
 
-        context.Stderr.WriteLine(Muted(context, $"keypaste: {Shown(target.Shown)} ({request.Stage}): allow in the keypaste window, Ctrl+C to skip"));
-        context.Stderr.Flush();
+        // Asked first without a load, which would be refused, and recorded as refused, at every prompt.
+        if (turn.State.Held is not null && await client.IsShellGrantAliveAsync(request, reach.Token) is { Held: true })
+        {
+            return;
+        }
+
+        var asking = $"keypaste: {Shown(target.Shown)} ({request.Stage}): if asked, allow in the keypaste window, Ctrl+C to skip";
+        var saidAsking = 0;
+
+        void SayAsking()
+        {
+            if (Interlocked.Exchange(ref saidAsking, 1) == 0)
+            {
+                context.Stderr.WriteLine(Muted(context, asking));
+                context.Stderr.Flush();
+            }
+        }
+
+        // A load that was put off says this again only once its card is up.
+        if (turn.State.Held is null)
+        {
+            SayAsking();
+        }
+        else
+        {
+            LinePlaces.Heard = _ => SayAsking();
+        }
 
         using var answer = new CancellationTokenSource(_answerBound);
         EnvReply? reply;
@@ -326,7 +357,8 @@ internal static class HookCommand
             }
         }
 
-        turn.State = turn.State with { Stage = request.Stage, Noted = false, File = target.Digest };
+        var held = turn.State.Held;
+        turn.State = turn.State with { Stage = request.Stage, Noted = false, File = target.Digest, Held = null };
 
         if (reply is null)
         {
@@ -349,14 +381,18 @@ internal static class HookCommand
                 context.Stderr.WriteLine($"keypaste hook: the keypaste process released another set than {Shown(target.Shown)} ({request.Stage}), so nothing loaded");
                 return;
 
+            // The prompt never waits: not for its turn in the line, for a reload of a vault another program saved, or for a change still to be saved.
             case EnvOutcome.Declined when reply.Refusal is AuditMethod.Busy or AuditMethod.Cooldown:
+            case EnvOutcome.ChangedOnDisk or EnvOutcome.Unsaved:
                 // Asked again at a later prompt, said once.
-                if (!turn.State.Noted)
+                var putOff = Shown(reply.Reason.Length > 0 ? reply.Reason : reply.Set.Refusal);
+
+                if (!string.Equals(putOff, held, StringComparison.Ordinal))
                 {
-                    context.Stderr.WriteLine(Muted(context, $"keypaste: not loaded yet: {Shown(reply.Reason)}"));
+                    context.Stderr.WriteLine(Muted(context, $"keypaste: not loaded yet: {putOff}"));
                 }
 
-                turn.State = turn.State with { Noted = true };
+                turn.State = turn.State with { Held = putOff };
                 return;
 
             case EnvOutcome.Declined:
@@ -410,7 +446,7 @@ internal static class HookCommand
             context.Stderr.WriteLine(Muted(context, $"keypaste: {Shown(turn.State.Project ?? string.Empty)} not loaded: {why}"));
         }
 
-        turn.State = turn.State with { Noted = true };
+        turn.State = turn.State with { Noted = true, Held = null };
     }
 
     /// <summary>
@@ -442,7 +478,7 @@ internal static class HookCommand
                     return null;
 
                 case SealedEnvFileRead.NoHeader:
-                    unusable = $"{found.Path} names no project (give it one with `keypaste project use <project>` in {found.Folder})";
+                    unusable = $"{found.Path} names no project (run `keypaste lock`, then `keypaste project use <project>` in {found.Folder} to give it one)";
                     return null;
 
                 case SealedEnvFileRead.Read when bytes.Length > ApproverWire.MaximumSealedFileBytes:

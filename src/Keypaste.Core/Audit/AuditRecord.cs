@@ -254,24 +254,29 @@ public sealed record AuditRemoval(string From, string To, int Count, string Sha2
 /// inputs (THREATS.md T-3). <paramref name="Label"/> cannot be chosen by whoever connects, but
 /// whoever spawns the server does choose it, so it identifies a configuration rather than a caller.
 /// </remarks>
+/// <param name="Actor">What kind of party it is, which keypaste knows from the request it took and never from the name below.</param>
 /// <param name="Name">The client's self-declared name, sanitized and capped.</param>
 /// <param name="Version">The client's self-declared version.</param>
 /// <param name="Label">The name a human gave this server via <c>--client-label</c>.</param>
-public sealed record AuditClient(string? Name, string? Version, string? Label)
+public sealed record AuditClient(AuditActor Actor, string? Name, string? Version, string? Label)
 {
     /// <summary>The longest client-supplied name, version or label kept.</summary>
     public const int MaximumTextLength = 64;
 
-    /// <summary>A client that said nothing about itself.</summary>
-    public static AuditClient Unknown { get; } = new(null, null, null);
+    /// <summary>An agent that said nothing about itself.</summary>
+    public static AuditClient UnnamedAgent { get; } = new(AuditActor.Agent, null, null, null);
+
+    /// <summary>keypaste itself, on a line nobody asked for.</summary>
+    public static AuditClient Itself { get; } = new(AuditActor.Keypaste, null, null, null);
 
     /// <summary>Who asked, as a line records them: each part sanitized and capped, and one that was not said left absent.</summary>
+    /// <param name="actor">What kind of party it is.</param>
     /// <param name="name">The client's self-declared name, or null.</param>
     /// <param name="version">The client's self-declared version, or null.</param>
     /// <param name="label">The label its configuration gave it, or null.</param>
     /// <returns>The client.</returns>
-    public static AuditClient Of(string? name, string? version, string? label) =>
-        new(Clean(name), Clean(version), Clean(label));
+    public static AuditClient Of(AuditActor actor, string? name, string? version, string? label) =>
+        new(actor, Clean(name), Clean(version), Clean(label));
 
     private static string? Clean(string? value) =>
         value is null ? null : EntryNameSanitizer.Sanitize(value, MaximumTextLength).Text;
@@ -356,6 +361,9 @@ public sealed record AuditArgs
 
     /// <summary>Which field was requested, or <c>invalid</c> when it was not one keypaste knows.</summary>
     public string? Field { get; init; }
+
+    /// <summary>The agent whose rules or standing answers the line changed, sanitized and capped, or null on any other line.</summary>
+    public string? Agent { get; init; }
 
     /// <summary>The opening of the agent's stated reason, sanitized and capped.</summary>
     public string? ReasonExcerpt { get; init; }

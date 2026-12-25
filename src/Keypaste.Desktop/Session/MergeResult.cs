@@ -26,6 +26,6 @@ internal sealed record MergeResult(
     /// <summary>Whether the merged copy is in place, so agents are served from it.</summary>
     internal bool Merged => Outcome is VaultMergeSaveOutcome.Saved or VaultMergeSaveOutcome.Updated;
 
-    /// <summary>Whether the merge was refused, leaving the open vault and its file as they were and agents refused until a reload.</summary>
+    /// <summary>Whether the merge was refused, leaving the open vault and its file as they were and requests waiting for a reload.</summary>
     internal bool Refused => Outcome is not (VaultMergeSaveOutcome.Saved or VaultMergeSaveOutcome.Updated or VaultMergeSaveOutcome.Unchanged or VaultMergeSaveOutcome.Locked);
 }

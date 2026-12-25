@@ -1,0 +1,133 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:settingsvm="using:Keypaste.Desktop.ViewModels.Settings"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+             x:Class="Keypaste.Desktop.Views.Settings.DiagnosticsView"
+             x:DataType="settingsvm:DiagnosticsViewModel">
+
+  <Panel>
+    <shell:PlaceFrame Title="{x:Static res:Strings.Settings}"
+                      PlainTile="True"
+                      Sections="{x:Static settingsvm:SettingsSectionChoice.All}"
+                      Section="{x:Static settingsvm:SettingsSectionChoice.About}"
+                      Heading="{x:Static res:Strings.Diagnostics}"
+                      Subheading="{x:Static res:Strings.ADiagnosticReportWithNoSecretsInIt}"
+                      Icon="bug"
+                      Screen="Diagnostics">
+      <shell:PlaceFrame.HeaderActions>
+        <Button Name="CopyDiagnostics" Classes="capsule" Command="{Binding CopyCommand}" AutomationProperties.Name="{x:Static res:Strings.CopyDiagnostics}">
+          <StackPanel Classes="icon-words">
+            <ctl:KpIcon Icon="copy" />
+            <TextBlock Text="{x:Static res:Strings.CopyDiagnostics}" />
+          </StackPanel>
+        </Button>
+      </shell:PlaceFrame.HeaderActions>
+      <shell:PlaceFrame.Page>
+        <!-- A35: what this copy is and where it keeps things, then crash reports: whether they are sent, and each one waiting. -->
+        <StackPanel Classes="sections">
+
+          <StackPanel Classes="section">
+            <ctl:BoxedTable>
+              <ctl:GroupedRows>
+                <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Version}">
+                  <SelectableTextBlock Name="Version" Classes="cell" Text="{Binding Version}" />
+                </ctl:FieldRow>
+                <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Vault}">
+                  <SelectableTextBlock Classes="cell mono" Text="{Binding VaultPath}" ToolTip.Tip="{Binding VaultPath}" />
+                </ctl:FieldRow>
+                <ctl:FieldRow Classes="boxed" Classes.tall="{Binding HomeIsOverridden}" Label="{x:Static res:Strings.KeypasteHome}">
+                  <StackPanel Classes="cell-lines">
+                    <SelectableTextBlock Name="HomePath" Classes="cell mono" Text="{Binding HomePath}" ToolTip.Tip="{Binding HomePath}" />
+                    <TextBlock Name="HomeOverride" Classes="cell-note" Text="{x:Static res:Strings.SetByKeypasteHome}" IsVisible="{Binding HomeIsOverridden}" />
+                  </StackPanel>
+                </ctl:FieldRow>
+                <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.AnsweringAgents}">
+                  <TextBlock Name="AnsweringAgents" Classes="cell" Text="{Binding AnsweringAgents}" ToolTip.Tip="{Binding AnsweringAgentsDetail}" />
+                </ctl:FieldRow>
+              </ctl:GroupedRows>
+            </ctl:BoxedTable>
+          </StackPanel>
+
+          <!-- Whether crash reports are sent, and those waiting, each a row whose View shows the exact JSON a request would carry. -->
+          <StackPanel Name="CrashReportsCard" Classes="section" IsVisible="{Binding HasCrashReports}">
+            <TextBlock Classes="section-heading" Text="{x:Static res:Strings.CrashReports}" />
+            <ctl:BoxedTable>
+              <ctl:GroupedRows>
+                <ctl:FieldRow Classes="boxed tall" Label="{x:Static res:Strings.SendCrashReports}">
+                  <TextBlock Classes="cell muted wraps" Text="{x:Static res:Strings.WhatFailedNeverAnythingFromYourVault}" />
+                  <ctl:FieldRow.Actions>
+                    <ToggleSwitch Name="SendCrashReports"
+                                  AutomationProperties.Name="{x:Static res:Strings.SendCrashReports}"
+                                  AutomationProperties.HelpText="{x:Static res:Strings.SendsWhatFailedNeverAnythingFromYourVault}"
+                                  IsChecked="{Binding SendCrashReports}" />
+                  </ctl:FieldRow.Actions>
+                </ctl:FieldRow>
+              </ctl:GroupedRows>
+            </ctl:BoxedTable>
+            <TextBlock Name="CrashReportsSummary" Classes="cell-note" Text="{Binding ReportsSummary}" />
+            <ctl:BoxedTable IsVisible="{Binding HasReports}">
+              <ItemsControl Name="CrashReportRows" ItemsSource="{Binding Reports}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="settingsvm:CrashReportRow">
+                    <ctl:FieldRow Classes="boxed ink-label" Label="{Binding Named}" AutomationProperties.Name="{Binding Shown}" ctl:FormKeys.Cancel="{Binding CancelDeleteCommand}">
+                      <TextBlock Classes="cell muted mono" Text="{Binding Kind}" IsVisible="{Binding !IsConfirming}" />
+                      <ctl:FieldRow.Actions>
+                        <Panel>
+                          <StackPanel Classes="cell-actions" IsVisible="{Binding !IsConfirming}">
+                            <Button Classes="row" Content="{x:Static res:Strings.View}" Command="{Binding ViewCommand}"
+                                    AutomationProperties.Name="{Binding Title, StringFormat={x:Static res:Strings.ViewTheReportValue}}" />
+                            <Button Classes="ghost row" Content="{x:Static res:Strings.Delete}" Command="{Binding AskDeleteCommand}" />
+                          </StackPanel>
+                          <StackPanel Classes="cell-actions" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True">
+                            <Button Classes="ghost row" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelDeleteCommand}" />
+                            <Button Name="ConfirmDeleteReport" Classes="danger row" Content="{x:Static res:Strings.DeleteReport}" Command="{Binding DeleteCommand}" />
+                          </StackPanel>
+                        </Panel>
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ctl:BoxedTable>
+          </StackPanel>
+        </StackPanel>
+      </shell:PlaceFrame.Page>
+    </shell:PlaceFrame>
+
+    <!-- A waiting report's JSON, as a sheet over the screen. -->
+    <ItemsControl ItemsSource="{Binding Reports}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><Panel /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="settingsvm:CrashReportRow">
+          <ctl:WindowSheet Name="CrashReportSheet" TakesKeyboard="True" IsOpen="{Binding IsViewing}">
+            <!-- A35: what the report holds, set out in the box of lines to read. -->
+            <ctl:SheetBox Classes="sheet" ctl:FormKeys.Cancel="{Binding CloseViewCommand}">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="dialog-title" Text="{Binding Heading}" />
+                <TextBlock DockPanel.Dock="Top" Classes="sheet-sub" Margin="{StaticResource KpReportSubMargin}" Text="{x:Static res:Strings.WhatKeypasteSends}" />
+                <Grid DockPanel.Dock="Bottom" Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="{StaticResource KpReportFootMargin}">
+                  <StackPanel Grid.Column="1">
+                    <Button Classes="primary" Content="{x:Static res:Strings.Done}" Command="{Binding CloseViewCommand}" />
+                  </StackPanel>
+                </Grid>
+                <ctl:BoxedTable Classes="diff">
+                  <ScrollViewer Classes="sheet-scroll">
+                    <SelectableTextBlock Name="CrashReportJson" Classes="diff-lines plain" Text="{Binding Json}" />
+                  </ScrollViewer>
+                </ctl:BoxedTable>
+              </DockPanel>
+            </ctl:SheetBox>
+          </ctl:WindowSheet>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </Panel>
+
+</UserControl>

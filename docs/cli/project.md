@@ -7,7 +7,7 @@ Lists, shows, sets, imports, exports and compares a project's variables, stage b
 ```sh
 keypaste project ls     [--json]
 keypaste project show   [<project>] [--stage <stage>] [--stages] [--json]
-keypaste project set    [<project>] <KEY[=value]> [--stage <stage>] [--entry <item>] [--type <type>] [--generate …] [--json]
+keypaste project set    [<project>] <KEY[=value]> [--stage <stage>] [--entry <item>] [--type <type>] [--value-file <file> | --generate …] [--json]
 keypaste project rm     [<project>] <KEY> [--stage <stage>] [--entry <item>] [--yes] [--json]
 keypaste project import [<project>] [<file> | --from-item <item>] [--stage <stage>] [--entry <item>] [--link] [--yes] [--keep | --delete-source] [--json]
 keypaste project export [<project>] [<file>] [--stage <stage>] [--reveal] [--stdout] [--yes] [--json]
@@ -30,6 +30,7 @@ Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every comm
 | `--json` | all | Machine-readable output: `ls` and `show` list, `diff` prints an array of differences by name, and the others print one object of what they did, naming variables and never a value, except `export --reveal --stdout`, whose object holds the text. |
 | `--entry <item>` | `set`, `rm`, `import` | The item to write a new variable on, rather than its own item. |
 | `--type <type>` | `set` | The variable's type: `text`, `secret`, `url`, `email`, `date`, `checkbox`, `note`, `certificate`, `otp` or `private-key`. Without it a new variable's type is guessed from its name and value, safe-first, and an existing one keeps its type. A date is written `yyyy-MM-dd` and a checkbox `true` or `false`. |
+| `--value-file <file>` | `set` | Read the value from this file, whole, such as a key of several lines ([a value from a file](README.md#a-value-from-a-file)). |
 | `--link` | `import` | Store a variable whose value one other item's field holds as a reference to that field rather than a copy, so the value lives once. Without it the import names each such variable and the field it could link to. |
 | `--from-item <item>` | `import` | Import the `.env` text the item holds in its notes, or in its one attachment named `.env`, `*.env` or `.env.*`, in place of a file. |
 | `--generate` | `set` | Generate the value. With `--length <N>` (20 by default), or `--words <N>` and `--separator <C>` (`.` by default), `--no-symbols` and `--no-lookalikes`. |
@@ -47,7 +48,7 @@ Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every comm
 
 ## Behaviour
 
-- `set` asks for the value unless `KEY=value` gives it, so a value stays out of shell history.
+- `set` asks for the value, or reads it as one line from standard input, unless `--value-file`, `--generate` or `KEY=value` gives it. `KEY=value` leaves the value in shell history. More lines than it reads save nothing.
 - `import` reads `./.env` unless you name a file, lists names and never values, and writes nothing if any line is malformed. It names the type each new variable is given and whether it was guessed. Without `--keep` it then offers to delete the file.
 - A run receives each variable in its type's form: a checkbox as `true` or `false`, a date as `yyyy-MM-dd` and a one-time code as its current code, never its setup key. A reference, such as one `--link` made, gives its source's value in its source's form, and a private key or passkey is refused.
 - `export` writes the project's sealed `.env.keypaste`: its project line and seal, which load the whole stage a run chooses, and no value or stage ([kp:// references](../references.md#envkeypaste)). `--stage` names the stage it checks as a run would use it. The first seal makes the project's seal key, so while another keypaste holds the vault and the project has none, it is refused; export from the app then. With `--reveal` it writes values in plain text, the one way keypaste puts them on disk unencrypted: on Linux and macOS only you can read the file; on Windows it takes its folder's permissions.
@@ -64,13 +65,13 @@ keypaste project use acme-api
 
 Writes a sealed `.env.keypaste` in this folder naming the project, or, with one already here, seals it as it is, and allows this folder on this computer, so `keypaste run` and the shell hook here use the project without asking whether the folder may ([Allow this folder](../references.md#allow-this-folder)). Without a project it seals the file here for the project it names. A file written before 1.0.1, without a project line, gets one only when it names nothing but that project; its stage-named references become stage-free.
 
-Sealing a file that is here is your word that it is right, as Seal again in the app is. So when its seal does not hold, `use` first prints the whole file against the copy last verified on this computer, `+` for a new line and `-` for one gone, or every line as new when there is none, then each literal with its value, and asks `Seal .env.keypaste as shown? [y/N]`. Without a terminal it needs `--yes`, which answers for you and still prints all of it. A file whose seal already holds is sealed again without asking. The done line counts the literals it sealed:
+Sealing a file that is here is your word that it is right, as Seal again is when `keypaste run` asks in the app. So when its seal does not hold, `use` first prints the whole file against the copy last verified on this computer, `+` for a new line and `-` for one gone, or every line as new when there is none, then each literal with its value, and asks `Seal .env.keypaste as shown? [y/N]`. Without a terminal it needs `--yes`, which answers for you and still prints all of it. A file whose seal already holds is sealed again without asking. The done line counts the literals it sealed:
 
 ```
   ✓ sealed .env.keypaste for acme-api · this folder allowed on this computer · 1 literal in the clear
 ```
 
-It opens the vault itself, so while the app has the vault unlocked it is refused; seal the folder in the app instead.
+It opens the vault itself, so while the app has the vault unlocked it is refused. `keypaste run` in the folder then asks in the app to seal a changed file again. To give a file its first project line, run `keypaste lock`, then `keypaste project use <project>`; Export .env.keypaste… in the app replaces the file instead, without your own lines.
 
 <a id="how-keypaste-reads-a-env"></a>
 

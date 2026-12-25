@@ -19,7 +19,7 @@ public sealed class RunSessionTests
     {
         using var workspace = Seeded();
         using var run = Run(workspace, "ci");
-        AssertRefused(run, "the keypaste app does not have");
+        AssertRefused(run, $"no keypaste app using KEYPASTE_HOME={workspace.Home} has {workspace.Vault} unlocked");
     }
 
     [Fact]

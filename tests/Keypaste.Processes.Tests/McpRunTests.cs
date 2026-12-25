@@ -83,7 +83,7 @@ public sealed class McpRunTests
         var lines = logged.Where(line => line.GetProperty("tool").GetString() != "audit_unlocked").ToList();
         Assert.Equal(6, lines.Count);
         Assert.Equal(("run", "denied", "run-off", session), (lines[0].GetProperty("tool").GetString(), lines[0].GetProperty("decision").GetString(), lines[0].GetProperty("method").GetString(), lines[0].GetProperty("session").GetString()));
-        Assert.Equal(("access_change", "granted", "prompt", "ci-probe"), (lines[1].GetProperty("tool").GetString(), lines[1].GetProperty("decision").GetString(), lines[1].GetProperty("method").GetString(), lines[1].GetProperty("client").GetProperty("label").GetString()));
+        Assert.Equal(("access_change", "granted", "prompt", "ci-probe"), (lines[1].GetProperty("tool").GetString(), lines[1].GetProperty("decision").GetString(), lines[1].GetProperty("method").GetString(), lines[1].GetProperty("args").GetProperty("agent").GetString()));
         foreach (var run in lines.Skip(2))
         {
             Assert.Equal(("run", session, 16), (run.GetProperty("tool").GetString(), run.GetProperty("session").GetString(), run.GetProperty("vault").GetString()!.Length));

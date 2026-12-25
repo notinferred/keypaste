@@ -86,6 +86,7 @@ public sealed class ImportVerbTests : IDisposable
         _cli.AssertExit(ExitCode.Success, exit);
         Assert.Contains("foreign.kdbx · KeePass database 4.0 · Argon2id · ChaCha20", _cli.Err, StringComparison.Ordinal);
         Assert.Contains("  3 items in 4 groups", _cli.Out, StringComparison.Ordinal);
+        Assert.Matches(@"No folder +1  → foreign", _cli.Out);
         Assert.Contains("→ foreign/Banking", _cli.Out, StringComparison.Ordinal);
         Assert.Matches(@"Recycle Bin +1  skipped", _cli.Out);
         Assert.Matches(@"\.keypaste +1  skipped", _cli.Out);

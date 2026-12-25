@@ -33,6 +33,9 @@ public sealed record SessionServerOptions
     /// <summary>The prompt queue this owner shares with the other vaults' owners asking the same person, or null for one of its own (THREATS.md T-11).</summary>
     public PromptTurns? Turns { get; init; }
 
+    /// <summary>The line this process's requests to a locked vault wait in, where a request waits for the vault's reload too; null is one of this vault's own.</summary>
+    public WaitingToUnlock? Line { get; init; }
+
     /// <summary>
     /// The audit keys of the other vaults this process holds unlocked, which write to the same audit log, so a
     /// compaction can check what their owners signed and sealed: fresh copies, which it zeroes once done; none by default.
@@ -45,14 +48,11 @@ public sealed record SessionServerOptions
     /// <summary>The folders this computer allowed to use the vault's projects, or null to refuse every folder's file.</summary>
     public Projects.FolderAllowances? Folders { get; init; }
 
-    /// <summary>Saves an edit to the vault under this owner's claim, as a seal key the person's Seal makes needs, or null.</summary>
+    /// <summary>Saves an edit to the vault under this owner's claim, as a seal key the person's Seal makes needs, taking back what it does not save as <see cref="WriteEdit"/> does, or null.</summary>
     public Func<Func<Vault, bool>, Agents.AgentSave>? SaveVault { get; init; }
 
     /// <summary>The other vaults this process holds unlocked, read now, where a folder's project ID may be found instead; null for none.</summary>
     public Func<IReadOnlyList<UnlockedVault>>? OtherVaults { get; init; }
-
-    /// <summary>Whether this computer's prompts have said the lasting answer now lasts until the vault locks; kept for this process alone by default.</summary>
-    public ILastsNotice LastsNotice { get; init; } = new MemoryLastsNotice();
 
     /// <summary>Opens the audit log the owner records each request it answers in, or returns null when it cannot, which refuses the request before anybody is asked.</summary>
     public required Func<AuditLog?> Audit { get; init; }
@@ -62,6 +62,9 @@ public sealed record SessionServerOptions
 
     /// <summary>How many days the person keeps the agent log for, as <c>app.toml</c> says, read each time the owner compacts it.</summary>
     public Func<int> KeepLogDays { get; init; } = () => AuditRetention.DefaultDays;
+
+    /// <summary>Whether Offline mode is on, read at each check of a pairing, since an extension told to look for an update asks its browser's store.</summary>
+    public Func<bool> IsOffline { get; init; } = () => false;
 
     /// <summary>What <c>keypaste lock</c> runs, or null to refuse it.</summary>
     public Action? LockNow { get; init; }
@@ -74,7 +77,8 @@ public sealed record SessionServerOptions
 
     /// <summary>
     /// Runs a terminal's edit, or a browser's pairing the person confirmed, on the vault of the lifetime it was asked under and
-    /// saves it under the owner's claim, or null to refuse every edit and pairing.
+    /// saves it under the owner's claim, or null to refuse every edit and pairing. Whatever it does not save, it takes back out of
+    /// the open vault before another write can start, so nothing a later save writes was refused or failed.
     /// </summary>
     public Func<SessionLifetime, Func<Vault, bool>, AgentSave>? WriteEdit { get; init; }
 
@@ -84,11 +88,14 @@ public sealed record SessionServerOptions
     /// </summary>
     public OwnerPairings? BrowserPairings { get; init; }
 
+    /// <summary>Told when a pairing or a trust the person made or removed was not kept, or null.</summary>
+    public Action? PairingNotKept { get; init; }
+
     /// <summary>Told of each terminal's edit once it is saved, or null.</summary>
     public Action<EditDone>? Edited { get; init; }
 
     /// <summary>Makes the share service a terminal's <c>share</c> and <c>share revoke</c> go through, saving through the save it is given; null when this owner makes and ends no share links.</summary>
-    public Func<Func<Action, string?>, ShareService>? Shares { get; init; }
+    public Func<Func<Action<Vault>, string?>, ShareService>? Shares { get; init; }
 
     /// <summary>Told of an exception no rule expected while a request was decided, or null (<see cref="SessionAuthority.Unexpected"/>).</summary>
     public Action<Exception>? Unexpected { get; init; }
@@ -174,10 +181,7 @@ public sealed class SessionServer : IDisposable
                 new VaultEntryNameLister(() => options.UnlockedFor(lifetime)),
                 gate,
                 options.Rules,
-                options.Narrate)
-            {
-                LastsNotice = options.LastsNotice,
-            };
+                options.Narrate);
 
             var editor = options.WriteEdit is { } write
                 ? new SessionEditor(gate, options.UnlockedFor, write, options.Clock, options.Narrate, options.Edited)
@@ -196,7 +200,7 @@ public sealed class SessionServer : IDisposable
                 : null;
 
             var browsers = options.BrowserPairings is { } pairings && options.WriteEdit is { } pair
-                ? new SessionBrowsers(options.Vault, lifetime, gate, options.UnlockedFor, pair, signing.Watched, pairings, options.Clock, options.Narrate)
+                ? new SessionBrowsers(options.Vault, lifetime, gate, options.UnlockedFor, pair, signing.Watched, pairings, options.Clock, options.Narrate, options.PairingNotKept) { IsOffline = options.IsOffline }
                 : null;
 
             var authority = new SessionAuthority(
@@ -220,6 +224,7 @@ public sealed class SessionServer : IDisposable
                 values)
             {
                 Unexpected = options.Unexpected,
+                Line = options.Line ?? new WaitingToUnlock(options.Clock),
                 Staging = options.Turns?.Files ?? new AttachmentStaging(),
                 Shares = options.Shares,
             };
@@ -255,7 +260,8 @@ public sealed class SessionServer : IDisposable
         }
 
         recorder.Recorded(RequestRecords.AccessChange(
-            AuditClient.Of("keypaste", CoreInfo.Version, null),
+            AuditClient.Of(AuditActor.Keypaste, "keypaste", CoreInfo.Version, null),
+            agent: null,
             string.Empty,
             AuditDecision.Granted,
             AuditMethod.RulesChanged,

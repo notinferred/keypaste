@@ -287,7 +287,7 @@ public sealed class EnvImportTests : IDisposable
             plan.Rows.Select(row => (row.Key, row.Type, row.TypeGuessed, row.LinkTo)));
         Assert.All(plan.Rows, row => Assert.False(row.IsLinked));
 
-        var linked = EnvImport.PlanText(store, "dev", "dev", "SMTP_PASSWORD=smtp-link-secret\nDEBUG=true\n", new HashSet<string>(StringComparer.Ordinal) { "SMTP_PASSWORD", "DEBUG" });
+        var linked = EnvImport.PlanText(store, "dev", "dev", "SMTP_PASSWORD=smtp-link-secret\nDEBUG=true\n", new() { Linked = new HashSet<string>(StringComparer.Ordinal) { "SMTP_PASSWORD", "DEBUG" } });
 
         Assert.Equal(
             [("SMTP_PASSWORD", (FieldType?)FieldType.Reference, false, true), ("DEBUG", FieldType.Checkbox, true, false)],
@@ -298,6 +298,35 @@ public sealed class EnvImportTests : IDisposable
         Assert.Equal(FieldReferences.To(mail with { Uuid = vault.EntryUuid(mail) }, "password"), vault.ReadField(item, "SMTP_PASSWORD"));
         Assert.Equal(FieldType.Reference, vault.TypeOfCustom(item, "SMTP_PASSWORD"));
         Assert.Equal(FieldType.Checkbox, vault.TypeOfCustom(EnvStore.VariableItem("dev", "DEBUG"), "DEBUG"));
+    }
+
+    /// <summary>A line left out is judged like the others, so a review still says what it would do, and the write goes without it.</summary>
+    [Fact]
+    public void A_line_left_out_is_judged_and_never_written()
+    {
+        using var vault = Opened(TaggedStripe);
+        var store = new EnvStore(vault);
+        var before = vault.ReadField(_stripe, "STRIPE_KEY");
+        const string text = "STRIPE_KEY=sk-new\nPORT=8080\nDEBUG=true\n";
+
+        var plan = EnvImport.PlanText(store, "dev", "dev", text, new()
+        {
+            LeftOut = new HashSet<string>(StringComparer.Ordinal) { "STRIPE_KEY", "DEBUG" },
+            Types = new Dictionary<string, FieldType>(StringComparer.Ordinal) { ["PORT"] = FieldType.Secret },
+        });
+
+        Assert.Equal(
+            [("STRIPE_KEY", EnvPasteChange.Replaces, true), ("PORT", EnvPasteChange.New, false), ("DEBUG", EnvPasteChange.New, true)],
+            plan.Rows.Select(row => (row.Key, row.Change, row.IsLeftOut)));
+        Assert.NotEqual(EnvImport.PlanText(store, "dev", "dev", text).Rows, plan.Rows);
+        Assert.True(plan.WritesAnything);
+        Assert.True(store.TryApply(plan.Write, out var rejection), rejection);
+        Assert.Equal(before, vault.ReadField(_stripe, "STRIPE_KEY"));
+        Assert.Equal(FieldType.Secret, vault.TypeOfCustom(EnvStore.VariableItem("dev", "PORT"), "PORT"));
+        Assert.Null(vault.Fields(EnvStore.VariableItem("dev", "DEBUG")));
+
+        var none = EnvImport.PlanText(store, "dev", "dev", "DEBUG=true\n", new() { LeftOut = new HashSet<string>(StringComparer.Ordinal) { "DEBUG" } });
+        Assert.False(none.WritesAnything);
     }
 
     /// <summary>An item already in the project holds its variables, so its field is never offered: no variable links to itself.</summary>

@@ -1,0 +1,77 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Sheets"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Sheets.ComputerRemovalForms"
+             x:DataType="vm:ComputerRemovalViewModel"
+             ClipToBounds="False">
+
+  <UserControl.Resources>
+    <DataTemplate x:Key="RemovalRowTemplate" x:DataType="vm:RemovalRow">
+      <Border Classes="boxed-row removal-row" Classes.tall="{Binding HasReason}">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+          <TextBlock ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="{Binding Typed}" Text="{Binding Text}" />
+          <TextBlock Grid.Column="1" Classes="becomes" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="{Binding Typed}" Text="{Binding Value}" IsVisible="{Binding IsFixed}" />
+          <CheckBox Grid.Column="1" Classes="at-end" Content="{Binding Value}" IsChecked="{Binding Choice.Goes, FallbackValue=False}" IsVisible="{Binding HasChoice}" AutomationProperties.Name="{Binding Choice.Name, FallbackValue={x:Null}}" />
+          <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="reason" Text="{Binding Reason}" IsVisible="{Binding HasReason}" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="RemovalLineTemplate" x:DataType="vm:RemovalLine">
+      <TextBlock ctl:MachineRuns.InText="True" Text="{Binding Text}" ToolTip.Tip="{Binding Rest}" AutomationProperties.HelpText="{Binding Rest}" />
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <!-- Unclipped, since a list's scroll bar stands in the sheet's padding, past this form's edge. -->
+  <!-- What goes and what stays first, then the removal and a quit, or what is left and a choice to quit or stay. -->
+  <Panel>
+    <Grid Name="RemovalForm" RowDefinitions="*,Auto" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+      <ctl:WholeLines ScrollsByKeyboard="True">
+        <ScrollViewer Classes="sheets-scroll" AutomationProperties.Name="{Binding Title}">
+          <StackPanel>
+            <TextBlock Name="RemovalVaultsStay" Classes="sheets-sub" Text="{Binding VaultsStay}" />
+            <ctl:BoxedTable Classes="removal-table">
+              <ItemsControl Name="RemovalList" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource RemovalRowTemplate}" />
+            </ctl:BoxedTable>
+            <ItemsControl Name="RemovalLines" Classes="removal-lines" ItemsSource="{Binding Lines}" ItemTemplate="{StaticResource RemovalLineTemplate}" IsVisible="{Binding !!Lines.Count}" />
+          </StackPanel>
+        </ScrollViewer>
+      </ctl:WholeLines>
+      <Grid Grid.Row="1" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="1">
+          <Button Name="CancelRemoval" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+          <Button Name="ConfirmRemoval" Classes="danger" Content="{x:Static res:Strings.RemoveAndQuit}" Command="{Binding RemoveCommand}" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+    <StackPanel Name="RemovalRunning" Classes="removal-stage" IsVisible="{Binding IsRemoving}">
+      <TextBlock Text="{x:Static res:Strings.RemovingKeypasteFromThisComputer}" TextWrapping="Wrap" Classes="secondary size-13" />
+      <ProgressBar Classes="thin" IsIndeterminate="True" AutomationProperties.Name="{x:Static res:Strings.RemovingKeypasteFromThisComputer}" />
+    </StackPanel>
+    <Grid Name="RemovalUnfinished" RowDefinitions="*,Auto" IsVisible="{Binding IsUnfinished}" ctl:ShowInView.OnShow="True">
+      <ctl:WholeLines ScrollsByKeyboard="True">
+        <ScrollViewer Classes="sheets-scroll" AutomationProperties.Name="{Binding Title}">
+          <StackPanel>
+            <StackPanel Classes="removal-guide">
+              <TextBlock Text="{x:Static res:Strings.RemoveTheRestByHand}" />
+              <Button Name="RemovalGuide" Classes="link" Content="{x:Static res:Strings.SeeTheGuide}" AutomationProperties.HelpText="{x:Static res:Strings.RemoveTheRestByHand}" />
+              <TextBlock Text="." />
+            </StackPanel>
+            <ctl:BoxedTable Classes="removal-table">
+              <ItemsControl Name="RemovalLeft" ItemsSource="{Binding NotRemoved}" ItemTemplate="{StaticResource RemovalRowTemplate}" />
+            </ctl:BoxedTable>
+            <ItemsControl Name="RemovalNotChecked" Classes="removal-lines" ItemsSource="{Binding NotChecked}" ItemTemplate="{StaticResource RemovalLineTemplate}" IsVisible="{Binding !!NotChecked.Count}" />
+          </StackPanel>
+        </ScrollViewer>
+      </ctl:WholeLines>
+      <Grid Grid.Row="1" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="1">
+          <Button Name="StayAfterRemoval" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" IsVisible="{Binding CanStay}" />
+          <Button Name="QuitAfterRemoval" Classes="primary" Content="{x:Static res:Strings.QuitKeypaste}" Command="{Binding QuitCommand}" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </Panel>
+
+</UserControl>

@@ -1,22 +1,30 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Online;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
 /// The app's session answers agents from the vault as last saved: an edit made on a screen is the next
-/// value released, what it touched is asked about again, and a file another program saved is refused
+/// value released, what it touched is asked about again, and a file another program saved holds requests
 /// until keypaste has merged that save in the same session, or a person reloads a file it would not
 /// merge, either withdrawing what was waiting on a person.
 /// </summary>
@@ -33,6 +41,8 @@ public sealed class CurrentStateTests : IDisposable
 
     private readonly TempVault _fixture = new();
     private readonly ApprovingPrompt _prompt = new();
+    private readonly ManualClock _clock = new(AppClock.Start);
+    private readonly WaitingToUnlock _line;
     private readonly AppVaultSession _session;
     private readonly SessionHost _host;
 
@@ -47,8 +57,9 @@ public sealed class CurrentStateTests : IDisposable
             vault.Save();
         }
 
-        _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home);
-        _host = new SessionHost(_session, approverOverride: null, () => _prompt);
+        _line = new WaitingToUnlock(_clock);
+        _session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home);
+        _host = new SessionHost(_session, approverOverride: null, () => _prompt, line: _line);
         Unlock();
     }
 
@@ -74,7 +85,7 @@ public sealed class CurrentStateTests : IDisposable
         OnScreen(entries =>
         {
             var detail = Select(entries, _token);
-            detail.EditPartCommand.Press(ItemParts.Password);
+            detail.EditCommand.Press();
             detail.NewPassword.Clear();
 
             foreach (var c in "v2")
@@ -82,7 +93,7 @@ public sealed class CurrentStateTests : IDisposable
                 detail.NewPassword.Type(c);
             }
 
-            detail.KeepCommand.Press();
+            detail.SaveCommand.Press();
             Assert.False(detail.IsEditing, entries.Error);
         });
 
@@ -152,7 +163,8 @@ public sealed class CurrentStateTests : IDisposable
         await using var agent = await Agent.AttachAsync(this);
         Assert.Equal((AuditMethod.Prompt, "v1"), await agent.RequestAsync(_token));
 
-        using (var access = new VaultAccessViewModel(_session, _fixture.Home, new FakeVaultFilePicker()))
+        var notices = new SaidNotices();
+        using (var access = new VaultAccessViewModel(_session, _fixture.Home, new FakeVaultFilePicker()) { Toast = notices.Tell })
         {
             foreach (var c in TempVault.Password)
             {
@@ -169,7 +181,10 @@ public sealed class CurrentStateTests : IDisposable
 
             access.ReviewCommand.Press();
             await access.ChangeAsync();
-            Assert.StartsWith("Changed.", access.Message, StringComparison.Ordinal);
+            var notice = Assert.Single(notices.All);
+            Assert.Equal(ToastTone.Success, notice.Tone);
+            Assert.StartsWith("Changed.", notice.Text, StringComparison.Ordinal);
+            Assert.Empty(access.Message);
         }
 
         Assert.True(_session.IsUnlocked);
@@ -178,11 +193,11 @@ public sealed class CurrentStateTests : IDisposable
     }
 
     /// <summary>
-    /// Another program's save refuses requests until keypaste merges it; the app's edit whose save it refused is merged with it
-    /// and saved, and the next request is answered from the merged copy in the same session, asked about again.
+    /// Another program's save holds requests until keypaste merges it; the app's edit whose save it refused is merged with it
+    /// and saved, and the held request is answered from the merged copy in the same session, asked about again.
     /// </summary>
     [Fact]
-    public async Task A_merge_keeps_the_session_and_the_next_request_is_asked()
+    public async Task A_merge_keeps_the_session_and_the_held_request_is_asked()
     {
         await using var agent = await Agent.AttachAsync(this);
         var session = _session.SessionId;
@@ -195,27 +210,69 @@ public sealed class CurrentStateTests : IDisposable
             writer.Save();
         }
 
-        var refused = await agent.RequestAsync(_token);
-        Assert.Equal(AuditMethod.VaultChanged, refused.Method);
-        Assert.Null(refused.Value);
+        var held = await HeldAsync(agent);
 
         OnScreen(entries =>
         {
             var detail = Select(entries, _token);
-            detail.EditPartCommand.Press(ItemParts.Password);
+            detail.EditCommand.Press();
             detail.NewPassword.Clear();
             detail.NewPassword.Type('x');
-            detail.KeepCommand.Press();
+            detail.SaveCommand.Press();
             Assert.False(detail.IsEditing, entries.Error);
         });
 
         Assert.Equal(session, _session.SessionId);
-        Assert.Equal((AuditMethod.Prompt, "x"), await agent.RequestAsync(_token));
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal((AuditMethod.Prompt, "x"), await held);
         Assert.Equal(3, _prompt.Asked);
 
         using var saved = ClaimedVault.Open(_fixture.Path_, TempVault.Password);
         Assert.Equal("x", saved.Find(_token)!.Password);
         Assert.Equal("external", saved.Find("personal/KEEP")!.Password);
+    }
+
+    /// <summary>
+    /// A link a terminal ends through the app is recorded as the terminal's, while one made on the app's own sheet is the person's: here
+    /// its record names a server on this computer, which is the one the app then asks to end it.
+    /// </summary>
+    [Fact]
+    public async Task A_share_a_terminal_ends_through_the_app_is_recorded_as_the_terminals()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var endpoint = new Uri(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}"));
+        using var server = new FakeShareServer();
+        var shares = new ShareService(new ShareClient(server, endpoint), new ManualClock(AppClock.Start), _fixture.Home, AuditActor.Person, () => AuditLog.TryOpen(KeypasteHome.AuditPath(_fixture.Home), TimeProvider.System, out var log, out _) ? log : null);
+        var made = await shares.CreateAsync(_session.Unlocked!, new ShareRequest(new EntryName("personal", "KEEP"), ShareContents.Of("password"), TimeSpan.FromHours(1), 1, null, null), Cancel);
+        Assert.True(made.Ok, made.Message);
+        await using var agent = await Agent.AttachAsync(this);
+        var answering = AnswerNoContentAsync(listener);
+
+        var reply = await agent.EditAsync(new RevokeShare(made.Info!.Id));
+
+        Assert.Equal((AuditDecision.Granted, "DELETE"), (reply.Decision, (await answering).Split(' ')[0]));
+        Assert.True(AuditReader.TryRead(KeypasteHome.AuditPath(_fixture.Home), out var lines, out _, out var error), error);
+        Assert.Equal(
+            [("share-created", AuditActor.Person), ("share-revoked", AuditActor.Terminal)],
+            lines.Where(line => line.Method.StartsWith("share-", StringComparison.Ordinal)).Select(line => (line.Method, line.RecordedActor)));
+    }
+
+    /// <summary>Takes one request and answers it 204, returning its head.</summary>
+    private static async Task<string> AnswerNoContentAsync(TcpListener listener)
+    {
+        using var client = await listener.AcceptTcpClientAsync(Cancel);
+        await using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, leaveOpen: true);
+        var head = new StringBuilder();
+
+        while (await reader.ReadLineAsync(Cancel) is { Length: > 0 } line)
+        {
+            head.AppendLine(line);
+        }
+
+        await stream.WriteAsync("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"u8.ToArray(), Cancel);
+        return head.ToString();
     }
 
     /// <summary>
@@ -249,7 +306,7 @@ public sealed class CurrentStateTests : IDisposable
     }
 
     /// <summary>
-    /// A file holding another vault is not merged: requests stay refused, the notice says why and offers Reload, and Reload
+    /// A file holding another vault is not merged: requests stay held, the notice says why and offers Reload, and Reload
     /// answers from what the file holds in the same session, asking again.
     /// </summary>
     [Fact]
@@ -275,13 +332,14 @@ public sealed class CurrentStateTests : IDisposable
 
         Assert.True(shell.HasVaultChanged);
         Assert.Contains("could not merge it: the file now holds another vault.", shell.VaultChangedDetail, StringComparison.Ordinal);
-        Assert.Equal(AuditMethod.VaultChanged, (await agent.RequestAsync(_token)).Method);
+        var held = await HeldAsync(agent);
 
         shell.ReloadCommand.Press();
 
         Assert.False(shell.HasVaultChanged);
         Assert.Equal(session, _session.SessionId);
-        Assert.Equal((AuditMethod.Prompt, "another-vault"), await agent.RequestAsync(_token));
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal((AuditMethod.Prompt, "another-vault"), await held);
         Assert.Equal(2, _prompt.Asked);
     }
 
@@ -326,6 +384,16 @@ public sealed class CurrentStateTests : IDisposable
         Assert.Equal(2, _prompt.Asked);
     }
 
+    /// <summary>Asks for the token and returns once the request waits in the line for the reload, unasked.</summary>
+    private async Task<Task<(AuditMethod Method, string? Value)>> HeldAsync(Agent agent)
+    {
+        var asked = _prompt.Asked;
+        var asking = agent.RequestAsync(_token);
+        await Eventually.HoldsAsync(() => _line.WaitingForReload.Count == 1, _connect, "the request never waited for the reload");
+        Assert.Equal(asked, _prompt.Asked);
+        return asking;
+    }
+
     private void Unlock()
     {
         using var master = TempVault.Secret(TempVault.Password);
@@ -358,9 +426,9 @@ public sealed class CurrentStateTests : IDisposable
     private static void Rename(EntriesViewModel entries, string path, string title)
     {
         entries.Selected = entries.Rows.Single(candidate => candidate.Path == path);
-        entries.Detail!.EditPartCommand.Press(ItemParts.Title);
+        entries.Detail!.EditCommand.Press();
         entries.Detail.DraftTitle = title;
-        entries.Detail.KeepCommand.Press();
+        entries.Detail.SaveCommand.Press();
     }
 
     /// <summary>An agent attached to the app's session over its real endpoint.</summary>

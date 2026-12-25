@@ -212,6 +212,70 @@ public sealed class HookCommandTests : IAsyncLifetime
         Assert.Contains("not loaded", line, StringComparison.Ordinal);
     }
 
+    /// <summary>An app that is there and turns the hook away is not a closed or a locked one: it says so once a folder and starts no second app.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_the_app_out_of_reach_it_says_so_once_and_starts_no_app(bool unlocked)
+    {
+        var pipe = ServedOwner.NewPipeName();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
+        using var starter = new FakeAppStarter(() => null);
+        _harness.App = starter;
+        using var app = new RefusingPipe(unlocked ? pipe : LockedAppEndpoint.NameFor(VaultIdentity.Of(KeypasteHome.Resolve(_harness.Directory), _harness.VaultPath)));
+
+        _harness.AssertExit(0, Export());
+
+        Assert.DoesNotContain("export ", _harness.Out, StringComparison.Ordinal);
+        var line = Assert.Single(_harness.Err.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("not loaded: can't reach the keypaste app; `keypaste doctor` says what to do", line, StringComparison.Ordinal);
+        Assert.Equal(0, starter.Starts);
+
+        var state = StateAfter();
+        Clear();
+        _harness.AssertExit(0, Export(state));
+
+        Assert.Equal(string.Empty, _harness.Out + _harness.Err);
+        Assert.Equal(0, starter.Starts);
+    }
+
+    [Fact]
+    public void With_no_app_in_the_home_the_variable_names_what_was_loaded_unloads_naming_that_home()
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+
+        _harness.AssertExit(0, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
+
+        Assert.Contains($"unloaded API_TOKEN: no keypaste app using {KeypasteHome.EnvironmentVariable}={_harness.Environment[KeypasteHome.EnvironmentVariable]} has the vault unlocked", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void With_the_vault_held_by_an_app_that_is_not_listening_it_says_so_and_starts_no_app()
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+        using var starter = new FakeAppStarter(() => null);
+        _harness.App = starter;
+        using var held = _harness.HoldAsTheApp();
+
+        _harness.AssertExit(0, Export());
+
+        Assert.Contains("not loaded: can't reach the keypaste app; `keypaste doctor` says what to do", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(0, starter.Starts);
+    }
+
+    [Fact]
+    public void With_the_app_out_of_reach_what_was_loaded_unloads_saying_why()
+    {
+        var pipe = ServedOwner.NewPipeName();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
+        using var app = new RefusingPipe(pipe);
+
+        _harness.AssertExit(0, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
+
+        Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("unloaded API_TOKEN: can't reach the keypaste app", _harness.Err, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void With_keypaste_closed_entering_the_folder_starts_the_app_beside_it_once_and_returns_at_once_S0008c()
     {
@@ -267,6 +331,28 @@ public sealed class HookCommandTests : IAsyncLifetime
 
         Assert.Contains("if [ -n \"${__kp_had_API_TOKEN-}\" ]; then export API_TOKEN=\"$__kp_prev_API_TOKEN\"; else unset API_TOKEN; fi", _harness.Out, StringComparison.Ordinal);
         Assert.Equal(0, _owner.Attaches);
+    }
+
+    [Fact]
+    public void Entering_a_manual_folder_unloads_the_previous_stage_but_keeps_the_terminals_choice()
+    {
+        var previous = Path.Combine(_harness.Directory, "previous");
+        var loaded = HookState.Parse(LoadedState(previous, _harness.VaultPath, "API_TOKEN")) with { Chosen = "staging", Stage = "staging" };
+        _owner.Refuses = (EnvOutcome.Unauthorized, "automatic loading is off");
+
+        _harness.AssertExit(0, Export(loaded.Encode()));
+
+        Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("automatic loading is off", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal("staging", Assert.Single(_owner.Loads).Stage);
+        var manual = HookState.Parse(StateAfter());
+        Assert.Empty(manual.Loaded);
+        Assert.Equal("staging", manual.Chosen);
+
+        Clear();
+        _harness.AssertExit(0, Export(manual.Encode()));
+        Assert.Single(_owner.Loads);
+        Assert.Equal(string.Empty, _harness.Out + _harness.Err);
     }
 
     [Fact]
@@ -354,6 +440,63 @@ public sealed class HookCommandTests : IAsyncLifetime
         Assert.Contains("export API_TOKEN=", _harness.Out, StringComparison.Ordinal);
     }
 
+    /// <summary>A vault that differs from its file is said once and asked for no load until it doesn't, so no prompt repeats a line or records a refusal.</summary>
+    [Theory]
+    [InlineData(EnvOutcome.ChangedOnDisk, "another program saved the vault file")]
+    [InlineData(EnvOutcome.Unsaved, "the vault holds a change that has not been saved")]
+    public void A_load_the_vaults_own_state_puts_off_is_said_once_and_loads_once_that_passes(EnvOutcome outcome, string reason)
+    {
+        _owner.Refuses = (outcome, string.Empty);
+        _owner.RefusalMethod = AuditMethod.VaultChanged;
+        _owner.Held = true;
+
+        _harness.AssertExit(0, Export());
+        Assert.Contains($"not loaded yet: {reason}", _harness.Err, StringComparison.Ordinal);
+        var state = StateAfter();
+        Assert.False(HookState.Parse(state).Declined);
+
+        for (var prompt = 0; prompt < 3; prompt++)
+        {
+            Clear();
+            _harness.AssertExit(0, Export(state));
+            Assert.Equal(string.Empty, _harness.Out + _harness.Err);
+            Assert.Single(_owner.Loads);
+        }
+
+        Clear();
+        _owner.Held = false;
+        _owner.Refuses = null;
+        _owner.Releases(("API_TOKEN", _value));
+        _harness.AssertExit(0, Export(state));
+        Assert.Equal(2, _owner.Loads.Count);
+        Assert.Contains("export API_TOKEN=", _harness.Out, StringComparison.Ordinal);
+        Assert.Null(HookState.Parse(StateAfter()).Held);
+    }
+
+    /// <summary>A keypaste that does not say whether a load would be put off is asked again, and the same reason is not repeated; another one is.</summary>
+    [Fact]
+    public void A_reason_already_told_is_not_repeated_and_a_new_one_is()
+    {
+        _owner.Refuses = (EnvOutcome.ChangedOnDisk, string.Empty);
+        _harness.AssertExit(0, Export());
+        var state = StateAfter();
+
+        Clear();
+        _harness.AssertExit(0, Export(state));
+        Assert.Equal(2, _owner.Loads.Count);
+        Assert.Equal(string.Empty, _harness.Err);
+
+        Clear();
+        _owner.Refuses = (EnvOutcome.Unsaved, string.Empty);
+        _harness.AssertExit(0, Export(state));
+        Assert.Contains("not loaded yet: the vault holds a change that has not been saved", _harness.Err, StringComparison.Ordinal);
+
+        Clear();
+        _owner.Locked = true;
+        _harness.AssertExit(0, Export(state));
+        Assert.Contains("not loaded: ", _harness.Err, StringComparison.Ordinal);
+    }
+
     /// <summary>Busy and a moment's cooldown are told from a person's Deny by the reply's code, never by its words.</summary>
     [Theory]
     [InlineData(AuditMethod.Busy, "the approver has a question open")]
@@ -409,7 +552,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         var asked = Assert.Single(_owner.Loads);
         Assert.Equal(("p4qz9kab", "dev", _folder), (asked.Project, asked.Stage, asked.Folder));
         Assert.Equal(bytes, asked.SealedFile);
-        Assert.Contains("acme's .env.keypaste (dev): allow in the keypaste window", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("acme's .env.keypaste (dev): if asked, allow in the keypaste window", _harness.Err, StringComparison.Ordinal);
         var state = HookState.Parse(StateAfter());
         Assert.Equal(["API_TOKEN"], state.Loaded);
         Assert.NotNull(state.File);
@@ -558,6 +701,8 @@ public sealed class HookCommandTests : IAsyncLifetime
 
         internal bool Alive { get; set; }
 
+        internal bool Held { get; set; }
+
         internal bool Holds { get; set; }
 
         internal (EnvOutcome Outcome, string Reason)? Refuses { get; set; }
@@ -602,7 +747,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         }
 
         public ValueTask<ShellAliveReply> IsShellGrantAliveAsync(ShellLoadRequest request, string connectionId, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(new ShellAliveReply(Alive, Alive ? string.Empty : "the vault locked since"));
+            ValueTask.FromResult(new ShellAliveReply(Alive, Alive ? string.Empty : "the vault locked since") { Held = Held });
 
         public ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();

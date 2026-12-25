@@ -8,7 +8,8 @@ using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Controls;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Settings;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -220,7 +221,7 @@ public sealed class DrawnRevealWaysOutTests
                 Assert.True(shell.IsLocked);
                 break;
             case "cancel":
-                shell.Tap(shell.Named<Button>(shell.Shell.HasGeneratorPopover ? "CloseStandaloneGenerator" : "CancelGenerator"));
+                shell.TapOutside();
                 break;
             case "escape":
                 shell.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
@@ -236,7 +237,7 @@ public sealed class DrawnRevealWaysOutTests
                 Items(shell).Search = "no item is called this";
                 break;
             case "edit form":
-                Items(shell).Detail!.EditPartCommand.Press(ItemParts.Title);
+                Items(shell).Detail!.EditCommand.Press();
                 break;
             case "saved change":
                 Items(shell).Detail!.Reload();

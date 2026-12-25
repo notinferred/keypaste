@@ -229,7 +229,7 @@ public sealed class ImportSource : IDisposable
     /// <param name="target">The vault imported into.</param>
     /// <param name="plan">The plan, as the person confirmed it.</param>
     /// <returns>What was copied.</returns>
-    /// <exception cref="VaultException"><see cref="Check"/> finds a problem that blocks; nothing was copied.</exception>
+    /// <exception cref="ImportRefusedException"><see cref="Check"/> finds a problem that blocks; nothing was copied.</exception>
     public ImportResult ApplyTo(Vault target, ImportPlan plan)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -238,7 +238,7 @@ public sealed class ImportSource : IDisposable
 
         if (Check(target, plan).FirstOrDefault(problem => problem.Blocks) is { } blocked)
         {
-            throw new VaultException($"Nothing was imported: {blocked.Message}.");
+            throw new ImportRefusedException($"Nothing was imported: {blocked.Message}.");
         }
 
         return target.Import(
@@ -252,7 +252,8 @@ public sealed class ImportSource : IDisposable
     /// <param name="plan">The plan, as the person confirmed it.</param>
     /// <param name="save">Writes the vault, as the caller saves; when it throws, everything this copied is taken back out of the open vault.</param>
     /// <returns>What was copied.</returns>
-    /// <exception cref="VaultException"><see cref="Check"/> finds a problem that blocks, or copying failed. Nothing was imported.</exception>
+    /// <exception cref="ImportRefusedException"><see cref="Check"/> finds a problem that blocks.</exception>
+    /// <exception cref="VaultException">Copying failed. Nothing was imported.</exception>
     /// <exception cref="Exception">Whatever <paramref name="save"/> threw, once everything was taken back.</exception>
     public ImportResult Commit(Vault target, ImportPlan plan, Action<Vault> save)
     {
@@ -399,7 +400,6 @@ public sealed class ImportSource : IDisposable
             return $"{ReservedGroups.Root} is keypaste's own group; nothing is imported into it";
         }
 
-        var prefix = string.Empty;
         foreach (var segment in destination.Split('/'))
         {
             if (!VaultNameRules.IsValidGroupName(segment, out var error))
@@ -411,15 +411,30 @@ public sealed class ImportSource : IDisposable
             {
                 return $"{KeePassInterop.RecycleBinName} is the Trash's name in a KeePass file";
             }
-
-            prefix = prefix.Length == 0 ? segment : prefix + "/" + segment;
-            if (groupCounts.GetValueOrDefault(prefix) > 1)
-            {
-                return Invariant($"{prefix} names {groupCounts[prefix]} groups in this vault; rename one in KeePassXC");
-            }
         }
 
-        return null;
+        return RepeatedGroup(destination, groupCounts) is { } repeated
+            ? Invariant($"{repeated.Path} names {repeated.Count} groups in this vault; rename one in KeePassXC")
+            : null;
+    }
+
+    /// <summary>The first group on the way to <paramref name="destination"/> whose path the vault holds more than once, and how often; null when each is one group.</summary>
+    internal static (string Path, int Count)? RepeatedGroup(string destination, IReadOnlyDictionary<string, int> groupCounts)
+    {
+        for (var end = destination.IndexOf('/', StringComparison.Ordinal); ; end = destination.IndexOf('/', end + 1, StringComparison.Ordinal))
+        {
+            var path = end < 0 ? destination : destination[..end];
+
+            if (groupCounts.GetValueOrDefault(path) is > 1 and var count)
+            {
+                return (path, count);
+            }
+
+            if (end < 0)
+            {
+                return null;
+            }
+        }
     }
 
     private sealed record Unit(

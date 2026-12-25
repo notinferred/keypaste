@@ -3,18 +3,27 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Keypaste.Core.Home;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Tests.Views.Cards;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
+using static Keypaste.Desktop.Tests.Controls.ButtonStatesTests;
 
 namespace Keypaste.Desktop.Tests.Session;
 
@@ -33,6 +42,68 @@ public sealed class WaitingListTests
 
     /// <summary>The home <see cref="App.Launch"/> composes the session from.</summary>
     private static string Home => KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ARefreshBetweenOpeningTheVaultAndPublishingItsUnlock_PreservesTheWait(bool refreshFirst) =>
+        HeadlessSession.On(async () =>
+        {
+            using var home = new TempHome();
+            using var shown = new TempVault();
+            var vault = Path.Combine(shown.Home, "waiting.kdbx");
+            File.Copy(shown.Path_, vault);
+            var clock = new ManualClock();
+            var bridge = new ManualClock();
+            using var vaults = Vaults(clock, home);
+            var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            vaults.Opened += (_, _) =>
+            {
+                opened.TrySetResult();
+                if (!resume.Task.Wait(_wait))
+                {
+                    throw new TimeoutException("The unlock notification was not released.");
+                }
+            };
+            var waiting = new WaitingToUnlock(clock);
+            var ended = new TaskCompletionSource<UnlockWaitEnd>(TaskCreationOptions.RunContinuationsAsynchronously);
+            waiting.Ended += (_, result) => ended.TrySetResult(result.End);
+            using var list = new WaitingList(vaults, waiting, clock, _ => { });
+            using var screen = new UnlockViewModel(vaults.InView.Session, home.Path, new FakeVaultFilePicker(), () => { });
+            Assert.True(screen.Offer(vault));
+            list.Watch(screen);
+
+            var name = NameOf(home, vault);
+            var asking = UnlockHold.WaitForAgentAsync(name, "editor", "a value", bridge, null, Token);
+            await Until(() => bridge.PendingTimers > 0 && waiting.Waiting.Count == 1);
+            var unlocking = Task.Run(() => vaults.InView.Session.TryUnlock(vault, TempVault.Password), Token);
+            try
+            {
+                await opened.Task.WaitAsync(_wait, Token);
+                Assert.True(vaults.InView.Session.IsUnlocked);
+                var owner = ApproverEndpoint.Resolve(null, null, VaultIdentity.Of(home.Path, vault));
+                Assert.NotNull(owner);
+                await Until(() => ApproverEndpoint.MayListen(owner));
+                if (!refreshFirst)
+                {
+                    resume.TrySetResult();
+                    await unlocking.WaitAsync(_wait, Token);
+                }
+
+                vaults.Add();
+                await Until(() => !ApproverEndpoint.MayListen(name));
+                bridge.Advance(UnlockHold.Poll);
+                var result = await asking.WaitAsync(_wait, Token);
+                Assert.Equal(UnlockHoldOutcome.Unlocked, result.Outcome);
+                Assert.Equal(UnlockWaitEnd.Unlocked, await ended.Task.WaitAsync(_wait, Token));
+            }
+            finally
+            {
+                resume.TrySetResult();
+                await unlocking.WaitAsync(_wait, Token);
+            }
+        });
 
     [Fact]
     public Task The_first_request_after_a_lock_brings_the_window_forward_later_ones_join_and_a_hidden_window_comes_back_at_most_every_30_seconds_T81() =>
@@ -68,10 +139,10 @@ public sealed class WaitingListTests
         {
             var (token, _) = await AskAsync(home, vault, "claude-code", "a value");
             await Until(() => screen.Waiting.Count == 1);
-            Assert.Equal(("claude-code", "a value", "0:45"), (screen.Waiting[0].Requester, screen.Waiting[0].Asked, screen.Waiting[0].TimeLeft));
+            Assert.Equal(("claude-code", "a value", "45 s"), (screen.Waiting[0].Requester, screen.Waiting[0].Asked, screen.Waiting[0].TimeLeft));
 
             clock.Advance(TimeSpan.FromSeconds(5));
-            await Until(() => screen.Waiting[0].TimeLeft == "0:40");
+            await Until(() => screen.Waiting[0].TimeLeft == "40 s");
 
             waiting.Unlocked(vault);
             await Until(() => screen.Waiting.Count == 0);
@@ -125,6 +196,63 @@ public sealed class WaitingListTests
             Assert.Empty(forward);
             Assert.Empty(joined);
             Assert.Empty(screen.Waiting);
+        });
+
+    [Theory]
+    [InlineData(UnlockWaitEnd.Cancelled)]
+    [InlineData(UnlockWaitEnd.Unlocked)]
+    [InlineData(UnlockWaitEnd.Locked)]
+    [InlineData(UnlockWaitEnd.Expired)]
+    public Task A_request_that_ended_before_the_UI_catches_up_brings_nothing_forward(UnlockWaitEnd end) =>
+        WithList(async (list, waiting, screen, home, vault, clock, forward, _) =>
+        {
+            var joined = 0;
+            list.Joined += (_, _) => joined++;
+            var name = NameOf(home, vault);
+            using var done = new ManualResetEventSlim();
+            var exchange = Task.Run(async () =>
+            {
+                try
+                {
+                    var (token, _, receipts) = await LockedAppEndpoint.WaitAsync(name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+                    Assert.NotNull(token);
+                    Assert.NotNull(receipts);
+                    // The original listener processes one connection at a time. It must have queued the display before answering this poll.
+                    Assert.Equal(UnlockWaitState.Waiting, await LockedAppEndpoint.StateAsync(name, token, Token));
+                    switch (end)
+                    {
+                        case UnlockWaitEnd.Unlocked:
+                            waiting.Unlocked(vault);
+                            break;
+                        case UnlockWaitEnd.Locked:
+                            waiting.Lock();
+                            break;
+                        case UnlockWaitEnd.Expired:
+                            clock.Advance(WaitingToUnlock.Expiry);
+                            break;
+                        default:
+                            var cancelled = await LockedAppEndpoint.CancelAgentAsync(name, token, receipts);
+                            Assert.False(cancelled.Recorded);
+                            break;
+                    }
+
+                    Assert.Empty(waiting.Waiting);
+                }
+                finally
+                {
+                    done.Set();
+                }
+            }, Token);
+
+            // Let the UI catch up only after the request has ended.
+            Assert.True(done.Wait(_wait, Token));
+            await exchange;
+            var drained = false;
+            UiThread.Post(() => drained = true);
+            await Until(() => drained);
+            Assert.Empty(screen.Waiting);
+            Assert.Empty(forward);
+            Assert.Equal(0, joined);
         });
 
     [Fact]
@@ -187,15 +315,18 @@ public sealed class WaitingListTests
             Assert.Equal(vault.Path_, screen.SelectedPath);
             await Until(() => screen.Waiting.Count == 1);
 
+            var form = Assert.IsType<UnlockViewModel>(card.DataContext);
             WindowInput.Type(card, "early");
-            Assert.Equal(0, screen.MaskedLength);
+            Assert.Equal(0, form.MaskedLength);
 
             clock.Advance(TimeSpan.FromSeconds(1));
             await Until(() =>
             {
                 WindowInput.Type(card, "s");
-                return screen.MaskedLength > 0;
+                return form.MaskedLength > 0;
             });
+            Assert.True(screen.IsAsleep, "the window's own unlock screen woke with the card");
+            Assert.Equal(0, screen.MaskedLength);
             card.Close();
             app.Main!.Close();
         });
@@ -222,6 +353,18 @@ public sealed class WaitingListTests
             Assert.Equal(vault.Path_, screen.SelectedPath);
             Assert.False(app.Main!.IsVisible, "a start by a request showed keypaste's window");
             Assert.Same(app.Main, lifetime.MainWindow);
+            var warning = Assert.Single(card.GetVisualDescendants().OfType<CaptureWarningView>());
+            Assert.False(warning.IsVisible);
+            screen.CaptureWarning.Report(true);
+            WindowInput.Drain();
+            card.UpdateLayout();
+            Assert.True(warning.IsEffectivelyVisible);
+            Assert.True(warning.Bounds is { Width: > 0, Height: > 0 });
+            Assert.Equal(Resources.Strings.CaptureHideFailed, warning.FindControl<ToastBox>("CaptureNotice")!.Message);
+            Assert.False(app.Main.IsVisible);
+            screen.CaptureWarning.Report(null);
+            WindowInput.Drain();
+            Assert.False(warning.IsVisible);
             card.Close();
             app.Main!.Close();
         });
@@ -265,18 +408,27 @@ public sealed class WaitingListTests
             var (token, _) = await AskAsync(home, vault, "claude-code", "a value");
             await Until(() => screen.Waiting.Count == 1);
             screen.Wake();
-            var card = new UnlockCardWindow(screen, clock);
+            var card = new UnlockCardWindow(screen, clock) { Clock = clock };
             card.Show();
+            card.Activate();
+            await Until(() => card.IsActive);
+            WindowInput.Drain();
+            var unlock = card.FindControl<Button>("CardUnlock")!;
+            Assert.True(unlock.IsEffectivelyVisible);
+            Assert.False(unlock.IsEffectivelyEnabled);
+            AssertFace(Face(unlock), null, "KpDim");
 
             clock.Advance(WaitingToUnlock.Expiry);
 
-            await Until(() => card.IsExpired);
+            await Until(() => card.IsExpired && card.IsArmed);
             Assert.True(card.IsVisible, "the card left without saying its request expired");
             Assert.True(card.FindControl<Control>("ExpiredPanel")!.IsVisible);
             Assert.False(card.FindControl<Control>("Live")!.IsVisible, "an expired card still offered the password field");
             Assert.Equal(UnlockWaitState.Gone, await LockedAppEndpoint.StateAsync(NameOf(home, vault), token!, Token));
 
-            card.FindControl<Button>("CardDismiss")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            var dismiss = card.FindControl<Button>("CardDismiss")!;
+            CardAnswerButtonTests.AssertHover(card, dismiss, "KpFillControl", "ButtonBackgroundPointerOver", "KpText2");
+            WindowInput.Tap(card, dismiss);
             await Until(() => !card.IsVisible);
         });
 
@@ -294,14 +446,34 @@ public sealed class WaitingListTests
 
             Assert.DoesNotContain("agent", ring.Classes);
             Assert.True(screen.Waiting[0].IsTerminal);
-            Assert.StartsWith("terminal, in a terminal: run npm test", screen.Waiting[0].CardSpoken, StringComparison.Ordinal);
+            Assert.Equal("terminal, in a terminal: run npm test", screen.Waiting[0].CardSpoken);
 
             await AskAsync(home, vault, "claude-code", "a value");
             await Until(() => screen.Waiting.Count == 2);
 
             Assert.Contains("agent", ring.Classes);
             var agent = screen.Waiting.Single(row => row.IsAgent);
-            Assert.StartsWith("claude-code, an agent: a value", agent.CardSpoken, StringComparison.Ordinal);
+            Assert.Equal("claude-code, an agent: a value", agent.CardSpoken);
+            card.Close();
+        });
+
+    /// <summary>The card's master password stays masked: it has no eye, and nothing is aimed to show what was typed, though its sink could show it.</summary>
+    [Fact]
+    public Task The_cards_password_has_no_eye_and_reveals_nothing() =>
+        WithList(async (_, _, screen, home, vault, clock, _, _) =>
+        {
+            await AskAsync(home, vault, "claude-code", "a value");
+            await Until(() => screen.Waiting.Count == 1);
+            screen.Wake();
+            var card = new UnlockCardWindow(screen, clock);
+            card.Show();
+            screen.Type('a');
+            WindowInput.Drain();
+
+            var field = card.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == "Password");
+            Assert.NotNull(field.Sink?.RevealEntered());
+            Assert.False(field.GetVisualDescendants().OfType<RevealButton>().Single().IsVisible, "the card's password has an eye");
+            Assert.Null(field.GetVisualDescendants().OfType<RevealedValue>().Single().Source);
             card.Close();
         });
 
@@ -348,7 +520,7 @@ public sealed class WaitingListTests
         });
 
     [Fact]
-    public Task A_card_owned_form_and_its_half_typed_password_go_when_the_app_locks() =>
+    public Task A_card_and_its_half_typed_password_stay_when_the_app_locks_and_go_as_it_closes() =>
         WithOneOpenOneLocked(shown: false, async (app, lifetime, _, acmePath, clock, _) =>
         {
             var (token, refusal) = await WaitForListeningAsync(NameOf(Home, acmePath));
@@ -361,7 +533,12 @@ public sealed class WaitingListTests
             Assert.Equal(3, form.MaskedLength);
 
             app.Vaults!.LockAll(VaultLockReason.Manual);
+            await Until(() => app.Main!.FindControl<ContentControl>("Root")!.Content is UnlockView);
+            WindowInput.Drain();
+            Assert.True(card.IsVisible, "a lock elsewhere closed the card under someone typing");
+            Assert.Equal(3, form.MaskedLength);
 
+            card.Close();
             await Until(() => form.IsDisposed);
             Assert.Equal(0, form.MaskedLength);
             Assert.False(card.IsVisible);
@@ -382,46 +559,13 @@ public sealed class WaitingListTests
             await Until(() => app.UnlockCard is null);
 
             await AskAsync(Home, acmePath, "codex", "a value");
-            await Until(() => app.WaitingList!.HasWaiting);
+            await Until(() => app.WaitingList!.WaitsBesidesTheUnlock(acmePath));
             Assert.Null(app.UnlockCard);
 
             clock.Advance(WaitingList.ComesBackAtMost);
             await AskAsync(Home, acmePath, "cursor", "a value");
             await Until(() => app.UnlockCard is not null);
             app.UnlockCard!.Close();
-        });
-
-    [Fact]
-    public Task For_a_vault_that_needs_a_YubiKey_the_card_offers_Open_keypaste_which_opens_the_window_at_its_unlock_awake() =>
-        HeadlessSession.On(async () =>
-        {
-            using var home = new TempHome();
-            using var vault = new TempVault();
-            using var claim = Claim(home);
-            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
-            Attach(lifetime);
-            var clock = new ManualClock();
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(home), Claim = claim, Notifications = new NoSystemNotifications(), Clock = clock };
-            app.Launch(lifetime, background: true);
-            lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
-            var screen = Screen(app);
-            Assert.True(screen.Offer(vault.Path_));
-
-            var (token, refusal) = await LockedAppEndpoint.WaitAsync(NameOf(Home, vault.Path_), UnlockWaitKind.Agent, "claude-code", "a value", Token);
-            Assert.True(token is not null, refusal);
-            var card = await CardAsync(lifetime, app);
-            var open = card.FindControl<Button>("CardOpenKeypaste")!;
-            Assert.False(open.IsVisible, "the card offered the window for a vault its password alone opens");
-
-            Assert.True(screen.Offer(vault.Path_, keyfile: null, hardwareKeySlot: 2));
-            await Until(() => open.IsVisible);
-
-            open.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-
-            await Until(() => app.Main!.IsVisible && app.UnlockCard is null);
-            Assert.False(card.IsVisible);
-            Assert.False(screen.IsAsleep, "Open keypaste left the window's unlock asleep");
-            app.Main!.Close();
         });
 
     [Fact]
@@ -496,6 +640,23 @@ public sealed class WaitingListTests
         });
 
     [Fact]
+    public Task The_same_request_made_again_is_one_sentence_on_the_card() =>
+        WithList(async (_, _, screen, home, vault, clock, _, _) =>
+        {
+            for (var i = 1; i <= 2; i++)
+            {
+                await AskAsync(home, vault, "claude-code", "a value");
+                await Until(() => screen.Waiting.Count == i);
+            }
+
+            Assert.Single(screen.WaitingAnywhere);
+            await AskAsync(home, vault, "claude-code", "run npm test");
+            await AskAsync(home, vault, "codex", "a value");
+            await Until(() => screen.WaitingAnywhere.Count > 1);
+            Assert.Equal(screen.WaitingAnywhere.Select(row => row.CardSentence).Distinct().Count(), screen.WaitingAnywhere.Count);
+        });
+
+    [Fact]
     public Task The_card_draws_on_the_surface_token() =>
         WithList(async (_, _, screen, home, vault, clock, _, _) =>
         {
@@ -508,19 +669,32 @@ public sealed class WaitingListTests
             card.Close();
         });
 
-    [Theory]
-    [InlineData(false, 1.0, 1608, 0)]
-    [InlineData(true, 1.0, 1608, 796)]
-    [InlineData(true, 2.0, 1296, 512)]
-    public void The_card_sits_8_px_in_from_the_icons_corner_under_the_menu_bar_or_above_the_tray(bool windows, double scaling, int x, int y)
-    {
-        // A 1920 × 1080 working area from the top left, and a window of 328 × 300 at scale 1, its 24 px shadow band included.
-        var size = new Avalonia.PixelSize((int)(328 * scaling), (int)(300 * scaling));
+    /// <summary>
+    /// The card says what 114 draws and no more: Unlock and the vault's name, one sentence on who asked, then the password under its line
+    /// and Unlock, each across the card, with no timer, no Deny and nothing on what unlocking doesn't answer.
+    /// </summary>
+    [Fact]
+    public Task The_card_holds_its_heading_one_sentence_and_the_way_in() =>
+        WithList(async (_, _, screen, home, vault, clock, _, _) =>
+        {
+            await AskAsync(home, vault, "claude-code", "a value");
+            await Until(() => screen.WaitingAnywhere.Count == 1);
+            var card = new UnlockCardWindow(screen, clock);
+            card.Show();
+            WindowInput.Drain();
 
-        var at = UnlockCardWindow.PositionIn(new Avalonia.PixelRect(0, 0, 1920, 1080), size, scaling, UnlockCardWindow.CornerFor(windows));
+            string[] words = [.. card.GetVisualDescendants().OfType<TextBlock>()
+                .Where(text => text is { IsEffectivelyVisible: true } && !text.Classes.Contains("live") && text.Bounds.Height > 0 && text.TextLayout.TextLines.Sum(line => line.Length) > 0)
+                .Select(text => text.Inlines is { Count: > 0 } runs ? string.Concat(runs.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text)) : text.Text!)];
+            Assert.Equal(["Unlock waiting", screen.WaitingAnywhere[0].CardSentence, Strings.TypeTheVaultPassword, Strings.Unlock], words);
 
-        Assert.Equal(new Avalonia.PixelPoint(x, y), at);
-    }
+            var body = card.FindControl<StackPanel>("Live")!;
+            var password = card.FindControl<Keypaste.Desktop.Controls.MaskedInput>("Password")!;
+            var unlock = card.FindControl<Button>("CardUnlock")!;
+            Assert.Equal((body.Bounds.Width, body.Bounds.Width), (password.Bounds.Width, unlock.Bounds.Width));
+            Assert.Equal(380 - 32 - 2, body.Bounds.Width);
+            card.Close();
+        });
 
     private static Task WithList(Func<WaitingList, WaitingToUnlock, UnlockViewModel, TempHome, string, ManualClock, List<string>, ShowingState, Task> test) =>
         HeadlessSession.On(async () =>
@@ -654,7 +828,7 @@ public sealed class WaitingListTests
     private static DesktopPreferences Tray(TempHome home)
     {
         var preferences = new DesktopPreferences(home.Path);
-        preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true });
+        preferences.Update(settings => settings with { StayInTray = true, CloseAsked = true });
         return preferences;
     }
 

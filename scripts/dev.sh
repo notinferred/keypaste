@@ -46,6 +46,7 @@ esac
 # The jobs ci ok holds advisory, as ci.yml's plan job sets them; ci-verdict.sh labels their failures as warnings.
 advisory='branded-browsers'
 grep -q "^ *install_acts_blocks: 'true'" .github/workflows/ci.yml || advisory="$advisory install-acts"
+grep -q "^ *macos_card_blocks: 'true'" .github/workflows/ci.yml || advisory="$advisory macos-card"
 is_advisory() {
   local id
   for id in $advisory; do

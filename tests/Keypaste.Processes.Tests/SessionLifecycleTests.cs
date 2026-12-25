@@ -167,7 +167,7 @@ public sealed partial class SessionLifecycleTests
             Assert.DoesNotContain(app.Output, line => line == "window shown");
             Assert.Equal("screen unlock", app.Output.Last(line => line.StartsWith("screen ", StringComparison.Ordinal)));
 
-            app.Send($"unlock {chosen}");
+            app.Send("unlock-card");
             app.WaitForOutput("^screen shell");
             app.WaitForOutput("^card closed");
 

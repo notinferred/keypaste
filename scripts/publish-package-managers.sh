@@ -65,9 +65,10 @@ installer 2caa4cd3a630c284b5ef750522e2e5861f751f376180b89cd29873eb30504ef4
 defaultLocale 734c069c82470e3436d274fb381bfbe03e22f8fbfae2d2dd50df7dc055a3e061'
 # keypaste uninstall removes only what keypaste wrote; on update Scoop runs this too, and registrations must survive it.
 # Scoop reports a script's failure only if the script stops it, so a removal that did not finish keeps keypaste
-# installed, with its command, for the person to finish and run scoop uninstall again, as a failing uninstaller does.
+# installed, with its command, for the person to finish and run scoop uninstall again, as a failing uninstaller does. Its
+# exit 9 leaves only AI tools keypaste can't be taken out of, each named with its settings file, which hold nothing back.
 # shellcheck disable=SC2016
-readonly SCOOP_UNINSTALLER='if ($cmd -eq '\''uninstall'\'') { & "$dir\keypaste.exe" uninstall --yes; if ($LASTEXITCODE) { abort '\''Scoop kept keypaste installed, since keypaste uninstall did not finish.'\'' $LASTEXITCODE } }'
+readonly SCOOP_UNINSTALLER='if ($cmd -eq '\''uninstall'\'') { & "$dir\keypaste.exe" uninstall --yes; if ($LASTEXITCODE -and $LASTEXITCODE -ne 9) { abort '\''Scoop kept keypaste installed, since keypaste uninstall did not finish.'\'' $LASTEXITCODE } }'
 # The app's keypaste: links and .kdbx Open with, as the MSI writes them (packaging/windows/Package.wxs). post_install
 # runs on install and update once Scoop has linked current, which its $dir then is, so the keys follow each update.
 # The .NET calls open a key that exists rather than replace it, so other programs' Open with entries stay.
@@ -263,19 +264,20 @@ $cask_package
   # keypaste uninstall removes what keypaste added outside its folder, and keeps vaults and ~/.keypaste. Homebrew runs
   # uninstall's script on every upgrade and reinstall too, so it runs only under zap, after uninstall's quit has let
   # go of the app, which keypaste uninstall refuses to remove beneath.
+  # Its exit 9 leaves only AI tools it has named for the person, so zap goes on; any other failure still stops it.
   # Homebrew before 463e924193 (2026-10-08) moves the app back to its staged path before zap, so either path is tried.
   zap script: {
         executable: "/bin/sh",
-        args:       ["-c", 'for k in "\$@"; do [ -x "\$k" ] && exec "\$k" uninstall --yes; done; exit 0', "sh",
+        args:       ["-c", 'for k; do [ -x "\$k" ] || continue; "\$k" uninstall --yes || [ \$? = 9 ]; exit; done', "sh",
                      "#{appdir}/keypaste.app/Contents/MacOS/keypaste",
                      "#{staged_path}/keypaste.app/Contents/MacOS/keypaste"],
       },
       trash:  "~/Library/Preferences/com.keypaste.app.plist"
 
   caveats <<~EOS
-    Before \`brew uninstall --cask keypaste\`, use Help › Uninstall keypaste… in the app, or run
-    \`keypaste uninstall\`, to take keypaste out of your AI tools, your browsers and Open at login.
-    Your vaults and ~/.keypaste stay.
+    To remove all of keypaste, use Help › Uninstall keypaste… in the app, or run \`keypaste uninstall\`:
+    it takes keypaste out of your AI tools and your browsers and runs this cask's uninstall itself.
+    \`brew uninstall --cask keypaste\` alone leaves those. Your vaults stay.
   EOS
 end
 RUBY
@@ -324,8 +326,9 @@ class Keypaste < Formula
 
   def caveats
     <<~EOS
-      Before \`brew uninstall keypaste\`, run \`keypaste uninstall\` to take keypaste out of your
-      AI tools and your browsers. Your vaults and ~/.keypaste stay.
+      To remove all of keypaste, run \`keypaste uninstall\`: it takes keypaste out of your AI tools
+      and your browsers and runs this formula's uninstall itself. \`brew uninstall keypaste\` alone
+      leaves those. Your vaults stay.
     EOS
   end
 
@@ -585,11 +588,11 @@ CURL
   has "$cask" 'binary "#{appdir}/keypaste.app/Contents/MacOS/keypaste"'
   has "$cask" 'uninstall quit: "com.keypaste.app"'
   has "$cask" 'zap script: {'
-  has "$cask" "args:       [\"-c\", 'for k in \"\$@\"; do [ -x \"\$k\" ] && exec \"\$k\" uninstall --yes; done; exit 0', \"sh\","
+  has "$cask" "args:       [\"-c\", 'for k; do [ -x \"\$k\" ] || continue; \"\$k\" uninstall --yes || [ \$? = 9 ]; exit; done', \"sh\","
   # shellcheck disable=SC2016 # the backquotes are the caveat's own.
-  has "$cask" 'Before `brew uninstall --cask keypaste`, use Help › Uninstall keypaste… in the app, or run'
+  has "$cask" 'To remove all of keypaste, use Help › Uninstall keypaste… in the app, or run `keypaste uninstall`:'
   # shellcheck disable=SC2016 # the backquotes are the caveat's own.
-  has "$formula" 'Before `brew uninstall keypaste`, run `keypaste uninstall` to take keypaste out of your'
+  has "$formula" 'To remove all of keypaste, run `keypaste uninstall`: it takes keypaste out of your AI tools'
   for n in 3 4 5 8; do has "$formula" "sha256 \"$(digest "$n")\""; done
   has "$formula" 'url "https://dl.example.test/v#{version}/keypaste-#{version}-osx-x64.tar.gz"'
   if grep -qF 'depends_on arch: :arm64' "$cask" "$formula"; then echo "FAIL: a release with Intel's files still requires Apple silicon" >&2; failed=1; fi

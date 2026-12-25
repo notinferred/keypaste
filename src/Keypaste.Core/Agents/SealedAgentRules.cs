@@ -35,7 +35,9 @@ namespace Keypaste.Core.Agents;
 /// <param name="vault">The owner's unlocked vault, or null while it is locked.</param>
 /// <param name="save">Saves an edit to that vault under the owner's claim, which the key is created by when there is none.</param>
 /// <param name="shared">The home's earlier <c>agents.toml</c>, from <see cref="AgentRulesFile.Shared"/>, or null to move nothing.</param>
-public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Func<Func<Vault, bool>, AgentSave> save, AgentRulesFile? shared = null) : IAgentRules
+/// <param name="notKept">Told when a change somebody asked for was not kept, never of a record keypaste makes by itself, or null.</param>
+public sealed class SealedAgentRules(
+    AgentRulesFile file, Func<Vault?> vault, Func<Func<Vault, bool>, AgentSave> save, AgentRulesFile? shared = null, Action? notKept = null) : IAgentRules
 {
     /// <summary>What the app says while the file's rules are ignored.</summary>
     public const string IgnoredText = "agent rules were changed outside keypaste and are ignored until you set them again";
@@ -135,6 +137,17 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
     {
         ArgumentNullException.ThrowIfNull(change);
 
+        if (TryWrite(change, out problem))
+        {
+            return true;
+        }
+
+        notKept?.Invoke();
+        return false;
+    }
+
+    private bool TryWrite(Func<AgentRules, AgentRules> change, out string problem)
+    {
         if (!TryRead(out var current, out problem))
         {
             problem = $"{problem}; keypaste left it as it is";
@@ -191,11 +204,10 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
     /// </summary>
     /// <param name="file">The vault's rules in this home.</param>
     /// <param name="vault">The detached vault, which no one else saves.</param>
-    /// <param name="cancellationToken">Ends a save waiting on another, which then writes nothing.</param>
     /// <param name="problem">Why nothing was written, otherwise empty.</param>
     /// <returns>Whether every type seen is recorded.</returns>
-    /// <remarks>A save that is refused, fails or is cancelled leaves them unrecorded; the next unlock sees the types the vault stores then.</remarks>
-    public static bool TryRecordSeenAtClose(AgentRulesFile file, Vault vault, CancellationToken cancellationToken, out string problem)
+    /// <remarks>A save that is refused, fails or is ended by the close leaves them unrecorded; the next unlock sees the types the vault stores then.</remarks>
+    public static bool TryRecordSeenAtClose(AgentRulesFile file, Vault vault, out string problem)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(vault);
@@ -203,7 +215,7 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
         var rules = new SealedAgentRules(
             file,
             () => vault,
-            edit => vault.SaveOnly(edit, cancellationToken) ? AgentSave.Saved : new AgentSave(AgentSaveOutcome.Refused, "the vault holds other unsaved changes"));
+            edit => vault.SaveOnly(edit) ? AgentSave.Saved : new AgentSave(AgentSaveOutcome.Refused, "the vault holds other unsaved changes"));
 
         return rules.TryRecordSeen(out problem);
     }
@@ -218,7 +230,7 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
     public bool TryRecordSeen(out string problem)
     {
         problem = string.Empty;
-        return _vault() is not { } open || open.Types.Seen.Count == 0 || TryChange(rules => rules, out problem);
+        return _vault() is not { } open || open.Types.Seen.Count == 0 || TryWrite(rules => rules, out problem);
     }
 
     /// <summary>
@@ -246,7 +258,7 @@ public sealed class SealedAgentRules(AgentRulesFile file, Func<Vault?> vault, Fu
             return false;
         }
 
-        return TryChange(rules => rules, out problem);
+        return TryWrite(rules => rules, out problem);
     }
 
     /// <summary>The seal of rules for a home under a key.</summary>

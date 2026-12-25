@@ -29,7 +29,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-authority-run-").FullName;
     private readonly ApproverFixture _fixture = new();
-    private readonly Vault _vault;
+    private Vault _vault;
     private readonly List<string> _narration = [];
     private readonly OwnerLog _log;
     private SessionLifetime? _lifetime = new("session-one");
@@ -160,6 +160,55 @@ public sealed class SessionAuthorityRunTests : IDisposable
         AssertNothingReleased(blocked);
         Assert.Equal(AuditMethod.Blocked, blocked!.Method);
         Assert.Equal(1, _fixture.Channel.Asked);
+    }
+
+    /// <summary>A text variable called <c>attachment</c> or <c>totp</c> is decided by its own type, not by what an agent's request means by the word.</summary>
+    [Theory]
+    [InlineData(CredentialFields.Attachment, FieldType.File)]
+    [InlineData(CredentialFields.Totp, FieldType.OneTimeCode)]
+    public async Task ATextVariableNamedLikeARequestWord_IsDecidedByItsOwnType(string word, FieldType meant)
+    {
+        const string text = "SENTINEL-RUN-NAMED-TEXT";
+        _vault.CreateEntry(
+            new VaultEntry { GroupPath = "env/acme-files", Title = word },
+            [new FieldWrite(word, text, Protect: true, FieldType.Secret)],
+            ["env:words"]);
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(vaultSource: true);
+        await using var client = await AttachedAsync(owner);
+
+        _fixture.Rules.Rules = Runs.Ruling(meant, AccessRule.Block);
+        var released = await client.ReleaseRunAsync(Run(project: "words"), Token);
+        _fixture.Rules.Rules = Runs.Ruling(FieldType.Secret, AccessRule.Block);
+        var blocked = await client.ReleaseRunAsync(Run(project: "words"), Token);
+
+        Assert.Equal([new EnvVariable(word, text)], released!.Set.Variables);
+        AssertNothingReleased(blocked);
+        Assert.Equal(AuditMethod.Blocked, blocked!.Method);
+    }
+
+    /// <summary>An answer remembered for an item's current code decides the code alone, never a text variable called <c>totp</c>.</summary>
+    [Fact]
+    public async Task AnAnswerForTheCode_NeverCoversATextVariableCalledTotp()
+    {
+        const string text = "SENTINEL-RUN-TOTP-TEXT";
+        var item = new EntryName("env/acme-files", CredentialFields.Totp);
+        _vault.CreateEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title }, [new FieldWrite(item.Title, text, Protect: true, FieldType.Secret)], ["env:words"]);
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(vaultSource: true);
+        await using var client = await AttachedAsync(owner);
+        AgentRules Answered(AgentRules rules, AccessRule rule) => rules.Remembering(new RememberedAnswer(_label, _vault.EntryUuid(item)!, CredentialFields.Totp, rule), confirmed: true);
+
+        _fixture.Rules.Rules = Answered(Runs.Ruling(FieldType.Secret, AccessRule.Block), AccessRule.Allow);
+        var blocked = await client.ReleaseRunAsync(Run(project: "words"), Token);
+        _fixture.Rules.Rules = Answered(Runs, AccessRule.Block);
+        var released = await client.ReleaseRunAsync(Run(project: "words"), Token);
+
+        AssertNothingReleased(blocked);
+        Assert.Equal(AuditMethod.Blocked, blocked!.Method);
+        Assert.Equal([new EnvVariable(CredentialFields.Totp, text)], released!.Set.Variables);
     }
 
     [Fact]
@@ -625,7 +674,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
     }
 
     [Fact]
-    public async Task ChangedOnDisk_IsVaultChanged_AndEndsTheRunGrants()
+    public async Task ChangedOnDisk_WaitsForTheReload_AndIsAskedAboutTheReloadedSet()
     {
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
@@ -638,10 +687,19 @@ public sealed class SessionAuthorityRunTests : IDisposable
             other.Save();
         }
 
-        var reply = await client.ReleaseRunAsync(Run(), Token);
+        var waiting = client.ReleaseRunAsync(Run(), Token).AsTask();
+        await Eventually.HoldsAsync(() => owner.Authority.Line.WaitingForReload.Count == 1, _wait, "the run never waited for the reload");
+        Assert.Equal(1, _fixture.Channel.Asked);
 
-        AssertNothingReleased(reply);
-        Assert.Equal(AuditMethod.VaultChanged, reply!.Method);
+        var reloaded = _vault.Reload();
+        _vault.Dispose();
+        _vault = reloaded;
+        _fixture.Clock.Advance(TimeSpan.FromSeconds(1));
+        var reply = await waiting.WaitAsync(_wait, Token);
+
+        Assert.Equal((AuditMethod.Prompt, EnvOutcome.Resolved), (reply!.Method, reply.Set.Outcome));
+        Assert.Contains(reply.Set.Variables, variable => variable.Key == "NEW_KEY");
+        Assert.Equal(2, _fixture.Channel.Asked);
     }
 
     [Fact]

@@ -35,7 +35,7 @@ public sealed class MachineRunsTests
     [InlineData("read:project/environment/KEY, or * for the whole set.", "read:project/environment/KEY")]
     [InlineData("Run it with --client-label work.", "--client-label")]
     [InlineData("Connect changes only /Users/maya/Library/Application Support/Claude/claude_desktop_config.json, and keeps it.", "/Users/maya/Library/Application Support/Claude/claude_desktop_config.json")]
-    [InlineData("C:\\Users\\Maya Ochoa\\AppData\\Roaming\\Code\\User\\mcp.json is not valid JSON.", "C:\\Users\\Maya Ochoa\\AppData\\Roaming\\Code\\User\\mcp.json")]
+    [InlineData("C:\\Users\\Maya Rivera\\AppData\\Roaming\\Code\\User\\mcp.json is not valid JSON.", "C:\\Users\\Maya Rivera\\AppData\\Roaming\\Code\\User\\mcp.json")]
     [InlineData("Open ~/My Vaults/work vault.kdbx now.", "~/My Vaults/work vault.kdbx")]
     [InlineData("Saved to /tmp/a.kdbx. Work/linear is next.", "/tmp/a.kdbx")]
     [InlineData("Saved to /tmp/a then closed.", "/tmp/a")]
@@ -79,6 +79,16 @@ public sealed class MachineRunsTests
         Assert.Equal(block.Text, string.Concat(block.Inlines!.OfType<Run>().Select(run => run.Text)));
         var mono = block.Inlines!.OfType<Run>().Where(run => Equals(run.FontFamily, Avalonia.Application.Current!.FindResource("KpMono"))).Select(run => run.Text);
         Assert.Equal(["KEY", "Work/linear"], mono);
+    });
+
+    [Fact]
+    public Task A_named_word_inside_a_longer_one_is_set_where_it_stands_alone() => HeadlessSession.On(() =>
+    {
+        var block = new TextBlock();
+        MachineRuns.SetWords(block, "~/code/billing|billing");
+        block.Text = "From ~/code/billing into billing.";
+
+        Assert.Equal(["From ", "~/code/billing", " into ", "billing", "."], block.Inlines!.OfType<Run>().Select(run => run.Text));
     });
 
     [Fact]

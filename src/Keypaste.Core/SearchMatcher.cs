@@ -25,6 +25,15 @@ public enum SearchField
 
     /// <summary>The name of one of its fields, never the field's value.</summary>
     FieldName,
+
+    /// <summary>What one of its fields says, only where the item's page shows it unmasked (<see cref="FieldTypes.ShowsValue"/>).</summary>
+    FieldValue,
+
+    /// <summary>Its own notes, only where the item's page shows them unmasked.</summary>
+    Notes,
+
+    /// <summary>The name of one of its attachments, never the content.</summary>
+    Attachment,
 }
 
 /// <summary>Where one match lies in the text it was found in, in UTF-16 code units.</summary>
@@ -35,7 +44,11 @@ public readonly record struct TextSpan(int Start, int Length);
 /// <summary>One name of an item a search compares, of a kind that sets its weight.</summary>
 /// <param name="Field">What kind of name it is.</param>
 /// <param name="Text">The name as the vault holds it.</param>
-public sealed record SearchName(SearchField Field, string Text);
+public sealed record SearchName(SearchField Field, string Text)
+{
+    /// <summary>The field's own name, when <see cref="Text"/> is what a field says; null otherwise.</summary>
+    public string? Label { get; init; }
+}
 
 /// <summary>A name the search found words in, and where each word's best match lies in it.</summary>
 /// <param name="Name">The name.</param>
@@ -88,7 +101,7 @@ public sealed record SearchText
 /// </summary>
 /// <remarks>
 /// <para>
-/// A name's kind outweighs where a word lies in it, from the title down to a field's name (<see cref="SearchField"/>'s order), so a
+/// A name's kind outweighs where a word lies in it, from the title down to a field's name (<see cref="SearchField"/>'s order), then a field's value, the notes and an attachment's name alike, so a
 /// word inside a title still ranks above a whole host. Within one kind, a name the whole text equals ranks first, then a word at the
 /// name's start, then at the start of a word inside it (after a space or punctuation, at a lower-to-upper case change, or where
 /// letters meet digits), then anywhere inside a word. An item's score is the sum of its words' scores.
@@ -124,26 +137,30 @@ public static class SearchMatcher
             return new SearchHit(0, []);
         }
 
-        var phrase = string.Join(' ', text.Words);
-        var bestByWord = new int[text.Words.Count];
-        var bestByFieldWord = new int[text.FieldWords.Count];
-        var tagsHeld = new bool[text.Tags.Count];
-        List<NameHit> hits = [];
+        // BestIn already recognises a single word that fills the whole name.
+        var phrase = text.Words.Count > 1 ? string.Join(' ', text.Words) : null;
+        int[] bestByWord = text.Words.Count == 0 ? [] : new int[text.Words.Count];
+        int[] bestByFieldWord = text.FieldWords.Count == 0 ? [] : new int[text.FieldWords.Count];
+        bool[] tagsHeld = text.Tags.Count == 0 ? [] : new bool[text.Tags.Count];
+        List<NameHit>? hits = null;
 
         foreach (var name in names)
         {
-            List<TextSpan> spans = [];
+            List<TextSpan>? spans = null;
 
-            for (var tag = 0; tag < text.Tags.Count; tag++)
+            if (name.Field == SearchField.Tag)
             {
-                if (name.Field == SearchField.Tag && name.Text.Equals(text.Tags[tag], StringComparison.OrdinalIgnoreCase))
+                for (var tag = 0; tag < text.Tags.Count; tag++)
                 {
-                    tagsHeld[tag] = true;
-                    spans.Add(new TextSpan(0, name.Text.Length));
+                    if (name.Text.Equals(text.Tags[tag], StringComparison.OrdinalIgnoreCase))
+                    {
+                        tagsHeld[tag] = true;
+                        (spans ??= []).Add(new TextSpan(0, name.Text.Length));
+                    }
                 }
             }
 
-            var whole = text.Words.Count > 0 && name.Text.Equals(phrase, StringComparison.OrdinalIgnoreCase);
+            var whole = phrase is not null && name.Text.Equals(phrase, StringComparison.OrdinalIgnoreCase);
 
             for (var word = 0; word < text.Words.Count; word++)
             {
@@ -152,7 +169,7 @@ public static class SearchMatcher
                     continue;
                 }
 
-                spans.Add(new TextSpan(at, text.Words[word].Length));
+                (spans ??= []).Add(new TextSpan(at, text.Words[word].Length));
                 bestByWord[word] = Math.Max(bestByWord[word], ScoreOf(name.Field, whole ? Place.Whole : place));
             }
 
@@ -165,20 +182,28 @@ public static class SearchMatcher
                     continue;
                 }
 
-                spans.Add(new TextSpan(at, asked.Text.Length));
+                (spans ??= []).Add(new TextSpan(at, asked.Text.Length));
                 bestByFieldWord[word] = Math.Max(bestByFieldWord[word], ScoreOf(name.Field, place));
             }
 
-            if (spans.Count > 0)
+            if (spans is not null)
             {
-                hits.Add(new NameHit(name, Merged(spans)));
+                (hits ??= []).Add(new NameHit(name, spans.Count == 1 ? spans : Merged(spans)));
             }
         }
 
         return tagsHeld.All(held => held) && bestByWord.All(score => score > 0) && bestByFieldWord.All(score => score > 0)
-            ? new SearchHit(bestByWord.Sum() + bestByFieldWord.Sum() + (text.Tags.Count * ScoreOf(SearchField.Tag, Place.Whole)), hits)
+            ? new SearchHit(bestByWord.Sum() + bestByFieldWord.Sum() + (text.Tags.Count * ScoreOf(SearchField.Tag, Place.Whole)), hits ?? [])
             : null;
     }
+
+    /// <summary>How an item's names meet a search's text, reading what else its page shows only when its names alone don't.</summary>
+    /// <param name="text">What to find.</param>
+    /// <param name="names">The item's names.</param>
+    /// <param name="shown">Reads what else the item's page shows unmasked; asked only for a word no name holds.</param>
+    /// <returns>The item's hit, or null. An item its names alone find keeps the score and the reasons they give it.</returns>
+    internal static SearchHit? Match(SearchText text, IReadOnlyList<SearchName> names, Func<IReadOnlyList<SearchName>> shown) =>
+        Match(text, names) ?? (text.Words.Count == 0 ? null : Match(text, [.. names, .. shown()]));
 
     /// <summary>Whether a word asked of one kind of name may be found in another: a website's words in its host as well as its whole address.</summary>
     private static bool Covers(SearchField asked, SearchField name) => asked == name || (asked == SearchField.Url && name == SearchField.Host);
@@ -236,7 +261,8 @@ public static class SearchMatcher
         SearchField.Group => 4,
         SearchField.Tag => 3,
         SearchField.Url => 2,
-        _ => 1,
+        SearchField.FieldName => 1,
+        _ => 0,
     };
 
     /// <summary>The word's best-placed occurrence in a text, the earliest among equals, or null when it is not there.</summary>

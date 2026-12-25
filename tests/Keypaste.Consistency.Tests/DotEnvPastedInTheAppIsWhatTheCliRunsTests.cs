@@ -2,7 +2,7 @@ using Keypaste.Cli;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -48,7 +48,7 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
         Assert.Equal(
             [("DATABASE_URL", "new"), ("STRIPE_KEY", "replaces the current value"), ("SIGNING_SECRET", "new"), ("QUOTED_HASH", "new"), ("EMPTY", "new")],
             project.Paste.Rows.Select(row => (row.Key, row.Change)));
-        Assert.Equal("Add 4 · Replace 1", project.Paste.SaveLabel);
+        Assert.Equal("Add 4, replace 1", project.Paste.SaveLabel);
 
         await project.Paste.ConfirmCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);

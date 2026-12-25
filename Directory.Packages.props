@@ -11,9 +11,16 @@
   </ItemGroup>
 
   <ItemGroup Label="Testing">
-    <PackageVersion Include="xunit.v3" Version="3.2.2" />
-    <!-- Names the test a hung desktop run is stuck in, at the testing platform's version. -->
-    <PackageVersion Include="Microsoft.Testing.Extensions.HangDump" Version="1.9.1" />
+    <!-- xunit for the testing platform's version 2, whose hang dump hears progress over a pipe: version 1's lock
+         handoff never reached the controller on macOS, which dumped runs that were still making progress. -->
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="3.2.2" />
+    <!-- Names the test a hung desktop run is stuck in. The testing platform and its extensions ship as one release,
+         so every one of them is pinned to that release's version, the ones xunit brings in included. -->
+    <PackageVersion Include="Microsoft.Testing.Extensions.HangDump" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.Telemetry" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport.Abstractions" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.Testing.Platform" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.Testing.Platform.MSBuild" Version="2.5.3" />
   </ItemGroup>
 
   <!-- Keypaste.Core.Tests' properties over the parsers and the merge. -->

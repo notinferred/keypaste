@@ -183,6 +183,9 @@ internal static class LogCommand
         json.WriteNumber("line", entry.Line);
         json.WriteString("time", entry.Timestamp);
         json.WriteString("tool", entry.Tool);
+        json.WriteString("actor", entry.Actor is { } actor ? AuditActors.Wire(actor) : null);
+        json.WriteBoolean("actor_recorded", entry.RecordedActor is not null);
+        json.WriteString("agent", entry.Agent);
         json.WriteString("client", entry.Client);
         json.WriteString("label", entry.Label);
         json.WriteString("name", entry.Name);
@@ -270,7 +273,7 @@ internal static class LogCommand
     }
 
     /// <summary>
-    /// Whether a record's client is the one asked for.
+    /// Whether a record's client, or the agent it changed, is the one asked for.
     /// </summary>
     /// <remarks>
     /// A case-insensitive substring, over both the label the operator set and the name the client
@@ -281,5 +284,6 @@ internal static class LogCommand
     /// </remarks>
     private static bool Matches(AuditEntry entry, string text) =>
         entry.Label.Contains(text, StringComparison.OrdinalIgnoreCase)
-        || entry.Name.Contains(text, StringComparison.OrdinalIgnoreCase);
+        || entry.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
+        || entry.Agent.Contains(text, StringComparison.OrdinalIgnoreCase);
 }

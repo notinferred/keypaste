@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
@@ -54,6 +55,8 @@ public sealed class RunAsksTheHolderTests : IDisposable
         var vault = VaultIdentity.Of(KeypasteHome.Resolve(_harness.Directory), _harness.VaultPath);
         return LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, added, _ => { }, TimeProvider.System);
     }
+
+    private string LockedName => LockedAppEndpoint.NameFor(VaultIdentity.Of(KeypasteHome.Resolve(_harness.Directory), _harness.VaultPath));
 
     /// <summary>The vault's claim, taken as the app takes it when it unlocks.</summary>
     private VaultClaim Hold(OwnerKind holder)
@@ -296,23 +299,127 @@ public sealed class RunAsksTheHolderTests : IDisposable
         Assert.DoesNotContain("answer in its prompt", _harness.Err, StringComparison.Ordinal);
     }
 
-    /// <summary>A claim whose holder no longer answers, as after the app was killed, is no holder.</summary>
-    [Fact]
-    public void A_holder_that_does_not_answer_leaves_a_plain_run_to_the_master_password()
+    /// <summary>
+    /// An app that is there and turns the run away may have the vault, unlocked or locked, so the password is never asked here and no
+    /// app is started, and the refusal names the flag by which the person may still choose to type it.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_the_app_out_of_reach_a_plain_run_is_refused_and_never_asks_for_a_password_T7(bool unlocked)
+    {
+        _harness.Prompt.SecretPrompts.Clear();
+        _harness.Prompt.Enqueue(_master);
+        using var starter = new FakeAppStarter(() => null);
+        _harness.App = starter;
+        using var claim = unlocked ? Hold(OwnerKind.DesktopApp) : null;
+        using var app = new RefusingPipe(unlocked ? _pipe : LockedName);
+
+        _harness.AssertExit(ExitCode.InternalError, Run());
+
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.Prompt.SecretPrompts);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Equal(0, starter.Starts);
+        Assert.Contains($"keypaste run: can't reach the keypaste app, which may have {_harness.VaultPath} open; run this again with --no-session to type the password here, so nothing was started", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_the_app_out_of_reach_no_session_still_opens_the_vault_here(bool unlocked)
     {
         _harness.Prompt.Enqueue(_master);
+        using var claim = unlocked ? Hold(OwnerKind.DesktopApp) : null;
+        using var app = new RefusingPipe(unlocked ? _pipe : LockedName);
 
-        using (Hold(OwnerKind.DesktopApp))
-        {
-            _harness.AssertExit(0, Run());
-        }
+        _harness.AssertExit(0, Run("--no-session"));
 
         Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
         Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
     }
 
+    /// <summary>An app that holds the vault and isn't listening may have it open, so the run asks for no password unless told to.</summary>
     [Fact]
-    public async Task A_holder_with_the_vault_locked_leaves_a_plain_run_to_the_master_password()
+    public void With_the_vault_held_by_an_app_that_is_not_listening_a_plain_run_says_so_and_asks_no_password()
+    {
+        _harness.Prompt.Enqueue(_master);
+
+        using (Hold(OwnerKind.DesktopApp))
+        {
+            _harness.AssertExit(ExitCode.InternalError, Run());
+        }
+
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains($"can't reach the keypaste app, which may have {_harness.VaultPath} open; run this again with --no-session", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>Neither a dead socket where a locked app listens nor a name that can't be read makes a held vault one nobody has.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void A_held_vault_with_a_dead_socket_or_an_unreadable_name_asks_no_password(bool deadSocket, bool unreadable)
+    {
+        _harness.Prompt.Enqueue(_master);
+
+        using (var held = Hold(OwnerKind.DesktopApp))
+        using (deadSocket ? new LeftSocket(LockedName) : null)
+        {
+            if (unreadable)
+            {
+                File.WriteAllText(Path.Combine(KeypasteHome.Resolve(_harness.Directory), VaultClaim.DirectoryName, held.Vault.Key + ".owner"), string.Empty);
+            }
+
+            _harness.AssertExit(ExitCode.InternalError, Run());
+        }
+
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains("can't reach the keypaste app", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>An app that takes the connection and says nothing is no closed app, whether or not it holds the vault, which a locked one doesn't, so the run asks for no password unless told to.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_an_app_that_never_answers_a_plain_run_says_so_and_asks_no_password_T7(bool holds)
+    {
+        _harness.Prompt.Enqueue(_master);
+
+        using (holds ? Hold(OwnerKind.DesktopApp) : null)
+        using (new NamedPipeServerStream(LockedName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+        {
+            _harness.AssertExit(ExitCode.InternalError, Run());
+        }
+
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains($"can't reach the keypaste app, which may have {_harness.VaultPath} open; run this again with --no-session", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>A killed app leaves its name behind and its claim is let go of, so it is no holder.</summary>
+    [Fact]
+    public void The_name_a_killed_app_left_leaves_a_plain_run_to_the_master_password()
+    {
+        _harness.Prompt.Enqueue(_master);
+        var held = Hold(OwnerKind.DesktopApp);
+        var home = KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]);
+        var name = Path.Combine(home, VaultClaim.DirectoryName, held.Vault.Key + ".owner");
+        var left = File.ReadAllText(name);
+        held.Dispose();
+        File.WriteAllText(name, left);
+        using var socket = OperatingSystem.IsWindows() ? null : new LeftSocket(LockedName);
+
+        _harness.AssertExit(0, Run());
+
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+    }
+
+    /// <summary>An app that answers as locked and keeps the vault, listening for no wait, is open, so the run asks for no password unless told to.</summary>
+    [Fact]
+    public async Task A_holder_that_answers_as_locked_and_keeps_the_vault_refuses_a_plain_run_and_asks_no_password_T7()
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
         owner.Lifetime.End();
@@ -320,11 +427,57 @@ public sealed class RunAsksTheHolderTests : IDisposable
 
         using (Hold(OwnerKind.DesktopApp))
         {
-            _harness.AssertExit(0, Run());
+            _harness.AssertExit(ExitCode.InternalError, Run());
         }
 
-        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains($"the keypaste app still has {_harness.VaultPath}; unlock it there and run this again, or use --no-session to type the password here, so nothing was started", _harness.Err, StringComparison.Ordinal);
         Assert.Null(owner.Channel.Last);
+    }
+
+    /// <summary>Just after a lock the app still saves and may not listen for waits yet, so the run gives it a moment and then waits on its unlock screen.</summary>
+    [Fact]
+    public async Task A_holder_that_listens_a_moment_after_it_answers_as_locked_has_a_plain_run_wait_on_its_unlock_screen_T7()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        owner.Lifetime.End();
+        _harness.Prompt.Enqueue(_master);
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock);
+        using var held = Hold(OwnerKind.DesktopApp);
+
+        var running = Task.Run(Run0, TestContext.Current.CancellationToken);
+        await Task.Delay(700, TestContext.Current.CancellationToken);
+        Assert.False(running.IsCompleted, "the run ended before the app listened");
+        using var app = LockedApp(waiting, _ => clock.Advance(WaitingToUnlock.Expiry));
+
+        _harness.AssertExit(ExitCode.InternalError, await running);
+
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains("waiting up to 45 s", _harness.Err, StringComparison.Ordinal);
+
+        int Run0() => Run();
+    }
+
+    /// <summary>An app that answers as locked and then lets the vault go, listening nowhere, has quit, so the run asks for the password here.</summary>
+    [Fact]
+    public async Task A_holder_that_answers_as_locked_and_then_quits_leaves_a_plain_run_to_the_master_password()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        owner.Lifetime.End();
+        _harness.Prompt.Enqueue(_master);
+        var held = Hold(OwnerKind.DesktopApp);
+
+        var running = Task.Run(Run0, TestContext.Current.CancellationToken);
+        await Task.Delay(700, TestContext.Current.CancellationToken);
+        held.Dispose();
+
+        _harness.AssertExit(0, await running);
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+
+        int Run0() => Run();
     }
 
     [Fact]

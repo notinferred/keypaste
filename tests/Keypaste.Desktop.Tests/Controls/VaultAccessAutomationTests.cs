@@ -6,11 +6,12 @@ using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.Views.Settings;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;
@@ -40,6 +41,8 @@ public sealed class VaultAccessAutomationTests
         {
             using var screen = new SettingsScreen();
             var field = screen.Field(name);
+            Assert.Contains("field", field.Classes);
+            Assert.Equal(34, field.Bounds.Height);
 
             field.Focus();
             AutomationSurface.AssertNamedByPurpose(field);

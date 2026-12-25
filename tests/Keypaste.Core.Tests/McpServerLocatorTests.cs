@@ -455,6 +455,21 @@ public sealed class McpServerLocatorTests : IDisposable
         return target;
     }
 
+    /// <summary>Two tools connected together each hold the link's step; the second finds this copy linked and leaves it, its kept original included.</summary>
+    [Fact]
+    public void A_link_another_plan_has_made_is_left_as_it_is()
+    {
+        List<string> log = [];
+        var link = new ScriptedLink(CliLinkState.Foreign, "/opt/other") { Log = log };
+        var step = Target(link).Link!;
+        Assert.Equal(McpLinkChange.Replace, step.Change);
+
+        Assert.Equal(McpSetupStatus.Done, McpClientSetup.Apply(Plan(step), new RecordingRunner(log)).Status);
+        Assert.Equal(McpSetupStatus.Done, McpClientSetup.Apply(Plan(step), new RecordingRunner(log)).Status);
+
+        Assert.Equal("replace", Assert.Single(log, entry => entry is "replace" or "link"));
+    }
+
     private static McpSetupPlan Plan(McpBridgeLink link)
     {
         var codex = McpClientCatalog.Find("codex")!;

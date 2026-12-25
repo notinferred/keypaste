@@ -3,7 +3,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Controls;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Security;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -28,9 +28,11 @@ public sealed class DrawnRecommendationsTests
         await shell.Shell.Recommendations.Checking.ConfigureAwait(true);
 
         var recommendations = shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
-        Assert.Single(recommendations.Rows).IsExpanded = true;
+        var row = Assert.Single(recommendations.Rows);
+        recommendations.ChosenSection = recommendations.Sections.Single(section => ReferenceEquals(section.Finding?.Page, row));
+        row.IsExpanded = true;
         RenderedShell.Drain();
-        var card = shell.Named<StackPanel>("NoteKeysCard").GetVisualDescendants().OfType<TextBlock>().ToList();
+        var card = shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<TextBlock>().ToList();
         var heading = card.First(block => block.Name == "RecommendationKey" && block.Text == "2 keys in the notes of Stripe");
         var key = shell.Named<ItemsControl>("RecommendationKeys").GetVisualDescendants().OfType<TextBlock>().First(block => block.Text == "STRIPE_SECRET_KEY");
         var frame = shell.Frame();
@@ -49,7 +51,7 @@ public sealed class DrawnRecommendationsTests
         }
 
         // Security's count at the sidebar's foot, in the count's colour, not the accent.
-        var count = shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
+        var count = shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("place-count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
         Assert.Equal("1", count.Text);
     });
 
@@ -64,19 +66,29 @@ public sealed class DrawnRecommendationsTests
             });
         await shell.Shell.Recommendations.Checking.ConfigureAwait(true);
 
-        shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
-        var card = shell.Named<ItemsControl>("PasswordGroups");
-        var problem = card.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "PasswordProblem" && block.Text == "Weak passwords");
-        var item = card.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "PasswordItem" && block.Text == "Shop");
-        var where = card.GetVisualDescendants().OfType<TextBlock>().First(block => block.Text == "Also on github");
+        var recommendations = shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
+        // The reused password is one finding over the logins that share it (210), its page naming each.
+        recommendations.ChosenSection = recommendations.Sections.Single(section => section.Finding?.Page is ReusedPassword);
+        RenderedShell.Drain();
+        Assert.Equal("Password used by 2 logins", shell.Named<TextBlock>("PlaceHeading").Text);
+        var shared = shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "FindingLogin" && block.Text == "Shop");
+        Assert.True(shell.Frame().Shows("Shop", TextStyle.Of(shared), shell.Frame().Of(shared, shell.Window)), "a login that shares it is not drawn");
+
+        // The weak one's page names its login and why it is flagged.
+        recommendations.ChosenSection = recommendations.Sections.Single(section => section.Finding?.Title == "Mail");
+        RenderedShell.Drain();
+        var card = shell.Named<ContentControl>("FindingPage");
+        var problem = shell.Named<ListBox>("PlaceSections").GetVisualDescendants().OfType<TextBlock>().First(block => block.Classes.Contains("section-heading") && block.Text == "Weak");
+        var item = card.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "FindingLogin" && block.Text == "Mail");
+        var where = card.GetVisualDescendants().OfType<TextBlock>().First(block => block.Text == "Short or predictable enough to be guessed");
         var frame = shell.Frame();
         var label = TextStyle.Of(problem);
         var caption = TextStyle.Of(where);
 
-        Assert.True(frame.Shows("Weak passwords", label, frame.Of(problem, shell.Window)), "the problem is not drawn");
+        Assert.True(frame.Shows("Weak", label, frame.Of(problem, shell.Window)), "the problem is not drawn");
         Assert.Equal(3, Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(problem).GetHeadingLevel());
-        Assert.True(frame.Shows("Shop", TextStyle.Of(item), frame.Of(item, shell.Window)), "the item is not drawn");
-        Assert.True(frame.Shows("Also on github", caption, frame.Of(where, shell.Window)), "what only the item has is not drawn");
+        Assert.True(frame.Shows("Mail", TextStyle.Of(item), frame.Of(item, shell.Window)), "the item is not drawn");
+        Assert.True(frame.Shows("Short or predictable enough to be guessed", caption, frame.Of(where, shell.Window)), "why it is flagged is not drawn");
 
         foreach (var value in new[] { _weak, RenderedShell.Current })
         {
@@ -85,9 +97,9 @@ public sealed class DrawnRecommendationsTests
             AutomationSurface.AssertNothingExposes(shell.Window, value);
         }
 
-        // Security's count at the sidebar's foot, in the count's colour, not the accent.
-        var count = shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
-        Assert.Equal("3", count.Text);
+        // Security's count at the sidebar's foot, in the count's colour, not the accent: the weak password and the one two logins share.
+        var count = shell.Named<ListBox>("FootNav").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("place-count") && text.IsEffectivelyVisible && text.Text?.Length > 0);
+        Assert.Equal("2", count.Text);
     });
 
     [Fact]

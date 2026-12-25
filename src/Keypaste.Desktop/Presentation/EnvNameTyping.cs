@@ -34,6 +34,15 @@ internal static class EnvNameTyping
         return stage.Length > Core.EnvProfileNames.MaximumLength ? stage.ToString(0, Core.EnvProfileNames.MaximumLength) : stage.ToString();
     }
 
+    /// <summary>For an import, keep rejected input visible so it cannot silently select a different stage.</summary>
+    internal static string ReviewStage(string typed)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+
+        var stage = Stage(typed);
+        return stage.Length == typed.Length ? stage : typed;
+    }
+
     /// <summary>Normalizes a whole name.</summary>
     internal static string Normalize(string typed) => Inserted(string.Empty, 0, typed);
 

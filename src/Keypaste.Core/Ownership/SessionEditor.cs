@@ -242,25 +242,7 @@ public sealed partial class SessionEditor
     private static EditReply Withdrawn(SessionLifetime lifetime) =>
         lifetime.IsLive
             ? Refused(AuditMethod.VaultChanged, $"{lifetime.WithdrawnBecause} before this was saved")
-            : Refused(AuditMethod.VaultLocked, "the vault was locked before this was saved");
-
-    /// <summary>Takes an edit back out of the vault it was made in, unless the vault was locked meanwhile and took the edit with it.</summary>
-    internal static void TakeBack(Vault? vault, VaultCheckpoint? checkpoint)
-    {
-        if (vault is null || checkpoint is null)
-        {
-            return;
-        }
-
-        try
-        {
-            vault.Restore(checkpoint);
-        }
-        catch (ObjectDisposedException)
-        {
-            // Locked meanwhile: the open vault, and the edit with it, is gone.
-        }
-    }
+            : Refused(AuditMethod.VaultLocked, Agents.AgentSave.LockedFirst.Reason);
 
     internal static string Said(EditRefusal refusal) =>
         refusal.Then.Count == 0 ? refusal.Reason : $"{refusal.Reason}. {string.Join(" ", refusal.Then)}";

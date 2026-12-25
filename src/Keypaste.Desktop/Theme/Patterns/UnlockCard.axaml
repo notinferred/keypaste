@@ -1,0 +1,34 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    The unlock card's body (114), on the card every prompt is (Prompts.axaml's Border.claim, claim-body and claim-head-row): each request in
+    one sentence 10 under the head row, at the meta size in muted; then Touch ID or Windows Hello across the card, 32 high, 14 under them, and the
+    master password's label 8 under it. Without either, the password comes first and Unlock under it.
+    Classes:
+      ItemsControl.unlock-asks   the requests, each a TextBlock.unlock-ask
+      StackPanel.unlock-live     the ways in, or the expired card's line and Dismiss
+      Button.unlock-wide         an answer across the card
+      TextBlock.unlock-message   a refusal or a note under the field
+  -->
+
+  <Style Selector="StackPanel.claim-body > ItemsControl.unlock-asks">
+    <Setter Property="Margin" Value="{StaticResource KpUnlockAsksMargin}" />
+  </Style>
+  <Style Selector="TextBlock.unlock-ask">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="None" />
+  </Style>
+  <Style Selector="StackPanel.claim-body > StackPanel.unlock-live">
+    <Setter Property="Margin" Value="{StaticResource KpCardAnswersMargin}" />
+    <Setter Property="Spacing" Value="{StaticResource KpUnlockLiveSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.unlock-live > Button.unlock-wide">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.unlock-live > TextBlock.unlock-message.error">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+</Styles>

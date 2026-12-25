@@ -5,20 +5,14 @@ namespace Keypaste.Desktop.Tests;
 
 /// <summary>
 /// The desktop UI's layers each depend only on the ones below (ARCHITECTURE, Desktop UI): colours are written once, in the token
-/// files; a ControlTheme lives in Theme; and a view lays out parts and binds rather than styling them.
+/// files; a ControlTheme lives in Theme and names no view; a view lays out parts and binds rather than styling them; and a view model
+/// holds no visual type.
 /// </summary>
-/// <remarks>
-/// <c>ui-layers-baseline.txt</c> lists the style blocks and ControlThemes views held when the rule began (the ControlThemes are
-/// menu item containers bound to a view's own choices); a view may hold no more than its line allows,
-/// and a line that allows more than the view holds must come down, so the list only shrinks as styles move into Theme.
-/// </remarks>
 [Trait("Level", "Rules")]
 public sealed partial class UiLayersTests
 {
-    private const string _baseline = "ui-layers-baseline.txt";
-
-    // The raw colours: the design's palette and the brands' own colours.
-    private static readonly string[] _paletteFiles = ["Primitives.axaml", "ServiceIcons.axaml"];
+    // The raw colours: the design's palette.
+    private const string _paletteFile = "Primitives.axaml";
 
     // The semantic tokens and Fluent's keys mapped onto them, which read the palette and write a colour only in a shadow.
     private static readonly string[] _tokenFiles = ["Tokens.axaml", "Fluent.axaml"];
@@ -26,21 +20,28 @@ public sealed partial class UiLayersTests
     [GeneratedRegex("#[0-9A-Fa-f]{6,8}\\b")]
     private static partial Regex ColourLiteral();
 
-    [GeneratedRegex("<Style\\s")]
+    [GeneratedRegex("<Style\\s|\\bnew Style\\b")]
     private static partial Regex StyleBlock();
 
-    [GeneratedRegex("<ControlTheme\\s")]
+    [GeneratedRegex("<ControlTheme\\s|\\bnew ControlTheme\\b")]
     private static partial Regex ControlTheme();
 
     [GeneratedRegex("<Color x:Key=\"([^\"]+)\"")]
     private static partial Regex PaletteKey();
 
+    // A name from Avalonia, or from one of the app's own visual layers, written whole or from inside Keypaste or Keypaste.Desktop.
+    [GeneratedRegex(@"\bAvalonia\b|(?<![\w.])(?:Views|Controls|Theme)\.[A-Z]|\bDesktop\.(?:Views|Controls|Theme)\b")]
+    private static partial Regex VisualName();
+
+    [GeneratedRegex(@"(?<![\w.])(?:Views|ViewModels)\.[A-Z]|\bDesktop\.(?:Views|ViewModels)\b")]
+    private static partial Regex ScreenName();
+
     [Fact]
     public void Colours_are_written_only_in_the_palette()
     {
         var theme = Path.Combine(Desktop(), "Theme");
-        var found = Directory.EnumerateFiles(theme, "*.axaml")
-            .Where(file => !_paletteFiles.Contains(Path.GetFileName(file)))
+        var found = Directory.EnumerateFiles(theme, "*.axaml", SearchOption.AllDirectories)
+            .Where(file => Path.GetFileName(file) != _paletteFile)
             .SelectMany(file => File.ReadLines(file)
                 .Where(line => !(_tokenFiles.Contains(Path.GetFileName(file)) && line.Contains("<BoxShadows ", StringComparison.Ordinal)))
                 .SelectMany(line => ColourLiteral().Matches(line).Select(match => $"{Path.GetFileName(file)}: {match.Value}")));
@@ -52,57 +53,79 @@ public sealed partial class UiLayersTests
     public void Only_the_token_files_read_the_palette()
     {
         var desktop = Desktop();
-        var keys = PaletteKey().Matches(File.ReadAllText(Path.Combine(desktop, "Theme", "Primitives.axaml"))).Select(match => match.Groups[1].Value).ToList();
+        var keys = PaletteKey().Matches(File.ReadAllText(Path.Combine(desktop, "Theme", "Tokens", "Primitives.axaml"))).Select(match => match.Groups[1].Value).ToList();
         Assert.NotEmpty(keys);
         var palette = new Regex($"\\b({string.Join('|', keys)})\\b");
         var readers = Directory.EnumerateFiles(desktop, "*.*", SearchOption.AllDirectories)
             .Where(file => file.EndsWith(".axaml", StringComparison.Ordinal) || file.EndsWith(".cs", StringComparison.Ordinal))
             .Where(file => !Path.GetRelativePath(desktop, file).Replace('\\', '/').StartsWith("obj/", StringComparison.Ordinal))
-            .Where(file => !_paletteFiles.Contains(Path.GetFileName(file)) && !_tokenFiles.Contains(Path.GetFileName(file)))
+            .Where(file => Path.GetFileName(file) != _paletteFile && !_tokenFiles.Contains(Path.GetFileName(file)))
             .SelectMany(file => palette.Matches(File.ReadAllText(file)).Select(match => $"{Path.GetRelativePath(desktop, file)}: {match.Value}"));
         Assert.Empty(readers);
     }
 
+    /// <summary>A style or a ControlTheme, in markup or in C#, belongs in Theme, where every screen that shows the part finds it.</summary>
     [Fact]
-    public void ControlThemes_outside_Theme_live_only_in_views_and_only_as_the_baseline_allows()
+    public void Styles_and_ControlThemes_are_written_only_in_Theme()
     {
         var desktop = Desktop();
-        var elsewhere = Directory.EnumerateFiles(desktop, "*.axaml", SearchOption.AllDirectories)
-            .Select(file => Path.GetRelativePath(desktop, file).Replace('\\', '/'))
-            .Where(file => !file.StartsWith("Theme/", StringComparison.Ordinal) && !file.StartsWith("Views/", StringComparison.Ordinal)
-                && ControlTheme().IsMatch(File.ReadAllText(Path.Combine(desktop, file))));
-        Assert.Empty(elsewhere);
-        HoldToBaseline("ControlTheme", ControlTheme());
+        var found = Directory.EnumerateFiles(desktop, "*.*", SearchOption.AllDirectories)
+            .Where(file => file.EndsWith(".axaml", StringComparison.Ordinal) || file.EndsWith(".cs", StringComparison.Ordinal))
+            .Select(file => (File: Path.GetRelativePath(desktop, file).Replace('\\', '/'), Text: File.ReadAllText(file)))
+            .Where(file => !file.File.StartsWith("Theme/", StringComparison.Ordinal) && !file.File.StartsWith("obj/", StringComparison.Ordinal))
+            .Where(file => StyleBlock().IsMatch(file.Text) || ControlTheme().IsMatch(file.Text))
+            .Select(file => file.File);
+        Assert.Empty(found);
     }
 
-    /// <summary>A view's styles, which belong in Theme's ControlThemes and classes.</summary>
+    /// <summary>A view model says what is so and what can be done, never what draws it; a comment may name the control that reads it.</summary>
     [Fact]
-    public void Views_declare_no_more_styles_than_the_baseline_allows() => HoldToBaseline("Style", StyleBlock());
+    public void View_models_and_what_they_present_name_no_visual_type() => Assert.Empty(
+        from folder in new[] { "ViewModels", "Presentation" }
+        from file in Directory.EnumerateFiles(Path.Combine(Desktop(), folder), "*.*", SearchOption.AllDirectories)
+        from line in File.ReadLines(file)
+        where NamesVisual(line)
+        select $"{Path.GetRelativePath(Desktop(), file)}: {line.Trim()}");
 
-    // Each view's count of what the pattern finds may not pass its baseline line, and a line above what the view holds must come down.
-    private static void HoldToBaseline(string kind, Regex pattern)
+    /// <summary>A theme knows parts and classes, never the view that shows them, so any screen can use what it styles.</summary>
+    [Fact]
+    public void Theme_names_no_view_and_no_view_model() => Assert.Empty(
+        from file in Directory.EnumerateFiles(Path.Combine(Desktop(), "Theme"), "*.*", SearchOption.AllDirectories)
+        from line in File.ReadLines(file)
+        where ScreenName().IsMatch(line)
+        select $"{Path.GetRelativePath(Desktop(), file)}: {line.Trim()}");
+
+    [Theory]
+    [InlineData("using Avalonia;", true)]
+    [InlineData("using Avalonia.Controls;", true)]
+    [InlineData("    internal global::Avalonia.Media.IBrush? Ink { get; }", true)]
+    [InlineData("using Keypaste.Desktop.Views.Shell;", true)]
+    [InlineData("        var width = Views.Shell.WindowChrome.ListWidth;", true)]
+    [InlineData("    private Controls.MaskedInput? _box;", true)]
+    [InlineData("    private Desktop.Controls.MaskedInput? _box;", true)]
+    [InlineData("using static Keypaste.Desktop.Theme.Tokens.Token;", true)]
+    [InlineData("    /// styled property on <see cref=\"Controls.MaskedInput\"/>", false)]
+    [InlineData("        info.Views - views", false)]
+    public void A_visual_name_in_a_view_model_is_found(string line, bool found) => Assert.Equal(found, NamesVisual(line));
+
+    [Theory]
+    [InlineData("        xmlns:shell=\"using:Keypaste.Desktop.Views.Shell\"", true)]
+    [InlineData("        xmlns:vm=\"clr-namespace:Keypaste.Desktop.ViewModels.Items;assembly=keypaste-app\"", true)]
+    [InlineData("using Keypaste.Desktop.Views.Cards;", true)]
+    [InlineData("    private static double Bar => Views.Shell.WindowChrome.TitleBarHeight;", true)]
+    [InlineData("    private static double Bar => Desktop.Views.Shell.WindowChrome.TitleBarHeight;", true)]
+    [InlineData("    New item in place (Views/Items/NewItemSheet): the item pane's own parts", false)]
+    public void A_view_or_view_model_named_in_the_theme_is_found(string line, bool found) => Assert.Equal(found, ScreenName().IsMatch(line));
+
+    private static bool NamesVisual(string line) => !line.TrimStart().StartsWith("//", StringComparison.Ordinal) && VisualName().IsMatch(line);
+
+    [Fact]
+    public void A_colour_literal_a_style_block_and_a_control_theme_are_found()
     {
-        var views = Path.Combine(Desktop(), "Views");
-        var now = Directory.EnumerateFiles(views, "*.axaml", SearchOption.AllDirectories)
-            .Select(file => (File: Path.GetRelativePath(views, file).Replace('\\', '/'), Count: pattern.Count(File.ReadAllText(file))))
-            .Where(view => view.Count > 0)
-            .ToDictionary(view => view.File, view => view.Count);
-        var allowed = File.ReadAllLines(Path.Combine(Root(), "tests", "Keypaste.Desktop.Tests", _baseline))
-            .Where(line => line.Length > 0 && !line.StartsWith('#'))
-            .Select(line => line.Split(' '))
-            .Where(parts => parts[1] == kind)
-            .ToDictionary(parts => parts[0], parts => int.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture));
-
-        var over = now.Where(view => view.Value > allowed.GetValueOrDefault(view.Key)).Select(view => $"{view.Key} {kind}: {view.Value}, allowed {allowed.GetValueOrDefault(view.Key)}");
-        var under = allowed.Where(line => now.GetValueOrDefault(line.Key) < line.Value).Select(line => $"{line.Key} {kind} {now.GetValueOrDefault(line.Key)}");
-
-        Assert.True(!over.Any(), $"views that declare a {kind}; move it into Theme:\n" + string.Join('\n', over));
-        Assert.True(!under.Any(), $"lower these lines of {_baseline} to what the views hold now:\n" + string.Join('\n', under));
+        Assert.Equal(1, ColourLiteral().Count("""<Setter Value="#4B93FF" />"""));
+        Assert.Equal(2, StyleBlock().Count("""<Window.Styles><Style Selector="Button"><StyleInclude /> new Style(x => x)"""));
+        Assert.Equal(2, ControlTheme().Count("""<ControlTheme TargetType="Button"> new ControlTheme(typeof(Button))"""));
     }
-
-    [Fact]
-    public void A_colour_literal_and_a_style_block_are_found() =>
-        Assert.Equal((1, 1), (ColourLiteral().Count("""<Setter Value="#4B93FF" />"""), StyleBlock().Count("""<Style Selector="Button">""")));
 
     private static string Desktop() => Path.Combine(Root(), "src", "Keypaste.Desktop");
 

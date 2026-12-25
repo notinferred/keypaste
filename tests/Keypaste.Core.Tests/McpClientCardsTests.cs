@@ -79,6 +79,15 @@ public sealed class McpClientCardsTests
         Assert.DoesNotContain(card.Sessions, session => session.Folder?.Contains('\u202E', StringComparison.Ordinal) == true);
     }
 
+    /// <summary>A folder keeps its separators, as a path reads.</summary>
+    [Fact]
+    public void A_sessions_folder_keeps_its_separators()
+    {
+        var card = Assert.Single(Agents([Connected("c1", "Claude Code", "claude-code") with { Folder = "~/code/keypaste-services" }], []));
+
+        Assert.Equal("~/code/keypaste-services", Assert.Single(card.Sessions).Folder);
+    }
+
     [Fact]
     public void ATokenRun_IsNoMcpClient()
     {
@@ -97,6 +106,17 @@ public sealed class McpClientCardsTests
 
         Assert.Empty(Agents([], [.. runs]));
         Assert.Equal("claude-code", Assert.Single(Agents([], [labelled])).Key);
+    }
+
+    /// <summary>Only a line recorded as an agent's makes a card: one with the runner's own name does, and a terminal's run does not.</summary>
+    [Fact]
+    public void A_line_recorded_as_an_agents_makes_a_card_whatever_it_calls_itself()
+    {
+        var agent = Line(string.Empty, RequestRecords.SessionRunner, 1, tool: "run") with { RecordedActor = AuditActor.Agent };
+        var terminal = agent with { RecordedActor = AuditActor.Terminal };
+
+        Assert.Equal(RequestRecords.SessionRunner, Assert.Single(Agents([], [agent])).Name);
+        Assert.Empty(Agents([], [terminal]));
     }
 
     [Fact]

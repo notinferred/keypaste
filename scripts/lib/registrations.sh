@@ -10,6 +10,9 @@
 #                                  the app's own registration with the system, which only the app makes
 #   registered                     dies unless each of those is there
 #   unregistered                   dies unless each is gone and ~/.keypaste, with that file, is kept
+#   uninstall_whole <keypaste>...  runs that command's `uninstall` as a person does, in a terminal and answering y, which
+#                                  removes keypaste itself too; macOS and Linux only, and it needs python3
+#   home_removed                   dies unless ~/.keypaste holds nothing but that file, which keypaste did not write
 #
 # The first original of Cursor's file that `keypaste setup` keeps beside it is the person's, so it may stay.
 
@@ -112,4 +115,37 @@ unregistered() {
   if [ "${REGISTERED_LOGIN:-absent}" != absent ] && [ "$(registrations_login)" != absent ]; then left="$left Open at login;"; fi
   [ -z "$left" ] || die "removing keypaste left:$left"
   [ -f "$(registrations_kept)" ] || die "removing keypaste did not keep $(registrations_kept)"
+}
+
+# answered <command> [<argument>...]: runs it in a terminal of its own and answers its one [y/N] question with y; its exit code.
+answered() {
+  python3 -c '
+import os, pty, sys
+child, terminal = pty.fork()
+if child == 0:
+    os.execvp(sys.argv[1], sys.argv[1:])
+said, asked = b"", False
+while True:
+    try:
+        more = os.read(terminal, 4096)
+    except OSError:
+        break
+    if not more:
+        break
+    os.write(1, more)
+    said += more
+    if not asked and b"[y/N] " in said:
+        os.write(terminal, b"y\r")
+        asked = True
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) if asked else 97)
+' "$@"
+}
+
+uninstall_whole() { answered "$@" uninstall || die "$* uninstall, answered y, exited $?"; }
+
+home_removed() {
+  local kept left
+  kept="$(registrations_kept)"
+  left="$(find "$(dirname "$kept")" -mindepth 1 2>/dev/null | grep -vxF "$kept" || true)"
+  [ -z "$left" ] || die "keypaste removed itself and left: $(tr '\n' ' ' <<<"$left")"
 }

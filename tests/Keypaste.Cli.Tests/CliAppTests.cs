@@ -75,7 +75,7 @@ public sealed class CliAppTests
         Assert.Equal(GroupedHelp, redirected.ToString());
         Assert.DoesNotContain(ConsoleStyleTests.Escape, redirected.ToString(), StringComparison.Ordinal);
         Assert.Contains("  \u001b[38;5;111mlog" + Styling.SystemConsoleStyle.Reset + "       show the audit log", terminal.ToString(), StringComparison.Ordinal);
-        Assert.Contains("\u001b[38;5;60mITEMS" + Styling.SystemConsoleStyle.Reset, terminal.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\u001b[38;5;102mITEMS" + Styling.SystemConsoleStyle.Reset, terminal.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -129,6 +129,7 @@ public sealed class CliAppTests
         ["token"] = "removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
         ["run --token"] = "was removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
         ["run --bundle"] = "was removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
+        ["account delete"] = "was removed; to delete your account, email contact@keypaste.com from its address",
     };
 
     private static string Spelling(ReservedName reserved) =>
@@ -351,6 +352,7 @@ public sealed class CliAppTests
             "  0 ok  1 usage  2 error  3 not found  4 wrong password  5 audit log tampered",
             "  6 every AI tool refused (setup)  7 something to fix (doctor)",
             "  8 refused: you or a rule you set said no",
+            "  9 only AI tools it names still hold keypaste (uninstall)",
             "  126 run's command cannot run  127 run's command was not found  130 Ctrl+C",
             "  once a `run` command starts, its exit code is keypaste's own.",
             "",

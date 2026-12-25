@@ -38,7 +38,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
 
     [Theory]
     [InlineData("vault (conflicted copy 2026-11-09 120000).kdbx", true)]
-    [InlineData("vault (Dan's conflicted copy 2026-11-09).kdbx", true)]
+    [InlineData("vault (Alex's conflicted copy 2026-11-09).kdbx", true)]
     [InlineData("vault.sync-conflict-20261109-120000-ABCDEFG.kdbx", true)]
     [InlineData("vault-other.kdbx", false)]
     [InlineData("vault 2.kdbx", false)]
@@ -399,7 +399,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
         Change(deletedInVault ? CopyPath : VaultPath, vault => Update(vault, "stripe", "edited"));
         Change(deletedInVault ? VaultPath : CopyPath, vault =>
         {
-            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup(_work));
+            Assert.Equal(GroupOutcome.Deleted, vault.DeleteGroup(_work));
             vault.EmptyRecycleBin();
         });
 
@@ -509,13 +509,28 @@ public sealed class VaultConflictedCopyTests : IDisposable
     {
         AddFolder("billing");
         ShareAnEditOf("github");
-        Change(VaultPath, vault => Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("billing")));
+        Change(VaultPath, vault => vault.RecycleGroupUnchecked("billing"));
         Change(CopyPath, vault => Move(vault, _stripe, "billing"));
 
         var report = MergeCopy();
 
         Assert.Equal(_work, FolderOf("stripe"));
         Assert.Contains(new MergePlace(_stripe, MergePlaceOutcome.KeptInPlace), report.Places);
+    }
+
+    /// <summary>A folder deleted for good comes back for the item the copy moved into it, so the move is kept and nothing is buried.</summary>
+    [Fact]
+    public void A_move_into_a_folder_the_vault_deleted_for_good_brings_the_folder_back()
+    {
+        AddFolder("billing");
+        ShareAnEditOf("github");
+        Change(VaultPath, vault => Assert.Equal(GroupOutcome.Deleted, vault.DeleteGroup("billing")));
+        Change(CopyPath, vault => Move(vault, _stripe, "billing"));
+
+        var report = MergeCopy();
+
+        Assert.Equal("billing", FolderOf("stripe"));
+        Assert.Contains(new MergePlace(new EntryName("billing", "stripe"), MergePlaceOutcome.Moved), report.Places);
     }
 
     [Theory]
@@ -545,13 +560,53 @@ public sealed class VaultConflictedCopyTests : IDisposable
             });
         }
 
-        Change(CopyPath, vault => Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup(_work)));
+        Change(CopyPath, vault => vault.RecycleGroupUnchecked(_work));
 
         var report = MergeCopy();
 
         var folder = change == "rename" ? "office" : _work;
         Assert.Equal(change is null ? null : folder, FolderOf("stripe"));
         Assert.Contains(new MergePlace(new EntryName(string.Empty, folder), change is null ? MergePlaceOutcome.Recycled : MergePlaceOutcome.KeptFromBin), report.Places);
+    }
+
+    /// <summary>
+    /// Deleting a folder puts each of its items in the bin, so the merge judges each: the ones the vault left alone go to the bin, and an edited
+    /// or added one stays with its folder.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("edit")]
+    [InlineData("add")]
+    public void A_folder_the_copy_deleted_for_good_takes_only_the_items_the_vault_left_alone(string? change)
+    {
+        ShareAnEditOf("github");
+        // The copy shares a change made after the folder's last one, which shows its deletion saw the folder as it was.
+        Change(VaultPath, vault => vault.AddEntry(new VaultEntry { Title = "home", GroupPath = "home", Password = "home-0" }));
+        File.Copy(VaultPath, CopyPath, overwrite: true);
+        if (change == "edit")
+        {
+            Change(VaultPath, vault => Update(vault, "stripe", "edited"));
+        }
+        else if (change == "add")
+        {
+            Change(VaultPath, vault => vault.AddEntry(new VaultEntry { Title = "new", GroupPath = _work, Password = "new-0" }));
+        }
+
+        Change(CopyPath, vault => Assert.Equal(GroupOutcome.Deleted, vault.DeleteGroup(_work)));
+
+        var report = MergeCopy();
+
+        Assert.Null(FolderOf("github"));
+        Assert.Contains(new MergePlace(new EntryName(_work, "github"), MergePlaceOutcome.Recycled), report.Places);
+        Assert.Equal(change == "edit" ? _work : null, FolderOf("stripe"));
+        Assert.Equal(change == "add" ? _work : null, FolderOf("new"));
+        using (var merged = ClaimedVault.Open(VaultPath, _password, _clock))
+        {
+            Assert.Equal(change is not null, merged.ReadGroupPaths().Contains(_work));
+        }
+
+        Assert.Equal(change == "edit" ? "edited" : "stripe-0", PasswordKept("stripe"));
+        Assert.Equal("shared", PasswordKept("github"));
     }
 
     [Fact]
@@ -578,8 +633,8 @@ public sealed class VaultConflictedCopyTests : IDisposable
         Change(deletedInVault ? CopyPath : VaultPath, vault => Assert.Equal(GroupOutcome.Renamed, vault.RenameGroup("old", "renamed", out _)));
         Change(deletedInVault ? VaultPath : CopyPath, vault =>
         {
-            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("old"));
-            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("empty"));
+            Assert.Equal(GroupOutcome.Deleted, vault.DeleteGroup("old"));
+            Assert.Equal(GroupOutcome.Deleted, vault.DeleteGroup("empty"));
             vault.EmptyRecycleBin();
         });
 
@@ -636,7 +691,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
     public void A_saved_search_one_side_made_is_kept_and_named(bool madeInVault)
     {
         ShareAnEditOf("github");
-        Change(madeInVault ? VaultPath : CopyPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("mine")]));
+        Change(madeInVault ? VaultPath : CopyPath, vault => vault.WriteSmartGroups([SmartGroups.New("mine", [new SmartCondition(SmartRule.TagIs, "mine")])]));
 
         var report = MergeCopy();
 
@@ -650,7 +705,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
     {
         var secondCopy = Path.Combine(_directory, "vault (conflicted copy 2026-11-10 120000).kdbx");
         ShareAnEditOf("github");
-        Change(VaultPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("mine")]));
+        Change(VaultPath, vault => vault.WriteSmartGroups([SmartGroups.New("mine", [new SmartCondition(SmartRule.TagIs, "mine")])]));
         Change(CopyPath, vault => Update(vault, "github", "later"));
         File.Copy(CopyPath, secondCopy);
         MergeCopy();
@@ -667,7 +722,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
     [InlineData(false)]
     public void A_saved_search_only_one_side_still_has_ends_as_the_vault_has_it_and_is_named(bool deletedInVault)
     {
-        Change(VaultPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("shared")]));
+        Change(VaultPath, vault => vault.WriteSmartGroups([SmartGroups.New("shared", [new SmartCondition(SmartRule.TagIs, "shared")])]));
         ShareAnEditOf("github");
         Change(deletedInVault ? VaultPath : CopyPath, vault => vault.WriteSmartGroups([]));
 
@@ -682,7 +737,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
     [InlineData(false)]
     public void A_saved_search_changed_on_both_sides_is_the_laters_and_the_other_is_named(bool copyLater)
     {
-        var search = SmartGroups.ForTag("shared");
+        var search = SmartGroups.New("shared", [new SmartCondition(SmartRule.TagIs, "shared")]);
         Change(VaultPath, vault => vault.WriteSmartGroups([search]));
         ShareAnEditOf("github");
         Change(copyLater ? VaultPath : CopyPath, vault => vault.WriteSmartGroups([search with { Name = "earlier" }]));
@@ -699,7 +754,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
     public void A_saved_search_without_a_date_comes_back_once_and_its_next_deletion_holds()
     {
         ShareAnEditOf("github");
-        Change(CopyPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("undated")]));
+        Change(CopyPath, vault => vault.WriteSmartGroups([SmartGroups.New("undated", [new SmartCondition(SmartRule.TagIs, "undated")])]));
         Undate(CopyPath);
 
         Assert.Equal(MergeSmartGroupOutcome.Added, Assert.Single(MergeCopy().SmartGroups).Outcome);

@@ -1,12 +1,15 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Prompts;
+using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Views.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
@@ -60,6 +63,13 @@ public sealed class SuppliedValuePromptTests
             Assert.Equal("It will be marked \"supplied by claude-code; a model has seen it\". Rotate it at Stripe when you can. Save it only if you know where this key came from.", Text(window, "WarningText"));
             Assert.Equal("keypaste keeps it in Stripe for myapp · dev until you change it. Asked every time.", Text(window, "ConsequenceText"));
             Assert.DoesNotContain(window.GetLogicalDescendants().OfType<TextBlock>(), block => block.Text?.Contains(StripeKey, StringComparison.Ordinal) == true);
+            var value = window.FindControl<RevealedValue>("RevealedText")!;
+            var mark = Assert.IsType<TagChip>(value.FindAncestorOfType<TagChip>());
+            Assert.Contains("outline", mark.Classes);
+            Assert.True(mark.IsEffectivelyVisible);
+            Assert.Equal(new string('•', RevealedValue.MaskDots), value.Rendered);
+            Assert.Same(value, window.FindControl<RevealButton>("Reveal")!.Target);
+            AutomationSurface.AssertNothingExposes(window, StripeKey);
             Assert.Equal("Save", window.FindControl<Button>("AllowOnce")!.Content);
             Assert.Null(window.FindControl<Button>("AlwaysAllow"));
 

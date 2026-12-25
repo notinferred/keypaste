@@ -1,6 +1,7 @@
 #pragma warning disable RS0030 // The update client: the desktop's route to dl.keypaste.com, and to nowhere else.
 using System.Net;
 using System.Net.Http.Headers;
+using Keypaste.Core.Online;
 
 namespace Keypaste.Core.Updates;
 
@@ -50,23 +51,17 @@ internal sealed class UpdateClient
     internal static TimeSpan StallTime { get; } = TimeSpan.FromSeconds(60);
 
     /// <summary>The transport the app reads over, owned and disposed by the caller.</summary>
-    /// <returns>A handler that follows no redirect, keeps no cookie, decompresses nothing and adds no trace header.</returns>
-    internal static HttpMessageHandler CreateTransport() => new SocketsHttpHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-        AutomaticDecompression = DecompressionMethods.None,
-        ActivityHeadersPropagator = null,
-        ConnectTimeout = SmallRequestTime,
-    };
+    /// <param name="internet">The program's way to the internet.</param>
+    internal static HttpMessageHandler CreateTransport(InternetAccess internet) => internet.Transport(SmallRequestTime);
 
     /// <summary>Runs <paramref name="use"/> over a client on a transport of its own, closed once it is done.</summary>
     /// <param name="runningVersion">The running copy's version, sent as its User-Agent.</param>
+    /// <param name="internet">The program's way to the internet.</param>
     /// <param name="use">What reads through the client.</param>
     /// <returns>What <paramref name="use"/> returned.</returns>
-    internal static async Task<T> OverOwnTransportAsync<T>(string runningVersion, Func<UpdateClient, Task<T>> use)
+    internal static async Task<T> OverOwnTransportAsync<T>(string runningVersion, InternetAccess internet, Func<UpdateClient, Task<T>> use)
     {
-        using var transport = CreateTransport();
+        using var transport = CreateTransport(internet);
         return await use(new UpdateClient(transport, Origin, runningVersion)).ConfigureAwait(false);
     }
 

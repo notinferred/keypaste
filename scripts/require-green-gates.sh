@@ -34,7 +34,7 @@
 # no backend job does; the unsigned `package`, which a tag replaces with package-signed; `advisory-report`, which
 # runs on main only; `cultures-full` and `scaled-tests (...)`, which run on the weekly schedule only; `push-run`, which
 # runs only on a release branch's pull request; and the advisory
-# `install-acts` and `branded-browsers`, which a tag's run skips. A matrix job its condition skipped is listed once,
+# `install-acts` and `branded-browsers`, which a tag's run skips, and `macos-card`, which it runs. A matrix job its condition skipped is listed once,
 # with its name unexpanded and its conclusion skipped. release.yml's guard leaves most release selftests to this run's
 # `scripts + workflows`, so that job is named rather than left to the rest.
 #
@@ -199,7 +199,7 @@ ci_run_is_whole() {
     def all_green(f): [.[] | select(f)] | length > 0 and all(.conclusion == "success");
     def kept: .name | test("^(tools \\(|desktop tests|package-signed \\(|scripts \\+ workflows$)");
     def skipped_by_design: .conclusion == "skipped" and (.name | test("^(workflow rules|package \\(.*\\)|advisory-report|cultures-full|scaled-tests \\(.*\\)|push-run)$"));
-    def advisory: .name | test("^(install-acts|branded-browsers)( |$)");
+    def advisory: .name | test("^(install-acts|branded-browsers|macos-card)( |$)");
     [$definition[].components.cli.targets[] | select(.rid == "linux-musl-x64")] as $musl
     | ($musl | length == 1 and .[0].publish == "none") as $deferred
     | .jobs

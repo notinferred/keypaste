@@ -7,15 +7,12 @@ namespace Keypaste.Core.Online;
 
 /// <summary>What to share, for how long and how many times.</summary>
 /// <param name="Entry">The entry.</param>
-/// <param name="Field">
-/// What of it: <see cref="ShareService.WholeItem"/>, a field <see cref="ShareService.IsShareable"/> accepts, or several of the
-/// item's fields joined by <see cref="ShareService.FieldSeparator"/>, as the app's picker names them.
-/// </param>
+/// <param name="Contents">What of it.</param>
 /// <param name="Ttl">How long the link opens for, <see cref="ShareService.MinimumTtl"/> to <see cref="ShareService.MaximumTtl"/>.</param>
 /// <param name="Views">How many times it opens, 1 to <see cref="ShareService.MaximumViews"/>.</param>
 /// <param name="Passphrase">A passphrase the recipient must also type, or null.</param>
 /// <param name="Recipient">The person's own label for who it goes to, never sent to the server.</param>
-public sealed record ShareRequest(EntryName Entry, string Field, TimeSpan Ttl, int Views, SecretBuffer? Passphrase, string? Recipient);
+public sealed record ShareRequest(EntryName Entry, ShareContents Contents, TimeSpan Ttl, int Views, SecretBuffer? Passphrase, string? Recipient);
 
 /// <summary>What sharing or revoking did.</summary>
 /// <param name="Ok">Whether it did what was asked.</param>
@@ -25,6 +22,9 @@ public sealed record ShareRequest(EntryName Entry, string Field, TimeSpan Ttl, i
 /// <param name="Message">What went wrong, or empty.</param>
 public sealed record ShareOutcome(bool Ok, string? Link, ShareInfo? Info, ShareFailure Failure, string Message)
 {
+    /// <summary>What ends the link at the service, on a successful share, so nobody reads it back from a vault a lock or a reload may have closed.</summary>
+    public string? RevokeToken { get; init; }
+
     /// <inheritdoc/>
     public override string ToString() =>
         $"ShareOutcome {{ Ok = {Ok}, Link = {(Link is null ? "null" : "(redacted)")}, Info = {Info}, Failure = {Failure}, Message = {Message} }}";
@@ -47,8 +47,9 @@ public sealed record ExpiredShares(int Forgotten, string? Failure);
 /// <param name="client">The share server.</param>
 /// <param name="clock">What time it is.</param>
 /// <param name="home">keypaste's home, from <see cref="KeypasteHome.Resolve"/>, whose audit lines name each vault by its key there.</param>
+/// <param name="actor">Who shares and revokes, as the audit lines record it: the person in the app, or a terminal.</param>
 /// <param name="openAudit">Opens the audit log, or returns null when it cannot; the service disposes it.</param>
-public sealed class ShareService(ShareClient client, TimeProvider clock, string home, Func<AuditLog?> openAudit)
+public sealed class ShareService(ShareClient client, TimeProvider clock, string home, AuditActor actor, Func<AuditLog?> openAudit)
 {
     /// <summary>The shortest a link may last.</summary>
     public static readonly TimeSpan MinimumTtl = TimeSpan.FromMinutes(5);
@@ -81,23 +82,14 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     /// <summary>The longest recipient label kept.</summary>
     public const int MaximumRecipientLength = 128;
 
-    /// <summary>
-    /// What <see cref="ShareRequest.Field"/> says for the whole item: its username, password, website, notes and every custom
-    /// field, under its title. Its one-time code's setup and the fields KeePassXC keeps for itself stay behind, and so do attachments.
-    /// </summary>
-    public const string WholeItem = "item";
+    /// <summary>The words a terminal shares by beside a custom field's name: the whole item, the standard fields and <c>login</c>, which is username, password and URL together.</summary>
+    public static readonly IReadOnlyList<string> Fields = [ShareContents.WholeWord, "password", "username", "url", "notes", ShareContents.LoginWord];
 
-    /// <summary>What joins several of an item's fields in <see cref="ShareRequest.Field"/>; no field's name holds it.</summary>
-    public const string FieldSeparator = "\n";
-
-    /// <summary>The fields a person picks from: the whole item, the standard ones and <c>login</c>, which is username, password and URL together.</summary>
-    public static readonly IReadOnlyList<string> Fields = [WholeItem, "password", "username", "url", "notes", "login"];
-
-    /// <summary>What <see cref="ShareRequest.Field"/> may name, as the CLI's refusal says it.</summary>
+    /// <summary>What a terminal may name, as the CLI's refusal says it.</summary>
     public const string FieldRule = "item, password, username, url, notes, login or a custom field named like an environment variable";
 
-    /// <summary>Whether <see cref="ShareRequest.Field"/> may name this field: one of <see cref="Fields"/> or a custom field <see cref="CredentialFields.IsCustom"/> accepts.</summary>
-    /// <param name="field">The field name.</param>
+    /// <summary>Whether a terminal may name this: one of <see cref="Fields"/> or a custom field <see cref="CredentialFields.IsCustom"/> accepts.</summary>
+    /// <param name="field">The word or the field's name.</param>
     /// <returns><see langword="true"/> when a share may seal it.</returns>
     public static bool IsShareable(string field)
     {
@@ -107,7 +99,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     }
 
     /// <summary>
-    /// Whether one of several picked fields may be shared: a standard field's share name, or any custom field an item can
+    /// Whether a link may name this field: a standard field's share name, or any custom field an item can
     /// hold except a one-time code's setup and KeePassXC's own.
     /// </summary>
     /// <param name="field">The field name, as <see cref="ShareField.Standard"/> or the item names it.</param>
@@ -116,23 +108,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         ArgumentNullException.ThrowIfNull(field);
 
         return ShareField.Standard.Contains(field, StringComparer.Ordinal)
-            || (CredentialFields.IsAgentCustom(field) && !FieldNameRules.IsKeePassXcAttribute(field) && !field.Contains(FieldSeparator, StringComparison.Ordinal));
-    }
-
-    /// <summary>The fields of a picked share's <see cref="ShareRequest.Field"/>, or null when it names one field or the whole item.</summary>
-    public static IReadOnlyList<string>? Picked(string field)
-    {
-        ArgumentNullException.ThrowIfNull(field);
-
-        return field.Contains(FieldSeparator, StringComparison.Ordinal) ? field.Split(FieldSeparator) : null;
-    }
-
-    /// <summary>The <see cref="ShareRequest.Field"/> for several of an item's fields, or the one field where only one is picked.</summary>
-    public static string Pick(IEnumerable<string> fields)
-    {
-        ArgumentNullException.ThrowIfNull(fields);
-
-        return string.Join(FieldSeparator, fields);
+            || (CredentialFields.IsHeldCustom(field) && !FieldNameRules.IsKeePassXcAttribute(field));
     }
 
     private const string _tool = "share";
@@ -143,10 +119,10 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     private readonly Func<AuditLog?> _openAudit = openAudit ?? throw new ArgumentNullException(nameof(openAudit));
 
     /// <summary>
-    /// Makes a change to the vault and saves it, returning why it was not saved, or null; by default the change is made and
-    /// the vault saved here, and the app that holds the vault for a terminal saves through its own write instead.
+    /// Makes a change to the open vault and saves it, returning why it was not saved, or null; by default the change is made and
+    /// the vault saved here, and the app, which can hold a newer copy of the vault by then, saves through its own write instead.
     /// </summary>
-    public Func<Action, string?>? Save { get; init; }
+    public Func<Action<Vault>, string?>? Save { get; init; }
 
     /// <summary>Uploads a sealed share, records it and audits it, then returns its link.</summary>
     public async Task<ShareOutcome> CreateAsync(Vault vault, ShareRequest request, CancellationToken ct)
@@ -182,6 +158,12 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             });
         }
 
+        // Before the link is made, since its record is what ends it.
+        if (vault.WriteBlock is { } block)
+        {
+            return Refused($"{VaultWriteBlocks.Why(block)}, so the link could not be kept in it and none was made");
+        }
+
         if (ReservedGroups.IsReserved(request.Entry.GroupPath))
         {
             return Refused("keypaste's own records cannot be shared");
@@ -199,7 +181,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             return Refused(matches.Count == 0 ? $"no item '{what}'" : $"more than one item is called '{what}'");
         }
 
-        var fields = Select(vault, request.Entry, matches[0], request.Field, out var unfilled);
+        var fields = Select(vault, request.Entry, matches[0], request.Contents, out var unfilled);
         if (unfilled is { } refusal)
         {
             return Refused($"the {refusal.Field} of '{what}' {refusal.Reason}");
@@ -212,9 +194,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
 
         if (fields.Count == 0)
         {
-            return Refused(request.Field == WholeItem || Picked(request.Field) is not null
-                ? $"'{what}' holds nothing to share"
-                : $"'{what}' has no {request.Field} to share");
+            return Refused(NothingToShare(what, request.Contents));
         }
 
         var created = _clock.GetUtcNow();
@@ -254,7 +234,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         var info = new ShareInfo(
             accepted.Id,
             what,
-            Picked(request.Field) is { } picked ? string.Join(", ", picked) : request.Field,
+            request.Contents.Text,
             recipient,
             accepted.ExpiresAt - request.Ttl,
             accepted.ExpiresAt,
@@ -264,21 +244,38 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             matches[0].Uuid);
 
         var store = new ShareStore(vault);
-        if (!TryWrite(vault, () => store.Add(info, revokeToken), out var unsaved))
+        if (!TryWrite(vault, open => new ShareStore(open).Add(info, revokeToken), out var unsaved))
         {
-            await _client.RevokeAsync(info.Id, revokeToken, CancellationToken.None).ConfigureAwait(false);
+            var opens = await WithdrawAsync(info.Id, revokeToken).ConfigureAwait(false);
             TryForget(vault, store, info.Id, save: false);
-            return Refused($"the vault could not be saved ({unsaved}), so the link was withdrawn");
+            return Refused(opens is null
+                ? $"the vault could not be saved ({unsaved}), so the link was withdrawn"
+                : $"the vault could not be saved ({unsaved}) and the link could not be withdrawn ({opens}), so it stays open until it expires; nobody was given it");
         }
 
         if (!TryAudit(vault, AuditMethod.ShareCreated, info, ShareAuditReason.Created(info)))
         {
-            await _client.RevokeAsync(info.Id, revokeToken, CancellationToken.None).ConfigureAwait(false);
+            if (await WithdrawAsync(info.Id, revokeToken).ConfigureAwait(false) is { } opens)
+            {
+                // The record stays, since only its revoke token can still end the link.
+                return Refused($"the audit log could not be written and the link could not be withdrawn ({opens}), so it still opens; revoke it from your shared links");
+            }
+
             TryForget(vault, store, info.Id, save: true);
             return Refused("the audit log could not be written, so the link was withdrawn");
         }
 
-        return new ShareOutcome(true, _client.LinkTo(info.Id, sealedShare.Key), info, ShareFailure.None, string.Empty);
+        return new ShareOutcome(true, _client.LinkTo(info.Id, sealedShare.Key), info, ShareFailure.None, string.Empty) { RevokeToken = revokeToken };
+    }
+
+    /// <summary>Ends a link just made that nobody was handed, leaving the vault's record as it is.</summary>
+    /// <param name="id">The link's id.</param>
+    /// <param name="revokeToken">What ends it.</param>
+    /// <returns>Why the link still opens, or null once it does not.</returns>
+    internal async Task<string?> WithdrawAsync(string id, string revokeToken)
+    {
+        var failure = await _client.RevokeAsync(id, revokeToken, CancellationToken.None).ConfigureAwait(false);
+        return failure == ShareFailure.None ? null : _client.Describe(failure);
     }
 
     /// <summary>Revokes the one share whose id starts with <paramref name="idPrefix"/> and forgets it.</summary>
@@ -307,14 +304,16 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             return new ShareOutcome(false, null, info, failure, recorded.Describe(failure));
         }
 
-        if (!TryWrite(vault, () => store.Remove(info.Id), out var unsaved))
-        {
-            return new ShareOutcome(false, null, info, ShareFailure.None, $"the link was revoked, but the vault could not be saved ({unsaved})");
-        }
+        var kept = TryWrite(vault, open => new ShareStore(open).Remove(info.Id), out var unsaved) ? null : unsaved;
 
         if (!TryAudit(vault, AuditMethod.ShareRevoked, info, $"share {info.Id} revoked"))
         {
             return new ShareOutcome(false, null, info, ShareFailure.None, "the link was revoked, but the audit log could not be written");
+        }
+
+        if (kept is not null)
+        {
+            return new ShareOutcome(false, null, info, ShareFailure.None, $"the link was revoked and no longer opens, but it stays listed: the vault could not be saved ({kept})");
         }
 
         return new ShareOutcome(true, null, info, ShareFailure.None, string.Empty);
@@ -337,7 +336,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
 
         List<ShareInfo> forgotten = [];
 
-        if (!TryWrite(vault, () => forgotten.AddRange(expired.Where(info => store.Remove(info.Id))), out var unsaved))
+        if (!TryWrite(vault, open => forgotten.AddRange(expired.Where(info => new ShareStore(open).Remove(info.Id))), out var unsaved))
         {
             return new ExpiredShares(0, $"the expired links were not forgotten, because the vault could not be saved ({unsaved})");
         }
@@ -438,11 +437,11 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (Picked(request.Field) is { } picked
-                ? picked.Count != picked.Distinct(StringComparer.Ordinal).Count() || !picked.All(IsPickable)
-                : !IsShareable(request.Field) && !IsPickable(request.Field))
+        var named = request.Contents.Fields;
+
+        if (named.Count != named.Distinct(StringComparer.Ordinal).Count() || !named.All(IsPickable))
         {
-            return $"'{EntryNameSanitizer.SanitizeProse(request.Field, 64).Text}' is not a field that can be shared";
+            return $"'{EntryNameSanitizer.SanitizeProse(string.Join(", ", named), 64).Text}' is not a field that can be shared";
         }
 
         if (!IsValidViews(request.Views))
@@ -465,13 +464,13 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             : $"a recipient label has at most {MaximumRecipientLength} characters";
     }
 
-    /// <summary>Why an item has nothing of <paramref name="field"/> to share, in the words a made link's refusal uses, or null when it has.</summary>
+    /// <summary>Why an item has nothing of <paramref name="contents"/> to share, in the words a made link's refusal uses, or null when it has.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="name">The item, found already.</param>
-    /// <param name="field">What is shared, as <see cref="ShareRequest.Field"/> names it.</param>
+    /// <param name="contents">What is shared.</param>
     /// <returns>The reason, or null.</returns>
     /// <remarks>Asked before a person is, so nobody allows a link that can't be made.</remarks>
-    internal static string? Unshareable(Vault vault, EntryName name, string field)
+    internal static string? Unshareable(Vault vault, EntryName name, ShareContents contents)
     {
         if (vault.Find(name) is not { } entry)
         {
@@ -479,29 +478,50 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         }
 
         var what = EntryNameSanitizer.SanitizePath(Path(name)).Text;
-        var fields = Select(vault, name, entry, field, out var unfilled);
+        var fields = Select(vault, name, entry, contents, out var unfilled);
 
         return unfilled is { } refusal ? $"the {refusal.Field} of '{what}' {refusal.Reason}"
             : fields is null ? "the vault changed on disk since it was opened; open it again first"
-            : fields.Count == 0 ? field == WholeItem || Picked(field) is not null ? $"'{what}' holds nothing to share" : $"'{what}' has no {field} to share"
+            : fields.Count == 0 ? NothingToShare(what, contents)
             : null;
     }
+
+    /// <summary>
+    /// Why a terminal's word is refused for this item: it holds a custom field of that very name, and the word shares more than that
+    /// field. Null when the word can only mean one thing.
+    /// </summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="name">The item, found already.</param>
+    /// <param name="word">What the terminal typed.</param>
+    /// <returns>The reason, or null.</returns>
+    public static string? Ambiguous(Vault vault, EntryName name, string word)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(word);
+
+        return word is ShareContents.WholeWord or ShareContents.LoginWord && (vault.Fields(name) ?? []).Any(held => string.Equals(held.Name, word, StringComparison.Ordinal))
+            ? $"'{EntryNameSanitizer.SanitizePath(Path(name)).Text}' has a field called {word}, and here {word} means {(word == ShareContents.WholeWord ? "the whole item" : "the username, password and URL")}; share either from the item in the app"
+            : null;
+    }
+
+    private static string NothingToShare(string what, ShareContents contents) =>
+        contents.Fields is [var one] ? $"'{what}' has no {one} to share"
+        : contents.Equals(ShareContents.Login) ? $"'{what}' has no {contents.Text} to share"
+        : $"'{what}' holds nothing to share";
 
     /// <summary>
     /// The fields to seal, each under its name with its own entry's placeholders filled in, or null
     /// when a saved read found the vault changed or a field could not be filled in, which <paramref name="unfilled"/> then names.
     /// </summary>
-    private static List<ShareField>? Select(Vault vault, EntryName name, VaultEntry entry, string field, out (string Field, string Reason)? unfilled)
+    private static List<ShareField>? Select(Vault vault, EntryName name, VaultEntry entry, ShareContents contents, out (string Field, string Reason)? unfilled)
     {
         unfilled = null;
         List<(string Name, string Value, FieldType Type)> chosen = [];
         var custom = vault.Fields(name) ?? [];
-        IEnumerable<string> names = field switch
-        {
-            WholeItem => [.. ShareField.Standard, .. custom.Select(held => held.Name).Where(IsPickable)],
-            "login" => ["username", "password", "url"],
-            _ => Picked(field) ?? [field],
-        };
+        IEnumerable<string> names = contents.IsWhole
+            ? [.. ShareField.Standard, .. custom.Select(held => held.Name).Where(IsPickable)]
+            : contents.Fields;
 
         foreach (var named in names)
         {
@@ -525,7 +545,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
                     // A link outlives a current code, so only a value shared as stored is ever sealed; the whole item leaves the rest out.
                     if (type != FieldType.Reference && (!FieldRelease.Reaches(type) || FieldTypes.Of(type).Release != ReleaseForm.Value))
                     {
-                        if (field == WholeItem)
+                        if (contents.IsWhole)
                         {
                             continue;
                         }
@@ -609,7 +629,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     private static string Path(EntryName name) => name.GroupPath.Length == 0 ? name.Title : name.GroupPath + "/" + name.Title;
 
     /// <summary>Makes a change and saves it. A vault locked meanwhile is a failure like any other, so the caller still withdraws.</summary>
-    private bool TryWrite(Vault vault, Action change, out string error)
+    private bool TryWrite(Vault vault, Action<Vault> change, out string error)
     {
         if (Save is { } save)
         {
@@ -617,16 +637,27 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             return error.Length == 0;
         }
 
+        if (vault.WriteBlock is { } block)
+        {
+            error = VaultWriteBlocks.Why(block);
+            return false;
+        }
+
         try
         {
-            change();
+            change(vault);
             vault.Save();
             error = string.Empty;
             return true;
         }
         catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
-            error = ex is ObjectDisposedException ? "the vault was locked" : ex.Message;
+            error = ex switch
+            {
+                ObjectDisposedException => "the vault was locked",
+                VaultNotSavedException unsaved => unsaved.Why,
+                _ => ex.Message,
+            };
             return false;
         }
     }
@@ -635,7 +666,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     {
         if (save && Save is not null)
         {
-            TryWrite(vault, () => store.Remove(id), out _);
+            TryWrite(vault, open => new ShareStore(open).Remove(id), out _);
             return;
         }
 
@@ -661,7 +692,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             new AuditRecord
             {
                 Tool = _tool,
-                Client = new AuditClient("keypaste share", CoreInfo.Version, null),
+                Client = new AuditClient(actor, "keypaste share", CoreInfo.Version, null),
                 Args = new AuditArgs { Entry = info.What, Item = info.Item, Field = info.Field },
                 Decision = AuditDecision.Granted,
                 Method = method,

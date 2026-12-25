@@ -4,7 +4,7 @@ using Avalonia.Controls;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// The rows of a group, each below the first drawing the hairline above it; the group's surface is its parent, a <c>Border.group</c>.
+/// The rows of a group, each below the first drawing the hairline above it; the parent draws the surface.
 /// </summary>
 /// <remarks>Works as an <see cref="ItemsControl"/>'s panel too; a row that hides takes its hairline with it.</remarks>
 internal sealed class GroupedRows : StackPanel

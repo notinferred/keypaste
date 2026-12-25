@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 
@@ -15,6 +13,8 @@ namespace Keypaste.Desktop.Tests.Clipboard;
 /// </remarks>
 internal sealed class FakeClipboard : IAppClipboard
 {
+    private bool _ours;
+
     /// <summary>What is on it. A test reads this; production code has no equivalent.</summary>
     internal string? Content { get; private set; }
 
@@ -27,8 +27,11 @@ internal sealed class FakeClipboard : IAppClipboard
     /// <summary>Forced failure, for the no-clipboard path.</summary>
     internal bool SetFails { get; set; }
 
-    /// <summary>Forced failure of the read-back, for the fail-closed branch.</summary>
+    /// <summary>Forced failure of a paste's read.</summary>
     internal bool ReadFails { get; set; }
+
+    /// <summary>A system that can't say whose copy the clipboard holds, for the fail-closed branch.</summary>
+    internal bool CannotTell { get; set; }
 
     /// <summary>How many times something asked this clipboard for its contents.</summary>
     /// <remarks>
@@ -46,6 +49,7 @@ internal sealed class FakeClipboard : IAppClipboard
     {
         Content = text;
         ContentWasSetAsASecret = false;
+        _ours = false;
     }
 
     public Task<bool> TrySetSecretAsync(string secret)
@@ -57,6 +61,7 @@ internal sealed class FakeClipboard : IAppClipboard
 
         Content = secret;
         ContentWasSetAsASecret = true;
+        _ours = true;
         SetCount++;
         return Task.FromResult(true);
     }
@@ -70,14 +75,12 @@ internal sealed class FakeClipboard : IAppClipboard
 
         Content = text;
         ContentWasSetAsASecret = false;
+        _ours = true;
         SetCount++;
         return Task.FromResult(true);
     }
 
-    public Task<byte[]?> TryReadHashAsync() =>
-        Task.FromResult<byte[]?>(ReadFails
-            ? null
-            : SHA256.HashData(Encoding.UTF8.GetBytes(Content ?? string.Empty)));
+    public Task<bool?> IsStillOursAsync() => Task.FromResult<bool?>(CannotTell ? null : _ours);
 
     /// <remarks>
     /// It defers to <see cref="SecretInput.Accept"/> rather than appending <see cref="Content"/>
@@ -105,10 +108,15 @@ internal sealed class FakeClipboard : IAppClipboard
     public Task<bool> TryClearAsync()
     {
         Content = null;
+        _ours = false;
         ClearCount++;
         return Task.FromResult(true);
     }
 
     /// <summary>Simulates the user copying something else.</summary>
-    internal void ReplaceExternally(string text) => Content = text;
+    internal void ReplaceExternally(string text)
+    {
+        Content = text;
+        _ours = false;
+    }
 }

@@ -23,6 +23,12 @@ public static class UninstalledMark
 
         try
         {
+            if (File.Exists(PathIn(home)) && !IsLeft(home))
+            {
+                // The person's own file in another case, which this disk finds under the mark's name.
+                return;
+            }
+
             HomeFiles.Replace(PathIn(home), Encoding.UTF8.GetBytes(at.ToString("O", CultureInfo.InvariantCulture)));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -38,7 +44,14 @@ public static class UninstalledMark
     {
         ArgumentException.ThrowIfNullOrEmpty(home);
 
-        return File.Exists(PathIn(home));
+        try
+        {
+            return Directory.EnumerateFiles(home, KeypasteHome.UninstalledFileName).Any(file => Path.GetFileName(file) == KeypasteHome.UninstalledFileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Clears the mark from <paramref name="home"/>, if it is there; a mark that cannot be cleared never stops the start that clears it.</summary>
@@ -49,7 +62,10 @@ public static class UninstalledMark
 
         try
         {
-            HomeFiles.Delete(PathIn(home));
+            if (IsLeft(home))
+            {
+                HomeFiles.Delete(PathIn(home));
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

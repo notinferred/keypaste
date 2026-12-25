@@ -30,6 +30,64 @@ public sealed class AppSettingsTests : IDisposable
         }
     }
 
+    [Fact]
+    public void Generator_options_keep_sets_without_pasted_sequences_or_duplicates()
+    {
+        const string pasted = "zZ11!a_#zA¶";
+        const string punctuation = "~!~#!";
+        var initial = SecretRecipe.For(PasswordRecipe.Default with
+        {
+            Length = 48,
+            SymbolSet = punctuation,
+            Excluded = pasted,
+            MinimumDigits = 2,
+            MinimumSymbols = 1,
+        });
+        var words = SecretRecipe.For(PassphraseRecipe.Default with { WordCount = 9, Separator = '·', Capitalize = true, AddNumber = true });
+        var choices = GeneratorOptions.Default.WithRecipe(initial).WithRecipe(words);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { Generator = choices }));
+        var body = File.ReadAllText(SettingsFile);
+        Assert.DoesNotContain(pasted, body, StringComparison.Ordinal);
+        Assert.DoesNotContain(punctuation, body, StringComparison.Ordinal);
+        Assert.DoesNotContain("!#1AZ_az", body, StringComparison.Ordinal);
+
+        Assert.Equal(ChooseOutcome.Chosen, ChosenVault.Choose(_directory, Path.Combine(_directory, "one.kdbx"), onlyIfNone: true));
+        var read = Assert.IsType<GeneratorOptions>(AppSettings.Load(SettingsFile).Generator);
+        Assert.Equal(choices, read);
+        Assert.True(read.UseWords);
+        Assert.Equal(words.Words, read.Passphrase);
+        Assert.Equal("!#~", read.Password.SymbolSet);
+        Assert.Equal("!#1AZ_az", read.Password.Excluded);
+        Assert.Equal(initial.Characters.Characters().Order(), read.Password.Characters().Order());
+        Assert.Equal(48, read.Password.Length);
+        Assert.Equal(2, read.Password.MinimumDigits);
+        Assert.Equal(1, read.Password.MinimumSymbols);
+        Assert.Same(read, read.WithRecipe(SecretRecipe.For(PasswordRecipe.Default with { Length = 0 })));
+    }
+
+    [Theory]
+    [InlineData("length = 48", "length = 0")]
+    [InlineData("uppercase", "unknown")]
+    [InlineData("words = 6", "words = 0")]
+    [InlineData("separator = 46", "separator = 999999")]
+    [InlineData("minimum_digits = 0", "minimum_digits = 49")]
+    [InlineData("minimum_symbols = 0", "minimum_symbols = 2147483647")]
+    [InlineData("separator = 46", "separator = 55296")]
+    [InlineData("length = 48", "length = 48\nleave_out = \"FFFFFFFFFFFFFFFFFFFFFFFF\"")]
+    [InlineData("length = 48", "length = 48\nsymbols = \"not a set\"")]
+    public void Broken_generator_preferences_leave_the_rest_of_the_file_intact(string before, string after)
+    {
+        var choices = GeneratorOptions.Default.WithRecipe(SecretRecipe.For(PasswordRecipe.Default with { Length = 48 }));
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { IdleTimeoutSeconds = 600, Generator = choices }));
+        var file = File.ReadAllText(SettingsFile);
+        file = file.Replace(before, after, StringComparison.Ordinal);
+        File.WriteAllText(SettingsFile, file);
+        Assert.True(AppSettings.TryLoad(SettingsFile, out var read));
+        Assert.Null(read.Generator);
+        Assert.Equal(600, read.IdleTimeoutSeconds);
+        Assert.Equal(file, File.ReadAllText(SettingsFile));
+    }
+
     /// <summary>The local account holds each vault opened once, in order, beside the chosen vault and every preference, which it leaves as they were.</summary>
     [Fact]
     public void The_local_account_holds_each_vault_opened_and_keeps_the_rest_of_the_file()
@@ -52,74 +110,12 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     [Fact]
-    public void The_kinds_new_item_made_last_are_kept_per_vault_most_recent_first_and_round_trip()
-    {
-        var personal = Path.Combine(_directory, "Personal.kdbx");
-        var acme = Path.Combine(_directory, "Acme.kdbx");
-
-        var settings = AppSettings.Default
-            .WithKindUsed(personal, "SshKey")
-            .WithKindUsed(personal, "Wifi")
-            .WithKindUsed(acme, "Server")
-            .WithKindUsed(personal, "SshKey");
-
-        Assert.Equal(["SshKey", "Wifi"], settings.KindsUsedIn(personal));
-        Assert.Equal(["Server"], settings.KindsUsedIn(acme));
-        Assert.Empty(settings.KindsUsedIn(Path.Combine(_directory, "Other.kdbx")));
-
-        Assert.True(AppSettings.Save(SettingsFile, settings));
-        var read = AppSettings.Load(SettingsFile);
-        Assert.Equal(["SshKey", "Wifi"], read.KindsUsedIn(personal));
-        Assert.Equal(["Server"], read.KindsUsedIn(acme));
-
-        // Saving again writes each vault's section once, not once more per save.
-        Assert.True(AppSettings.Save(SettingsFile, read));
-        Assert.Equal(2, File.ReadAllText(SettingsFile).Split("[[new_item]]").Length - 1);
-    }
-
-    [Fact]
-    public void Only_the_vaults_New_item_made_in_last_keep_their_kinds_so_the_file_stays_within_its_sections()
-    {
-        var settings = AppSettings.Default;
-        var vaults = Enumerable.Range(0, 40).Select(index => Path.Combine(_directory, $"vault{index}.kdbx")).ToList();
-
-        foreach (var vault in vaults)
-        {
-            settings = settings.WithKindUsed(vault, "Server");
-        }
-
-        settings = settings.WithKindUsed(vaults[35], "Wifi");
-
-        Assert.Equal(AppSettings.VaultsKept, settings.KindsUsed.Count);
-        Assert.Empty(settings.KindsUsedIn(vaults[31]));
-        Assert.Equal(["Wifi", "Server"], settings.KindsUsedIn(vaults[35]));
-        Assert.Equal(["Server"], settings.KindsUsedIn(vaults[39]));
-        Assert.True(AppSettings.Save(SettingsFile, settings));
-        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { IdleTimeoutSeconds = 600 }));
-    }
-
-    [Fact]
-    public void A_vault_keeps_only_the_last_eight_kinds_it_made()
-    {
-        var vault = Path.Combine(_directory, "Personal.kdbx");
-        var settings = AppSettings.Default;
-
-        foreach (var kind in new[] { "A", "B", "C", "D", "E", "F", "G", "H", "I" })
-        {
-            settings = settings.WithKindUsed(vault, kind);
-        }
-
-        Assert.Equal(["I", "H", "G", "F", "E", "D", "C", "B"], settings.KindsUsedIn(vault));
-    }
-
-    [Fact]
     public void An_absent_file_reads_as_the_defaults()
     {
         var settings = AppSettings.Load(SettingsFile);
 
         Assert.Equal(AppSettings.Default, settings);
         Assert.Equal(1800, settings.IdleTimeoutSeconds);
-        Assert.False(settings.LockWhenMinimized);
     }
 
     [Fact]
@@ -128,7 +124,7 @@ public sealed class AppSettingsTests : IDisposable
         var written = AppSettings.Default with
         {
             IdleTimeoutSeconds = 900,
-            LockWhenMinimized = true,
+            LockOnSleep = false,
         };
 
         Assert.True(AppSettings.Save(SettingsFile, written));
@@ -146,17 +142,31 @@ public sealed class AppSettingsTests : IDisposable
         Assert.DoesNotContain("theme", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_kinds_an_earlier_app_kept_for_New_are_dropped_at_the_next_save()
+    {
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n\n[[new_item]]\nvault = \"/v/Personal.kdbx\"\nkinds = [\"Wifi\"]\n\n[[new_item]]\nvault = \"/v/Acme.kdbx\"\nkinds = [\"Server\"]\n\n[[later]]\nkept = 1\n");
+
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile)));
+
+        var text = File.ReadAllText(SettingsFile);
+        Assert.Equal(900, AppSettings.Load(SettingsFile).IdleTimeoutSeconds);
+        Assert.DoesNotContain("new_item", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("kdbx", text, StringComparison.Ordinal);
+        Assert.Contains("[[later]]", text, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void The_flag_round_trips_as_a_number(bool locked)
     {
-        AppSettings.Save(SettingsFile, AppSettings.Default with { LockWhenMinimized = locked });
+        AppSettings.Save(SettingsFile, AppSettings.Default with { StayInTray = locked });
 
         var text = File.ReadAllText(SettingsFile);
 
-        Assert.Contains($"lock_when_minimized = {(locked ? 1 : 0)}", text, StringComparison.Ordinal);
-        Assert.Equal(locked, AppSettings.Load(SettingsFile).LockWhenMinimized);
+        Assert.Contains($"stay_in_tray = {(locked ? 1 : 0)}", text, StringComparison.Ordinal);
+        Assert.Equal(locked, AppSettings.Load(SettingsFile).StayInTray);
     }
 
     [Theory]
@@ -175,23 +185,94 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(stays, AppSettings.Load(SettingsFile).StayInTray);
     }
 
+    /// <summary>An app.toml from a keypaste that minimized into the tray reads whole, and its next save drops that choice and keeps the rest.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("close_asked = 1\n")]
+    [InlineData("note = \"kept\"\n")]
+    public void An_earlier_files_choice_to_minimize_into_the_tray_is_read_past_and_dropped_on_the_next_save(string beside)
+    {
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\nstay_in_tray = 1\n\n[[tray]]\nminimize = 1\n" + beside);
+
+        Assert.True(AppSettings.TryLoad(SettingsFile, out var settings));
+        Assert.Equal(900, settings.IdleTimeoutSeconds);
+        Assert.True(settings.StayInTray);
+        Assert.Equal(beside.StartsWith("close_asked", StringComparison.Ordinal), settings.CloseAsked);
+
+        Assert.True(AppSettings.Save(SettingsFile, settings));
+        var text = File.ReadAllText(SettingsFile);
+        Assert.DoesNotContain("minimize = ", text, StringComparison.Ordinal);
+        Assert.Equal(beside.Length > 0, text.Contains("[[tray]]", StringComparison.Ordinal));
+        Assert.Contains(beside.Split(" = ")[0], text, StringComparison.Ordinal);
+        Assert.Equal(settings, AppSettings.Load(SettingsFile));
+    }
+
     [Fact]
-    public void Minimizing_to_the_tray_is_off_until_chosen_and_kept_in_its_own_section()
+    public void Hiding_from_screen_capture_is_off_until_chosen_and_kept_in_its_own_section()
     {
         AppSettings.Save(SettingsFile, AppSettings.Default);
 
-        Assert.DoesNotContain("[[tray]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
-        Assert.False(AppSettings.Load(SettingsFile).MinimizeToTray);
+        Assert.DoesNotContain("[[screen]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        Assert.False(AppSettings.Load(SettingsFile).HideFromCapture);
 
-        AppSettings.Save(SettingsFile, AppSettings.Default with { MinimizeToTray = true });
+        AppSettings.Save(SettingsFile, AppSettings.Default with { HideFromCapture = true });
 
-        Assert.Contains("[[tray]]\nminimize = 1", File.ReadAllText(SettingsFile).ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.True(AppSettings.Load(SettingsFile).MinimizeToTray);
+        Assert.Contains("[[screen]]\nhide_from_capture = 1", File.ReadAllText(SettingsFile).ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.True(AppSettings.Load(SettingsFile).HideFromCapture);
 
-        AppSettings.Save(SettingsFile, AppSettings.Default with { MinimizeToTray = false });
+        AppSettings.Save(SettingsFile, AppSettings.Default with { HideFromCapture = false });
 
-        Assert.False(AppSettings.Load(SettingsFile).MinimizeToTray);
+        Assert.False(AppSettings.Load(SettingsFile).HideFromCapture);
     }
+
+    /// <summary>An app.toml from before the four existed says nothing of them, so it runs at the defaults: both locks on, 15 seconds, a minute.</summary>
+    [Fact]
+    public void An_earlier_files_vaults_lock_on_sleep_and_with_the_screen_and_its_copies_and_reveals_keep_their_times()
+    {
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\nlock_when_minimized = 1\n");
+
+        Assert.True(AppSettings.TryLoad(SettingsFile, out var settings));
+        Assert.Equal((true, true, 15, 60), Protection(settings));
+
+        Assert.True(AppSettings.Save(SettingsFile, settings));
+        var text = File.ReadAllText(SettingsFile);
+        Assert.DoesNotContain("[[protection]]", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("lock_when_minimized", text, StringComparison.Ordinal);
+        Assert.Equal((true, true, 15, 60), Protection(AppSettings.Load(SettingsFile)));
+    }
+
+    [Fact]
+    public void The_locks_and_times_round_trip_in_their_own_section_beside_a_key_a_later_version_wrote()
+    {
+        File.WriteAllText(SettingsFile, "[[protection]]\nlater = 7\n");
+
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default with { LockOnSleep = false, LockWithScreen = false, ClearCopiedSeconds = 30, HideRevealedSeconds = 15 }));
+
+        var text = File.ReadAllText(SettingsFile);
+        Assert.Contains("lock_on_sleep = 0", text, StringComparison.Ordinal);
+        Assert.Contains("lock_with_screen = 0", text, StringComparison.Ordinal);
+        Assert.Contains("later = 7", text, StringComparison.Ordinal);
+        Assert.Equal((false, false, 30, 15), Protection(AppSettings.Load(SettingsFile)));
+
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { LockOnSleep = true, LockWithScreen = true }));
+        Assert.Equal((true, true, 30, 15), Protection(AppSettings.Load(SettingsFile)));
+    }
+
+    /// <summary>No file turns a clear or a hide off, and only a 0 turns a lock off: anything keypaste can't read as an answer keeps the protection.</summary>
+    [Theory]
+    [InlineData("lock_on_sleep = \"0\"\nlock_with_screen = \"off\"", 15, 60)]
+    [InlineData("clear_copied_seconds = 0\nhide_revealed_seconds = 0", 5, 5)]
+    [InlineData("clear_copied_seconds = 86400\nhide_revealed_seconds = 86400", 60, 300)]
+    [InlineData("clear_copied_seconds = \"never\"\nhide_revealed_seconds = \"never\"", 15, 60)]
+    public void No_value_in_the_file_leaves_a_secret_out_for_good(string written, int clear, int hide)
+    {
+        File.WriteAllText(SettingsFile, "[[protection]]\n" + written + "\n");
+
+        Assert.Equal((true, true, clear, hide), Protection(AppSettings.Load(SettingsFile)));
+    }
+
+    private static (bool Sleep, bool Screen, int Clear, int Hide) Protection(AppSettings settings) =>
+        (settings.LockOnSleep, settings.LockWithScreen, settings.ClearCopiedSeconds, settings.HideRevealedSeconds);
 
     [Theory]
     [InlineData(false)]
@@ -210,6 +291,47 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Contains($"\nsend_crash_reports = {(send ? 1 : 0)}", text, StringComparison.Ordinal);
         Assert.Contains("terms = \"2026-10-28\"", text, StringComparison.Ordinal);
         Assert.Equal((send, "2026-10-28"), (AppSettings.Load(SettingsFile).SendCrashReports, AppSettings.Load(SettingsFile).TermsAgreed));
+    }
+
+    /// <summary>A later version may write more than on and off here: it never makes this one send, and saving another setting leaves it as it was.</summary>
+    [Theory]
+    [InlineData("internet", "offline_mode", "2")]
+    [InlineData("internet", "offline_mode", "\"until 2027-01-01\"")]
+    [InlineData("internet", "offline_mode", "[\"updates\", \"icons\"]")]
+    [InlineData("settings", "send_crash_reports", "2")]
+    [InlineData("settings", "send_crash_reports", "\"ask\"")]
+    public void A_later_versions_answer_about_sending_reads_as_no_and_is_written_back_unchanged(string section, string key, string value)
+    {
+        File.WriteAllText(SettingsFile, $"[[{section}]]\n{key} = {value}\n");
+        var read = AppSettings.Load(SettingsFile);
+        Assert.Equal(section == "internet", read.OfflineMode);
+        Assert.Equal(section == "internet" ? null : false, read.SendCrashReports);
+
+        Assert.True(AppSettings.Save(SettingsFile, read with { IdleTimeoutSeconds = 900 }));
+        Assert.Contains($"\n{key} = {value}\n", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        Assert.Equal(read with { IdleTimeoutSeconds = 900 }, AppSettings.Load(SettingsFile));
+
+        // The person's own choice here replaces it.
+        Assert.True(AppSettings.Save(SettingsFile, section == "internet" ? read with { OfflineMode = false } : read with { SendCrashReports = true }));
+        Assert.Contains($"\n{key} = {(section == "internet" ? 0 : 1)}", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Offline_mode_round_trips_in_a_section_of_its_own_absent_until_turned_on_and_keeps_what_a_later_version_wrote_there()
+    {
+        AppSettings.Save(SettingsFile, AppSettings.Default);
+        Assert.DoesNotContain("internet", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        Assert.False(AppSettings.Load(SettingsFile).OfflineMode);
+
+        File.WriteAllText(SettingsFile, "[[internet]]\noffline_mode = 0\nlater_key = 7\n");
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { OfflineMode = true }));
+
+        Assert.True(AppSettings.Load(SettingsFile).OfflineMode);
+        Assert.Contains("\nlater_key = 7", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { OfflineMode = false }));
+        Assert.False(AppSettings.Load(SettingsFile).OfflineMode);
+        Assert.Single(File.ReadAllLines(SettingsFile), line => line == "[[internet]]");
     }
 
     [Fact]
@@ -238,22 +360,48 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     /// <summary>
-    /// Only 1 sends crash reports: any other number is a no, and a value that is not a number is no answer. The earlier key's 1
+    /// Only 1 is a yes to crash reports: any other value is a no. The earlier key's 1
     /// came with agreeing to the terms, so it is no answer, while its other numbers stay a no.
     /// </summary>
     [Theory]
     [InlineData("send_crash_reports = 1", true)]
     [InlineData("send_crash_reports = 0", false)]
     [InlineData("send_crash_reports = 2", false)]
-    [InlineData("send_crash_reports = \"1\"", null)]
+    [InlineData("send_crash_reports = \"no\"", false)]
     [InlineData("crash_reports = 1", null)]
     [InlineData("crash_reports = 0", false)]
+    [InlineData("crash_reports = \"off\"", false)]
+    [InlineData("crash_reports = [\"off\"]", false)]
     [InlineData("crash_reports = 1\nsend_crash_reports = 1", true)]
-    public void Only_a_one_sends_crash_reports(string line, bool? send)
+    public void Only_a_one_is_a_yes_to_crash_reports(string line, bool? send)
     {
         File.WriteAllText(SettingsFile, $"[[settings]]\n{line}\n");
 
         Assert.Equal(send, AppSettings.Load(SettingsFile).SendCrashReports);
+    }
+
+    /// <summary>A value nobody can read as a yes sends nothing.</summary>
+    [Theory]
+    [InlineData("1", true)]
+    [InlineData("0", false)]
+    [InlineData("2", false)]
+    [InlineData("\"off\"", false)]
+    public void Only_a_one_checks_for_updates_automatically(string value, bool checks)
+    {
+        File.WriteAllText(SettingsFile, $"[[updates]]\ncheck_automatically = {value}\n");
+
+        Assert.Equal(checks, AppSettings.Load(SettingsFile).CheckForUpdates);
+    }
+
+    [Fact]
+    public void A_file_that_cannot_be_read_is_never_replaced()
+    {
+        const string Broken = "[[internet]]\noffline_mode = 1\n[[settings]]\nvault = ";
+        File.WriteAllText(SettingsFile, Broken);
+
+        Assert.False(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { IdleTimeoutSeconds = 900 }));
+
+        Assert.Equal(Broken, File.ReadAllText(SettingsFile));
     }
 
     [Fact]
@@ -393,6 +541,23 @@ public sealed class AppSettingsTests : IDisposable
     /// are read as nothing this build knows and left in the file as written, as any section another build wrote is.
     /// </summary>
     [Fact]
+    public void Hidden_suggestions_are_kept_one_section_each_and_a_kind_a_later_version_wrote_stays_as_it_was()
+    {
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n\n[[hidden_suggestion]]\nkind = \"from-later\"\nsince = \"2.0\"\n");
+        var read = AppSettings.Load(SettingsFile);
+        Assert.Equal(["from-later"], read.HiddenSuggestions);
+
+        Assert.True(AppSettings.Save(SettingsFile, read with { HiddenSuggestions = [.. read.HiddenSuggestions, "import"] }));
+        // A form's older copy, which holds neither, drops neither.
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
+
+        Assert.Equal(["from-later", "import"], AppSettings.Load(SettingsFile).HiddenSuggestions.Order(StringComparer.Ordinal));
+        var lines = File.ReadAllText(SettingsFile).Split('\n');
+        Assert.Equal(2, lines.Count(line => line == "[[hidden_suggestion]]"));
+        Assert.Single(lines, line => line.StartsWith("since = \"2.0\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void A_tour_or_terminal_section_an_earlier_build_wrote_is_left_as_it_was_written()
     {
         File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n\n[[tour]]\nseen = 1\n\n[[terminal]]\nlink_answered = 1\n");
@@ -449,9 +614,24 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     [Fact]
+    public void An_earlier_files_record_of_the_Always_allow_notice_is_read_past_and_dropped_on_the_next_save()
+    {
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout = \"10m\"\n\n[[agents]]\nlasts_notice = 1\n\n[[agents]]\nnote = \"kept\"\nlasts_notice = 1\n");
+
+        Assert.True(AppSettings.TryLoad(SettingsFile, out var settings));
+        Assert.True(AppSettings.Save(SettingsFile, settings));
+
+        var text = File.ReadAllText(SettingsFile);
+        Assert.DoesNotContain("lasts_notice", text, StringComparison.Ordinal);
+        Assert.Contains("[[agents]]\nnote = \"kept\"", text, StringComparison.Ordinal);
+        Assert.Equal(1, text.Split("[[agents]]").Length - 1);
+        Assert.Equal(settings, AppSettings.Load(SettingsFile));
+    }
+
+    [Fact]
     public void The_file_it_writes_contains_no_true_or_false()
     {
-        AppSettings.Save(SettingsFile, AppSettings.Default with { LockWhenMinimized = true });
+        AppSettings.Save(SettingsFile, AppSettings.Default with { LockOnSleep = false });
 
         var text = File.ReadAllText(SettingsFile);
 
@@ -464,12 +644,12 @@ public sealed class AppSettingsTests : IDisposable
     /// survive being read.
     /// </summary>
     [Fact]
-    public void A_malformed_file_reads_as_the_defaults_and_is_left_alone()
+    public void A_malformed_file_reads_as_the_defaults_with_nothing_sent_and_is_left_alone()
     {
         const string Broken = "[[settings]]\nthis is not a pair at all\n";
         File.WriteAllText(SettingsFile, Broken);
 
-        Assert.Equal(AppSettings.Default, AppSettings.Load(SettingsFile));
+        Assert.Equal(AppSettings.Default with { OfflineMode = true, SendCrashReports = false }, AppSettings.Load(SettingsFile));
         Assert.Equal(Broken, File.ReadAllText(SettingsFile));
     }
 
@@ -483,9 +663,9 @@ public sealed class AppSettingsTests : IDisposable
 
         Assert.False(AppSettings.TryLoad(SettingsFile, out var settings, out var problem));
         Assert.StartsWith("line 3: ", problem, StringComparison.Ordinal);
-        Assert.Equal(AppSettings.Default, settings);
+        Assert.Equal(AppSettings.Unread, settings);
 
-        AppSettings.Save(SettingsFile, AppSettings.Default with { IdleTimeoutSeconds = 900 });
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n");
 
         Assert.True(AppSettings.TryLoad(SettingsFile, out var read, out var none));
         Assert.Empty(none);
@@ -510,9 +690,9 @@ public sealed class AppSettingsTests : IDisposable
     {
         File.WriteAllText(
             SettingsFile,
-            "[[settings]]\nidle_timeout_seconds = 900\nlock_when_minimized = true\n");
+            "[[settings]]\nidle_timeout_seconds = 900\nstay_in_tray = true\n");
 
-        Assert.Equal(AppSettings.Default, AppSettings.Load(SettingsFile));
+        Assert.Equal(AppSettings.Unread, AppSettings.Load(SettingsFile));
     }
 
     /// <summary>
@@ -524,7 +704,7 @@ public sealed class AppSettingsTests : IDisposable
     {
         File.WriteAllText(SettingsFile, "idle_timeout_seconds = 900\n");
 
-        Assert.Equal(AppSettings.Default, AppSettings.Load(SettingsFile));
+        Assert.Equal(AppSettings.Unread, AppSettings.Load(SettingsFile));
     }
 
     [Fact]
@@ -547,7 +727,6 @@ public sealed class AppSettingsTests : IDisposable
         var settings = AppSettings.Load(SettingsFile);
 
         Assert.Equal(900, settings.IdleTimeoutSeconds);
-        Assert.False(settings.LockWhenMinimized);
     }
 
     /// <summary>What a newer version wrote and this one does not read survives this one's Settings and its <c>keypaste use</c>.</summary>
@@ -563,6 +742,8 @@ public sealed class AppSettingsTests : IDisposable
             SendCrashReports = false,
             TermsAgreed = "2026-01-01",
             Window = window,
+            LockOnSleep = false,
+            ClearCopiedSeconds = 30,
         };
 
         Assert.True(AppSettings.Save(SettingsFile, settings));
@@ -619,14 +800,33 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Null(window.TableSorts);
     }
 
+    /// <summary>
+    /// Items' list sorted by Last used reads as Recent, its new name, in the same direction; one sorted by Username or URL, which the
+    /// list no longer offers, goes back to the list's own order; and the next save writes only what this version reads.
+    /// </summary>
+    [Theory]
+    [InlineData("items:last-used:asc,trash:title:asc", "items:recent:asc,trash:title:asc")]
+    [InlineData("items:username:desc,trash:title:asc", "trash:title:asc")]
+    [InlineData("items:url:asc", null)]
+    [InlineData("items:title:desc", "items:title:desc")]
+    public void An_earlier_apps_list_sort_is_upgraded_once_and_saved_as_this_version_reads_it(string written, string? read)
+    {
+        File.WriteAllText(SettingsFile, $"[[window]]\nbounds = \"1,2,800,600\"\ntable_sorts = \"{written}\"\n");
+
+        Assert.Equal(read, AppSettings.Load(SettingsFile).TableSorts);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile)));
+        Assert.Equal(read, AppSettings.Load(SettingsFile).TableSorts);
+        Assert.Equal(read is not null, File.ReadAllText(SettingsFile).Contains("table_sorts", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void An_earlier_apps_table_widths_are_read_past_and_dropped_at_the_next_save()
     {
-        File.WriteAllText(SettingsFile, "[[window]]\nbounds = \"1,2,800,600\"\ntable_sorts = \"items:url:asc\"\ntable_widths = \"log:84,120,90,300,200,100\"\n");
+        File.WriteAllText(SettingsFile, "[[window]]\nbounds = \"1,2,800,600\"\ntable_sorts = \"items:title:asc\"\ntable_widths = \"log:84,120,90,300,200,100\"\n");
 
         Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile)));
 
-        Assert.Equal("items:url:asc", AppSettings.Load(SettingsFile).TableSorts);
+        Assert.Equal("items:title:asc", AppSettings.Load(SettingsFile).TableSorts);
         Assert.DoesNotContain("table_widths", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
     }
 

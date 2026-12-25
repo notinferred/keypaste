@@ -376,7 +376,7 @@ public sealed class KdbxImportTests : IDisposable
 
         var edited = byDefault with { Rows = [.. byDefault.Rows.Select(row => row with { Destination = ReservedGroups.Tokens })] };
         Assert.Contains(opened.Check(target, edited), problem => problem.Blocks);
-        Assert.Throws<VaultException>(() => opened.ApplyTo(target, edited));
+        Assert.Throws<ImportRefusedException>(() => opened.ApplyTo(target, edited));
         Assert.DoesNotContain(target.ReadGroupPaths(includeReserved: true), ReservedGroups.IsReserved);
     }
 
@@ -420,7 +420,7 @@ public sealed class KdbxImportTests : IDisposable
         var plan = opened.DefaultPlan(target, null);
         var blocked = plan with { Rows = [.. plan.Rows.Select((row, i) => i == 0 ? row with { Destination = ReservedGroups.Tokens } : row)] };
 
-        Assert.Throws<VaultException>(() => opened.ApplyTo(target, blocked));
+        Assert.Throws<ImportRefusedException>(() => opened.ApplyTo(target, blocked));
 
         Assert.Equal(0, edits);
         Assert.Empty(target.Search(string.Empty));
@@ -457,7 +457,7 @@ public sealed class KdbxImportTests : IDisposable
         var problem = Assert.Single(opened.Check(target, opened.DefaultPlan(target, null)), p => p.Index == -1);
         Assert.True(problem.Blocks);
         Assert.Contains("the vault you are importing into", problem.Message, StringComparison.Ordinal);
-        Assert.Throws<VaultException>(() => opened.ApplyTo(target, opened.DefaultPlan(target, null)));
+        Assert.Throws<ImportRefusedException>(() => opened.ApplyTo(target, opened.DefaultPlan(target, null)));
     }
 
     [Fact]

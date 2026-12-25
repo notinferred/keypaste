@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using System.Security.Cryptography;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
@@ -77,6 +78,49 @@ public sealed class ApproverClientTests
         Assert.Null(await ApproverClient.TryConnectAsync(longest, TimeSpan.FromMilliseconds(100), Token));
     }
 
+    /// <summary>An approver that refuses this process is told apart from none, since a caller may say nothing is there only of the second.</summary>
+    [Fact]
+    public async Task An_approver_that_refuses_this_process_is_out_of_reach_rather_than_absent()
+    {
+        var name = NewName();
+
+        using (new RefusingPipe(name))
+        {
+            Assert.Equal((null, true), await ApproverClient.ConnectAsync(name, _briefly, Token));
+        }
+
+        Assert.Equal((null, false), await ApproverClient.ConnectAsync(name, _briefly, Token));
+    }
+
+    [Fact]
+    public async Task A_socket_a_crashed_app_left_behind_is_no_approver()
+    {
+        var name = NewName();
+        using var left = new LeftSocket(name);
+
+        Assert.True(left.IsThere, "no socket was left behind");
+        Assert.Equal((null, false), await ApproverClient.ConnectAsync(name, _briefly, Token));
+    }
+
+    /// <summary>A Windows pipe whose every instance is taken runs the connect out of time, with the approver there all the same.</summary>
+    [Fact]
+    public async Task An_approver_with_no_connection_free_is_out_of_reach()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "a socket queues a connection its listener has not taken");
+
+        var name = NewName();
+        await using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        var (first, _) = await ApproverClient.ConnectAsync(name, _promptly, Token);
+        await using var taken = first;
+
+        Assert.NotNull(first);
+        Assert.Equal((null, true), await ApproverClient.ConnectAsync(name, _briefly, Token));
+    }
+
+    private static readonly TimeSpan _briefly = TimeSpan.FromMilliseconds(100);
+
+    private static string NewName() => "keypaste-client-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+
     /// <summary>A listener on its own pipe, torn down with the test.</summary>
     private sealed class Host : IAsyncDisposable
     {
@@ -86,7 +130,7 @@ public sealed class ApproverClientTests
 
         internal Host(IApproverHandler handler)
         {
-            PipeName = "keypaste-client-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+            PipeName = NewName();
             _listener = new ApproverListener(PipeName, handler);
             _running = _listener.RunAsync(_stop.Token);
         }

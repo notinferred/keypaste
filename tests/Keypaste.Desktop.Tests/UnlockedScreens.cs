@@ -3,7 +3,8 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
@@ -37,7 +38,7 @@ internal sealed class UnlockedScreens : IDisposable
         }
 
         Countdown = new ClipboardCountdown(Clipboard, new ManualClock(AppClock.Start));
-        Entries = new EntriesViewModel(Session, Countdown, picker: picker);
+        Entries = new EntriesViewModel(Session, Countdown, picker: picker) { Clock = Clock, Toast = (said, _) => Notices.Add(said) };
 
         if (envSets)
         {
@@ -58,12 +59,24 @@ internal sealed class UnlockedScreens : IDisposable
 
     internal EntriesViewModel Entries { get; }
 
+    /// <summary>What Items said in the window's floating notice, oldest first.</summary>
+    internal List<string> Notices { get; } = [];
+
     internal EnvSetsViewModel EnvSets => _envSets ?? throw new InvalidOperationException("The env screen is built only with envSets: true.");
 
-    /// <summary>Selects the item <paramref name="name"/> in Items and returns its pane.</summary>
+    /// <summary>Opens the item <paramref name="name"/> in Items, one All items leaves out too, and returns its pane.</summary>
     internal EntryDetailViewModel Open(EntryName name)
     {
-        Entries.Selected = Entries.Rows.Single(row => row.Title == name.Title && row.GroupPath == name.GroupPath);
+        if (Entries.Rows.SingleOrDefault(row => row.Title == name.Title && row.GroupPath == name.GroupPath) is { } listed)
+        {
+            Entries.Selected = listed;
+        }
+        else
+        {
+            Entries.ShowItem(name with { Uuid = Session.Unlocked!.EntryUuid(name) }, Session);
+            Assert.Equal((name.GroupPath, name.Title), (Entries.Selected?.GroupPath, Entries.Selected?.Title));
+        }
+
         return Entries.Detail!;
     }
 

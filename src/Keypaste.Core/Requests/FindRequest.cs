@@ -22,6 +22,9 @@ public sealed record FindRequest(IReadOnlyList<string> Exposure, string? Text, s
     /// <summary>A project the items found are members of, as the agent wrote it, or null.</summary>
     public string? Project { get; init; }
 
+    /// <summary>Whether it waits while another program's save to the vault waits to be reloaded; a bridge serving several vaults asks each without waiting first.</summary>
+    public bool Waits { get; init; } = true;
+
     /// <summary>What the agent searches for.</summary>
     public AccessQuery Query => new(Text, Host, Kind, RelatedTo, Project);
 }

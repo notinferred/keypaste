@@ -2,6 +2,8 @@ using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
+using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -107,6 +109,8 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.Equal(allows ? AccessRule.Ask : AccessRule.Block, owner.Settings.Rules.RuleFor(new RuledType(FieldType.Note), "claude-code"));
         var line = Assert.Single(File.ReadAllLines(KeypasteHome.AuditPath(Home)), line => line.Contains("\"claude-code\"", StringComparison.Ordinal));
         Assert.Contains(allows ? "\"method\":\"prompt\"" : "\"decision\":\"denied\"", line, StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"terminal\"", line, StringComparison.Ordinal);
+        Assert.Contains("\"args\":{\"agent\":\"claude-code\"}", line, StringComparison.Ordinal);
     }
 
     /// <summary>Setting an agent's Ask to Block gives it less, so it is made without asking and logged as a rules change.</summary>
@@ -220,9 +224,104 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.Null(read.Seal);
         Assert.Contains("written unsealed", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("\"method\":\"rules-changed\"", File.ReadAllText(KeypasteHome.AuditPath(Home)), StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"terminal\"", File.ReadAllText(KeypasteHome.AuditPath(Home)), StringComparison.Ordinal);
 
         _harness.AssertExit(ExitCode.Success, _harness.Run("agents"));
         Assert.Contains("is not sealed, so keypaste ignores it", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>An app that is there and turns the command away may hold the vault and its sealed rules, so not even a change for less is written.</summary>
+    [Theory]
+    [InlineData("set", "claude-code", "--run", "off")]
+    [InlineData("set", "claude-code", "--run", "on")]
+    [InlineData("rm", "claude-code")]
+    public void With_the_app_out_of_reach_nothing_is_written(params string[] change)
+    {
+        Directory.CreateDirectory(Home);
+        Assert.True(Rules.TryWrite(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Allow, "claude-code"), seal: null, out var problem), problem);
+        var before = File.ReadAllText(Rules.Path);
+        var pipe = ServedOwner.NewPipeName();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
+        using var app = new RefusingPipe(pipe);
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run(["agents", .. change]));
+
+        Assert.Contains("can't reach the keypaste app, so nothing was changed", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("no keypaste app", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(Rules.Path));
+    }
+
+    /// <summary>An app that has the vault and isn't listening where the command looks holds its sealed rules as much as one that turns it away.</summary>
+    [Fact]
+    public void With_the_vault_held_by_an_app_that_is_not_listening_nothing_is_written()
+    {
+        Directory.CreateDirectory(Home);
+        Assert.True(Rules.TryWrite(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Allow, "claude-code"), seal: null, out var problem), problem);
+        var before = File.ReadAllText(Rules.Path);
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+        using var held = _harness.HoldAsTheApp();
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "--run", "off"));
+
+        Assert.Contains("can't reach the keypaste app, so nothing was changed", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(Rules.Path));
+    }
+
+    /// <summary>A socket a crash left where a locked app listens is no app within reach, so the claim still counts.</summary>
+    [Fact]
+    public void With_the_vault_held_by_an_app_and_a_dead_socket_for_a_locked_one_nothing_is_written()
+    {
+        var before = WrittenRules();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+        using var held = _harness.HoldAsTheApp();
+        using var left = new LeftSocket(LockedAppEndpoint.NameFor(held.Vault));
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "--run", "off"));
+
+        Assert.Contains("can't reach the keypaste app, so nothing was changed", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(Rules.Path));
+    }
+
+    /// <summary>An app within reach that is still unlocking the vault, or saving after a lock, holds it: its sealed rules are not replaced here.</summary>
+    [Fact]
+    public void With_the_vault_held_by_an_app_still_unlocking_it_nothing_is_written()
+    {
+        var before = WrittenRules();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+        using var held = _harness.HoldAsTheApp();
+        using var app = LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(held.Vault), held.Vault, new WaitingToUnlock(TimeProvider.System), _ => { }, _ => { }, TimeProvider.System);
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "--run", "off"));
+
+        Assert.Contains("the keypaste app still has this vault, so nothing was changed", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(Rules.Path));
+    }
+
+    /// <summary>What a crashed app leaves, its name, its freed claim and its sockets, holds nobody back.</summary>
+    [Fact]
+    public void With_only_what_a_crashed_app_left_a_change_for_less_is_written()
+    {
+        var before = WrittenRules();
+        var held = _harness.HoldAsTheApp();
+        var name = Path.Combine(Home, VaultClaim.DirectoryName, held.Vault.Key + ".owner");
+        var said = File.ReadAllText(name);
+        held.Dispose();
+        File.WriteAllText(name, said);
+        var pipe = ServedOwner.NewPipeName();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
+        using var left = new LeftSocket(pipe);
+        using var leftLocked = new LeftSocket(LockedAppEndpoint.NameFor(held.Vault));
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "--run", "off"));
+
+        Assert.NotEqual(before, File.ReadAllText(Rules.Path));
+    }
+
+    private string WrittenRules()
+    {
+        Directory.CreateDirectory(Home);
+        Assert.True(Rules.TryWrite(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Allow, "claude-code"), seal: null, out var problem), problem);
+        return File.ReadAllText(Rules.Path);
     }
 
     /// <summary>The list shows each agent's own rules and the answers kept for it, each by the key forget takes.</summary>
@@ -244,6 +343,27 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.Contains("\"kind\":\"rule\",\"type\":\"note\",\"agent\":\"claude-code\",\"project\":null,\"this_vault\":false,\"rule\":\"block\"", _harness.Out, StringComparison.Ordinal);
         Assert.Contains("{\"kind\":\"type\",\"type\":\"otp\",\"rule\":\"ask\",\"release\":\"current-code\"}", _harness.Out, StringComparison.Ordinal);
         Assert.Contains($"\"key\":\"{AgentRules.KeyOf(pick)}\"", _harness.Out, StringComparison.Ordinal);
+    }
+
+    /// <summary>An answer for an attachment and one for a text field spelled like it say which they are, in words and in JSON.</summary>
+    [Fact]
+    public void The_list_says_whether_an_answer_is_for_an_attachment_or_a_field_spelled_like_it()
+    {
+        const string item = "0123456789abcdef0123456789abcdef";
+        Directory.CreateDirectory(Home);
+        var rules = AgentRules.Defaults
+            .Remembering(new RememberedAnswer("claude-code", item, RequestSubject.OfAttachment("notes.txt"), AccessRule.Allow), confirmed: true)
+            .Remembering(new RememberedAnswer("claude-code", item, "attachment:notes.txt", AccessRule.Allow), confirmed: true);
+        Assert.True(Rules.TryWrite(rules, seal: null, out var problem), problem);
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents"));
+        var text = _harness.Out;
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "--json"));
+
+        Assert.Contains($"always allows attachment notes.txt of item {item}", text, StringComparison.Ordinal);
+        Assert.Contains($"always allows field attachment:notes.txt of item {item}", text, StringComparison.Ordinal);
+        Assert.Contains("\"field\":\"attachment:notes.txt\",\"attachment\":true", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("\"field\":\"attachment:notes.txt\",\"attachment\":false", _harness.Out, StringComparison.Ordinal);
     }
 
     /// <summary>With the vault held, a set and a forget are made by the owner; one that would give more is refused.</summary>

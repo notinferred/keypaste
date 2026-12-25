@@ -158,7 +158,7 @@ readonly EXTRA_DISPATCHED="[$CI_MAIN,$CI_TAG"',{"name":"extra","conclusion":"suc
 # The jobs of a whole tag run: every blocking job green on every runner, the tools, desktop and package-signed jobs among
 # them, and the jobs a tag's run skips by design listed once, unexpanded, as skipped. Then the shapes that must not count.
 readonly BLOCKING='{"name":"plan","conclusion":"success"},{"name":"scripts + workflows","conclusion":"success"},{"name":"test (ubuntu-24.04)","conclusion":"success"},{"name":"test (windows-2025)","conclusion":"success"},{"name":"aot publish (linux-x64)","conclusion":"success"},{"name":"aot publish and KeePassXC (linux-musl-x64)","conclusion":"success"},{"name":"ci ok","conclusion":"success"}'
-readonly DESKTOP='{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests, gates and clipboard markers (macos-15)","conclusion":"success"}'
+readonly DESKTOP='{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests of the drawn screens (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests, gates and clipboard markers (macos-15)","conclusion":"success"}'
 readonly SIGNED='{"name":"package-signed (linux-x64)","conclusion":"success"},{"name":"package-signed (linux-arm64)","conclusion":"success"},{"name":"package-signed (win-x64)","conclusion":"success"},{"name":"package-signed (linux repository)","conclusion":"success"}'
 readonly TOOLS='{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (windows-2025)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"success"}'
 # shellcheck disable=SC2016 # the fixtures hold workflow ${{ }} text literally
@@ -174,6 +174,7 @@ TOOLS_SKIPPED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$SKIPPED_BY_DES
 TOOLS_ONE_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$SKIPPED_BY_DESIGN"',{"name":"tools (ubuntu-24.04)","conclusion":"success"},{"name":"tools (macos-15)","conclusion":"failure"}')"
 # shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
 DESKTOP_SKIPPED="$(jobs_of_the_tag_run "$BLOCKING,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN"',{"name":"desktop tests and gates (${{ matrix.os }})","conclusion":"skipped"}')"
+DESKTOP_SCREENS_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN"',{"name":"desktop tests and gates (ubuntu-24.04)","conclusion":"success"},{"name":"desktop tests of the drawn screens (ubuntu-24.04)","conclusion":"failure"}')"
 NO_DESKTOP_JOB="$(jobs_of_the_tag_run "$BLOCKING,$SIGNED,$TOOLS,$SKIPPED_BY_DESIGN")"
 # shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
 PACKAGED_UNSIGNED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$TOOLS"',{"name":"package (linux-x64)","conclusion":"success"},{"name":"package-signed (${{ matrix.rid }})","conclusion":"skipped"},{"name":"workflow rules","conclusion":"skipped"}')"
@@ -187,10 +188,10 @@ PUSH_RUN_FAILED="$(jobs_of_the_tag_run "$WHOLE,$WEEKLY_ONLY_SKIPPED"',{"name":"p
 AN_UNKNOWN_JOB_SKIPPED="$(jobs_of_the_tag_run "$WHOLE,$WEEKLY_ONLY_SKIPPED"',{"name":"nightly-depth (${{ matrix.os }})","conclusion":"skipped"}')"
 A_BLOCKING_JOB_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"aot publish (linux-x64)","conclusion":"success"/"aot publish (linux-x64)","conclusion":"skipped"/')")"
 # shellcheck disable=SC2016 # the fixture holds workflow ${{ }} text literally
-ADVISORY_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$TOOLS"',{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts / install and acts (linux-x64)","conclusion":"failure"},{"name":"branded-browsers (macos-15)","conclusion":"failure"},{"name":"advisory-report","conclusion":"skipped"}')"
+ADVISORY_FAILED="$(jobs_of_the_tag_run "$BLOCKING,$DESKTOP,$SIGNED,$TOOLS"',{"name":"workflow rules","conclusion":"skipped"},{"name":"package (${{ matrix.rid }})","conclusion":"skipped"},{"name":"install-acts / install and acts (linux-x64)","conclusion":"failure"},{"name":"branded-browsers (macos-15)","conclusion":"failure"},{"name":"macos-card (macos-26)","conclusion":"failure"},{"name":"advisory-report","conclusion":"skipped"}')"
 # The repository metadata's signed job skipped, as when a Linux package-signed job failed before it.
 REPOSITORY_SKIPPED="$(jobs_of_the_tag_run "$(printf '%s' "$WHOLE" | sed 's/"package-signed (linux repository)","conclusion":"success"/"package-signed (linux repository)","conclusion":"skipped"/')")"
-readonly WHOLE_RUN TOOLS_SKIPPED TOOLS_ONE_FAILED DESKTOP_SKIPPED NO_DESKTOP_JOB PACKAGED_UNSIGNED REPOSITORY_SKIPPED \
+readonly WHOLE_RUN TOOLS_SKIPPED TOOLS_ONE_FAILED DESKTOP_SKIPPED DESKTOP_SCREENS_FAILED NO_DESKTOP_JOB PACKAGED_UNSIGNED REPOSITORY_SKIPPED \
   NO_SIGNED_JOB CHECKS_SKIPPED A_BLOCKING_JOB_FAILED WEEKLY_ONLY_JOBS_SKIPPED AN_UNKNOWN_JOB_SKIPPED \
   A_BLOCKING_JOB_SKIPPED ADVISORY_FAILED
 JOBS="$WHOLE_RUN"
@@ -234,6 +235,8 @@ JOBS="$TOOLS_ONE_FAILED"
 run_case "tools-one-failed"     ok "$GREEN" "$SUBJECT" 1 "its tools jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$DESKTOP_SKIPPED"
 run_case "desktop-skipped"      ok "$GREEN" "$SUBJECT" 1 "its desktop jobs did not all run and pass" "$SHA" "$REF"
+JOBS="$DESKTOP_SCREENS_FAILED"
+run_case "screens-failed"       ok "$GREEN" "$SUBJECT" 1 "its desktop jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$NO_DESKTOP_JOB"
 run_case "lists-no-desktop-job" ok "$GREEN" "$SUBJECT" 1 "its desktop jobs did not all run and pass" "$SHA" "$REF"
 JOBS="$PACKAGED_UNSIGNED"

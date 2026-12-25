@@ -78,9 +78,6 @@ internal sealed class WaitingList : IDisposable
     /// <summary>A paired browser's requests to a locked keypaste (THREATS.md T-69), or null when the app answers none.</summary>
     internal BrowserUnlocks? BrowserUnlocks { private get; init; }
 
-    /// <summary>Whether any request waits for a vault to unlock.</summary>
-    internal bool HasWaiting => _waiting.Waiting.Count > 0;
-
     /// <summary>Whether a request other than a browser's waits for <paramref name="vault"/>, so the unlock it wakes is not the browser's alone.</summary>
     /// <param name="vault">The vault's path.</param>
     /// <returns><see langword="true"/> when another request waits for it.</returns>
@@ -92,7 +89,35 @@ internal sealed class WaitingList : IDisposable
     /// <returns>Its state.</returns>
     internal UnlockWaitState? StateOf(string token) => _waiting.StateOf(token);
 
-    /// <summary>Refuses the browser's request to a locked keypaste the person was asked to unlock for, as their no.</summary>
+    /// <summary>Whether a browser's request, which the person's own click made, waits for <paramref name="vault"/>.</summary>
+    /// <param name="vault">The vault's path.</param>
+    internal bool WakesTheUnlock(string vault) => _waiting.Waiting.Any(request => request.WakesTheUnlock && ChosenVault.Same(request.Vault, vault));
+
+    /// <summary>The oldest request waiting for a vault <paramref name="which"/> takes, or null.</summary>
+    /// <param name="which">Whether a request for the vault at this path can be asked now.</param>
+    internal UnlockWait? Next(Func<string, bool> which) => _waiting.Waiting.FirstOrDefault(request => which(request.Vault));
+
+    /// <summary>Lists what the person pressed in their paired browser that needs <paramref name="vault"/> open, so its unlock names the browser.</summary>
+    /// <param name="browser">The browser.</param>
+    /// <param name="vault">The locked vault's path.</param>
+    /// <param name="asked">What it asked, starting with its verb.</param>
+    /// <param name="refusal">keypaste's own words for why it isn't held, or empty.</param>
+    /// <returns>The request's token, or null where it isn't held, as for a while after the person refused one.</returns>
+    internal string? AddFromBrowser(string browser, string vault, string asked, out string refusal)
+    {
+        refusal = string.Empty;
+
+        if (BrowserUnlocks?.TryAsk(browser, VaultIdentity.Of(Home, vault), asked, out refusal) is not { } token)
+        {
+            return null;
+        }
+
+        _cameForward = _clock.GetUtcNow();
+        ShowRows();
+        return token;
+    }
+
+    /// <summary>Refuses a browser's requests to a locked keypaste the person was asked to unlock for, as their no.</summary>
     internal void RefuseBrowserUnlock() => BrowserUnlocks?.Refused();
 
     /// <summary>Puts a vault's unlock in front of the person, awake, for a browser's held request, on the UI thread: the vault's path and the request.</summary>
@@ -185,6 +210,7 @@ internal sealed class WaitingList : IDisposable
         StopWatchingChoice();
         _ticker?.Dispose();
         _ticker = null;
+        _waiting.Close();
 
         foreach (var endpoint in _listening.Values)
         {
@@ -199,7 +225,6 @@ internal sealed class WaitingList : IDisposable
         }
 
         _unlockListening.Clear();
-        _waiting.Lock();
     }
 
     // The vault that opened lets its requests go on, and a browser's for any vault.
@@ -279,6 +304,13 @@ internal sealed class WaitingList : IDisposable
 
         foreach (var (name, endpoint) in _listening.Where(listening => !wanted.ContainsKey(listening.Key)).ToList())
         {
+            // A refresh can see the open vault before OnOpened gets its turn to release the wait.
+            var held = _waiting.Waiting.FirstOrDefault(row => row.Kind == UnlockWaitKind.Agent && name == VaultIdentity.LockedAppPrefix + row.VaultKey);
+            if (held is not null && _vaults.Holding(held.Vault)?.Session.VaultPath is { } opened)
+            {
+                _waiting.Unlocked(opened);
+            }
+
             endpoint.Dispose();
             _listening.Remove(name);
         }
@@ -287,7 +319,7 @@ internal sealed class WaitingList : IDisposable
         {
             // Owned by _listening from here, and disposed once no longer wanted or at quit. CA2000 cannot see a lifetime that leaves the method.
 #pragma warning disable CA2000
-            _listening[name] = LockedAppEndpoint.Listen(name, VaultIdentity.Of(Home, vault), _waiting, held => UiThread.Post(() => Added(held, vault)), _unreachable, _clock);
+            _listening[name] = LockedAppEndpoint.Listen(name, VaultIdentity.Of(Home, vault), _waiting, held => UiThread.Post(() => Added(held, vault)), _unreachable, _clock, () => _vaults.LockRequested(vault));
 #pragma warning restore CA2000
         }
 
@@ -354,7 +386,18 @@ internal sealed class WaitingList : IDisposable
         }
 
         ShowRows();
+        // The wait can end while its display is still queued on the UI thread.
+        if (!_waiting.Waiting.Contains(request))
+        {
+            return;
+        }
+
         Joined?.Invoke(this, request);
+        if (_disposed || !_waiting.Waiting.Contains(request))
+        {
+            return;
+        }
+
         var now = _clock.GetUtcNow();
 
         if (_cameForward is null || (!IsShowing() && now - _cameForward >= ComesBackAtMost))

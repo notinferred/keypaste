@@ -30,12 +30,23 @@ using Keypaste.Desktop.HardwareKeys;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
-using Keypaste.Desktop.Theme;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Theme.Controls;
+using Keypaste.Desktop.Theme.Patterns;
+using Keypaste.Desktop.Theme.Tokens;
+using Keypaste.Desktop.ViewModels.Agents;
+using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Suggestions;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Sheets;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 
 namespace Keypaste.Desktop;
 
@@ -56,15 +67,18 @@ internal sealed partial class App : Application, IDisposable
     private OpenVaults? _vaults;
     private Task? _ending;
     private DesktopPreferences? _preferences;
+    private HiddenSuggestions? _hiddenSuggestions;
+    private readonly CaptureWarning _captureWarning = new();
+    private CaptureExclusion? _captureExclusion;
     private TermsGate? _terms;
     private TermsAgreementWindow? _agreeing;
-    private MinimizeLock? _minimize;
-    private MinimizeToTray? _minimizeToTray;
+    private ISystemAway? _away;
+    private AwayLock? _awayLock;
     private ActivityWatch? _activity;
     private Shortcuts? _shortcuts;
     private AppCommands? _commands;
     private NativeMenu? _appMenu;
-    private AboutWindow? _about;
+    private readonly LegalTextOpener _licences = new();
     private Action<UnlockViewModel>? _afterLock;
     private MainWindow? _window;
     private UnlockViewModel? _unlock;
@@ -72,6 +86,8 @@ internal sealed partial class App : Application, IDisposable
     private IClassicDesktopStyleApplicationLifetime? _desktop;
     private AppTray? _tray;
     private SearchShortcut? _searchShortcut;
+    private int _ownReopens;
+    private long _openedAgainAt;
     private AppUpdates? _updates;
     private BrowserHostWatch? _browserWatch;
     private RaisedNotice? _browserTaken;
@@ -80,12 +96,11 @@ internal sealed partial class App : Application, IDisposable
     private IActivatableLifetime? _activatable;
     private IDisposable? _reopen;
     private WaitingList? _waitingList;
-    private UnlockCardWindow? _unlockCard;
+    private RequestedUnlock? _requested;
     private ISystemNotifications? _notifications;
     private (string Path, string? Keyfile, int? HardwareKeySlot)? _openNext;
     private HandedLink? _heldLink;
     private int _unlockScreens;
-    private string? _unlockForBrowser;
 
     // The log a request that waited for a locked vault and was refused is recorded in.
     private Core.Audit.AuditLog? _waitingLog;
@@ -95,6 +110,9 @@ internal sealed partial class App : Application, IDisposable
     // Set only by the person's own quit (the menus, the quit chord, the tray, closing the window), never by a logout or a system shutdown.
     private bool _quitByPerson;
     private bool _quitAfterRemoval;
+
+    private readonly List<ClipboardCountdown> _copies = [];
+    private bool _clearingCopies;
     private bool _lockedAll;
     private bool _crashed;
     private Core.Settings.WindowLayout? _untouchedLayout;
@@ -103,8 +121,15 @@ internal sealed partial class App : Application, IDisposable
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        _ = Theme.FontWeights.Pin(this, FontManager.Current);
+        _ = FontWeights.Pin(this, FontManager.Current);
         LightDismiss.Install();
+        ChoiceWheel.Install();
+        TextCopies.Install();
+
+        if (OperatingSystem.IsLinux())
+        {
+            ListRowChanges.Install();
+        }
 
         if (ReadingDirection.Of(CultureInfo.CurrentUICulture) == FlowDirection.RightToLeft)
         {
@@ -154,7 +179,7 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="background">A start at login, which opens no window while the app stays in the menu bar or tray.</param>
     /// <param name="forRequest">A start by a request that found keypaste closed, which opens the window at the unlock of the vault it names, <see cref="HandedPath"/>, without the keyboard, its field asleep.</param>
     /// <exception cref="ArgumentNullException"><paramref name="desktop"/> is null.</exception>
-    /// <remarks><c>internal</c> for the reason <see cref="Watch"/> is: a test runs what launch runs.</remarks>
+    /// <remarks><c>internal</c> for the reason <see cref="Compose"/> is: a test runs what launch runs.</remarks>
     internal void Launch(IClassicDesktopStyleApplicationLifetime desktop, bool background = false, bool forRequest = false)
     {
         ArgumentNullException.ThrowIfNull(desktop);
@@ -162,7 +187,12 @@ internal sealed partial class App : Application, IDisposable
         var home = Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable);
 
         _preferences = Preferences ?? new DesktopPreferences(home);
+        _hiddenSuggestions = new HiddenSuggestions(_preferences);
         var preferences = _preferences;
+
+        // Before any window shows, so the first one is followed too.
+        _captureExclusion = CaptureExclusion.IsOffered ? new CaptureExclusion(preferences, CaptureExclusion.OnWindows, _captureWarning.Report) : null;
+        Mask.HideRevealedAfter = preferences.HidesRevealedAfter;
         _terms = new TermsGate(preferences) { Ask = AskTermsAsync };
         _notifications = Notifications ?? SystemNotifications.ForThisProcess();
 
@@ -173,7 +203,8 @@ internal sealed partial class App : Application, IDisposable
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
         var turns = new PromptTurns();
-        var prompts = new SharedPromptScreen(TimeProvider.System, turns);
+        var prompts = new SharedPromptScreen(TimeProvider.System, turns) { CaptureWarning = _captureWarning, Keyboard = WindowKeyboard };
+        var waiting = new WaitingToUnlock(Clock, () => _vaults is { } open ? OpenWaitingLog(open.Home) : null);
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
 #pragma warning disable CA2000 // The open vaults own the session in view, and the authority each composes owns its session.
@@ -190,35 +221,45 @@ internal sealed partial class App : Application, IDisposable
                     requestNotices,
                     () => _window is { } window ? Clipboards(window) : NoClipboard.Instance,
                     prompts,
-                    () => OpenVaults.NameShown(session),
-                    () => Dispatcher.UIThread.Post(OpenAgentSettings)),
+                    () => OpenVaults.NameShown(session)),
                 AppAuthority.RequestLock(session, action => Dispatcher.UIThread.Post(action)),
                 Unexpected,
                 vaults.Turns,
                 prompts,
                 () => vaults.KeysBesides(session),
                 vaults.Pairings,
-                () => vaults.UnlockedBesides(session)),
+                () => vaults.UnlockedBesides(session),
+                line: waiting),
             preferences,
             turns,
 
             // A page's list asks to bring keypaste forward: the window, a locked vault's unlock, or New login in the site's vault.
-            (what, vault, page) => Dispatcher.UIThread.Post(() => ShowAsked(what, vault, page)));
+            ShowAskedAsync);
 #pragma warning restore CA2000
         _session = _vaults.InView.Session;
         _authority = _vaults.InView.Authority;
 
         // While a vault is locked, the app that holds its home lists the requests waiting for its unlock.
-        _waitingList = Claim is null ? null : WaitingListFor(_vaults);
+        _requested = RequestedUnlockFor(_vaults);
+        _waitingList = Claim is null ? null : WaitingListFor(_vaults, _requested, waiting);
         _vaults.Locked += OnLocked;
+        _vaults.NotSavedAtLock += OnNotSavedAtLock;
 
-        _vaults.Opened += (opened, _) => Dispatcher.UIThread.Post(() => HandBackAfterTheBrowsersUnlock(opened as AppVaultSession));
         _session.Opened += (_, _) => Dispatcher.UIThread.Post(() => _tray?.Refresh());
-        _vaults.Opened += (opened, _) => MoveFolderLinks(opened as AppVaultSession);
 
         InterfaceZoom.Set(_preferences.Current.ZoomPercent);
         InterfaceZoom.Changed += KeepWindowLayout;
-        _window = new MainWindow();
+        _window = new MainWindow { AppWindows = () => desktop.Windows };
+        var hold = new KeyboardHold(_window, () => WindowKeyboard, Clock);
+        hold.Changed += (_, _) =>
+        {
+            if (hold.IsHeld)
+            {
+                _requested?.WindowTaken();
+            }
+
+            _shell?.Toasts.IsInView = hold.IsHeld;
+        };
         _window.AskForVibrancy(_preferences.ReduceTransparency);
         _window.Activated += (_, _) => _ = FollowScrollBarsAsync();
 
@@ -231,11 +272,13 @@ internal sealed partial class App : Application, IDisposable
         }
         else
         {
+            _window.PlaceFirst();
             _window.Opened += NoteUntouchedLayout;
+            _window.MadeRoom += NoteUntouchedLayout;
         }
 
         _activity = Observe(_window, _vaults, TimeProvider.System, () => _shell?.ClearCountdown());
-        _updates = new AppUpdates(UpdaterFor?.Invoke(KeypasteHome.Resolve(home)), preferences, Clock, action => Dispatcher.UIThread.Post(action))
+        _updates = new AppUpdates(UpdaterFor?.Invoke(KeypasteHome.Resolve(home), preferences.Internet), preferences, Clock, action => Dispatcher.UIThread.Post(action))
         {
             Relaunch = QuitIntoUpdate,
             Route = RouteFor?.Invoke(),
@@ -245,12 +288,17 @@ internal sealed partial class App : Application, IDisposable
         _window.ShowUpdates(_updates);
         _updates.Start();
 
-        StartSettingUpBrowsers();
+        // After an uninstall that could not remove the app, the browsers it took keypaste out of stay that way until the person stays.
+        if (!NotRemoved)
+        {
+            StartSettingUpBrowsers();
+        }
 
         _commands = Commands(_window, _session, home);
         _shortcuts = new Shortcuts(_window, _commands);
-        _minimize = Watch(_window, _preferences, _session, () => _unlock?.CancelPendingRestore(), _vaults.LockAll);
-        _minimizeToTray = new MinimizeToTray(_window, () => preferences.MinimizesToTray, () => RequestWaits, () => _window?.Hide());
+
+        _away = AwayFor?.Invoke();
+        _awayLock = _away is { } system ? WatchAway(system, _preferences, LockWhileAwayAsync) : null;
 
         // The menus: the menu bar and the Dock's on macOS, the titlebar's menu button elsewhere.
         if (_commands.Mac)
@@ -270,6 +318,11 @@ internal sealed partial class App : Application, IDisposable
 
         ShowUnlock(home);
 
+        if (NotRemoved)
+        {
+            _unlock?.ShowAppStayed();
+        }
+
         if (HandedPath is { } handed)
         {
             _unlock?.TakeHanded(handed);
@@ -285,7 +338,7 @@ internal sealed partial class App : Application, IDisposable
             OpenWindowAtPersonsAct,
             () => { OpenWindowAtPersonsAct(); _shell?.OpenGeneratorCommand.Press(); },
             LockAtPersonsAct,
-            () => _vaults?.Unlocked.Count > 0,
+            () => _vaults?.CanLock == true,
             () => { OpenWindowAtPersonsAct(); _shell?.OpenSettings(SettingsSectionChoice.General); },
             Quit,
             () => AppTray.Status(_vaults is { } vaults ? [.. vaults.Unlocked.Select(vault => Path.GetFileNameWithoutExtension(vaults.PathOf(vault.Session) ?? string.Empty))] : []));
@@ -298,7 +351,7 @@ internal sealed partial class App : Application, IDisposable
             platform.ColorValuesChanged += OnColorValuesChanged;
         }
 
-        _searchShortcut = GlobalShortcutFor is { } system ? new SearchShortcut(system(), _preferences, SearchAtPersonsAct) : null;
+        _searchShortcut = GlobalShortcutFor is { } shortcut ? new SearchShortcut(shortcut(), _preferences, SearchAtPersonsAct) : null;
         _preferences.Changed += OnPreferencesChanged;
         _window.Closing += OnMainWindowClosing;
 
@@ -317,6 +370,7 @@ internal sealed partial class App : Application, IDisposable
         _reopen = Claim?.Listen(
             path => Dispatcher.UIThread.InvokeAsync(() =>
             {
+                ComeForwardForPerson();
                 OpenWindow();
 
                 if (path is not null && HandedLink.TryParse(path, out var link))
@@ -330,18 +384,26 @@ internal sealed partial class App : Application, IDisposable
             }).GetTask(),
             reason => Console.Error.WriteLine($"keypaste: another start of keypaste cannot reach this one: {reason}"));
 
-        // The lifetime shows its main window when it starts, so a start at login names none until Open.
-        if (!forRequest && !StartsHidden(background, _preferences))
+        // Where the system says only later what started the app, the window waits for that; Open at login passes no flag there.
+        if (!forRequest && !background && FollowStart is { } follow)
         {
-            desktop.MainWindow = _window;
+            follow(by => Dispatcher.UIThread.Post(() => ShowAtStart(by)));
         }
+        else
+        {
+            // The lifetime shows its main window when it starts, so a start at login names none until Open.
+            if (!forRequest && !StartsHidden(background, _preferences))
+            {
+                desktop.MainWindow = _window;
+            }
 
-        DockIcon?.Invoke(desktop.MainWindow is not null);
+            DockIcon?.Invoke(desktop.MainWindow is not null);
+        }
 
         // Nobody here pressed anything, so the window comes forward as for a waiting request, asking nothing (THREATS.md T-7).
         if (forRequest)
         {
-            Dispatcher.UIThread.Post(() => BringForwardForWaiting(HandedPath));
+            Dispatcher.UIThread.Post(() => _requested?.Ask(HandedPath, forBrowser: false));
         }
 
         // A prompt window still open must not keep the vault served once the main window closes.
@@ -361,17 +423,22 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>The menu bar or tray icon <see cref="Launch"/> composed.</summary>
     internal AppTray? Tray => _tray;
 
-    /// <summary>The chord that searches keypaste from any app, as <see cref="Launch"/> composed it, or null where none is.</summary>
-    internal SearchShortcut? SearchShortcut => _searchShortcut;
-
     /// <summary>The requests waiting for a locked vault's unlock; none unless <see cref="Claim"/> is held, or after quitting.</summary>
     internal WaitingList? WaitingList => _waitingList;
 
     /// <summary>The system-wide chord the search shortcut registers; this platform's when <c>Program</c> starts the app, none unless a test gives one.</summary>
     internal Func<IGlobalShortcut>? GlobalShortcutFor { get; init; }
 
+    /// <summary>What says this computer sleeps or its screen locked; null where the launch gives none, as every test's does unless it gives a double.</summary>
+    internal Func<ISystemAway>? AwayFor { get; init; }
+
     /// <summary>The running copy's updater, given keypaste's home; Core's when <c>Program</c> starts the app, none unless a test gives one, so no test reaches dl.keypaste.com.</summary>
-    internal Func<string, IAppUpdater?>? UpdaterFor { get; init; }
+    internal Func<string, InternetAccess, IAppUpdater?>? UpdaterFor { get; init; }
+
+    /// <summary>The websites' icons an unlocked vault shows; the icon library's when <c>Program</c> starts the app, none unless a test gives them, so no test reaches icons.notinferred.com.</summary>
+    internal Func<DesktopPreferences, SiteIconLimits, TimeProvider, Action<Action>, SiteIcons>? SiteIconsFor { get; init; }
+
+    private readonly SiteIconLimits _siteIconLimits = new();
 
     /// <summary>How the running copy was installed, which Settings names when it can't update itself; Core's when <c>Program</c> starts the app.</summary>
     internal Func<InstallRoute>? RouteFor { get; init; }
@@ -421,6 +488,15 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>What Help › Uninstall keypaste… looks through and removes; this computer's own unless a test gives another, so no test reaches the person's AI tools.</summary>
     internal Func<ComputerRemoval>? RemovalFor { get; init; }
 
+    /// <summary>What removes this copy and keypaste's folder once the app has quit; only <c>Program</c> gives one, so no other start of the app can remove a program.</summary>
+    internal Func<InstallRoute, AppRemoval?>? AppRemovalFor { get; init; }
+
+    /// <summary>Whether this start follows an uninstall that could not remove the app, which it says.</summary>
+    internal bool NotRemoved { get; init; }
+
+    /// <summary>Whether a quit the system passes on is the person's, such as the Dock's, and not a logout or a shutdown. Only macOS passes on both.</summary>
+    internal Func<ShutdownRequestedEventArgs, bool> AskedByPerson { get; init; } = asked => OperatingSystem.IsMacOS() && !MacDock.SystemIsEnding(asked);
+
     /// <summary>Whether the app sets up each browser keypaste's extension is installed in, at start and every 30 seconds; only <c>Program</c> or a test turns it on, so no other test writes a browser's manifest.</summary>
     internal bool SetsUpBrowsers { get; init; }
 
@@ -436,8 +512,18 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Raises a window in front of the others without the keyboard, where the platform can, for a request waiting on a locked vault.</summary>
     internal Action<Window>? RaiseWithoutFocus { get; init; }
 
-    /// <summary>Gives the app its Dock icon without making it the active app; set on macOS alone, and by a test.</summary>
-    internal Action? DockIconWithoutFocus { get; init; }
+    /// <summary>
+    /// Has the system open the running app again, which brings it in front of an app whose password box has the keyboard, and says whether it
+    /// was asked; what it is given runs if the system then refuses. Set on macOS alone, and by a test. Only <see cref="ComeForwardForPerson"/>
+    /// calls it.
+    /// </summary>
+    internal Func<Action, bool>? OpenAgain { get; init; }
+
+    /// <summary>Says, once the app runs, what started it; set on macOS alone, and by a test. Elsewhere the login entry's flag says it at once.</summary>
+    internal Action<Action<StartedBy>>? FollowStart { get; init; }
+
+    /// <summary>Whether a window has the keyboard, and how the unlock card takes it over another app and gives it back.</summary>
+    internal IWindowKeyboard WindowKeyboard { get; init; } = new SystemWindowKeyboard();
 
     /// <summary>The clock the app measures its waits by, Waiting to unlock and the unlock card's arming among them; a test replaces it.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
@@ -501,22 +587,19 @@ internal sealed partial class App : Application, IDisposable
         _shell?.OpenSettings(SettingsSectionChoice.Browser);
     }
 
-    /// <summary>Brings the window forward on Agents › Every agent, where how long the lasting answer lasts is set.</summary>
-    private void OpenAgentSettings()
+    internal void OpenWindow()
     {
-        OpenWindow();
-        _shell?.OpenAgentSettings(Keypaste.Core.Agents.AgentNames.Any);
+        // The window comes forward for something else now, so an unlock the browser asked for earlier keeps it in front.
+        _requested?.KeepWindowInFront();
+        BringWindowForward();
     }
 
-    internal void OpenWindow()
+    private void BringWindowForward()
     {
         if (_window is null || _desktop is null)
         {
             return;
         }
-
-        // The window comes forward for something else now, so an unlock the browser asked for earlier keeps it in front.
-        _unlockForBrowser = null;
 
         _desktop.MainWindow ??= _window;
         DockIcon?.Invoke(true);
@@ -531,14 +614,90 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>
-    /// Shows the window at an act of the person's own, a Dock click or the menu bar's or tray's Open, and where every vault is locked
+    /// Shows the window at an act of the person's own, such as the menu bar's or tray's Open, and where every vault is locked
     /// asks Windows Hello or Touch ID at once for a vault they can reopen.
     /// </summary>
     internal void OpenWindowAtPersonsAct()
     {
+        ComeForwardForPerson();
         OpenWindow();
+        WakeUnlock();
+    }
+
+    private void WakeUnlock()
+    {
         _unlock?.Wake();
         AskQuickUnlockAtOnce();
+    }
+
+    /// <summary>
+    /// Brings keypaste in front of whatever app is in use, a browser with the keyboard in a password box included. Only what the person asked
+    /// for may: Open, Generate and Settings in the menu bar's or tray's menu, its Lock and Quit when they ask a question first, the Dock's Open
+    /// vault…, the search shortcut, a second start, and a start by a person's or a script's open. A start at login never does, nor a request of
+    /// an agent's or a browser's (THREATS.md T-7), which has the unlock card, a prompt, or the window without the keyboard.
+    /// </summary>
+    /// <remarks>Asked before the window shows, since keys go to the app in use until keypaste is in front and the first showing takes far longer than the switch.</remarks>
+    private void ComeForwardForPerson()
+    {
+        if (OpenAgain is not { } openAgain)
+        {
+            return;
+        }
+
+        // Before the switch, so the Dock icon and the app's menus come with it.
+        DockIcon?.Invoke(true);
+
+        if (openAgain(() => UiThread.Post(() => _ownReopens = 0)))
+        {
+            _ownReopens = _ownReopens > 0 && Clock.GetElapsedTime(_openedAgainAt) < ReopenComesWithin ? _ownReopens + 1 : 1;
+            _openedAgainAt = Clock.GetTimestamp();
+        }
+    }
+
+    /// <summary>Shows the window once the system has said what started the app: in front only for a person's or a script's open, and not at all at a login that leaves keypaste in the menu bar.</summary>
+    private void ShowAtStart(StartedBy by)
+    {
+        if (_window is null || _desktop is null || _preferences is null)
+        {
+            return;
+        }
+
+        if (by == StartedBy.Open)
+        {
+            ComeForwardForPerson();
+        }
+
+        // A file or a link macOS handed over first has opened the window already.
+        if (!_window.IsVisible)
+        {
+            if (StartsHidden(by == StartedBy.Login, _preferences))
+            {
+                DockIcon?.Invoke(false);
+                return;
+            }
+
+            _desktop.MainWindow = _window;
+            DockIcon?.Invoke(true);
+            _window.ShowActivated = by == StartedBy.Open;
+            _window.Show();
+            _window.ShowActivated = true;
+        }
+    }
+
+    /// <summary>How long after <see cref="OpenAgain"/> the system's reopen message is taken as its echo and not as a Dock click.</summary>
+    internal static TimeSpan ReopenComesWithin { get; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>Whether a reopen message only answers <see cref="ComeForwardForPerson"/>, whose caller has already opened what the person asked for.</summary>
+    private bool TakeOwnReopen()
+    {
+        if (_ownReopens == 0 || Clock.GetElapsedTime(_openedAgainAt) >= ReopenComesWithin)
+        {
+            _ownReopens = 0;
+            return false;
+        }
+
+        _ownReopens--;
+        return true;
     }
 
     /// <summary>
@@ -554,8 +713,7 @@ internal sealed partial class App : Application, IDisposable
         var fromKeypaste = _desktop?.Windows.Any(window => window is { IsVisible: true, IsActive: true }) == true;
         _windowWasShown = _window?.IsVisible == true && _window.WindowState != WindowState.Minimized;
 
-        // A Mac app pressed from the background is made active first, so what it shows comes in front of the app in use.
-        DockIcon?.Invoke(true);
+        ComeForwardForPerson();
 
         if (_vaults?.ShowPrompt() == true)
         {
@@ -569,7 +727,6 @@ internal sealed partial class App : Application, IDisposable
         {
             if (_unlock is { AsksQuickUnlockAtOnce: true } unlock)
             {
-                _unlockForBrowser = null;
                 _ = SearchAfterQuickUnlockAsync(unlock, handsBack: !fromKeypaste);
             }
         }
@@ -598,7 +755,7 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>
     /// After a copy from the search the shortcut opened: keypaste goes back where it was, so the app the person was in is in front. A Mac
     /// hides the app as Hide keypaste does; elsewhere a window that was hidden is hidden again and one that was open is sent behind
-    /// the app in use, never minimized, since minimizing can lock. An agent's prompt waiting beside it keeps keypaste in front.
+    /// the app in use, never minimized, so it stays where the person left it. An agent's prompt waiting beside it keeps keypaste in front.
     /// </summary>
     private void HandBackFromSearch()
     {
@@ -629,14 +786,6 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
-    /// <summary>Shows the window on Agents with one agent's settings open, as the Always allow notice asks.</summary>
-    /// <param name="agent">The agent's name.</param>
-    internal void OpenAgentSettings(string agent)
-    {
-        OpenWindow();
-        _shell?.OpenAgentSettings(agent);
-    }
-
     /// <summary>
     /// Closes the window into the menu bar or tray. Unlocked vaults stay unlocked, answering agents, until the idle lock,
     /// a lock the person makes, <c>keypaste lock</c> or quitting; with none unlocked the unlock screen starts over.
@@ -648,8 +797,7 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        // Closing the window is the person's no to a browser's request it was asking to unlock for.
-        _waitingList?.RefuseBrowserUnlock();
+        _requested?.WindowClosed();
 
         var unlocked = _vaults?.Unlocked.Count > 0;
 
@@ -693,23 +841,16 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
-    /// <summary>Hands keypaste back to the browser once the first vault to open after the browser's Unlock… is the one it asked for.</summary>
-    private void HandBackAfterTheBrowsersUnlock(AppVaultSession? opened)
-    {
-        var asked = _unlockForBrowser;
-        _unlockForBrowser = null;
-
-        if (asked is not null && opened is not null && _vaults?.PathOf(opened) is { } path && Core.Settings.ChosenVault.Same(path, asked))
-        {
-            HandBackToBrowser();
-        }
-    }
-
-    private void OnActivated(object? sender, ActivatedEventArgs e)
+    internal void OnActivated(object? sender, ActivatedEventArgs e)
     {
         if (e.Kind == ActivationKind.Reopen)
         {
-            OpenWindowAtPersonsAct();
+            // A Dock click, or another program's open: macOS is bringing the app forward itself.
+            if (!TakeOwnReopen())
+            {
+                OpenWindow();
+                WakeUnlock();
+            }
         }
         else if (e is FileActivatedEventArgs { Files: [var file, ..] } && file.TryGetLocalPath() is { } path)
         {
@@ -791,9 +932,6 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
-    /// <summary>Whether an agent's prompt, or a request on the unlock screen's Waiting to unlock, waits for the person.</summary>
-    private bool RequestWaits => _vaults?.IsAsking == true || _waitingList?.HasWaiting == true;
-
     private void OnMainWindowClosing(object? sender, WindowClosingEventArgs e)
     {
         // A person whose window has closed before had a layout kept, so an earlier version's behaviour is theirs to keep.
@@ -819,10 +957,18 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        // Closing the window quits unless the app stays in the tray, so it asks about a received share as Quit does.
+        // Closing the window quits unless the app stays in the tray, so it asks about a received share, a new item and an edit as Quit does.
         if (_preferences?.StaysInTray != true)
         {
-            e.Cancel = AskedBeforeDroppingShare(ShareLeave.Quit, QuitNow);
+            // Once this close has ended, since finishing the uninstall closes the window itself.
+            if (RemovalInView is { FinishesAtQuit: true })
+            {
+                e.Cancel = true;
+                Dispatcher.UIThread.Post(Quit);
+                return;
+            }
+
+            e.Cancel = AskedBeforeQuitting(QuitNow);
             return;
         }
 
@@ -865,7 +1011,7 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        preferences.Update(preferences.Current with { StayInTray = keepRunning, CloseAsked = true });
+        preferences.Record(settings => settings with { StayInTray = keepRunning, CloseAsked = true });
         _tray?.Show(keepRunning);
         _window?.Close();
     }
@@ -887,6 +1033,7 @@ internal sealed partial class App : Application, IDisposable
             Quit = Quit,
             OpenAnother = OpenAnother,
             OpenWindow = OpenWindow,
+            ComeForward = ComeForwardForPerson,
             ShowPrompt = () => _vaults?.ShowPrompt() == true,
             OpenWeb = OpenWeb,
             Hide = mac ? MacDock.Hide : null,
@@ -897,53 +1044,19 @@ internal sealed partial class App : Application, IDisposable
         });
     }
 
-    /// <summary>Moves a vault's 1.0.0 folder links into sealed files at its unlock, off the window's thread, and says once what it did.</summary>
-    private void MoveFolderLinks(AppVaultSession? session)
-    {
-        if (session is null)
-        {
-            return;
-        }
-
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                var result = session.MigrateProjectsJson();
-
-                if (result.MigratedAnything)
-                {
-                    Dispatcher.UIThread.Post(() => ShowMigrationSummary(session, result));
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
-            {
-                Unexpected(ex, "projects.json migration");
-            }
-        });
-    }
-
-    private void ShowMigrationSummary(AppVaultSession session, Core.Projects.ProjectsJsonMigrationResult result)
-    {
-        var summary = new MigrationSummaryViewModel(OpenVaults.NameShown(session) ?? Path.GetFileNameWithoutExtension(session.VaultPath ?? string.Empty), result);
-        new MigrationSummaryWindow(summary, _shell is null ? null : () =>
-        {
-            OpenWindow();
-            _shell?.OpenProjects();
-        }).Show();
-    }
-
+    /// <summary>About keypaste: Settings › About, or with every vault locked the licences, so the copyright and warranty notice is always a menu away.</summary>
     private void ShowAbout()
     {
-        if (_about is { } open)
-        {
-            open.Activate();
-            return;
-        }
+        OpenWindow();
 
-        _about = new AboutWindow();
-        _about.Closed += (_, _) => _about = null;
-        _about.Show();
+        if (_shell is { } shell)
+        {
+            shell.OpenSettings(SettingsSectionChoice.About);
+        }
+        else if (_window is { OwnedWindows.Count: 0 } window)
+        {
+            _licences.Open(window.EditTarget as Control ?? window, LegalText.Licences);
+        }
     }
 
     private void OpenWeb(Uri address)
@@ -965,11 +1078,29 @@ internal sealed partial class App : Application, IDisposable
         _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
     }
 
-    /// <summary>Quit, from a menu, the tray or the Dock: a received share that will not open again is asked about first, in the window.</summary>
+    /// <summary>
+    /// Quit, from a menu, the tray or the Dock: a received share that will not open again, or a new item or an edit not saved, is asked about
+    /// first, in the window. While Uninstall keypaste… says keypaste goes once the person quits, this is its own Quit keypaste.
+    /// </summary>
     private void Quit()
     {
-        if (AskedBeforeDroppingShare(ShareLeave.Quit, QuitNow))
+        if (RemovalInView is { FinishesAtQuit: true } removal)
         {
+            removal.QuitCommand.Press();
+
+            // The tray's Quit can find the window hidden, and an app that could not be removed says so there.
+            if (removal.IsUnfinished)
+            {
+                ComeForwardForPerson();
+                OpenWindow();
+            }
+
+            return;
+        }
+
+        if (AskedBeforeQuitting(QuitNow))
+        {
+            ComeForwardForPerson();
             return;
         }
 
@@ -979,26 +1110,103 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Update now: what finishes the update starts once quitting is certain, so a quit the person cancels leaves no update waiting on it.</summary>
     private void QuitIntoUpdate(UpdateInstall install)
     {
+        // An update would put back the copy the person is removing.
+        if (RemovalInView is { FinishesAtQuit: true })
+        {
+            _updates?.StayedOpen();
+            Quit();
+            return;
+        }
+
         void Go()
         {
             _updates?.FinishAndReopen(install, Environment.ProcessId);
             QuitNow();
         }
 
-        if (!AskedBeforeDroppingShare(ShareLeave.Quit, Go, () => _updates?.StayedOpen()))
+        if (!AskedBeforeQuitting(Go, () => _updates?.StayedOpen()))
         {
             Go();
         }
     }
 
-    private ComputerRemovalViewModel Removal() => new(
-        RemovalFor ?? RemovalFromThisComputer,
-        KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)),
-        _updates?.Route ?? new InstallRoute(InstalledBy.Unknown, null, null),
-        TimeProvider.System,
-        StopSettingUpBrowsers,
-        StartSettingUpBrowsers,
-        QuitAfterRemoval);
+    // The unlock screen a shell replaced is still held, and its removal went with the shell.
+    private ComputerRemovalViewModel? RemovalInView => _shell is { } shell ? shell.Removal : _unlock?.Removal;
+
+    private ComputerRemovalViewModel? HandOverRemoval() => _shell is { } shell ? shell.HandOverRemoval() : _unlock?.HandOverRemoval();
+
+    private ComputerRemovalViewModel Removal()
+    {
+        var home = KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
+
+        var route = _updates?.Route ?? new InstallRoute(InstalledBy.Unknown, null, null);
+        var app = AppRemovalFor?.Invoke(route);
+        ComputerRemovalViewModel? removal = null;
+        removal = new ComputerRemovalViewModel(
+            RemovalFor ?? RemovalFromThisComputer,
+            home,
+            route,
+            TimeProvider.System,
+            StopSettingUpBrowsers,
+            StartSettingUpBrowsers,
+            QuitAfterRemoval,
+            KnownVaults(home))
+        {
+            App = app,
+            SignInStaysOnServer = () => _preferences!.Internet.IsOffline && new AccountStore(home).Read() is not null,
+            QuitThenRemove = stayed => QuitThenRemove(app, () => removal!.Taken(HomeContents.Read(home)), () => SignOutAsync(home), stayed, () => removal!.ShowAppStayed()),
+        };
+
+        return removal;
+    }
+
+    private async Task SignOutAsync(string home)
+    {
+        var signIn = ShellViewModel.AccountSignInOver(ShellViewModel.ServiceTransportOver(_preferences!.Internet, ShareTransport), home, TimeProvider.System);
+        await signIn.EndForRemovalAsync(signIn.Current).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// The removal starts once quitting is certain, so a quit the person cancels leaves none waiting on it, and the sign-in ends once it has
+    /// started, so one that can't start leaves the person signed in. With nothing to remove the app, it only signs out and quits.
+    /// </summary>
+    private void QuitThenRemove(AppRemoval? app, Func<HomeContents> taken, Func<Task> signOut, Action stayed, Action failed)
+    {
+        async void Go()
+        {
+            try
+            {
+                app?.Start(Environment.ProcessId, taken(), TimeProvider.System.GetUtcNow());
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                failed();
+                return;
+            }
+
+            _quitAfterRemoval = true;
+            await signOut().ConfigureAwait(true);
+            QuitNow();
+        }
+
+        if (!AskedBeforeQuitting(Go, stayed))
+        {
+            Go();
+        }
+    }
+
+    // The vaults this computer opened before and the one open now, which a cleared list leaves out.
+    private List<string> KnownVaults(string home)
+    {
+        List<string> known = [.. RecentVaults.Load(KeypasteHome.RecentPath(home)).Select(vault => vault.Path)];
+
+        if (_session?.VaultPath is { } open && !known.Exists(path => string.Equals(path, open, PathIdentity.Comparison)))
+        {
+            known.Add(open);
+        }
+
+        return known;
+    }
 
     // Installing a ready update at this quit would put back the copy the person is removing.
     private void QuitAfterRemoval()
@@ -1012,7 +1220,7 @@ internal sealed partial class App : Application, IDisposable
         var tools = ClientConnector.ForThisProcess();
         var (browsers, unreadable) = BrowserHostsFor().Hosts is { } hosts ? (hosts, null) : BrowserHostSetup.ForRemoval();
 
-        return new ComputerRemoval(tools.Machine, tools.Runner)
+        return new ComputerRemoval(tools.Machine.ForARemoval(), tools.Runner)
         {
             Browsers = browsers,
             BrowsersUnreadable = unreadable,
@@ -1059,16 +1267,42 @@ internal sealed partial class App : Application, IDisposable
     private void LockAtPersonsAct()
     {
         void Lock() => _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
-        if (!AskedBeforeDroppingShare(ShareLeave.Lock, Lock))
+        if (AskedBeforeDroppingShare(ShareLeave.Lock, Lock))
         {
-            Lock();
+            ComeForwardForPerson();
+            return;
         }
+
+        Lock();
     }
 
     // The question is in the receive sheet, so the window comes forward to show it.
     private bool AskedBeforeDroppingShare(ShareLeave leave, Action then, Action? stayed = null)
     {
         if (_shell?.AsksBeforeDroppingShare(leave, then, stayed) != true)
+        {
+            return false;
+        }
+
+        OpenWindow();
+        return true;
+    }
+
+    // A share first, whose question ends in leaving; a form typed in the window behind it is then asked about in turn.
+    private bool AskedBeforeQuitting(Action then, Action? stayed = null) =>
+        AskedBeforeDroppingShare(ShareLeave.Quit, () => AskThenQuit(then, stayed), stayed) || AskedBeforeDroppingForm(then, stayed);
+
+    private void AskThenQuit(Action then, Action? stayed)
+    {
+        if (!AskedBeforeDroppingForm(then, stayed))
+        {
+            then();
+        }
+    }
+
+    private bool AskedBeforeDroppingForm(Action then, Action? stayed)
+    {
+        if (_shell?.AsksBeforeDroppingForm(then, stayed) != true)
         {
             return false;
         }
@@ -1093,6 +1327,7 @@ internal sealed partial class App : Application, IDisposable
         {
             _tray?.Show(preferences.StaysInTray);
             _window?.AskForVibrancy(preferences.ReduceTransparency);
+            Mask.HideRevealedAfter = preferences.HidesRevealedAfter;
         }
     }
 
@@ -1149,7 +1384,10 @@ internal sealed partial class App : Application, IDisposable
             preferences.IdleTimeout,
             home,
             HardwareKeys(),
-            QuickUnlockKeys is { } keys ? keys() : MachineKeys(home));
+            QuickUnlockKeys is { } keys ? keys() : MachineKeys(home))
+        {
+            Internet = preferences.Internet,
+        };
     }
 
     // One for the process, since Touch ID deletes what an earlier run under this home left when it is made.
@@ -1178,42 +1416,43 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="site">The block, one of <see cref="CrashReporting"/>'s site names.</param>
     internal void Unexpected(Exception exception, string site) => Crashes?.Unexpected(exception, site);
 
-    /// <summary>
-    /// Arms the minimize-lock setting against a window.
-    /// </summary>
-    /// <param name="window">The window a person minimizes.</param>
-    /// <param name="preferences">The preferences this process was composed from.</param>
-    /// <param name="session">The session a minimize locks.</param>
-    /// <param name="whileLocked">What else a minimize drops: a restore pending on the unlock screen.</param>
-    /// <param name="lockAll">What locks every open vault, which launch gives so a minimize reaches a vault the session in view is not; null locks <paramref name="session"/>.</param>
-    /// <returns>The watch, which the application owns for its lifetime.</returns>
-    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
-    /// <remarks>
-    /// <c>internal</c> for the same reason <see cref="Compose"/> is: a saved setting that composition
-    /// never wires to any behaviour is the failure to catch, so a test has to run this method rather
-    /// than a hand-built equivalent, which would pass against an app that never armed it. The setting is passed as a function rather than a value, so
-    /// a change in Settings is in force at the next minimize rather than at the next launch.
-    /// </remarks>
-    internal static MinimizeLock Watch(
-        Window window,
-        DesktopPreferences preferences,
-        AppVaultSession session,
-        Action? whileLocked = null,
-        Action<VaultLockReason>? lockAll = null)
+    /// <summary>Arms Lock on sleep and Lock when the screen locks against <paramref name="system"/>.</summary>
+    /// <param name="system">What says the computer sleeps or its screen locked.</param>
+    /// <param name="preferences">Where both settings are read, at each signal.</param>
+    /// <param name="lockNow">What a lock for that reason is, complete once nothing of a vault is left.</param>
+    /// <returns>The watch, which owns <paramref name="system"/> from here.</returns>
+    internal static AwayLock WatchAway(ISystemAway system, DesktopPreferences preferences, Func<VaultLockReason, Task> lockNow)
     {
         ArgumentNullException.ThrowIfNull(preferences);
-        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(lockNow);
 
-        // The locked screen can hold a checked backup's password one click from an open vault, so the
-        // setting that closes a vault on minimize drops that too.
-        return new MinimizeLock(
-            window,
-            () => preferences.LockWhenMinimized,
-            () =>
-            {
-                (lockAll ?? session.Lock)(VaultLockReason.Minimized);
-                whileLocked?.Invoke();
-            });
+        return new AwayLock(system, () => LockIf(preferences.LocksOnSleep, VaultLockReason.Slept), () => _ = LockIf(preferences.LocksWithScreen, VaultLockReason.ScreenLocked));
+
+        Task LockIf(bool on, VaultLockReason reason) => on ? lockNow(reason) : Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Locks every vault as the computer sleeps or its screen locks, off the UI thread, so the clipboard and the window are given back
+    /// meanwhile whatever a vault still has to save.
+    /// </summary>
+    /// <returns>Completes once the copied value, each open vault's key and the vault on screen are gone; an unlock under way is not waited for.</returns>
+    private async Task LockWhileAwayAsync(VaultLockReason reason)
+    {
+        // The unlock screen can hold a checked backup's password one click from an open vault, so that goes too.
+        _unlock?.CancelPendingRestore();
+
+        var clipboard = _shell?.Clipboard;
+        var locking = _vaults?.LockEachAsync(reason) ?? Task.CompletedTask;
+
+        if (clipboard is not null)
+        {
+            await Dispatcher.UIThread.InvokeAsync(clipboard.ClearNowAsync, DispatcherPriority.Send).ConfigureAwait(false);
+        }
+
+        await locking.ConfigureAwait(false);
+
+        // After what the locks queued for the window, and the layout it asked for.
+        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
     }
 
     /// <summary>
@@ -1224,7 +1463,7 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="clock">The clock the pointer throttle measures against.</param>
     /// <param name="onActivity">What else a keystroke, click, wheel turn or counted pointer move does.</param>
     /// <returns>The watch, which the application owns for its lifetime.</returns>
-    /// <remarks><c>internal</c> for the reason <see cref="Watch"/> is: a test runs what launch runs.</remarks>
+    /// <remarks><c>internal</c> for the reason <see cref="Compose"/> is: a test runs what launch runs.</remarks>
     internal static ActivityWatch Observe(
         Window window,
         IIdleWatched session,
@@ -1240,7 +1479,7 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="unlock">The unlock screen, while it is showing.</param>
     /// <param name="shell">The unlocked shell, while it is showing.</param>
     /// <returns>The binding, which the application owns for its lifetime.</returns>
-    /// <remarks><c>internal</c> for the reason <see cref="Watch"/> is: a test runs what launch runs.</remarks>
+    /// <remarks><c>internal</c> for the reason <see cref="Compose"/> is: a test runs what launch runs.</remarks>
     internal static Shortcuts Bind(
         Window window,
         AppVaultSession session,
@@ -1268,9 +1507,30 @@ internal sealed partial class App : Application, IDisposable
     {
         ArgumentNullException.ThrowIfNull(e);
 
-        // A quit the system asked for, such as the Dock's, asks about a received share as Quit does; the person's Quit already asked.
-        if (!_quitting && !_shuttingDown && AskedBeforeDroppingShare(ShareLeave.Quit, QuitNow))
+        // The quit already under way ends the app once the clipboard is given back, which takes seconds at most.
+        if (_clearingCopies)
         {
+            e.Cancel = true;
+            return;
+        }
+
+        // The Dock's Quit finishes an uninstall that waits for it, as Quit does; a logout or a shutdown never does.
+        if (!_quitting && !_shuttingDown && RemovalInView is { FinishesAtQuit: true } && AskedByPerson(e))
+        {
+            e.Cancel = true;
+            Dispatcher.UIThread.Post(Quit);
+            return;
+        }
+
+        // A quit the system asked for, such as the Dock's, asks about a received share, a new item and an edit as Quit does; the person's Quit already asked.
+        if (!_quitting && !_shuttingDown && AskedBeforeQuitting(QuitNow))
+        {
+            // A logout or a restart, which nobody may be there for, only opens the window.
+            if (AskedByPerson(e))
+            {
+                ComeForwardForPerson();
+            }
+
             e.Cancel = true;
             return;
         }
@@ -1285,7 +1545,7 @@ internal sealed partial class App : Application, IDisposable
             _updates?.InstallAtQuit(Environment.ProcessId);
         }
 
-        if (_shuttingDown || _shell is null)
+        if (_shuttingDown || (_shell is null && !_copies.Exists(copy => copy.IsUnfinished)))
         {
             Dispose();
 
@@ -1295,17 +1555,20 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _shuttingDown = true;
+        _clearingCopies = true;
         e.Cancel = true;
-
-        var shell = _shell;
 
         _ = Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            await shell.CloseClipboardAsync().ConfigureAwait(true);
+            await GiveBackClipboardAsync().ConfigureAwait(true);
+            _clearingCopies = false;
             await QuitAsync().ConfigureAwait(true);
             _desktop?.Shutdown();
         });
     }
+
+    // A shell that locked may still be trying to clear what it copied.
+    private Task GiveBackClipboardAsync() => Task.WhenAll(_copies.Select(copy => copy.CloseAsync()));
 
     /// <summary>
     /// Hides the window, so nothing reaches the screens it disposes, drops what <see cref="Dispose"/> drops, then waits
@@ -1348,6 +1611,7 @@ internal sealed partial class App : Application, IDisposable
             }
 
             _tray?.Refresh();
+            _shell?.SiteIcons?.Forget();
 
             // A card left up to say its request expired goes with the lock, as the requests still asking did.
             vaults.Turns.DismissHeld();
@@ -1362,9 +1626,30 @@ internal sealed partial class App : Application, IDisposable
             {
                 if (ReferenceEquals(sender, shell.Anchor))
                 {
+                    var handed = shell.HandOver();
+                    shell.RememberDroppedEdit();
+                    var copies = shell.Toasts.SavedCopies;
                     KeepWindowLayout();
                     ShowShell(open, LockMessage(reason));
-                    _shell?.ShowVaultOf(shell.Anchor);
+
+                    _shell?.TakeOver(handed);
+
+                    if (handed.Form is null)
+                    {
+                        _shell?.ShowVaultOf(shell.Anchor);
+                    }
+
+                    foreach (var copy in copies)
+                    {
+                        if (vaults.Unlocked.Any(vault => vault.Session.Identity?.Key == copy.VaultKey))
+                        {
+                            _shell?.Toasts.SavedCopy(copy.Message, copy.VaultKey);
+                        }
+                    }
+                }
+                else
+                {
+                    shell.CountWhenAVaultChanged();
                 }
 
                 return;
@@ -1408,7 +1693,6 @@ internal sealed partial class App : Application, IDisposable
         StopAnswering();
 
         var session = _session;
-        var shell = _shell;
         var desktop = _desktop ?? ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
 
         Dispatcher.UIThread.Post(async () =>
@@ -1420,11 +1704,7 @@ internal sealed partial class App : Application, IDisposable
                     await session.LockAsync(VaultLockReason.Shutdown).ConfigureAwait(true);
                 }
 
-                if (shell is not null)
-                {
-                    await shell.CloseClipboardAsync().ConfigureAwait(true);
-                }
-
+                await GiveBackClipboardAsync().ConfigureAwait(true);
                 await QuitAsync().ConfigureAwait(true);
             }
             finally
@@ -1464,8 +1744,19 @@ internal sealed partial class App : Application, IDisposable
     internal const string ReloadRefusedMessage =
         "Another program changed this vault's password or key file, so it locked instead of reloading. Unlock it with the new ones.";
 
-    // The field whose edit the last lock dropped, said in one line once the vault is unlocked again.
-    private string? _editDroppedByLock;
+    // Each notice waits for the unlock of the vault that lost the change.
+    private readonly List<DroppedEdit> _droppedEdits = [];
+
+    /// <summary>Keeps a change a lock lost for the notice after that vault's unlock, which may have come first.</summary>
+    private void OnNotSavedAtLock(object? sender, DroppedEdit lost) => Dispatcher.UIThread.Post(() =>
+    {
+        if (!_droppedEdits.Contains(lost))
+        {
+            _droppedEdits.Add(lost);
+        }
+
+        _shell?.ShowDroppedEdits();
+    });
 
     private void ShowUnlock(string? home, string? message = null, VaultLockReason? reason = null)
     {
@@ -1478,14 +1769,15 @@ internal sealed partial class App : Application, IDisposable
         // nothing derived from an open vault can outlive the lock, the search bar's hand back included.
         _agreeing?.Close();
         message = SayDroppedShare(message);
-        _editDroppedByLock = _shell?.EditDroppedByLock ?? _editDroppedByLock;
+        _shell?.RememberDroppedEdit();
+        var removal = HandOverRemoval();
         _shell?.Dispose();
         _shell = null;
+        _copies.RemoveAll(copy => !copy.IsUnfinished);
 
         var next = _openNext;
         _openNext = null;
 
-        CloseUnlockCard();
         _unlock?.Dispose();
 
         var screen = ++_unlockScreens;
@@ -1498,8 +1790,10 @@ internal sealed partial class App : Application, IDisposable
             Clipboards(_window).TryPasteIntoAsync,
             ClientConnector.ForThisProcess)
         {
+            CaptureWarning = _captureWarning,
             ComputerRemoval = Removal,
         };
+        _unlock.TakeRemoval(removal);
 
         if (next is { } file)
         {
@@ -1507,7 +1801,6 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _unlock.Woken += OnUnlockWoken;
-        _unlock.QuickUnlockCancelled += (_, _) => _waitingList?.RefuseBrowserUnlock();
         _waitingList?.Watch(_unlock);
 
         ShowUnlockScreen();
@@ -1571,6 +1864,12 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
+        // A lock can close the vault between its opening and this, so the unlock screen stays.
+        if (!_session.IsUnlocked)
+        {
+            return;
+        }
+
         // An unlock that finishes after its screen was replaced, by closing into the tray, opened a vault nobody is looking at.
         if (screen != _unlockScreens)
         {
@@ -1578,22 +1877,62 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        CloseUnlockCard();
+        ShowOpened(_unlock);
+    }
 
-        if (_vaults is { } vaults)
+    /// <summary>Shows the vault <paramref name="form"/> opened with every other one locked.</summary>
+    private void ShowOpened(UnlockViewModel? form)
+    {
+        if (_vaults is not { } vaults)
         {
-            vaults.HoldAccount();
-            ShowShell(vaults.InView, _unlock?.Notice);
+            return;
+        }
 
-            if (_shell is not null)
-            {
-                _shell.UpgradeBackup = _unlock?.UpgradeBackup;
-            }
+        vaults.HoldAccount();
+        ShowShell(vaults.InView, form?.Notice);
 
-            if (_unlock?.ToolsToMove is { } move && _shell is { } shell)
+        if (_shell is { } shell)
+        {
+            shell.UpgradeBackup = form?.UpgradeBackup;
+
+            if (form?.ToolsToMove is { } move)
             {
                 _ = shell.MoveToolsAsync(move.From, move.To);
             }
+        }
+
+        _requested?.Opened(vaults.InView.Session);
+    }
+
+    /// <summary>A vault unlocked on the card shows as if unlocked in the window, which stays where it is.</summary>
+    private void ShowUnlockedOnCard(AppVaultSession session, UnlockViewModel form)
+    {
+        if (_shell is null && ReferenceEquals(session, _session))
+        {
+            // A lock can close the vault between its opening and this, so the unlock screen stays.
+            if (session.IsUnlocked)
+            {
+                _unlock?.ClearTyped();
+                ShowOpened(form);
+            }
+        }
+        else
+        {
+            ShowUnlocked(session);
+        }
+    }
+
+    /// <summary>A vault unlocked from its own form shows in the shell, or in a new one where every other vault locked while Touch ID or Windows Hello asked.</summary>
+    private void ShowUnlocked(AppVaultSession session)
+    {
+        if (_shell is { } shell)
+        {
+            shell.UnlockedElsewhere(session);
+        }
+        else if (_vaults?.Unlocked.FirstOrDefault(vault => ReferenceEquals(vault.Session, session)) is { } open)
+        {
+            ShowShell(open, null);
+            _requested?.Opened(session);
         }
     }
 
@@ -1606,9 +1945,8 @@ internal sealed partial class App : Application, IDisposable
         }
 
         notice = SayDroppedShare(notice);
-        notice = _editDroppedByLock is { } dropped ? (notice is null ? dropped : notice + " " + dropped) : notice;
-        _editDroppedByLock = null;
         notice = anchor.Session.TakeUsesNotSaved() ? (notice is null ? Keypaste.Desktop.Resources.Strings.UsesNotSaved : notice + " " + Keypaste.Desktop.Resources.Strings.UsesNotSaved) : notice;
+        var removal = HandOverRemoval();
         _shell?.Dispose();
         _lockedAll = false;
         _shell = new ShellViewModel(
@@ -1622,16 +1960,22 @@ internal sealed partial class App : Application, IDisposable
             notice,
             Pickers(_window),
             OpenInPlace,
-            WebLaunchers(_window))
+            WebLaunchers(_window),
+            isInView: !KeyboardHold.GetIsElsewhere(_window))
         {
+            CaptureWarning = _captureWarning,
             ShareTransport = ShareTransport,
+            SiteIcons = SiteIconsFor?.Invoke(_preferences!, _siteIconLimits, Clock, action => Dispatcher.UIThread.Post(action)),
             CalmMoment = _notifications is { } notifications ? new CalmPermission(notifications, () => _vaults?.IsAsking == true).Offer : null,
             LoginItem = LoginItemFor(),
             CliLink = CliLinkFor(),
             CliProgram = CliLinks.TargetFor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppContext.BaseDirectory, null, null)?.Program,
             GlobalSearch = _searchShortcut,
+            Away = _away,
             BrowserHosts = BrowserHostsFor(),
             HandBack = HandBackToBrowser,
+            OpenedAfterClosing = ShowUnlocked,
+            OpenedHere = session => _requested?.Opened(session),
             FollowLockedForm = _waitingList is { } waitingList ? waitingList.Follow : null,
             HandBackFromSearch = HandBackFromSearch,
             Tools = ClientConnector.ForThisProcess,
@@ -1639,11 +1983,19 @@ internal sealed partial class App : Application, IDisposable
             Crashes = Crashes,
             Updates = _updates,
             Terms = _terms,
+            DroppedEdits = _droppedEdits,
+            HiddenSuggestions = _hiddenSuggestions!,
             Vaults = _vaults,
         };
+        _shell.TakeRemoval(removal);
+        _copies.RemoveAll(copy => !copy.IsUnfinished);
+        _copies.Add(_shell.Clipboard);
 
         _window.FindControl<ContentControl>("Root")!.Content =
             new ShellView { DataContext = _shell, Commands = _commands };
+
+        _shell.ShowDroppedEdits();
+        _shell.LookForSuggestions();
 
         if (_heldLink is { } held)
         {
@@ -1653,102 +2005,75 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>
-    /// What a page's list asked keypaste to show: the window forward, then a vault's unlock form or New login in the shell, or the
-    /// vault on the unlock screen when every vault is locked. A locked vault the browser asked to unlock hands keypaste back to it once open.
+    /// What a page's list asked keypaste to show. A locked vault's unlock is a request like any other, held in the list until it ends, which
+    /// New login follows. New login comes up in the window over the browser, which keeps the keyboard until the person clicks.
     /// </summary>
-    private void ShowAsked(BrowserShow what, string vault, Core.Browser.NewLoginPage page)
+    /// <returns>Null once shown, or why not, as while an earlier no holds a browser's requests back.</returns>
+    private string? ShowAsked(BrowserShow what, string vault, Core.Browser.NewLoginPage page, string browser)
     {
-        OpenWindow();
+        var needed = what == BrowserShow.Open ? null : _vaults?.Named(vault) ?? (_shell is null ? _vaults?.InView : null);
 
-        if (what == BrowserShow.Unlock && _vaults?.Named(vault) is { Session.IsUnlocked: false } asked)
+        if (needed is { Session.IsUnlocked: false } && (_vaults?.PathOf(needed.Session) ?? _unlock?.SelectedPath) is { } path)
         {
-            _unlockForBrowser = _vaults.PathOf(asked.Session);
+            var login = what == BrowserShow.NewLogin;
+
+            if (_waitingList is not { } waitingList)
+            {
+                return "this keypaste holds no request for an unlock";
+            }
+
+            if (waitingList.AddFromBrowser(browser, path, login ? "add a login" : $"unlock {vault}", out var refusal) is not { } token)
+            {
+                return refusal;
+            }
+
+            _requested?.AskForBrowser(path, token, login ? () => ShowNewLogin(vault, page) : null);
+        }
+        else if (what == BrowserShow.NewLogin)
+        {
+            ShowNewLogin(vault, page);
+        }
+        else
+        {
+            OpenWindow();
         }
 
-        if (_shell is { } shell)
-        {
-            shell.ShowAsked(what, vault, page);
-        }
-        else if (what == BrowserShow.Unlock && _vaults?.Named(vault) is { } named && _vaults.PathOf(named.Session) is { } path)
-        {
-            // Unlock… is the person's press in their paired browser.
-            _unlock?.TakeHanded(path);
-            AskQuickUnlockAtOnce();
-        }
+        return null;
     }
 
-    /// <summary>
-    /// A paired browser's request to a locked keypaste, held until the unlock (THREATS.md T-69): the person's own click in their browser,
-    /// so the window comes forward on that vault's unlock awake, its row in Waiting to unlock, with Touch ID or Windows Hello asked at once
-    /// where they reopen it, and keypaste handed back to the browser once the vault opens, unless another request waits beside it. The
-    /// master password is typed only here.
-    /// </summary>
-    private void AskUnlockForBrowser(string vault, Core.Browser.BrowserUnlockHeld held)
+    // Posted, not invoked, so a failure on the UI thread ends as any other there does.
+    private Task<string?> ShowAskedAsync(BrowserShow what, string vault, Core.Browser.NewLoginPage page, string browser, CancellationToken cancellationToken)
     {
-        OpenWindow();
-
-        if (_unlock is { } unlock)
-        {
-            var besides = _waitingList?.WaitsBesidesTheUnlock(vault) == true;
-            _unlockForBrowser = besides ? null : vault;
-            unlock.TakeHanded(vault);
-            unlock.Wake();
-            AskQuickUnlockAtOnce();
-        }
+        var answered = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Dispatcher.UIThread.Post(() => answered.SetResult(ShowAsked(what, vault, page, browser)));
+        return answered.Task.WaitAsync(cancellationToken);
     }
 
-    /// <summary>
-    /// An agent's or a terminal's request to a locked vault, or a start by a request that found keypaste closed: the unlock card
-    /// comes up in the icon's corner of the screen over the app in front, taking the keyboard after its second, so the master password goes
-    /// into keypaste and never into the window that asked; keypaste's window stays where it is, its unlock screen asleep until the person
-    /// presses Unlock (THREATS.md T-7). With every vault locked the card shows the unlock screen's own form; with another open, a form of
-    /// its own for the locked vault, which the shell follows once it opens. A window the person is in stays as it is.
-    /// </summary>
-    private void BringForwardForWaiting(string? vault)
+    private void ShowNewLogin(string vault, Core.Browser.NewLoginPage page)
+    {
+        var inUse = IsWindowInUse;
+
+        if (!inUse)
+        {
+            RaiseWindow();
+        }
+
+        _shell?.StartLogin(vault, page, awaitsClick: !inUse);
+    }
+
+    /// <summary>Whether keypaste's window is in front with the keyboard, so a request's unlock belongs there and not on a card over another app.</summary>
+    private bool IsWindowInUse => _window is { } window && WindowKeyboard.Holds(window);
+
+    /// <summary>Puts the window over the app in use, which keeps the keyboard until the person clicks the window.</summary>
+    private void RaiseWindow()
     {
         if (_window is null || _desktop is null)
         {
             return;
         }
 
-        if (_window.IsActive)
-        {
-            return;
-        }
-
         _desktop.MainWindow ??= _window;
-
-        if (_shell is null && _unlock is { } unlock)
-        {
-            if (vault is not null)
-            {
-                unlock.OfferWaiting(vault);
-            }
-
-            ShowUnlockCard(unlock, owned: false);
-            return;
-        }
-
-        if (vault is not null && LockedListed(vault) is { } locked)
-        {
-            // A card already on this vault, or on one whose password is half typed, stays, and lists this request among its rows.
-            if (_unlockCard?.DataContext is UnlockViewModel { SelectedPath: { } shown } form && (Core.Settings.ChosenVault.Same(shown, vault) || form.MaskedLength > 0))
-            {
-                return;
-            }
-
-#pragma warning disable CA2000 // The card owns its form and disposes it as it closes.
-            ShowUnlockCard(CardFormFor(locked, vault), owned: true);
-#pragma warning restore CA2000
-            return;
-        }
-
-        if (vault is not null)
-        {
-            _waitingList?.SleepFormsFor(vault);
-        }
-
-        DockIconWithoutFocus?.Invoke();
+        DockIcon?.Invoke(true);
 
         if (!_window.IsVisible)
         {
@@ -1757,98 +2082,91 @@ internal sealed partial class App : Application, IDisposable
             _window.ShowActivated = true;
         }
 
+        // Windows restores it there without giving it the keyboard; elsewhere it is restored here.
+        if (!OperatingSystem.IsWindows() && _window.WindowState == WindowState.Minimized)
+        {
+            _window.WindowState = WindowState.Normal;
+        }
+
         RaiseWithoutFocus?.Invoke(_window);
     }
 
-    /// <summary>The unlock card open for the unlock screen's vault, or null while none is.</summary>
-    internal UnlockCardWindow? UnlockCard => _unlockCard;
+    /// <summary>The unlock card, or null while none is up.</summary>
+    internal UnlockCardWindow? UnlockCard => _requested?.Card;
+
+    private RequestedUnlock RequestedUnlockFor(OpenVaults vaults) => new()
+    {
+        Waiting = () => _waitingList,
+        IsWindowInUse = () => IsWindowInUse,
+        IsAskedInWindow = vault => _shell is null || _shell.IsAsking(vault),
+        VaultOnScreen = () => _shell is null ? _unlock?.SelectedPath : null,
+        Locked = vault => _shell is null ? _session : LockedListed(vault)?.Session,
+        PathOf = vaults.PathOf,
+        NewForm = CardFormFor,
+        NewCard = form =>
+        {
+            var card = UnlockCardWindow.MadeFor(WindowKeyboard, form, Clock);
+            card.WatchCapture(_captureWarning);
+            _desktop?.MainWindow ??= _window;
+            return card;
+        },
+        ShowInWindow = ShowUnlockInWindow,
+        SleepInWindow = vault =>
+        {
+            if (_shell is null)
+            {
+                _unlock?.OfferWaiting(vault);
+                _unlock?.Sleep();
+            }
+
+            _waitingList?.SleepFormsFor(vault);
+        },
+        RaiseWindow = RaiseWindow,
+        HandBack = HandBackToBrowser,
+    };
+
+    /// <summary>The window's form for a locked vault, put on screen: the unlock screen's where every vault is locked, otherwise the one in the list's room.</summary>
+    /// <param name="vault">The vault.</param>
+    /// <param name="replaces">Whether it takes the place of a vault being created on the unlock screen, asking first where something is typed there.</param>
+    /// <returns>The form, or null while the person has something else under way there.</returns>
+    private UnlockViewModel? ShowUnlockInWindow(string vault, bool replaces)
+    {
+        if (_shell is { } shell)
+        {
+            return LockedListed(vault) is { } locked ? shell.ShowLocked(locked.Session) : null;
+        }
+
+        if (replaces)
+        {
+            _unlock?.TakeHanded(vault);
+        }
+        else
+        {
+            _unlock?.OfferWaiting(vault);
+        }
+
+        return _unlock is { SelectedPath: { } shown } form && Core.Settings.ChosenVault.Same(shown, vault) ? form : null;
+    }
 
     /// <summary>The listed vault at <paramref name="vault"/>, while it is locked and another vault is open.</summary>
     private OpenVault? LockedListed(string vault) =>
         _vaults?.Listed.FirstOrDefault(open => !open.Session.IsUnlocked && _vaults.PathOf(open.Session) is { } path && Core.Settings.ChosenVault.Same(path, vault));
 
-    /// <summary>The card's own form for a vault locked beside an open one, listing its waiting rows, which tells the shell once the vault opens.</summary>
-    private UnlockViewModel CardFormFor(OpenVault locked, string vault)
+    /// <summary>The card's own form for a locked vault, listing its waiting rows.</summary>
+    private UnlockViewModel CardFormFor(AppVaultSession session, string vault)
     {
-        var session = locked.Session;
-        var form = new UnlockViewModel(
+        UnlockViewModel? made = null;
+        var form = made = new UnlockViewModel(
             session,
             _vaults!.Home,
             Pickers(_window!),
-            () => Dispatcher.UIThread.Post(() =>
-            {
-                CloseUnlockCard();
-                _shell?.UnlockedElsewhere(session);
-            }),
+            () => Dispatcher.UIThread.Post(() => ShowUnlockedOnCard(session, made!)),
             action => Dispatcher.UIThread.Post(action),
             paste: Clipboards(_window!).TryPasteIntoAsync,
             tools: ClientConnector.ForThisProcess);
         form.Offer(vault);
         _waitingList?.Follow(form);
         return form;
-    }
-
-    /// <summary>
-    /// Puts the unlock card up on <paramref name="unlock"/>, its field awake there: the unlock screen's own form, or one the card owns and
-    /// disposes as it closes; a card already up on the same form keeps its place and its focus.
-    /// </summary>
-    private void ShowUnlockCard(UnlockViewModel unlock, bool owned)
-    {
-        if (_unlockCard is { } shown && ReferenceEquals(shown.DataContext, unlock))
-        {
-            return;
-        }
-
-        CloseUnlockCard();
-        unlock.Wake();
-        var card = new UnlockCardWindow(unlock, Clock);
-        card.Closed += (_, _) =>
-        {
-            // However the card closes, a form it owns goes with it, and its password buffer with it.
-            if (owned)
-            {
-                unlock.Dispose();
-            }
-
-            if (!ReferenceEquals(_unlockCard, card))
-            {
-                return;
-            }
-
-            _unlockCard = null;
-
-            // The window's own screen sleeps again once the card is gone, unless the person is in it.
-            if (!owned && !unlock.IsDisposed && _window is { IsActive: false })
-            {
-                unlock.Sleep();
-            }
-        };
-        card.OpensWindow += (_, _) =>
-        {
-            var session = owned ? LockedListed(unlock.SelectedPath ?? string.Empty)?.Session : null;
-            CloseUnlockCard();
-
-            if (session is null)
-            {
-                // The unlock screen's own form, woken as the person's press of Unlock wakes it: the window comes forward and asks the quick unlock.
-                unlock.WakeCommand.Execute(null);
-            }
-            else
-            {
-                OpenWindow();
-                _shell?.ShowLockedVault(session);
-            }
-        };
-        _unlockCard = card;
-        card.Show();
-        card.Activate();
-    }
-
-    private void CloseUnlockCard()
-    {
-        var card = _unlockCard;
-        _unlockCard = null;
-        card?.Close();
     }
 
     /// <summary>The person pressed Unlock on the asleep screen: keypaste comes in front, and Touch ID or Windows Hello asks at once where it reopens the vault.</summary>
@@ -1859,26 +2177,20 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        var forBrowser = _unlockForBrowser;
-        OpenWindow();
-        _unlockForBrowser = forBrowser;
+        BringWindowForward();
         AskQuickUnlockAtOnce();
     }
 
-    /// <summary>
-    /// The list a request to a locked vault waits in, recorded in this home's audit log when it is refused or expires, with a browser's
-    /// requests held in it too, and followed so a browser's request let go stops keypaste handing back to the browser, and another
-    /// request joining keeps keypaste in front.
-    /// </summary>
-    private WaitingList WaitingListFor(OpenVaults vaults)
-    {
-        var auditPath = KeypasteHome.AuditPath(vaults.Home);
-        var waiting = new WaitingToUnlock(
-            Clock,
-            () => _waitingLog ??= Core.Audit.AuditLog.TryOpen(auditPath, Clock, out var log, out _) ? log : null);
-        var unlocks = new Core.Browser.BrowserUnlocks(vaults.Pairings.File, waiting, Clock, () => vaults.Unlocked.Count == 0);
-        unlocks.Ended += (_, _) => Dispatcher.UIThread.Post(() => _unlockForBrowser = null);
+    /// <summary>This home's audit log, where a request to a locked vault that is refused or expires is recorded.</summary>
+    private Core.Audit.AuditLog? OpenWaitingLog(string home) =>
+        _waitingLog ??= Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(home), Clock, out var log, out _) ? log : null;
 
+    /// <summary>
+    /// The list a request to a locked vault waits in, with a browser's requests held in it too.
+    /// </summary>
+    private WaitingList WaitingListFor(OpenVaults vaults, RequestedUnlock requested, WaitingToUnlock waiting)
+    {
+        var unlocks = new Core.Browser.BrowserUnlocks(vaults.Pairings.File, waiting, Clock, () => vaults.Unlocked.Count == 0);
         var list = new WaitingList(
             vaults,
             waiting,
@@ -1886,22 +2198,17 @@ internal sealed partial class App : Application, IDisposable
             reason => Console.Error.WriteLine($"keypaste: a request to a locked vault cannot reach this app: {reason}"))
         {
             BrowserUnlocks = unlocks,
-            AskUnlock = AskUnlockForBrowser,
-            BringForward = BringForwardForWaiting,
-            IsShowing = () => _unlockCard is not null || _window is { IsActive: true },
+            AskUnlock = (vault, held) => requested.AskForBrowser(vault, held.Token),
+            BringForward = vault => requested.Ask(vault, forBrowser: false),
+            IsShowing = () => requested.Card is not null || IsWindowInUse,
         };
         list.FormWoken += (_, form) =>
         {
             OpenWindow();
             form.AskQuickUnlockAtOnce();
         };
-        list.Joined += (_, request) =>
-        {
-            if (_unlockForBrowser is { } forBrowser && Core.Settings.ChosenVault.Same(request.Vault, forBrowser))
-            {
-                _unlockForBrowser = null;
-            }
-        };
+        // Another request waiting for the vault keeps keypaste in front after a browser's unlock in the window.
+        list.Joined += (_, request) => requested.OtherJoined(request.Vault);
 
         return list;
     }
@@ -1941,17 +2248,16 @@ internal sealed partial class App : Application, IDisposable
     public void Dispose()
     {
         InterfaceZoom.Changed -= KeepWindowLayout;
-        _minimize?.Dispose();
-        _minimize = null;
-        _minimizeToTray?.Dispose();
-        _minimizeToTray = null;
+        _awayLock?.Dispose();
+        _awayLock = null;
+        _away = null;
         _activity?.Dispose();
         _activity = null;
         _shortcuts?.Dispose();
         _shortcuts = null;
         _shell?.Dispose();
         _shell = null;
-        CloseUnlockCard();
+        _requested?.Close();
         _unlock?.Dispose();
         _unlock = null;
         if (PlatformSettings is { } platform)
@@ -1988,6 +2294,9 @@ internal sealed partial class App : Application, IDisposable
         {
             _preferences.Changed -= OnPreferencesChanged;
         }
+
+        _captureExclusion?.Dispose();
+        _captureExclusion = null;
 
         _vaults?.Dispose();
         _vaults = null;

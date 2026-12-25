@@ -1,10 +1,7 @@
 using System.Reflection;
-using System.Security.Cryptography;
-using System.Text;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -13,12 +10,17 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
-using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Tests.Views.Items;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -87,17 +89,17 @@ public sealed class ItemPaneJourneyTests
             Assert.Equal(["https://github.com/login"], launcher.Opened.Select(uri => uri.AbsoluteUri));
             WindowInput.Hover(main, Named<CopyableValue>(main, "CopyUrl"));
             Press(main, Named<CopyableValue>(main, "CopyUrl").CopyButton!);
-            var copied = SHA256.HashData(Encoding.UTF8.GetBytes("https://github.com/login"));
+            var copied = ClipboardContents.Hash("https://github.com/login");
             await Eventually.HoldsAsync(
                 async () =>
                 {
                     WindowInput.Drain();
-                    return (await new AvaloniaClipboard(main).TryReadHashAsync())?.SequenceEqual(copied) == true;
+                    return (await ClipboardContents.HashAsync(main))?.SequenceEqual(copied) == true;
                 },
                 _wait,
                 "Copy never put the web address on the clipboard");
 
-            // The item's menu holds commands that copy its reference and KeePass ID, and neither as text.
+            // The item's menu holds a command that copies its reference, never the reference or its KeePass ID as text.
             Assert.DoesNotContain(Names(main), name => name.StartsWith("kp://", StringComparison.Ordinal));
             Assert.DoesNotContain("Copy reference", Names(main));
             var paneMenu = Named<Button>(main, "EntryMenu");
@@ -106,7 +108,6 @@ public sealed class ItemPaneJourneyTests
             var menu = Names(TopLevel.GetTopLevel(rows.First())!);
             Assert.DoesNotContain(menu, name => name.StartsWith("kp://", StringComparison.Ordinal) || name.StartsWith("uuid ", StringComparison.Ordinal));
             Assert.Contains("Copy reference", menu);
-            Assert.Contains("Copy KeePass ID", menu);
             Assert.StartsWith("kp:///Work/pane-login", ToolTip.GetTip(rows.Single(row => row.Name == "CopyReference")) as string, StringComparison.Ordinal);
             ((MenuFlyout)paneMenu.Flyout!).Hide();
 
@@ -133,14 +134,12 @@ public sealed class ItemPaneJourneyTests
                 Assert.Equal(AuditDecision.Granted, (await reply.WaitAsync(_wait, Token))!.Decision);
             }
 
-            // Agents is in Details, at the pane's foot, which the person opens.
+            // Agents is in Details, always shown at the pane's foot.
             Select(main, items, "pane-login");
-            Press(main, Named<ToggleButton>(main, "DetailsToggle"));
             await Until(() => Named<FieldRow>(main, "AgentAccessCard").IsEffectivelyVisible, () => "pane-login's card never showed after its release");
 
             // A bridge announcing an exposure that covers bank shows bank's card, with nothing released.
             Select(main, items, "pane-bank");
-            Press(main, Named<ToggleButton>(main, "DetailsToggle"));
             Assert.False(Named<FieldRow>(main, "AgentAccessCard").IsEffectivelyVisible);
             await using (await ConnectAsync(app.Authority, vault, exposure: ["Personal/*"]))
             {
@@ -158,10 +157,12 @@ public sealed class ItemPaneJourneyTests
             using var shell = new RenderedShell("keypaste-row-tip-");
             shell.Window.Width = 1400;
             var detail = shell.OpenPane();
-            Assert.True(EditInPlace.Begin(Keypaste.Desktop.Tests.Views.EditInPlaceTests.FieldRowOf(shell, "API_TOKEN")));
+            var opened = ItemEditTests.FieldRowOf(shell, "API_TOKEN");
+            opened.Focus();
+            Assert.True(RowKeys.Begin(opened));
             shell.Settle();
-            Assert.Equal(ItemParts.Field("API_TOKEN"), detail.EditingPart);
-            var input = shell.Named<SecretEditor>("EditedFieldValue");
+            Assert.True(detail.IsEditing);
+            var input = shell.Window.GetVisualDescendants().OfType<SecretEditor>().Single(editor => editor.IsEffectivelyVisible && editor.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
             var row = input.FindAncestorOfType<FieldRow>()!;
             Assert.Null(ToolTip.GetTip(row));
 

@@ -18,16 +18,16 @@ internal sealed partial class KeePassInterop
         using ContentDigests digests = new(key);
         PwGroup? bin = Bin();
 
-        Dictionary<PwUuid, BaseRecord> groups = new();
+        Dictionary<PwUuid, BaseGroup> groups = new();
         foreach (PwGroup group in GroupsOf(_database))
         {
-            groups[group.Uuid] = new BaseRecord(group.ParentGroup?.Uuid ?? PwUuid.Zero, group.LocationChanged, digests.Of(group), IsRecycled(group, bin), []);
+            groups[group.Uuid] = new BaseGroup(group.ParentGroup?.Uuid ?? PwUuid.Zero, group.LocationChanged, digests.Of(group), IsRecycled(group, bin), group.LastModificationTime, digests.OfDetails(group));
         }
 
-        Dictionary<PwUuid, BaseRecord> entries = new();
+        Dictionary<PwUuid, BaseEntry> entries = new();
         foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
         {
-            entries[entry.Uuid] = new BaseRecord(entry.ParentGroup.Uuid, entry.LocationChanged, digests.Of(entry), IsRecycled(entry, bin), digests.OfHistoryCopy(entry));
+            entries[entry.Uuid] = new BaseEntry(entry.ParentGroup.Uuid, entry.LocationChanged, digests.Of(entry), IsRecycled(entry, bin), digests.OfHistoryCopy(entry));
         }
 
         return new MergeBase(key, groups, entries, Deletions(_database), _database.RootGroup.CustomData.Get(SmartGroups.CustomDataKey));
@@ -112,8 +112,8 @@ internal sealed partial class KeePassInterop
     /// <param name="SmartGroups">The smart groups as the root group's custom data held them, which a merge reads each one's change from; null for none.</param>
     internal sealed record MergeBase(
         byte[] Key,
-        IReadOnlyDictionary<PwUuid, BaseRecord> Groups,
-        IReadOnlyDictionary<PwUuid, BaseRecord> Entries,
+        IReadOnlyDictionary<PwUuid, BaseGroup> Groups,
+        IReadOnlyDictionary<PwUuid, BaseEntry> Entries,
         IReadOnlyDictionary<PwUuid, DateTime> Deletions,
         string? SmartGroups);
 
@@ -122,8 +122,15 @@ internal sealed partial class KeePassInterop
     /// <param name="LocationChanged">When it was last moved.</param>
     /// <param name="Digest">Its content's keyed digest.</param>
     /// <param name="Recycled">Whether it was in the recycle bin.</param>
-    /// <param name="HistoryCopyDigest">An entry's digest as the version KeePassXC would keep of it; empty for a group.</param>
-    internal sealed record BaseRecord(PwUuid Parent, DateTime LocationChanged, byte[] Digest, bool Recycled, byte[] HistoryCopyDigest);
+    internal abstract record BaseRecord(PwUuid Parent, DateTime LocationChanged, byte[] Digest, bool Recycled);
+
+    /// <summary>One entry as the base keeps it, with its digest as the version KeePassXC would keep of it.</summary>
+    internal sealed record BaseEntry(PwUuid Parent, DateTime LocationChanged, byte[] Digest, bool Recycled, byte[] HistoryCopyDigest)
+        : BaseRecord(Parent, LocationChanged, Digest, Recycled);
+
+    /// <summary>One group as the base keeps it, with when it was last changed, which an edit of an item in it dates too, and its digest without that date or what viewing it changes.</summary>
+    internal sealed record BaseGroup(PwUuid Parent, DateTime LocationChanged, byte[] Digest, bool Recycled, DateTime Changed, byte[] DetailsDigest)
+        : BaseRecord(Parent, LocationChanged, Digest, Recycled);
 
     /// <summary>One version in an entry's history as a merge builds it.</summary>
     /// <param name="Entry">The version.</param>
@@ -331,7 +338,7 @@ internal sealed partial class KeePassInterop
                 return;
             }
 
-            _base.Groups.TryGetValue(theirs.Uuid, out BaseRecord? known);
+            _base.Groups.TryGetValue(theirs.Uuid, out BaseGroup? known);
 
             if (known is not null && Same(theirDigest, known.Digest))
             {
@@ -378,7 +385,7 @@ internal sealed partial class KeePassInterop
 
         private void Place(PwGroup mine, PwGroup theirs)
         {
-            _base.Groups.TryGetValue(theirs.Uuid, out BaseRecord? known);
+            _base.Groups.TryGetValue(theirs.Uuid, out BaseGroup? known);
 
             if (!MyPlaceWins(mine, theirs, known))
             {
@@ -596,7 +603,7 @@ internal sealed partial class KeePassInterop
         /// <summary>An entry both copies hold, by whole versions: lineage where the base shows it, the later in whole seconds otherwise, and every version kept in its history.</summary>
         private void Merge(PwEntry mine, PwEntry theirs)
         {
-            _base.Entries.TryGetValue(theirs.Uuid, out BaseRecord? known);
+            _base.Entries.TryGetValue(theirs.Uuid, out BaseEntry? known);
             byte[] myDigest = _digests.Of(mine);
             byte[] theirDigest = _unmergedDigests.Remove(theirs, out byte[]? unmerged) ? unmerged : _digests.Of(theirs);
             List<HistoryVersion> history = [.. theirs.History.Select(Held)];
@@ -620,6 +627,8 @@ internal sealed partial class KeePassInterop
             PwEntry? displaced = onlyMine || byTime ? VersionOf(mineCurrent ? theirs : mine) : null;
             PwEntry? newer = byTime ? VersionOf(mineCurrent ? mine : theirs) : null;
             FieldsToKeep? combination = byTime && !IsReservedEntry(mine, theirs) ? FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!) : null;
+
+            HiddenNotes? hiddenNotes = equal || byTime ? MergedHiddenNotes(mine, theirs) : null;
 
             // Each of this copy's versions the file lacks goes after the last version both hold that came before it, so one the file trimmed stays earliest.
             int at = 0;
@@ -666,6 +675,11 @@ internal sealed partial class KeePassInterop
             }
 
             KeepMergedKind(mine.CustomData.Get(ItemKinds.CustomDataKey), theirKind, theirs, equal);
+
+            if (hiddenNotes is { } hidden)
+            {
+                WriteHiddenNotes(theirs, hidden);
+            }
 
             if (_sharedUntil is null)
             {
@@ -721,6 +735,36 @@ internal sealed partial class KeePassInterop
             }
         }
 
+        /// <summary>
+        /// The hidden notes of two copies that are equal but for their mark, as when one was hidden in the second of its last edit, or that both changed: one marked in either copy, unless the
+        /// other holds it readable and the latest version both keep had it hidden, so that copy showed it since. A note the other copy renamed
+        /// stays hidden under its new name. A mark this version can't read is kept as it is.
+        /// </summary>
+        private HiddenNotes MergedHiddenNotes(PwEntry mine, PwEntry theirs)
+        {
+            HiddenNotes own = HiddenNotesOf(mine);
+            HiddenNotes other = HiddenNotesOf(theirs);
+            HashSet<string> before = LatestSharedVersion(mine, theirs) is { } shared ? HiddenNotesOf(shared).Names : [];
+            HiddenNotes either = own.With(other);
+
+            either.Names.RemoveWhere(name => before.Contains(name) && (Shows(mine, own, name) || Shows(theirs, other, name)));
+
+            // One both kept hidden and one copy renamed took its mark along there, unless it was shown since.
+            either.Names.UnionWith(own.Names.Except(before, StringComparer.Ordinal).SelectMany(name => RenamedNotes(mine, name, theirs)));
+            either.Names.UnionWith(other.Names.Except(before, StringComparer.Ordinal).SelectMany(name => RenamedNotes(theirs, name, mine)));
+            return either;
+
+            static bool Shows(PwEntry copy, HiddenNotes hidden, string name) => !hidden.Hides(name) && HoldsNote(copy, name);
+        }
+
+        /// <summary>The notes a copy holds that may be this one of the other copy, renamed: the same value under a name only that copy has, this name gone from it.</summary>
+        private static IEnumerable<string> RenamedNotes(PwEntry holder, string name, PwEntry renamer) =>
+            holder.Strings.Get(name) is { IsEmpty: false } value && !renamer.Strings.Exists(name)
+                ? FieldsOf(renamer)
+                    .Where(field => field.Type == FieldType.Note && !holder.Strings.Exists(field.Name) && value.Equals(renamer.Strings.Get(field.Name)!, false))
+                    .Select(field => field.Name)
+                : [];
+
         /// <summary>Whether a later copy keeps this version in its history, so nothing has happened to it since.</summary>
         private bool IsAncestor(PwEntry version, PwEntry later)
         {
@@ -764,8 +808,9 @@ internal sealed partial class KeePassInterop
             // KeePassXC keeps a version without its custom data, so a shared version holding none where either copy holds some says nothing of the hide.
             bool sharedKeepsCustomData = shared.CustomData.Count > 0 || (older.CustomData.Count == 0 && newer.CustomData.Count == 0);
             bool browserHide = sharedKeepsCustomData && !SameBrowserHide(older, shared) && SameBrowserHide(newer, shared);
+            bool hiddenNotes = sharedKeepsCustomData && !HiddenNotesOf(older).SameAs(HiddenNotesOf(shared)) && HiddenNotesOf(newer).SameAs(HiddenNotesOf(shared));
 
-            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon && !qualityCheck && !browserHide
+            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon && !qualityCheck && !browserHide && !hiddenNotes
                 ? null
                 : new FieldsToKeep(older, strings, attachments, tags, kind, icon) { QualityCheck = qualityCheck, BrowserHide = browserHide };
         }
@@ -883,7 +928,7 @@ internal sealed partial class KeePassInterop
                 return;
             }
 
-            _base.Entries.TryGetValue(mine.Uuid, out BaseRecord? known);
+            _base.Entries.TryGetValue(mine.Uuid, out BaseEntry? known);
 
             EntryName name = NameIn(_open, mine);
             bool recycled = IsRecycled(mine, _myBin);
@@ -918,7 +963,7 @@ internal sealed partial class KeePassInterop
                 return;
             }
 
-            _base.Entries.TryGetValue(theirs.Uuid, out BaseRecord? known);
+            _base.Entries.TryGetValue(theirs.Uuid, out BaseEntry? known);
 
             EntryName name = NameIn(_file, theirs);
             bool recycled = IsRecycled(theirs, _theirBin);
@@ -1017,7 +1062,7 @@ internal sealed partial class KeePassInterop
                 PwCompareOptions.IgnoreParentGroup | PwCompareOptions.IgnoreTimes | PwCompareOptions.IgnoreHistory | PwCompareOptions.NullEmptyEquivStd,
                 MemProtCmpMode.Full);
 
-        private bool KeptByKeePassXc(PwEntry theirs, BaseRecord known) =>
+        private bool KeptByKeePassXc(PwEntry theirs, BaseEntry known) =>
             theirs.History.Any(version => Same(HistoryCopyDigestOfVersion(version), known.HistoryCopyDigest));
 
         private static PwEntry Unstamped(PwEntry entry)
@@ -1025,6 +1070,7 @@ internal sealed partial class KeePassInterop
             PwEntry copy = entry.CloneDeep();
             copy.CustomData.Remove(_keePassXcStamp);
             copy.CustomData.Remove(ItemKinds.CustomDataKey);
+            copy.CustomData.Remove(_hiddenNotes);
             return copy;
         }
 
@@ -1230,7 +1276,7 @@ internal sealed partial class KeePassInterop
                 if (group.Groups.UCount == 0 && group.Entries.UCount == 0 && !group.Uuid.Equals(_result.RecycleBinUuid)
                     && DeletedGroup(group.Uuid) is { } deleted)
                 {
-                    if (Second(group.LastModificationTime) >= Second(deleted) || !SeenByTheOther(group, IsRecycled(group, _file.Bin())))
+                    if ((Second(group.LastModificationTime) >= Second(deleted) && !ChangedOnlyWithin(group, deleted)) || !SeenByTheOther(group, IsRecycled(group, _file.Bin())))
                     {
                         NotePlace(group, null, MergePlaceOutcome.FolderKept);
                         continue;
@@ -1242,6 +1288,10 @@ internal sealed partial class KeePassInterop
                 }
             }
         }
+
+        /// <summary>Whether a group is as the base had it before it was deleted at <paramref name="deleted"/> but for its date, which an edit of an item it no longer holds moved.</summary>
+        private bool ChangedOnlyWithin(PwGroup group, DateTime deleted) =>
+            _base.Groups.TryGetValue(group.Uuid, out BaseGroup? known) && Second(known.Changed) < Second(deleted) && Same(_digests.OfDetails(group), known.DetailsDigest);
 
         /// <summary>When the copy that lacks a group the other holds deleted it, or null when neither deleted it.</summary>
         private DateTime? DeletedGroup(PwUuid id)

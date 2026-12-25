@@ -17,6 +17,10 @@ internal sealed class Announcer : AvaloniaObject
     private static readonly AttachedProperty<bool> _isQueuedProperty =
         AvaloniaProperty.RegisterAttached<Announcer, Control, bool>("IsQueued");
 
+    // Two reports can say the same thing. Keep the last speaker without retaining the control or its vault.
+    private static readonly AttachedProperty<WeakReference<Control>?> _speakerProperty =
+        AvaloniaProperty.RegisterAttached<Announcer, TextBlock, WeakReference<Control>?>("Speaker");
+
     static Announcer()
     {
         SaysProperty.Changed.AddClassHandler<Control>((control, _) => Queue(control));
@@ -42,12 +46,24 @@ internal sealed class Announcer : AvaloniaObject
     {
         if (LiveText(visual) is { } live)
         {
+            live.ClearValue(_speakerProperty);
+            live.Text = string.Empty;
+        }
+    }
+
+    // A report may leave while another announcement has already taken its place.
+    internal static void ClearReport(Control report, Visual? window = null)
+    {
+        if (LiveText(window ?? report) is { } live
+            && live.GetValue(_speakerProperty)?.TryGetTarget(out var speaker) == true && ReferenceEquals(report, speaker))
+        {
+            live.ClearValue(_speakerProperty);
             live.Text = string.Empty;
         }
     }
 
     private static TextBlock? LiveText(Visual visual) =>
-        TopLevel.GetTopLevel(visual)?.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Classes.Contains("live"));
+        (visual as TopLevel ?? TopLevel.GetTopLevel(visual))?.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Classes.Contains("live"));
 
     // Later than layout: a row's binding and its window's opening both arrive before its window has live text to change.
     private static void Queue(Control control)
@@ -77,6 +93,7 @@ internal sealed class Announcer : AvaloniaObject
             live.Text = string.Empty;
         }
 
+        live.SetValue(_speakerProperty, new WeakReference<Control>(control));
         live.Text = line;
     }
 }

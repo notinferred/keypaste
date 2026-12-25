@@ -79,6 +79,7 @@ public sealed class ValueSaveRequestTests : IDisposable
         Assert.DoesNotContain(_value, Encoding.UTF8.GetString(ApproverProtocol.Encode(reply)), StringComparison.Ordinal);
         Assert.DoesNotContain(_value, _log.Text(), StringComparison.Ordinal);
         Assert.Equal("request_save", Assert.Single(_log.Lines()).GetProperty("tool").GetString());
+        Assert.Equal("agent", Assert.Single(_log.Lines()).GetProperty("actor").GetString());
     }
 
     [Fact]
@@ -111,6 +112,37 @@ public sealed class ValueSaveRequestTests : IDisposable
         Assert.Equal(AuditMethod.Cooldown, again.Method);
         Assert.Equal(1, _channel.Asked);
         Assert.Equal("old-token", Reopened(vault => vault.ReadField(_github, "API_TOKEN")));
+    }
+
+    /// <summary>Nobody is asked for a value a read-only vault could not keep.</summary>
+    [Fact]
+    public async Task A_save_into_a_read_only_vault_is_refused_unasked_with_the_reason()
+    {
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath);
+
+        var reply = await SaveAsync(new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = ["**"] });
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Failed, "the vault file is read-only, so nothing is saved"), (reply.Decision, reply.Method, reply.Reason));
+        Assert.Equal(0, _channel.Asked);
+        Assert.Equal("denied", Assert.Single(_log.Lines()).GetProperty("decision").GetString());
+    }
+
+    /// <summary>A mark put on while the person is asked still holds, and no line says a value was saved.</summary>
+    [Fact]
+    public async Task A_vault_marked_read_only_while_the_person_is_asked_keeps_what_it_held()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        ReadOnlyMark? mark = null;
+        _beforeApply = () => mark = ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath);
+
+        var reply = await SaveAsync(new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = ["**"] });
+        mark!.Dispose();
+
+        Assert.Equal(AuditDecision.Denied, reply.Decision);
+        Assert.Contains("the vault file is read-only", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal("old-password", Reopened(vault => vault.Find(_github)!.Password));
+        Assert.Equal("old-password", _vault.Find(_github)!.Password);
+        Assert.DoesNotContain(_log.Lines(), line => line.GetProperty("decision").GetString() == "granted");
     }
 
     [Fact]
@@ -212,18 +244,7 @@ public sealed class ValueSaveRequestTests : IDisposable
 
         _beforeApply?.Invoke();
 
-        if (!apply(_vault))
-        {
-            return AgentSave.Unchanged;
-        }
-
-        if (_saveFails)
-        {
-            return new AgentSave(AgentSaveOutcome.Failed, "the disk is full");
-        }
-
-        _vault.Save();
-        return AgentSave.Saved;
+        return OwnersWrite.To(_vault, apply, _saveFails ? new AgentSave(AgentSaveOutcome.Failed, "the disk is full") : null);
     }
 
     private T Reopened<T>(Func<Vault, T> read)

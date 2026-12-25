@@ -1,0 +1,45 @@
+<!-- The type menu every field shares (DESIGN, Field row, Add field; final 1101a, 1104), drawn by Theme/Patterns/ItemPane.axaml: the types grouped
+     by what an agent gets, Can be shown and Asked in the first column and Special in the second, each with its icon, the eye-off mark on a type
+     that starts hidden, and "guessed" on keypaste's guess. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Items"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             x:Class="Keypaste.Desktop.Views.Items.FieldTypeMenuView"
+             x:DataType="vm:FieldTypeMenu">
+  <UserControl.Resources>
+    <DataTemplate x:Key="TypeOption" x:DataType="vm:FieldTypeOption">
+      <Button Classes="menu-row type-option"
+              Classes.active="{Binding IsChosen}"
+              Command="{Binding Command}"
+              CommandParameter="{Binding}"
+              AutomationProperties.Name="{Binding Spoken}"
+              AutomationProperties.AutomationId="{Binding Type, StringFormat='FieldTypeOption:{0}'}">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+          <ctl:KpIcon Icon="{Binding Icon}" />
+          <TextBlock Grid.Column="1" Text="{Binding Label}" />
+          <ctl:TagChip Grid.Column="2" Classes="guessed" IsVisible="{Binding IsGuessed}" />
+          <ctl:KpIcon Grid.Column="3" Classes="detail" Icon="eye-off" IsVisible="{Binding StartsHidden}" />
+        </Grid>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid Classes="type-menu" ColumnDefinitions="*,*">
+    <StackPanel>
+      <TextBlock Classes="section-heading menu-heading" Text="{x:Static res:Strings.CanBeShown}" />
+      <ItemsControl ItemsSource="{Binding CanBeShown}" ItemTemplate="{StaticResource TypeOption}" />
+      <TextBlock Classes="section-heading menu-heading" Text="{x:Static res:Strings.Asked}" />
+      <ItemsControl ItemsSource="{Binding Asked}" ItemTemplate="{StaticResource TypeOption}" />
+    </StackPanel>
+    <StackPanel Grid.Column="1">
+      <TextBlock Classes="section-heading menu-heading" Text="{x:Static res:Strings.Special}" />
+      <ItemsControl ItemsSource="{Binding Special}" ItemTemplate="{StaticResource TypeOption}" />
+      <StackPanel Classes="type-legend">
+        <ctl:KpIcon Icon="eye-off" />
+        <TextBlock Text="{x:Static res:Strings.StartsHidden}" />
+      </StackPanel>
+    </StackPanel>
+  </Grid>
+</UserControl>

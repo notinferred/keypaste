@@ -60,6 +60,7 @@ public sealed class EnvMatrixTests : IDisposable
         Assert.Equal(EnvCellState.Unusable, jwt.State);
         Assert.Equal("staging", jwt.Profile);
         Assert.Equal("expired 2026-09-01 00:00:00Z (services/Signing)", jwt.Problem);
+        Assert.Equal(EnvProblemKind.Expired, Assert.Single(jwt.Problems).Kind);
         Assert.Equal([Signing], jwt.Sources);
 
         Assert.Null(matrix.Row("ABSENT"));
@@ -92,6 +93,7 @@ public sealed class EnvMatrixTests : IDisposable
         Assert.Equal(["dev"], api.Cells[1].SameValueAs);
         Assert.Equal(EnvCellState.Unusable, api.Cells[2].State);
         Assert.Equal("holds the KeePass placeholder {S:…}, which names no field of its item (env/acme-api/variables prod)", api.Cells[2].Problem);
+        Assert.Equal(EnvProblemKind.Placeholder, Assert.Single(api.Cells[2].Problems).Kind);
         Assert.Contains(new EnvDiffLine("API_URL", EnvDiffKind.SameValue, "dev", "staging"), EnvDiff.Compare(matrix, "dev", "staging"));
     }
 

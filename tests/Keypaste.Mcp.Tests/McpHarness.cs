@@ -59,6 +59,9 @@ internal sealed class McpHarness : IAsyncDisposable
     private Task? _serving;
     private int _callsEnded;
 
+    /// <summary>Set once a cancellation notification reaches an active tool call.</summary>
+    internal TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>How many tool calls the server has finished handling, whether or not their client still waited for the answer.</summary>
     internal int CallsEnded => Volatile.Read(ref _callsEnded);
 
@@ -71,8 +74,17 @@ internal sealed class McpHarness : IAsyncDisposable
     /// <summary>Whether the server is started with this harness's directory as its <c>KEYPASTE_HOME</c>, whose log <see cref="AuditPath"/> is.</summary>
     internal bool InItsOwnHome { get; init; }
 
-    /// <summary>The clock and time zone the bridge reads an agent's end time on.</summary>
+    /// <summary>The <c>KEYPASTE_HOME</c> several harnesses share, as one person's agents do, each keeping its own log; null for none but <see cref="InItsOwnHome"/>'s.</summary>
+    internal string? SharedHome { get; init; }
+
+    /// <summary>The clock for connection deadlines and polls of the locked app.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    /// <summary>
+    /// How long a withdrawn call waits for the locked app's answer, set before the server starts. Longer than the bridge's own, so a busy
+    /// computer isn't taken for an app that never answered; a test of a lost or late answer sets the bridge's own.
+    /// </summary>
+    internal TimeSpan WithdrawalBound { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <summary>What starts the app when a request finds keypaste closed, set before the server starts; null starts nothing, as a command installed alone.</summary>
     internal ClosedApp? ClosedApp { get; set; }
@@ -185,7 +197,7 @@ internal sealed class McpHarness : IAsyncDisposable
             .Concat(["--vault", VaultPath, "--audit-log", AuditPath, .. label])
             .ToArray();
 
-        if (!ServerOptions.TryParse(arguments, null, InItsOwnHome ? _directory : null, _approverPipeName ?? Approver.PipeName, null, out var options, out var error))
+        if (!ServerOptions.TryParse(arguments, null, SharedHome ?? (InItsOwnHome ? _directory : null), _approverPipeName ?? Approver.PipeName, null, out var options, out var error))
         {
             throw new InvalidOperationException($"the harness could not start the server: {error}");
         }
@@ -233,6 +245,7 @@ internal sealed class McpHarness : IAsyncDisposable
         var serverOptions = BridgeEntry.McpOptionsFor(options, _vaults, _audit, listing);
         serverOptions.Filters.Request.CallToolFilters.Add(next => async (context, cancellationToken) =>
         {
+            using var registration = cancellationToken.Register(() => Cancelled.TrySetResult());
             try
             {
                 return await next(context, cancellationToken);
@@ -268,7 +281,10 @@ internal sealed class McpHarness : IAsyncDisposable
         new(pipeName, vaultPath)
         {
             InputEnded = _inputEnded.Token,
+            Clock = Clock,
+            WithdrawalBound = WithdrawalBound,
             LockedAppName = lockedAppName,
+            Home = InItsOwnHome ? options.Home : null,
             ClosedApp = closedApp,
             Identity = () => _identity?.Invoke(),
             Exposure = options.Exposure.Globs,

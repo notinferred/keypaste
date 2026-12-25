@@ -11,7 +11,7 @@ namespace Keypaste.Desktop.Controls;
 /// <remarks>
 /// The library is a stroke set on a 24-unit grid, so a filled <see cref="PathIcon"/> draws it as blobs.
 /// Name the icon with <see cref="Icon"/> (<c>Icon="lock"</c> finds <c>Icon.lock</c> in
-/// <c>Theme/Icons.axaml</c>) or pass a geometry as <see cref="Data"/>. At 18 px and below it draws the
+/// <c>Theme/Icons/Icons.axaml</c>) or pass a geometry as <see cref="Data"/>. At 18 px and below it draws the
 /// library's small drawing, <c>Icon.&lt;id&gt;.small</c>, where there is one. The colour is the inherited
 /// foreground, so an icon inside a button or a selected row follows its text.
 /// </remarks>
@@ -31,18 +31,22 @@ internal sealed class KpIcon : Control
 
     /// <summary>The drawn edge length in pixels: 14 in fields, 16 in lists, 20 in the sidebar.</summary>
     internal static readonly StyledProperty<double> SizeProperty =
-        AvaloniaProperty.Register<KpIcon, double>(nameof(Size), 16d);
+        AvaloniaProperty.Register<KpIcon, double>(nameof(Size));
 
     /// <summary>The stroke in grid units, scaled with the icon: the library's 1.6 is about 1.07 px at 16 px.</summary>
     internal static readonly StyledProperty<double> StrokeThicknessProperty =
-        AvaloniaProperty.Register<KpIcon, double>(nameof(StrokeThickness), 1.6d);
+        AvaloniaProperty.Register<KpIcon, double>(nameof(StrokeThickness));
 
     internal static readonly StyledProperty<IBrush?> ForegroundProperty =
         TextElement.ForegroundProperty.AddOwner<KpIcon>();
 
+    /// <summary>Whether <see cref="Data"/> is filled, as a website's mark is, and kept inside the grid, rather than stroked.</summary>
+    internal static readonly StyledProperty<bool> IsFilledProperty =
+        AvaloniaProperty.Register<KpIcon, bool>(nameof(IsFilled));
+
     static KpIcon()
     {
-        AffectsRender<KpIcon>(DataProperty, IconProperty, SizeProperty, StrokeThicknessProperty, ForegroundProperty);
+        AffectsRender<KpIcon>(DataProperty, IconProperty, SizeProperty, StrokeThicknessProperty, ForegroundProperty, IsFilledProperty);
         AffectsMeasure<KpIcon>(SizeProperty);
         IconProperty.Changed.AddClassHandler<KpIcon>((icon, _) => icon.InvalidateMirrorTransform());
     }
@@ -71,6 +75,12 @@ internal sealed class KpIcon : Control
         set => SetValue(StrokeThicknessProperty, value);
     }
 
+    internal bool IsFilled
+    {
+        get => GetValue(IsFilledProperty);
+        set => SetValue(IsFilledProperty, value);
+    }
+
     internal IBrush? Foreground
     {
         get => GetValue(ForegroundProperty);
@@ -97,7 +107,17 @@ internal sealed class KpIcon : Control
 
         using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offset.X, offset.Y)))
         {
-            context.DrawGeometry(null, pen, data);
+            if (IsFilled)
+            {
+                using (context.PushClip(new Rect(0, 0, _grid, _grid)))
+                {
+                    context.DrawGeometry(brush, null, data);
+                }
+            }
+            else
+            {
+                context.DrawGeometry(null, pen, data);
+            }
         }
     }
 

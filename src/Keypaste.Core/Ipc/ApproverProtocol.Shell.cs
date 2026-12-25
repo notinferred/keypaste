@@ -74,7 +74,7 @@ public static partial class ApproverProtocol
                 return false;
             }
 
-            reply = new ShellAliveReply(TrueOnly(root, "alive"), reason);
+            reply = new ShellAliveReply(TrueOnly(root, "alive"), reason) { Held = TrueOnly(root, "held") };
             return true;
         }
     }

@@ -28,10 +28,13 @@ public sealed class ShareOpeningTests : IDisposable
         vault.Save();
     }
 
-    private async Task<string> ShareAsync(string field, string? passphrase = null, int views = 1)
+    private Task<string> ShareAsync(string word, string? passphrase = null, int views = 1) =>
+        ShareAsync(ShareContents.OfWord(word), passphrase, views);
+
+    private async Task<string> ShareAsync(ShareContents contents, string? passphrase = null, int views = 1)
     {
         using var vault = _fixture.Open();
-        var outcome = await _fixture.Service().CreateAsync(vault, ShareFixture.Request(ShareFixture.Chase, field, views, passphrase), CancellationToken.None);
+        var outcome = await _fixture.Service().CreateAsync(vault, ShareFixture.Request(ShareFixture.Chase, views: views, passphrase: passphrase) with { Contents = contents }, CancellationToken.None);
         Assert.True(outcome.Ok, outcome.Message);
         return outcome.Link!;
     }
@@ -40,7 +43,7 @@ public sealed class ShareOpeningTests : IDisposable
     public async Task The_whole_item_carries_every_field_with_its_type_but_no_one_time_code()
     {
         PlantCustomFields();
-        var link = await ShareAsync(ShareService.WholeItem);
+        var link = await ShareAsync(ShareContents.WholeWord);
         Assert.True(ShareAddress.TryRead(link, out var address));
 
         var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
@@ -62,7 +65,7 @@ public sealed class ShareOpeningTests : IDisposable
     public async Task Picked_fields_carry_only_those()
     {
         PlantCustomFields();
-        var link = await ShareAsync(ShareService.Pick(["username", "Recovery codes"]));
+        var link = await ShareAsync(ShareContents.Of("username", "Recovery codes"));
         Assert.True(ShareAddress.TryRead(link, out var address));
 
         var opened = await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
@@ -75,9 +78,9 @@ public sealed class ShareOpeningTests : IDisposable
     [Fact]
     public void A_pick_of_a_field_keypaste_leaves_to_KeePassXC_is_refused()
     {
-        Assert.NotNull(ShareService.Validate(ShareFixture.Request(ShareFixture.Chase, ShareService.Pick(["username", "otp"]))));
-        Assert.NotNull(ShareService.Validate(ShareFixture.Request(ShareFixture.Chase, ShareService.Pick(["username", "username"]))));
-        Assert.Null(ShareService.Validate(ShareFixture.Request(ShareFixture.Chase, ShareService.Pick(["username", "Recovery codes"]))));
+        Assert.NotNull(ShareService.Validate(ShareFixture.Request(ShareFixture.Chase) with { Contents = ShareContents.Of("username", "otp") }));
+        Assert.NotNull(ShareService.Validate(ShareFixture.Request(ShareFixture.Chase) with { Contents = ShareContents.Of("username", "username") }));
+        Assert.Null(ShareService.Validate(ShareFixture.Request(ShareFixture.Chase) with { Contents = ShareContents.Of("username", "Recovery codes") }));
     }
 
     [Fact]
@@ -297,10 +300,10 @@ public sealed class ShareOpeningTests : IDisposable
     public void What_is_not_a_share_link_is_refused(string link) => Assert.False(ShareAddress.TryRead(link, out _));
 
     [Fact]
-    public async Task Add_to_vault_makes_a_new_item_at_the_top_level_with_a_free_title()
+    public async Task Add_to_vault_makes_a_new_item_in_no_folder_with_a_free_title()
     {
         PlantCustomFields();
-        var link = await ShareAsync(ShareService.WholeItem);
+        var link = await ShareAsync(ShareContents.WholeWord);
         Assert.True(ShareAddress.TryRead(link, out var address));
         var payload = (await Opener.OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None)).Payload!;
 
@@ -320,31 +323,13 @@ public sealed class ShareOpeningTests : IDisposable
     }
 
     [Fact]
-    public void Add_to_an_items_field_replaces_it_and_keeps_the_old_value_in_history()
-    {
-        using var vault = _fixture.Open();
-        var field = new ShareField("password", "new-from-the-share", FieldType.Secret);
-
-        Assert.True(ShareReceipt.Replaces(vault, ShareFixture.Chase, field));
-        Assert.True(ShareReceipt.AddToField(vault, ShareFixture.Chase, field));
-        Assert.Equal("new-from-the-share", vault.Find(ShareFixture.Chase)!.Password);
-
-        Assert.True(vault.RestoreRevision(ShareFixture.Chase, 0));
-        Assert.Equal(ShareFixture.ChasePassword, vault.Find(ShareFixture.Chase)!.Password);
-
-        Assert.False(ShareReceipt.Replaces(vault, ShareFixture.Chase, new ShareField("API_KEY", "k", FieldType.Secret)));
-        Assert.True(ShareReceipt.AddToField(vault, ShareFixture.Chase, new ShareField("API_KEY", "k", FieldType.Secret)));
-        Assert.Equal("k", vault.ReadField(ShareFixture.Chase, "API_KEY"));
-    }
-
-    [Fact]
     public async Task A_payload_too_large_says_what_holds_a_link_and_how_large_it_is()
     {
         using var vault = _fixture.Open();
         vault.UpdateEntry(ShareFixture.Chase, vault.Find(ShareFixture.Chase)! with { Notes = new string('n', ShareCrypto.MaximumPlaintextBytes) });
         vault.Save();
 
-        var outcome = await _fixture.Service().CreateAsync(vault, ShareFixture.Request(ShareFixture.Chase, ShareService.WholeItem), CancellationToken.None);
+        var outcome = await _fixture.Service().CreateAsync(vault, ShareFixture.Request(ShareFixture.Chase, ShareContents.WholeWord), CancellationToken.None);
 
         Assert.Equal(ShareFailure.TooLarge, outcome.Failure);
         Assert.StartsWith("'Banking/Chase' is too large to share: a link holds 16 KB and this is 16.", outcome.Message, StringComparison.Ordinal);

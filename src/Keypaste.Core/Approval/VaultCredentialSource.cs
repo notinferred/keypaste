@@ -355,7 +355,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        // A File has no release of its own yet, so it does not leave as stored (law 7).
+        // Only an attachment is a File, and it is read apart from a field's text, so none leaves here (law 7).
         if (type is FieldType.File)
         {
             failure = CredentialFailure.NoSuchField;

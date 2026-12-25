@@ -80,6 +80,22 @@ public sealed class TerminalValuePromptTests : IDisposable
         Assert.Equal(_typed, vault.ReadField(EnvStore.VariableItem("myapp", "STRIPE_KEY"), "STRIPE_KEY"));
     }
 
+    /// <summary>Several lines pasted for the value start nothing and save nothing, so its first line is neither used nor kept.</summary>
+    [Fact]
+    public void Several_lines_pasted_for_the_value_start_nothing_and_save_nothing()
+    {
+        _harness.Prompt.PastesLinesAt = "STRIPE_KEY (hidden): ";
+        _harness.Prompt.Enqueue(_master, "y", _typed, "s", "1");
+
+        Assert.NotEqual(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
+
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains("keypaste project set --value-file saves a value of several lines), so nothing was started", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain(_typed, _harness.Err + _harness.Out, StringComparison.Ordinal);
+        using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
+        Assert.Null(vault.ReadField(EnvStore.VariableItem("myapp", "STRIPE_KEY"), "STRIPE_KEY"));
+    }
+
     [Fact]
     public void Another_stage_s_value_is_offered_before_the_value_is_asked_and_never_for_a_protected_stage()
     {
@@ -148,6 +164,7 @@ public sealed class TerminalValuePromptTests : IDisposable
         var audit = File.ReadAllText(KeypasteHome.AuditPath(Path.Combine(_harness.Directory, ".keypaste")));
         Assert.Contains(ValueRequestRules.HeldUnderAnotherName, audit, StringComparison.Ordinal);
         Assert.Contains("api key", audit, StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"terminal\"", audit, StringComparison.Ordinal);
         Assert.DoesNotContain("SENTINEL-STRIPE-API", audit, StringComparison.Ordinal);
 
         using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))

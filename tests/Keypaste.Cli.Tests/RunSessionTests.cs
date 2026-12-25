@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
@@ -135,6 +136,57 @@ public sealed class RunSessionTests : IDisposable
         Assert.DoesNotContain(_value, _harness.Out + _harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>An app that is there and turns the run away may have the vault open, so the run never says it does not.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_the_app_out_of_reach_the_run_says_so_and_starts_no_app(bool unlocked)
+    {
+        _harness.Prompt.Interactive = true;
+        using var starter = new FakeAppStarter(() => null);
+        _harness.App = starter;
+        using var app = new RefusingPipe(unlocked ? _pipe : LockedAppEndpoint.NameFor(VaultIdentity.Of(KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]), _harness.VaultPath)));
+
+        _harness.AssertExit(ExitCode.InternalError, Run("dev"));
+
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Equal(0, starter.Starts);
+        Assert.Contains($"can't reach the keypaste app, which may have {_harness.VaultPath} open", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("no keypaste app", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void With_the_vault_held_by_an_app_that_is_not_listening_the_run_says_so_and_starts_no_app()
+    {
+        _harness.Prompt.Interactive = true;
+        using var starter = new FakeAppStarter(() => null);
+        _harness.App = starter;
+        using var held = _harness.HoldAsTheApp();
+
+        _harness.AssertExit(ExitCode.InternalError, Run("dev"));
+
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Equal(0, starter.Starts);
+        Assert.Contains($"can't reach the keypaste app, which may have {_harness.VaultPath} open", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_an_app_that_never_answers_the_run_never_says_no_app_has_the_vault(bool holds)
+    {
+        using var held = holds ? _harness.HoldAsTheApp() : null;
+        var vault = VaultIdentity.Of(KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]), _harness.VaultPath);
+        using var app = new NamedPipeServerStream(LockedAppEndpoint.NameFor(vault), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+        _harness.AssertExit(ExitCode.InternalError, Run("dev"));
+
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains($"can't reach the keypaste app, which may have {_harness.VaultPath} open", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("no keypaste app", _harness.Err, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void With_the_vault_not_open_in_the_app_the_run_says_so_and_asks_no_password()
     {
@@ -143,7 +195,7 @@ public sealed class RunSessionTests : IDisposable
         Assert.Empty(_harness.ProcessLauncher.Started);
         Assert.Empty(_harness.Prompt.PromptsSeen);
         Assert.Contains(
-            $"the keypaste app does not have {_harness.VaultPath} unlocked; open keypaste and unlock it, so nothing was started",
+            $"no keypaste app using {KeypasteHome.EnvironmentVariable}={_harness.Environment[KeypasteHome.EnvironmentVariable]} has {_harness.VaultPath} unlocked; open keypaste and unlock it, so nothing was started",
             _harness.Err,
             StringComparison.Ordinal);
     }
@@ -486,6 +538,7 @@ public sealed class RunSessionTests : IDisposable
         var line = Assert.Single(owner.AuditLines());
         Assert.Contains("\"method\":\"prompt\"", line, StringComparison.Ordinal);
         Assert.Contains("confirmed in the app", line, StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"person\"", line, StringComparison.Ordinal);
         Assert.DoesNotContain(pass, line, StringComparison.Ordinal);
     }
 

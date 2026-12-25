@@ -22,6 +22,10 @@ internal static class ForeignEdit
             entry.LastModificationTime = at;
         });
 
+    /// <summary>Turns on the file's own setting to protect every item's notes, which decides over each item's flag whenever the file is saved.</summary>
+    internal static void ProtectNotes(string path, string masterPassword) =>
+        InFile(path, masterPassword, database => database.MemoryProtection.ProtectNotes = true);
+
     /// <summary>Saves a copy of an entry beside it under its UUID, which KeePass's format forbids and a file can still hold.</summary>
     internal static void CloneKeepingItsUuid(string path, string masterPassword, string title, string twinTitle, string twinPassword) =>
         InFile(path, masterPassword, database =>
@@ -31,6 +35,15 @@ internal static class ForeignEdit
             twin.Strings.Set(PwDefs.TitleField, new ProtectedString(false, twinTitle));
             twin.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, twinPassword));
             original.ParentGroup.AddEntry(twin, true);
+        });
+
+    /// <summary>Moves the recycle bin into a top-level group, where another KeePass program can put it.</summary>
+    internal static void MoveRecycleBinInto(string path, string masterPassword, string group) =>
+        InFile(path, masterPassword, database =>
+        {
+            var bin = database.RootGroup.FindGroup(database.RecycleBinUuid, true);
+            bin.ParentGroup.Groups.Remove(bin);
+            database.RootGroup.Groups.Single(candidate => candidate.Name == group).AddGroup(bin, true);
         });
 
     private static PwEntry Single(PwDatabase database, string title) =>

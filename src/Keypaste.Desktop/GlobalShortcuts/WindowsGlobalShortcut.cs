@@ -1,6 +1,6 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Keypaste.Desktop.Platform;
 
 namespace Keypaste.Desktop.GlobalShortcuts;
 
@@ -20,21 +20,14 @@ internal sealed class WindowsGlobalShortcut : IGlobalShortcut
     private const uint _noRepeat = 0x4000;
     private const uint _keyK = 0x4B;
     private const uint _keySpace = 0x20;
-    private static readonly IntPtr _messageOnly = new(-3);
-    private static int _classes;
 
-    // Held here so the collector leaves it alone while Windows holds its function pointer.
-    private readonly WindowProcedure _procedure;
-    private IntPtr _className;
-    private IntPtr _window;
+    private WindowsMessageWindow? _window;
     private bool _registered;
-
-    internal WindowsGlobalShortcut() => _procedure = OnMessage;
 
     public string? Unavailable => null;
 
     /// <summary>The message-only window the hot key is registered to, once one has been.</summary>
-    internal IntPtr Window => _window;
+    internal IntPtr Window => _window?.Handle ?? IntPtr.Zero;
 
     public event EventHandler? Pressed;
 
@@ -44,12 +37,14 @@ internal sealed class WindowsGlobalShortcut : IGlobalShortcut
 
         Unregister();
 
-        if (_window == IntPtr.Zero && !TryMakeWindow())
+        _window ??= WindowsMessageWindow.TryMake(hearsBroadcasts: false, Took);
+
+        if (_window is null)
         {
             return false;
         }
 
-        _registered = RegisterHotKey(_window, _id, Modifiers(chord.Modifiers) | _noRepeat, chord.Key == ChordKey.K ? _keyK : _keySpace);
+        _registered = RegisterHotKey(Window, _id, Modifiers(chord.Modifiers) | _noRepeat, chord.Key == ChordKey.K ? _keyK : _keySpace);
         return _registered;
     }
 
@@ -57,7 +52,7 @@ internal sealed class WindowsGlobalShortcut : IGlobalShortcut
     {
         if (_registered)
         {
-            _ = UnregisterHotKey(_window, _id);
+            _ = UnregisterHotKey(Window, _id);
             _registered = false;
         }
     }
@@ -66,104 +61,25 @@ internal sealed class WindowsGlobalShortcut : IGlobalShortcut
     {
         Unregister();
 
-        if (_window != IntPtr.Zero)
-        {
-            _ = DestroyWindow(_window);
-            _window = IntPtr.Zero;
-        }
-
-        if (_className != IntPtr.Zero)
-        {
-            _ = UnregisterClassW(_className, GetModuleHandleW(IntPtr.Zero));
-            Marshal.FreeHGlobal(_className);
-            _className = IntPtr.Zero;
-        }
+        _window?.Dispose();
+        _window = null;
     }
 
-    // Each instance has a class of its own, since a class's window procedure is fixed when it is registered.
-    private bool TryMakeWindow()
+    private bool Took(uint message, nint which)
     {
-        var module = GetModuleHandleW(IntPtr.Zero);
-        _className = Marshal.StringToHGlobalUni(string.Create(CultureInfo.InvariantCulture, $"keypaste.shortcut.{Environment.ProcessId}.{Interlocked.Increment(ref _classes)}"));
-
-        var windowClass = new WindowClass
+        if (message != _hotKeyMessage || which != _id)
         {
-            Size = (uint)Marshal.SizeOf<WindowClass>(),
-            Procedure = Marshal.GetFunctionPointerForDelegate(_procedure),
-            Instance = module,
-            ClassName = _className,
-        };
-
-        if (RegisterClassExW(ref windowClass) != 0)
-        {
-            _window = CreateWindowExW(0, _className, IntPtr.Zero, 0, 0, 0, 0, 0, _messageOnly, IntPtr.Zero, module, IntPtr.Zero);
-
-            if (_window != IntPtr.Zero)
-            {
-                return true;
-            }
-
-            _ = UnregisterClassW(_className, module);
+            return false;
         }
 
-        Marshal.FreeHGlobal(_className);
-        _className = IntPtr.Zero;
-        return false;
-    }
-
-    private IntPtr OnMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam)
-    {
-        if (message == _hotKeyMessage && wParam == _id)
-        {
-            Pressed?.Invoke(this, EventArgs.Empty);
-            return IntPtr.Zero;
-        }
-
-        return DefWindowProcW(window, message, wParam, lParam);
+        Pressed?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
     private static uint Modifiers(ChordModifiers modifiers) =>
         (modifiers.HasFlag(ChordModifiers.Alt) ? _alt : 0)
         | (modifiers.HasFlag(ChordModifiers.Control) ? _control : 0)
         | (modifiers.HasFlag(ChordModifiers.Shift) ? _shift : 0);
-
-    private delegate IntPtr WindowProcedure(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct WindowClass
-    {
-        public uint Size;
-        public uint Style;
-        public IntPtr Procedure;
-        public int ClassExtra;
-        public int WindowExtra;
-        public IntPtr Instance;
-        public IntPtr Icon;
-        public IntPtr Cursor;
-        public IntPtr Background;
-        public IntPtr MenuName;
-        public IntPtr ClassName;
-        public IntPtr SmallIcon;
-    }
-
-    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
-    private static extern ushort RegisterClassExW(ref WindowClass windowClass);
-
-    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool UnregisterClassW(IntPtr className, IntPtr instance);
-
-    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
-    private static extern IntPtr CreateWindowExW(
-        uint extendedStyle, IntPtr className, IntPtr windowName, uint style, int x, int y, int width, int height,
-        IntPtr parent, IntPtr menu, IntPtr instance, IntPtr parameter);
-
-    [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DestroyWindow(IntPtr window);
-
-    [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern IntPtr DefWindowProcW(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -172,7 +88,4 @@ internal sealed class WindowsGlobalShortcut : IGlobalShortcut
     [DllImport("user32.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool UnregisterHotKey(IntPtr window, int id);
-
-    [DllImport("kernel32.dll", ExactSpelling = true)]
-    private static extern IntPtr GetModuleHandleW(IntPtr moduleName);
 }

@@ -6,7 +6,6 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
@@ -14,8 +13,12 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Search;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.ClosingTheMainWindowTests;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
@@ -60,9 +63,9 @@ public sealed class SearchShortcutHandBackTests
                 var active = Assert.Single(bar.Suggestions.OfType<SearchSuggestion>(), row => row.IsActive);
                 Assert.Equal((SuggestionKind.Item, "github", _username), (active.Kind, active.Text, active.Detail));
 
-                // Handing back, the key names the keys that copy: Return the password, ⇧⌘C the username and ⌘T the code.
-                var keys = OperatingSystem.IsMacOS() ? ("↩", "⇧⌘C", "⌘T") : ("Enter", "Ctrl+Shift+C", "Ctrl+T");
-                Assert.Equal($"Copy password ({keys.Item1}), username ({keys.Item2}) or one-time code ({keys.Item3})", active.ActionLabel);
+                // Handing back, the row's tooltip names the keys that copy: Return the password, ⇧⌘C the username and ⌘T the code.
+                var keys = OperatingSystem.IsMacOS() ? ("↩", "⇧⌘C", "⌘T") : ("Enter", "Ctrl Shift C", "Ctrl T");
+                Assert.Equal($"Copy password ({keys.Item1}), username ({keys.Item2}) or one-time code ({keys.Item3})", active.KeysHint);
 
                 Key(running.Main, PhysicalKey.Escape);
                 Assert.False(bar.HandsBack);
@@ -119,6 +122,75 @@ public sealed class SearchShortcutHandBackTests
 
             await running.App.Vaults!.LockAllAsync(VaultLockReason.Manual);
             await Until(() => running.Clipboard.Content is null);
+        });
+
+    /// <summary>The item picked by the arrows goes with its vault's lock, and Return then copies no other in its place, whichever vault the window was built on.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Return_copies_nothing_once_the_picked_items_vault_locked(bool first) =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var running = await Running.UnlockedAsync(fixture);
+            var vaults = running.App.Vaults!;
+            var path = Path.Combine(fixture.Home, "work.kdbx");
+
+            using (var made = ClaimedVault.Create(path, TempVault.Password))
+            {
+                made.AddEntry(new VaultEntry { Title = "github-work", Username = "work", Password = "SENTINEL-QS-WORK" });
+                made.Save();
+            }
+
+            using (var master = TempVault.Secret(TempVault.Password))
+            {
+                Assert.Equal(UnlockOutcome.Opened, vaults.Add(path).Session.TryUnlock(path, master.Value));
+            }
+
+            var shell = running.Shell;
+            shell.CountWhenAVaultChanged();
+            running.System.Press();
+            var bar = await BarAsync(running);
+            bar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
+            WindowInput.Type(running.Main, "github");
+            Assert.Equal(2, bar.Suggestions.Count(row => row.Kind == SuggestionKind.Item));
+            var picked = first ? "github" : "github-work";
+
+            Pick(picked);
+            var open = vaults.Unlocked.Single(vault => ReferenceEquals(vault.Session, shell.Anchor) == first);
+            await vaults.LockAloneAsync(open);
+
+            // The first vault's lock builds the window's screen again; the other's only empties what the search holds of it.
+            await Until(() => first ? !ReferenceEquals(running.Shell, shell) : bar.Suggestions.All(row => row.Text != picked));
+            WindowInput.Drain();
+            Assert.Equal(!first, running.Shell.SearchBar.HandsBack);
+            Assert.DoesNotContain(running.Shell.SearchBar.Suggestions, row => row.IsActive);
+
+            Key(running.Main, PhysicalKey.Enter);
+            Chord(running.Main, PhysicalKey.Enter);
+            Chord(running.Main, PhysicalKey.C, RawInputModifiers.Shift);
+            Chord(running.Main, PhysicalKey.T);
+            WindowInput.Drain();
+            Assert.Null(running.Clipboard.Content);
+            Assert.Equal(0, running.Hidden);
+
+            if (!first)
+            {
+                Pick("github");
+                Key(running.Main, PhysicalKey.Enter);
+                await Until(() => running.Clipboard.Content is not null);
+                Assert.Equal(_password, running.Clipboard.Content);
+            }
+
+            void Pick(string title)
+            {
+                for (var tries = 0; tries < 9 && !bar.Suggestions.Any(row => row.IsActive && row.Text == title); tries++)
+                {
+                    Key(running.Main, PhysicalKey.ArrowDown);
+                }
+
+                Assert.Equal(title, bar.Suggestions.Single(row => row.IsActive).Text);
+            }
         });
 
     [Fact]
@@ -200,7 +272,7 @@ public sealed class SearchShortcutHandBackTests
             using var fixture = new TempVault();
             var keys = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
             using var running = await Running.UnlockedAsync(fixture, keys: keys);
-            Assert.Equal(QuickUnlockOutcome.Done, running.App.Authority!.Session.KeepForQuickUnlock());
+            Assert.True(running.App.Authority!.Session.KeepsQuickUnlock);
             await running.LockAsync();
             Assert.True(running.UnlockScreen.LeadsWithQuickUnlock);
             running.Main.Close();
@@ -221,6 +293,59 @@ public sealed class SearchShortcutHandBackTests
             Assert.True(bar.HandsBack);
         });
 
+    /// <summary>macOS answers keypaste coming forward with the message a Dock click sends, which must not open the window over what was asked for.</summary>
+    [Fact]
+    public Task The_systems_answer_to_coming_forward_leaves_the_search_its_keyboard_and_a_Dock_click_still_opens() =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var running = await Running.UnlockedAsync(fixture);
+            running.System.Press();
+            var bar = await BarAsync(running);
+            Assert.Equal(1, running.OpenedAgain);
+
+            running.Reopen();
+            WindowInput.Type(running.Main, "git");
+            Assert.Equal("git", bar.Text);
+            Assert.True(bar.HandsBack);
+
+            running.Main.Close();
+            running.Reopen();
+            Assert.True(running.Main.IsVisible, "a Dock click after the answer did not open the window");
+            Assert.Equal(1, running.OpenedAgain);
+        });
+
+    [Fact]
+    public Task Open_in_the_menu_bar_asks_Touch_ID_once_and_a_Dock_click_later_asks_again() =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            var keys = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
+            var clock = new ManualClock();
+            using var running = await Running.UnlockedAsync(fixture, keys: keys, options: new Options { Clock = clock });
+            await running.LockAsync();
+            running.Main.Close();
+            keys.Response = KeyOutcome.Cancelled;
+            var asked = keys.Asked;
+
+            running.App.OpenWindowAtPersonsAct();
+            await Until(() => keys.Asked == asked + 1 && !running.UnlockScreen.Busy);
+            running.Reopen();
+            WindowInput.Drain();
+            Assert.False(running.UnlockScreen.Busy);
+            Assert.Equal(asked + 1, keys.Asked);
+
+            running.Reopen();
+            await Until(() => keys.Asked == asked + 2 && !running.UnlockScreen.Busy);
+
+            // An answer that never came is not waited for.
+            running.App.OpenWindowAtPersonsAct();
+            await Until(() => keys.Asked == asked + 3 && !running.UnlockScreen.Busy);
+            clock.Advance(App.ReopenComesWithin);
+            running.Reopen();
+            await Until(() => keys.Asked == asked + 4 && !running.UnlockScreen.Busy);
+        });
+
     [Fact]
     public Task A_waiting_request_comes_forward_instead_of_the_search() =>
         HeadlessSession.On(async () =>
@@ -235,6 +360,9 @@ public sealed class SearchShortcutHandBackTests
             WindowInput.Drain();
 
             Assert.False(running.Main.IsVisible, "the search came forward over a waiting request");
+            Assert.Equal(1, running.OpenedAgain);
+            running.Reopen();
+            Assert.False(running.Main.IsVisible, "the system's answer to keypaste coming forward opened the window over the waiting request");
             AssertNothingFocused(prompt, "the prompt came forward with a control focused");
             await Until(() => IsArmed(prompt));
             Click(prompt, "Deny");
@@ -257,14 +385,12 @@ public sealed class SearchShortcutHandBackTests
             Assert.Null(running.Clipboard.Content);
         });
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task Off_a_Mac_a_copy_sends_an_open_window_behind_without_minimizing_or_locking_and_hides_one_that_was_hidden(bool lockWhenMinimized) =>
+    [Fact]
+    public Task Off_a_Mac_a_copy_sends_an_open_window_behind_without_minimizing_or_locking_and_hides_one_that_was_hidden() =>
         HeadlessSession.On(async () =>
         {
             using var fixture = new TempVault();
-            using var running = await Running.UnlockedAsync(fixture, hidden: false, options: new Options(Mac: false, LockWhenMinimized: lockWhenMinimized));
+            using var running = await Running.UnlockedAsync(fixture, hidden: false, options: new Options(Mac: false));
 
             // The person is in another app: the window lost activation, and nothing still queued from the unlock gives it back.
             WindowInput.Drain();
@@ -300,7 +426,7 @@ public sealed class SearchShortcutHandBackTests
             var keys = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
             var clock = new ManualClock(AppClock.Start);
             using var running = await Running.UnlockedAsync(fixture, keys: keys, options: new Options(Clock: clock));
-            Assert.Equal(QuickUnlockOutcome.Done, running.App.Authority!.Session.KeepForQuickUnlock());
+            Assert.True(running.App.Authority!.Session.KeepsQuickUnlock);
             await running.LockAsync();
             running.Main.Close();
 
@@ -338,7 +464,7 @@ public sealed class SearchShortcutHandBackTests
     }
 
     /// <summary>How a test's app hands back: a Mac's hide, or off a Mac sending its window behind; and what minimizing does.</summary>
-    internal sealed record Options(bool Mac = true, bool LockWhenMinimized = false, TimeProvider? Clock = null);
+    internal sealed record Options(bool Mac = true, TimeProvider? Clock = null);
 
     /// <summary>The app composed by launch over a vault holding a login with every kind of value, unlocked on its own screen.</summary>
     private sealed class Running : IDisposable
@@ -360,7 +486,7 @@ public sealed class SearchShortcutHandBackTests
             }
 
             var preferences = new DesktopPreferences(fixture.Home);
-            preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true, LockWhenMinimized = options.LockWhenMinimized });
+            preferences.Update(settings => settings with { StayInTray = true, CloseAsked = true });
 
             Lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(Lifetime);
@@ -374,6 +500,11 @@ public sealed class SearchShortcutHandBackTests
                 HideApp = options.Mac ? HideCounted : null,
                 SendBehind = options.Mac ? null : _ => SentBehind++,
                 Clock = options.Clock ?? TimeProvider.System,
+                OpenAgain = _ =>
+                {
+                    OpenedAgain++;
+                    return true;
+                },
             };
             App.Launch(Lifetime);
             Lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
@@ -393,6 +524,12 @@ public sealed class SearchShortcutHandBackTests
         internal FakeClipboard Clipboard { get; } = new();
 
         internal int Hidden { get; private set; }
+
+        /// <summary>How many times keypaste had the system bring it forward.</summary>
+        internal int OpenedAgain { get; private set; }
+
+        /// <summary>The message macOS sends for a Dock click, and as its answer to keypaste coming forward.</summary>
+        internal void Reopen() => App.OnActivated(null, new ActivatedEventArgs(ActivationKind.Reopen));
 
         private void HideCounted()
         {

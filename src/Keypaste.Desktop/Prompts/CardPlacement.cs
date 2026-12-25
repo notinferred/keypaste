@@ -1,7 +1,9 @@
 using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Platform;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Theme.Tokens;
+using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.Desktop.Prompts;
 
@@ -17,47 +19,48 @@ namespace Keypaste.Desktop.Prompts;
 /// </remarks>
 internal static class CardPlacement
 {
-    // The transparent band around a card that its shadow is drawn in, and the gap left between the card's edge and the screen's.
-    private const double _shadowBand = 24;
-    private const double _screenGap = 8;
+    /// <summary>How far a card's edge stays from the edges of the work area it opens at on this system; one with a gap at the bottom opens there.</summary>
+    internal static Thickness Gap => Token.Of<Thickness>(
+        OperatingSystem.IsMacOS() ? "KpCardGapMac" : OperatingSystem.IsWindows() ? "KpCardGapWindows" : "KpCardGapLinux");
 
-    /// <summary>The corner of the work area a card sits in on this system.</summary>
-    internal static bool AtBottom => OperatingSystem.IsWindows();
+    /// <summary>Whether a card opens at the bottom of the work area on this system.</summary>
+    internal static bool AtBottom => Gap.Bottom > 0;
 
     /// <summary>
-    /// Where a card's window of <paramref name="size"/>, shadow band included, sits in <paramref name="area"/>, both in pixels:
-    /// its card's edge 8 px in from the right and, at the bottom, from the tray's edge; at the top its shadow band stays below
-    /// the menu bar, which macOS keeps windows under; centred under <paramref name="icon"/> when one is known, kept on screen.
+    /// Where a card's window goes, in the screen's units, so its card sits <paramref name="gap"/> in from the edges it opens at and none of
+    /// it leaves the work area, wherever the taskbar is; centred under <paramref name="icon"/> when one is known.
     /// </summary>
-    internal static PixelPoint At(PixelRect area, PixelSize size, double scaling, bool atBottom, PixelRect? icon = null)
+    /// <param name="screen">The screen's work area.</param>
+    /// <param name="window">The window's size, shadow band included, in device-independent pixels.</param>
+    /// <param name="band">The shadow band around the card as it is drawn, which may pass the work area's edges.</param>
+    /// <param name="gap">The gap to keep, as <see cref="Gap"/> gives it.</param>
+    /// <param name="icon">keypaste's icon, in the screen's units, or null.</param>
+    internal static PixelPoint At(ScreenArea screen, Size window, Thickness band, Thickness gap, PixelRect? icon = null)
     {
-        var inset = (int)Math.Round((_shadowBand - _screenGap) * scaling);
-        var rightmost = area.Right - size.Width + inset;
-        var x = icon is { } under ? Math.Clamp(under.X + (under.Width / 2) - (size.Width / 2), area.X - inset, Math.Max(area.X - inset, rightmost)) : rightmost;
-        var y = atBottom ? area.Bottom - size.Height + inset : area.Y;
-        return new PixelPoint(x, Math.Max(area.Y, y));
+        var area = screen.WorkingArea;
+        var size = PixelSize.FromSize(window, screen.Scaling);
+        int Units(double length) => (int)Math.Round(length * screen.Scaling);
+
+        var leftmost = area.X + Units(gap.Right - band.Left);
+        var rightmost = Math.Max(leftmost, area.Right - size.Width + Units(band.Right - gap.Right));
+        var x = icon is { } under ? Math.Clamp(under.X + (under.Width / 2) - (size.Width / 2), leftmost, rightmost) : rightmost;
+        var y = gap.Bottom > 0
+            ? Math.Max(area.Y - Units(band.Top), area.Bottom - size.Height + Units(band.Bottom - gap.Bottom))
+            : area.Y + Math.Max(0, Units(gap.Top - band.Top));
+        return new PixelPoint(x, y);
     }
 
     /// <summary>Moves <paramref name="window"/> to where a card opens on this system, on the screen that shows the tray.</summary>
-    internal static void Place(Window window)
+    internal static void Place(PromptWindow window)
     {
-        if (window.Screens is not { Primary: { } screen })
+        if (window.Screens is { Primary: { } screen })
         {
-            return;
+            var area = ScreenArea.Of(screen);
+            window.Position = At(area, window.ClientSize, window.ShadowBand, Gap, Icon(screen, area.Scaling));
         }
-
-        var size = PixelSize.FromSize(window.ClientSize, screen.Scaling);
-        window.Position = At(screen.WorkingArea, size, screen.Scaling, AtBottom, Icon(screen));
     }
 
-    // The menu bar icon in pixels on macOS, else null.
-    private static PixelRect? Icon(Screen screen)
-    {
-        if (!OperatingSystem.IsMacOS() || MacStatusItem.Frame(screen.Bounds.Height / screen.Scaling) is not { } frame)
-        {
-            return null;
-        }
-
-        return PixelRect.FromRect(frame, screen.Scaling);
-    }
+    // The menu bar icon in the screen's units on macOS, else null.
+    private static PixelRect? Icon(Screen screen, double scaling) =>
+        MacStatusItem.Frame(screen.Bounds.Height / scaling) is { } frame ? PixelRect.FromRect(frame, scaling) : null;
 }

@@ -2,7 +2,7 @@ using System.Reflection;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Platform;
-using Keypaste.Desktop.Theme;
+using Keypaste.Desktop.Theme.Tokens;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;

@@ -74,7 +74,11 @@ internal sealed class CopyableValue : FieldCell
     internal static readonly StyledProperty<string?> CopyWordProperty =
         AvaloniaProperty.Register<CopyableValue, string?>(nameof(CopyWord));
 
-    /// <summary>The clock <see cref="CheckShownFor"/> runs on, inherited so a test can set it on a window.</summary>
+    /// <summary>A control after its own actions, such as the field's ⋯ menu.</summary>
+    internal static readonly StyledProperty<Control?> MoreProperty =
+        AvaloniaProperty.Register<CopyableValue, Control?>(nameof(More));
+
+    /// <summary>The clock <see cref="CheckShownFor"/> and a revealed value's time run on, inherited so a test can set it on a window.</summary>
     internal static readonly AttachedProperty<TimeProvider> ClockProperty =
         AvaloniaProperty.RegisterAttached<CopyableValue, Control, TimeProvider>("Clock", TimeProvider.System, inherits: true);
 
@@ -82,46 +86,47 @@ internal sealed class CopyableValue : FieldCell
     internal static readonly AttachedProperty<ClipboardCountdown?> ClipboardProperty =
         AvaloniaProperty.RegisterAttached<CopyableValue, Control, ClipboardCountdown?>("Clipboard", null, inherits: true);
 
-    private readonly Button _copy;
+    private readonly FieldActionButton _copy;
     private readonly RevealButton _reveal;
-    private readonly Button _open;
-    private readonly KpIcon _copyGlyph = new() { Name = "CopyGlyph", Icon = "copy", Size = 14 };
-    private readonly KpIcon _copiedGlyph = new() { Name = "CopiedGlyph", Icon = "check", Size = 14, IsVisible = false };
+    private readonly FieldActionButton _open;
+    private readonly KpIcon _copyGlyph = new() { Name = "CopyGlyph", Icon = "copy", Classes = { "small" } };
+    private readonly KpIcon _copiedGlyph = new() { Name = "CopiedGlyph", Icon = "check", Classes = { "small" }, IsVisible = false };
     private ClipboardCountdown? _clipboard;
     private ITimer? _check;
+    private long _ignoreThrough;
+    private long _feedbackVersion;
+    private IPointer? _pressedPointer;
+    private SelectableTextBlock? _pressedText;
 
-    // Whether the cell is too narrow for the words, so the hover buttons show their icons only; their names and tooltips keep the words.
-    private bool _tight;
+    private readonly KpIcon _openGlyph = new() { Icon = "external-link", Classes = { "small" } };
+    private readonly TextBlock _openWord = new() { Text = Strings.Open, Classes = { "gives-way" } };
+    private readonly TextBlock _copyWord = new() { Text = Strings.Copy, Classes = { "gives-way" } };
 
-    // The actions' width with their words, measured while they last showed.
-    private double _wordsWidth;
-
-    // The value cell's padding and edge on both sides (Groups.axaml, FieldCell).
-    private const double _valueInset = 18;
-
-    // The space before a key hint, as its stack and the slot's columns lay it.
-    private const double _hintGap = 6;
+    private readonly KpIcon _copyHint = new() { Classes = { "key-hint" }, Icon = Platform.ShortcutText.ReturnIcon };
 
     public CopyableValue()
     {
-        _reveal = new RevealButton { Name = "RevealToggle", Classes = { "icon", "ghost", "sm" }, IsVisible = false };
-        _open = new Button { Name = "OpenButton", Classes = { "icon", "ghost", "sm" }, IsVisible = false, Content = new KpIcon { Icon = "external-link", Size = 14 } };
-        _glyphs = new Panel { Children = { _copyGlyph, _copiedGlyph } };
-        _copy = new Button { Name = "CopyButton", Classes = { "icon", "ghost", "sm" }, Content = _glyphs };
-        _copiedGlyph.Bind(KpIcon.ForegroundProperty, _copiedGlyph.GetResourceObservable("KpSuccess"));
-        Grid.SetColumn(_copy, 1);
-
-        // Copy keeps the slot's end whatever comes before it, so it is always in the same place.
-        Actions = new Grid
+        _reveal = new RevealButton { Name = "RevealToggle", IsVisible = false };
+        _open = new FieldActionButton
         {
-            ColumnDefinitions = new ColumnDefinitions("24,24"),
-            ColumnSpacing = 4,
-            Children = { _reveal, _open, _copy, _editHint },
+            Name = "OpenButton",
+            IsVisible = false,
+            Content = new StackPanel { Classes = { "action-words" }, Children = { _openGlyph, _openWord } },
         };
-        Grid.SetColumn(_editHint, 3);
+        _copy = new FieldActionButton
+        {
+            Name = "CopyButton",
+            Content = new StackPanel
+            {
+                Classes = { "action-words" },
+                Children = { new Panel { Children = { _copyGlyph, _copiedGlyph } }, _copyWord, _copyHint },
+            },
+        };
+        _copiedGlyph.Bind(KpIcon.ForegroundProperty, _copiedGlyph.GetResourceObservable("KpSuccess"));
+        Actions = new StackPanel { Classes = { "slot-buttons" }, Children = { _reveal, _open, _copy } };
+        DressButtons();
 
-        _copy.Click += OnCopyClicked;
-        _open.Click += OnOpenClicked;
+        AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnReleasedOverText, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(SelectableTextBlock.CopyingToClipboardEvent, OnCopyingSelection, RoutingStrategies.Bubble);
         NameIcons();
@@ -151,6 +156,12 @@ internal sealed class CopyableValue : FieldCell
     {
         get => GetValue(WordsProperty);
         set => SetValue(WordsProperty, value);
+    }
+
+    internal Control? More
+    {
+        get => GetValue(MoreProperty);
+        set => SetValue(MoreProperty, value);
     }
 
     internal string? CopyWord
@@ -195,6 +206,11 @@ internal sealed class CopyableValue : FieldCell
     /// <summary>Whether the copy icon shows its check.</summary>
     internal bool ShowsCheck => _copiedGlyph.IsVisible;
 
+    protected override bool SaysCopied => ShowsCheck;
+
+    private SelectableTextBlock? TextCell =>
+        Content is SelectableTextBlock cell ? cell : (Content as ILogical)?.GetLogicalDescendants().OfType<SelectableTextBlock>().FirstOrDefault();
+
     /// <summary>The masked cell it holds, which the eye shows and hides.</summary>
     private RevealedValue? MaskedCell =>
         Content is RevealedValue cell ? cell : (Content as ILogical)?.GetLogicalDescendants().OfType<RevealedValue>().FirstOrDefault();
@@ -219,15 +235,11 @@ internal sealed class CopyableValue : FieldCell
 
         // A value built inside its content after the content was set, as a template's is, is found once it is in the tree.
         AimReveal();
-
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _check?.Dispose();
-        _check = null;
         Listen(null);
-        HideCheck();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -237,24 +249,56 @@ internal sealed class CopyableValue : FieldCell
 
         base.OnPropertyChanged(change);
 
+        if (change.Property == DataContextProperty || change.Property == CommandProperty
+            || change.Property == CommandClickProperty || change.Property == SubjectProperty)
+        {
+            ResetField();
+        }
+
         if (change.Property == SubjectProperty || change.Property == CopyTipProperty || change.Property == ClickVerbProperty)
         {
             NameIcons();
         }
-        else if (change.Property == WordsProperty)
+
+        if (change.Property == WordsProperty)
         {
-            _tight = false;
             DressButtons();
             ShowOpen();
         }
-        else if (change.Property == ClickIconProperty || change.Property == CopyWordProperty || change.Property == ClickVerbProperty || change.Property == KeyHintsProperty)
+        else if (change.Property == KeyHintsProperty)
         {
-            _tight = false;
-            DressButtons();
+            _reveal.KeyHint = KeyHints ? Platform.ShortcutText.Chord("R") : null;
+        }
+        else if (change.Property == MoreProperty)
+        {
+            var buttons = (StackPanel)Actions!;
+
+            if (change.OldValue is Control before)
+            {
+                buttons.Children.Remove(before);
+            }
+
+            if (change.NewValue is Control more)
+            {
+                buttons.Children.Add(more);
+            }
+        }
+        else if (change.Property == ClickIconProperty)
+        {
+            _openGlyph.Icon = ClickIcon;
+        }
+        else if (change.Property == CopyWordProperty || change.Property == ClickVerbProperty)
+        {
+            _openWord.Text = ClickVerb ?? Strings.Open;
+            UpdateCopyWord();
         }
         else if (change.Property == ContentProperty || change.Property == MaskedProperty)
         {
             AimReveal();
+        }
+        else if (change.Property == CommandProperty)
+        {
+            _copy.Command = Command;
         }
         else if (change.Property == CommandClickProperty)
         {
@@ -268,6 +312,7 @@ internal sealed class CopyableValue : FieldCell
                 opens.CanExecuteChanged += OnOpenChanged;
             }
 
+            _open.Command = CommandClick;
             ShowOpen();
         }
         else if (change.Property == ClipboardProperty && this.IsAttachedToVisualTree())
@@ -284,6 +329,7 @@ internal sealed class CopyableValue : FieldCell
         }
 
         _clipboard = clipboard;
+        ResetField();
 
         if (_clipboard is not null)
         {
@@ -291,24 +337,84 @@ internal sealed class CopyableValue : FieldCell
         }
     }
 
-    // A copy lands under the label it was made with, which is the field's own, so whichever route copied it the field's icon says so.
-    private void OnLanded(string label)
+    private void ResetField()
     {
-        if (Subject is { Length: > 0 } subject && string.Equals(label, subject, StringComparison.Ordinal))
+        // A release or an unfinished selection belongs to the item where it started.
+        if (_pressedPointer?.Captured is Visual target && this.IsVisualAncestorOf(target))
         {
-            Dispatcher.UIThread.Post(ShowCheck);
+            _pressedPointer.Capture(null);
+        }
+
+        _pressedPointer = null;
+        _pressedText = null;
+        _copy.CancelPress();
+        _reveal.CancelPress();
+        _open.CancelPress();
+        if (TextCell is { } text)
+        {
+            text.SelectionStart = 0;
+            text.SelectionEnd = 0;
+        }
+
+        _ignoreThrough = _clipboard?.CopyRequests ?? 0;
+        _feedbackVersion++;
+        ClearCheck();
+    }
+
+    private void ClearCheck()
+    {
+        _check?.Dispose();
+        _check = null;
+        if (ShowsCheck)
+        {
+            HideCheck();
         }
     }
 
-    private void ShowCheck()
+    // A menu, shortcut or selection can also send a copy under this field's label.
+    private void OnLanded(string label, long request, CopySource? source)
     {
+        if (request <= _ignoreThrough)
+        {
+            return;
+        }
+
+        // A later success supersedes even a check still waiting for the UI thread.
+        var version = ++_feedbackVersion;
+        var matches = Subject is { Length: > 0 } subject && string.Equals(label, subject, StringComparison.Ordinal)
+            && ReferenceEquals(source, (DataContext as ICountsCopies)?.CopySource);
+        if (matches || ShowsCheck)
+        {
+            Dispatcher.UIThread.Post(() => UpdateCheck(version, matches));
+        }
+    }
+
+    private void UpdateCheck(long version, bool matches)
+    {
+        if (_feedbackVersion != version)
+        {
+            return;
+        }
+
+        if (!matches)
+        {
+            ClearCheck();
+            return;
+        }
+
         PseudoClasses.Set(":copied", true);
         _copyGlyph.IsVisible = false;
         _copiedGlyph.IsVisible = true;
-        _copyWord.Text = Strings.Copied;
+        UpdateCopyWord();
         _check?.Dispose();
         _check = GetValue(ClockProperty).CreateTimer(
-            _ => Dispatcher.UIThread.Post(HideCheck),
+            _ => Dispatcher.UIThread.Post(() =>
+            {
+                if (_feedbackVersion == version)
+                {
+                    HideCheck();
+                }
+            }),
             null,
             CheckShownFor,
             Timeout.InfiniteTimeSpan);
@@ -319,91 +425,27 @@ internal sealed class CopyableValue : FieldCell
         PseudoClasses.Set(":copied", false);
         _copyGlyph.IsVisible = true;
         _copiedGlyph.IsVisible = false;
-        _copyWord.Text = CopyWord ?? Strings.Copy;
+        UpdateCopyWord();
     }
 
-    private readonly TextBlock _copyWord = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-
-    private readonly TextBlock _copyHint = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Classes = { "key-hint" }, Text = "↵" };
-
-    private readonly TextBlock _editHint = new() { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Classes = { "key-hint" }, IsVisible = false };
-
-    /// <summary>Whether the row holds the keyboard, so its buttons show with their keys: Reveal ⌘R, Copy ↵, and Edit ⌘E or Return twice.</summary>
-    internal static readonly StyledProperty<bool> KeyHintsProperty =
-        AvaloniaProperty.Register<CopyableValue, bool>(nameof(KeyHints));
-
-    internal bool KeyHints
+    private void UpdateCopyWord()
     {
-        get => GetValue(KeyHintsProperty);
-        set => SetValue(KeyHintsProperty, value);
-    }
-    private readonly Panel _glyphs;
-
-    /// <summary>Gives the hover buttons' words up for their icons while the words would not fit beside the value, and takes them back once they do.</summary>
-    /// <remarks>Decided on the width the cell is given, not the one it is offered while measured, which can be wider.</remarks>
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        if (Words && Actions is Control actions)
-        {
-            if (!_tight)
-            {
-                _wordsWidth = actions.DesiredSize.Width;
-            }
-
-            // Beside the value, not merely inside the cell. A hidden value keeps the room a long secret takes whether or not it
-            // is shown, so the buttons never change as a reveal starts or ends: what they look like and what they publish says nothing of the value's length.
-            var value = (Content as Control)?.GetSelfAndVisualDescendants().OfType<RevealedValue>().FirstOrDefault() is { } masked
-                ? masked.RoomForASecret
-                : 0;
-            // The keys a focused row adds after the words never take the words away: they are counted out.
-            var hints = KeyHints ? _reveal.HintWidth + (_copyHint.Parent is null ? 0 : _copyHint.DesiredSize.Width + _hintGap) + (_editHint.IsVisible ? _editHint.DesiredSize.Width + _hintGap : 0) : 0;
-            var tight = _wordsWidth - hints + SlotSpacing + value + _valueInset > finalSize.Width;
-
-            // Dressing them again invalidates the measure, so the layout pass runs once more with the new buttons before anything is drawn.
-            if (tight != _tight)
-            {
-                _tight = tight;
-                DressButtons();
-            }
-        }
-
-        return base.ArrangeOverride(finalSize);
+        _copyWord.Text = ShowsCheck ? Strings.Copied : CopyWord ?? Strings.Copy;
+        RemeasureWords();
     }
 
-    /// <summary>Draws the buttons as faint icons, or as DESIGN's hover buttons with their words, icons only while the words don't fit.</summary>
     private void DressButtons()
     {
-        var words = Words && !_tight;
         Classes.Set("words", Words);
-        _reveal.ShowsWord = words;
-        var openIcon = new KpIcon { Icon = ClickIcon, Size = 14 };
-        _open.Content = words
-            ? new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { openIcon, new TextBlock { Text = ClickVerb ?? Strings.Open, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center } } }
-            : openIcon;
-        _copyWord.Text = _copiedGlyph.IsVisible ? Strings.Copied : CopyWord ?? Strings.Copy;
-        _copy.Content = null;
-        (_glyphs.Parent as StackPanel)?.Children.Clear();
-        var hints = words && KeyHints;
-        (_copyHint.Parent as StackPanel)?.Children.Remove(_copyHint);
-        _copy.Content = words
-            ? hints
-                ? new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { _glyphs, _copyWord, _copyHint } }
-                : new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, Children = { _glyphs, _copyWord } }
-            : _glyphs;
-        _reveal.KeyHint = hints ? Platform.ShortcutText.Chord("R") : null;
-        _editHint.Text = Platform.ShortcutText.EditHint;
-        _editHint.IsVisible = hints;
+        _reveal.ShowsWord = Words;
 
         foreach (var button in new Button[] { _reveal, _open, _copy })
         {
-            button.Classes.Set("icon", !words);
-            button.Classes.Set("hover-button", words);
+            button.Classes.Set("icon", !Words);
+            button.Classes.Set("ghost", !Words);
+            button.Classes.Set("sm", !Words);
+            button.Classes.Set("hover-button", Words);
         }
-
-        // Words lay Reveal, Open and Copy side by side; icons share the slot's first place, as only one of the eye and open shows.
-        ((Grid)Actions!).ColumnDefinitions = new ColumnDefinitions(words ? "Auto,Auto,Auto,Auto" : "24,24,0");
-        Grid.SetColumn(_open, words ? 1 : 0);
-        Grid.SetColumn(_copy, words ? 2 : 1);
     }
 
     private void NameIcons()
@@ -428,34 +470,36 @@ internal sealed class CopyableValue : FieldCell
 
     private void OnOpenChanged(object? sender, EventArgs e) => ShowOpen();
 
-    // A masked value opens only through DESIGN's hover buttons, as a Note's Open does; its text is never clicked.
-    private void ShowOpen() => _open.IsVisible = (!Masked || Words) && CommandClick?.CanExecute(null) == true;
-
-    private void OnCopyClicked(object? sender, RoutedEventArgs e)
+    // A masked value opens only through its explicit hover button. Its text is never clicked.
+    private void ShowOpen()
     {
-        e.Handled = true;
-        Copy();
+        _open.IsVisible = (!Masked || Words) && CommandClick?.CanExecute(null) == true;
+        RemeasureWords();
     }
 
-    private void OnOpenClicked(object? sender, RoutedEventArgs e)
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        e.Handled = true;
-
-        if (CommandClick is { } open && open.CanExecute(null))
+        if (e.Source is Visual source && e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
         {
-            open.Execute(null);
+            _pressedPointer = e.Pointer;
+            _pressedText = source.FindAncestorOfType<SelectableTextBlock>(includeSelf: true);
         }
     }
 
     // A ⌘-click on the text opens what it names, as a link would; any other click is the text's own, to select.
     private void OnReleasedOverText(object? sender, PointerReleasedEventArgs e)
     {
-        if (CommandClick is { } open
+        var pressed = _pressedText;
+        var samePointer = ReferenceEquals(_pressedPointer, e.Pointer);
+        _pressedPointer = null;
+        _pressedText = null;
+        if (samePointer && pressed is not null && CommandClick is { } open
             && e.InitialPressMouseButton == MouseButton.Left
             && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)
             && e.Source is Visual source
-            && (source as SelectableTextBlock ?? source.FindAncestorOfType<SelectableTextBlock>()) is { } text
-            && this.IsVisualAncestorOf(text)
+            && ReferenceEquals(pressed, source.FindAncestorOfType<SelectableTextBlock>(includeSelf: true))
+            && this.IsVisualAncestorOf(pressed)
+            && new Rect(pressed.Bounds.Size).Contains(e.GetPosition(pressed))
             && open.CanExecute(null))
         {
             open.Execute(null);
@@ -468,7 +512,7 @@ internal sealed class CopyableValue : FieldCell
         {
             e.Handled = true;
             _ = DataContext is ICountsCopies item
-                ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(selection, Subject ?? Strings.Selection))
+                ? item.CopyCountedAsync(clipboard, () => clipboard.CopyAsync(selection, Subject ?? Strings.Selection, item.CopySource))
                 : clipboard.CopyAsync(selection, Subject ?? Strings.Selection);
         }
     }

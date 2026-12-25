@@ -97,6 +97,22 @@ public sealed class ApproverValueProtocolTests : IDisposable
 
         var value = _log.Lines().First(line => line.GetProperty("tool").GetString() == AuditTools.Value);
         Assert.Equal(ValueRequestRules.TypedByThePerson, value.GetProperty("origin").GetString());
+        Assert.Equal("agent", value.GetProperty("actor").GetString());
+        LogHoldsNo(_typed);
+    }
+
+    /// <summary>A typed value goes to one judgement of one run: overtaken by another program's save, that run is refused and the value is gone.</summary>
+    [Fact]
+    public async Task A_run_that_took_a_typed_value_when_another_program_saves_is_judged_once()
+    {
+        Typing(ValueAction.UseOnce);
+        await AskAsync("acme", "dev", "STRIPE_KEY");
+        _rules.NextRead = () => ForeignEdit.InFile(VaultPath, _master, database => database.RootGroup.Notes = "saved elsewhere");
+
+        var run = await RunAsync(["STRIPE_KEY", "DATABASE_URL"]).WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        Assert.Equal((AuditMethod.VaultChanged, 0), (run.Method, run.Set.Variables.Count));
+        Assert.Empty(_authority.Line.WaitingForReload);
         LogHoldsNo(_typed);
     }
 
@@ -411,6 +427,9 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Equal(3, _channel.ValuePrompts.Count);
         var cleared = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
         Assert.Contains("let claude-code ask again for STRIPE_KEY", cleared.GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Equal("person", cleared.GetProperty("actor").GetString());
+        Assert.Equal(_agent, cleared.GetProperty("args").GetProperty("agent").GetString());
+        Assert.False(cleared.GetProperty("client").TryGetProperty("label", out _));
     }
 
     [Fact]
@@ -612,6 +631,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
         Assert.Equal(_typed, reply.Set.Variables.Single(variable => variable.Key == "STRIPE_KEY").Value);
         Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "STRIPE_KEY"), "STRIPE_KEY")));
+        Assert.Equal("terminal", Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Value).GetProperty("actor").GetString());
         LogHoldsNo(_typed);
     }
 
@@ -672,13 +692,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
             return new AgentSave(AgentSaveOutcome.Locked, "the vault is locked");
         }
 
-        if (!apply(_vault))
-        {
-            return AgentSave.Unchanged;
-        }
-
-        _vault.Save();
-        return AgentSave.Saved;
+        return OwnersWrite.To(_vault, apply);
     }
 
     private T Reopened<T>(Func<Vault, T> read)

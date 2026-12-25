@@ -64,7 +64,7 @@ internal sealed class ListEntryNamesTool(
 
         // Still audited when the client stops waiting or a source throws: a listing nobody collected is still an access
         // that was attempted, and law 3 makes no exception for it.
-        var answers = await BridgeVaults.EachAsync(vaults.Routes, names => names.ListAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        var answers = await vaults.EachAsync(vaults.Routes, names => names.ListAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
         List<(VaultRoute Route, List<ListedEntry> Names, bool Complete)> shown = [];
 
         foreach (var (route, listing) in answers)
@@ -81,7 +81,7 @@ internal sealed class ListEntryNamesTool(
 
             if (listing.Availability != VaultAvailability.Available)
             {
-                if (!listing.Recorded && !Recorded(Denial(client, listing.RefusalMethod, listing.AuditReason ?? listing.Reason, route.Key)))
+                if (!listing.Recorded && !listing.Recording && !Recorded(Denial(client, listing.RefusalMethod, listing.AuditReason ?? listing.Reason, route.Key)))
                 {
                     return ToolResults.Refuse(ToolText.AuditUnavailable);
                 }
@@ -116,6 +116,11 @@ internal sealed class ListEntryNamesTool(
             return ToolResults.Refuse(vaults.Several
                 ? string.Join("\n\n", answers.Select(answer => ToolText.InVault(answer.Route.Vault!.Name, answer.Listing.Reason)))
                 : answers[0].Listing.Reason);
+        }
+
+        if (vaults.WithholdPartialResults(answers, cancellationToken))
+        {
+            return ToolResults.Refuse(ToolText.LookupWithdrawn);
         }
 
         foreach (var (route, names, _) in shown)

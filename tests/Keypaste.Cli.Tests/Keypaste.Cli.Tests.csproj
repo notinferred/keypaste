@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,6 +30,10 @@
     <Compile Include="../Keypaste.Core.Tests/FakeAgentRules.cs" Link="FakeAgentRules.cs" />
     <!-- The core's owner on a real pipe, for the owners these tests start. -->
     <Compile Include="../Keypaste.Core.Tests/ServedOwner.cs" Link="ServedOwner.cs" />
+    <!-- A pipe this process may not connect to, for what a command says when the app turns it away. -->
+    <Compile Include="../Keypaste.Core.Tests/RefusingPipe.cs" Link="RefusingPipe.cs" />
+    <!-- The socket a crashed app leaves, for what a command says when only that is there. -->
+    <Compile Include="../Keypaste.Core.Tests/LeftSocket.cs" Link="LeftSocket.cs" />
     <!-- The software YubiKey the core's hardware-key tests prove against KeePassXC's vectors, for a vault that needs one. -->
     <Compile Include="../Keypaste.Core.Tests/HardwareKeys/SoftwareYubiKey.cs" Link="HardwareKeys/SoftwareYubiKey.cs" />
     <!-- A vault's XML holding what another program wrote, as the core's tests make one. -->
@@ -46,6 +50,8 @@
   <ItemGroup>
     <!-- Every vault these open or create for writing takes a claim of its own. -->
     <Compile Include="../Keypaste.Core.Tests/ClaimedVault.cs" Link="ClaimedVault.cs" />
+    <!-- A person's read-only mark on a vault, put on and taken off as the core's tests do. -->
+    <Compile Include="../Keypaste.Core.Tests/ReadOnlyMark.cs" Link="ReadOnlyMark.cs" />
     <!-- Another KeePass program's edit, as the core's tests make one. -->
     <Compile Include="../Keypaste.Core.Tests/ForeignEdit.cs" Link="ForeignEdit.cs" />
     <!-- The vault keypaste 1.0.2 wrote, for the upgrade it gets on its first open. -->

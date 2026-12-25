@@ -96,17 +96,32 @@ public static class KeePassPlaceholders
     /// <summary>Fills in every placeholder a value holds from its own item's fields, or refuses it whole.</summary>
     /// <param name="value">The value as the vault holds it.</param>
     /// <param name="fields">Reads the item's fields, called at most once and only when a placeholder could fill in.</param>
+    /// <param name="draftField">The field being edited, if any. A reference back to it is a loop.</param>
     /// <returns>The filled value and what was filled in, or the refusal.</returns>
-    internal static PlaceholderFill Fill(string value, Func<PlaceholderFields> fields)
+    internal static PlaceholderFill Fill(string value, Func<PlaceholderFields> fields, string? draftField = null)
     {
         ArgumentNullException.ThrowIfNull(value);
         ArgumentNullException.ThrowIfNull(fields);
 
-        var filling = new Filling(fields);
+        var filling = new Filling(fields, draftField);
 
         return filling.Text(value, 1) is { } filled
             ? PlaceholderFill.Filled(filled.Text, filling.Parts)
             : PlaceholderFill.Refused(filling.Refusal!);
+    }
+
+    /// <summary>The item's fields <see cref="Fill"/> reads for a value, at any depth, up to the one that refuses it: a change to any of them changes what the value gives.</summary>
+    /// <param name="value">The value as the vault holds it.</param>
+    /// <param name="fields">Reads the item's fields, called at most once and only when a placeholder could fill in.</param>
+    /// <returns>Their names, such as <c>Password</c> or <c>API_KEY</c>.</returns>
+    internal static IReadOnlySet<string> Reads(string value, Func<PlaceholderFields> fields)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(fields);
+
+        var filling = new Filling(fields, null);
+        filling.Text(value, 1);
+        return filling.Reads;
     }
 
     /// <summary>The placeholders a value an edit writes plants, judged by name before any value is read.</summary>
@@ -417,11 +432,13 @@ public static class KeePassPlaceholders
     }
 
     /// <summary>One value's filling: each field filled in once, whatever fans out to it, and the first refusal.</summary>
-    private sealed class Filling(Func<PlaceholderFields> read)
+    private sealed class Filling(Func<PlaceholderFields> read, string? draftField)
     {
         private readonly Dictionary<string, FilledText> _filled = new(StringComparer.Ordinal);
-        private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+        // A draft replaces its field. Following a reference back to it must never release the previous value.
+        private readonly HashSet<string> _open = draftField is null ? new(StringComparer.Ordinal) : new(StringComparer.Ordinal) { draftField };
         private readonly List<string> _parts = [];
+        private readonly HashSet<string> _reads = new(StringComparer.Ordinal);
         private PlaceholderFields? _fields;
 
         /// <summary>Why the value was refused, once it was.</summary>
@@ -429,6 +446,9 @@ public static class KeePassPlaceholders
 
         /// <summary>Each distinct non-empty secret text filled in, innermost first: a known plain field's counts only once a placeholder in it filled something in.</summary>
         internal IReadOnlyList<string> Parts => _parts;
+
+        /// <summary>Each field a placeholder named, whether or not it could be read.</summary>
+        internal IReadOnlySet<string> Reads => _reads;
 
         private PlaceholderFields Fields => _fields ??= read();
 
@@ -491,6 +511,8 @@ public static class KeePassPlaceholders
             {
                 return Refuse(placeholder, _notFilled);
             }
+
+            _reads.Add(field);
 
             if (Fields.Value(field) is not { } value)
             {

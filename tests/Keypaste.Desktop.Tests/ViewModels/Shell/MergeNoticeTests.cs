@@ -1,0 +1,76 @@
+using Keypaste.Core;
+using Keypaste.Core.Agents;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Shell;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.ViewModels.Shell;
+
+/// <summary>What the shell says of a real merge of another program's save.</summary>
+[Trait("Level", "Integration")]
+public sealed class MergeNoticeTests
+{
+    private const string _agent = "claude-code";
+    private const string _changed = """{"acaf":1,"mode":"ask"}""";
+
+    [Fact]
+    public void A_merge_changing_a_retired_agent_record_carries_it_and_says_nothing_of_settings()
+    {
+        using var fixture = new TempVault();
+        var retired = new EntryName(ReservedGroups.Agents, _agent);
+        using var open = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+        Assert.True(open.WriteRecord(retired, AcafIds.Agent, "acaf", """{"acaf":1,"mode":"automatic"}"""));
+        open.Save();
+
+        using (var other = ClaimedVault.Open(fixture.Path_, TempVault.Password))
+        {
+            Assert.True(other.WriteRecord(retired, AcafIds.Agent, "acaf", _changed));
+            other.Save();
+        }
+
+        open.AddEntry(new VaultEntry { Title = "mine", Password = TempVault.ExamplePassword });
+        var merged = open.MergeAnotherSave();
+        using var copy = merged.Copy;
+
+        Assert.Equal(VaultMergeSaveOutcome.Saved, merged.Outcome);
+        Assert.Contains(_changed, copy!.ReadRecords(ReservedGroups.Agents, "acaf").Select(record => record.Value));
+
+        var said = MergeNotice.Saved(new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, merged.Report, [], true, DateTimeOffset.UnixEpoch));
+
+        Assert.DoesNotContain("settings", said, StringComparison.Ordinal);
+        Assert.DoesNotContain(_agent, said, StringComparison.Ordinal);
+    }
+
+    /// <summary>Each thing a merge could not keep both of is one sentence, three at most before the rest are counted, and the vault is named only when it is not the one on screen.</summary>
+    [Fact]
+    public void Each_change_both_copies_made_is_one_sentence()
+    {
+        static EntryName Item(string title) => new(string.Empty, title);
+        MergeResult Merged(VaultMergeReport report) => new(VaultMergeSaveOutcome.Saved, string.Empty, report, [Item("mine")], true, DateTimeOffset.UnixEpoch);
+
+        Assert.Equal("Merged another program's save.", MergeNotice.Saved(Merged(new VaultMergeReport(true, [], [], []))));
+        Assert.Equal("Merged another program's save of billing.kdbx.", MergeNotice.Saved(Merged(new VaultMergeReport(true, [], [], [])), "billing.kdbx"));
+
+        var conflict = Merged(new VaultMergeReport(true, [new MergeConflict(Item(".env.newsletter"), OpenCopyCurrent: true)], [], []) { Combined = [Item("GitHub")] });
+        Assert.Equal("Merged another program's save. .env.newsletter's older copy is in its History. GitHub's older copy is in its History.", MergeNotice.Saved(conflict));
+        Assert.Equal([".env.newsletter"], MergeNotice.MachineNames(conflict));
+
+        var kept = Merged(new VaultMergeReport(true, [], [new MergeKeptItem(Item("a"), true, true), new MergeKeptItem(Item("b"), false, false)], [new MergeRenamedGroup("Work", "Job")]) { ReplacedSmartGroups = ["Old", "Older"] });
+        Assert.Equal(
+            "Merged another program's save. a was deleted in one copy and changed in the other. It is in Trash. b was deleted in one copy and changed in the other. It was kept. "
+            + "Work was renamed in both copies. The name Job was not kept. 2 more were merged the same way.",
+            MergeNotice.Saved(kept));
+    }
+
+    /// <summary>A smart group both copies changed is named in the notice, which stays, since the earlier version is lost.</summary>
+    [Fact]
+    public void A_smart_group_both_copies_changed_is_named_and_the_notice_stays()
+    {
+        var report = new VaultMergeReport(true, [], [], []) { ReplacedSmartGroups = ["Work logins"] };
+        var merged = new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, [], true, DateTimeOffset.UnixEpoch);
+
+        Assert.Contains("Work logins", MergeNotice.Saved(merged), StringComparison.Ordinal);
+        Assert.True(MergeNotice.NamesAConflict(merged));
+    }
+}

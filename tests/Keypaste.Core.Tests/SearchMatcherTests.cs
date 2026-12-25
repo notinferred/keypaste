@@ -6,6 +6,40 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Unit")]
 public sealed class SearchMatcherTests
 {
+    [Fact]
+    public void Each_distinct_tag_keeps_its_own_marks_and_missing_requirements_still_reject_the_item()
+    {
+        var query = new SearchText
+        {
+            Words = ["blue"],
+            Tags = ["ops", "OPS"],
+            FieldWords = [new FieldWord(SearchField.Title, "desk")],
+        };
+        SearchName[] names =
+        [
+            new(SearchField.Tag, "Ops"),
+            new(SearchField.Username, "other"),
+            new(SearchField.Title, "Blue Desk"),
+            new(SearchField.Tag, "OPS"),
+            new(SearchField.Tag, "Ops"),
+        ];
+
+        var hit = SearchMatcher.Match(query, names);
+        Assert.NotNull(hit);
+        var match = EntryMatch.Of(new EntryName("North", "Blue Desk"), "id", hit, "https://example.test");
+        Assert.NotNull(match);
+        Assert.Equal(hit.Score, match.Score);
+        Assert.Equal(MatchedFields.Tag | MatchedFields.Title, match.Fields);
+        Assert.Equal(["Ops", "OPS"], match.Tags);
+        Assert.Equal(["Ops", null, "OPS"], match.Marks.Select(mark => mark.Tag));
+        Assert.Equal([new TextSpan(0, 4), new TextSpan(5, 4)], match.Marks[1].Spans);
+        Assert.All(match.Marks.Where(mark => mark.Tag is not null), mark => Assert.Equal([new TextSpan(0, 3)], mark.Spans));
+
+        Assert.Null(SearchMatcher.Match(query with { Tags = ["ops", "other"] }, names));
+        Assert.Null(SearchMatcher.Match(query with { FieldWords = [new FieldWord(SearchField.Username, "desk")] }, names));
+        Assert.Null(SearchMatcher.Match(query with { Words = ["blue", "missing"] }, names));
+    }
+
     [Theory]
     [InlineData("github prod", new[] { "github", "prod" })]
     [InlineData("  github\tprod \n", new[] { "github", "prod" })]
@@ -158,10 +192,10 @@ public sealed class SearchMatcherTests
     [Fact]
     public void People_compare_the_websites_host_as_written_and_its_whole_address()
     {
-        var names = SearchMatcher.PeopleNames(new EntryName("Work", "Mail"), "dan", "https://Mail.Example.com/inbox", ["finance"]);
+        var names = SearchMatcher.PeopleNames(new EntryName("Work", "Mail"), "alex", "https://Mail.Example.com/inbox", ["finance"]);
 
         Assert.Equal(
-            [(SearchField.Title, "Mail"), (SearchField.Group, "Work"), (SearchField.Username, "dan"), (SearchField.Host, "Mail.Example.com"), (SearchField.Url, "https://Mail.Example.com/inbox"), (SearchField.Tag, "finance")],
+            [(SearchField.Title, "Mail"), (SearchField.Group, "Work"), (SearchField.Username, "alex"), (SearchField.Host, "Mail.Example.com"), (SearchField.Url, "https://Mail.Example.com/inbox"), (SearchField.Tag, "finance")],
             names.Select(name => (name.Field, name.Text)));
         Assert.Equal(new TextSpan(8, 16), SearchMatcher.HostIn("https://Mail.Example.com/inbox"));
         Assert.Null(SearchMatcher.HostIn("not a website"));

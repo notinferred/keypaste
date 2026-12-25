@@ -139,7 +139,7 @@ public static class EnvReferenceResolution
 
                     if (named is not null)
                     {
-                        source = new EnvSource(line.Name, named.Name, entry.Field);
+                        source = new EnvSource(line.Name, named.Name, entry.Field) { Item = named.Uuid };
                         live |= named.RequiresLiveApproval;
                     }
 

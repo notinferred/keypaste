@@ -2,10 +2,13 @@ using Keypaste.Cli;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
-using Keypaste.Desktop.Tests.ViewModels;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
 namespace Keypaste.Consistency.Tests;
@@ -88,10 +91,10 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         var detail = screen.Model.Detail!;
 
         // The password's editor starts holding the stored value; the replacement is typed over it.
-        await detail.EditPartCommand.ExecuteAsync(ItemParts.Password);
+        detail.EditCommand.Execute(null);
         detail.NewPassword.Clear();
         Enter(detail.NewPassword, _typed);
-        await detail.KeepCommand.ExecuteAsync(null);
+        await detail.SaveCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 
@@ -114,17 +117,17 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         screen.Model.Selected = screen.Model.Rows.Single(row => row.Title == "github");
         var detail = screen.Model.Detail!;
 
-        await detail.EditPartCommand.ExecuteAsync(ItemParts.Username);
+        detail.EditCommand.Execute(null);
         detail.DraftUsername = "someone-else";
-        await detail.KeepCommand.ExecuteAsync(null);
+        await detail.SaveCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
         Assert.Equal(1, HistoryOf(fixture, string.Empty, "github"));
 
-        await detail.EditPartCommand.ExecuteAsync(ItemParts.Password);
+        detail.EditCommand.Execute(null);
         detail.NewPassword.Clear();
         Enter(detail.NewPassword, _typed);
-        await detail.KeepCommand.ExecuteAsync(null);
+        await detail.SaveCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
         Assert.Equal(2, HistoryOf(fixture, string.Empty, "github"));

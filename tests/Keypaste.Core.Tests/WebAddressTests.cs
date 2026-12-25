@@ -19,6 +19,15 @@ public sealed class WebAddressTests
         Assert.Equal(opened, address.AbsoluteUri);
     }
 
+    [Fact]
+    public void A_long_web_address_opens_whole()
+    {
+        var url = "https://example.com/?next=" + new string('a', 4_000);
+        Assert.True(WebAddress.TryOpenable(url, out var address));
+        Assert.Equal(url, address.AbsoluteUri);
+        Assert.False(WebAddress.TryOpenable(url + "\u200B", out _));
+    }
+
     [Theory]
     [InlineData("javascript:alert(1)")]
     [InlineData("JavaScript://%0aalert(1)")]

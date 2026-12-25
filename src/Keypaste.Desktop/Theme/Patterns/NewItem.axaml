@@ -1,0 +1,130 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls"
+        xmlns:plat="using:Keypaste.Desktop.Platform">
+
+  <!--
+    New item in place (Views/Items/NewItemSheet): the item pane's own parts (ItemPane.axaml) in
+    edit mode, and what only a new item draws.
+    Classes:
+      Border.new-item            the pane, drawn on the item pane's own ground
+      Button.change-kind         the header tile opens the kind menu
+      FieldCell.new-title        the title on its edit line, the danger line once refused, up to 420 wide, its words in the sans
+      FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard
+      Grid.row-help              a line under a row, its words past the name column: the label size in dim; problem, in the danger colour
+      TextBlock.value.built      a value built from the other fields, said in words in muted
+      UserControl.awaits-keyboard  every box in it stays at rest while what is typed lands in another app (KeyboardHold)
+      ComboBox.field-pick        a quiet choice at the start of the value cell
+      Button.row-action          a row's quiet button with its icon and words, 26 high, at the row's end
+  -->
+
+  <!-- Every icon a new item's buttons and notes draw at the small size. -->
+  <Style Selector=":is(Button) > ctl|KpIcon.small, StackPanel.icon-label > ctl|KpIcon.small, Grid.note-line > ctl|KpIcon.small, DockPanel > ctl|KpIcon.small">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+  </Style>
+
+  <!-- The button owns the menu and the focus ring. The tile draws its own fill in every button state. -->
+  <Style Selector="Button.change-kind">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.change-kind /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.change-kind:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.change-kind:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <!-- The title being named: the sans, on the edit line, no wider than the drawing's 420. -->
+  <Style Selector="ctl|FieldCell.new-title > TextBox.item-title">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+
+  <!-- A paired browser's New login may come up while the system keeps the keyboard in the browser: no line to type on, no caret and no selection, as a box
+       styled awaits-keyboard itself (Inputs.axaml). The focus is kept, and a refusal's red line stays. -->
+  <Style Selector=":is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] ctl|FieldCell.new-title:not(:error) /template/ Border#Cell">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
+  </Style>
+  <Style Selector=":is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] Border.fields ctl|FieldRow.item-field.draft:not(:error):focus-within /template/ Border#Surface,
+                   :is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] Border.fields ctl|FieldRow.item-field.draft:error:keyboard-edit /template/ Border#ErrorFocus">
+    <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
+  </Style>
+  <Style Selector=":is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] Border.fields ctl|FieldRow.item-field.draft:not(:error):focus-within /template/ Border#Rule">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <!-- One rule: with TextBox alone in it, no box loses its caret. -->
+  <Style Selector=":is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] TextBox,
+                   :is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] AutoCompleteBox /template/ TextBox#PART_TextBox">
+    <Setter Property="CaretBrush" Value="Transparent" />
+    <Setter Property="SelectionBrush" Value="Transparent" />
+  </Style>
+  <Style Selector=":is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] ctl|MaskedInput /template/ ctl|SecretEditor#PART_Editor">
+    <Setter Property="CaretBrush" Value="Transparent" />
+  </Style>
+
+  <!-- A row's link, such as Add setup key…, at the value's size. -->
+  <Style Selector="ctl|FieldCell > Button.link">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+  </Style>
+  <!-- The rows stand lower under the header than an item's, under the empty line the hint leaves. -->
+  <Style Selector="Border.new-item StackPanel.fields-block">
+    <Setter Property="Margin" Value="{StaticResource KpNewItemRowsMargin}" />
+  </Style>
+  <!-- A new item's value takes its cell's width: its buttons are the row's, so the cell keeps no slot for icons. -->
+  <Style Selector="ctl|FieldCell.no-slot /template/ ctl|HoverActions#Slot">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <!-- A bare secret field keeps room at its end for its eye, which reaches past its words. -->
+  <Style Selector="ctl|FieldCell.in-place > ctl|MaskedInput.bare, ctl|FieldCell.in-place > Panel > ctl|MaskedInput.bare,
+                   ctl|FieldCell.in-place > ctl|ValueAndType > Panel > ctl|MaskedInput.bare">
+    <Setter Property="Padding" Value="{StaticResource KpEyeRoom}" />
+  </Style>
+  <!-- Its lines once shown, its eye beside the first. -->
+  <Style Selector="ctl|MaskedInput.lines">
+    <Setter Property="DrawsLines" Value="True" />
+  </Style>
+  <Style Selector="ctl|MaskedInput.lines /template/ Button#PART_Eye">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="RenderTransform" Value="{StaticResource KpEyeToFirstLine}" />
+  </Style>
+  <!-- A value typed in the clear: six lines, then it scrolls. -->
+  <Style Selector="ctl|FieldCell.in-place > TextBox.lines, ctl|FieldCell.in-place > Panel > TextBox.lines,
+                   ctl|FieldCell.in-place > ctl|ValueAndType > Panel > TextBox.lines, AutoCompleteBox.lines /template/ TextBox#PART_TextBox">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="MaxLines" Value="6" />
+    <Setter Property="ctl:LineScroll.IsOn" Value="True" />
+  </Style>
+  <!-- A line under a row, its words past the name column, where the value's start. -->
+  <Style Selector="Grid.row-help">
+    <Setter Property="Margin" Value="{StaticResource KpRowHelpMargin}" />
+  </Style>
+  <Style Selector="Grid.row-help > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Grid.row-help.problem > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector=":is(TextBlock).value.built">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
+  <Style Selector="ComboBox.quiet.field-pick">
+    <Setter Property="Padding" Value="{StaticResource KpCellInset}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <!-- Generate in the password's row: quiet, 26 high, the wand before its word. -->
+  <Style Selector="Button.row-action">
+    <Setter Property="Height" Value="{StaticResource KpRowActionHeight}" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+
+  <Style Selector="StackPanel.icon-label > ctl|KpIcon, StackPanel.icon-label > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+</Styles>

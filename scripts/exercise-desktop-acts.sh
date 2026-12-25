@@ -14,8 +14,8 @@
 #
 # The acts, in order, and the acts each needs:
 #   first-run      KeePassXC's database offered by the vault screen with no terms asked, chosen
-#                  and unlocked, no agreement or crash-report answer in app.toml, and Diagnostics saying crash
-#                  reports are off
+#                  and unlocked, no agreement or crash-report answer in app.toml, and Diagnostics saying no
+#                  crash reports wait
 #   field          a key kept as a custom field from the item's pane                                  first-run
 #   notes-flag     a KEY=value line in notes flagged in Security's recommendations and moved to a field first-run
 #   project-run    the item tagged into a project in the app, its folder sealed and allowed with      field
@@ -143,7 +143,7 @@ evidence_first_run() {
   if [ -z "$chosen" ]; then contradict 'the app unlocked and chose no vault for agents and the CLI in app.toml'
   elif [ "$(path_key "$chosen" "$platform")" != "$(path_key "$vault" "$platform")" ]; then
     contradict "the app chose $chosen, not KeePassXC's $vault"
-  # Crash reports stay off until the person turns them on and agrees, so a first run answers nothing for them.
+  # Only the person's own switch writes an answer about crash reports, so a first run leaves none.
   elif [ -n "$crash" ]; then contradict "with nothing asked, app.toml says send_crash_reports = $crash"
   # The terms are asked at an online service's first use, and opening a vault uses none.
   elif [ -n "$terms" ]; then contradict "with no online service used, app.toml records the terms of use of $terms as agreed"
@@ -547,9 +547,6 @@ unlock_with() { drive focus id:Password && drive type "$1" && drive key Return &
 # The vault the app chose for agents and the CLI: app.toml's vault, whose line ends in a comment and whose value holds
 # no quote or backslash (TomlWriter).
 chosen_vault() { sed -n 's/^vault = "\([^"]*\)".*$/\1/p' "$HOME_DIR/app.toml" 2> /dev/null | head -n 1; }
-# The project's page: Projects opens the vault's first project, its only one here.
-open_project() { go PlaceEnvironments && drive wait id:ProjectTitle 30; }
-
 # clear_secret <length>: empties the secret field being edited, whose caret starts after its stored value; the editor has
 # no selection, so Home and then Delete once for each character.
 clear_secret() {
@@ -1130,15 +1127,15 @@ act_first_run() {
   attempt settings go RailSettings || return 1
   attempt about go SectionAbout || return 1
   attempt diagnostics drive invoke id:OpenDiagnostics || return 1
-  # Nothing turned crash reports on, so Diagnostics keeps none.
-  attempt crash-reports-none says id:CrashReportsSummary 'Send crash reports is off, so none are kept.' || return 1
+  # Crash reports are on by default, and nothing has crashed.
+  attempt crash-reports-none says id:CrashReportsSummary 'No crash reports are waiting to be sent.' || return 1
 }
 
 act_field() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # Add field starts one new hidden row in place, its name taking the keyboard; its value is the secret editor beside it,
-  # which a click gives the keyboard, and Return keeps the row with one save.
+  # Add field opens Edit with one new hidden row, its name taking the keyboard; its value is the secret editor beside it,
+  # which a click gives the keyboard, and Return saves the edit once.
   attempt add-field drive invoke id:AddEditedField || return 1
   attempt name drive set-named id:EditedFieldName "$FIELD" || return 1
   attempt value-focus drive click id:EditedFieldValue || return 1
@@ -1159,17 +1156,26 @@ act_notes_flag() {
 act_project_run() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # On macOS the Add tag prompt is the click target because the row centre can miss it.
-  local tags_target=id:TagsRow
-  if [ "$PLATFORM" = macos ]; then tags_target=id:NoTags; fi
-  attempt edit drive click "$tags_target" || return 1
+  # An item with no tags shows no Tags row, so the item's menu's Add tag opens Edit with it. The first Save only says which
+  # project the tag puts the item in, and the second writes it.
+  attempt actions drive invoke id:EntryMenu || return 1
+  attempt edit drive click id:AddTagFromPane || return 1
+  # Windows once showed no tag box after this click. Choosing the row without the pointer tells a click that missed the row, or
+  # the popup handing activation back, from an editor the app closed as the keyboard returned to the menu's button.
+  if ! attempt tag-box drive wait id:EditTag 10; then
+    fact add_tag_click "no tag box"
+    attempt actions-again drive invoke id:EntryMenu || return 1
+    attempt edit-again drive invoke id:AddTagFromPane || return 1
+    if attempt tag-box-again drive wait id:EditTag 10; then fact add_tag_invoke "tag box"; else fact add_tag_invoke "no tag box"; fi
+    return 1
+  fi
   attempt tag drive set-named id:EditTag "env:$PROJECT" || return 1
-  attempt add-tag drive invoke id:EditAddTag || return 1
-  # The first click away names the project. The second saves without starting another edit.
-  attempt save-asks drive click id:EditHint || return 1
+  attempt tag-focus drive click id:EditTag || return 1
+  attempt add-tag drive key Return || return 1
+  attempt save-asks drive invoke id:SaveEdit || return 1
   attempt project-line drive find-prefix "env:$PROJECT puts " || return 1
-  saved tagged_ms confirm-tag drive click id:EditHint || return 1
-  attempt project open_project || return 1
+  saved tagged_ms confirm-tag drive invoke id:SaveEdit || return 1
+  attempt project open_project "$PROJECT" || return 1
   attempt key-row drive find "$FIELD" || return 1
   # Export .env.keypaste… opens a save dialog no driver reaches, so the folder is linked from the terminal, with the app locked.
   attempt lock drive invoke id:LockButton || return 1
@@ -1180,7 +1186,7 @@ act_project_run() {
   fact seal_line "$(grep -v '^[[:space:]]*$' "$RUN_DIR/.env.keypaste" | tail -n 1 | tr -d "$CR")"
   fact allowed_directory "$(allowed_directory)"
   attempt unlock unlock_with "$PASSWORD" || return 1
-  attempt project-again open_project || return 1
+  attempt project-again open_project "$PROJECT" || return 1
   attempt allowed-list drive find id:AllowedFolders || return 1
   run_child
 }
@@ -1188,15 +1194,15 @@ act_project_run() {
 act_edit_rerun() {
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # macOS checks the named row owns the click and its editor has focus before typing.
-  local edit_action=click
-  if [ "$PLATFORM" = macos ]; then edit_action=edit-field; fi
-  attempt edit drive "$edit_action" "$FIELD" || return 1
+  # Edit opens every field with its stored value loaded; the item's one custom field's value takes the keyboard with the caret
+  # after it, the value is emptied, the new one typed, and Return saves the edit.
+  attempt edit drive invoke id:EditItem || return 1
+  attempt value-focus drive focus id:EditedFieldValue || return 1
   attempt value-clear clear_secret "${#VALUE1}" || return 1
   attempt value drive type "$VALUE2" || return 1
   saved replaced_ms save drive key Return || return 1
   fact field_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
-  attempt project open_project || return 1
+  attempt project open_project "$PROJECT" || return 1
   run_child
 }
 
@@ -1207,7 +1213,7 @@ act_connect() {
   attempt offered drive wait "$TOOL" 90 || return 1
   attempt choose drive select "$TOOL" || return 1
   attempt connect drive invoke id:ConnectTool || return 1
-  attempt plan drive read id:ConnectNote || return 1
+  attempt plan drive read id:ConnectLines || return 1
   attempt run-it drive invoke id:RunConnection || return 1
   attempt registered wait_registration 60 || return 1
   attempt close-sheet drive invoke id:CloseSheet || return 1
@@ -1285,14 +1291,14 @@ act_restore() {
   # A revision: the newest the item's history keeps holds the value edit-rerun replaced.
   attempt items go PlaceAll || return 1
   attempt choose drive select "$ENTRY_FIELD" || return 1
-  # History sits in Details, closed at the foot of the item's pane.
-  attempt details drive check id:DetailsToggle on || return 1
-  attempt history drive invoke id:HistoryToggle || return 1
+  # History opens from the item's menu in place of the fields, and Back to fields returns.
+  attempt actions drive invoke id:EntryMenu || return 1
+  attempt history drive click id:HistoryToggle || return 1
   attempt revision drive select-nth id:Revisions 1 || return 1
   # That revision holds the item's project tags as they are, so Restore this writes it without asking first.
   saved revision_ms restore-revision drive invoke id:RestoreRevision || return 1
   fact revision_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
-  attempt hide-history drive invoke id:HistoryToggle || return 1
+  attempt hide-history drive invoke id:BackToFields || return 1
   # A deletion: the scratch item deleted, then restored from Trash.
   attempt choose-scratch scratch_action Rows select || return 1
   attempt scratch-actions scratch_action Rows invoke id:EntryMenu || return 1

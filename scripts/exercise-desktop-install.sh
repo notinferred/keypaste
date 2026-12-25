@@ -249,7 +249,7 @@ fixture() {
   KP="$(find "$CLI_DIR" -maxdepth 3 -type f \( -name keypaste -o -name keypaste.exe \) | head -n 1)"
   [ -n "$KP" ] || { echo "no keypaste under $CLI_DIR"; return 1; }
   chmod +x "$KP" 2>/dev/null || true
-  "$KP" --version | tr -d '\r' | grep -qF "$BINARY_VERSION" || { echo "the CLI is not $BINARY_VERSION: $("$KP" --version)"; return 1; }
+  grep -qF "$BINARY_VERSION" <<< "$("$KP" --version | tr -d '\r')" || { echo "the CLI is not $BINARY_VERSION: $("$KP" --version)"; return 1; }
 
   HOME_DIR="$OUT/home"
   vault_dir="$OUT/vault"
@@ -356,29 +356,29 @@ first_session() {
   act items go PlaceAll || return 0
   act entry-listed drive find "$ENTRY_TITLE" || return 0
 
-  # A click on the username edits that field alone, in place, its box taking the keyboard; Return keeps it with one save.
+  # Edit opens every field of the item, and Save keeps them with one save.
   NONCE="edited-in-app-$RANDOM$RANDOM"
   fact nonce "$NONCE"
   before="$(sha256_of "$VAULT")"
   act select-entry drive select "$ENTRY_TITLE" \
-    && act edit-entry drive click id:UsernameText \
+    && act edit-entry drive invoke id:EditItem \
     && act username drive set-named id:DraftUsername "$NONCE" \
-    && act save-entry drive key Return \
+    && act save-entry drive invoke id:SaveEdit \
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_edit true; else fact vault_changed_by_edit false; return 0; fi
 
-  # Projects opens the vault's first project, its only one here, whose row then holds the sidebar's selection.
-  # Its variables' last row takes a Name and a masked Value, each typed into its own field; a new name on the stage's
-  # home item saves at once.
+  # Add variable under its stage's variables opens a row that takes a Name and a masked Value, each typed into its own
+  # field; a new name on the stage's home item saves at once.
   VARIABLE_VALUE="app-added-$RANDOM$RANDOM"
   fact variable_value "$VARIABLE_VALUE"
   before="$(sha256_of "$VAULT")"
-  act open-project go PlaceEnvironments \
-    && act begin-variable drive focus id:NewVariableName \
+  act open-project open_project "$PROJECT" \
+    && act begin-variable drive invoke id:AddVariable \
+    && act name-focus drive focus id:NewVariableName \
     && act variable-name drive type "$VARIABLE" \
     && act value-focus drive focus id:NewVariableValue \
     && act variable-value drive type "$VARIABLE_VALUE" \
-    && act add-variable drive invoke id:SaveNewVariable \
+    && act add-variable drive key Return \
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_variable true; else fact vault_changed_by_variable false; fi
 }
@@ -515,7 +515,7 @@ selftest() {
       '{"action":"screenshot","status":"ok","detail":"colours=412 size=1000x680"}' \
       '{"action":"unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"entry-listed","status":"ok","detail":"found install-check"}' \
-      '{"action":"save-entry","status":"ok","detail":"sent Return"}' \
+      '{"action":"save-entry","status":"ok","detail":"invoked id:SaveEdit"}' \
       '{"action":"add-variable","status":"ok","detail":"invoked Add"}' \
       '{"action":"second-unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"request","status":"ok","detail":"{}"}' \
@@ -545,8 +545,8 @@ selftest() {
     passing "$1"
     printf '%s\n' \
       '{"action":"settings","status":"ok","detail":"clicked id:RailSettings at 26,400"}' \
-      '{"action":"link-cli","status":"ok","detail":"invoked Link the keypaste command"}' \
-      '{"action":"linked","status":"ok","detail":"A terminal runs this app\u0027s keypaste from /home/runner/.local/bin/keypaste."}' >> "$work/$1/driver.jsonl"
+      '{"action":"link-cli","status":"ok","detail":"\u0027id:LinkCli\u0027 is on"}' \
+      '{"action":"linked","status":"ok","detail":"id:LinkCli is on, its work done"}' >> "$work/$1/driver.jsonl"
     set_fact "$1" platform linux
     set_fact "$1" installed_app /home/runner/work/keypaste/install-desktop/app/keypaste-app-0.5.0-rc.1-linux-x64-internal-unsigned.AppImage
     set_fact "$1" terminal_expected /home/runner/.local/bin/keypaste
@@ -644,7 +644,7 @@ selftest() {
   set_fact terminal-absent terminal absent
   passing_linux linux-pass
   passing_linux linux-not-linked
-  refuse_action linux-not-linked link-cli "no button 'Link the keypaste command'"
+  refuse_action linux-not-linked link-cli "no check box or switch 'id:LinkCli'"
   passing_linux linux-not-unlocked
   refuse_action linux-not-unlocked unlocked "nothing named 'Lock now' appeared"
   passing_linux linux-absent
@@ -766,6 +766,29 @@ selftest() {
   verdicts rehearsal-unmarked
   drop_fact rehearsal-unmarked rehearsal
   expect_run rehearsal-unmarked refused
+
+  # Only the sidebar offers individual projects. The rail can open a different project.
+  project_page() (
+    local list="$1" first="$2" page=''
+    drive() {
+      case "$*" in
+        'wait id:Nav 0') [ "$list" = Nav ] ;;
+        'click id:Project:install') [ "$list" = Nav ] && page=install ;;
+        'click id:PlaceEnvironments') [ "$list" = RailNav ] && page="$first" ;;
+        'wait id:ProjectTitle 30') [ "$list" = Nav ] && [ -n "$page" ] ;;
+        'read id:ProjectTitle') [ "$list" = Nav ] && printf '%s\r\n' "$page" ;;
+        'wait id:ProjectMenu 30') [ "$list" = RailNav ] && [ -n "$page" ] ;;
+        'read id:ProjectMenu') [ "$list" = RailNav ] && printf '%s, Projects menu\r\n' "$page" ;;
+        *) return 1 ;;
+      esac
+    }
+    open_project install
+  )
+  cases=$((cases + 1))
+  if ! project_page Nav other || ! project_page RailNav install || project_page RailNav other >/dev/null || project_page RailNav install-2 >/dev/null; then
+    echo '::error::selftest project navigation must open the requested project or refuse' >&2
+    failures=$((failures + 1))
+  fi
 
   if [ "$failures" -gt 0 ]; then
     die "exercise-desktop-install selftest: $failures of $cases cases failed"

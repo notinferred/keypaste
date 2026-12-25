@@ -52,17 +52,26 @@ internal interface ICaretSink : ISecretSink
     /// <summary>How many characters it holds, which is all the editor's mask knows.</summary>
     int Length { get; }
 
-    /// <summary>Inserts one typed character at <paramref name="at"/>.</summary>
+    /// <summary>The bounds of the whole text element at an index, without handing its text to the control.</summary>
+    (int Start, int End) GraphemeAt(int index);
+
+    /// <summary>Inserts one typed character, replacing any selected range in the same edit.</summary>
     /// <param name="at">Where, from 0 to <see cref="Length"/>.</param>
     /// <param name="value">The character.</param>
-    void Insert(int at, char value);
+    /// <param name="selected">How many characters are selected, starting at that position.</param>
+    void Insert(int at, char value, int selected = 0);
 
-    /// <summary>Removes the character at <paramref name="at"/>.</summary>
+    /// <summary>Removes the selected range, or the whole text element containing <paramref name="at"/>.</summary>
     /// <param name="at">Which, from 0 to <see cref="Length"/> less one.</param>
-    void RemoveAt(int at);
+    /// <param name="selected">How many characters are selected, starting at that position.</param>
+    void RemoveAt(int at, int selected = 0);
 
     /// <summary>Inserts what is on the clipboard at <paramref name="at"/>, if it is something a person could have typed.</summary>
     /// <param name="at">Where.</param>
+    /// <param name="selected">How many characters to replace only if the paste succeeds.</param>
     /// <returns>How many characters went in, so the caret can follow them.</returns>
-    Task<int> PasteAt(int at);
+    Task<int> PasteAt(int at, int selected = 0);
+
+    /// <summary>Discards the result of a pending read when its target has changed.</summary>
+    void CancelPaste();
 }

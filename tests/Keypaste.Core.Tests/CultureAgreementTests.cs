@@ -209,7 +209,7 @@ public sealed class CultureAgreementTests : IDisposable
                     new AuditRecord
                     {
                         Tool = "request_credential",
-                        Client = new AuditClient(client, "1.2.3", "work"),
+                        Client = new AuditClient(AuditActor.Agent, client, "1.2.3", "work"),
                         Args = AuditArgs.ForCredentialRequest("env/INDIA/Title", "Password", "for -1.5"),
                         Decision = AuditDecision.Granted,
                         Method = AuditMethod.Exposure,

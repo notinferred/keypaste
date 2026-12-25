@@ -21,6 +21,20 @@ public static class RequestRecords
     /// <summary>Who a change to this computer's agent rules from a terminal is recorded as made by.</summary>
     public const string RulesClient = "keypaste agents";
 
+    /// <summary>What a request a terminal left waiting for an unlock is recorded under.</summary>
+    internal const string TerminalWaiter = "terminal";
+
+    /// <summary>Where a pick made in the app's Projects is recorded as made.</summary>
+    public const string Projects = "Projects";
+
+    /// <summary>Where a pick made while <c>keypaste run</c> holds the vault itself is recorded as made.</summary>
+    public const string RunsTerminal = "keypaste run's terminal";
+
+    /// <summary>How the reason of a pick made outside a run's prompt ends, saying where.</summary>
+    /// <param name="place">Where, in keypaste's words.</param>
+    /// <returns>The ending.</returns>
+    internal static string PickedIn(string place) => $", in {place}";
+
     /// <summary>The line for a listing of entry names.</summary>
     /// <param name="client">Who asked.</param>
     /// <param name="decision">Whether anything was listed.</param>
@@ -432,6 +446,7 @@ public static class RequestRecords
     }
 
     /// <summary>The line for an Always allow that lasted until the vault locks and ended.</summary>
+    /// <param name="byPerson">Whether the person ended it, rather than keypaste at a lock or a change of rules.</param>
     /// <param name="agent">The agent it was given to, its bridge's label.</param>
     /// <param name="entry">The item as every prompt shows it, or its UUID when no live item has it.</param>
     /// <param name="field">What it released within the item.</param>
@@ -440,7 +455,7 @@ public static class RequestRecords
     /// <param name="session">The unlocked session it was given in.</param>
     /// <param name="vault">The vault's identity key.</param>
     /// <returns>The record to append.</returns>
-    public static AuditRecord UntilLockedEnded(string agent, string entry, string field, string item, string reason, string? session, string? vault)
+    public static AuditRecord UntilLockedEnded(bool byPerson, string agent, string entry, string field, string item, string reason, string? session, string? vault)
     {
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(entry);
@@ -450,12 +465,13 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.AccessChange,
-            Client = AuditClient.Of("keypaste", CoreInfo.Version, agent),
+            Client = AuditClient.Of(byPerson ? AuditActor.Person : AuditActor.Keypaste, "keypaste", CoreInfo.Version, null),
             Args = new AuditArgs
             {
                 Entry = EntryNameSanitizer.SanitizePath(entry, maximumLength: AuditArgs.EntryLength).Text,
                 EntryKind = EntryAddressKind.Path,
                 Field = EntryNameSanitizer.Sanitize(field, CredentialFields.MaximumFieldLength).Text,
+                Agent = Changed(agent),
                 Item = item,
             },
             Decision = AuditDecision.Granted,
@@ -467,7 +483,8 @@ public static class RequestRecords
     }
 
     /// <summary>The line for a request to change an agent's settings.</summary>
-    /// <param name="client">Who asked: the surface's own name, or the agent's client, with the label of the agent the change is for.</param>
+    /// <param name="client">Who asked: the person in the app, a terminal, or keypaste itself.</param>
+    /// <param name="agent">The agent the change is for, or null when it is for none.</param>
     /// <param name="statedReason">The requester's own reason, verbatim, or empty when it gave none.</param>
     /// <param name="decision">Whether the change took effect.</param>
     /// <param name="method">How that was decided: a person's confirmation, a narrowing applied at once, or a refusal.</param>
@@ -477,6 +494,7 @@ public static class RequestRecords
     /// <returns>The record to append.</returns>
     public static AuditRecord AccessChange(
         AuditClient client,
+        string? agent,
         string statedReason,
         AuditDecision decision,
         AuditMethod method,
@@ -492,7 +510,7 @@ public static class RequestRecords
         {
             Tool = AuditTools.AccessChange,
             Client = client,
-            Args = statedReason.Length == 0 ? AuditArgs.None : AuditArgs.ForRun(null, statedReason),
+            Args = (statedReason.Length == 0 ? AuditArgs.None : AuditArgs.ForRun(null, statedReason)) with { Agent = Changed(agent) },
             Decision = decision,
             Method = method,
             Reason = reason,
@@ -531,17 +549,18 @@ public static class RequestRecords
         ArgumentNullException.ThrowIfNull(clash);
 
         var item = TerminalEdit.PathOf(clash.Holders[holder].Source.Entry);
-        return Pick(client, $"{clash.Project}/{clash.Stage}", clash.Key, AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {item} to answer for {clash.Key} in this stage, in {madeIn}", item, session, vault);
+        return Pick(client, $"{clash.Project}/{clash.Stage}", clash.Key, AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {item} to answer for {clash.Key} in this stage{PickedIn(madeIn)}", item, session, vault);
     }
 
     /// <summary>The line for the person's Let it ask again, which ends a denial of a name for a requester before the vault locks.</summary>
     /// <param name="requester">Who may ask again: the agent's label, or the client's name.</param>
+    /// <param name="agent">The requester when it is an agent with a name, or null.</param>
     /// <param name="where">The project and stage, or the item.</param>
     /// <param name="variable">The variable or field.</param>
     /// <param name="session">The unlocked session.</param>
     /// <param name="vault">The vault's identity key.</param>
     /// <returns>The record to append, naming no value.</returns>
-    public static AuditRecord LetAskAgain(string requester, string where, string variable, string? session, string? vault)
+    public static AuditRecord LetAskAgain(string requester, string? agent, string where, string variable, string? session, string? vault)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(where);
@@ -551,7 +570,8 @@ public static class RequestRecords
         var shownName = EntryNameSanitizer.Sanitize(variable, CredentialFields.MaximumFieldLength).Text;
 
         return AccessChange(
-            AuditClient.Of("keypaste", CoreInfo.Version, Agents.AgentNames.IsNamed(requester) ? requester : null),
+            AuditClient.Of(AuditActor.Person, "keypaste", CoreInfo.Version, null),
+            agent,
             string.Empty,
             AuditDecision.Granted,
             AuditMethod.RulesChanged,
@@ -564,6 +584,7 @@ public static class RequestRecords
                 Entry = EntryNameSanitizer.SanitizePath(where, maximumLength: AuditArgs.EntryLength).Text,
                 EntryKind = EntryAddressKind.Path,
                 Field = shownName,
+                Agent = Changed(agent),
             },
         };
     }
@@ -789,7 +810,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.Browser,
-            Client = AuditClient.Of(identity.Id, null, pairing),
+            Client = AuditClient.Of(act == BrowserAct.Remove || method == AuditMethod.Removed ? AuditActor.Person : AuditActor.Browser, identity.Id, null, pairing),
             Args = new AuditArgs
             {
                 Field = act switch
@@ -879,15 +900,15 @@ public static class RequestRecords
         };
     }
 
-    /// <summary>The line for an agent's or a terminal's request that waited for a locked vault and was refused, naming who asked and what as it said them.</summary>
-    /// <param name="fromTerminal">Whether a terminal asked, rather than an agent.</param>
+    /// <summary>The line for an agent's, a terminal's or a browser's request that waited for a locked vault and was refused, naming who asked and what as it said them.</summary>
+    /// <param name="actor">The kind of party that asked.</param>
     /// <param name="requester">Who asked, already sanitized.</param>
     /// <param name="asked">What it asked for, already sanitized.</param>
     /// <param name="vault">The vault's key the line is recorded under.</param>
     /// <param name="method">How it ended: <see cref="AuditMethod.TimedOut"/>, <see cref="AuditMethod.Cancelled"/> or <see cref="AuditMethod.VaultLocked"/>.</param>
     /// <param name="why">keypaste's own words. Trusted text.</param>
     /// <returns>The record to append, naming no item and no value.</returns>
-    public static AuditRecord Waited(bool fromTerminal, string requester, string asked, string vault, AuditMethod method, string why)
+    public static AuditRecord Waited(AuditActor actor, string requester, string asked, string vault, AuditMethod method, string why)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(asked);
@@ -896,7 +917,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.WaitForUnlock,
-            Client = AuditClient.Of(fromTerminal ? "terminal" : null, null, requester),
+            Client = AuditClient.Of(actor, actor == AuditActor.Terminal ? TerminalWaiter : null, null, requester),
             Args = new AuditArgs { Field = "unlock" },
             Decision = AuditDecision.Denied,
             Method = method,
@@ -904,6 +925,10 @@ public static class RequestRecords
             Vault = vault,
         };
     }
+
+    /// <summary>An agent a line says was changed, sanitized and capped as a client's name is, or null when it names none.</summary>
+    private static string? Changed(string? agent) =>
+        agent is { Length: > 0 } ? EntryNameSanitizer.Sanitize(agent, AuditClient.MaximumTextLength).Text : null;
 
     /// <summary>The most bytes a merge line's entries take, so the line fits whatever the merge named.</summary>
     private const int _mergeEntriesBytes = AuditLog.MaximumRecordBytes / 2;
@@ -918,6 +943,9 @@ public static class RequestRecords
 
     /// <summary>How the reason of a line written for Open terminal, pressed in the app, ends; Run's ends in <c>, pressed in the app</c>.</summary>
     public const string OpenTerminalPressed = ", Open terminal pressed in the app";
+
+    /// <summary>How the reason of a line for a run the person confirmed on its card in the app ends.</summary>
+    internal const string ConfirmedInApp = ", confirmed in the app";
 
     /// <summary>The line for a <c>keypaste run --session</c> request.</summary>
     /// <param name="project">The project asked for.</param>
@@ -941,20 +969,23 @@ public static class RequestRecords
         bool opensTerminal = false,
         string? releasedFrom = null) =>
         SetRun(
-            new AuditClient(SessionRunner, CoreInfo.Version, null),
+            new AuditClient(confirmedInApp ? AuditActor.Person : AuditActor.Terminal, SessionRunner, CoreInfo.Version, null),
             project,
             profile,
             method,
             reply,
             said => !confirmedInApp || reply.Set.Outcome != EnvOutcome.Resolved ? said
                 : method == AuditMethod.Pressed ? $"{said}{(opensTerminal ? OpenTerminalPressed : ", pressed in the app")}"
-                : $"{said}, confirmed in the app",
+                : said + ConfirmedInApp,
             session,
             vault,
             releasedFrom);
 
     /// <summary>What every shell hook's client starts with, before its shell.</summary>
-    public const string ShellHookClient = "keypaste hook ";
+    public const string ShellHookClient = AnyShellHook + " ";
+
+    /// <summary>Who every terminal's shell hook is, when a line names no one shell.</summary>
+    internal const string AnyShellHook = "keypaste hook";
 
     /// <summary>Who a shell's load is recorded as asked by: <c>keypaste hook</c> and the shell's kind.</summary>
     /// <param name="shell">The shell's kind.</param>
@@ -983,7 +1014,7 @@ public static class RequestRecords
         string? vault,
         string? releasedFrom = null) =>
         SetRun(
-            new AuditClient(ShellHook(shell), CoreInfo.Version, null),
+            new AuditClient(AuditActor.Hook, ShellHook(shell), CoreInfo.Version, null),
             project,
             stage,
             method,

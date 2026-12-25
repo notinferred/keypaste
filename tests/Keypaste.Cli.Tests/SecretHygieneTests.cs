@@ -98,7 +98,9 @@ public sealed class SecretHygieneTests
         using var harness = new CliHarness();
         Seed(harness);
 
-        harness.Prompt.Enqueue(Master, SentinelPassword);
+        // Typed when no option asks for it, since a new item's password is never read unasked from a pipe.
+        harness.Prompt.Interactive = password is null;
+        harness.Prompt.Enqueue([Master, .. Enumerable.Repeat(SentinelPassword, password is null ? 2 : 1)]);
         harness.AssertExit(ExitCode.Success, harness.Run(["set", item, "--username", "someone-else", .. new[] { password }.OfType<string>(), "--vault", harness.VaultPath]));
 
         foreach (var sentinel in _everySentinel)

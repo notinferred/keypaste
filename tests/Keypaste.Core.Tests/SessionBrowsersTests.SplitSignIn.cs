@@ -212,7 +212,7 @@ public sealed partial class SessionBrowsersTests
     [Fact]
     public async Task A_code_in_a_sign_in_frame_of_another_site_fills_only_where_keypaste_already_fills_the_frame()
     {
-        var apple = AddLogin("web", "Apple Account", "dana@icloud.com", "4pple", "https://idmsa.apple.com");
+        var apple = AddLogin("web", "Apple Account", "dana@example.com", "4pple", "https://idmsa.apple.com");
         _vault.SetTotp(_vault.EntryNameOf(apple.ToUpperInvariant())!, _base32Secret);
         var sso = AddLogin("web", "Shop sign-in", "dana@sso", "ss0", "https://login.sso.example");
         _vault.SetTotp(_vault.EntryNameOf(sso.ToUpperInvariant())!, _base32Secret);
@@ -295,7 +295,7 @@ public sealed partial class SessionBrowsersTests
     public async Task A_list_the_fill_shortcut_reached_asks_no_trust_and_lists_only_a_frame_keypaste_already_fills()
     {
         AddLogin("web", "Shop sign-in", "dana@sso", "ss0", "https://login.sso.example");
-        AddLogin("web", "Apple Account", "dana@icloud.com", "4pple", "https://idmsa.apple.com");
+        AddLogin("web", "Apple Account", "dana@example.com", "4pple", "https://idmsa.apple.com");
         AddLogin("web", "Shop login", "dana@login", "l0gin", "https://login.shop.example");
         _fixture.Channel.AnswerFrame = _ => ApprovalAnswer.ApprovedOnce;
         await using var owner = Owner.Start(this);
@@ -331,7 +331,7 @@ public sealed partial class SessionBrowsersTests
     [InlineData("https://account.apple.com/")]
     public async Task Apple_s_sign_in_frame_is_offered_apple_s_logins_on_icloud_and_apple_account_unasked(string page)
     {
-        AddLogin("web", "Apple Account", "dana@icloud.com", "4pple", "https://idmsa.apple.com");
+        AddLogin("web", "Apple Account", "dana@example.com", "4pple", "https://idmsa.apple.com");
         await using var owner = Owner.Start(this);
         await using var link = await PairedLinkAsync(owner);
 
@@ -344,7 +344,7 @@ public sealed partial class SessionBrowsersTests
     [Fact]
     public async Task Apple_s_sign_in_frame_on_another_site_is_asked_about_as_any_other()
     {
-        AddLogin("web", "Apple Account", "dana@icloud.com", "4pple", "https://idmsa.apple.com");
+        AddLogin("web", "Apple Account", "dana@example.com", "4pple", "https://idmsa.apple.com");
         await using var owner = Owner.Start(this);
         await using var link = await PairedLinkAsync(owner);
 
@@ -398,7 +398,7 @@ public sealed partial class SessionBrowsersTests
     [Fact]
     public async Task A_frame_of_another_site_in_an_http_page_is_refused_even_when_known_or_trusted_over_https()
     {
-        var apple = AddLogin("web", "Apple Account", "dana@icloud.com", "4pple", "https://idmsa.apple.com");
+        var apple = AddLogin("web", "Apple Account", "dana@example.com", "4pple", "https://idmsa.apple.com");
         var sso = AddLogin("web", "Shop sign-in", "dana@sso", "ss0", "https://login.sso.example");
         _fixture.Channel.AnswerFrame = _ => ApprovalAnswer.ApprovedOnce;
         await using var owner = Owner.Start(this);
@@ -535,6 +535,6 @@ public sealed partial class SessionBrowsersTests
 
         var attached = await link.AttachAsync(new AttachRequest(VaultPath) { Browser = BrowserIdentity.ChromeWebStore.Caller }, Token);
 
-        Assert.Equal([BrowserFeatures.Fill, BrowserFeatures.Continued, BrowserFeatures.Frames, BrowserFeatures.Version], attached!.BrowserFeatures);
+        Assert.Equal([BrowserFeatures.Fill, BrowserFeatures.Continued, BrowserFeatures.Frames, BrowserFeatures.Version, BrowserFeatures.Generator], attached!.BrowserFeatures);
     }
 }

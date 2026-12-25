@@ -88,9 +88,20 @@ public sealed class ItemChangeRequestTests : IDisposable
         Assert.Null(Reopened(vault => vault.Find(_github)));
         Assert.Single(Reopened(vault => vault.ReadRecycled()), row => row.Title == "github");
         var line = Assert.Single(_log.Lines());
-        Assert.Equal(("request_item_change", "granted"), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString()));
+        Assert.Equal(("request_item_change", "granted", "agent"), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("actor").GetString()));
         Assert.Contains(ItemChangeRules.MoveToRecycleBin, line.GetRawText(), StringComparison.Ordinal);
         Assert.DoesNotContain("github-password", _log.Text(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_change_to_a_read_only_vault_is_refused_unasked_with_the_reason()
+    {
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath);
+
+        var reply = await ChangeAsync(Change("work/github", ItemChangeRules.MoveToRecycleBin));
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Failed, "the vault file is read-only, so nothing is changed"), (reply.Decision, reply.Method, reply.Reason));
+        Assert.Equal(0, _channel.Asked);
     }
 
     [Fact]
@@ -494,18 +505,7 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         _beforeApply?.Invoke();
 
-        if (!apply(_vault))
-        {
-            return AgentSave.Unchanged;
-        }
-
-        if (_saveFails)
-        {
-            return new AgentSave(AgentSaveOutcome.Failed, "the disk is full");
-        }
-
-        _vault.Save();
-        return AgentSave.Saved;
+        return OwnersWrite.To(_vault, apply, _saveFails ? new AgentSave(AgentSaveOutcome.Failed, "the disk is full") : null);
     }
 
     /// <summary>Closes the vault, gives an item the agent marks named as keypaste 1.0.0 and later releases write them, and unlocks it again.</summary>

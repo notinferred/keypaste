@@ -148,13 +148,14 @@ public static class ShareCrypto
         return length;
     }
 
-    /// <summary>Whether a passphrase is one the viewer derives the same key from.</summary>
-    /// <remarks>Refused otherwise, with <see cref="PassphraseRule"/> as the reason.</remarks>
+    /// <summary>Whether a new link can be sealed with a passphrase: the viewer derives the same key from it, and every character shows.</summary>
+    /// <remarks>Refused otherwise, with <see cref="PassphraseRule"/> as the reason. Opening asks nothing of it, so a link sealed before still opens.</remarks>
     public static bool AcceptsPassphrase(ReadOnlySpan<char> passphrase)
     {
         foreach (var c in passphrase)
         {
-            if (c >= _firstNonNfcStable)
+            // One typed or pasted unseen, such as a no-break space, is a passphrase the recipient can't type again.
+            if (c >= _firstNonNfcStable || (c != ' ' && char.GetUnicodeCategory(c) is (UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.SpaceSeparator)))
             {
                 return false;
             }
@@ -164,7 +165,7 @@ public static class ShareCrypto
     }
 
     /// <summary>What <see cref="AcceptsPassphrase"/> requires, as a person reads it.</summary>
-    public const string PassphraseRule = "a passphrase can use Latin letters, digits, spaces and punctuation only";
+    public const string PassphraseRule = "a passphrase can use Latin letters, digits, spaces and punctuation only, with no hidden characters";
 
     /// <summary>Seals a payload under a fresh link key, IVs and salt.</summary>
     /// <param name="payload">What to share.</param>

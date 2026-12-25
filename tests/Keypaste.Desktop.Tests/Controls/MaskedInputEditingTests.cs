@@ -1,20 +1,21 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;
 
 /// <summary>
 /// A form's password field edits as the item pane's secret editor does, since it is that editor: the caret moves with the arrows, Home,
-/// End and a click; typing and deleting act where it stands, in the zeroing buffer behind it; it draws one dot per character; and nothing
-/// can be selected, copied or undone.
+/// End and a click. Changes replace a range in the zeroing buffer behind its dots. Cut, Copy and undo remain off.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class MaskedInputEditingTests
@@ -74,7 +75,46 @@ public sealed class MaskedInputEditingTests
     });
 
     [Fact]
-    public Task Nothing_selects_copies_cuts_or_undoes() => HeadlessSession.On(() =>
+    public Task A_click_accounts_for_the_scroll_of_long_masks() => HeadlessSession.On(() =>
+    {
+        using var buffer = new SecretBuffer();
+        var (window, field) = Show(buffer);
+        var editor = field.Editor!;
+        WindowInput.Click(window, field);
+        WindowInput.Type(window, new string('a', 100));
+        DrawnFrame.Capture(window);
+
+        var end = editor.TranslatePoint(new Point(editor.Bounds.Width - 2, editor.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(end, MouseButton.Left);
+        window.MouseUp(end, MouseButton.Left);
+        WindowInput.Drain();
+        Assert.Equal(buffer.Length, editor.Caret);
+    });
+
+    [Fact]
+    public Task Clicking_a_mask_cannot_split_an_emoji() => HeadlessSession.On(() =>
+    {
+        using var buffer = new SecretBuffer();
+        var (window, field) = Show(buffer);
+        var editor = field.Editor!;
+        WindowInput.Click(window, field);
+        window.KeyTextInput("\U0001F600");
+        WindowInput.Drain();
+        Assert.Equal(2, editor.Caret);
+
+        var dot = new FormattedText("•", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(editor.FontFamily), editor.FontSize, editor.Foreground);
+        var middle = editor.TranslatePoint(new Point(dot.WidthIncludingTrailingWhitespace, editor.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(middle, MouseButton.Left);
+        window.MouseUp(middle, MouseButton.Left);
+        WindowInput.Drain();
+
+        Assert.True(editor.Caret is 0 or 2);
+        Key(window, editor.Caret == 0 ? PhysicalKey.Delete : PhysicalKey.Backspace, RawInputModifiers.None);
+        Assert.True(buffer.IsZeroed);
+    });
+
+    [Fact]
+    public Task Selecting_dots_does_not_enable_copy_cut_or_undo() => HeadlessSession.On(() =>
     {
         using var buffer = new SecretBuffer();
         var (window, field) = Show(buffer);
@@ -89,9 +129,14 @@ public sealed class MaskedInputEditingTests
         Key(window, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
         Assert.Equal("secret", new string(buffer.Value));
         Assert.Equal(5, field.Editor!.Caret);
+        Assert.Equal(5, field.Editor.SelectionLength);
 
-        var menu = (ContextMenu)field.Editor.ContextMenu!;
+        var menu = (PointerMenu)field.Editor.ContextFlyout!;
         Assert.All(menu.Items.OfType<MenuItem>().Where(item => (string?)item.Header is "Cut" or "Copy"), item => Assert.False(item.IsEnabled));
+        Assert.Contains(menu.Items.OfType<MenuItem>(), item => (string?)item.Header == Resources.Strings.SelectAll);
+        Key(window, PhysicalKey.Backspace);
+        Assert.True(buffer.Value.SequenceEqual("t"));
+        Assert.Equal(0, field.Editor.Caret);
     });
 
     private static (Window Window, MaskedInput Field) Show(SecretBuffer buffer)

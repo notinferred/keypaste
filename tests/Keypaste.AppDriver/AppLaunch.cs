@@ -11,15 +11,20 @@ using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Preferences;
-using Keypaste.Desktop.Theme;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Theme.Tokens;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Cards;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 
 namespace Keypaste.AppDriver;
 
@@ -43,12 +48,13 @@ namespace Keypaste.AppDriver;
 /// The line <c>reports on</c> turns crash reports on and agrees to the terms, as Settings' switch and its Agree do, printing
 /// <c>reports on</c>;
 /// <c>unlock &lt;vault&gt;</c> types <c>KEYPASTE_DRIVER_PASSWORD</c> on the unlock screen and presses Unlock;
+/// <c>unlock-card</c> does the same on the unlock card, whose form is its own;
 /// <c>copy &lt;title&gt;</c> copies that item's password from Items; <c>lock</c> locks; <c>crash &lt;text&gt;</c>
 /// throws on the UI thread an exception whose message and inner exception's message hold the text; and
 /// <c>unobserved &lt;text&gt;</c> drops a task that failed with that text and collects it, printing <c>collected</c>.
 /// <c>online</c> prints <c>online crash-sender=running|stopped update-schedule=on|off updater=yes|no</c>, and <c>check now</c>
-/// presses Settings' Check now, printing <c>checked</c>; <c>launch --updates</c> gives the app Core's own updater, which
-/// the source build otherwise lacks.
+/// presses Settings' Check now, printing <c>checked</c>; <c>launch --online</c> gives the app Core's own updater and
+/// the icon library, as the shipped program does, and starts only where <c>HTTPS_PROXY</c> names a listener on this computer.
 /// Nothing in the shipped app can do the last two. <c>ping</c> prints <c>pong</c> from the UI thread at background
 /// priority, so every line the work already queued there at normal priority prints comes first. The clipboard prints
 /// <c>clipboard set</c> and <c>clipboard cleared</c> as the app writes and clears a secret on it.
@@ -59,7 +65,7 @@ internal static class AppLaunch
     private static readonly TimeSpan _armingWait = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan _screenWait = TimeSpan.FromSeconds(30);
 
-    internal static int Run(string home, string[] args, bool updates = false) =>
+    internal static int Run(string home, string[] args, bool online = false) =>
         Desktop.Program.Run(
             args,
             home,
@@ -69,10 +75,15 @@ internal static class AppLaunch
                 var preferences = new DesktopPreferences(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
                 int code;
 
+                if (online && !(Uri.TryCreate(Environment.GetEnvironmentVariable("HTTPS_PROXY"), UriKind.Absolute, out var proxy) && proxy.IsLoopback))
+                {
+                    throw new DriverException("launch --online reaches the internet unless HTTPS_PROXY names a listener on this computer");
+                }
+
                 // Ended before the line, so a run marker the run removes is gone once the line says it shut down.
                 using (var crashes = Desktop.Program.StartCrashReports(preferences))
                 {
-                    code = Headless(claim, preferences, crashes, updates).StartWithClassicDesktopLifetime(args);
+                    code = Headless(claim, preferences, crashes, online).StartWithClassicDesktopLifetime(args);
                 }
 
                 Console.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"shut down with exit code {code}"));
@@ -81,20 +92,36 @@ internal static class AppLaunch
             Console.Error,
             Desktop.Program.ReopenWait);
 
-    private static AppBuilder Headless(AppClaim claim, DesktopPreferences preferences, CrashReporting crashes, bool updates) =>
+    private static AppBuilder Headless(AppClaim claim, DesktopPreferences preferences, CrashReporting crashes, bool online) =>
         AppBuilder.Configure(() => new Desktop.App
         {
             Claim = claim,
             Preferences = preferences,
             Crashes = crashes,
-            UpdaterFor = updates ? RealUpdater : null,
+            UpdaterFor = online ? RealUpdater : null,
+            SiteIconsFor = online ? Desktop.SiteIcons.FromLibrary : null,
             Notifications = new NoSystemNotifications(),
             Clipboards = window => new WatchedClipboard(new AvaloniaClipboard(window)),
         })
             .UseSkia()
             .WithBundledFonts()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
-            .AfterSetup(builder => Dispatcher.UIThread.Post(() => Watch((Desktop.App)builder.Instance!)));
+            .AfterSetup(builder => Dispatcher.UIThread.Post(() =>
+            {
+                Watch((Desktop.App)builder.Instance!);
+
+                if (online)
+                {
+                    // A headless window draws only when told, and an item's website is asked for once its row is laid out.
+                    DispatcherTimer.Run(
+                        () =>
+                        {
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                            return true;
+                        },
+                        TimeSpan.FromMilliseconds(50));
+                }
+            }));
 
     private static void Watch(Desktop.App app)
     {
@@ -157,6 +184,9 @@ internal static class AppLaunch
                     case ["unlock", var vault]:
                         Act(() => UnlockAsync(root, vault));
                         break;
+                    case ["unlock-card"]:
+                        Act(() => UnlockCardAsync(app, root));
+                        break;
                     case ["copy", var title]:
                         Act(() => CopyAsync(root, title));
                         break;
@@ -187,7 +217,7 @@ internal static class AppLaunch
     }
 
     /// <summary>Core's own updater, over its own transport to dl.keypaste.com, as an installed AppImage's would be; only Update now, or a quit 48 hours after a check found a release, installs, and no test does either.</summary>
-    private static CoreUpdater? RealUpdater(string home)
+    private static CoreUpdater? RealUpdater(string home, InternetAccess internet)
     {
         if (!Infrastructure.SemanticVersion.TryParse(CoreInfo.Version, out var running) || Environment.ProcessPath is not { } program)
         {
@@ -195,7 +225,7 @@ internal static class AppLaunch
         }
 
 #pragma warning disable CA2000 // The app's updates own the updater, which owns its transport, and dispose both at quit.
-        var transport = UpdateClient.CreateTransport();
+        var transport = UpdateClient.CreateTransport(internet);
         var client = new UpdateClient(transport, UpdateClient.Origin, running.ToString());
         return new CoreUpdater(new Updater(client, running, new UpdateTarget(UpdateKind.LinuxAppImage, RuntimeInformation.ProcessArchitecture, program), Path.Combine(home, Updater.StagingDirectoryName), new LinuxAppImageUpdate(new DetachedLauncher()), transport));
 #pragma warning restore CA2000
@@ -264,7 +294,7 @@ internal static class AppLaunch
     private static Task ReportsOnAsync(Desktop.App app)
     {
         var crashes = app.Crashes ?? throw new DriverException("the app composed no crash reports");
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
         Console.Out.WriteLine("reports on");
         return Task.CompletedTask;
     }
@@ -281,6 +311,16 @@ internal static class AppLaunch
             throw new DriverException($"the unlock screen did not take the vault: {unlock.Message}");
         }
 
+        await TypeAndUnlockAsync(unlock, root).ConfigureAwait(true);
+    }
+
+    private static Task UnlockCardAsync(Desktop.App app, ContentControl root) =>
+        app.UnlockCard is { DataContext: UnlockViewModel unlock }
+            ? TypeAndUnlockAsync(unlock, root)
+            : throw new DriverException("no unlock card is up");
+
+    private static async Task TypeAndUnlockAsync(UnlockViewModel unlock, ContentControl root)
+    {
         foreach (var c in Environment.GetEnvironmentVariable("KEYPASTE_DRIVER_PASSWORD") ?? string.Empty)
         {
             unlock.Type(c);
@@ -352,7 +392,7 @@ internal static class AppLaunch
 
         public Task<bool> TrySetPlainAsync(string text) => inner.TrySetPlainAsync(text);
 
-        public Task<byte[]?> TryReadHashAsync() => inner.TryReadHashAsync();
+        public Task<bool?> IsStillOursAsync() => inner.IsStillOursAsync();
 
         public Task<PasteOutcome> TryPasteIntoAsync(SecretBuffer destination) => inner.TryPasteIntoAsync(destination);
 

@@ -32,6 +32,10 @@ internal sealed class UsernameBox : AutoCompleteBox
     private bool _listAsked;
     private bool _dismissed;
 
+    /// <summary>What the vault's suggestion rule offers for a text, which the box's list narrows to, so the list and its spoken count follow one rule.</summary>
+    public static readonly StyledProperty<Func<string, IReadOnlyList<string>>?> SuggestProperty =
+        AvaloniaProperty.Register<UsernameBox, Func<string, IReadOnlyList<string>>?>(nameof(Suggest));
+
     public UsernameBox()
     {
         ItemTemplate = new FuncDataTemplate<string>((username, _) => new TextBlock { Text = username, Classes = { "mono" } });
@@ -46,6 +50,12 @@ internal sealed class UsernameBox : AutoCompleteBox
     {
         get => GetValue(SuggestionsProperty);
         set => SetValue(SuggestionsProperty, value);
+    }
+
+    public Func<string, IReadOnlyList<string>>? Suggest
+    {
+        get => GetValue(SuggestProperty);
+        set => SetValue(SuggestProperty, value);
     }
 
     public bool ListsAsTyped
@@ -75,6 +85,9 @@ internal sealed class UsernameBox : AutoCompleteBox
         if (_field is not null)
         {
             _field.TemplateApplied += OnFieldTemplateApplied;
+
+            // The field inside is the keyboard's stop, so it says the box's name.
+            _field.Bind(Avalonia.Automation.AutomationProperties.NameProperty, this.GetObservable(Avalonia.Automation.AutomationProperties.NameProperty));
         }
     }
 
@@ -104,6 +117,12 @@ internal sealed class UsernameBox : AutoCompleteBox
         {
             _dismissed = false;
             ShowCompletion();
+        }
+        else if (change.Property == SuggestProperty)
+        {
+            ItemFilter = Suggest is { } suggest
+                ? (typed, item) => item is string username && suggest(typed ?? string.Empty).Contains(username, StringComparer.Ordinal)
+                : null;
         }
         else if (change.Property == SuggestionsProperty || change.Property == ListsAsTypedProperty || change.Property == IsKeyboardFocusWithinProperty || change.Property == IsDropDownOpenProperty)
         {

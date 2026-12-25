@@ -30,7 +30,11 @@ public enum CollisionDecision
 /// <param name="Collision">Whom its name is already taken by.</param>
 /// <param name="Decision">What was decided, which only a collision reads.</param>
 /// <param name="Note">Why it lands under another name or not at all, naming names and never a value; null when it lands as named.</param>
-public sealed record ExportRow(int Index, string Item, EntryName? Lands, ExportCollision Collision, CollisionDecision Decision, string? Note);
+public sealed record ExportRow(int Index, string Item, EntryName? Lands, ExportCollision Collision, CollisionDecision Decision, string? Note)
+{
+    /// <summary>The kind it is once it lands, as the app lists it.</summary>
+    public ItemKind Kind { get; init; }
+}
 
 /// <summary>Something of an export that does not land, named with why and never by value.</summary>
 /// <param name="Index">The item it belongs to, or -1 for a record the reader read as no item.</param>
@@ -69,6 +73,9 @@ public sealed class ExportPlan
 
     /// <summary>Why nothing can be imported, naming groups and never a value; null when the plan can be committed.</summary>
     public string? Refusal { get; }
+
+    /// <summary>The group <see cref="Refusal"/> is about when the vault holds its path more than once, and how often; else null.</summary>
+    public (string Path, int Count)? RepeatedGroup { get; internal init; }
 
     /// <summary>How many items land.</summary>
     public int Landing => Rows.Count(row => row.Lands is not null);

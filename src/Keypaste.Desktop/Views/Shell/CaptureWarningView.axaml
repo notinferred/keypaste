@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:shellvm="using:Keypaste.Desktop.ViewModels.Shell"
+             x:Class="Keypaste.Desktop.Views.Shell.CaptureWarningView"
+             x:DataType="shellvm:CaptureWarning"
+             IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}">
+  <ctl:ToastBox Name="CaptureNotice" Classes="danger" Message="{Binding Notice}" DismissCommand="{Binding DismissCommand}" />
+</UserControl>

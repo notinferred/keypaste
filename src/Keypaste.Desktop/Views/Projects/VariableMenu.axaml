@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.VariableMenu"
+             x:DataType="vm:EnvKeyRow">
+  <Button Name="VariableMore" Classes="hover-button more" ToolTip.Tip="{x:Static res:Strings.MoreActions}" AutomationProperties.Name="{Binding MenuName}">
+    <ctl:KpIcon Classes="small" Icon="ellipsis" />
+    <Button.Flyout>
+      <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
+        <MenuItem Name="ChangeItem" Header="{x:Static res:Strings.ChangeWhichItem}" IsVisible="{Binding HasPicker}" ItemsSource="{Binding Holders}" ItemContainerTheme="{StaticResource ChoiceCommandItem}">
+          <MenuItem.Icon><ctl:KpIcon Icon="link" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Name="OpenItem" Header="{Binding OpenLabel}" IsVisible="{Binding CanOpen}" Command="{Binding Open}">
+          <MenuItem.Icon><ctl:KpIcon Icon="{Binding OpenIcon}" /></MenuItem.Icon>
+        </MenuItem>
+        <Separator IsVisible="{Binding CanTakeOut}" />
+        <MenuItem Name="TakeOut" Header="{x:Static res:Strings.TakeOutOfThisStage}" IsVisible="{Binding CanTakeOut}" Command="{Binding TakeOut}">
+          <MenuItem.Icon><ctl:KpIcon Icon="minus" /></MenuItem.Icon>
+        </MenuItem>
+      </ctl:ButtonMenu>
+    </Button.Flyout>
+  </Button>
+</UserControl>

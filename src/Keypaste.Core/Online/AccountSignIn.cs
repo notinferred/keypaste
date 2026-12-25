@@ -59,14 +59,14 @@ public sealed record SignInLinkOutcome(SignInLinkEnd End, SignedInAccount? Accou
 /// <param name="Message">Why the service could not be asked, or empty.</param>
 public sealed record AccountStatus(SignedInAccount? Account, AccountDetails? Details, string Message);
 
-/// <summary>What signing out or deleting did.</summary>
+/// <summary>What signing out did.</summary>
 /// <param name="Ok">Whether it did what was asked.</param>
 /// <param name="Message">What went wrong, or empty.</param>
 public sealed record AccountChange(bool Ok, string Message);
 
 /// <summary>
-/// Signs this computer in to a keypaste account and out of it, and deletes the account: what the app and the CLI both do
-/// with <see cref="AccountClient"/> and <see cref="AccountStore"/>.
+/// Signs this computer in to a keypaste account and out of it: what the app and the CLI both do with
+/// <see cref="AccountClient"/> and <see cref="AccountStore"/>.
 /// </summary>
 /// <remarks>
 /// Signing in mails a link, and this computer keeps the sign-in in <see cref="PendingSignIns"/>. The link opens keypaste
@@ -90,6 +90,8 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
 
     // The service still hands over a token confirmed in a link's last moments for this long after it expires.
     private static readonly TimeSpan _collectGrace = TimeSpan.FromMinutes(1);
+
+    private static readonly TimeSpan _removalWait = TimeSpan.FromSeconds(5);
 
     // The waits open in this process, by sign-in id, each with what cuts its delay short once its link is confirmed here.
     private static readonly ConcurrentDictionary<string, Action> _waiting = new(StringComparer.Ordinal);
@@ -367,28 +369,33 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
         return Forgotten(account);
     }
 
-    /// <summary>Deletes the account, its tokens and its live links on the service, then forgets the sign-in here.</summary>
-    public async Task<AccountChange> DeleteAsync(CancellationToken ct)
+    /// <summary>
+    /// Ends a sign-in as keypaste is uninstalled: on the service, waiting <see cref="_removalWait"/> at most, then on this computer whatever the
+    /// service answered, since offline it can't be told.
+    /// </summary>
+    /// <param name="account">The sign-in read before the removal began, whose file may be gone by now.</param>
+    /// <returns>Whether no sign-in is left on the service.</returns>
+    public async Task<bool> EndForRemovalAsync(SignedInAccount? account)
     {
-        if (_store.Read() is not { } account)
+        if (account is null)
         {
-            return new AccountChange(false, "this computer is not signed in to a keypaste account");
+            return true;
         }
 
-        var failure = await _client.DeleteAsync(account.Token, ct).ConfigureAwait(false);
+        var ended = false;
+        using var limit = new CancellationTokenSource(_removalWait);
 
-        if (failure == ShareFailure.AccountRequired)
+        try
         {
-            _store.Forget(account.Token);
-            return new AccountChange(false, "this computer's sign-in had ended, so nothing was deleted; sign in again to delete the account");
+            ended = await _client.SignOutAsync(account.Token, everywhere: false, limit.Token).ConfigureAwait(false) is ShareFailure.None or ShareFailure.AccountRequired;
+        }
+        catch (OperationCanceledException)
+        {
+            // The service did not answer in time.
         }
 
-        if (failure != ShareFailure.None)
-        {
-            return new AccountChange(false, $"{AccountClient.Describe(failure)}, so the account was not deleted");
-        }
-
-        return Forgotten(account);
+        _store.Forget(account.Token);
+        return ended;
     }
 
     /// <summary>Forgets the token the service ended; a sign-in made meanwhile holds another token and stays, and a file still there that could not be read or removed is said.</summary>

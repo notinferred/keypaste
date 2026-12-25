@@ -1,0 +1,49 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Tests.Rendering;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views.Projects;
+
+/// <summary>Copy as .env on a protected stage asks in a sheet over the window, Cancel first, and Cancel copies nothing.</summary>
+[Collection(nameof(ScreenDrawing))]
+[Trait("Level", "UI")]
+public sealed class CopyAskSheetTests
+{
+    private const string _prodValue = "SENTINEL-PROD-COPY-7f3a";
+
+    [Fact]
+    public Task Copy_as_env_on_a_protected_stage_opens_its_sheet_and_Cancel_copies_nothing() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-copy-ask-", vault => ProjectVariables.Set(vault, "billing", "prod", "STRIPE_KEY", _prodValue));
+        var project = shell.OpenProject();
+        project.SelectedProfile = "prod";
+        RenderedShell.Drain();
+        var sheet = shell.Named<WindowSheet>("CopySheet");
+        Assert.False(sheet.IsOpen);
+
+        var copy = shell.Named<Button>("CopyAsDotEnv");
+        WindowInput.Press(shell.Window, copy);
+        WindowInput.Release(shell.Window, copy);
+        RenderedShell.Drain();
+
+        Assert.True(sheet.IsOpen, "Copy as .env on prod opened no sheet");
+        var cancel = shell.Named<Button>("CancelCopy");
+        var confirm = shell.Named<Button>("ConfirmCopy");
+        Assert.True(cancel.IsEffectivelyVisible && confirm.IsEffectivelyVisible, "the sheet's buttons don't show");
+        var buttons = cancel.GetVisualParent()!.GetVisualChildren().OfType<Button>().ToList();
+        Assert.Equal([cancel, confirm], buttons);
+        Assert.True(cancel.Bounds.X < confirm.Bounds.X, "Cancel isn't the first of the sheet's buttons");
+        Assert.Null(shell.Clipboard.Content);
+
+        WindowInput.Press(shell.Window, cancel);
+        WindowInput.Release(shell.Window, cancel);
+        RenderedShell.Drain();
+
+        Assert.False(sheet.IsOpen, "Cancel left the sheet open");
+        Assert.False(project.Copy.IsConfirmingCopy);
+        Assert.Null(shell.Clipboard.Content);
+    });
+}

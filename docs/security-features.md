@@ -54,9 +54,9 @@ A stage named `prod`, `production`, `prod-…` or `production-…` is asked ever
 
 ### References, not values
 
-`.env.keypaste` holds `kp://` references, so it can be committed, and moving a `.env` into keypaste is checked first and can be undone for 7 days.
+`.env.keypaste` holds `kp://` references, so it can be committed, and moving a `.env` into keypaste is checked first.
 
-**Limits →** Deleting `.env` doesn't remove it from git history or backups: [T-64](../THREATS.md#t-64--moving-a-folders-env-into-keypaste-could-lose-or-leave-its-values), [T-74](../THREATS.md#t-74--the-original-env-kept-so-a-conversion-can-be-undone).
+**Limits →** Deleting `.env` doesn't remove it from git history or backups: [T-64](../THREATS.md#t-64--moving-a-folders-env-into-keypaste-could-lose-or-leave-its-values).
 
 ### Sealed project files
 
@@ -88,7 +88,7 @@ You type your master password only into keypaste or a command you ran. No reques
 
 ### Locks and clears on its own
 
-The vault locks when idle and can't be set never to, copies clear after 15 seconds and stay out of clipboard history, and a value shows only while you reveal it.
+The vault locks when idle and can't be set never to; unreleased, it also locks when the computer sleeps or its screen locks. Copies clear after 15 seconds and stay out of clipboard history, and a value shows only while you reveal it; unreleased, Settings sets how long a copy stays and hides a revealed value after a minute, or the time you choose.
 
 **Limits →** Nothing stops another program reading the clipboard during those seconds: [T-19](../THREATS.md#t-19--clipboard-scraping), [T-23](../THREATS.md#t-23--what-auto-lock-is-for-and-what-it-is-not), [T-25](../THREATS.md#t-25--a-value-on-screen-because-somebody-asked-to-see-it), [T-44](../THREATS.md#t-44--quick-unlock-stands-in-for-the-master-password-after-a-lock).
 
@@ -110,7 +110,7 @@ A browser gets one login, only when you pick it in keypaste's own list, only on 
 
 ### Encrypted share links
 
-A link is encrypted on your computer, opens a set number of times, expires, and is sealed with a passphrase you send separately.
+A link is encrypted on your computer, opens a set number of times, expires, and can need a passphrase you send separately.
 
 **Limits →** Who sent and opened a link is keypaste.com's word, not signed: [T-33](../THREATS.md#t-33--whoever-holds-a-share-link-can-open-it), [T-62](../THREATS.md#t-62--a-share-token-is-a-bearer-for-making-links).
 

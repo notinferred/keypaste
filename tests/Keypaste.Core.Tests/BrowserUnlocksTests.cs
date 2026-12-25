@@ -107,6 +107,34 @@ public sealed class BrowserUnlocksTests : IDisposable
         Assert.NotNull(afterLock);
     }
 
+    /// <summary>What the person pressed in the page's list waits, ends and holds the next one back as the browser's own requests do, but only its own vault's unlock ends it.</summary>
+    [Fact]
+    public void A_press_in_the_pages_list_is_held_once_and_its_refusal_or_expiry_holds_every_browsers_request_back()
+    {
+        using var log = new OwnerLog(_directory);
+        var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock, () => log.Log), _clock);
+        var pressed = unlocks.TryAsk("Chrome", Vault, "add a login", out _);
+
+        Assert.NotNull(pressed);
+        Assert.Equal(pressed, unlocks.TryAsk("Chrome", Vault, "add a login", out _));
+        Assert.NotEqual(pressed, unlocks.TryAsk("Chrome", Vault, "unlock vault", out _));
+        unlocks.Waiting.Unlocked(Path.Combine(_directory, "other.kdbx"));
+        Assert.Equal(UnlockWaitState.Waiting, unlocks.Waiting.StateOf(pressed));
+
+        unlocks.Refused();
+
+        Assert.Equal(UnlockWaitState.Gone, unlocks.Waiting.StateOf(pressed));
+        Assert.All(log.Lines(), line => Assert.Equal("browser", line.GetProperty("actor").GetString()));
+        Assert.Null(unlocks.TryAsk("Chrome", Vault, "add a login", out var pressedAgain));
+        Assert.Null(unlocks.TryHold(Ask(), Vault, out var askedAgain));
+        Assert.NotEmpty(pressedAgain);
+        Assert.Equal(askedAgain, pressedAgain);
+        _clock.Advance(BrowserUnlocks.LongestHoldBack);
+        Assert.NotNull(unlocks.TryAsk("Chrome", Vault, "add a login", out _));
+        _clock.Advance(WaitingToUnlock.Expiry);
+        Assert.Null(unlocks.TryAsk("Chrome", Vault, "add a login", out _));
+    }
+
     [Fact]
     public void An_unlock_left_to_expire_counts_as_a_refusal_and_each_refusal_holds_the_next_back_twice_as_long_up_to_an_hour()
     {
@@ -147,7 +175,7 @@ public sealed class BrowserUnlocksTests : IDisposable
         using var log = new OwnerLog(_directory);
         var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock, () => log.Log), _clock);
         List<BrowserUnlockHeld> ended = [];
-        unlocks.Ended += (_, held) => ended.Add(held);
+        unlocks.Waiting.Ended += (_, end) => ended.Add(end.Request.ForBrowser!);
 
         var refused = unlocks.TryHold(Ask(), Vault, out _)!;
         unlocks.Refused();
@@ -177,7 +205,7 @@ public sealed class BrowserUnlocksTests : IDisposable
     {
         var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock), _clock);
         var ended = 0;
-        unlocks.Ended += (_, _) => ended++;
+        unlocks.Waiting.Ended += (_, _) => ended++;
         unlocks.TryHold(Ask(), Vault, out _);
 
         _clock.Advance(WaitingToUnlock.Expiry);

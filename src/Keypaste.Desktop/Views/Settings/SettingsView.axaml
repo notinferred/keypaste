@@ -1,0 +1,941 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:settingsvm="using:Keypaste.Desktop.ViewModels.Settings"
+             xmlns:settings="using:Keypaste.Desktop.Views.Settings"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shellvm="using:Keypaste.Desktop.ViewModels.Shell"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+             x:Class="Keypaste.Desktop.Views.Settings.SettingsView"
+             x:DataType="settingsvm:SettingsViewModel">
+
+  <Panel>
+    <DockPanel>
+      <shell:PlaceFrame Title="{x:Static res:Strings.Settings}"
+                      PlainTile="True"
+                        Sections="{x:Static settingsvm:SettingsSectionChoice.All}"
+                        Section="{Binding Section}"
+                        SectionIsOpen="{Binding SectionIsOpen}"
+                        Heading="{Binding SectionHeading}"
+                        Subheading="{Binding SectionSubheading}">
+        <shell:PlaceFrame.HeaderActions>
+          <Panel IsVisible="{Binding ShowsAbout}">
+          <Button Name="CheckForUpdatesHeader" Classes="capsule"
+                  DataContext="{Binding Updates}" x:DataType="shellvm:AppUpdates"
+                  IsVisible="{Binding OffersCheckNow, FallbackValue=False}"
+                  Command="{Binding CheckNowCommand, FallbackValue={x:Null}}"
+                  AutomationProperties.Name="{x:Static res:Strings.CheckForUpdatesNow}">
+            <StackPanel Classes="icon-words">
+              <ctl:KpIcon Classes="small" Icon="refresh-cw" />
+              <TextBlock Text="{x:Static res:Strings.CheckForUpdates}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          </Panel>
+        </shell:PlaceFrame.HeaderActions>
+        <shell:PlaceFrame.Page>
+          <Panel>
+
+            <!-- General (A30): keypaste on this computer, every row under the section label the design gives it. -->
+            <StackPanel Classes="sections" IsVisible="{Binding ShowsGeneral}">
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Start}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.OpenAtLogin}" IsVisible="{Binding OpenAtLoginSupported}">
+                      <TextBlock Name="OpenAtLoginNote" Classes="cell muted" Text="{Binding OpenAtLoginNote}" ToolTip.Tip="{Binding OpenAtLoginNote}" IsVisible="{Binding HasOpenAtLoginNote}" />
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="OpenAtLogin"
+                                      AutomationProperties.Name="{x:Static res:Strings.OpenAtLogin}"
+                                      AutomationProperties.HelpText="{x:Static res:Strings.StartsLockedWithNoWindow}"
+                                      ToolTip.Tip="{x:Static res:Strings.StartsLockedWithNoWindow}"
+                                      IsChecked="{Binding OpenAtLogin}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{Binding StayInTrayLabel}">
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="StayInTray"
+                                      AutomationProperties.Name="{Binding StayInTrayLabel}"
+                                      AutomationProperties.HelpText="{Binding CloseHelp}"
+                                      ToolTip.Tip="{Binding CloseHelp}"
+                                      IsChecked="{Binding StayInTray}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section" IsVisible="{Binding OffersSearchShortcut}">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Window}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.SearchFromAnyApp}">
+                      <TextBlock Name="SearchShortcutShown" Classes="cell mono" Classes.warn="{Binding HasSearchShortcutNote}" Text="{Binding SearchShortcutShown}" />
+                      <ctl:FieldRow.Actions>
+                        <!-- Change lists the offered keys and Off; choosing one registers it at once. -->
+                        <Button Name="SearchShortcut" Classes="ghost" Content="{x:Static res:Strings.Change}"
+                                IsEnabled="{Binding SearchShortcutChangeable}"
+                                AutomationProperties.Name="{Binding SearchShortcutName}"
+                                AutomationProperties.HelpText="{x:Static res:Strings.SearchFromAnyAppHelp}"
+                                ToolTip.Tip="{x:Static res:Strings.SearchFromAnyAppHelp}">
+                          <Button.Flyout>
+                            <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" Opening="OnSearchShortcutMenuOpening" />
+                          </Button.Flyout>
+                        </Button>
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+                <ctl:Note Classes="warn" IsVisible="{Binding HasSearchShortcutNote}">
+                  <DockPanel>
+                    <ctl:KpIcon Classes="warn" Icon="alert-triangle" DockPanel.Dock="Left" />
+                    <TextBlock Name="SearchShortcutNote" Classes="note-text" Text="{Binding SearchShortcutNote}" />
+                  </DockPanel>
+                </ctl:Note>
+              </StackPanel>
+
+              <!-- Motion follows the system; Text size is the zoom. -->
+              <StackPanel Classes="section" Name="AccessibilitySection">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Accessibility}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.ReduceTransparency}" IsVisible="{x:Static settingsvm:SettingsViewModel.OffersReduceTransparency}">
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="ReduceTransparency"
+                                      AutomationProperties.Name="{x:Static res:Strings.ReduceTransparency}"
+                                      ToolTip.Tip="{x:Static res:Strings.ReduceTransparencyHelp}"
+                                      IsChecked="{Binding ReduceTransparency}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.TextSize}">
+                      <ComboBox Name="TextSize" Classes="quiet" AutomationProperties.Name="{x:Static res:Strings.TextSize}" />
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.AgentsAndTheTerminal}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <!-- The keypaste a terminal finds, which is this computer's and no vault's: a switch that links it, or what is there instead. -->
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.UseKeypasteFromTheTerminal}" IsVisible="{Binding CliLinkSupported}">
+                      <Panel>
+                        <TextBlock Name="CliLinkPath" Classes="cell muted mono" Text="{Binding CliLinkPath}" IsVisible="{Binding OffersCliSwitch}" />
+                        <TextBlock ctl:MachineRuns.InText="True" Name="CliLinkLine" Classes="cell muted" Text="{Binding CliLinkText}" ToolTip.Tip="{Binding CliLinkText}" IsVisible="{Binding !OffersCliSwitch}" />
+                      </Panel>
+                      <ctl:FieldRow.Actions>
+                        <Panel>
+                          <ToggleSwitch Name="LinkCli" IsVisible="{Binding OffersCliSwitch}" IsEnabled="{Binding !IsCliLinking}" IsChecked="{Binding IsCliLinked}"
+                                        AutomationProperties.Name="{x:Static res:Strings.UseKeypasteFromTheTerminal}" />
+                          <Button Name="ReplaceCli" Classes="ghost" Command="{Binding BeginReplaceCliCommand}" IsVisible="{Binding OffersCliReplace}" AutomationProperties.Name="{x:Static res:Strings.ReplaceTheOtherKeypaste}"
+                                  Content="{x:Static res:Strings.ReplaceX64ca19}" />
+                        </Panel>
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <!-- Where Link asks for an administrator's password: the line for the person's own shell file, which keypaste copies but never writes. -->
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.NoAdministratorPassword}" IsVisible="{Binding OffersCliPathLine}">
+                      <TextBlock ctl:MachineRuns.InText="True" Name="CliPathLine" Classes="cell mono" Text="{Binding CliPathLine}" ToolTip.Tip="{Binding CliPathLineNote}" />
+                      <ctl:FieldRow.Actions>
+                        <Button Name="CopyCliPathLine" Classes="ghost" Command="{Binding CopyCliPathLineCommand}">
+                          <StackPanel Classes="icon-words">
+                            <ctl:KpIcon Icon="copy" />
+                            <TextBlock Text="{x:Static res:Strings.Copy}" />
+                          </StackPanel>
+                        </Button>
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <!-- GL-006: the default vault, and who uses it. -->
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.DefaultVault}">
+                      <TextBlock Name="DefaultVaultLine" Classes="cell muted" Text="{x:Static res:Strings.WhenAnAgentOrTheCliNamesNoVault}" />
+                      <ctl:FieldRow.Actions>
+                        <Panel>
+                          <TextBlock Name="OnlyAgentVault" Classes="cell" Text="{Binding AgentVault.Label, FallbackValue={x:Null}}" IsVisible="{Binding !OffersAgentVaultChoice}" />
+                          <ComboBox Name="AgentVault" Classes="quiet"
+                                    IsVisible="{Binding OffersAgentVaultChoice}"
+                                    ItemsSource="{Binding AgentVaultChoices}"
+                                    SelectedItem="{Binding AgentVault}"
+                                    AutomationProperties.Name="{x:Static res:Strings.DefaultVault}"
+                                    ToolTip.Tip="{x:Static res:Strings.AToolAlreadyRunningKeepsItsVault}" />
+                        </Panel>
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <!-- The line that loads a project folder's stage into a terminal; keypaste never edits the shell's file. -->
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.ShellHook}">
+                      <TextBlock Name="ShellHookLine" Classes="cell" Classes.mono="{Binding !ShellHookNeedsLink}" Classes.muted="{Binding ShellHookNeedsLink}" Text="{Binding ShellHookStatus}" ToolTip.Tip="{Binding ShellHookStatus}" />
+                      <ctl:FieldRow.Actions>
+                        <Panel>
+                          <Button Name="CopyShellHook" Classes="ghost" Command="{Binding CopyShellHookCommand}" IsVisible="{Binding !ShellHookNeedsLink}"
+                                  AutomationProperties.Name="{x:Static res:Strings.CopyTheShellHookLine}">
+                            <StackPanel Classes="icon-words">
+                              <ctl:KpIcon Icon="copy" />
+                              <TextBlock Text="{x:Static res:Strings.Copy}" />
+                            </StackPanel>
+                          </Button>
+                          <Button Name="LinkCliForShellHook" Classes="ghost" Content="{x:Static res:Strings.Link}" Command="{Binding LinkCliCommand}" IsVisible="{Binding ShellHookNeedsLink}"
+                                  AutomationProperties.Name="{x:Static res:Strings.LinkTheKeypasteCommand}" />
+                        </Panel>
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+                <TextBlock ctl:MachineRuns.InText="True" Name="ShellHookNote" Classes="table-note" Text="{Binding ShellHookNote}" IsVisible="{Binding !ShellHookNeedsLink}" />
+                <TextBlock ctl:MachineRuns.InText="True" Name="CliLinkNote" Classes="table-note" Text="{Binding CliLinkNote}" IsVisible="{Binding HasCliLinkNote}" />
+                <ctl:Card Name="CliReplaceForm" Classes="danger" IsVisible="{Binding IsConfirmingCliReplace}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelReplaceCliCommand}">
+                  <StackPanel Classes="form-body">
+                    <TextBlock ctl:MachineRuns.InText="True" Text="{Binding CliReplacePrompt}" Classes="form-text" />
+                    <StackPanel Classes="form-buttons">
+                      <Button Name="KeepCli" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelReplaceCliCommand}" />
+                      <Button Name="ConfirmReplaceCli" Classes="danger" Content="{x:Static res:Strings.Replace}" Command="{Binding ConfirmReplaceCliCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </ctl:Card>
+              </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Reminders}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.RemindMeBeforeAnItemExpires}">
+                      <TextBlock Classes="cell muted" Text="{x:Static res:Strings.RemindMeBeforeAnItemExpiresHelp}" />
+                      <ctl:FieldRow.Actions>
+                        <ComboBox Name="ExpiryReminder" Classes="quiet"
+                                  ItemsSource="{Binding ExpiryReminderChoices}"
+                                  AutomationProperties.Name="{x:Static res:Strings.RemindMeBeforeAnItemExpires}"
+                                  AutomationProperties.HelpText="{x:Static res:Strings.RemindMeBeforeAnItemExpiresHelp}"
+                                  SelectedItem="{Binding ExpiryReminder}">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="settingsvm:ExpiryReminderChoice">
+                              <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.WarnBeforeACertificateExpires}">
+                      <TextBlock Classes="cell muted" Text="{x:Static res:Strings.WarnBeforeACertificateExpiresHelp}" />
+                      <ctl:FieldRow.Actions>
+                        <ComboBox Name="CertificateWarning" Classes="quiet"
+                                  ItemsSource="{Binding CertificateWarningChoices}"
+                                  AutomationProperties.Name="{x:Static res:Strings.WarnBeforeACertificateExpires}"
+                                  AutomationProperties.HelpText="{x:Static res:Strings.WarnBeforeACertificateExpiresHelp}"
+                                  SelectedItem="{Binding CertificateWarning}">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="settingsvm:ExpiryReminderChoice">
+                              <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.ThisComputer}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.RecentVaults}">
+                      <TextBlock Name="RecentVaultsCount" Classes="cell" Text="{Binding RecentVaultsCount}" />
+                      <ctl:FieldRow.Actions>
+                        <Button Name="AskForgetAll" Classes="ghost" Content="{x:Static res:Strings.ForgetEllipsis}" Command="{Binding AskForgetAllCommand}"
+                                AutomationProperties.Name="{x:Static res:Strings.ForgetRecentVaults}"
+                                ToolTip.Tip="{x:Static res:Strings.ForgetsWhichVaultsOpenedHereNotTheVaults}"
+                                IsEnabled="{Binding HasRecentVaults}"
+                                IsVisible="{Binding !IsConfirmingForgetAll}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.RemoveKeypaste}" IsVisible="{Binding OffersRemoval}">
+                      <TextBlock Classes="cell muted" Text="{x:Static res:Strings.YourVaultFileStays}" />
+                      <ctl:FieldRow.Actions>
+                        <Button Name="RemoveKeypaste" Content="{x:Static res:Strings.RemoveEllipsis}" Command="{Binding RemoveCommand}"
+                                AutomationProperties.Name="{x:Static res:Strings.RemoveKeypaste}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+                <ctl:Card Name="ForgetAllForm" Classes="danger" IsVisible="{Binding IsConfirmingForgetAll}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelForgetAllCommand}">
+                  <StackPanel Classes="form-body">
+                    <TextBlock Text="{x:Static res:Strings.ForgetEveryRecentVaultTheVaultsThemselvesX0c96fb}" Classes="form-text" />
+                    <StackPanel Classes="form-buttons">
+                      <Button Name="CancelForgetAll" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelForgetAllCommand}" />
+                      <Button Name="ConfirmForgetAll" Classes="danger" Content="{x:Static res:Strings.ForgetThemAll}" Command="{Binding ForgetAllCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </ctl:Card>
+              </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Internet}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.OfflineMode}">
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="OfflineMode"
+                                      AutomationProperties.Name="{x:Static res:Strings.OfflineMode}"
+                                      AutomationProperties.HelpText="{Binding OfflineModeNote}"
+                                      IsChecked="{Binding OfflineMode}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+                <TextBlock Name="OfflineModeNote" Classes="table-note" TextWrapping="Wrap" Text="{Binding OfflineModeNote}" />
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Classes="sections" IsVisible="{Binding ShowsThisVault}">
+
+              <!-- With several vaults open, the vault this section shows. -->
+              <StackPanel Classes="section" IsVisible="{Binding OffersVaultChoice}">
+                <ctl:BoxedTable>
+                  <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.VaultLabel}">
+                    <ctl:FieldRow.Actions>
+                      <ComboBox Name="SettingsVault" Classes="quiet"
+                                AutomationProperties.Name="{x:Static res:Strings.VaultLabel}"
+                                ItemsSource="{Binding VaultChoices}"
+                                SelectedItem="{Binding ShownVault}" />
+                    </ctl:FieldRow.Actions>
+                  </ctl:FieldRow>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <!-- Unlock methods (A34): each method's state with its own Change… or Add…, which opens that method's form in place under the table. -->
+              <StackPanel Classes="section" DataContext="{Binding Access}" x:DataType="settingsvm:VaultAccessViewModel">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.UnlockMethods}" />
+                <ctl:BoxedTable Name="UnlockMethods">
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.MasterPassword}">
+                      <TextBlock Name="PasswordState" Classes="cell muted" Text="{Binding PasswordState}" />
+                      <ctl:FieldRow.Actions>
+                        <Button Name="ChangePassword" Classes="ghost" Content="{Binding PasswordAction}"
+                                Command="{Binding ChangeMethodCommand}" CommandParameter="{x:Static settingsvm:UnlockMethod.Password}"
+                                AutomationProperties.Name="{x:Static res:Strings.ChangeTheMasterPassword}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{Binding QuickUnlockName}" IsVisible="{Binding ShowsQuickUnlockRow}">
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="ChangeQuickUnlock" IsChecked="{Binding QuickUnlockOn, Mode=OneWay}"
+                                      Command="{Binding ChangeQuickUnlockCommand}"
+                                      AutomationProperties.Name="{Binding QuickUnlockName}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.KeyFile}">
+                      <TextBlock Name="KeyfileState" Classes="cell" Classes.muted="{Binding !KeyfileIsOn}" Classes.mono="{Binding KeyfileIsOn}" Text="{Binding KeyfileState}" />
+                      <ctl:FieldRow.Actions>
+                        <Button Name="ChangeKeyfile" Classes="ghost" Content="{Binding KeyfileAction}"
+                                Command="{Binding ChangeMethodCommand}" CommandParameter="{x:Static settingsvm:UnlockMethod.KeyFile}"
+                                AutomationProperties.Name="{x:Static res:Strings.ChangeTheKeyFile}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.HardwareKey}" IsVisible="{Binding ShowsHardwareKeyRow}">
+                      <TextBlock Name="HardwareKeyState" Classes="cell" Classes.muted="{Binding !HasHardwareKey}" Text="{Binding HardwareKeyState}" />
+                      <ctl:FieldRow.Actions>
+                        <Button Name="ChangeHardwareKey" Classes="ghost" Content="{Binding HardwareKeyAction}"
+                                Command="{Binding ChangeMethodCommand}" CommandParameter="{x:Static settingsvm:UnlockMethod.HardwareKey}"
+                                AutomationProperties.Name="{x:Static res:Strings.ChangeTheYubiKey}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+
+                <!-- The method's form, in place: the current password, then only the chosen method's change. Every password field here is a MaskedInput. -->
+                <ctl:BoxedTable Name="AccessForm" Classes="padded under-table" IsVisible="{Binding ShowsForm}" ctl:ShowInView.OnShow="True">
+                  <Panel>
+                    <StackPanel Classes="form-fields" IsVisible="{Binding !IsConfirming}" ctl:ShowInView.OnShow="True"
+                                ctl:FormKeys.Confirm="{Binding ReviewCommand}" ctl:FormKeys.Cancel="{Binding CloseFormCommand}">
+                      <StackPanel Classes="field-stack">
+                        <TextBlock Classes="label" Text="{x:Static res:Strings.CurrentMasterPassword}" />
+                        <ctl:MaskedInput x:Name="CurrentPassword" Classes="field"
+                                         Sink="{Binding CurrentInput}"
+                                         MaskedLength="{Binding CurrentMaskedLength}"
+                                         RevealSource="{Binding CurrentRevealed}"
+                                         AutomationProperties.Name="{x:Static res:Strings.CurrentMasterPassword}"
+                                         IsEnabled="{Binding IsEditing}" />
+                      </StackPanel>
+
+                      <StackPanel Classes="form-body fields" IsVisible="{Binding ChangesPassword}" IsEnabled="{Binding IsEditing}">
+                        <StackPanel Classes="field-stack">
+                          <TextBlock Classes="label" Text="{x:Static res:Strings.NewMasterPassword}" />
+                          <ctl:MaskedInput x:Name="AccessNewPassword" Classes="field"
+                                           Sink="{Binding NewInput}"
+                                           MaskedLength="{Binding NewMaskedLength}"
+                                           RevealSource="{Binding NewRevealed}"
+                                           AutomationProperties.Name="{x:Static res:Strings.NewMasterPassword}" />
+                        </StackPanel>
+                        <StackPanel Classes="field-stack">
+                          <TextBlock Classes="label" Text="{x:Static res:Strings.ConfirmNewMasterPassword}" />
+                          <ctl:MaskedInput x:Name="AccessConfirmPassword" Classes="field"
+                                           Sink="{Binding ConfirmInput}"
+                                           MaskedLength="{Binding ConfirmMaskedLength}"
+                                           RevealSource="{Binding ConfirmRevealed}"
+                                           AutomationProperties.Name="{x:Static res:Strings.ConfirmNewMasterPassword}" />
+                        </StackPanel>
+                      </StackPanel>
+
+                      <StackPanel Classes="form-body" IsVisible="{Binding ChangesKeyfile}" IsEnabled="{Binding IsEditing}">
+                        <ComboBox Name="KeyfileChange" Classes="field" ItemsSource="{Binding KeyfileChanges}" SelectedItem="{Binding KeyfileChange}"
+                                  AutomationProperties.Name="{x:Static res:Strings.KeyFile}" />
+                        <StackPanel Classes="form-buttons" IsVisible="{Binding AttachKeyfile}">
+                          <Button Classes="ghost" Command="{Binding ChooseKeyfileCommand}" AutomationProperties.Name="{x:Static res:Strings.ChooseKeyFile}">
+                            <StackPanel Classes="icon-words">
+                              <ctl:KpIcon Classes="small" Icon="file-key" />
+                              <TextBlock Text="{x:Static res:Strings.ChooseKeyFile}" />
+                            </StackPanel>
+                          </Button>
+                          <Button Classes="ghost" Command="{Binding CreateKeyfileCommand}" AutomationProperties.Name="{x:Static res:Strings.CreateKeyFile}">
+                            <StackPanel Classes="icon-words">
+                              <ctl:KpIcon Classes="small" Icon="plus" />
+                              <TextBlock Text="{x:Static res:Strings.CreateKeyFile}" />
+                            </StackPanel>
+                          </Button>
+                          <TextBlock Classes="mono secondary" Text="{Binding NewKeyfileName}" VerticalAlignment="Center"
+                                     ToolTip.Tip="{Binding NewKeyfilePath}" />
+                        </StackPanel>
+                      </StackPanel>
+
+                      <StackPanel Classes="form-body" IsVisible="{Binding ChangesHardwareKey}" IsEnabled="{Binding IsEditing}">
+                        <ComboBox Name="HardwareKeyChange" Classes="field" ItemsSource="{Binding HardwareKeyChanges}" SelectedItem="{Binding HardwareKeyChange}"
+                                  AutomationProperties.Name="{x:Static res:Strings.YubiKey}" />
+                        <StackPanel Classes="field-stack" IsVisible="{Binding AttachHardwareKey}">
+                          <StackPanel Classes="choice-row">
+                            <RadioButton Classes="radio-row" GroupName="HardwareKeySlot" Content="{x:Static res:Strings.Slot1}" IsChecked="{Binding NewSlotOne}" />
+                            <RadioButton Classes="radio-row" GroupName="HardwareKeySlot" Content="{x:Static res:Strings.Slot2}" IsChecked="{Binding NewSlotTwo}" />
+                          </StackPanel>
+                          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.PlugInAYubiKeyWhoseSlotIsX754e43}" />
+                        </StackPanel>
+                      </StackPanel>
+
+                      <StackPanel Classes="form-buttons end" IsVisible="{Binding IsEditing}">
+                        <Button Name="CloseAccessForm" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseFormCommand}" />
+                        <Button Name="ReviewAccessChange" Classes="primary" Content="{x:Static res:Strings.Change}" Command="{Binding ReviewCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+
+                    <!-- In place of the fields: what older copies still open with, what a new factor costs, and the change by its name. -->
+                    <StackPanel Name="AccessConfirmation" Classes="form-body" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                      <Grid Classes="warn-line" ColumnDefinitions="Auto,*">
+                        <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+                        <TextBlock Name="BackupCost" Grid.Column="1" IsVisible="{Binding IsConfirming}" ctl:Announcer.Says="{Binding BackupCost}" Text="{Binding BackupCost}" TextWrapping="Wrap" />
+                      </Grid>
+                      <TextBlock Name="WhatOpens" Text="{Binding Summary}" TextWrapping="Wrap" IsVisible="{Binding SaysWhatOpens}" />
+                      <TextBlock Classes="caption" Text="{Binding KeyfileWarning}" TextWrapping="Wrap" IsVisible="{Binding HasKeyfileWarning}" />
+                      <TextBlock Name="HardwareKeyWarning" Classes="caption primary" TextWrapping="Wrap" Text="{Binding HardwareKeyWarning}"
+                                 IsVisible="{Binding HasHardwareKeyWarning}" />
+                      <StackPanel Classes="form-buttons end">
+                        <Button Name="CancelAccessChange" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+                        <Button Name="ConfirmAccessChange" Classes="danger" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Panel>
+                </ctl:BoxedTable>
+
+                <StackPanel Classes="busy-line" IsVisible="{Binding Busy}">
+                  <ctl:Spinner />
+                  <TextBlock Classes="caption" IsVisible="{Binding Busy}" ctl:Announcer.Says="{x:Static res:Strings.Changing}" Text="{x:Static res:Strings.Changing}" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock ctl:MachineRuns.InText="True" Name="AccessMessage"
+                           Classes="table-note" TextWrapping="Wrap"
+                           ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}"
+                           IsVisible="{Binding HasMessage}" />
+              </StackPanel>
+
+              <!-- The vault's file (A34): where it is, the copies kept of it, and a copy to take elsewhere. -->
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.File}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Location}">
+                      <SelectableTextBlock Name="VaultLocation" Classes="cell mono" Text="{Binding VaultLocation}" ToolTip.Tip="{Binding VaultLocation}" />
+                      <ctl:FieldRow.Actions>
+                        <Button Name="ShowInFolder" Classes="ghost" IsVisible="{Binding OffersShowInFolder}"
+                                Command="{Binding ShowInFolderCommand}" Content="{Binding ShowInFolderLabel}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Backups}">
+                      <TextBlock Name="BackupsSummary" Classes="cell" Text="{x:Static res:Strings.ACopyBesideTheFileAtEachSave}" />
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Export}">
+                      <TextBlock Classes="cell muted" Text="{x:Static res:Strings.AnEncryptedCopy}" />
+                      <ctl:FieldRow.Actions>
+                        <Button Name="ExportVault" Classes="ghost" Command="{Binding ExportCommand}"
+                                Content="{x:Static res:Strings.ExportLabel}"
+                                AutomationProperties.Name="{x:Static res:Strings.ExportAnEncryptedCopy}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Classes="sections" IsVisible="{Binding ShowsLockingAndPrivacy}">
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Clipboard}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.ClearCopiedValuesAfter}">
+                      <ComboBox Name="ClearCopied" Classes="quiet"
+                                ItemsSource="{Binding ClearCopiedChoices}"
+                                AutomationProperties.Name="{x:Static res:Strings.ClearCopiedValuesAfter}"
+                                SelectedItem="{Binding ClearCopied}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="settingsvm:IdleChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Locking}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockAfter}">
+                      <ComboBox Name="LockAfter" Classes="quiet"
+                                ItemsSource="{Binding IdleChoices}"
+                                AutomationProperties.Name="{x:Static res:Strings.LockAfter}"
+                                AutomationProperties.HelpText="{x:Static res:Strings.LocksAfterThisLongWithoutAKeyOrClick}"
+                                ToolTip.Tip="{x:Static res:Strings.LocksAfterThisLongWithoutAKeyOrClick}"
+                                SelectedItem="{Binding Idle}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="settingsvm:IdleChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockOnSleep}" IsVisible="{Binding OffersLockOnSleep}">
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="LockOnSleep"
+                                      AutomationProperties.Name="{x:Static res:Strings.LockOnSleep}"
+                                      IsChecked="{Binding LockOnSleep}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockWhenTheScreenLocks}" IsVisible="{Binding OffersLockWithScreen}">
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="LockWithScreen"
+                                      AutomationProperties.Name="{x:Static res:Strings.LockWhenTheScreenLocks}"
+                                      IsChecked="{Binding LockWithScreen}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Revealing}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.HideARevealedValueAfter}">
+                      <ComboBox Name="HideRevealed" Classes="quiet"
+                                ItemsSource="{Binding HideRevealedChoices}"
+                                AutomationProperties.Name="{x:Static res:Strings.HideARevealedValueAfter}"
+                                SelectedItem="{Binding HideRevealed}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="settingsvm:IdleChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <!-- Offered only on versions of Windows that support the request. -->
+              <StackPanel Classes="section" IsVisible="{Binding OffersHideFromCapture}">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Screen}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.HideKeypasteFromScreenCapture}">
+                      <TextBlock Classes="cell muted" Text="{x:Static res:Strings.CaptureToolsHelp}" TextWrapping="Wrap" />
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="HideFromCapture"
+                                      AutomationProperties.Name="{x:Static res:Strings.HideKeypasteFromScreenCapture}"
+                                      AutomationProperties.HelpText="{Binding CaptureWarning.Help}"
+                                      IsChecked="{Binding HideFromCapture}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+                <TextBlock Name="CaptureError" Classes="field-problem" Text="{Binding CaptureWarning.Error}"
+                           IsVisible="{Binding CaptureWarning.Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+
+              <!-- How long the log of what was asked and given is kept on this computer. -->
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Activity}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.KeepActivityFor}">
+                      <ComboBox Name="KeepLog" Classes="quiet"
+                                ItemsSource="{Binding KeepLogChoices}"
+                                AutomationProperties.Name="{x:Static res:Strings.KeepActivityFor}"
+                                AutomationProperties.HelpText="{x:Static res:Strings.KeepActivityForHelp}"
+                                ToolTip.Tip="{x:Static res:Strings.KeepActivityForHelp}"
+                                SelectedItem="{Binding KeepLog}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="settingsvm:LogKeepChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Classes="sections" IsVisible="{Binding ShowsBrowser}">
+              <TextBlock Name="BrowserFillUnavailable" Classes="table-note" TextWrapping="Wrap"
+                         Text="{x:Static res:Strings.BrowserFillIsNotAvailableHere}" IsVisible="{Binding !HasBrowserFill}" />
+
+              <!-- Browser fill: this computer's pairings for the vaults open, then each browser's host. -->
+              <StackPanel Name="BrowserFillCard" Classes="sections" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" DataContext="{Binding BrowserFill}" x:DataType="settingsvm:BrowserFillViewModel">
+                <StackPanel Classes="section">
+                  <TextBlock Classes="section-heading" Text="{x:Static res:Strings.PairedBrowsers}" />
+                  <ctl:BoxedTable Classes="padded" IsVisible="{Binding HasNoRows}">
+                    <ctl:EmptyState Name="PairInTheExtension" Classes="table" Text="{x:Static res:Strings.PairInTheExtension}" />
+                  </ctl:BoxedTable>
+                  <!-- Each row keeps room for its own buttons alone, so its use wraps only when it must. -->
+                  <ctl:BoxedTable Grid.IsSharedSizeScope="False" IsVisible="{Binding HasRows}">
+                    <ItemsControl Name="PairingsList" ItemsSource="{Binding Rows}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="settingsvm:PairingItem">
+                          <!-- A33: the browser with its globe, its extension and last use; Unpair… shows on pointing at the row, Update… while its extension is behind. -->
+                          <ctl:FieldRow Classes="boxed tall reveals-actions" AutomationProperties.Name="{Binding BrowserName}" ToolTip.Tip="{Binding Tip}">
+                            <ctl:FieldRow.LabelContent>
+                              <StackPanel Classes="icon-name">
+                                <ctl:KpIcon Classes="muted" Icon="globe" />
+                                <TextBlock Classes="cell" Text="{Binding BrowserName}" />
+                              </StackPanel>
+                            </ctl:FieldRow.LabelContent>
+                            <Panel>
+                              <TextBlock ctl:MachineRuns.InText="True" Classes="cell muted wraps" Text="{Binding Usage}" IsVisible="{Binding !IsConfirmingRemove}" />
+                              <TextBlock Classes="cell" Text="{Binding BrowserName, StringFormat={x:Static res:Strings.UnpairValue}}"
+                                         IsVisible="{Binding IsConfirmingRemove}" />
+                            </Panel>
+                            <ctl:FieldRow.Actions>
+                              <Panel>
+                                <StackPanel Classes="cell-actions" IsVisible="{Binding !IsConfirmingRemove}">
+                                  <ctl:HoverActions>
+                                    <Button Classes="row" Content="{x:Static res:Strings.UnpairEllipsis}"
+                                            AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.RemoveThePairingValue}}"
+                                            Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).AskRemoveCommand}"
+                                            CommandParameter="{Binding}" />
+                                  </ctl:HoverActions>
+                                  <Button Classes="row" Content="{x:Static res:Strings.UpdateEllipsis}"
+                                          AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.UpdateTheExtensionOfValue}}"
+                                          IsVisible="{Binding CanUpdate}"
+                                          Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).UpdateCommand}"
+                                          CommandParameter="{Binding}" />
+                                </StackPanel>
+                                <StackPanel Classes="cell-actions" IsVisible="{Binding IsConfirmingRemove}" ctl:ShowInView.OnShow="True">
+                                  <Button Classes="ghost row" Content="{x:Static res:Strings.Cancel}"
+                                          Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).CancelRemoveCommand}"
+                                          CommandParameter="{Binding}" />
+                                  <Button Classes="danger row" Content="{x:Static res:Strings.Unpair}" AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.ConfirmRemovingThePairingValue}}"
+                                          Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).RemoveCommand}"
+                                          CommandParameter="{Binding}" />
+                                </StackPanel>
+                              </Panel>
+                            </ctl:FieldRow.Actions>
+                          </ctl:FieldRow>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ctl:BoxedTable>
+                  <TextBlock ctl:MachineRuns.InText="True" Name="BrowserFillMessage" Classes="table-note" TextWrapping="Wrap" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+                </StackPanel>
+
+                <!-- The sign-in frames of other sites the person trusted, each offered only its own site's logins (THREATS.md T-80). -->
+                <StackPanel Name="TrustedFrames" Classes="section" IsVisible="{Binding HasFrames}">
+                  <TextBlock Classes="section-heading" Text="{x:Static res:Strings.TrustedSignInFrames}" />
+                  <ctl:BoxedTable>
+                    <ItemsControl Name="FramesList" ItemsSource="{Binding Frames}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="settingsvm:FrameTrustItem">
+                          <ctl:FieldRow Classes="boxed" Label="{Binding Name}">
+                            <Panel>
+                              <TextBlock ctl:MachineRuns.InText="True" Classes="cell muted" Text="{Binding Summary}" TextTrimming="CharacterEllipsis"
+                                         IsVisible="{Binding !IsConfirmingRemove}" />
+                              <TextBlock Classes="cell" Text="{Binding Name, StringFormat={x:Static res:Strings.StopTrustingValue}}" TextTrimming="CharacterEllipsis"
+                                         IsVisible="{Binding IsConfirmingRemove}" />
+                            </Panel>
+                            <ctl:FieldRow.Actions>
+                              <Panel>
+                                <Button Classes="ghost" Content="{x:Static res:Strings.StopAllowingEllipsis}"
+                                        AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.RemoveTrustValue}}"
+                                        IsVisible="{Binding !IsConfirmingRemove}"
+                                        Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).AskRemoveFrameCommand}"
+                                        CommandParameter="{Binding}" />
+                                <StackPanel Classes="form-buttons"
+                                            IsVisible="{Binding IsConfirmingRemove}" ctl:ShowInView.OnShow="True">
+                                  <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}"
+                                          Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).CancelRemoveFrameCommand}"
+                                          CommandParameter="{Binding}" />
+                                  <Button Classes="danger" Content="{x:Static res:Strings.StopAllowing}"
+                                          AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.ConfirmStopTrustingValue}}"
+                                          Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).RemoveFrameCommand}"
+                                          CommandParameter="{Binding}" />
+                                </StackPanel>
+                              </Panel>
+                            </ctl:FieldRow.Actions>
+                          </ctl:FieldRow>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ctl:BoxedTable>
+                </StackPanel>
+
+                <!-- Each browser's host for keypaste's extension: a manifest of this computer's, not the vault's. -->
+                <StackPanel Name="BrowserHosts" Classes="section"
+                            IsVisible="{Binding $parent[settings:SettingsView].((settingsvm:SettingsViewModel)DataContext).HasBrowserHosts}"
+                            DataContext="{Binding $parent[settings:SettingsView].((settingsvm:SettingsViewModel)DataContext).BrowserHosts}"
+                            x:DataType="settingsvm:BrowserHostsViewModel">
+                  <Expander Name="BrowserHostsDisclosure" Classes="in-sheet as-heading" Header="{x:Static res:Strings.BrowsersOnThisComputer}" IsExpanded="{Binding IsOpen}"
+                            AutomationProperties.Name="{x:Static res:Strings.BrowsersOnThisComputer}">
+                    <StackPanel Classes="section">
+                      <TextBlock ctl:MachineRuns.InText="True" Name="BrowserHostsUnavailable" Classes="table-note" TextWrapping="Wrap" Text="{Binding UnavailableText}" IsVisible="{Binding !IsAvailable}" />
+                      <TextBlock Name="NoBrowserHere" Classes="table-note" Text="{x:Static res:Strings.NoBrowserHere}" IsVisible="{Binding HasNoneInstalled}" />
+                      <ctl:BoxedTable Grid.IsSharedSizeScope="False" IsVisible="{Binding HasInstalled}">
+                        <ItemsControl Name="BrowserHostsList" ItemsSource="{Binding Installed}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="settingsvm:BrowserHostRow">
+                              <ctl:FieldRow Classes="boxed" Classes.tall="{Binding IsTall}" AutomationProperties.Name="{Binding Name}">
+                                <ctl:FieldRow.LabelContent>
+                                  <StackPanel Classes="icon-name">
+                                    <ctl:KpIcon Classes="muted" Icon="globe" />
+                                    <TextBlock Classes="cell" Text="{Binding Name}" />
+                                  </StackPanel>
+                                </ctl:FieldRow.LabelContent>
+                                <StackPanel Classes="cell-lines" ToolTip.Tip="{Binding Program}">
+                                  <TextBlock Classes="cell wraps" Text="{Binding Status}" />
+                                  <TextBlock Classes="caption" Text="{Binding Hint}" TextWrapping="Wrap" IsVisible="{Binding HasHint}" />
+                                  <TextBlock ctl:MachineRuns.InText="True" Classes="caption" Text="{Binding ReplacePrompt}" TextWrapping="Wrap" IsVisible="{Binding IsConfirmingReplace}" />
+                                </StackPanel>
+                                <ctl:FieldRow.Actions>
+                                  <Panel>
+                                    <ToggleSwitch AutomationProperties.Name="{Binding ActionName}"
+                                                  IsVisible="{Binding OffersSwitch}"
+                                                  IsChecked="{Binding SwitchedOn, Mode=OneWay}"
+                                                  Command="{Binding $parent[ItemsControl].((settingsvm:BrowserHostsViewModel)DataContext).ChangeCommand}"
+                                                  CommandParameter="{Binding}" />
+                                    <StackPanel Classes="cell-actions"
+                                                IsVisible="{Binding IsConfirmingReplace}" ctl:ShowInView.OnShow="True">
+                                      <Button Classes="ghost row" Content="{x:Static res:Strings.Cancel}"
+                                              Command="{Binding $parent[ItemsControl].((settingsvm:BrowserHostsViewModel)DataContext).CancelReplaceCommand}"
+                                              CommandParameter="{Binding}" />
+                                      <Button Classes="danger row" Content="{x:Static res:Strings.Replace}" AutomationProperties.Name="{Binding ReplaceName}"
+                                              Command="{Binding $parent[ItemsControl].((settingsvm:BrowserHostsViewModel)DataContext).ReplaceCommand}"
+                                              CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                  </Panel>
+                                </ctl:FieldRow.Actions>
+                              </ctl:FieldRow>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ctl:BoxedTable>
+                      <TextBlock Name="BrowserHostsShared" Classes="table-note" TextWrapping="Wrap" Text="{Binding SharedText}" IsVisible="{Binding HasSharedText}" />
+                    </StackPanel>
+                  </Expander>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+
+            <!-- The keypaste account share links on keypaste.com need: this computer's sign-in, never a vault. -->
+            <StackPanel Name="AccountSection" Classes="sections" IsVisible="{Binding ShowsAccount}">
+              <StackPanel Classes="section" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" DataContext="{Binding Account}" x:DataType="settingsvm:AccountViewModel">
+                <!-- DESIGN 122: the account as a boxed table, then what it is used for, then its actions. -->
+                <StackPanel Classes="sections" IsVisible="{Binding IsSignedIn}">
+                  <StackPanel Classes="section">
+                    <TextBlock Classes="section-heading" Text="{x:Static res:Strings.KeypasteAccount}" />
+                    <ctl:BoxedTable>
+                      <ctl:GroupedRows>
+                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Email}">
+                          <SelectableTextBlock Name="AccountEmail" Classes="cell" Text="{Binding Email}" />
+                        </ctl:FieldRow>
+                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.SignedIn}">
+                          <TextBlock Name="AccountSignedInOn" Classes="cell" Text="{Binding SignedInOn}" />
+                        </ctl:FieldRow>
+                      </ctl:GroupedRows>
+                    </ctl:BoxedTable>
+                    <TextBlock Classes="table-note" Text="{x:Static res:Strings.YourVaultsStayOnThisComputer}" />
+                  </StackPanel>
+                  <!-- The account's two sign-outs, then the ask that Sign out of every computer… opens under them. -->
+                  <StackPanel Classes="section" IsVisible="{Binding !IsBusy}">
+                    <WrapPanel Classes="button-row">
+                      <Button Name="AccountSignOut" Content="{x:Static res:Strings.SignOutOfThisComputer}" Command="{Binding SignOutCommand}" />
+                      <Button Name="AccountSignOutEverywhere" Content="{x:Static res:Strings.SignOutOfEveryComputerEllipsis}" Command="{Binding AskSignOutEverywhereCommand}" />
+                    </WrapPanel>
+                    <ctl:BoxedTable Name="SignOutEverywhereForm" Classes="padded" IsVisible="{Binding IsConfirmingSignOutEverywhere}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                      <StackPanel Classes="form-body">
+                        <TextBlock Classes="form-text" Text="{Binding SignOutEverywhereQuestion}" />
+                        <StackPanel Classes="form-buttons end">
+                          <Button Name="CancelSignOutEverywhere" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+                          <Button Name="ConfirmSignOutEverywhere" Classes="danger" Content="{x:Static res:Strings.SignOutOfEveryComputer}" Command="{Binding SignOutEverywhereCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </ctl:BoxedTable>
+                  </StackPanel>
+                </StackPanel>
+
+                <!-- Signed out, the sign-in the Share sheet offers. -->
+                <ctl:BoxedTable Classes="padded" IsVisible="{Binding IsSignedOut}">
+                  <StackPanel Classes="form-body">
+                    <TextBlock Classes="row-title" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinksNeedAFreeKeypasteAccount}" />
+                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ShareLinksAccountExplanation}" />
+                    <!-- The address here; the code, once the link is sent, in the sign-in sheet over the screen (DESIGN 121). -->
+                    <settings:AccountSignInView DataContext="{Binding SignIn}" IsVisible="{Binding IsAsking}" />
+                    <Button Name="AccountSendSignInLink" Classes="primary sm" HorizontalAlignment="Left"
+                            IsVisible="{Binding SignIn.IsAsking}"
+                            Content="{x:Static res:Strings.SendSignInLink}" Command="{Binding SignIn.SendCommand}" />
+                  </StackPanel>
+                </ctl:BoxedTable>
+
+              </StackPanel>
+            </StackPanel>
+
+            <!-- About: this copy's version and updates, then Diagnostics, About's screen of its own. -->
+            <StackPanel Name="AboutSection" Classes="sections" IsVisible="{Binding ShowsAbout}">
+
+              <!-- Updates: the switches, where they stand and Update now; nothing here opens over the person's work. -->
+              <StackPanel Classes="section" IsVisible="{Binding ShowsThisCopy}">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.ThisCopy}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.CheckForUpdatesAutomatically}" IsVisible="{Binding Updates.CanUpdateItself, FallbackValue=False}">
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="CheckForUpdates"
+                                      AutomationProperties.Name="{x:Static res:Strings.CheckForUpdatesAutomatically}"
+                                      AutomationProperties.HelpText="{x:Static res:Strings.CheckForUpdatesHelp}"
+                                      ToolTip.Tip="{x:Static res:Strings.CheckForUpdatesHelp}"
+                                      IsChecked="{Binding CheckForUpdates}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <!-- Held off while checks are off, and saying so as the row's value (A31). -->
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.InstallUpdatesAutomatically}" IsVisible="{Binding Updates.CanUpdateItself, FallbackValue=False}">
+                      <TextBlock Name="InstallUpdatesNeedsChecks" Classes="cell muted" Text="{x:Static res:Strings.InstallUpdatesNeedsChecks}" IsVisible="{Binding InstallUpdatesHeldOff}" />
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="InstallUpdates"
+                                      IsEnabled="{Binding CheckForUpdates}"
+                                      AutomationProperties.Name="{x:Static res:Strings.InstallUpdatesAutomatically}"
+                                      AutomationProperties.HelpText="{x:Static res:Strings.InstallUpdatesHelp}"
+                                      ToolTip.Tip="{x:Static res:Strings.InstallUpdatesHelp}"
+                                      IsChecked="{Binding InstallUpdates}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed tall" DataContext="{Binding Updates}" x:DataType="shellvm:AppUpdates" Label="{Binding VersionLabel, FallbackValue=''}"
+                                  IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <StackPanel Classes="cell-lines">
+                        <TextBlock Name="UpdateStatus" Classes="cell wraps"
+                                   ctl:Announcer.Says="{Binding Status, FallbackValue=''}" Text="{Binding Status, FallbackValue=''}" />
+                        <TextBlock Name="UpdateNotes" Classes="cell-note" Text="{Binding Notes, FallbackValue=''}" IsVisible="{Binding HasNotes, FallbackValue=False}" />
+                        <SelectableTextBlock Name="PackageUpdateCommand" Classes="cell muted mono wraps"
+                                             Text="{Binding PackageUpdateCommand, FallbackValue=''}"
+                                             IsVisible="{Binding HasPackageUpdateCommand, FallbackValue=False}" />
+                        <!-- Under the words, not beside them: a translated label this long leaves the words no room in a narrow row. -->
+                        <Button Name="MoveToApplications" HorizontalAlignment="Left" Content="{x:Static res:Strings.MoveToApplications}" Command="{Binding MoveToApplicationsCommand, FallbackValue={x:Null}}"
+                                IsVisible="{Binding OffersMoveToApplications, FallbackValue=False}" />
+                        <Button Name="GetTheInstaller" HorizontalAlignment="Left" Content="{x:Static res:Strings.GetTheInstaller}" Command="{Binding GetInstallerCommand, FallbackValue={x:Null}}"
+                                IsVisible="{Binding OffersInstaller, FallbackValue=False}" />
+                        <Button Name="OpenUpdateSite" HorizontalAlignment="Left" Content="{x:Static res:Strings.OpenKeypasteCom}" Command="{Binding OpenUpdateSiteCommand, FallbackValue={x:Null}}"
+                                IsVisible="{Binding OffersUpdateSite, FallbackValue=False}" />
+                        <ProgressBar Name="UpdateProgress" Classes="thin" Minimum="0" Maximum="100"
+                                     Value="{Binding Percent, FallbackValue=0}"
+                                     IsIndeterminate="{Binding !HasPercent, FallbackValue=True}"
+                                     IsVisible="{Binding IsUpdating, FallbackValue=False}"
+                                     AutomationProperties.Name="{Binding Status, FallbackValue=''}" />
+                      </StackPanel>
+                      <ctl:FieldRow.Actions>
+                        <Button Name="UpdateNow" Classes="primary" Content="{x:Static res:Strings.UpdateNow}" Command="{Binding UpdateCommand, FallbackValue={x:Null}}"
+                                IsVisible="{Binding OffersUpdateNow, FallbackValue=False}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Build}" IsVisible="{Binding Build, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <SelectableTextBlock Name="BuildCommit" Classes="cell mono" Text="{Binding Build}" />
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Support}" />
+                <ctl:BoxedTable>
+                  <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Diagnostics}">
+                    <TextBlock Classes="cell muted" TextTrimming="CharacterEllipsis" Text="{x:Static res:Strings.ADiagnosticReportWithNoSecretsInIt}" />
+                    <ctl:FieldRow.Actions>
+                      <Button Name="OpenDiagnostics" Classes="ghost" Content="{x:Static res:Strings.DiagnosticsEllipsis}" Command="{Binding ShowDiagnosticsCommand}" />
+                    </ctl:FieldRow.Actions>
+                  </ctl:FieldRow>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Legal}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <Button Name="ReadTerms" Classes="boxed-row" AutomationProperties.Name="{x:Static res:Strings.TermsOfUse}">
+                      <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.TermsOfUse}">
+                        <ctl:FieldRow.Actions>
+                          <ctl:KpIcon Classes="small muted" Icon="chevron-right" />
+                        </ctl:FieldRow.Actions>
+                      </ctl:FieldRow>
+                    </Button>
+                    <Button Name="ReadPrivacy" Classes="boxed-row" AutomationProperties.Name="{x:Static res:Strings.PrivacyNotice}">
+                      <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.PrivacyNotice}">
+                        <ctl:FieldRow.Actions>
+                          <ctl:KpIcon Classes="small muted" Icon="chevron-right" />
+                        </ctl:FieldRow.Actions>
+                      </ctl:FieldRow>
+                    </Button>
+                    <Button Name="ReadLicences" Classes="boxed-row" AutomationProperties.Name="{x:Static res:Strings.Licences}">
+                      <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Licences}">
+                        <ctl:FieldRow.Actions>
+                          <ctl:KpIcon Classes="small muted" Icon="chevron-right" />
+                        </ctl:FieldRow.Actions>
+                      </ctl:FieldRow>
+                    </Button>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+            </StackPanel>
+
+          </Panel>
+        </shell:PlaceFrame.Page>
+      </shell:PlaceFrame>
+    </DockPanel>
+
+    <!-- DESIGN 121: signing in, once the link is sent, as a sheet over Settings: the code the email holds, Send again and Cancel. -->
+    <ctl:WindowSheet Name="SignInSheet" DataContext="{Binding Account}" x:DataType="settingsvm:AccountViewModel"
+                     TakesKeyboard="True" IsOpen="{Binding SignIn.IsWaiting, FallbackValue=False}">
+      <ctl:SheetBox Classes="sheet" ctl:FormKeys.Cancel="{Binding SignIn.StopCommand}">
+        <StackPanel Classes="form-fields">
+          <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SignInToKeypaste}" />
+          <settings:AccountSignInView DataContext="{Binding SignIn}" />
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="1">
+              <Button Name="AccountSendSignInAgain" Content="{x:Static res:Strings.SendAgain}" Command="{Binding SignIn.SendAgainCommand}" />
+              <Button Name="AccountCancelSignIn" Content="{x:Static res:Strings.Cancel}" Command="{Binding SignIn.StopCommand}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </ctl:SheetBox>
+    </ctl:WindowSheet>
+  </Panel>
+
+</UserControl>

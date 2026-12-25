@@ -2,9 +2,10 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.GlobalShortcuts;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Settings;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.GlobalShortcuts;
@@ -23,7 +24,7 @@ public sealed class SearchShortcutTests
 
     [Theory]
     [InlineData(true, "ctrl+cmd+k", "⌃⌘K")]
-    [InlineData(false, "alt+shift+k", "Alt+Shift+K")]
+    [InlineData(false, "alt+shift+k", "Alt Shift K")]
     public void The_default_is_registered_at_once_and_a_press_searches(bool mac, string text, string shown)
     {
         using var fixture = new TempVault();
@@ -35,7 +36,7 @@ public sealed class SearchShortcutTests
         Assert.Equal(SearchShortcutState.Registered, shortcut.State);
         Assert.Equal(mac ? _macDefault : _otherDefault, system.Registered);
         Assert.Equal(text, system.Registered!.Text);
-        Assert.Equal(shown, system.Registered.Shown(mac));
+        Assert.Equal(shown, ShortcutText.Global(system.Registered, mac));
 
         system.Press();
 
@@ -51,14 +52,14 @@ public sealed class SearchShortcutTests
         var searched = 0;
         using var shortcut = new SearchShortcut(system, preferences, () => searched++, mac: true);
 
-        preferences.Update(preferences.Current with { SearchShortcut = GlobalChord.OffText });
+        preferences.Update(settings => settings with { SearchShortcut = GlobalChord.OffText });
 
         Assert.Equal(SearchShortcutState.Off, shortcut.State);
         Assert.Null(system.Registered);
         system.Press();
         Assert.Equal(0, searched);
 
-        preferences.Update(preferences.Current with { SearchShortcut = "ctrl+alt+cmd+k" });
+        preferences.Update(settings => settings with { SearchShortcut = "ctrl+alt+cmd+k" });
 
         Assert.Equal(SearchShortcutState.Registered, shortcut.State);
         Assert.Equal(new GlobalChord(ChordModifiers.Control | ChordModifiers.Alt | ChordModifiers.Command, ChordKey.K), system.Registered);
@@ -78,7 +79,7 @@ public sealed class SearchShortcutTests
         Assert.Equal(SearchShortcutState.Taken, shortcut.State);
         Assert.Null(system.Registered);
 
-        preferences.Update(preferences.Current with { SearchShortcut = "ctrl+shift+space" });
+        preferences.Update(settings => settings with { SearchShortcut = "ctrl+shift+space" });
 
         Assert.Equal(SearchShortcutState.Registered, shortcut.State);
         Assert.Equal(new GlobalChord(ChordModifiers.Control | ChordModifiers.Shift, ChordKey.Space), system.Registered);
@@ -186,12 +187,12 @@ public sealed class SearchShortcutTests
         using var shortcut = new SearchShortcut(system, preferences, () => { }, mac: false);
         using var model = new SettingsViewModel(session, fixture.Home, preferences) { SearchShortcut = shortcut };
 
-        Assert.Equal("Alt+Shift+K", model.SearchShortcutChoice?.Label);
-        Assert.Equal("Another app or the system already uses Alt+Shift+K, so it does nothing here. Choose other keys.", model.SearchShortcutNote);
+        Assert.Equal("Alt Shift K", model.SearchShortcutChoice?.Label);
+        Assert.Equal("Another app or the system already uses Alt Shift K, so it does nothing here. Choose other keys.", model.SearchShortcutNote);
 
         var said = new List<string?>();
         model.PropertyChanged += (_, e) => said.Add(e.PropertyName);
-        model.SearchShortcutChoice = model.SearchShortcutChoices.Single(choice => choice.Label == "Ctrl+Shift+K");
+        model.SearchShortcutChoice = model.SearchShortcutChoices.Single(choice => choice.Label == "Ctrl Shift K");
 
         Assert.False(model.HasSearchShortcutNote);
         Assert.Contains(nameof(SettingsViewModel.SearchShortcutNote), said);

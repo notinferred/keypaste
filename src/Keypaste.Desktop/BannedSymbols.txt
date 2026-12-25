@@ -1,4 +1,4 @@
-// The clipboard is read in one place, which hashes it at once.
+// The clipboard is read in one place, and only for a paste.
 M:Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(Avalonia.Input.Platform.IClipboard);only AvaloniaClipboard reads the clipboard
 
 // The app hands another program only a web address, through one launcher.
@@ -11,7 +11,7 @@ M:System.Diagnostics.Process.Start(System.String,System.Collections.Generic.IEnu
 M:System.Diagnostics.Process.Start(System.String,System.String,System.Security.SecureString,System.String);only OpenerProcess and DiagnosticsRelaunch start a program
 M:System.Diagnostics.Process.Start(System.String,System.String,System.String,System.Security.SecureString,System.String);only OpenerProcess and DiagnosticsRelaunch start a program
 T:System.Diagnostics.ProcessStartInfo;only OpenerProcess and DiagnosticsRelaunch start a program
-T:Keypaste.Desktop.Views.OpenerProcess;only PlatformWebLauncher hands an address to another program
+T:Keypaste.Desktop.Platform.OpenerProcess;only PlatformWebLauncher hands an address to another program
 M:Keypaste.Desktop.Session.IWebLauncher.OpenAsync(System.Uri);a web address is opened only where a person asked for one
 
 // Only the item pane's two attachment files reach an attachment.
@@ -22,3 +22,38 @@ M:Keypaste.Core.Vault.RemoveAttachment(Keypaste.Core.EntryName,System.String,Sys
 M:Keypaste.Core.Vault.SaveAttachment(Keypaste.Core.EntryName,System.String,System.String,System.String@);only the item pane's attachment files reach an attachment
 T:Keypaste.Core.EntryAttachment;only the item pane's attachment files reach an attachment
 T:Keypaste.Core.AttachmentSaveOutcome;only the item pane's attachment files reach an attachment
+
+// A picture from outside the app, such as an icon stored in a vault, is untrusted image data, and the app opens none. AppTray and WindowBackdrop are the only code exempt from this ban, for pictures shipped in the app. The window icons set in markup, which this ban doesn't read, ship in the app too.
+M:Avalonia.Media.Imaging.Bitmap.#ctor(System.IO.Stream);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Media.Imaging.Bitmap.#ctor(System.String);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Media.Imaging.Bitmap.DecodeToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Media.Imaging.Bitmap.DecodeToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Media.Imaging.WriteableBitmap.DecodeToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Media.Imaging.WriteableBitmap.DecodeToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Media.Imaging.WriteableBitmap.Decode(System.IO.Stream);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Media.Imaging.Bitmap.#ctor(Avalonia.Platform.PixelFormat,Avalonia.Platform.AlphaFormat,System.IntPtr,Avalonia.PixelSize,Avalonia.Vector,System.Int32);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Media.Imaging.WriteableBitmap.#ctor(Avalonia.Platform.PixelFormat,Avalonia.Platform.AlphaFormat,System.IntPtr,Avalonia.PixelSize,Avalonia.Vector,System.Int32);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Input.Platform.ClipboardExtensions.TryGetBitmapAsync(Avalonia.Input.Platform.IClipboard);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Input.DataTransferExtensions.TryGetBitmap(Avalonia.Input.IDataTransfer);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Input.DataTransferItemExtensions.TryGetBitmap(Avalonia.Input.IDataTransferItem);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Input.AsyncDataTransferExtensions.TryGetBitmapAsync(Avalonia.Input.IAsyncDataTransfer);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Input.AsyncDataTransferItemExtensions.TryGetBitmapAsync(Avalonia.Input.IAsyncDataTransferItem);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Input.IDataTransferItem.TryGetRaw(Avalonia.Input.DataFormat);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Input.DataTransferItem.TryGetRaw(Avalonia.Input.DataFormat);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Input.IAsyncDataTransferItem.TryGetRawAsync(Avalonia.Input.DataFormat);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+P:Avalonia.Input.DataFormat.Bitmap;the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+T:Avalonia.Markup.Xaml.Converters.BitmapTypeConverter;the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+T:Avalonia.Markup.Xaml.Converters.IconTypeConverter;the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmap(System.IO.Stream);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmap(System.String);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmapToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadBitmapToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmap(System.IO.Stream);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmap(System.String);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmapToWidth(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Platform.IPlatformRenderInterface.LoadWriteableBitmapToHeight(System.IO.Stream,System.Int32,Avalonia.Media.Imaging.BitmapInterpolationMode);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Controls.WindowIcon.#ctor(System.IO.Stream);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+M:Avalonia.Controls.WindowIcon.#ctor(System.String);the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+T:Avalonia.Platform.IPlatformIconLoader;the app opens no picture from outside itself; only AppTray and WindowBackdrop are exempt, for pictures shipped in the app
+N:Avalonia.Skia;the app draws through Avalonia's own types and opens no picture from outside itself
+N:SkiaSharp;the app draws through Avalonia and opens no picture from outside itself

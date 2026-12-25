@@ -65,6 +65,8 @@ public sealed class ApproverShellProtocolTests
 
         Assert.True(ApproverProtocol.TryDecode(frame, out ShellAliveReply? reply));
         Assert.Equal(new ShellAliveReply(alive, reason), reply);
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new ShellAliveReply(alive, reason) { Held = true }), out ShellAliveReply? held));
+        Assert.Equal(new ShellAliveReply(alive, reason) { Held = true }, held);
         Assert.Equal(
             $$"""{"v":3,"kind":"shell-alive","alive":{{(alive ? "true" : "false")}},"reason":"{{reason}}"}""",
             Encoding.UTF8.GetString(frame));

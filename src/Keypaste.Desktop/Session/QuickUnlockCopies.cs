@@ -66,6 +66,9 @@ internal sealed class QuickUnlockCopies : IDisposable
     /// <summary>Whether the keys would ask for the computer's login password now in place of a fingerprint.</summary>
     internal bool AsksPasswordNow() => _keys.AsksPasswordNow();
 
+    /// <summary>Whether the keys can be asked now by their own name: Windows Hello, or a fingerprint rather than the Mac's password for Touch ID. Asks the person nothing.</summary>
+    internal bool CanBeOffered() => _keys.IsAvailable() && !_keys.AsksPasswordNow();
+
     /// <summary>How many vaults have a copy kept.</summary>
     internal int Count
     {
@@ -89,7 +92,7 @@ internal sealed class QuickUnlockCopies : IDisposable
         }
     }
 
-    /// <summary>How many times <paramref name="vault"/> has been forgotten, read before its parts are, for <see cref="Keep"/>.</summary>
+    /// <summary>How many times <paramref name="vault"/> has been forgotten, or a copy of it refused, read before its parts are, for <see cref="Keep"/>.</summary>
     internal long Generation(VaultIdentity vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
@@ -104,8 +107,9 @@ internal sealed class QuickUnlockCopies : IDisposable
     /// <param name="vault">The vault the parts open.</param>
     /// <param name="parts">The parts, which stay the caller's.</param>
     /// <param name="generation">What <see cref="Generation"/> said before the parts were read.</param>
-    /// <returns>What came of it; <see cref="QuickUnlockOutcome.None"/> when the vault was forgotten meanwhile.</returns>
-    internal QuickUnlockOutcome Keep(VaultIdentity vault, VaultKeyParts parts, long generation)
+    /// <param name="asking">Called just before the person is asked, and not when the keys can't be asked.</param>
+    /// <returns>What came of it; <see cref="QuickUnlockOutcome.None"/> when the vault was forgotten, or the copy refused, meanwhile.</returns>
+    internal QuickUnlockOutcome Keep(VaultIdentity vault, VaultKeyParts parts, long generation, Action? asking = null)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(parts);
@@ -115,6 +119,7 @@ internal sealed class QuickUnlockCopies : IDisposable
             return QuickUnlockOutcome.Unavailable;
         }
 
+        asking?.Invoke();
         var challenge = RandomNumberGenerator.GetBytes(_challengeLength);
 
         if (Released(_keys.Make(challenge, out var released), released, out var key) is not QuickUnlockOutcome.Done and var refused)
@@ -123,7 +128,20 @@ internal sealed class QuickUnlockCopies : IDisposable
         }
 
         var nonce = RandomNumberGenerator.GetBytes(_nonceLength);
-        var plain = parts.ToBytes();
+        byte[] plain;
+
+        try
+        {
+            plain = parts.ToBytes();
+        }
+        catch (ObjectDisposedException)
+        {
+            // A lock wiped the parts while the person was asked.
+            CryptographicOperations.ZeroMemory(key);
+            _keys.Forget(challenge);
+            return QuickUnlockOutcome.None;
+        }
+
         var cipher = new byte[plain.Length];
         var tag = new byte[_tagLength];
 
@@ -226,6 +244,17 @@ internal sealed class QuickUnlockCopies : IDisposable
         }
 
         Clear(copy);
+    }
+
+    /// <summary>Refuses any copy being made for <paramref name="vault"/>, and leaves the one it has.</summary>
+    internal void Refuse(VaultIdentity vault)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        lock (_gate)
+        {
+            _forgotten[vault.Key] = _forgotten.GetValueOrDefault(vault.Key) + 1;
+        }
     }
 
     /// <summary>What is kept for <paramref name="vault"/>, as stored, for a test to look at; null when nothing is.</summary>

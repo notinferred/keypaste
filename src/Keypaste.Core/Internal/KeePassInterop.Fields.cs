@@ -27,6 +27,14 @@ internal sealed partial class KeePassInterop
         return Locate(name) is { } found ? FieldsOf(found.Entry) : null;
     }
 
+    /// <summary>KeePass keeps the empty flag even on protected strings. Omitted standard fields read as empty.</summary>
+    internal bool IsFieldEmpty(EntryName name, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Locate(name) is { } found && (found.Entry.Strings.Get(field)?.IsEmpty ?? PwDefs.IsStandardField(field));
+    }
+
     /// <summary>One custom field's value, or null when there is no such entry or no such field.</summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal string? ReadCustomField(EntryName name, string field)
@@ -228,12 +236,13 @@ internal sealed partial class KeePassInterop
     /// Whether a field whose whole value is a reference fills in its source's value: only where the person themselves takes the value, since
     /// an agent's request or a run is decided by the item it names and would otherwise reach another item unchecked.
     /// </param>
+    /// <param name="draftField">The field being edited, if any. A reference may not lead back to its saved value.</param>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    internal PlaceholderFields? ReadPlaceholderFields(EntryName name, bool follow = false)
+    internal PlaceholderFields? ReadPlaceholderFields(EntryName name, bool follow = false, string? draftField = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Locate(name) is { } found ? PlaceholderFieldsOf(found.Entry, PathOf(found.Group)!, follow) : null;
+        return Locate(name) is { } found ? PlaceholderFieldsOf(found.Entry, PathOf(found.Group)!, follow, draftField) : null;
     }
 
     /// <summary>
@@ -423,6 +432,7 @@ internal sealed partial class KeePassInterop
 
         List<EntryField> before = FieldsOf(entry);
         List<LayoutField> layout = LayoutAfter(entry, before, edit);
+        HiddenNotes hidden = HiddenNotesAfter(entry, edit);
 
         if (!renames && !ChangesAnything(entry, edit) && SameLayout(before, layout))
         {
@@ -462,6 +472,7 @@ internal sealed partial class KeePassInterop
         }
 
         StoreLayout(entry, layout);
+        WriteHiddenNotes(entry, hidden);
 
         foreach (string tag in edit.AddedTags)
         {
@@ -520,7 +531,8 @@ internal sealed partial class KeePassInterop
         ProtectedString existing = entry.Strings.Get(field.From);
 
         return (field.Value is not null && !string.Equals(existing.ReadString(), field.Value, StringComparison.Ordinal))
-            || (field.Protect is { } protect && protect != existing.IsProtected);
+            || (field.Protect is { } protect && protect != existing.IsProtected)
+            || (field.ShowsNote && HiddenNotesOf(entry).Names.Contains(field.From));
     }
 
     private static IEnumerable<(string Field, string Value)> StandardValues(ItemEdit edit)
@@ -628,7 +640,7 @@ internal sealed partial class KeePassInterop
     }
 
     // A field keypaste never releases is named, never read; a reference fills in its source's value only when asked to follow, so a chain never recurses.
-    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false)
+    private PlaceholderFields PlaceholderFieldsOf(PwEntry entry, string groupPath, bool follow = false, string? draftField = null)
     {
         List<string> names = [.. entry.Strings.Select(field => field.Key).Where(key => !PwDefs.IsStandardField(key))];
         var kind = KindOf(entry);
@@ -639,6 +651,6 @@ internal sealed partial class KeePassInterop
             names,
             TypesOf(entry, groupPath),
             names.Where(name => KnownPlainFields.IsPlain(name, entry.Strings.Get(name)?.IsProtected ?? true, kind)).Select(name => new KeyValuePair<string, string>(name, ReadField(entry, name))),
-            follow ? FollowedOf(entry) : null);
+            follow ? FollowedOf(entry, draftField) : null);
     }
 }

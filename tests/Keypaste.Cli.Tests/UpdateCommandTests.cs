@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Updates;
 using Keypaste.Infrastructure;
@@ -37,6 +38,21 @@ public sealed class UpdateCommandTests
                 "› run `brew upgrade keypaste` to update",
             ],
             Lines(harness.Out));
+    }
+
+    [Fact]
+    public void Offline_mode_asks_no_feed_and_says_why()
+    {
+        using var harness = new CliHarness { LatestRelease = Feed("99.0.0") };
+        var home = Path.Combine(harness.Directory, "home");
+        harness.Environment[KeypasteHome.EnvironmentVariable] = home;
+        Directory.CreateDirectory(home);
+        File.WriteAllText(KeypasteHome.SettingsPath(home), "[[internet]]\noffline_mode = 1\n");
+
+        harness.AssertExit(ExitCode.Refused, harness.Run("update"));
+
+        Assert.Equal("keypaste update: Offline mode is on; turn it off in keypaste's Settings" + Environment.NewLine, harness.Err);
+        Assert.DoesNotContain("99.0.0", harness.Out, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -169,7 +185,7 @@ public sealed class UpdateCommandTests
             ConsoleStyle = context.ConsoleStyle,
             KeyDerivation = context.KeyDerivation,
             InstallRoute = context.InstallRoute,
-            AskLatestRelease = (_, _) =>
+            AskLatestRelease = (_, _, _) =>
             {
                 asked++;
                 return Task.FromResult<UpdateFeed?>(null);

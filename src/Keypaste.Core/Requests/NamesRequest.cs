@@ -21,6 +21,9 @@ public sealed record NamesRequest(IReadOnlyList<string> Exposure)
 
     /// <summary>The session this connection attached to.</summary>
     public string Session { get; init; } = string.Empty;
+
+    /// <summary>Whether it waits while another program's save to the vault waits to be reloaded; a bridge serving several vaults asks each without waiting first.</summary>
+    public bool Waits { get; init; } = true;
 }
 
 /// <summary>The entries the approver is willing to have shown, or why there are none.</summary>

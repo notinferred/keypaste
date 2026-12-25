@@ -5,8 +5,9 @@ using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.JourneyDriver;
 
@@ -14,7 +15,7 @@ namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
 /// A person's path through keypaste accounts, pressed where the window draws it, against a fake account service: signing in
-/// from the Share sheet to make a link, signing out and in again, signing out every computer, deleting the account, and a
+/// from the Share sheet to make a link, signing out and in again, signing out every computer, and a
 /// sign-in that expires or is cancelled and is sent again.
 /// </summary>
 [Trait("Level", "UI")]
@@ -87,15 +88,15 @@ public sealed class AccountJourneyTests : IDisposable
 
         Assert.True(Shows(window, "ShareSignIn"));
         Assert.False(Shows(window, "CreateLink"));
-        Assert.Contains("Share links need a free keypaste account", window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
+        Assert.Contains("Share links need a free keypaste account.", window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
 
         TypeInto(window, "SignInEmail", "new@acme.dev");
         Press(window, Named<Button>(window, "SendSignInLink"));
         await Until(() => Shows(window, "SignInWaiting"));
 
         var login = Assert.Single(_server.Logins);
-        Assert.Equal("Open the link we sent to new@acme.dev on this computer, and keypaste finishes signing in.", Text(window, "SignInWaiting"));
-        Assert.Equal("Waiting… (expires in 15 minutes)", Text(window, "SignInExpires"));
+        Assert.Equal("Open the link sent to new@acme.dev on this computer.", Text(window, "SignInWaiting"));
+        Assert.Equal("Waiting · the link expires in 15 minutes", Text(window, "SignInExpires"));
         Assert.True(Shows(window, "SendSignInAgain"));
         Assert.False(Shows(window, "SendSignInLink"));
 
@@ -121,10 +122,13 @@ public sealed class AccountJourneyTests : IDisposable
         OpenAccountSettings(shell);
 
         Assert.Equal("sam@acme.dev", Text(window, "AccountEmail"));
+        Assert.Equal(
+            ["AccountSignOut", "AccountSignOutEverywhere"],
+            window.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.Name?.StartsWith("Account", StringComparison.Ordinal) == true).Select(button => button.Name));
         Press(window, Named<Button>(window, "AccountSignOut"));
         await Until(() => Shows(window, "AccountSendSignInLink"));
 
-        Assert.Equal("Signed out.", Text(window, "AccountMessage"));
+        Assert.Equal("Signed out.", shell.Said());
         Assert.Empty(_server.Tokens);
         Assert.Null(Store.Read());
 
@@ -165,42 +169,8 @@ public sealed class AccountJourneyTests : IDisposable
         Press(window, Named<Button>(window, "ConfirmSignOutEverywhere"));
         await Until(() => Shows(window, "AccountSendSignInLink"));
 
-        Assert.Equal("Signed out of every computer.", Text(window, "AccountMessage"));
+        Assert.Equal("Signed out of every computer.", shell.Said());
         Assert.Empty(_server.Tokens);
-        window.Close();
-    });
-
-    [Fact]
-    public Task Deleting_the_account_asks_first_then_signs_out_and_its_links_stop_opening() => HeadlessSession.On(async () =>
-    {
-        TestAccount.SignIn(_fixture.Home);
-        var (shell, window) = Open();
-        using var _ = shell;
-        shell.ShareCommand.Press(_example);
-        WindowInput.Drain();
-        Press(window, Named<Button>(window, "CreateLink"));
-        await Until(() => Shows(window, "SharedLink"));
-        Press(window, Named<Button>(window, "DoneShare"));
-        Assert.Single(_server.Shares);
-
-        OpenAccountSettings(shell);
-        Press(window, Named<Button>(window, "AccountDelete"));
-        Assert.True(Shows(window, "DeleteAccountForm"));
-        Assert.Contains(
-            "Delete your keypaste account? Your share links stop opening. Your vaults aren't affected.",
-            window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text));
-        Press(window, Named<Button>(window, "CancelDeleteAccount"));
-        Assert.False(Shows(window, "DeleteAccountForm"));
-        Assert.Single(_server.Accounts);
-
-        Press(window, Named<Button>(window, "AccountDelete"));
-        Press(window, Named<Button>(window, "ConfirmDeleteAccount"));
-        await Until(() => Shows(window, "AccountSendSignInLink"));
-
-        Assert.Equal("Your keypaste account was deleted.", Text(window, "AccountMessage"));
-        Assert.Empty(_server.Accounts);
-        Assert.Empty(_server.Shares);
-        Assert.Null(Store.Read());
         window.Close();
     });
 

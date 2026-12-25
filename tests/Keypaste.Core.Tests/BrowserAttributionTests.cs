@@ -22,7 +22,7 @@ public sealed class BrowserAttributionTests : IDisposable
 
     private static readonly DateTimeOffset _now = new(2026, 9, 25, 12, 0, 0, TimeSpan.Zero);
     private static readonly BrowserIdentity _chrome = BrowserIdentity.ChromeWebStore;
-    private static readonly AuditClient _claude = new("claude-code", "1.2.3", "cc");
+    private static readonly AuditClient _claude = new(AuditActor.Agent, "claude-code", "1.2.3", "cc");
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-browser-attribution-").FullName;
 

@@ -8,8 +8,9 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Session;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -88,9 +89,9 @@ public sealed class FieldScreensExport
         }
 
         WindowInput.Leave(window);
-        detail.Fields.Single(row => row.Name == "Runbook").ClickCommand!.Execute(null);
-        ScreenDrawing.Save(window, output, "fields-note-open", sheet: true);
-        detail.OpenedNote!.Close.Execute(null);
+        detail.Fields.Single(row => row.Name == "Runbook").TypeAndRulesCommand.Execute(null);
+        ScreenDrawing.Save(window, output, "fields-note-type-and-rules", sheet: true);
+        detail.TypeAndRules!.CloseCommand.Execute(null);
         Keypaste.Desktop.Controls.RevealedValue.HideShown();
 
         // A field this computer holds as a Secret, typed Text since outside this app, waits in its row for the person's confirmation.
@@ -110,13 +111,13 @@ public sealed class FieldScreensExport
         detail.Loosening!.Cancel.Execute(null);
 
         // One field edited in place, its type chip showing; the rest of the item as it shows.
-        detail.EditPartCommand.Press(ItemParts.Field("API token"));
+        detail.EditCommand.Press();
         ScreenDrawing.Save(window, output, "fields-every-type-edit", sheet: true);
-        detail.RestoreCommand.Press();
+        detail.CancelCommand.Press();
 
         // Add field, value first: a pasted value guesses its type, and the chip opens the grouped menu on the guess.
         detail.BeginAddFieldCommand.Press();
-        var added = detail.EditingRow!;
+        var added = detail.AddedFields[^1];
         added.Text = "re_9fK2vTq81LmPx4Ws";
         ScreenDrawing.Save(window, output, "fields-add-field-guessed", sheet: true);
         var chip = window.GetVisualDescendants().OfType<Button>().Last(button => button.Name == "EditedFieldType" && button.IsEffectivelyVisible);
@@ -131,7 +132,7 @@ public sealed class FieldScreensExport
         added.ChoosePickCommand.Execute(added.PickOptions.First(pick => pick.Field == "GITHUB_TOKEN"));
         ScreenDrawing.Save(window, output, "fields-reference-linked", sheet: true);
         added.RemoveCommand.Execute(null);
-        detail.RestoreCommand.Execute(null);
+        detail.CancelCommand.Execute(null);
 
         // The one-time code sheet: the key typed, and the code it gives now to check against the site before saving.
         entries.Selected = entries.Rows.First(row => row.Title == "github");
@@ -161,7 +162,7 @@ public sealed class FieldScreensExport
             new FieldWrite("Renews", "2027-03-02", Type: FieldType.Date),
             new FieldWrite("Production", "true", Type: FieldType.Checkbox),
             new FieldWrite("API token", "demo-api-token-4f2a9c", Type: FieldType.Secret),
-            new FieldWrite("Runbook", "Rotate each quarter.\nOwner: Maya\nPager: #ops", Type: FieldType.Note),
+            new FieldWrite("Runbook", "Review each quarter.\nCheck the build.\nUpdate the runbook.", Type: FieldType.Note),
             new FieldWrite("Certificate", DemoCertificate("api.acme.dev", expires, "api.acme.dev", "acme.dev"), Type: FieldType.Certificate),
             new FieldWrite("2FA", "JBSWY3DPEHPK3PXP", Type: FieldType.OneTimeCode),
             new FieldWrite("SSH key", DemoKey, Type: FieldType.PrivateKey),

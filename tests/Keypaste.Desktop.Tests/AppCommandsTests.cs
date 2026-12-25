@@ -10,11 +10,15 @@ using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Controls;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
@@ -60,6 +64,8 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Equal(new KeyGesture(Key.H, KeyModifiers.Meta | KeyModifiers.Alt), Find(mac, "Hide others").Shown);
         Assert.Equal(new KeyGesture(Key.Back, KeyModifiers.Meta), Find(mac, "Delete").Shown);
         Assert.Equal(new KeyGesture(Key.Delete), Find(other, "Delete").Shown);
+        Assert.Equal(new KeyGesture(Key.D, KeyModifiers.Meta), Find(mac, "Duplicate").Shown);
+        Assert.Equal(new KeyGesture(Key.D, KeyModifiers.Control), Find(other, "Duplicate").Shown);
         Assert.DoesNotContain(mac.Menus.Single(menu => menu.Header == "View").Entries.OfType<AppCommand>(), command => command.Header == "Enter full screen");
         Assert.Equal(new KeyGesture(Key.F11), Find(other, "Enter full screen").Shown);
         Assert.Contains(new KeyGesture(Key.K, KeyModifiers.Meta), Find(mac, "Find").Keys);
@@ -241,7 +247,14 @@ public sealed class AppCommandsTests : IDisposable
         Find(commands, "Settings…").Run();
         Assert.Equal(DestinationKind.Settings, shell.Current.Kind);
 
+        // New item… brings the window forward, since its menu opens there.
+        var menus = 0;
+        shell.NewMenuRequested += (_, _) => menus++;
         Find(commands, "New item…").Run();
+        Assert.Equal((1, 1), (menus, front));
+        Assert.Equal(DestinationKind.Settings, shell.Current.Kind);
+
+        shell.NewItemOfKindCommand.Press(ItemTemplate.Login);
         var adding = Assert.IsType<EntriesViewModel>(shell.Content);
         Assert.NotNull(adding.NewItem);
         Assert.False(Find(commands, "Agents").CanRun(), "a menu command waits behind the New item sheet");
@@ -257,7 +270,7 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Equal(new string?[] { null }, opened);
 
         Find(commands, "Bring all to front").Run();
-        Assert.Equal(1, front);
+        Assert.Equal(2, front);
 
         Find(commands, "Lock").Run();
         Eventually.Holds(() => !_session.IsUnlocked, TimeSpan.FromSeconds(10), "Lock did not lock");
@@ -341,12 +354,74 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Single(items.Rows);
         detail.CancelRemoveFieldCommand.Press();
 
-        detail.EditPartCommand.Press(ItemParts.Field("Region"));
+        detail.EditCommand.Press();
         focused = new Button { DataContext = detail };
         Assert.False(Find(commands, "Delete").CanRun(), "Delete could delete the item while one of its fields was being edited");
         focused = new Button { DataContext = detail.EditedFields.Single(field => field.OpenedName == "Region") };
         Assert.False(Find(commands, "Delete").CanRun(), "Delete could act on a field row while it was being edited");
         Assert.Single(items.Rows);
+    });
+
+    /// <summary>A menu bar row that is on takes its chord before the focused field sees it, so both are off there, while the right-click rows still run.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Duplicate_and_Delete_leave_their_keys_to_a_field_and_an_edit(bool mac) => HeadlessSession.On(() =>
+    {
+        using var shell = NewShell();
+        var items = Assert.IsType<EntriesViewModel>(shell.Content);
+        items.Selected = items.Rows.Single();
+        IInputElement? focused = new TextBox { Text = "typing" };
+        var commands = Commands(shell, mac, focused: () => focused);
+        var control = mac ? KeyModifiers.Meta : KeyModifiers.Control;
+        var delete = mac ? new KeyGesture(Key.Back, KeyModifiers.Meta) : new KeyGesture(Key.Delete);
+
+        Assert.Null(commands.ForChord(Key.D, control));
+        Assert.Null(commands.ForChord(delete.Key, delete.KeyModifiers));
+        Assert.False(Find(commands, "Duplicate").CanRun());
+        var menu = commands.ContextMenu(items.Selected!)!.OfType<AppCommand>().ToList();
+        Assert.True(menu.Single(command => command.Header == "Duplicate").CanRun());
+        Assert.True(menu.Single(command => command.Header == "Move to Trash").CanRun());
+
+        focused = new Button();
+        items.Detail!.EditCommand.Press();
+        Assert.Null(commands.ForChord(Key.D, control));
+        Assert.Null(commands.ForChord(delete.Key, delete.KeyModifiers));
+        items.Detail.CancelCommand.Press();
+
+        commands.ForChord(Key.D, control)!.Run();
+        items.DuplicateCommand.ExecutionTask!.Finish();
+        Assert.Equal(2, items.Rows.Count);
+        Assert.True(items.CanUndo);
+        items.UndoCommand.Press();
+        Assert.Single(items.Rows);
+
+        items.Selected = items.Rows.Single();
+        commands.ForChord(delete.Key, delete.KeyModifiers)!.Run();
+        items.DeleteCommand.ExecutionTask!.Finish();
+        Assert.Empty(items.Rows);
+        Assert.Contains(_session.Unlocked!.ReadRecycled(), deleted => deleted.Title == "example");
+        items.UndoCommand.Press();
+        Assert.Single(items.Rows);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Add_tag_from_the_row_or_pane_context_menu_opens_Edit_at_the_tag_box(bool fromPane) => HeadlessSession.On(() =>
+    {
+        using var shell = NewShell();
+        var items = Assert.IsType<EntriesViewModel>(shell.Content);
+        items.Selected = items.Rows.Single();
+        var menu = Commands(shell).ContextMenu(fromPane ? items.Detail! : items.Selected!);
+        var addTag = Assert.Single(menu!.OfType<AppCommand>(), command => command.Header == "Add tag");
+
+        Assert.True(addTag.CanRun());
+        addTag.Run();
+
+        Assert.True(items.Detail!.IsEditing);
+        Assert.Equal(NewItemField.Tags, items.Detail.EditStartsAt);
+        Assert.False(addTag.CanRun());
     });
 
     [Fact]
@@ -414,6 +489,31 @@ public sealed class AppCommandsTests : IDisposable
         Assert.False(uninstall.CanRun());
         Assert.Equal(0, login.Disables);
     }
+
+    /// <summary>A lock hands an uninstall that has begun to the next screen, so the check that would set the browsers up again doesn't start.</summary>
+    [Fact]
+    public Task An_uninstall_that_has_begun_outlives_the_window_without_setting_up_browsers_again() => HeadlessSession.On(async () =>
+    {
+        var tools = new ViewModels.Agents.FakeTools(_vault.Home).ClaudeCode(connected: true);
+        tools.Runner.DoesNotStart = "claude";
+        var resumed = 0;
+        var shell = new ShellViewModel(_session, _vault.Home, null, clipboard: _clipboard, clock: new ManualClock(AppClock.Start))
+        {
+            ComputerRemoval = () => new ComputerRemovalViewModel(() => new ComputerRemoval(tools.Machine, tools.Runner), _vault.Home, new InstallRoute(InstalledBy.Unknown, null, null), TimeProvider.System, () => { }, () => resumed++, () => { }),
+        };
+        shell.AskRemoval();
+        var removal = shell.Removal!;
+        await Session.ClosingTheMainWindowTests.Until(() => removal.IsConfirming);
+        Assert.Null(shell.HandOverRemoval());
+        await removal.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Same(removal, shell.HandOverRemoval());
+        shell.Dispose();
+
+        Assert.Equal((0, true), (resumed, removal.FinishesAtQuit));
+        removal.Dispose();
+        Assert.Equal(1, resumed);
+    });
 
     [Fact]
     public void Uninstall_keypaste_opens_over_the_unlock_screen_with_every_vault_locked()
@@ -488,21 +588,6 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Equal(["Clear menu"], recent.Entries().OfType<AppCommand>().Select(command => command.Header));
         Assert.False(recent.Entries().OfType<AppCommand>().Single().CanRun());
         Assert.Empty(unlock.Recent);
-    });
-
-    [Fact]
-    public Task About_names_keypaste_and_its_version() => HeadlessSession.On(() =>
-    {
-        var about = new AboutWindow();
-        about.Show();
-
-        var texts = about.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).ToList();
-
-        Assert.Equal("About keypaste", about.Title);
-        Assert.Contains("keypaste", texts);
-        Assert.Contains($"Version {CoreInfo.Version}", texts);
-        Assert.Contains(AboutWindow.Copyright, texts);
-        about.Close();
     });
 
     [Fact]

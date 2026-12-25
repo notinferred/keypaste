@@ -1,0 +1,99 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+                    xmlns:views="using:Keypaste.Desktop.Views.Cards"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    x:Class="Keypaste.Desktop.Views.Cards.RunApprovalWindow"
+                    x:DataType="vm:RunApprovalViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="keypaste: an agent wants to run a command"
+                    Width="{StaticResource KpCardWindowWidth}"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
+  </Window.Styles>
+
+  <!-- A run's card, asked every time with Run once only: no Always allow (THREATS.md T-35). The command as the headline, the stage and
+       project it takes values from; then the facts keypaste checked: the exact command, the stage, the folder it starts in and every
+       variable it gets, last so the folder stays in view, in a box of fixed height that wraps and scrolls, so nothing an agent sends moves the answers (THREATS.md T-2, T-35);
+       a variable that changes how programs start is named on a line of its own. The agent's words sit apart in their fixed box. -->
+
+  <Border Classes="claim" Classes.agent="{Binding AsksFromAgent}" Classes.arming="{Binding IsArming}">
+    <Panel>
+      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Opening}" />
+      <StackPanel Classes="claim-body">
+        <views:PromptHead />
+        <TextBlock Name="TitleText" Classes="claim-headline" Text="{Binding HeadlineShown}" IsVisible="{Binding HasHeadline}" />
+        <TextBlock Name="MetaText" Classes="claim-meta">
+          <Run Text="with " /><Run Classes="claim-meta-name" Text="{Binding Profile}" /><Run Text=" variables of " /><Run Classes="claim-meta-name" Text="{Binding Project}" />
+        </TextBlock>
+        <Border Classes="claim-facts-box run">
+          <ScrollViewer>
+            <StackPanel Classes="claim-fact-rows">
+              <Grid Classes="claim-fact" ColumnDefinitions="Auto,*">
+                <TextBlock Classes="fact" Text="Command" />
+                <TextBlock Grid.Column="1" Name="CommandText" Classes="mono" Text="{Binding Command}" />
+              </Grid>
+              <Grid Classes="claim-fact" ColumnDefinitions="Auto,*">
+                <TextBlock Classes="fact" Text="Stage" />
+                <TextBlock Grid.Column="1" Name="ProfileText" Text="{Binding Profile}" />
+              </Grid>
+              <Grid Classes="claim-fact" ColumnDefinitions="Auto,*">
+                <TextBlock Classes="fact" Text="Folder" />
+                <TextBlock Grid.Column="1" Name="DirectoryText" Text="{Binding Directory}" />
+              </Grid>
+              <Grid Classes="claim-fact" ColumnDefinitions="Auto,*">
+                <TextBlock Classes="fact" Text="Variables" />
+                <TextBlock Grid.Column="1" Name="VariablesText" Classes="mono" Text="{Binding VariablesShown}" />
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <Grid Name="StartWarningLine" Classes="claim-warning" ColumnDefinitions="Auto,*" IsVisible="{Binding StartWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <ctl:KpIcon Classes="claim-warn" Icon="alert-triangle" />
+          <TextBlock Name="StartWarningText" Classes="claim-line" Text="{Binding StartWarning}" />
+        </Grid>
+        <Border Classes="claim-says">
+          <StackPanel>
+            <ctl:FirstFit Classes="claim-label" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}">
+              <TextBlock Name="SaysText" Text="{Binding SaysLabel}" />
+              <TextBlock Name="SaysUnnamed" Text="{Binding SaysUnnamed}" AutomationProperties.AccessibilityView="Raw" />
+            </ctl:FirstFit>
+            <Border Classes="claim-quote">
+              <ScrollViewer>
+                <TextBlock Name="ReasonText" Classes="claim-reason" Text="{Binding Said}" />
+              </ScrollViewer>
+            </Border>
+          </StackPanel>
+        </Border>
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" IsVisible="{Binding DetailsOpen}">
+          <TextBlock Grid.Row="0" Classes="fact" Text="Tool" />
+          <TextBlock Grid.Row="0" Grid.Column="1" Name="ToolText" Classes="mono" Text="{Binding Tool}" />
+          <TextBlock Grid.Row="1" Classes="fact" Text="Runs" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Name="ProgramText" Classes="mono" Text="{Binding Program}" />
+          <TextBlock Grid.Row="2" Classes="fact" Text="From" />
+          <TextBlock Grid.Row="2" Grid.Column="1" Name="SourcesText" Classes="mono" Text="{Binding Sources}" />
+          <TextBlock Grid.Row="3" Classes="fact" Text="Label" />
+          <TextBlock Grid.Row="3" Grid.Column="1" Name="LabelText" Text="{Binding Label}" />
+          <TextBlock Grid.Row="4" Classes="fact" Text="Calls itself" />
+          <TextBlock Grid.Row="4" Grid.Column="1" Name="ClientText" Text="{Binding Client}" />
+          <TextBlock Grid.Row="5" Classes="fact" Text="Process" />
+          <TextBlock Grid.Row="5" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
+        </Grid>
+        <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
+          <Button Name="Deny" Classes="answer danger secondary" Content="Deny" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="answer primary" Content="Run once" Command="{Binding AllowOnceCommand}" />
+        </UniformGrid>
+        <views:PromptFoot />
+      </StackPanel>
+    </Panel>
+  </Border>
+
+</views:PromptWindow>

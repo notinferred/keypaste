@@ -114,7 +114,7 @@ public interface ICredentialSource
     /// </param>
     /// <param name="release">
     /// What the rules decided a release carries: the value; the current code computed from the field's setup key; or nothing, which is
-    /// refused. A custom field typed File or Reference is refused until those types have a release of their own.
+    /// refused. A Reference is refused, since a request follows it to its source first.
     /// </param>
     /// <param name="value">The released field, when one could be read.</param>
     /// <param name="failure">Why not, when none could.</param>

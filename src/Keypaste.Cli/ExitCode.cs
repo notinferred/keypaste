@@ -40,6 +40,10 @@ internal static class ExitCode
     /// <remarks>Its own code so a script can tell a refusal from a usage error and from a failure, and need not retry one.</remarks>
     internal const int Refused = 8;
 
+    /// <summary><c>uninstall</c> removed everything else, and names each AI tool the person takes keypaste out of by hand.</summary>
+    /// <remarks>Its own code so Scoop and Homebrew's zap go on after it, and stop on anything else that was left.</remarks>
+    internal const int ToolsLeft = 9;
+
     /// <summary>
     /// The command <c>run</c> was given exists but could not be executed. The shell convention,
     /// used because scripts already branch on it.

@@ -59,8 +59,8 @@ public sealed record BrowserUnlockHeld(string Token, BrowserIdentity Identity, s
 /// A refusal, and a request left to expire, holds the next back for <see cref="FirstHoldBack"/>, then twice as long each time again up
 /// to <see cref="LongestHoldBack"/>, starting again from a minute once that long passes without one, so whoever holds a pairing's key
 /// cannot keep the unlock, and the Windows Hello or Touch ID its row asks at once, in front of the person. Each is recorded by the
-/// waiting list, naming the pairing and the page's origin and never its key, and <see cref="Ended"/> tells the app so it stops
-/// handing back to the browser.
+/// waiting list, naming the pairing and the page's origin and never its key, whose <see cref="WaitingToUnlock.Ended"/> tells the app so
+/// it stops handing back to the browser.
 /// </para>
 /// <para>
 /// The relay holds the request itself and finishes it after the unlock: nothing here releases or writes anything but the log line.
@@ -73,6 +73,8 @@ public sealed class BrowserUnlocks
 
     /// <summary>The longest a refusal holds the next browser's request back.</summary>
     public static readonly TimeSpan LongestHoldBack = TimeSpan.FromHours(1);
+
+    private const string _heldBack = "an unlock for a browser was cancelled or left unanswered a moment ago; ask again later";
 
     private readonly BrowserPairings _pairings;
     private readonly TimeProvider _clock;
@@ -100,9 +102,6 @@ public sealed class BrowserUnlocks
 
     /// <summary>Whether every vault open in the app is locked now.</summary>
     public bool EveryVaultLocked => _everyVaultLocked();
-
-    /// <summary>Raised, on whichever thread let it go, once a held request is refused, closed, left to expire or ended by a lock, and so will not be finished.</summary>
-    public event EventHandler<BrowserUnlockHeld>? Ended;
 
     /// <summary>The request held now, or null.</summary>
     public BrowserUnlockHeld? Held => Waiting.Waiting.Select(request => request.ForBrowser).FirstOrDefault(held => held is not null);
@@ -149,9 +148,9 @@ public sealed class BrowserUnlocks
                 return null;
             }
 
-            if (_refusals > 0 && now < _refusedAt + HoldBack(_refusals))
+            if (IsHeldBack(now))
             {
-                refusal = "an unlock for a browser was cancelled or left unanswered a moment ago; ask again later";
+                refusal = _heldBack;
                 return null;
             }
 
@@ -165,6 +164,37 @@ public sealed class BrowserUnlocks
         }
     }
 
+    /// <summary>
+    /// Holds what the person pressed in keypaste's list on a page, which a relay attached to an open vault passed on, until
+    /// <paramref name="vault"/> is unlocked. Pressed again while it waits, it is the same request.
+    /// </summary>
+    /// <param name="browser">The browser.</param>
+    /// <param name="vault">The locked vault.</param>
+    /// <param name="asked">What was pressed, starting with its verb.</param>
+    /// <param name="refusal">keypaste's own words for why it was not held, or empty.</param>
+    /// <returns>The request's token, or null while a refusal or an expiry holds a browser's requests back, or the list is full.</returns>
+    public string? TryAsk(string browser, VaultIdentity vault, string asked, out string refusal)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        refusal = string.Empty;
+
+        lock (_gate)
+        {
+            if (Waiting.Waiting.FirstOrDefault(request => request is { Kind: UnlockWaitKind.Browser, ForBrowser: null } && request.VaultKey == vault.Key && request.Requester == browser && request.Asked == asked) is { } same)
+            {
+                return same.Token;
+            }
+
+            if (IsHeldBack(_clock.GetUtcNow()))
+            {
+                refusal = _heldBack;
+                return null;
+            }
+
+            return Waiting.TryAdd(UnlockWaitKind.Browser, browser, vault, asked, out refusal)?.Token;
+        }
+    }
+
     /// <summary>Where the request a token names stands.</summary>
     /// <param name="token">The held request's token.</param>
     /// <returns>Its state; <see cref="BrowserUnlockState.Gone"/> for a token that names nothing held.</returns>
@@ -175,18 +205,18 @@ public sealed class BrowserUnlocks
         _ => BrowserUnlockState.Gone,
     };
 
-    /// <summary>The person refused or closed the unlock: the held request is let go at once, recorded, and the next held back.</summary>
+    /// <summary>The person refused or closed the unlock: a browser's requests are let go at once, recorded, and the next held back.</summary>
     public void Refused()
     {
-        if (Held is { } held)
+        foreach (var request in Waiting.Waiting.Where(request => request.WakesTheUnlock))
         {
-            Waiting.Refuse(held.Token);
+            Waiting.Refuse(request.Token);
         }
     }
 
     private void OnEnded(object? sender, UnlockWaitEnded ended)
     {
-        if (ended.Request.ForBrowser is not { } held)
+        if (ended.Request.Kind != UnlockWaitKind.Browser)
         {
             return;
         }
@@ -210,12 +240,9 @@ public sealed class BrowserUnlocks
                 _refusedAt = now;
             }
         }
-
-        if (ended.End != UnlockWaitEnd.Unlocked)
-        {
-            Ended?.Invoke(this, held);
-        }
     }
+
+    private bool IsHeldBack(DateTimeOffset now) => _refusals > 0 && now < _refusedAt + HoldBack(_refusals);
 
     private static TimeSpan HoldBack(int refusals) =>
         refusals > 7 ? LongestHoldBack : TimeSpan.FromTicks(Math.Min(FirstHoldBack.Ticks << (refusals - 1), LongestHoldBack.Ticks));

@@ -1,5 +1,6 @@
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
+using Keypaste.Core.Online;
 using Keypaste.Core.Processes;
 using Keypaste.Infrastructure;
 
@@ -55,8 +56,9 @@ public sealed class Updater : IDisposable
 
     /// <summary>The updater for the running copy.</summary>
     /// <param name="home">keypaste's home, from <see cref="KeypasteHome.Resolve"/>.</param>
+    /// <param name="internet">The app's way to the internet.</param>
     /// <returns>Null for a copy that cannot update itself, as <see cref="UpdateTarget.ForThisProcess"/> decides, or a version that is not semver.</returns>
-    public static Updater? ForThisProcess(string home)
+    public static Updater? ForThisProcess(string home, InternetAccess internet)
     {
         if (UpdateTarget.ForThisProcess() is not { } target || !SemanticVersion.TryParse(CoreInfo.Version, out var running))
         {
@@ -70,7 +72,7 @@ public sealed class Updater : IDisposable
             UpdateKind.WindowsInstaller => new WindowsInstallerUpdate(new SystemProcessRunner(), launcher, Environment.GetFolderPath(Environment.SpecialFolder.Windows)),
             _ => new LinuxAppImageUpdate(launcher),
         };
-        var transport = UpdateClient.CreateTransport();
+        var transport = UpdateClient.CreateTransport(internet);
 
         return new Updater(new UpdateClient(transport, UpdateClient.Origin, running.ToString()), running, target, Path.Combine(home, StagingDirectoryName), platform, transport);
     }

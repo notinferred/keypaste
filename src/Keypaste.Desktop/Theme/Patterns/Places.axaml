@@ -1,0 +1,620 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    Places with a list of their own, Security and Agents: the list's
+    headings and rows, a place's header over its page, its notices, and the quiet controls its tables hold.
+    Classes:
+      Grid.list-looking           the look in progress at the list's end, its turning mark and words
+      Button.place-row            a row of the list's own above its sections, Every agent, chosen while its page is open
+      Grid.list-row               an agent's row: its icon, its name, the name it gave and its mark, then its state at the end
+      TextBlock.row-named         the name an agent gave itself, after its tool's
+      TextBlock.row-state         a row's state at its end, In session or Not set up, in the small size and the dim text
+      Border.place-header         a page's header: its tile, name and line under it, and its buttons at the end
+      Grid.place-head             the header's columns, the tile 14 from the name
+      StackPanel.place-actions    the header's buttons, 8 apart
+      Border.place-page           the page under its header, 36 in; ContentPresenter.place-page and place-fixed-page the same in PlaceFrame
+      Border.place-notices        notices over a page, 20 down and 36 in, 8 apart
+      Grid.note-row               a note's mark or icon, words and actions, 9 apart
+      StackPanel.status-line      a status's dot 7 before its words
+      StackPanel.cell-words       a value and its small note, said by the agent, 6 apart
+      TextBlock.cell-small        that note: the label size in the dim text
+      Grid.section-head           a table's label with a link at its end
+      TextBlock.label-words       a boxed row's label set in runs, a project's name in mono, as the row's label reads
+      ctl:Note.agent.access           what an agent may use until the vault locks, on the agent's tint in its line: Grid.access-who its mark,
+                                  name, until lock and End; Grid.access-row each item, what it used and when, 8 under the one before
+      ItemsControl.recent-rows    what an agent did lately, 9 apart; Grid.recent-row its mark, the log's sentence and when, 10 apart
+      TextBlock.terminal-text     an entry to paste, in a Border.terminal, 16 in and 12 down
+      Button.terminal-copy        its Copy, in the box's top corner; under, below the box on its edge
+      Panel.terminal-lines        lines removed or a command run, 14 in and 10 down
+      ItemsControl.choice-indent  choices under the one they belong to, 24 in
+      Grid.lines-label            over lines a sheet shows, what they are in the label size and dim, and their file in mono at the end, 6 above
+      ctl:BoxedTable.diff         lines keypaste adds, or to paste by hand, on the table fill in its line; SelectableTextBlock.diff-lines
+                                  their words in mono at 1.6 lines, in the success tone where added, plain in the secondary text
+      :is(TextBlock).in-row       a tool's lines or a note opened under its row, 14 in and 10 up from the next row
+      StackPanel.found-heading    the sheet's title and what was found, 16 over the tools; Panel.sheet-reach the Reaches row of several, 14 over the foot
+      Expander.in-sheet           Set it up by hand, its chevron 12 and on the sheet's edge; as-heading reads as a table's heading, as Browsers on this computer
+      Grid.found-row              a tool the Connect sheet found: its tick and name, and what was found at the end, 10 apart and 40 high
+      ctl:BoxedTable.in-sheet a boxed table in a sheet, its names 110 wide, as Reaches
+      StackPanel.finding-page     a finding's page: its tables and how to fix it, 30 apart
+      Grid.login-row              a login a finding names: its icon, its name and line, 9 apart
+      StackPanel.fix-steps        how to fix it, 10 apart; Grid.fix-step its number 12 before its words; Border.step-number the
+                                  number in a 20 circle on the control fill, in the label size and muted
+      Border.table-expander       a table row that opens more rows under it, Per type
+      Grid.rule-row               a more specific rule: its reach, its answer and Remove, 12 apart, 40 high and 14 in
+      ComboBox.rule-choice        a new rule's menus, at least the name column's width
+      Border.boxed-row.remembered an answer kept for an agent, 16 in and 8 down
+    Findings (210):
+      StackPanel.findings-page    the findings' column, 36 from the pane's end
+      StackPanel.finding-stack    a finding and what it offers, 8 apart; finding-line the same in a row, finding-lines its two lines, 2 apart
+      Grid.finding-row            a finding's monogram, lines and actions, 12 apart; tight, 8 apart
+      ItemsControl.finding-keys   the keys a finding names, under it, 32 in
+      ComboBox.finding-stage      the stage a key moves to, at least 200 wide
+      ctl:FieldRow.wide           a finding as a row with no name column, its actions shown while pointed at or holding the keyboard; tall, 10 above and below its lines
+    Suggestions:
+      ctl:FieldRow.suggestion     a thing to set up, 58 high; StackPanel.suggestion-actions its button and ×, 16 apart, the × 4 from the table's edge
+    Shared links (202):
+      Border.share-row            a link: 54 high at least, 14 in; its Remove shows while pointed at or holding the keyboard
+      Grid.share-cells            what was shared, its state and its action, 12 apart; confirming for the revoke question's, 8 apart
+      StackPanel.share-lines      what was shared over its part of the item, and the link's state over its time and receipt, 2 apart
+      TextBlock.share-state       a link's state over when it expires, muted
+      TextBlock.table-inset       a line beside or under a table, 14 in as its rows' words
+    The activity log:
+      Grid.log-page               the log's page, 36 from the pane's end
+      Grid.log-status             whether the history holds and how many records show, in its tone, its icon 8 before it
+      ctl:Note.verdict            Check history's verdict over the menus
+      WrapPanel.log-filters       the three menus, 6 apart; Button.filter-menu each one's words and chevron
+      ListBox.log-rows            the rows, each a Border.log-row 34 high including its divider; a sentence that wraps keeps the same room above and below; edited for a record the chain says was changed,
+                                  its tint 12 past the page each side; alone for a line in the rows' place outside the list
+      Grid.log-cells              a row's time, actor and sentence, 8 apart: TextBlock.log-time, StackPanel.log-actor with its Panel.mark-slot,
+                                  TextBlock.log-text
+      Run.ok, Run.danger, Run.muted, Run.info   what came of a record, after its sentence, in its tone
+      Border.log-detail           a chosen row's account under it
+      ctl:TagChip.danger          the Edited label on a log row
+  -->
+
+  <Style Selector="Grid.list-looking">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
+  </Style>
+
+  <Style Selector="Button.place-row">
+    <Setter Property="Height" Value="{StaticResource KpRowHeight}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="Margin" Value="{StaticResource KpLineRowsMargin}" />
+    <Setter Property="Padding" Value="{StaticResource KpLineRowsPadding}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Button.place-row /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Button.place-row > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpItemRowColumnSpacing}" />
+  </Style>
+  <Style Selector="Button.place-row > StackPanel > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Button.place-row.chosen /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Button.place-row.chosen > StackPanel > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <Style Selector="Button.place-row:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+
+  <Style Selector="Grid.list-row > DockPanel > Border.agent-mark">
+    <Setter Property="Margin" Value="{StaticResource KpRowMarkMargin}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(TextBlock).row-named">
+    <Setter Property="Margin" Value="{StaticResource KpRowNamedMargin}" />
+  </Style>
+  <Style Selector=":is(TextBlock).row-state">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Margin" Value="{StaticResource KpRowStateMargin}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.place-header">
+    <Setter Property="Padding" Value="{StaticResource KpPlaceHeaderPad}" />
+  </Style>
+  <Style Selector="Grid.place-head">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpPlaceHeaderGap}" />
+  </Style>
+  <Style Selector="StackPanel.place-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.place-page">
+    <Setter Property="Padding" Value="{StaticResource KpPlacePagePad}" />
+  </Style>
+  <Style Selector="Border.place-page > StackPanel.sections, Border.place-page > :is(UserControl) > StackPanel.sections">
+    <Setter Property="MaxWidth" Value="Infinity" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Spacing" Value="{StaticResource KpSectionGap}" />
+  </Style>
+  <Style Selector="Border.place-page > StackPanel.sections > StackPanel.section, Border.place-page > :is(UserControl) > StackPanel.sections > StackPanel.section">
+    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
+  </Style>
+  <!-- A place's page as PlaceFrame presents it: one that scrolls in the place's own padding, one that scrolls itself from 36 in. -->
+  <Style Selector="ContentPresenter.place-page">
+    <Setter Property="Margin" Value="{StaticResource KpPlacePagePad}" />
+  </Style>
+  <Style Selector="ContentPresenter.place-fixed-page">
+    <Setter Property="Margin" Value="{StaticResource KpPlaceFixedPagePad}" />
+  </Style>
+  <Style Selector="Border.place-notices">
+    <Setter Property="Padding" Value="{StaticResource KpPlaceNoticesPad}" />
+  </Style>
+  <Style Selector="Border.place-notices > StackPanel">
+    <Setter Property="Spacing" Value="{StaticResource KpPlaceNoticesGap}" />
+  </Style>
+
+  <Style Selector="Grid.note-row">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpNoteRowGap}" />
+  </Style>
+  <Style Selector="Grid.note-row > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="StackPanel.status-line">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpStatusDotGap}" />
+  </Style>
+  <Style Selector="StackPanel.status-line > Border.dot">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.cell-words">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpCellNoteGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="WrapPanel.cell-words">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpCellNoteGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(TextBlock).cell-small">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.access-who">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpNoteRowGap}" />
+  </Style>
+  <Style Selector="Grid.access-who > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(TextBlock).access-name">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Grid.access-row">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpRecentRowGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpAccessRowMargin}" />
+  </Style>
+  <Style Selector="Grid.access-row > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(TextBlock).access-words">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="ItemsControl.recent-rows">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Spacing="{DynamicResource KpRecentRowsGap}" />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Grid.recent-row">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpRecentRowGap}" />
+  </Style>
+  <Style Selector="Grid.recent-row > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.label-words">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="Grid.section-head">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
+  </Style>
+
+  <Style Selector=":is(TextBlock).terminal-text">
+    <Setter Property="Margin" Value="{StaticResource KpTerminalTextPad}" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Button.terminal-copy">
+    <Setter Property="Margin" Value="{StaticResource KpTerminalCopyMargin}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Button.terminal-copy.under">
+    <Setter Property="Margin" Value="{StaticResource KpTerminalCopyUnderMargin}" />
+  </Style>
+  <Style Selector="Panel.terminal-lines">
+    <Setter Property="Margin" Value="{StaticResource KpTerminalLinesPad}" />
+  </Style>
+  <Style Selector="Grid.lines-label">
+    <Setter Property="Margin" Value="{StaticResource KpLinesLabelMargin}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
+  </Style>
+  <Style Selector="Grid.lines-label > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+  </Style>
+  <Style Selector="Grid.lines-label > TextBlock.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.diff">
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
+    <Setter Property="Padding" Value="{StaticResource KpDiffPad}" />
+  </Style>
+  <!-- Lines to read or copy, which Copy and the selection reach, not a stop of the keyboard's of their own. -->
+  <Style Selector="SelectableTextBlock.diff-lines">
+    <Setter Property="IsTabStop" Value="False" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpDiffLineHeight}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="SelectableTextBlock.diff-lines.plain">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector=":is(TextBlock).in-row">
+    <Setter Property="Margin" Value="{StaticResource KpInRowMargin}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="StackPanel.found-heading">
+    <Setter Property="Margin" Value="{StaticResource KpFoundHeadingMargin}" />
+  </Style>
+  <Style Selector="Panel.sheet-reach">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />
+  </Style>
+  <!-- In a sheet Set it up by hand starts on the sheet's own edge, so its header has no fill to show it is pointed at. -->
+  <Style Selector="Expander.in-sheet /template/ ToggleButton#PART_ExpanderHeader">
+    <Setter Property="Padding" Value="{StaticResource KpInSheetDisclosurePad}" />
+  </Style>
+  <Style Selector="Expander.in-sheet /template/ ctl|KpIcon#Chevron">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
+  </Style>
+  <Style Selector="Expander.in-sheet /template/ ToggleButton#PART_ExpanderHeader:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   Expander.in-sheet /template/ ToggleButton#PART_ExpanderHeader:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <!-- A section's own heading that opens it: the heading's size and place, 28 high to press. -->
+  <Style Selector="Expander.as-heading">
+    <!-- An Expander clips to its bounds, the heading's 16, which would cut the target its header reaches 6 past them each way. -->
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <Style Selector="Expander.as-heading /template/ StackPanel">
+    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
+  </Style>
+  <Style Selector="Expander.as-heading /template/ ToggleButton#PART_ExpanderHeader">
+    <Setter Property="Margin" Value="{StaticResource KpHeadingDisclosureMargin}" />
+    <!-- The outline is drawn 4 outside its box, so 4 in from the target's top and bottom it stays off the line under an open heading. -->
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" Margin="{StaticResource KpHeadingDisclosureRingMargin}" CornerRadius="{DynamicResource KpRadiusSmall}" BoxShadow="{DynamicResource KpFocus}" />
+      </FocusAdornerTemplate>
+    </Setter>
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+  </Style>
+  <Style Selector="Expander.as-heading /template/ ToggleButton#PART_ExpanderHeader:not(:pointerover) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="StackPanel.finding-page Grid.login-row">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpFindingLoginGap}" />
+  </Style>
+  <Style Selector="StackPanel.finding-page">
+    <Setter Property="Spacing" Value="{StaticResource KpFindingPageGap}" />
+  </Style>
+  <Style Selector="Grid.login-row">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpIconNameGap}" />
+  </Style>
+  <Style Selector="Grid.login-row > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.fix-steps">
+    <Setter Property="Spacing" Value="{StaticResource KpFixStepsGap}" />
+  </Style>
+  <Style Selector="Grid.fix-step">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpFixStepGap}" />
+  </Style>
+  <Style Selector="Grid.fix-step > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.step-number">
+    <Setter Property="Width" Value="{StaticResource KpStepNumberSize}" />
+    <Setter Property="Height" Value="{StaticResource KpStepNumberSize}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpStepNumberRadius}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Border.step-number > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.found-row">
+    <Setter Property="MinHeight" Value="{StaticResource KpFoundRowHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpFoundRowMargin}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpFoundRowSpacing}" />
+  </Style>
+  <Style Selector="Grid.found-row > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.found-row > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <!-- The room its focus ring leaves at the box's left, the same as over and under it. -->
+  <Style Selector="Grid.found-row > CheckBox">
+    <Setter Property="Padding" Value="{StaticResource KpFoundCheckPad}" />
+  </Style>
+  <Style Selector="ItemsControl.choice-indent">
+    <Setter Property="Margin" Value="{StaticResource KpChoiceIndent}" />
+  </Style>
+  <Style Selector="Border.table-expander">
+    <Setter Property="Padding" Value="{StaticResource KpTableRowPad}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
+  </Style>
+  <Style Selector="Grid.rule-row">
+    <Setter Property="Margin" Value="{StaticResource KpRuleRowMargin}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpRuleRowHeight}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
+  </Style>
+  <Style Selector="Grid.rule-row > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ComboBox.rule-choice">
+    <Setter Property="MinWidth" Value="{StaticResource KpNameColumnWidth}" />
+  </Style>
+  <Style Selector="Border.boxed-row.remembered">
+    <Setter Property="Padding" Value="{StaticResource KpRememberedPad}" />
+  </Style>
+  <Style Selector="StackPanel.findings-page">
+    <Setter Property="Margin" Value="{StaticResource KpLogPagePad}" />
+  </Style>
+  <Style Selector="StackPanel.finding-stack">
+    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.finding-line">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.finding-lines">
+    <Setter Property="Spacing" Value="{StaticResource KpShareLinesGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.finding-row">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
+  </Style>
+  <Style Selector="Grid.finding-row.tight">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
+  </Style>
+  <Style Selector="Grid.finding-row > DockPanel">
+    <Setter Property="HorizontalSpacing" Value="{StaticResource KpFormSpacing}" />
+  </Style>
+  <Style Selector="ItemsControl.finding-keys">
+    <Setter Property="Margin" Value="{StaticResource KpFindingKeysIndent}" />
+  </Style>
+  <Style Selector="ComboBox.finding-stage">
+    <Setter Property="MinWidth" Value="{StaticResource KpFindingStageWidth}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.wide /template/ TextBlock#Label">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ctl|FieldRow.wide /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Grid.Column" Value="0" />
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+  </Style>
+  <Style Selector="ctl|FieldRow.wide.tall /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Margin" Value="{StaticResource KpWideTallRowPad}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.suggestion">
+    <Setter Property="MinHeight" Value="{StaticResource KpSuggestionRowHeight}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.suggestion /template/ Grid#Columns">
+    <Setter Property="Margin" Value="{StaticResource KpSuggestionRowInset}" />
+  </Style>
+  <Style Selector="StackPanel.suggestion-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpSuggestionActionsGap}" />
+  </Style>
+  <Style Selector="Border.share-row">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="{StaticResource KpShareRowPad}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpShareRowHeight}" />
+  </Style>
+  <Style Selector="Grid.share-cells">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
+  </Style>
+  <Style Selector="Grid.share-cells.confirming">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
+  </Style>
+  <Style Selector="Grid.share-cells > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.share-lines">
+    <Setter Property="Spacing" Value="{StaticResource KpShareLinesGap}" />
+  </Style>
+  <Style Selector="TextBlock.share-state">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector=":is(TextBlock).table-inset">
+    <Setter Property="Margin" Value="{StaticResource KpTableInset}" />
+  </Style>
+  <Style Selector=":is(TextBlock).note-text.muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
+  <Style Selector="Grid.log-page">
+    <Setter Property="Margin" Value="{StaticResource KpLogPagePad}" />
+  </Style>
+  <Style Selector="Grid.log-status">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpLogStatusGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpLogStatusMargin}" />
+  </Style>
+  <Style Selector=":is(TextBlock).log-text.wraps">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="None" />
+  </Style>
+  <Style Selector="SelectableTextBlock.terminal-text">
+    <Setter Property="IsTabStop" Value="False" />
+  </Style>
+  <Style Selector="ctl|Note.verdict">
+    <Setter Property="Margin" Value="{StaticResource KpLogVerdictMargin}" />
+  </Style>
+  <Style Selector="WrapPanel.verdict-line">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpLogVerdictLinkGap}" />
+    <Setter Property="LineSpacing" Value="{StaticResource KpLogVerdictLineGap}" />
+  </Style>
+  <Style Selector="WrapPanel.verdict-line > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="WrapPanel.log-filters">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpLogFiltersGap}" />
+    <Setter Property="LineSpacing" Value="{StaticResource KpLogFiltersGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpLogFiltersMargin}" />
+  </Style>
+  <Style Selector="Button.filter-menu">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Padding" Value="{StaticResource KpButtonPadding}" />
+  </Style>
+  <Style Selector="Button.filter-menu > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpButtonIconSpacing}" />
+  </Style>
+  <Style Selector="Button.filter-menu > StackPanel > TextBlock">
+    <Setter Property="MaxWidth" Value="{StaticResource KpLogFilterWordsWidth}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- The rows reach 12 past the page each side, so an edited row's tint can; every other row keeps to the page. -->
+  <Style Selector="ListBox.log-rows">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Margin" Value="{StaticResource KpLogEditedMargin}" />
+  </Style>
+  <Style Selector="ListBox.log-rows > ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="ListBox.log-rows > ListBoxItem /template/ Separator#PART_GroupRule">
+    <Setter Property="Margin" Value="{StaticResource KpLogEditedPad}" />
+  </Style>
+  <Style Selector="Border.log-row">
+    <Setter Property="MinHeight" Value="{StaticResource KpLogSummaryHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpLogEditedPad}" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.log-row.alone">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="Border.log-row.edited">
+    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="{StaticResource KpLogEditedPad}" />
+  </Style>
+  <!-- A word on a row, Edited: the label size on its tone's tint, 20 high, its icon 4 before it. -->
+  <Style Selector="ctl|TagChip > StackPanel.tag-label">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpTagIconGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ctl|TagChip > StackPanel.tag-label > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
+  </Style>
+  <Style Selector="Grid.log-cells">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpLogCellGap}" />
+  </Style>
+  <Style Selector="Grid.log-cells > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.log-cells > :is(TextBlock).log-text">
+    <Setter Property="Padding" Value="{StaticResource KpLogSentencePad}" />
+  </Style>
+  <Style Selector=":is(TextBlock).log-time">
+    <Setter Property="Width" Value="{StaticResource KpLogTimeWidth}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="StackPanel.log-actor">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpLogCellGap}" />
+    <Setter Property="Width" Value="{StaticResource KpLogActorWidth}" />
+  </Style>
+  <Style Selector="StackPanel.log-actor > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpLogActorWidth}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Panel.mark-slot">
+    <Setter Property="Width" Value="{StaticResource KpAgentMarkSize}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(TextBlock).log-text">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector=":is(TextBlock).log-text.ok">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector="Run.ok">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector=":is(TextBlock).log-text.danger">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="Run.danger">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="Run.muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Run.info">
+    <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
+  </Style>
+  <Style Selector="Border.log-detail">
+    <Setter Property="Padding" Value="{StaticResource KpLogDetailPad}" />
+  </Style>
+  <Style Selector="Border.log-detail > StackPanel">
+    <Setter Property="Spacing" Value="{StaticResource KpLogDetailGap}" />
+  </Style>
+  <Style Selector="ctl|EmptyState.log-empty">
+    <Setter Property="Margin" Value="{StaticResource KpLogEmptyMargin}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+</Styles>

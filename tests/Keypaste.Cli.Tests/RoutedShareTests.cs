@@ -92,6 +92,42 @@ public sealed class RoutedShareTests : IDisposable
 
     private int Opens(string id) => _server.Opened.GetValueOrDefault(id);
 
+    /// <summary>
+    /// At a terminal <c>item</c> and <c>login</c> are words for more than one field, so an item holding a field of that name is refused
+    /// before anyone is asked or a link is made, whichever process holds the vault, and the refusal says what the word means.
+    /// </summary>
+    [Theory]
+    [InlineData("item", "the whole item", true)]
+    [InlineData("item", "the whole item", false)]
+    [InlineData("login", "the username, password and URL", true)]
+    [InlineData("login", "the username, password and URL", false)]
+    public async Task A_word_the_item_holds_a_field_by_is_refused(string word, string means, bool held)
+    {
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            Assert.True(vault.SetFields(new EntryName("Work", "github"), [new FieldWrite(word, "SENTINEL-NAMED-FIELD")]));
+            vault.Save();
+        }
+
+        string[] args = ["Work/github", "--field", word, "--reveal", "--no-passphrase"];
+
+        if (held)
+        {
+            await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+            _harness.AssertExit(ExitCode.UsageError, Held(args));
+            Assert.Null(owner.Channel.LastEdit);
+        }
+        else
+        {
+            _harness.Prompt.Enqueue(_master);
+            _harness.AssertExit(ExitCode.UsageError, CliApp.Run(["share", .. args, "--vault", _harness.VaultPath], _harness.NewContext(shareTransport: _server)));
+        }
+
+        Assert.Contains($"'Work/github' has a field called {word}, and here {word} means {means}", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Shares);
+        Assert.Empty(Recorded());
+    }
+
     [Fact]
     public async Task Open_add_sends_the_item_to_the_app_which_names_it_and_its_sender_and_never_a_value()
     {
@@ -333,6 +369,7 @@ public sealed class RoutedShareTests : IDisposable
         Assert.Equal(id, Assert.Single(Recorded()).Id);
         Assert.Contains(owner.AuditLines(), each => each.Contains("keypaste share makes a share link, 2 views, 1h, passphrase", StringComparison.Ordinal));
         Assert.Contains(owner.AuditLines(), each => each.Contains("\"method\":\"share-created\"", StringComparison.Ordinal));
+        Assert.All(owner.AuditLines(), each => Assert.Contains("\"actor\":\"terminal\"", each, StringComparison.Ordinal));
         foreach (var secret in new[] { _value, key, passphrase })
         {
             Assert.DoesNotContain(secret, Kept(owner), StringComparison.Ordinal);
@@ -358,6 +395,23 @@ public sealed class RoutedShareTests : IDisposable
         Assert.Contains("Seals it with the passphrase the terminal sent.", owner.Channel.LastEdit!.Changes);
         Assert.DoesNotContain(typed, Kept(owner) + _harness.Err + _harness.Out, StringComparison.Ordinal);
         Assert.DoesNotContain(key, Kept(owner), StringComparison.Ordinal);
+    }
+
+    /// <summary>A vault reloaded while the service makes the link records it in the copy open then, not the one it was asked from.</summary>
+    [Fact]
+    public async Task Share_answered_after_the_app_reloaded_the_vault_is_recorded_in_the_open_copy()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        _server.OnRequest = _ =>
+        {
+            _server.OnRequest = null;
+            owner.Reload();
+        };
+
+        _harness.AssertExit(ExitCode.Success, Held("Work/github", "--no-passphrase"));
+
+        Assert.Equal(Assert.Single(_server.Shares).Key, Assert.Single(Recorded()).Id);
+        owner.Edit(vault => Assert.Single(new ShareStore(vault).List()));
     }
 
     [Fact]
@@ -406,8 +460,10 @@ public sealed class RoutedShareTests : IDisposable
     /// whether it sees the terminal go before the link is made, at the connection's end, or only when the wait for the receipt
     /// runs out, as on a Windows pipe that reports the terminal gone late (#73).
     /// </summary>
-    [Fact]
-    public async Task Share_whose_terminal_stops_waiting_while_the_link_is_made_is_ended_and_recorded()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Share_whose_terminal_stops_waiting_while_the_link_is_made_is_ended_and_recorded(bool reloads)
     {
         var clock = new ManualClock();
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -434,6 +490,12 @@ public sealed class RoutedShareTests : IDisposable
         // The terminal goes away while the service is making the link, as a person's Ctrl+C would.
         await client.DisposeAsync();
         await Task.WhenAny(asking).WaitAsync(_ownerWait, TestContext.Current.CancellationToken);
+
+        if (reloads)
+        {
+            owner.Reload();
+        }
+
         _server.Held = null;
         release.SetResult();
 
@@ -442,6 +504,7 @@ public sealed class RoutedShareTests : IDisposable
         clock.Advance(SessionAuthority.ReceiptWait);
 
         Eventually.Holds(() => Ended() && _server.Shares.Count == 0, _ownerWait, () => $"the link the app made for a terminal that went away was not ended; the service holds {_server.Shares.Count}");
+        Eventually.Holds(() => Recorded().Count == 0, _ownerWait, "the ended link is still recorded");
         Eventually.Holds(
             () => owner.AuditLines().Any(line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal)
                 && (line.Contains("\"undeliverable\"", StringComparison.Ordinal) || line.Contains("\"cancelled\"", StringComparison.Ordinal))),
@@ -466,7 +529,7 @@ public sealed class RoutedShareTests : IDisposable
 
         Assert.True(_server.Shares.ContainsKey(id), "a link its terminal confirmed was ended");
         Assert.DoesNotContain(_server.Requests, seen => seen.Method == HttpMethod.Delete);
-        Assert.DoesNotContain(owner.AuditLines(), line => line.Contains("\"undeliverable\"", StringComparison.Ordinal));
+        Assert.DoesNotContain(owner.AuditLines(), line => line.Contains("\"undeliverable\"", StringComparison.Ordinal) && line.Contains("\"actor\":\"terminal\"", StringComparison.Ordinal));
     }
 
     /// <summary>A connection attached to the owner as a terminal's is, for sending it edits and receipts by hand.</summary>
@@ -549,7 +612,7 @@ public sealed class RoutedShareTests : IDisposable
         Eventually.Holds(() => !_server.Shares.ContainsKey(first), _ownerWait, "the first link, never confirmed, still opens after a second was made");
         Assert.True(_server.Shares.ContainsKey(second));
         Assert.Equal(1, owner.PendingReceipts);
-        Assert.Contains(owner.AuditLines(), line => line.Contains("\"undeliverable\"", StringComparison.Ordinal));
+        Assert.Contains(owner.AuditLines(), line => line.Contains("\"undeliverable\"", StringComparison.Ordinal) && line.Contains("\"actor\":\"terminal\"", StringComparison.Ordinal));
     }
 
     /// <summary>A terminal older than receipts asks for none, so its link counts as received once the reply is written and is never ended.</summary>
@@ -605,7 +668,7 @@ public sealed class RoutedShareTests : IDisposable
 
         Assert.False(_server.Shares.ContainsKey(made), "the link whose reply never reached its terminal still opens");
         Assert.Contains(_server.Requests, seen => seen.Method == HttpMethod.Delete && seen.Uri.AbsolutePath.EndsWith(made, StringComparison.Ordinal));
-        Assert.Contains(owner.AuditLines(), line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"undeliverable\"", StringComparison.Ordinal));
+        Assert.Contains(owner.AuditLines(), line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"undeliverable\"", StringComparison.Ordinal) && line.Contains("\"actor\":\"terminal\"", StringComparison.Ordinal));
         Assert.Empty(Recorded());
     }
 
@@ -657,7 +720,7 @@ public sealed class RoutedShareTests : IDisposable
 
         Assert.True(_server.Shares.ContainsKey(made));
         Assert.DoesNotContain(_server.Requests, seen => seen.Method == HttpMethod.Delete);
-        Assert.Contains(owner.AuditLines(), line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"undeliverable\"", StringComparison.Ordinal));
+        Assert.Contains(owner.AuditLines(), line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"undeliverable\"", StringComparison.Ordinal) && line.Contains("\"actor\":\"terminal\"", StringComparison.Ordinal));
     }
 
     /// <summary>Makes a link through the app as a terminal would, and returns its id.</summary>

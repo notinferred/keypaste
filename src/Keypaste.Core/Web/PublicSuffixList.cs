@@ -12,7 +12,9 @@ internal static class PublicSuffixList
 {
     private const string _resource = "Keypaste.Core.public_suffix_list.dat";
 
-    private static readonly Lazy<Rules> _rules = new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
+    private const string _privateSection = "===BEGIN PRIVATE DOMAINS===";
+
+    private static readonly Lazy<Sections> _rules = new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>A domain name's public suffix with the label before it.</summary>
     /// <param name="domain">A domain name in A-labels, in any case; never an IP address, which has no registrable domain.</param>
@@ -21,7 +23,42 @@ internal static class PublicSuffixList
     /// such as one that starts or ends with a dot.
     /// </returns>
     /// <exception cref="InvalidOperationException">The embedded list is absent or holds a rule that is not lowercase A-labels.</exception>
-    internal static string? RegistrableDomain(string? domain)
+    internal static string? RegistrableDomain(string? domain) =>
+        Labels(domain) is { } labels ? AboveSuffix(labels, _rules.Value.All) : null;
+
+    /// <summary>A domain name's registered name, or null for a name a platform hands out below its own, such as <c>someone.github.io</c>.</summary>
+    /// <param name="domain">A domain name in A-labels, in any case.</param>
+    /// <returns>
+    /// The registrable domain by the ICANN suffixes alone, in lowercase, such as <c>github.io</c>; null for a public suffix and for
+    /// a name under one of the private suffixes, whose holder is a stranger to the platform.
+    /// </returns>
+    internal static string? RegisteredName(string? domain)
+    {
+        if (Labels(domain) is not { } labels)
+        {
+            return null;
+        }
+
+        var rules = _rules.Value;
+
+        for (var first = 1; first < labels.Length; first++)
+        {
+            if (rules.Hosted.Names.Contains(Suffix(labels, first)) || rules.Hosted.Wildcards.Contains(Suffix(labels, first)))
+            {
+                return null;
+            }
+        }
+
+        return AboveSuffix(labels, rules.Icann);
+    }
+
+    /// <summary>Whether the list names a top-level name itself, such as <c>com</c> or <c>ck</c>, rather than leaving it to its default rule.</summary>
+    /// <param name="label">One label in lowercase A-labels.</param>
+    /// <returns><see langword="true"/> when a rule names it.</returns>
+    internal static bool Names(string label) => _rules.Value.All.Names.Contains(label) || _rules.Value.All.Wildcards.Contains(label);
+
+    /// <summary>The name's labels in lowercase, or null when it is not ASCII or has an empty one.</summary>
+    private static string[]? Labels(string? domain)
     {
         if (string.IsNullOrEmpty(domain) || !Ascii.IsValid(domain))
         {
@@ -29,21 +66,14 @@ internal static class PublicSuffixList
         }
 
         var labels = domain.ToLowerInvariant().Split('.');
-
-        if (Array.Exists(labels, label => label.Length == 0))
-        {
-            return null;
-        }
-
-        var suffixLabels = SuffixLabels(labels, _rules.Value);
-
-        return labels.Length > suffixLabels ? Suffix(labels, labels.Length - suffixLabels - 1) : null;
+        return Array.Exists(labels, label => label.Length == 0) ? null : labels;
     }
 
-    /// <summary>Whether the list names a top-level name itself, such as <c>com</c> or <c>ck</c>, rather than leaving it to its default rule.</summary>
-    /// <param name="label">One label in lowercase A-labels.</param>
-    /// <returns><see langword="true"/> when a rule names it.</returns>
-    internal static bool Names(string label) => _rules.Value.Names.Contains(label) || _rules.Value.Wildcards.Contains(label);
+    private static string? AboveSuffix(string[] labels, Rules rules)
+    {
+        var suffixLabels = SuffixLabels(labels, rules);
+        return labels.Length > suffixLabels ? Suffix(labels, labels.Length - suffixLabels - 1) : null;
+    }
 
     private static int SuffixLabels(string[] labels, Rules rules)
     {
@@ -69,29 +99,48 @@ internal static class PublicSuffixList
 
     private static string Suffix(string[] labels, int first) => string.Join('.', labels[first..]);
 
-    private static Rules Load()
+    private static Sections Load()
     {
         using var stream = typeof(PublicSuffixList).Assembly.GetManifestResourceStream(_resource)
             ?? throw new InvalidOperationException($"{_resource} is not embedded in Keypaste.Core");
         using var reader = new StreamReader(stream, Encoding.UTF8);
 
-        var rules = new Rules();
+        var sections = new Sections();
+        var section = sections.Icann;
 
         while (reader.ReadLine() is { } line)
         {
+            if (line.Contains(_privateSection, StringComparison.Ordinal))
+            {
+                section = sections.Hosted;
+            }
+
             var end = line.AsSpan().IndexOfAny(' ', '\t');
             var rule = end < 0 ? line : line[..end];
 
             if (rule.Length > 0 && !rule.StartsWith("//", StringComparison.Ordinal))
             {
-                rules.Add(rule);
+                section.Add(rule);
+                sections.All.Add(rule);
             }
         }
 
-        return rules;
+        return sections.Hosted.Names.Count > 0 ? sections : throw new InvalidOperationException($"{_resource} has no private section");
     }
 
-    /// <summary>The list's rules by kind, each held by the name it covers.</summary>
+    /// <summary>The list's rules, whole and by its two sections.</summary>
+    private sealed class Sections
+    {
+        internal Rules All { get; } = new();
+
+        /// <summary>The suffixes registries sell names under, such as <c>co.uk</c>.</summary>
+        internal Rules Icann { get; } = new();
+
+        /// <summary>The suffixes platforms hand names out under, such as <c>github.io</c>.</summary>
+        internal Rules Hosted { get; } = new();
+    }
+
+    /// <summary>A set of rules by kind, each held by the name it covers.</summary>
     private sealed class Rules
     {
         /// <summary>Rules such as <c>co.uk</c>.</summary>

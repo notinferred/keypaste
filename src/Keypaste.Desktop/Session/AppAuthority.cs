@@ -1,4 +1,5 @@
 using Keypaste.Core.Approval;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Desktop.Session;
@@ -39,6 +40,7 @@ internal sealed class AppAuthority : IDisposable
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
     /// <param name="otherVaults">The other vaults unlocked in this app, where a folder's project ID may be found, or null for none.</param>
     /// <param name="started">What a test does to each unlock's authority as it starts; nothing unless a test gives one.</param>
+    /// <param name="line">The line this app's requests to a locked vault wait in, where a request waits for a reload too, or null for one of this vault's own.</param>
     internal AppAuthority(
         AppVaultSession session,
         string? approverOverride,
@@ -50,7 +52,8 @@ internal sealed class AppAuthority : IDisposable
         Func<IReadOnlyList<Core.Audit.AuditCheckpointKey>>? otherKeys = null,
         Core.Ownership.OwnerPairings? pairings = null,
         Func<IReadOnlyList<Core.Ownership.UnlockedVault>>? otherVaults = null,
-        Action<Core.Ownership.SessionAuthority>? started = null)
+        Action<Core.Ownership.SessionAuthority>? started = null,
+        Core.Ownership.WaitingToUnlock? line = null)
     {
         ArgumentNullException.ThrowIfNull(session);
 
@@ -67,7 +70,8 @@ internal sealed class AppAuthority : IDisposable
             otherKeys,
             pairings,
             otherVaults,
-            started);
+            started,
+            line);
     }
 
     /// <summary>What <c>keypaste lock</c> does to the app: locks the session as requested, started from the thread <paramref name="post"/> runs it on and run off it.</summary>
@@ -90,11 +94,7 @@ internal sealed class AppAuthority : IDisposable
         _host.LetAskAgain(session, requester, requesterLabel, where, variable);
 
     /// <inheritdoc cref="SessionHost.EndShellGrants"/>
-    internal int EndShellGrants(string project, string stage) => _host.EndShellGrants(project, stage);
-
-    /// <inheritdoc cref="SessionHost.AskSealAgainAsync"/>
-    internal Task<bool> AskSealAgainAsync(Core.Approval.FileSealPrompt prompt, CancellationToken cancellationToken) =>
-        _host.AskSealAgainAsync(prompt, cancellationToken);
+    internal int EndShellGrants(ShellGrantScope gone) => _host.EndShellGrants(gone);
 
     /// <summary>What agents configured for the vault meet here now.</summary>
     /// <remarks>
@@ -194,7 +194,8 @@ internal sealed class AppAuthority : IDisposable
     /// <summary>An item a remembered answer names, as every prompt shows it, or null when no live item has that UUID.</summary>
     /// <param name="item">The UUID as hex.</param>
     /// <returns>The item's name now.</returns>
-    internal string? ItemShown(string item) => _host.ItemShown(item);
+    /// <remarks>An answer held until the vault locks keeps its item's ID in lower case, and the vault names an item only by its upper-case ID.</remarks>
+    internal string? ItemShown(string item) => _host.ItemShown(item.ToUpperInvariant());
 
     /// <summary>The Always allows one agent holds until the vault locks, kept in memory only.</summary>
     /// <param name="agent">The agent's name.</param>

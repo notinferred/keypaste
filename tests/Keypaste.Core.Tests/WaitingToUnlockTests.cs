@@ -1,3 +1,5 @@
+using Keypaste.Core.Audit;
+using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Xunit;
@@ -5,7 +7,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The one list of requests waiting for a locked vault (S-0008a): each held up to 45 seconds with its requester's words sanitized
+/// The one list of requests waiting for a locked vault (S-0008a), or for the reload of an unlocked one another program saved: each held up to 45 seconds with its requester's words sanitized
 /// (THREATS.md T-1), bounded in all and per requester (T-81), finished by its vault's unlock, and recorded before it reads as gone (law 3).
 /// </summary>
 [Trait("Level", "Integration")]
@@ -57,6 +59,52 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.True(held.Asked.Length <= WaitingToUnlock.LongestAsked, $"what it asked was {held.Asked.Length} long");
     }
 
+    /// <summary>A request waiting for a reload counts against the same limits, is on no unlock screen and is ended by no unlock.</summary>
+    [Fact]
+    public async Task A_request_waiting_for_a_reload_shares_the_limits_and_is_no_unlock_request()
+    {
+        var waiting = new WaitingToUnlock(_clock, () => throw new InvalidOperationException("the vault's owner records it"));
+        var told = 0;
+        waiting.Changed += (_, _) => told++;
+        var until = _clock.GetUtcNow() + TimeSpan.FromMinutes(5);
+
+        var first = waiting.TryAddForReload(UnlockWaitKind.Agent, "claude-code", _vault, until, out _)!;
+        var second = waiting.TryAddForReload(UnlockWaitKind.Agent, "claude-code", _vault, _clock.GetUtcNow() + TimeSpan.FromSeconds(5), out _)!;
+
+        Assert.Empty(waiting.Waiting);
+        Assert.Equal([first, second], waiting.WaitingForReload);
+        Assert.Equal(0, told);
+        Assert.Equal(_clock.GetUtcNow() + WaitingToUnlock.Expiry, first.Expires);
+
+        var locked = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _);
+        Assert.NotNull(locked);
+        Assert.Null(waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _));
+
+        waiting.Unlocked(_vault.Path);
+        Assert.Empty(waiting.Waiting);
+        Assert.Equal([first, second], waiting.WaitingForReload);
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(UnlockWaitEnd.Expired, await second.Reload!.Task);
+        waiting.EndForReload(first, UnlockWaitEnd.Reloaded);
+        waiting.EndForReload(first, UnlockWaitEnd.Cancelled);
+        Assert.Equal(UnlockWaitEnd.Reloaded, await first.Reload!.Task);
+        Assert.Empty(waiting.WaitingForReload);
+    }
+
+    [Fact]
+    public async Task Closing_ends_a_wait_for_a_reload()
+    {
+        var waiting = new WaitingToUnlock(_clock);
+        var held = waiting.TryAddForReload(UnlockWaitKind.Terminal, "terminal", _vault, _clock.GetUtcNow() + WaitingToUnlock.Expiry, out _)!;
+
+        waiting.Close();
+
+        Assert.True(waiting.IsClosing);
+        Assert.Equal(UnlockWaitEnd.Locked, await held.Reload!.Task);
+        Assert.Null(waiting.TryAddForReload(UnlockWaitKind.Terminal, "terminal", _vault, _clock.GetUtcNow() + WaitingToUnlock.Expiry, out _));
+    }
+
     /// <summary>A Windows command keeps its backslashes on the row, whose words only the person reads, so its name is the program's path.</summary>
     [Fact]
     public void A_command_s_windows_path_keeps_its_backslashes_and_nothing_else_structural()
@@ -96,14 +144,17 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal(WaitingToUnlock.MostWaiting, waiting.Waiting.Count);
     }
 
+    /// <summary>The relay attaches to whichever vault opens, while something pressed in a page's list names its own.</summary>
     [Fact]
-    public void An_unlock_lets_its_vaults_requests_and_any_browsers_go_on_and_leaves_another_vaults_waiting()
+    public void An_unlock_lets_its_vaults_requests_and_the_relays_go_on_and_leaves_another_vaults_waiting()
     {
         var waiting = new WaitingToUnlock(_clock);
         List<UnlockWaitEnded> ended = [];
         waiting.Ended += (_, end) => ended.Add(end);
         var mine = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _)!;
-        var browser = waiting.TryAdd(UnlockWaitKind.Browser, "laptop", _other, "fill github.com", out _)!;
+        var held = new BrowserUnlockHeld(new string('a', 32), BrowserIdentity.ChromeWebStore, "laptop", "github.com", "fill your login", _clock.GetUtcNow() + WaitingToUnlock.Expiry, "https://github.com");
+        var browser = waiting.TryAdd(UnlockWaitKind.Browser, "laptop", _other, "fill github.com", held, out _)!;
+        var pressed = waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", _other, "add a login", out _)!;
         var theirs = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _other, "run npm test", out _)!;
 
         waiting.Unlocked(_vault.Path);
@@ -111,6 +162,7 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal(UnlockWaitState.Unlocked, waiting.StateOf(mine.Token));
         Assert.Equal(UnlockWaitState.Unlocked, waiting.StateOf(browser.Token));
         Assert.Equal(UnlockWaitState.Waiting, waiting.StateOf(theirs.Token));
+        Assert.Equal(UnlockWaitState.Waiting, waiting.StateOf(pressed.Token));
         Assert.True(browser.WakesTheUnlock);
         Assert.Equal([new UnlockWaitEnded(mine, UnlockWaitEnd.Unlocked), new UnlockWaitEnded(browser, UnlockWaitEnd.Unlocked)], ended);
 
@@ -163,6 +215,7 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(locked.Token));
         Assert.Equal(["cancelled", "vault-locked"], log.Lines().Select(line => line.GetProperty("method").GetString()));
         Assert.Equal("terminal", log.Lines()[1].GetProperty("client").GetProperty("name").GetString());
+        Assert.Equal(["agent", "terminal"], log.Lines().Select(line => line.GetProperty("actor").GetString()));
     }
 
     [Fact]
@@ -184,6 +237,258 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal([new UnlockWaitEnded(withdrawn, UnlockWaitEnd.Withdrawn), new UnlockWaitEnded(locked, UnlockWaitEnd.Locked)], ended);
         Assert.Equal(["cancelled", "vault-locked"], log.Lines().Select(line => line.GetProperty("method").GetString()));
         Assert.Contains("a value", log.Lines()[0].GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_cancellation_crossing_expiry_waits_for_the_same_record_and_can_read_it_again_briefly()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var held = waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _)!;
+        bool? duringAppend = false;
+        UnlockWaitState? duringCancellation = null;
+        log.Log.AppendFinished += _ =>
+        {
+            duringCancellation = waiting.CancelAgent(held.Token, _vault.Key, released: false);
+            duringAppend = waiting.AgentRecord(held.Token, _vault.Key);
+        };
+
+        _clock.Advance(WaitingToUnlock.Expiry);
+
+        Assert.Null(duringAppend);
+        Assert.Equal(UnlockWaitState.Waiting, duringCancellation);
+        Assert.Equal(UnlockWaitState.Gone, waiting.CancelAgent(held.Token, _vault.Key, released: false));
+        Assert.True(waiting.AgentRecord(held.Token, _vault.Key));
+        Assert.Null(waiting.AgentRecord(held.Token, _other.Key));
+        _clock.Advance(WaitingToUnlock.UnlockedHeld);
+        waiting.CancelAgent(held.Token, _vault.Key, released: false);
+        Assert.Null(waiting.AgentRecord(held.Token, _vault.Key));
+        Assert.Equal("timed-out", Assert.Single(log.Lines()).GetProperty("method").GetString());
+    }
+
+    [Fact]
+    public void Reading_the_list_during_an_expiry_cannot_finish_unrelated_rows_ahead_of_their_turn()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var first = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "first", out _)!;
+        var second = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "second", out _)!;
+        List<string> ended = [];
+        waiting.Ended += (_, result) => ended.Add(result.Request.Asked);
+        log.Log.AppendFinished += _ => Assert.Empty(waiting.Waiting);
+
+        _clock.Advance(WaitingToUnlock.Expiry);
+
+        Assert.Equal([first.Asked, second.Asked], ended);
+        Assert.Equal(2, log.Lines().Count);
+    }
+
+    /// <summary>A bridge stops asking after two seconds, so while the log is busy the app keeps the line it owes and says the agent still waits.</summary>
+    [Fact]
+    public async Task An_agents_end_the_busy_log_refused_is_written_once_it_is_free_and_only_then_reads_as_gone()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var held = waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _)!;
+        var ended = 0;
+        waiting.Ended += (_, _) => Interlocked.Increment(ref ended);
+
+        using (AuditLog.AcquireWriteLock(log.Path))
+        {
+            waiting.Refuse(held.Token);
+
+            Assert.Empty(waiting.Waiting);
+            Assert.Equal(UnlockWaitState.Waiting, waiting.StateOf(held.Token));
+            Assert.True(waiting.StartCancellation(held.Token, _vault.Key));
+            Assert.Null(waiting.AgentRecord(held.Token, _vault.Key));
+            Assert.Equal(0, Volatile.Read(ref ended));
+            Assert.Empty(log.Lines());
+        }
+
+        await Eventually.HoldsAsync(() => Volatile.Read(ref ended) == 1, TimeSpan.FromSeconds(30), "the line was never written");
+        Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(held.Token));
+        Assert.True(waiting.AgentRecord(held.Token, _vault.Key));
+        Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
+    }
+
+    /// <summary>A terminal or browser hears at once, since a browser's refusal starts its hold-back; its line follows, and its row counts until then.</summary>
+    [Fact]
+    public async Task A_terminals_end_the_busy_log_refused_is_told_at_once_and_written_once_it_is_free()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var held = Enumerable.Range(0, WaitingToUnlock.MostPerRequester)
+            .Select(_ => waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out var _)!).ToList();
+        List<UnlockWaitEnded> ended = [];
+        waiting.Ended += (_, result) => ended.Add(result);
+
+        using (AuditLog.AcquireWriteLock(log.Path))
+        {
+            _clock.Advance(WaitingToUnlock.Expiry);
+
+            Assert.Equal(held, ended.Select(result => result.Request));
+            Assert.All(held, request => Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(request.Token)));
+            Assert.Null(waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _));
+        }
+
+        await Eventually.HoldsAsync(() => log.Lines().Count == held.Count, TimeSpan.FromSeconds(30), "a line was never written");
+        await Eventually.HoldsAsync(() => waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _) is not null, TimeSpan.FromSeconds(30), "the rows still count");
+        Assert.All(log.Lines(), line => Assert.Equal("timed-out", line.GetProperty("method").GetString()));
+        Assert.Equal(held.Count, ended.Count);
+    }
+
+    /// <summary>One vault's checks come one after another, so none may wait for a write, its own or another's.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_check_answers_while_a_write_is_held_up(bool cancels)
+    {
+        using var log = new OwnerLog(_home);
+        var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var waiting = new WaitingToUnlock(_clock, () =>
+        {
+            writing.TrySetResult();
+            Assert.True(resume.Task.Wait(TimeSpan.FromSeconds(60)), "the writes were never let go");
+            return log.Log;
+        });
+        var held = Enumerable.Range(0, WaitingToUnlock.MostWaiting)
+            .Select(i => waiting.TryAdd(UnlockWaitKind.Agent, $"agent {i / WaitingToUnlock.MostPerRequester}", _vault, "a value", out _)!).ToList();
+        var ending = Task.Run(() => _clock.Advance(WaitingToUnlock.Expiry), TestContext.Current.CancellationToken);
+
+        try
+        {
+            await writing.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            var states = await Task.Run(() => held.ConvertAll(request => cancels
+                ? waiting.CancelAgent(request.Token, _vault.Key, released: true)
+                : waiting.StateOf(request.Token, _vault.Key)), TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+            Assert.All(states, state => Assert.Equal(UnlockWaitState.Waiting, state));
+        }
+        finally
+        {
+            resume.TrySetResult();
+            await ending.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        }
+
+        await Eventually.HoldsAsync(() => log.Lines().Count == held.Count, TimeSpan.FromSeconds(30), "a line was never written");
+        Assert.All(log.Lines(), line => Assert.Equal("timed-out", line.GetProperty("method").GetString()));
+    }
+
+    /// <summary>Nobody else writes a terminal's or a browser's line, so a log that can't be opened for a moment doesn't lose it.</summary>
+    [Fact]
+    public async Task A_terminals_line_waits_out_a_log_that_cannot_be_opened()
+    {
+        using var log = new OwnerLog(_home);
+        var tries = 0;
+        var waiting = new WaitingToUnlock(_clock, () => Interlocked.Increment(ref tries) > 3 ? log.Log : null);
+        var held = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _)!;
+
+        waiting.Refuse(held.Token);
+
+        Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(held.Token));
+        await Eventually.HoldsAsync(() => log.Lines().Count == 1, TimeSpan.FromSeconds(30), "the line was never written");
+        Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
+    }
+
+    /// <summary>The quit writes a line it owes itself once the log is free, since on a busy computer no other thread may come free within its one second.</summary>
+    [Fact]
+    public void Closing_writes_a_terminals_owed_line_once_the_log_is_free()
+    {
+        using var log = new OwnerLog(_home);
+        using var busy = AuditLog.AcquireWriteLock(log.Path);
+        Assert.NotNull(busy);
+        var quit = Environment.CurrentManagedThreadId;
+        WaitingToUnlock? waiting = null;
+
+        // Every other thread's try finds the log busy: only the quit's own frees it.
+        waiting = new WaitingToUnlock(_clock, () =>
+        {
+            if (waiting!.IsClosing && Environment.CurrentManagedThreadId == quit)
+            {
+                busy.Dispose();
+            }
+
+            return log.Log;
+        });
+        var held = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _)!;
+
+        waiting.Refuse(held.Token);
+        Assert.Empty(log.Lines());
+
+        waiting.Close();
+
+        Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
+    }
+
+    /// <summary>A line another thread is writing as the quit begins is left to it, so it is in the log once.</summary>
+    [Fact]
+    public async Task Closing_leaves_a_line_another_thread_is_writing_to_it()
+    {
+        using var log = new OwnerLog(_home);
+        using var writing = new ManualResetEventSlim();
+        using var resume = new ManualResetEventSlim();
+        var quit = Environment.CurrentManagedThreadId;
+        var refused = false;
+        var twice = false;
+        var waiting = new WaitingToUnlock(_clock, () =>
+        {
+            if (!refused)
+            {
+                refused = true;
+                return null;
+            }
+
+            if (Environment.CurrentManagedThreadId == quit)
+            {
+                twice = true;
+                return log.Log;
+            }
+
+            writing.Set();
+            Assert.True(resume.Wait(TimeSpan.FromSeconds(60)), "the write was never let go");
+            return log.Log;
+        });
+        var held = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _)!;
+
+        try
+        {
+            waiting.Refuse(held.Token);
+            Assert.True(writing.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), "the line was never tried again");
+
+            waiting.Close();
+
+            Assert.False(twice, "the quit wrote a line another thread was writing");
+        }
+        finally
+        {
+            resume.Set();
+        }
+
+        await Eventually.HoldsAsync(() => log.Lines().Count > 0, TimeSpan.FromSeconds(30), "the line was never written");
+        Assert.Single(log.Lines());
+    }
+
+    /// <summary>A quit waits no longer for a busy log than before: the line goes back to the bridge, which is told the app wrote none.</summary>
+    [Fact]
+    public async Task Closing_while_the_log_is_busy_hands_the_line_back()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var held = waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _)!;
+
+        using (AuditLog.AcquireWriteLock(log.Path))
+        {
+            waiting.Refuse(held.Token);
+            Assert.Null(waiting.AgentRecord(held.Token, _vault.Key));
+
+            waiting.Close();
+
+            await Eventually.HoldsAsync(() => waiting.AgentRecord(held.Token, _vault.Key) is false, TimeSpan.FromSeconds(30), "the line was not handed back");
+            Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(held.Token));
+        }
+
+        Assert.Empty(log.Lines());
     }
 
     [Fact]

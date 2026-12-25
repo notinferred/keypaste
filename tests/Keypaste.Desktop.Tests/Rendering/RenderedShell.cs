@@ -15,9 +15,16 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
-using Keypaste.Desktop.Tests.ViewModels;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.Tests.Views.Items;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Settings;
+using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -59,7 +66,7 @@ internal sealed class RenderedShell : IDisposable
     private ShellViewModel? _shell;
     private UnlockViewModel? _unlock;
 
-    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null)
+    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null, FakeVaultFilePicker? picker = null, Func<DesktopPreferences, SiteIcons>? siteIcons = null, Action<Vault>? seedSecond = null, HttpMessageHandler? shareTransport = null)
     {
         _directory = Directory.CreateTempSubdirectory(directoryPrefix).FullName;
         var path = Path.Combine(_directory, fileName);
@@ -77,8 +84,10 @@ internal sealed class RenderedShell : IDisposable
         // The unlock screen this vault was opened from remembers it, so the lock screen offers it again.
         Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(_directory), [new Core.Recent.RecentVault(path, AppClock.Start)]);
 
-        Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)) : new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _directory);
-        var second = secondVault is null ? null : OpenSecond(secondVault);
+        // One preferences for the session, the shell and the shortcut, as the app composes them, so a choice in Settings reaches each.
+        var preferences = new DesktopPreferences(_directory);
+        Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, SessionClock) { Internet = preferences.Internet } : new AppVaultSession(CheapKeyDerivation.Policy, SessionClock, home: _directory) { Internet = preferences.Internet };
+        var second = secondVault is null ? null : OpenSecond(secondVault, seedSecond);
 
         using (var master = TempVault.Secret(Master))
         {
@@ -97,9 +106,9 @@ internal sealed class RenderedShell : IDisposable
 #pragma warning disable CA2000 // The search shortcut owns the system's chord.
         var system = new FakeGlobalShortcut();
         system.Taken.Add(GlobalChord.Default(OperatingSystem.IsMacOS()));
-        _search = new SearchShortcut(system, new DesktopPreferences(_directory), () => { });
+        _search = new SearchShortcut(system, preferences, () => { });
 #pragma warning restore CA2000
-        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: new ManualClock(AppClock.Start)) { Crashes = _crashes, Vaults = _vaults, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null) };
+        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, preferences: preferences, picker: picker) { Crashes = _crashes, Vaults = _vaults, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null), SiteIcons = siteIcons?.Invoke(preferences), ShareTransport = shareTransport };
         _shortcuts = App.Bind(Window, Session, () => _unlock, () => _shell);
         Root.Content = new ShellView { DataContext = _shell, Commands = _shortcuts.Commands };
         Session.Locked += OnLocked;
@@ -112,13 +121,14 @@ internal sealed class RenderedShell : IDisposable
     }
 
     /// <summary>Opens a second vault, with one login, into the local account beside <see cref="Session"/>, which the open vaults then own.</summary>
-    private (AppVaultSession Session, string Path)? OpenSecond(string title)
+    private (AppVaultSession Session, string Path)? OpenSecond(string title, Action<Vault>? seed)
     {
         var path = Path.Combine(_directory, title + ".kdbx");
 
         using (var vault = ClaimedVault.Create(path, Master))
         {
             vault.AddEntry(new VaultEntry { Title = "example", Username = "ops", Password = "example-password" });
+            seed?.Invoke(vault);
             vault.Save();
         }
 
@@ -155,6 +165,12 @@ internal sealed class RenderedShell : IDisposable
     internal AppVaultSession Session { get; }
 
     internal FakeClipboard Clipboard { get; } = new();
+
+    /// <summary>The shell's clock, which times what the app does after a while, such as Hide a revealed value after.</summary>
+    internal ManualClock Clock { get; } = new(AppClock.Start);
+
+    /// <summary>The first vault's session's clock, which a refused save waits on between its attempts.</summary>
+    internal ManualClock SessionClock { get; } = new(AppClock.Start);
 
     internal MainWindow Window { get; }
 
@@ -193,6 +209,8 @@ internal sealed class RenderedShell : IDisposable
                 break;
 
             case "NewEntryPassword":
+                // New item lays its rows out as the item pane does, its buttons at the row's end, so a whole long value has room only in a wide window.
+                Window.Width = 1400;
                 var adding = Show<EntriesViewModel>(DestinationKind.Entries);
                 var form = NewItemForm.Open(adding);
                 form.GeneratePassword = false;
@@ -202,24 +220,9 @@ internal sealed class RenderedShell : IDisposable
                 NewItemForm.Open(Show<EntriesViewModel>(DestinationKind.Entries), template: ItemTemplate.ApiKey);
                 break;
 
-            case "NewVariableValue":
-                OpenProject();
-                break;
-
             case "ReplacementEnvValue":
                 var replacing = OpenProject();
                 replacing.BeginReplace(replacing.Variables.Single(row => row.Key == "STRIPE_KEY"));
-                break;
-
-            case "SharePassphrase":
-                // The passphrase is on the sheet's form, which shows once this computer is signed in to a keypaste account.
-                TestAccount.SignIn(_directory);
-                Shell.ShareCommand.Press(new EntryName(string.Empty, "github"));
-                Drain();
-                Shell.Share!.RequirePassphrase = true;
-
-                // The sheet starts with a generated passphrase; the field is measured from empty, as a person typing their own finds it.
-                Shell.Share.Passphrase.Clear();
                 break;
 
             default:
@@ -228,6 +231,14 @@ internal sealed class RenderedShell : IDisposable
 
         Drain();
         return Named<MaskedInput>(name);
+    }
+
+    /// <summary>Opens a project's add row, as Add a variable does, and returns its Value.</summary>
+    internal SecretEditor OpenNewVariable()
+    {
+        OpenProject().Paste.FocusCommand.Execute(null);
+        Drain();
+        return Named<SecretEditor>("NewVariableValue");
     }
 
     /// <summary>Opens github and edits its stored secret <paramref name="name"/> in place, as a click on its row does, and returns its editor.</summary>
@@ -240,13 +251,17 @@ internal sealed class RenderedShell : IDisposable
         Control row = name switch
         {
             "ReplacementPassword" => Named<FieldRow>("PasswordRow"),
-            "EditedFieldValue" => Keypaste.Desktop.Tests.Views.EditInPlaceTests.FieldRowOf(this, "API_TOKEN"),
+            "EditedFieldValue" => ItemEditTests.FieldRowOf(this, "API_TOKEN"),
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, "no such secret editor in the shell"),
         };
 
-        Assert.True(EditInPlace.Begin(row), $"{name}'s row did not start an edit");
+        row.Focus();
+        Assert.True(RowKeys.Begin(row), $"{name}'s row did not open Edit");
         Drain();
-        var editor = Named<SecretEditor>(name);
+        // In Edit every secret is open, so a field's editor is the one for that field.
+        var editor = name == "EditedFieldValue"
+            ? Window.GetVisualDescendants().OfType<SecretEditor>().Single(found => found.Name == name && found.IsEffectivelyVisible && found.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" })
+            : Named<SecretEditor>(name);
         Assert.True(editor.IsFocused, $"{name} did not take the keyboard");
         return editor;
     }
@@ -270,6 +285,16 @@ internal sealed class RenderedShell : IDisposable
     internal void Tap(Visual control)
     {
         WindowInput.Tap(Window, control);
+        Settle();
+    }
+
+    /// <summary>A click on the window's bottom-left corner, outside any popover, as a person dismisses one by clicking away.</summary>
+    internal void TapOutside()
+    {
+        var corner = new Point(2, Window.Bounds.Height - 2);
+        DrawnFrame.AssertDrawn(Window);
+        Window.MouseDown(corner, MouseButton.Left);
+        Window.MouseUp(corner, MouseButton.Left);
         Settle();
     }
 
@@ -413,7 +438,7 @@ internal sealed class RenderedShell : IDisposable
     }
 
     /// <summary>The one line the app says after the unlock about an edit the last lock dropped, read as the app reads it before the shell goes.</summary>
-    internal string? EditDroppedByLock { get; private set; }
+    internal DroppedEdit? EditDroppedByLock { get; private set; }
 
     private void OnLocked(object? sender, VaultLockReason reason) =>
         UiThread.Post(() =>

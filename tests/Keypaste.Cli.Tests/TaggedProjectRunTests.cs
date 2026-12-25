@@ -123,6 +123,62 @@ public sealed class TaggedProjectRunTests : IDisposable
         Assert.DoesNotContain("-c1b", _harness.Out + _harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>One link that gives no value stops the whole stage before anything starts, whatever broke it; the item back from Trash starts it again.</summary>
+    [Theory]
+    [InlineData("deleted", "is a reference to an item the vault no longer has")]
+    [InlineData("gone", "is a reference to an item the vault no longer has")]
+    [InlineData("field", "is a reference to a field its item doesn't have")]
+    [InlineData("two of one name", "is a reference to a name more than one item has")]
+    [InlineData("loop", "is a reference that leads back to itself")]
+    [InlineData("by title", "is a reference keypaste doesn't follow")]
+    public void A_link_that_gives_no_value_starts_nothing(string cause, string said)
+    {
+        var stripe = new EntryName("services", "Stripe");
+        var other = new EntryName("services", "Sentry");
+        Edit(vault =>
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = other.GroupPath, Title = other.Title });
+            Assert.True(vault.SetFields(other, [new FieldWrite("DSN", "sentry-c1b")]));
+            var link = FieldReferences.To(other with { Uuid = vault.EntryUuid(other) }, cause == "loop" ? "AGAIN" : "DSN");
+            Assert.True(vault.SetFields(stripe, [new FieldWrite("SENTRY_DSN", cause switch { "two of one name" => "kp:///services/Sentry#DSN", "by title" => "{REF:P@T:Sentry}", _ => link })]));
+
+            switch (cause)
+            {
+                case "field":
+                    Assert.True(vault.RemoveField(other, "DSN"));
+                    break;
+                case "two of one name":
+                    vault.AddEntry(new VaultEntry { GroupPath = other.GroupPath, Title = other.Title });
+                    break;
+                case "loop":
+                    Assert.True(vault.SetFields(other, [new FieldWrite("AGAIN", link)]));
+                    break;
+                case "deleted" or "gone":
+                    vault.RemoveEntry(other);
+                    break;
+            }
+
+            if (cause == "gone")
+            {
+                vault.EmptyRecycleBin();
+            }
+        });
+
+        _harness.AssertExit(ExitCode.InternalError, Run("run", "billing", "--", "node"));
+
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains("'billing/dev' cannot be used, so nothing was started", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains($"SENTRY_DSN {said}", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("-c1b", _harness.Out + _harness.Err, StringComparison.Ordinal);
+
+        if (cause == "deleted")
+        {
+            Edit(vault => Assert.Equal(RestoreOutcome.Restored, vault.RestoreRecycled(Assert.Single(vault.ReadRecycled()).Id)));
+            _harness.AssertExit(ExitCode.Success, Run("run", "billing", "--", "node"));
+            Assert.Equal("sentry-c1b", _harness.ProcessLauncher.Environment["SENTRY_DSN"]);
+        }
+    }
+
     [Fact]
     public void Run_gives_the_child_a_value_with_its_own_entrys_placeholders_filled_in()
     {

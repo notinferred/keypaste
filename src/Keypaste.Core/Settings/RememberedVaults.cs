@@ -4,8 +4,8 @@ using Keypaste.Core.Recent;
 namespace Keypaste.Core.Settings;
 
 /// <summary>
-/// Every list on this computer that names a vault by its file: <c>recent.toml</c>, and the local account, the chosen vault, the kinds New
-/// item made last and the vaults whose quick unlock is off in <c>app.toml</c>. Removing a vault or finding where it moved changes them all at once, so none of them offers it again.
+/// Every list on this computer that names a vault by its file: <c>recent.toml</c>, and the local account, the chosen vault and the vaults
+/// whose quick unlock is off in <c>app.toml</c>. Removing a vault or finding where it moved changes them all at once, so none of them offers it again.
 /// </summary>
 public static class RememberedVaults
 {
@@ -38,15 +38,14 @@ public static class RememberedVaults
             ? keptRecent.Select(vault => vault.Path).Concat(held).FirstOrDefault(File.Exists)
             : settings.Vault;
 
-        var kinds = settings.WithoutKindsIn(vaultPath).KindsUsed;
         var off = settings.WithQuickUnlockOff(vaultPath, false).QuickUnlockOff;
 
-        if (held.Count == settings.AccountVaults.Count && chosen == settings.Vault && kinds.Count == settings.KindsUsed.Count && off.Count == settings.QuickUnlockOff.Count)
+        if (held.Count == settings.AccountVaults.Count && chosen == settings.Vault && off.Count == settings.QuickUnlockOff.Count)
         {
             return recentWritten;
         }
 
-        return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen, KindsUsed = kinds, QuickUnlockOff = off }) && recentWritten;
+        return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen, QuickUnlockOff = off }) && recentWritten;
     }
 
     /// <summary>
@@ -85,15 +84,14 @@ public static class RememberedVaults
             .Select(path => ChosenVault.Same(path, from) ? full : path)];
         var chosen = ChosenVault.Same(settings.Vault, from) ? full : settings.Vault;
 
-        var kinds = settings.WithKindsMoved(from, full).KindsUsed;
         var off = settings.WithQuickUnlockOffMoved(from, full).QuickUnlockOff;
 
-        if (held.SequenceEqual(settings.AccountVaults, StringComparer.Ordinal) && chosen == settings.Vault && kinds.SequenceEqual(settings.KindsUsed)
+        if (held.SequenceEqual(settings.AccountVaults, StringComparer.Ordinal) && chosen == settings.Vault
             && off.SequenceEqual(settings.QuickUnlockOff, StringComparer.Ordinal))
         {
             return recentWritten;
         }
 
-        return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen, KindsUsed = kinds, QuickUnlockOff = off }) && recentWritten;
+        return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen, QuickUnlockOff = off }) && recentWritten;
     }
 }

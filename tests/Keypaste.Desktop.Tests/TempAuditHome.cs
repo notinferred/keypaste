@@ -121,7 +121,7 @@ internal sealed class TempAuditHome : IDisposable
     private static AuditRecord Record(string entry) => new()
     {
         Tool = "get_credential",
-        Client = new AuditClient("claude-code", "1.2.3", "work-laptop"),
+        Client = new AuditClient(AuditActor.Agent, "claude-code", "1.2.3", "work-laptop"),
         Args = AuditArgs.ForCredentialRequest(entry, "password", "deploying the staging site"),
         Decision = AuditDecision.Granted,
         Method = AuditMethod.Prompt,

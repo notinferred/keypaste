@@ -42,7 +42,7 @@ public sealed record ToolReading(McpClient Tool, McpEntryReading Reading, string
 
             if (reading.Presence == McpEntryPresence.Present
                 || reading is { Presence: McpEntryPresence.Unknown, Path: not null }
-                || McpClientSetup.LooksInstalled(tool, scope.Machine))
+                || McpClientSetup.Locate(tool, scope.Machine).Found)
             {
                 found.Add(Read(tool, reading, scope, runner, versions));
             }

@@ -34,8 +34,7 @@ internal enum ApproverOutcome
     NoVault = 5,
 
     /// <summary>
-    /// The app was open with the vault locked, and the request waited on its unlock screen until nobody unlocked it in time: it was
-    /// never sent, the app recorded its refusal, and the agent is told to ask again once the vault is unlocked.
+    /// The app recorded a refusal on the unlock screen. A cancellation can have this outcome without an approver reply.
     /// </summary>
     StayedLocked = 6,
 
@@ -44,6 +43,15 @@ internal enum ApproverOutcome
 
     /// <summary>keypaste was closed, and the app the bridge started for the request failed to start or to open at the vault's unlock in time: nothing was sent, and the agent is refused as with no app.</summary>
     NotStarted = 8,
+
+    /// <summary>The app could not record the wait's refusal. The bridge must record the failure.</summary>
+    Unrecorded = 9,
+
+    /// <summary>The app was still recording the refusal when the bridge stopped waiting.</summary>
+    Recording = 10,
+
+    /// <summary>An app is there and this bridge could not reach it: nothing was sent, held or started, and whether it has the vault open is unknown.</summary>
+    OutOfReach = 11,
 }
 
 /// <summary>What an exchange produced.</summary>
@@ -117,6 +125,9 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// </remarks>
     internal static readonly TimeSpan ConnectTimeout = TimeSpan.FromMilliseconds(500);
 
+    // Each waits ConnectTimeout for an app that listens nowhere; one that turns the bridge away does so at once.
+    private const int _outOfReachRetries = 3;
+
     /// <summary>How many exchanges this bridge carries at once: the most its agent may have in the waiting line, and one more for a listing or a search.</summary>
     internal const int Lanes = WaitingRequests.MaximumPerAsker + 1;
 
@@ -155,11 +166,20 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// </summary>
     internal TimeSpan ReleaseBound { get; init; } = TimeSpan.FromSeconds((ApprovalLimits.MaximumWindowSeconds * Lanes) + 15);
 
+    /// <summary>
+    /// The longest a withdrawn call waits for the locked app to say what became of its request. A call that ends without knowing is
+    /// refused, and the app may still write its own line for it (THREATS.md T-6).
+    /// </summary>
+    internal TimeSpan WithdrawalBound { get; init; } = LockedAppEndpoint.WithdrawalBound;
+
     /// <summary>The clock <see cref="AnswerBound"/> and <see cref="ReleaseBound"/> are kept on.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     /// <summary>Where the desktop app listens while it is open and locked on the vault, so a request finding no owner waits for its unlock; null waits for none.</summary>
     internal string? LockedAppName { get; set; }
+
+    /// <summary>keypaste's home, whose claims tell an app that has the vault and can't be reached from no app; null looks at none.</summary>
+    internal string? Home { private get; init; }
 
     /// <summary>Starts the app installed with this bridge when keypaste is closed, so a request waits on its unlock; null starts nothing.</summary>
     internal ClosedApp? ClosedApp { get; set; }
@@ -310,6 +330,12 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
             var (client, attached, outcome) = await AttachedAsync(lane, withdrawn).ConfigureAwait(false);
 
+            // Just after a lock the app still has the vault, saving, and may not listen for requests to wait yet.
+            for (var tries = 0; tries < _outOfReachRetries && outcome == ApproverOutcome.OutOfReach && !withdrawn.IsCancellationRequested; tries++)
+            {
+                (client, attached, outcome) = await AttachedAsync(lane, withdrawn).ConfigureAwait(false);
+            }
+
             // Nothing was sent yet, so a request that finds the app locked waits on its unlock screen and then asks as if it had just come.
             if (outcome == ApproverOutcome.Unreachable && asked is not null && LockedAppName is { } locked)
             {
@@ -323,8 +349,14 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                 {
                     case UnlockHoldOutcome.StayedLocked:
                         return new(null, ApproverOutcome.StayedLocked);
+                    case UnlockHoldOutcome.Unrecorded:
+                        return new(null, ApproverOutcome.Unrecorded);
+                    case UnlockHoldOutcome.Recording:
+                        return new(null, ApproverOutcome.Recording);
                     case UnlockHoldOutcome.Refused:
                         return new(null, ApproverOutcome.LockedFull);
+                    case UnlockHoldOutcome.OutOfReach:
+                        return new(null, ApproverOutcome.OutOfReach);
                     case UnlockHoldOutcome.StartFailed:
                         return new(null, ApproverOutcome.NotStarted);
                     case UnlockHoldOutcome.Unlocked:
@@ -361,11 +393,11 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             // owner has locked or restarted since, it refuses rather than answering from a later unlock.
             await lane.DropAsync().ConfigureAwait(false);
 
-            var (reconnected, _, _) = await AttachedAsync(lane, withdrawn).ConfigureAwait(false);
+            var (reconnected, _, again) = await AttachedAsync(lane, withdrawn).ConfigureAwait(false);
 
             if (reconnected is null)
             {
-                return new(null, ApproverOutcome.Unreachable);
+                return new(null, again == ApproverOutcome.OutOfReach ? again : ApproverOutcome.Unreachable);
             }
 
             var retried = await exchange(reconnected, session, withdrawn).ConfigureAwait(false);
@@ -381,7 +413,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         }
     }
 
-    /// <summary>Waits on the locked app's unlock screen, named as the client names itself; a withdrawal ends the wait as no app.</summary>
+    /// <summary>Waits on the locked app's unlock screen and preserves its answer about a withdrawn call.</summary>
     private async Task<UnlockHoldOutcome> HoldAsync(string locked, string asked, CancellationToken withdrawn)
     {
         var said = Client;
@@ -389,7 +421,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
         try
         {
-            var (outcome, refusal) = await UnlockHold.WaitAsync(locked, UnlockWaitKind.Agent, requester, asked, Clock, null, ClosedApp is null ? null : new ClosedAppStart(ClosedApp, vaultPath), withdrawn).ConfigureAwait(false);
+            var (outcome, refusal) = await UnlockHold.WaitForAgentAsync(locked, requester, asked, Clock, ClosedApp is null ? null : new ClosedAppStart(ClosedApp, vaultPath), withdrawn, WithdrawalBound).ConfigureAwait(false);
 
             // The agent is told keypaste did not open, or that nothing approves; why goes to the bridge's own log, which its client keeps.
             if (refusal.Length > 0 && outcome is UnlockHoldOutcome.StartFailed or UnlockHoldOutcome.NoApp)
@@ -410,7 +442,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     {
         (ApproverClient? Client, AttachReply? Attached, ApproverOutcome Outcome) attached = (null, null, ApproverOutcome.Unreachable);
 
-        for (var attempt = 0; attempt < 4 && attached.Outcome == ApproverOutcome.Unreachable && !cancellationToken.IsCancellationRequested; attempt++)
+        for (var attempt = 0; attempt < 4 && attached.Outcome is ApproverOutcome.Unreachable or ApproverOutcome.OutOfReach && !cancellationToken.IsCancellationRequested; attempt++)
         {
             attached = await AttachedAsync(lane, cancellationToken).ConfigureAwait(false);
         }
@@ -452,11 +484,11 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     {
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            var client = await ConnectedAsync(lane, cancellationToken).ConfigureAwait(false);
+            var (client, outOfReach) = await ConnectedAsync(lane, cancellationToken).ConfigureAwait(false);
 
             if (client is null)
             {
-                return (null, null, ApproverOutcome.Unreachable);
+                return (null, null, outOfReach ? ApproverOutcome.OutOfReach : ApproverOutcome.Unreachable);
             }
 
             var attached = await client.AttachAsync(new AttachRequest(vaultPath) { Client = Client, Exposure = Exposure }, cancellationToken).ConfigureAwait(false);
@@ -477,23 +509,23 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         return (null, null, ApproverOutcome.Failed);
     }
 
-    private async ValueTask<ApproverClient?> ConnectedAsync(Lane lane, CancellationToken cancellationToken)
+    private async ValueTask<(ApproverClient? Client, bool OutOfReach)> ConnectedAsync(Lane lane, CancellationToken cancellationToken)
     {
         if (_disposed || pipeName is null)
         {
-            return null;
+            return (null, false);
         }
 
         if (lane.Client is { IsConnected: true })
         {
-            return lane.Client;
+            return (lane.Client, false);
         }
 
         await lane.DropAsync().ConfigureAwait(false);
 
-        lane.Client = await ApproverClient.TryConnectAsync(pipeName, ConnectTimeout, cancellationToken).ConfigureAwait(false);
+        (lane.Client, var outOfReach) = await VaultConnection.ConnectAsync(pipeName, Home, vaultPath, ConnectTimeout, cancellationToken).ConfigureAwait(false);
 
-        return lane.Client;
+        return (lane.Client, outOfReach);
     }
 
     /// <inheritdoc/>

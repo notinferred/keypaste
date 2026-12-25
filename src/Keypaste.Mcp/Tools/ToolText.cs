@@ -1,5 +1,6 @@
 using System.Globalization;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Mcp.Tools;
@@ -454,8 +455,8 @@ internal static class ToolText
     /// <summary>Why a call was refused when the app is open and locked on the vault and nobody unlocked it while the call waited.</summary>
     internal const string AppLocked = """
         keypaste: DENIED. Nobody can approve this right now: the keypaste app is open on this computer,
-        but this vault is locked in it. This call waited on keypaste's unlock screen and nobody
-        unlocked the vault in time, so keypaste released nothing, whatever this agent's settings say.
+        but this vault is locked in it. The wait ended before the vault was unlocked, so keypaste
+        released nothing, whatever this agent's settings say.
 
         Ask the person you are working with to unlock this vault in the keypaste app, and ask again
         once it is unlocked. This call was recorded in the audit log as denied.
@@ -471,13 +472,38 @@ internal static class ToolText
         again. This call was recorded in the audit log as denied.
         """;
 
+    /// <summary>Why a call was refused when the app is there and this bridge could not reach it.</summary>
+    /// <remarks>It names no cause: the agent can do nothing about one, and what the person can do is the same for each.</remarks>
+    internal const string AppOutOfReach = $"""
+        keypaste: DENIED. Nobody can approve this right now: this bridge {ApproverEndpoint.OutOfReach},
+        so keypaste releases nothing, whatever this agent's settings say.
+
+        Ask the person you are working with to quit keypaste, open it again and unlock this vault, and
+        then try again. This call was recorded in the audit log as denied.
+        """;
+
+    /// <summary>Why a listing was refused when the app is there and this bridge could not reach it.</summary>
+    internal const string AppOutOfReachForListing = $"""
+        keypaste: this bridge {ApproverEndpoint.OutOfReach}, so no item names were read.
+
+        Ask the person you are working with to quit keypaste, open it again and unlock this vault, and
+        then try again. This call was recorded in the audit log as denied.
+        """;
+
+    /// <summary>What the bridge's line records of a call no owner answered.</summary>
+    /// <param name="outcome">What became of the exchange.</param>
+    /// <returns>The reason, never saying the app lacks the vault when it could not be reached.</returns>
+    internal static string UnansweredReason(ApproverOutcome outcome) =>
+        outcome == ApproverOutcome.OutOfReach ? $"the bridge {ApproverEndpoint.OutOfReach}" : "the keypaste app does not have the vault unlocked";
+
     /// <summary>What a call no owner answered is told, beyond the app not having the vault open: null for that.</summary>
     /// <param name="outcome">What became of the exchange.</param>
-    /// <returns><see cref="AppLocked"/>, <see cref="AppNotStarted"/>, or null for <see cref="NoApprover"/>.</returns>
+    /// <returns><see cref="AppLocked"/>, <see cref="AppNotStarted"/>, <see cref="AppOutOfReach"/>, or null for <see cref="NoApprover"/>.</returns>
     internal static string? Unanswered(ApproverOutcome outcome) => outcome switch
     {
         ApproverOutcome.LockedFull => AppLocked,
         ApproverOutcome.NotStarted => AppNotStarted,
+        ApproverOutcome.OutOfReach => AppOutOfReach,
         _ => null,
     };
 
@@ -525,10 +551,10 @@ internal static class ToolText
         saved, or the vault was reloaded or merged with another program's save while this call
         waited. Nothing was read or released.
 
-        Try once more in a moment: the keypaste app merges another program's save by itself. If you
-        are refused again, ask the person you are working with to read why keypaste could not merge
-        it, in the app's notice, which offers Reload, and then try again. This call was recorded in
-        the audit log as denied.
+        Try once more: a call waits a short while for the keypaste app to merge another program's
+        save by itself. If you are refused again, ask the person you are working with to read why
+        keypaste could not merge it, in the app's notice, which offers Reload, and then try again.
+        This call was recorded in the audit log as denied.
         """;
 
     /// <summary>Why a call was refused when this server names no vault.</summary>
@@ -640,6 +666,13 @@ internal static class ToolText
         by any --expose in this server's MCP configuration. Do not retry this request.
         """;
 
+    /// <summary>Why a call was refused while the app was still writing its line.</summary>
+    internal const string AuditPending = """
+        keypaste: DENIED. The app was still recording this request when the bridge stopped waiting.
+        The bridge could not confirm that this request is in the audit log. Nothing was released or
+        changed.
+        """;
+
     /// <summary>Why a call was refused when the log could not be written.</summary>
     internal const string AuditUnavailable = """
         keypaste: DENIED. The audit log could not be written, so this call was refused. keypaste does
@@ -739,6 +772,9 @@ internal static class ToolText
         without being able to name the caller. Send initialize, wait for its response, then call
         the tool again. This call was recorded in the audit log as denied.
         """;
+
+    /// <summary>Some vaults may already have answered and recorded their part of the lookup.</summary>
+    internal const string LookupWithdrawn = "keypaste: DENIED. The request was withdrawn before the lookup finished.";
 
     /// <summary>Why a request was abandoned. Rarely read: the client has already stopped listening.</summary>
     internal const string Cancelled = """

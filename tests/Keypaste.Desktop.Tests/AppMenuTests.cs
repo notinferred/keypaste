@@ -6,7 +6,7 @@ using Keypaste.Core.Internal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
@@ -121,6 +121,17 @@ public sealed class AppMenuTests : IDisposable
 
         Assert.Equal(new KeyGesture(Key.F11), Child(groups["View"], "Enter full screen").InputGesture);
         Assert.Contains(groups["File"].Items, item => item is Separator);
+    });
+
+    [Fact]
+    public Task The_account_menu_holds_the_two_sign_outs_alone() => HeadlessSession.On(() =>
+    {
+        var commands = Commands(null!, mac: false);
+
+        var flyout = AppMenu.Flyout(commands.AppMenu, commands.Menus);
+        var account = Child(flyout.Items.OfType<MenuItem>().Single(item => (string?)item.Header == "File"), "keypaste account");
+
+        Assert.Equal(["Sign out", "Sign out of every computer…"], account.Items.OfType<MenuItem>().Select(item => (string?)item.Header));
     });
 
     [Fact]

@@ -1,0 +1,182 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!-- The type scale as classes on TextBlock (and SelectableTextBlock). Letter spacing is in pixels:
+       the design's em values multiplied by each size. -->
+
+  <Style Selector="Window">
+    <Setter Property="Background" Value="{DynamicResource KpWindow}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+  </Style>
+
+  <Style Selector=":is(TextBlock).h1">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingTitle}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+
+  <!-- What a list shows, "All items" or a group, and New item's title: under an item's title at 20, which outranks it. -->
+  <Style Selector=":is(TextBlock).list-title">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="1" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeHeading}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+
+  <!-- A dialog's, a card's or an inline form's heading: "Always allowed", "Rename or move". -->
+  <Style Selector=":is(TextBlock).dialog-title">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSheetTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSheetTitle}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingSheetTitle}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+
+  <!-- What the window says to a screen reader, drawn nowhere: Announcer changes it. -->
+  <Style Selector="TextBlock.live">
+    <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+    <Setter Property="Width" Value="{StaticResource KpUnseenSize}" />
+    <Setter Property="Height" Value="{StaticResource KpUnseenSize}" />
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+
+  <Style Selector=":is(TextBlock).body">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- The line under a screen's h1. -->
+  <Style Selector=":is(TextBlock).subtitle">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- Body text's line height wherever a sentence wraps at the size alone. -->
+  <Style Selector=":is(TextBlock).size-13[TextWrapping=Wrap]">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+  </Style>
+
+  <!-- A field's label. -->
+  <Style Selector=":is(TextBlock).label">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+
+  <Style Selector="TextBlock.label.field-label">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- A helper line under a field: its label's size at a lighter weight, so it never reads above its label. -->
+  <Style Selector=":is(TextBlock).caption">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightCaption}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+
+  <!-- Machine names also take .mono below, including in a row title. -->
+  <Style Selector=":is(TextBlock).row-title">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+  </Style>
+
+  <!-- A heading labels the group that follows. A project name takes .mono below, and the count keeps the label size. -->
+  <Style Selector=":is(TextBlock).section-heading">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector=":is(TextBlock).section-heading:not(.count)">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="3" />
+  </Style>
+
+  <!-- Anything machine-readable: keys, values, refs, paths, commands, tokens, timestamps. -->
+  <Style Selector=":is(TextBlock).mono">
+    <Setter Property="FlowDirection" Value="LeftToRight" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
+  </Style>
+  <!-- A path or name inside a sentence, in the monospace as a whole line would be. -->
+  <Style Selector="Run.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
+  </Style>
+
+  <!-- An item's title is words, so sans: in its pane at heading size, in a list at row size.
+       A variable's key is machine text and stays mono. -->
+  <Style Selector=":is(TextBlock).title">
+    <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingTitle}" />
+  </Style>
+
+  <Style Selector=":is(TextBlock).primary">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector=":is(TextBlock).secondary">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector=":is(TextBlock).muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector=":is(TextBlock).ok">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector=":is(TextBlock).danger">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector=":is(TextBlock).info">
+    <Setter Property="Foreground" Value="{DynamicResource KpInfo}" />
+  </Style>
+
+  <!-- An item's title in its header: words at the title size, semibold; a machine name in the monospace, medium. -->
+  <Style Selector=":is(TextBlock).item-title">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingTitle}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <!-- An unnamed item's site or username in its title's place, muted. -->
+  <Style Selector=":is(TextBlock).item-title.unnamed">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector=":is(TextBlock).item-title.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMonoTitle}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpTitleLineHeightMono}" />
+  </Style>
+  <!-- A key beside a hover button's word, such as ⌘R, dim and small. -->
+  <Style Selector=":is(TextBlock).key-hint">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+  </Style>
+  <!-- Return as a key beside a hover button's word: the library's return icon, dim, at the key's size. -->
+  <Style Selector="ctl|KpIcon.key-hint">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Size" Value="{StaticResource KpFontSizeSmall}" />
+  </Style>
+
+</Styles>

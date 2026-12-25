@@ -4,12 +4,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Keypaste.Core.Install;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -249,7 +248,7 @@ public sealed class SecondStartTests
     private static DesktopPreferences Tray(TempHome home)
     {
         var preferences = new DesktopPreferences(home.Path);
-        preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true });
+        preferences.Update(settings => settings with { StayInTray = true, CloseAsked = true });
         return preferences;
     }
 

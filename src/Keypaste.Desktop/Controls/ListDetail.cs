@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -18,11 +19,11 @@ internal sealed class ListDetail : Panel
 {
     /// <summary>The list's width beside the detail; Items' list is wider, as Mail's is.</summary>
     internal static readonly StyledProperty<double> ListWidthProperty =
-        AvaloniaProperty.Register<ListDetail, double>(nameof(ListWidth), 262);
+        AvaloniaProperty.Register<ListDetail, double>(nameof(ListWidth));
 
     /// <summary>The least the detail keeps beside the list, its title and actions still readable.</summary>
     internal static readonly StyledProperty<double> DetailLeastProperty =
-        AvaloniaProperty.Register<ListDetail, double>(nameof(DetailLeast), 420);
+        AvaloniaProperty.Register<ListDetail, double>(nameof(DetailLeast));
 
     internal static readonly StyledProperty<bool> ShowsListProperty =
         AvaloniaProperty.Register<ListDetail, bool>(nameof(ShowsList), defaultValue: true);
@@ -44,6 +45,9 @@ internal sealed class ListDetail : Panel
 
     /// <summary>The keyboard was in a pane that has just hidden, so the screen decides where it goes.</summary>
     internal event Action<Pane>? HidKeyboardPane;
+
+    /// <summary>The panes on show may have changed, so what is drawn over them, as the title bar's tints are, can follow.</summary>
+    internal event Action? PanesShown;
 
     static ListDetail() => AffectsMeasure<ListDetail>(ShowsListProperty, ShowsDetailProperty, ListWidthProperty, DetailLeastProperty);
 
@@ -99,8 +103,33 @@ internal sealed class ListDetail : Panel
         Dispatcher.UIThread.Post(ShowWhatFits, DispatcherPriority.Loaded);
     }
 
+    /// <summary>The width the list covers: its own beside the detail, all of it alone, none while the detail stands in its place.</summary>
+    internal double ListSpan => !ShowsList ? 0 : Fits(Bounds.Width) ? ListWidth : ShowsDetail ? 0 : Bounds.Width;
+
     /// <summary>Whether the list shows and the width cannot also hold the detail.</summary>
     internal bool ListStandsAlone => ShowsList && !Fits(Bounds.Width);
+
+    /// <summary>
+    /// Has the keyboard go to <paramref name="back"/> where the detail takes the list's place, and to <paramref name="list"/> when it returns.
+    /// A keyboard outside the two panes, as in a question asked over them, stays where it is.
+    /// </summary>
+    internal void CarryKeyboardTo(Control back, Control list) =>
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ShowsBackProperty)
+            {
+                Dispatcher.UIThread.Post(
+                    () =>
+                    {
+                        if (TopLevel.GetTopLevel(this) is Window { IsVisible: true } window
+                            && (window.FocusManager?.GetFocusedElement() is not Visual focused || this.IsVisualAncestorOf(focused)))
+                        {
+                            (ShowsBack ? back : list).Focus(NavigationMethod.Tab);
+                        }
+                    },
+                    DispatcherPriority.Loaded);
+            }
+        };
 
     private bool Fits(double width) => width >= ListWidth + DetailLeast || double.IsInfinity(width);
 
@@ -128,6 +157,8 @@ internal sealed class ListDetail : Panel
         {
             HidKeyboardPane?.Invoke(Pane.Detail);
         }
+
+        PanesShown?.Invoke();
     }
 
     protected override Size MeasureOverride(Size availableSize)

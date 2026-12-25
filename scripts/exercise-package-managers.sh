@@ -11,8 +11,11 @@
 #   - an uninstall that leaves the entry's folder or its command on PATH;
 #   - a removal that leaves keypaste in an AI tool, browser fill for Chrome or Firefox, or on Windows Open at login, or
 #     that takes ~/.keypaste (scripts/lib/registrations.sh). Each copy sets them up as a person does first. The cask's
-#     zap and Scoop's uninstall run keypaste uninstall themselves; the formula's caveat asks the person to run it before
-#     brew uninstall, so that order is what is checked. A plain brew uninstall --cask runs no script, which its caveat says;
+#     zap and Scoop's uninstall run keypaste uninstall themselves; for the formula it is run
+#     before brew uninstall, which runs no script, as a plain brew uninstall --cask runs none, as both caveats say;
+#   - before a release, on macOS, a keypaste uninstall a person answers in a terminal that leaves keypaste itself, Homebrew's
+#     record of it or any of keypaste's own files in ~/.keypaste, or takes a file there keypaste did not write: from the
+#     cask, the formula, and the same app put in Applications without Homebrew, as from the disk image;
 #   - a Scoop keypaste-app whose keypaste: links and .kdbx Open with do not open its current folder's app once installed
 #     and once updated, or are left after its uninstall. A forced scoop update of the same version stands in for an
 #     update, running the old copy's uninstaller and the new one's post_install, and must keep the registrations too.
@@ -126,6 +129,32 @@ exercise_homebrew() {
   gone "$prefix/bin/keypaste" "$prefix/Cellar/keypaste" "$prefix/opt/keypaste"
   unregistered
   echo "Homebrew's formula from $tap: installed the keypaste command at $version, which brew upgrades; keypaste uninstall then brew uninstall left nothing of it but ~/.keypaste"
+
+  # A published version may be older than the removal of keypaste itself.
+  [ "$mode" = local ] || return 0
+
+  brew install --formula "$tap/keypaste"
+  register keypaste
+  uninstall_whole keypaste
+  gone "$prefix/bin/keypaste" "$prefix/Cellar/keypaste" "$prefix/opt/keypaste"
+  unregistered
+  home_removed
+
+  brew install --cask "$tap/keypaste"
+  register keypaste
+  ditto /Applications/keypaste.app "$work/keypaste.app"
+  uninstall_whole keypaste
+  gone /Applications/keypaste.app "$prefix/bin/keypaste" "$prefix/Caskroom/keypaste"
+  unregistered
+  home_removed
+
+  ditto "$work/keypaste.app" /Applications/keypaste.app
+  register /Applications/keypaste.app/Contents/MacOS/keypaste
+  uninstall_whole /Applications/keypaste.app/Contents/MacOS/keypaste
+  gone /Applications/keypaste.app
+  unregistered
+  home_removed
+  echo "keypaste uninstall, answered in a terminal, removed the formula, the cask and an app put in Applications by hand, each with keypaste's own files in ~/.keypaste, and kept a file there keypaste did not write"
 }
 
 exercise_scoop() {
@@ -217,6 +246,18 @@ FAKE
   expect accepted 'nothing left' gone "$work/absent"
   expect refused 'a folder left' gone "$work/absent" "$work/left"
   expect refused 'a dangling link left' gone "$work/dangling"
+  # shellcheck disable=SC2016 # sh expands its own variables.
+  local asks='[ -t 0 ] || exit 3; printf "Remove? [y/N] "; read -r said; [ "$said" = y ]'
+  expect accepted 'a question answered y in a terminal' answered sh -c "$asks"
+  expect refused 'a command that asked nothing' answered true
+  expect refused 'a command that failed after its answer' answered sh -c "$asks && exit 2"
+  # shellcheck disable=SC2329 # expect and home_removed run these.
+  left_of_home() { local home="$1"; registrations_kept() { printf '%s' "$home/kept-through-removal"; }; home_removed; }
+  mkdir -p "$work/home-kept" "$work/home-left/agents"
+  touch "$work/home-kept/kept-through-removal" "$work/home-left/kept-through-removal"
+  expect accepted 'a home left with the one file keypaste did not write' left_of_home "$work/home-kept"
+  expect accepted 'no home left' left_of_home "$work/no-home"
+  expect refused 'a home with a folder of keypaste left' left_of_home "$work/home-left"
   # Only the CPU fields are read. Both PE fixtures put their signature at byte 80.
   printf 'MZ%58s\x50\0\0\0%16sPE\0\0\x64\x86' '' '' > "$work/win-x64"
   printf 'MZ%58s\x50\0\0\0%16sPE\0\0\x64\xaa' '' '' > "$work/win-arm64"

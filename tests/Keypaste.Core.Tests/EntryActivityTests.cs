@@ -169,6 +169,49 @@ public sealed class EntryActivityTests
         Assert.Equal((1, _now.AddMinutes(-10), "run"), (without.Releases, without.LastAt, without.How));
     }
 
+    /// <summary>The fields an agent was released lately are named, by the field each request asked for, and an older release isn't.</summary>
+    [Fact]
+    public void RecentFields_NameEachFieldAnAgentWasReleasedWithinTheWindow()
+    {
+        var lately = Line("env/acme-api/STRIPE_KEY", 10) with { Field = "STRIPE_KEY" };
+        var before = Line("env/acme-api/STRIPE_KEY", (int)EntryActivity.RecentWindow.TotalMinutes + 5) with { Field = "STRIPE_WEBHOOK" };
+        var refused = Line("env/acme-api/STRIPE_KEY", 5, decision: "denied") with { Field = "STRIPE_PUBLISHABLE" };
+
+        Assert.Equal(["STRIPE_KEY"], Build([lately, before, refused]).RecentFields(_stripe));
+        Assert.Empty(Build([lately]).RecentFields(_github));
+    }
+
+    /// <summary>An until-locked grant's end and Let it ask again name a field but release nothing, so neither marks a field or counts as a use.</summary>
+    [Theory]
+    [InlineData("until-locked-ended")]
+    [InlineData("rules-changed")]
+    public void A_change_to_an_agents_rules_is_no_use_of_the_item_it_names(string method)
+    {
+        var changed = Line("env/acme-api/STRIPE_KEY", 5) with { Tool = AuditTools.AccessChange, Field = "STRIPE_KEY", Method = method, Client = "keypaste", Label = string.Empty, Agent = "claude-code" };
+
+        var activity = Build([changed]);
+
+        Assert.Empty(activity.RecentFields(_stripe));
+        Assert.Null(activity.Use(_stripe).LastUsed);
+        Assert.Empty(activity.Access(_stripe).Clients);
+    }
+
+    /// <summary>The last change the log records names who made it: an agent by its label, a terminal, or a merge; a refused change is none.</summary>
+    [Fact]
+    public void LastChange_NamesAnAgentATerminalOrAMergeAndTheNewestWins()
+    {
+        var agent = Line("env/acme-api/STRIPE_KEY", 30, tool: AuditTools.ItemChange, label: "Claude Code");
+        var terminal = Line("env/acme-api/STRIPE_KEY", 20, tool: AuditTools.Edit);
+        var merge = Line("env/acme-api/STRIPE_KEY", 10, tool: AuditTools.Merge);
+        var refused = Line("env/acme-api/STRIPE_KEY", 5, decision: "denied", tool: AuditTools.ItemChange);
+
+        Assert.Equal(new EntryChange(_now.AddMinutes(-30), "Claude Code", EntryChangeWay.Agent), Build([agent]).LastChange(_stripe));
+        Assert.Equal(EntryChangeWay.Terminal, Build([agent, terminal]).LastChange(_stripe)!.Way);
+        Assert.Equal(new EntryChange(_now.AddMinutes(-10), null, EntryChangeWay.Merge), Build([merge, agent, terminal, refused]).LastChange(_stripe));
+        Assert.Null(Build([refused]).LastChange(_stripe));
+        Assert.Null(Build([agent]).LastChange(_github));
+    }
+
     [Fact]
     public void Access_ListsClientsNewestFirst()
     {

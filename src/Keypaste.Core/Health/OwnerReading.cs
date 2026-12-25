@@ -17,6 +17,9 @@ public enum OwnerAnswer
     /// <summary>Nothing listens on the vault's pipe.</summary>
     NothingListening,
 
+    /// <summary>An app is there and this process could not reach it, so whether it holds the vault open is unknown.</summary>
+    OutOfReach,
+
     /// <summary>The owner attached the connection: it holds the vault unlocked.</summary>
     Unlocked,
 
@@ -73,18 +76,28 @@ public sealed record OwnerReading(OwnerAnswer Answer, OwnerKind? Kind, string? V
         }
 
         var pipe = ApproverEndpoint.Resolve(null, named, VaultIdentity.Of(home, vault))!;
-        await using var client = await ApproverClient.TryConnectAsync(pipe, _connectWait, cancellationToken).ConfigureAwait(false);
+        var (connected, outOfReach) = await VaultConnection.ConnectAsync(pipe, home, vault, _connectWait, cancellationToken).ConfigureAwait(false);
+        await using var client = connected;
 
         if (client is null && ApproverEndpoint.SocketPathProblem(pipe) is { } problem)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Found(OwnerAnswer.NothingListening, version: null, HealthStatus.Fix, $"keypaste can't reach the keypaste app with the vault open: {problem}", fix: null);
+            return Found(OwnerAnswer.OutOfReach, version: null, HealthStatus.Fix, $"keypaste {ApproverEndpoint.OutOfReach} with the vault open: {problem}", fix: null);
+        }
+
+        if (outOfReach)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Found(OwnerAnswer.OutOfReach, version: null, HealthStatus.Fix, $"{ApproverEndpoint.OutOfReach}, which may have the vault open", named is { Length: > 0 } ? elsewhere : ReachAgain(OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess));
         }
 
         if (client is null)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Found(OwnerAnswer.NothingListening, version: null, HealthStatus.Note, "no keypaste app has the vault open; agents are refused", "open the keypaste app and unlock it");
+            return Found(OwnerAnswer.NothingListening, version: null, HealthStatus.Note, KeypasteHome.Using(scope.Home) is { } used
+                    ? $"no keypaste app {used} has the vault open; agents that use it are refused"
+                    : "no keypaste app has the vault open; agents are refused",
+                "open the keypaste app and unlock it");
         }
 
         using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -111,6 +124,12 @@ public sealed record OwnerReading(OwnerAnswer Answer, OwnerKind? Kind, string? V
         OwnerKind.DesktopApp => "the keypaste app with the vault open",
         _ => "the keypaste process with the vault open",
     };
+
+    /// <summary>What to do about an app out of reach. On Windows an administrator terminal is refused by an app opened normally, however often either is opened again.</summary>
+    /// <param name="fromAdministrator">Whether this terminal runs as administrator on Windows.</param>
+    internal static string ReachAgain(bool fromAdministrator) => fromAdministrator
+        ? $"open a terminal that isn't run as administrator; if that doesn't help, {Restart}"
+        : $"{Restart}; if that doesn't help, open a new terminal";
 
     /// <summary>How to start the process with the vault open again.</summary>
     internal const string Restart = "quit the keypaste app and open it again";

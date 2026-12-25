@@ -6,8 +6,8 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Cards;
+using Keypaste.Desktop.Views.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
 
@@ -49,7 +49,7 @@ public sealed class SetApprovalWindowTests
             Assert.Equal(
                 [new LinkedFieldRow("host", "db"), new LinkedFieldRow("password", "db"), new LinkedFieldRow("password", "deploy")],
                 window.FindControl<ItemsControl>("FieldsList")!.Items.Cast<LinkedFieldRow>());
-            Assert.Equal("\u201cmigrate the billing database\u201d", Text(window, "ReasonText"));
+            Assert.Equal("migrate the billing database", Text(window, "ReasonText"));
             Assert.Equal(["Deny", "Allow once"], Buttons(window).Select(button => button.Content as string));
             Assert.Null(window.FindControl<Button>("AlwaysAllow"));
             AssertNothingFocused(window, "the prompt opened with a control focused");

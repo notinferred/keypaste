@@ -4,15 +4,20 @@ using System.Runtime.InteropServices;
 namespace Keypaste.Core.Ownership;
 
 /// <summary>
-/// Whether another open file holds a claim file's exclusive lock, found without taking any lock, so a look never makes a claim being
-/// taken at that moment fail.
+/// Whether another open file holds a claim file's exclusive lock, found without taking any lock, so on macOS and Linux a look never makes
+/// a claim being taken at that moment fail.
 /// </summary>
 /// <remarks>
 /// <para>
 /// .NET claims a file held with no sharing by <c>flock</c> on macOS and Linux. On macOS, <c>lockf</c>'s <c>F_TEST</c> reports a
 /// <c>flock</c> lock, since both share one lock list there, and opening the file through libc's <c>open</c> takes none; <c>lockf</c>
 /// rather than <c>fcntl</c>, whose variadic argument a P/Invoke can't pass on Apple silicon. On Linux the two are apart, so the look
-/// reads <c>/proc/locks</c> for a <c>FLOCK</c> write lock on the file's device and inode, in up to four reads.
+/// reads <c>/proc/locks</c> for a <c>FLOCK</c> write lock on the file's device and inode, in up to four reads. On btrfs that list
+/// names another device than <c>stat</c> does, so a lock on the same inode of another device can't be told from this file's.
+/// </para>
+/// <para>
+/// Windows shows a file held with no sharing only by refusing to open it, so the look opens it for an instant, sharing everything. A
+/// claim taken in that instant would be refused, so on Windows a caller looks only where a claim is likely held (<see cref="VaultClaim.AppMayHold"/>).
 /// </para>
 /// <para>
 /// <c>DllImport</c> rather than <c>LibraryImport</c> for the reason <c>ChildContainment</c> gives. A look that cannot read the lock
@@ -30,6 +35,9 @@ internal static class ClaimLook
     // The errors macOS's lockf F_TEST gives when another open file holds the lock: EAGAIN and EACCES.
     private const int _wouldBlock = 35;
     private const int _accessDenied = 13;
+
+    // Windows' ERROR_SHARING_VIOLATION, as the runtime gives it.
+    private const int _sharingViolation = unchecked((int)0x80070020);
 
     /// <summary>Whether another open file holds <paramref name="path"/>'s exclusive lock.</summary>
     /// <param name="path">The claim file.</param>
@@ -54,7 +62,7 @@ internal static class ClaimLook
         {
             return OperatingSystem.IsMacOS() ? LookOnMac(path)
                 : OperatingSystem.IsLinux() ? LookOnLinux(path, readLocks)
-                : ClaimState.Unknown;
+                : LookOnWindows(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException)
         {
@@ -73,7 +81,7 @@ internal static class ClaimLook
     /// <summary>Reads <c>/proc/locks</c>' lines once.</summary>
     internal static IEnumerable<string> ReadLockList() => File.ReadAllLines("/proc/locks");
 
-    /// <summary>Whether any of up to four reads of the lock list shows a <c>flock</c> write lock held on that device and inode.</summary>
+    /// <summary>What up to four reads of the lock list say of a <c>flock</c> write lock on that device and inode, as <see cref="StateIn"/> reads each.</summary>
     /// <param name="readLocks">Reads the list's lines once.</param>
     /// <param name="major">The device's major number.</param>
     /// <param name="minor">The device's minor number.</param>
@@ -81,19 +89,19 @@ internal static class ClaimLook
     /// <remarks>
     /// The kernel hands <c>/proc/locks</c> out a page per read and finds its place again by counting entries, so a lock let go of
     /// between two pages hides the entry after it. A read can so miss a held lock but never invents one, so one read that shows it
-    /// is held, and only reads that all miss it are free.
+    /// is held, and only reads that all miss it are free. A lock whose device doesn't match leaves the answer unknown.
     /// </remarks>
-    internal static bool HeldInAnyRead(Func<IEnumerable<string>> readLocks, ulong major, ulong minor, ulong inode)
+    internal static ClaimState StateInReads(Func<IEnumerable<string>> readLocks, ulong major, ulong minor, ulong inode)
     {
-        for (var read = 0; read < _lockListReads; read++)
+        var found = ClaimState.Free;
+
+        for (var read = 0; read < _lockListReads && found != ClaimState.Held; read++)
         {
-            if (Holds(readLocks(), major, minor, inode))
-            {
-                return true;
-            }
+            var state = StateIn(readLocks(), major, minor, inode);
+            found = state == ClaimState.Free ? found : state;
         }
 
-        return false;
+        return found;
     }
 
     /// <summary>What reads of <c>/proc/locks</c> say of <paramref name="path"/>: held while one shows a <c>flock</c> write lock on it.</summary>
@@ -111,13 +119,18 @@ internal static class ClaimLook
         var major = ((device >> 8) & 0xfff) | ((device >> 32) & ~0xfffUL);
         var minor = (device & 0xff) | ((device >> 12) & ~0xffUL);
 
-        return HeldInAnyRead(readLocks, major, minor, inode) ? ClaimState.Held : ClaimState.Free;
+        return StateInReads(readLocks, major, minor, inode);
     }
 
-    /// <summary>Whether a line of <paramref name="locks"/> is a <c>flock</c> write lock held, not waited for, on that device and inode.</summary>
-    internal static bool Holds(IEnumerable<string> locks, ulong major, ulong minor, ulong inode)
+    /// <summary>
+    /// Held where a line of <paramref name="locks"/> is a <c>flock</c> write lock held, not waited for, on that device and inode; unknown
+    /// where one is on that inode of another device alone; free otherwise.
+    /// </summary>
+    internal static ClaimState StateIn(IEnumerable<string> locks, ulong major, ulong minor, ulong inode)
     {
         // "1: FLOCK  ADVISORY  WRITE 1234 08:02:56789 0 EOF"; a waiter's line has "->" after the number.
+        var found = ClaimState.Free;
+
         foreach (var line in locks)
         {
             var fields = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -133,13 +146,35 @@ internal static class ClaimLook
                 && ulong.TryParse(place[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var lockMajor)
                 && ulong.TryParse(place[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var lockMinor)
                 && ulong.TryParse(place[2], NumberStyles.None, CultureInfo.InvariantCulture, out var lockInode)
-                && (lockMajor, lockMinor, lockInode) == (major, minor, inode))
+                && lockInode == inode)
             {
-                return true;
+                if ((lockMajor, lockMinor) == (major, minor))
+                {
+                    return ClaimState.Held;
+                }
+
+                found = ClaimState.Unknown;
             }
         }
 
-        return false;
+        return found;
+    }
+
+    private static ClaimState LookOnWindows(string path)
+    {
+        try
+        {
+            using var free = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return ClaimState.Free;
+        }
+        catch (FileNotFoundException)
+        {
+            return ClaimState.Free;
+        }
+        catch (IOException ex) when (ex.HResult == _sharingViolation)
+        {
+            return ClaimState.Held;
+        }
     }
 
     // libc reads a path as UTF-8 ending in a zero byte.

@@ -1,9 +1,14 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Home;
@@ -13,9 +18,14 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.ViewModels;
-using Keypaste.Desktop.Views;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.JourneyDriver;
 
@@ -23,7 +33,7 @@ namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
 /// A person's path through share links in the window, against a fake share service: Share by the star makes a link of the
-/// whole item in one step and keeps it on screen with Copy, Done and Revoke; a link handed to keypaste says how often it opens
+/// whole item in one step and keeps it on screen until the sheet closes, sealed with a passphrase only where one was generated or typed; a link handed to keypaste says how often it opens
 /// before a view is spent, then opens in its sheet, each field copied by a press, added to a vault or to an item's field and
 /// undone; closing, a lock or a quit asks first while the link will not open again; one made elsewhere asks first; and one
 /// handed while every vault is locked waits for the unlock.
@@ -65,16 +75,14 @@ public sealed class ShareLinkJourneyTests : IDisposable
     /// <param name="payload">What it holds.</param>
     /// <param name="views">How many times it opens.</param>
     /// <param name="sender">The id of the account that made it, which the service names, or null for one made without an account.</param>
-    private string Plant(SharePayload payload, int views = 1, string? sender = null)
+    /// <param name="passphrase">The passphrase required to open the link, empty for none.</param>
+    private string Plant(SharePayload payload, int views = 1, string? sender = null, ReadOnlySpan<char> passphrase = default)
     {
-        var sealedShare = ShareCrypto.Seal(payload, ReadOnlySpan<char>.Empty);
+        var sealedShare = ShareCrypto.Seal(payload, passphrase);
         var id = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
         _server.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, views, _server.Now.AddDays(1), new string('0', 64), sender);
         return ShareLink.Format(ShareEndpoint.Default, id, sealedShare.Key);
     }
-
-    /// <summary>Signs in, as the fixture's home is, the process's home (<see cref="IsolatedHome"/>), which an app this test launches reads.</summary>
-    private static void SignInTheAppsHome() => TestAccount.SignIn(KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)));
 
     private static HandedLink Handed(string link)
     {
@@ -82,10 +90,13 @@ public sealed class ShareLinkJourneyTests : IDisposable
         return handed;
     }
 
-    private (ShellViewModel Shell, Window Window) Open()
+    private (ShellViewModel Shell, Window Window) Open() => Open(new Window(), (window, view) => window.Content = view);
+
+    private (ShellViewModel Shell, Window Window) Open(Window window, Action<Window, ShellView> hold)
     {
         var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clipboard: _clipboard, clock: _clock) { ShareTransport = _server };
-        var window = new Window { Width = 1280, Height = 800, Content = new ShellView { DataContext = shell } };
+        (window.Width, window.Height) = (1280, 800);
+        hold(window, new ShellView { DataContext = shell });
         window.Show();
         WindowInput.Drain();
         return (shell, window);
@@ -111,31 +122,323 @@ public sealed class ShareLinkJourneyTests : IDisposable
         entries.Selected = entries.Rows.Single(row => row.Title == "example");
         WindowInput.Drain();
 
-        var (menu, _) = Menus.Open(Visible<Button>(window, "EntryMenu"));
-        Menus.Choose(menu, Menus.Item(menu, "ShareItem"));
+        Press(window, Visible<Button>(window, "ShareItem"));
         await Until(() => Shows(window, "CreateLink"));
 
-        Assert.True(Visible<CheckBox>(window, "ShareWholeItem").IsChecked);
-        Assert.True(Visible<CheckBox>(window, "RequirePassphrase").IsChecked);
+        Assert.True(Visible<RadioButton>(window, "ShareWholeItem").IsChecked);
         Press(window, Visible<Button>(window, "CreateLink"));
         await Until(() => Shows(window, "SharedLink"));
 
-        // The passphrase was generated, and shows beside the link to send another way; it is in neither the link nor the log.
-        Assert.True(Shows(window, "SharedPassphrase"));
-        var passphrase = shell.Share!.MadePassphrase.Compose();
-        Assert.Equal(6, passphrase.Split('.').Length);
-        Assert.True(Shows(window, "CopySharedPassphrase"));
-        Assert.DoesNotContain(passphrase, _clipboard.Content!, StringComparison.Ordinal);
-        Assert.DoesNotContain(passphrase, _server.Transcript, StringComparison.Ordinal);
+        // The link alone opens it, and the sheet says so and offers nothing of a passphrase.
+        Assert.False(Shows(window, "SharedPassphrase"));
+        Assert.False(Shows(window, "CopySharedPassphrase"));
+        Assert.Equal("Anyone with the link can open it. Copy it now, keypaste can't show it again.", Visible<TextBlock>(window, "WhoOpensIt").Text);
+        Assert.Contains(File.ReadAllLines(KeypasteHome.AuditPath(_fixture.Home)), line => line.Contains("\"method\":\"share-created\"", StringComparison.Ordinal) && line.Contains("\"actor\":\"person\"", StringComparison.Ordinal));
         Assert.True(ShareAddress.TryRead(_clipboard.Content!, out var address));
-        var opened = await new ShareOpener(new ShareClient(_server, ShareEndpoint.Default)).OpenAsync(address, passphrase.ToCharArray(), null, CancellationToken.None);
+        var opened = await new ShareOpener(new ShareClient(_server, ShareEndpoint.Default)).OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
         Assert.Contains(opened.Payload!.Fields, field => field is { Name: "password", Value: TempVault.ExamplePassword, Protected: true });
         window.Close();
     });
 
-    /// <summary>After Create the link stays in the sheet as a value to copy, with its terms and no countdown, until Done.</summary>
+    /// <summary>
+    /// 201: the sheet offers the whole item or one field, chosen from its menu, under one line on who can open it. Choosing a field
+    /// chooses One field, and the link then carries that field and nothing else of the item.
+    /// </summary>
     [Fact]
-    public Task After_Create_the_sheet_shows_the_link_with_Copy_and_Done() => HeadlessSession.On(async () =>
+    public Task Share_offers_the_whole_item_or_one_field_and_a_field_s_link_carries_only_it() => HeadlessSession.On(async () =>
+    {
+        _session.Unlocked!.AddEntry(new VaultEntry { Title = "two fields", Username = "maya", Password = "the-one-not-shared" });
+        _session.Unlocked.Save();
+        var (shell, window) = Open();
+        using var _ = shell;
+        shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.Entries);
+        WindowInput.Drain();
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == "two fields");
+        WindowInput.Drain();
+        Press(window, Visible<Button>(window, "ShareItem"));
+        await Until(() => Shows(window, "CreateLink"));
+
+        var words = Visible<Keypaste.Desktop.Controls.SheetBox>(window, "ShareDialog").GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text).ToList();
+        Assert.Contains("Anyone with the link can open it.", words);
+        var whole = Visible<RadioButton>(window, "ShareWholeItem");
+        var one = Visible<RadioButton>(window, "ShareOneField");
+        Assert.Equal(new[] { true, false }, new[] { whole.IsChecked == true, one.IsChecked == true });
+
+        var field = Visible<ComboBox>(window, "ShareField");
+        field.SelectedItem = field.Items.OfType<ShareFieldChoice>().Single(choice => choice.Name == "username");
+        WindowInput.Drain();
+        Assert.Equal(new[] { false, true }, new[] { whole.IsChecked == true, one.IsChecked == true });
+
+        Press(window, Visible<Button>(window, "CreateLink"));
+        await Until(() => Shows(window, "SharedLink"));
+        Assert.True(ShareLink.TryParse(_clipboard.Content!, out var id, out var key));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, [], out var payload, out var _));
+        Assert.Equal("username", Assert.Single(payload.Fields).Name);
+        window.Close();
+    });
+
+    /// <summary>
+    /// A passphrase is generated or typed on the form, hidden there until its eye is pressed. The link then opens with it and not
+    /// without it, and the passphrase is in no log, notice, request or automation text, and gone once the sheet closes.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_passphrase_chosen_on_the_form_seals_the_link_and_shows_nowhere_unasked(bool typed) => HeadlessSession.On(async () =>
+    {
+        const string own = "my own passphrase, twenty-odd";
+        var (shell, window) = Open();
+        using var _ = shell;
+        shell.OpenShare(_example);
+        await Until(() => Shows(window, "CreateLink"));
+        var share = shell.Share!;
+        var choice = Visible<ComboBox>(window, "PassphraseChoice");
+        Assert.Equal(["None", "Generate one", "Type your own…"], choice.Items.OfType<SharePassphraseChoice>().Select(offered => offered.Words));
+        Assert.Same(SharePassphraseChoice.None, choice.SelectedItem);
+        Assert.False(Shows(window, "GeneratedPassphrase") || Shows(window, "TypedPassphrase"));
+
+        // From the keyboard: down to Generate one, and once more to Type your own.
+        choice.Focus(NavigationMethod.Tab);
+        WindowInput.Drain();
+        Key(window, PhysicalKey.ArrowDown, RawInputModifiers.None);
+        Assert.True(share.GeneratesPassphrase);
+        Assert.Equal("Anyone with the link and the passphrase can open it.", Visible<TextBlock>(window, "WhoOpensIt").Text);
+
+        if (typed)
+        {
+            Key(window, PhysicalKey.ArrowDown, RawInputModifiers.None);
+            WindowInput.Drain();
+            Assert.Equal(0, share.Passphrase.MaskedLength);
+            Assert.True(Visible<MaskedInput>(window, "TypedPassphrase").IsKeyboardFocusWithin);
+            WindowInput.Type(window, own[..19]);
+            Assert.Equal("Use at least 20 characters.", Visible<TextBlock>(window, "PassphraseRule").Text);
+            Assert.False(Visible<Button>(window, "CreateLink").IsEffectivelyEnabled);
+            WindowInput.Enter(window);
+            Assert.Empty(_server.Shares);
+            WindowInput.Type(window, own[19..]);
+            Assert.False(Shows(window, "PassphraseRule"));
+        }
+        else
+        {
+            Assert.False(Visible<RevealedValue>(window, "GeneratedPassphrase").IsRevealed);
+            Press(window, Visible<RevealButton>(window, "RevealGeneratedPassphrase"));
+            Assert.True(Visible<RevealedValue>(window, "GeneratedPassphrase").IsRevealed);
+        }
+
+        var passphrase = share.Passphrase.Compose();
+        Assert.Equal(typed ? own : passphrase, passphrase);
+        Assert.True(typed || passphrase.Split('.').Length == 6);
+        Unsaid();
+
+        Press(window, Visible<Button>(window, "CreateLink"));
+        await Until(() => Shows(window, "SharedLink"));
+        var link = _clipboard.Content!;
+        Assert.Equal("Anyone with the link and the passphrase can open it. Copy both now, keypaste can't show them again.", Visible<TextBlock>(window, "WhoOpensIt").Text);
+        Assert.False(Visible<RevealedValue>(window, "SharedPassphrase").IsRevealed);
+        Assert.Equal(passphrase, share.MadePassphrase.Compose());
+        Unsaid();
+        Assert.DoesNotContain(passphrase, link, StringComparison.Ordinal);
+        Press(window, Visible<Button>(window, "CopySharedPassphrase"));
+        await Until(() => _clipboard.Content == passphrase);
+        Unsaid();
+
+        // Another choice on a form left open is wiped with it too.
+        share.PassphraseChoice = SharePassphraseChoice.Generated;
+
+        WindowInput.Escape(window);
+        Assert.False(shell.HasShare);
+        Assert.True(share.Passphrase.IsZeroed && share.MadePassphrase.IsZeroed, "a passphrase outlived the sheet");
+
+        // Opened as whoever got it does: the link alone and a wrong passphrase open nothing, and the right one does, for the one view.
+        Assert.True(ShareLink.TryParse(link, out var id, out var key));
+        var envelope = _server.Shares[id].Envelope;
+        Assert.False(ShareCrypto.TryOpen(envelope, key, [], out var unsealed, out var refusal));
+        Assert.Null(unsealed);
+        Assert.Contains("passphrase", refusal, StringComparison.Ordinal);
+        Assert.False(ShareCrypto.TryOpen(envelope, key, passphrase[..^1] + "?", out unsealed, out string _));
+        Assert.Null(unsealed);
+        Assert.True(ShareAddress.TryRead(link, out var address));
+        var opened = await new ShareOpener(new ShareClient(_server, ShareEndpoint.Default)).OpenAsync(address, passphrase.ToCharArray(), null, CancellationToken.None);
+        Assert.Contains(opened.Payload!.Fields, field => field is { Name: "password", Value: TempVault.ExamplePassword });
+        window.Close();
+
+        void Unsaid()
+        {
+            WindowInput.Drain();
+            AutomationSurface.AssertNothingExposes(window, passphrase);
+            Assert.DoesNotContain(AutomationNames(window), name => name.Contains(passphrase, StringComparison.Ordinal));
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text?.Contains(passphrase, StringComparison.Ordinal) == true);
+            Assert.DoesNotContain(shell.Toasts.Shown, toast => toast.Message.Contains(passphrase, StringComparison.Ordinal));
+            Assert.DoesNotContain(passphrase, _server.Transcript, StringComparison.Ordinal);
+            var log = KeypasteHome.AuditPath(_fixture.Home);
+            Assert.DoesNotContain(File.Exists(log) ? File.ReadAllLines(log) : [], line => line.Contains(passphrase, StringComparison.Ordinal));
+        }
+    });
+
+    /// <summary>
+    /// A made link opens the item by itself, so it is kept as the passphrase beside it is: a screen reader is told its name and never the link,
+    /// and a selection of it goes on the clipboard that clears itself. It stays in the clear while the passphrase shows and another window is in front.
+    /// </summary>
+    [Fact]
+    public Task The_made_link_is_copied_and_announced_as_a_secret() => HeadlessSession.On(async () =>
+    {
+        // The app's own window, whose hidden live text is what a screen reader is told.
+        var (shell, window) = Open(new MainWindow(), (window, view) => window.FindControl<ContentControl>("Root")!.Content = view);
+        using var _ = shell;
+        shell.OpenShare(_example);
+        await Until(() => Shows(window, "CreateLink"));
+        shell.Share!.PassphraseChoice = SharePassphraseChoice.Generated;
+        WindowInput.Drain();
+        Press(window, Visible<Button>(window, "CreateLink"));
+        await Until(() => Shows(window, "SharedLink"));
+        var link = _clipboard.Content!;
+        Assert.True(ShareLink.TryParse(link, out var id, out var key));
+        var drawn = Visible<Control>(window, "SharedLink");
+        Unsaid();
+        var frame = DrawnFrame.Capture(window);
+        Assert.True(frame.Shows("https://share.keypaste.com/", TextStyle.Of(Assert.IsAssignableFrom<RevealedValue>(drawn)), frame.Of(drawn, window)), "the link is not drawn");
+        Assert.Equal("Share link", ControlAutomationPeer.CreatePeerForElement(drawn).GetName());
+
+        Press(window, Visible<RevealButton>(window, "RevealSharedPassphrase"));
+        Assert.True(Visible<RevealedValue>(window, "SharedPassphrase").IsRevealed);
+        WindowInput.Deactivate(window);
+        WindowInput.Drain();
+        Assert.False(Visible<RevealedValue>(window, "SharedPassphrase").IsRevealed);
+        Assert.Equal(link, Assert.IsType<SelectableReveal>(drawn).Rendered);
+
+        // By the keyboard once the link is pressed, all of it and then its first four characters.
+        var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        WindowInput.Tap(window, drawn);
+        Key(window, PhysicalKey.A, command);
+        await Copies(link);
+        Key(window, PhysicalKey.Home, command);
+        for (var i = 0; i < 4; i++)
+        {
+            Key(window, PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        }
+
+        await Copies(link[..4]);
+        Assert.Null(await window.Clipboard!.TryGetTextAsync());
+
+        // Copy link answers in words a screen reader is told.
+        Assert.Equal("Copy link", ControlAutomationPeer.CreatePeerForElement(Visible<Button>(window, "CopySharedLink")).GetName());
+        var said = new List<string?>();
+        var live = window.GetVisualDescendants().OfType<TextBlock>().Single(text => AutomationProperties.GetLiveSetting(text) != AutomationLiveSetting.Off);
+        ControlAutomationPeer.CreatePeerForElement(live).PropertyChanged += (_, e) => said.Add(e.NewValue as string);
+        Press(window, Visible<Button>(window, "CopySharedLink"));
+        await Until(() => _clipboard.Content == link);
+        WindowInput.Drain();
+        Assert.Contains("Share link copied", said);
+        Unsaid();
+
+        WindowInput.Escape(window);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<SelectableReveal>(), value => value.Rendered == link);
+        window.Close();
+
+        async Task Copies(string expected)
+        {
+            _clipboard.Plant("something else");
+            Key(window, PhysicalKey.C, command);
+            await Until(() => _clipboard.Content == expected);
+            Assert.True(_clipboard.ContentWasSetAsASecret);
+        }
+
+        void Unsaid()
+        {
+            AutomationSurface.AssertNothingExposes(window, key);
+            AutomationSurface.AssertNothingExposes(window, id);
+        }
+    });
+
+    /// <summary>The wheel over the closed Passphrase menu, which has the keyboard after a pick, keeps the choice and the passphrase it made.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public Task The_wheel_over_the_Passphrase_menu_keeps_the_passphrase(int notch) => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        shell.OpenShare(_example);
+        await Until(() => Shows(window, "CreateLink"));
+        var share = shell.Share!;
+        var menu = Visible<ComboBox>(window, "PassphraseChoice");
+        WindowInput.Tap(window, menu);
+        var row = menu.ContainerFromIndex(1)!;
+        WindowInput.Tap(TopLevel.GetTopLevel(row)!, row);
+        WindowInput.Drain();
+        Assert.Same(SharePassphraseChoice.Generated, share.PassphraseChoice);
+        Assert.True(menu.IsFocused && !menu.IsDropDownOpen);
+        var passphrase = share.Passphrase.Compose();
+
+        window.MouseWheel(menu.TranslatePoint(new Point(menu.Bounds.Width / 2, menu.Bounds.Height / 2), window)!.Value, new Vector(0, notch));
+        WindowInput.Drain();
+
+        Assert.Same(SharePassphraseChoice.Generated, share.PassphraseChoice);
+        Assert.Equal(passphrase, share.Passphrase.Compose());
+        window.Close();
+    });
+
+    /// <summary>Locking the vault wipes the passphrase beside a made link, and the one chosen for the next.</summary>
+    [Fact]
+    public Task A_lock_wipes_the_share_sheets_passphrases() => HeadlessSession.On(async () =>
+    {
+        using var server = new FakeShareServer();
+        using var shell = new RenderedShell(shareTransport: server);
+        server.Now = shell.Clock.GetUtcNow();
+        TestAccount.SignIn(Path.GetDirectoryName(shell.Session.VaultPath!)!);
+        shell.Shell.OpenShare(new EntryName(string.Empty, "github"));
+        shell.Settle();
+        var share = shell.Shell.Share!;
+        share.PassphraseChoice = SharePassphraseChoice.Generated;
+        await share.CreateCommand.PressAsync();
+        Assert.True(share.IsMade, share.Error);
+        share.PassphraseChoice = SharePassphraseChoice.Generated;
+        Assert.True(share.MadePassphrase.HasValue && share.Passphrase.HasValue);
+
+        shell.PressLock();
+
+        Assert.True(share.MadePassphrase.IsZeroed && share.Passphrase.IsZeroed, "a passphrase outlived the lock");
+    });
+
+    /// <summary>A press outside the sheet loses neither what was chosen on its form nor a made link's passphrase nobody copied; its Close closes it.</summary>
+    [Fact]
+    public Task A_press_outside_leaves_the_sheet_and_Close_closes_it() => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        shell.OpenShare(_example);
+        await Until(() => Shows(window, "CreateLink"));
+        var share = shell.Share!;
+        share.PassphraseChoice = SharePassphraseChoice.Generated;
+        WindowInput.Drain();
+        Assert.False(Shows(window, "CloseShare"));
+
+        PressOutside(window);
+        Assert.True(shell.HasShare && share.Passphrase.HasValue);
+
+        Press(window, Visible<Button>(window, "CreateLink"));
+        await Until(() => Shows(window, "SharedLink"));
+        PressOutside(window);
+        Assert.True(shell.HasShare && share.MadePassphrase.HasValue);
+
+        Press(window, Visible<Button>(window, "CloseShare"));
+        Assert.False(shell.HasShare);
+        Assert.True(share.MadePassphrase.IsZeroed, "the passphrase outlived the sheet");
+        window.Close();
+    });
+
+    private static void PressOutside(Window window)
+    {
+        var outside = new Point(8, window.Bounds.Height - 8);
+        window.MouseDown(outside, MouseButton.Left);
+        window.MouseUp(outside, MouseButton.Left);
+        WindowInput.Drain();
+    }
+
+    /// <summary>After Create the link stays in the sheet as a value to copy, with what it carries, its limits and no countdown, until the sheet closes.</summary>
+    [Fact]
+    public Task After_Create_the_sheet_shows_the_link_until_it_closes() => HeadlessSession.On(async () =>
     {
         var (shell, window) = Open();
         using var _ = shell;
@@ -146,9 +449,10 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await Until(() => Shows(window, "SharedLink"));
 
         var link = _clipboard.Content!;
-        Assert.Equal(link, Visible<SelectableTextBlock>(window, "SharedLink").Text);
-        Assert.Equal("Opens once. Expires in 24 hours.", Visible<TextBlock>(window, "SharedTerms").Text);
-        Assert.Equal(Resources.Strings.CopyItNowKeypasteDoesntKeepTheKey, Visible<TextBlock>(window, "SharedKeyNote").Text);
+        Assert.Equal(link, Visible<SelectableReveal>(window, "SharedLink").Rendered);
+        Assert.StartsWith("Whole item · ", Visible<TextBlock>(window, "SharedWhat").Text, StringComparison.Ordinal);
+        Assert.Equal("24 hours", Visible<TextBlock>(window, "SharedExpires").Text);
+        Assert.Equal("1", Visible<TextBlock>(window, "SharedViews").Text);
         Assert.False(Shows(window, "CreateLink"));
         Assert.Empty(shell.Toasts.Shown);
 
@@ -157,9 +461,11 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, Visible<Button>(window, "CopySharedLink"));
         await Until(() => _clipboard.Content == link);
 
-        // Return is Done, which keeps the link working.
-        Assert.Same(shell.Share!.DoneCommand, shell.Share.ConfirmCommand);
-        Press(window, Visible<Button>(window, "DoneShare"));
+        // Return copies it again, as the primary button does, and Escape closes the sheet, which keeps the link working.
+        _clipboard.Plant("something else");
+        WindowInput.Enter(window);
+        await Until(() => _clipboard.Content == link);
+        WindowInput.Escape(window);
         Assert.False(shell.HasShare);
         Assert.True(ShareAddress.TryRead(link, out var address));
         Assert.True(_server.Shares.ContainsKey(address.Id));
@@ -167,7 +473,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
     });
 
     [Fact]
-    public Task Revoke_in_the_sheet_takes_the_new_link_back() => HeadlessSession.On(async () =>
+    public Task The_made_link_is_revoked_from_Shared_links_not_the_sheet() => HeadlessSession.On(async () =>
     {
         var (shell, window) = Open();
         using var _ = shell;
@@ -177,11 +483,22 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await Until(() => Shows(window, "SharedLink"));
         Assert.True(ShareAddress.TryRead(_clipboard.Content!, out var address));
 
-        Press(window, Visible<Button>(window, "RevokeSharedLink"));
-        await Until(() => !shell.HasShare);
+        // 201 shows the made link with Close, its copies and no Revoke; Security › Shared links revokes it (202).
+        Assert.False(Shows(window, "RevokeSharedLink"));
+        Press(window, Visible<Button>(window, "CloseShare"));
+        Assert.False(shell.HasShare);
+        Assert.True(_server.Shares.ContainsKey(address.Id));
 
-        Assert.False(_server.Shares.ContainsKey(address.Id));
-        Assert.Single(shell.Toasts.Shown, shown => shown.Message == "Revoked. The link no longer opens.");
+        shell.OpenSection(SecuritySectionChoice.SharedLinks);
+        await Until(() => Shows(window, "RevokeRow"));
+        Press(window, Visible<Button>(window, "RevokeRow"));
+        await Until(() => Shows(window, "ConfirmRevoke"));
+        Press(window, Visible<Button>(window, "ConfirmRevoke"));
+        await Until(() => !_server.Shares.ContainsKey(address.Id));
+
+        var opened = await new ShareOpener(new ShareClient(_server, ShareEndpoint.Default)).OpenAsync(address, ReadOnlyMemory<char>.Empty, null, CancellationToken.None);
+        Assert.Equal(ShareOpenEnd.Gone, opened.End);
+        Assert.Null(opened.Payload);
         window.Close();
     });
 
@@ -225,7 +542,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, copies[1].CopyButton!);
         await Until(() => _clipboard.Content == "the-shared-password");
 
-        Assert.Equal("Sam's bank", Visible<TextBox>(window, "ReceivedItemTitle").Text);
+        Assert.Equal("Sam's bank", shell.Received!.SharedTitle);
         Press(window, Visible<Button>(window, "AddReceivedToVault"));
         await Until(() => !shell.HasReceived);
 
@@ -360,8 +677,8 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await shell.ReceivedOpening;
         WindowInput.Drain();
 
-        Assert.Equal("This opens once. After you open it, the link stops working.", Visible<TextBlock>(window, "ReceiveOpensOnce").Text);
-        Assert.Equal("It expires in 24 hours.", Visible<TextBlock>(window, "ReceiveExpires").Text);
+        Assert.Equal("This opens once.", Visible<TextBlock>(window, "ReceiveOpensOnce").Text);
+        Assert.Equal("Expires in 24 hours.", Visible<TextBlock>(window, "ReceiveExpires").Text);
         Assert.Equal(Resources.Strings.Open, Visible<Button>(window, "OpenReceived").Content);
         Assert.Empty(_server.Opened);
 
@@ -387,9 +704,35 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, Visible<Button>(window, "OpenReceived"));
         await Until(() => Shows(window, "ReceivedFields"));
         Assert.Equal("It opens 2 more times. Copy what you need or add it to a vault.", Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
+        Assert.False(Shows(window, "ReceivedUsedUp"));
 
         Press(window, Visible<Button>(window, "CloseReceived"));
         Assert.False(shell.HasReceived);
+        window.Close();
+    });
+
+    /// <summary>A spent link's share says what closing loses, below the fields however many there are, until Close asks the same.</summary>
+    [Theory]
+    [InlineData("password", FieldType.Secret, "The link is used up. Close without saving and this login is gone.")]
+    [InlineData("API_KEY", FieldType.Secret, "The link is used up. Close without saving and this item is gone.")]
+    public Task A_spent_links_share_says_that_closing_without_saving_loses_it(string field, FieldType type, string warning) => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        var many = Enumerable.Range(1, 40).Select(number => new ShareField($"Field {number}", "value", FieldType.Text));
+        await OpenReadyAsync(shell, window, Plant(new SharePayload("Shared", [new ShareField(field, "the-shared-value", type), .. many], AppClock.Start)));
+
+        var said = Visible<TextBlock>(window, "ReceivedUsedUp");
+        Assert.Equal(warning, said.Text);
+        Assert.Null(said.FindAncestorOfType<ScrollViewer>());
+        Assert.True(said.TranslatePoint(new Point(0, said.Bounds.Height), window)!.Value.Y < Visible<Button>(window, "CloseReceived").TranslatePoint(default, window)!.Value.Y);
+
+        Press(window, Visible<Button>(window, "CloseReceived"));
+        Assert.True(Shows(window, "ReceiveLeaveQuestion"));
+        Assert.False(Shows(window, "ReceivedUsedUp"));
+
+        Press(window, Visible<Button>(window, "KeepReceived"));
+        Assert.True(Shows(window, "ReceivedUsedUp"));
         window.Close();
     });
 
@@ -589,37 +932,64 @@ public sealed class ShareLinkJourneyTests : IDisposable
         window.Close();
     });
 
-    /// <summary>Adding one field of several leaves the sheet on the others, so the rest are not lost.</summary>
+    /// <summary>Once open, the sheet offers what 203 draws: Close, and Save, named for the vault it saves to.</summary>
     [Fact]
-    public Task Add_to_an_items_field_replaces_it_and_Undo_puts_the_old_value_back() => HeadlessSession.On(async () =>
+    public Task An_opened_share_offers_Close_and_Save_to_its_vault() => HeadlessSession.On(async () =>
     {
         var (shell, window) = Open();
         using var _ = shell;
         await OpenReadyAsync(shell, window, Plant(_sam));
 
-        Press(window, Visible<Button>(window, "BeginAddToItem"));
-        WindowInput.Drain();
-        var received = shell.Received!;
-        received.TargetField = received.Fields.Single(field => field.Name == "password");
-        received.TargetItem = "example";
-        WindowInput.Drain();
-        Assert.Equal("Replaces its password. The old value stays in the item's history.", Visible<TextBlock>(window, "ReceiveReplaces").Text);
+        Assert.True(Shows(window, "CloseReceived"));
+        Assert.Equal(shell.Received!.SaveLabel, Visible<Button>(window, "AddReceivedToVault").Content);
+        Assert.EndsWith(shell.Received.SaveIn!.Vault, shell.Received.SaveLabel, StringComparison.Ordinal);
 
-        Press(window, Visible<Button>(window, "AddReceivedToItem"));
-        await Until(() => Find("example")!.Password == "the-shared-password");
-        Assert.True(shell.HasReceived);
-        Assert.True(Shows(window, "AddReceivedToVault"));
-
-        // The other two fields went nowhere, so closing still asks.
+        // Closing what won't open again still asks.
         Press(window, Visible<Button>(window, "CloseReceived"));
         Assert.True(Shows(window, "ReceiveLeaveQuestion"));
         Press(window, Visible<Button>(window, "LeaveReceived"));
         Assert.False(shell.HasReceived);
-
-        Assert.Single(shell.Toasts.Shown, shown => shown.Message == "Added the password to example.").ActCommand.Execute(null);
-        WindowInput.Drain();
-        Assert.Equal(TempVault.ExamplePassword, Find("example")!.Password);
         window.Close();
+    });
+
+    // A link checked before the sheet was built left focus on Close (#307).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_protected_link_focuses_the_passphrase_on_first_open(bool readyBeforeAttachment) => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        try
+        {
+            var content = window.Content;
+            if (readyBeforeAttachment)
+            {
+                window.Content = null;
+            }
+
+            shell.TakeLink(Handed(Plant(_sam, passphrase: "correct horse battery staple now")));
+            await shell.ReceivedOpening;
+            var received = shell.Received;
+            Assert.NotNull(received);
+            Assert.True(received.IsReady);
+            Assert.True(received.NeedsPassphrase);
+
+            if (readyBeforeAttachment)
+            {
+                window.Content = content;
+            }
+
+            WindowInput.Drain();
+            Assert.True(Shows(window, "ReceivePassphrase"));
+            Assert.True(Visible<MaskedInput>(window, "ReceivePassphrase").IsKeyboardFocusWithin);
+            WindowInput.Type(window, "a");
+            Assert.Equal(1, received.Passphrase.MaskedLength);
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     /// <summary>A passphrase link keypaste 1.0.0 made still has its check in the free check, so it asks first and a wrong passphrase spends no view.</summary>
@@ -757,7 +1127,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
     public Task A_link_handed_while_locked_waits_for_the_unlock_then_opens() => HeadlessSession.On(async () =>
     {
         _session.Dispose();
-        SignInTheAppsHome();
+        using var account = AppsHomeAccount.SignedIn();
         var link = Plant(_sam);
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         ClosingTheMainWindowTests.Attach(lifetime);
@@ -793,17 +1163,18 @@ public sealed class ShareLinkJourneyTests : IDisposable
     public Task The_menus_Lock_and_Quit_ask_first_and_a_lock_that_cannot_ask_says_the_share_is_gone() => HeadlessSession.On(async () =>
     {
         _session.Dispose();
-        SignInTheAppsHome();
+        using var account = AppsHomeAccount.SignedIn();
         var link = Plant(_sam);
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         ClosingTheMainWindowTests.Attach(lifetime);
         var quits = 0;
+        var came = 0;
         lifetime.ShutdownRequested += (_, e) =>
         {
             quits++;
             e.Cancel = true;
         };
-        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link) };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link), OpenAgain = _ => { came++; return true; } };
         app.Launch(lifetime);
         var main = lifetime.MainWindow!;
         main.Show();
@@ -832,6 +1203,16 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Assert.Equal(0, quits);
         Press(main, Visible<Button>(main, "KeepReceived"));
 
+        // The icon's Lock is pressed over another app, so its question comes in front of that.
+        main.Hide();
+        came = 0;
+        ClosingTheMainWindowTests.Item(app, AppTray.LockHeader).Command!.Press();
+        WindowInput.Drain();
+        Assert.True(main.IsVisible);
+        Assert.Equal("This link won't open again. Lock anyway?", Visible<TextBlock>(main, "ReceiveLeaveQuestion").Text);
+        Assert.Equal(1, came);
+        Press(main, Visible<Button>(main, "KeepReceived"));
+
         await app.Vaults!.LockAllAsync(VaultLockReason.Idle);
         await ClosingTheMainWindowTests.Until(() => main.FindControl<ContentControl>("Root")!.Content is UnlockView);
         var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(main.FindControl<ContentControl>("Root")!.Content).DataContext);
@@ -843,7 +1224,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
     public Task Update_now_asks_about_an_open_share_first_and_keeping_it_leaves_the_update_ready() => HeadlessSession.On(async () =>
     {
         _session.Dispose();
-        SignInTheAppsHome();
+        using var account = AppsHomeAccount.SignedIn();
         var link = Plant(_sam);
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         ClosingTheMainWindowTests.Attach(lifetime);
@@ -854,7 +1235,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
             e.Cancel = true;
         };
         using var updater = new QuitIntoUpdateTests.ReadyUpdater();
-        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link), UpdaterFor = _ => updater };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link), UpdaterFor = (_, _) => updater };
         app.Launch(lifetime);
         var main = lifetime.MainWindow!;
         main.Show();

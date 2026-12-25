@@ -369,7 +369,7 @@ internal static class ImportCommand
     private static string Dot(CliContext context) => $" {context.ConsoleStyle.Glyph(context.Stderr, Mark.Dot)} ";
 
     private static string Label(string sourceGroup, bool isRoot) =>
-        isRoot ? "(top level)" : EntryNameSanitizer.SanitizePath(sourceGroup).Text;
+        isRoot ? "No folder" : EntryNameSanitizer.SanitizePath(sourceGroup).Text;
 
     private static string Number(int value, int width) =>
         value.ToString(CultureInfo.InvariantCulture).PadLeft(width);

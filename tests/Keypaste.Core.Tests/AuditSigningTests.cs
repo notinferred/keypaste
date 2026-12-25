@@ -49,6 +49,7 @@ public sealed class AuditSigningTests : IDisposable
         Assert.Equal(AuditChainVerdict.Intact, report.Verdict);
         Assert.Equal(4, report.SignedRecords);
         Assert.Contains($"\"tool\":\"{AuditLineSignature.UnlockedTool}\"", Lines()[0], StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"keypaste\"", Lines()[0], StringComparison.Ordinal);
         Assert.Equal(0, report.UnsignedRecords);
         Assert.All(Lines(), line => Assert.Equal(AuditLineSigning.Signed, AuditLineSignature.Read(Encoding.UTF8.GetBytes(line), out _, out _, out _)));
     }
@@ -562,7 +563,7 @@ public sealed class AuditSigningTests : IDisposable
     private static AuditRecord Request(int i) => new()
     {
         Tool = "list_entry_names",
-        Client = new AuditClient("claude-code", "1.0", null),
+        Client = new AuditClient(AuditActor.Agent, "claude-code", "1.0", null),
         Decision = AuditDecision.Denied,
         Method = AuditMethod.VaultLocked,
         Reason = $"record {i}",

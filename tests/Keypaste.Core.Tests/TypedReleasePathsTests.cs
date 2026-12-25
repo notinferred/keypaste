@@ -7,8 +7,8 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// A field's type holds on every path no agent rule decides: a run's environment, a <c>kp://</c> reference, a <c>{S:}</c> placeholder,
-/// auto-type, a share, the browser's one-time code and a project's export. A one-time code gives its current code, and a Private key, a
-/// Passkey, a File and a Reference give nothing.
+/// auto-type, a share, the browser's one-time code and a project's export. A one-time code gives its current code, a Private key, a
+/// Passkey and a Reference give nothing, and a text field an earlier build typed File gives its value as a Secret does.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class TypedReleasePathsTests : IDisposable
@@ -56,14 +56,15 @@ public sealed class TypedReleasePathsTests : IDisposable
     public void A_run_gets_a_current_code_and_never_a_private_key()
     {
         var all = EnvResolution.Resolve(_vault, "acme", "dev", _clock);
-        var code = EnvResolution.Resolve(_vault, "acme", "dev", ["GITHUB_2FA", "REGION"], _clock);
+        var code = EnvResolution.Resolve(_vault, "acme", "dev", ["GITHUB_2FA", "REGION", "BUNDLE"], _clock);
 
         Assert.Equal(EnvOutcome.Unusable, all.Outcome);
         Assert.Contains(all.Problems, problem => problem.Key == "DEPLOY_KEY" && problem.Reason.Contains("private key", StringComparison.Ordinal));
         Assert.Contains(all.Problems, problem => problem.Key == "SIGN_IN");
-        Assert.Contains(all.Problems, problem => problem.Key == "BUNDLE");
+        Assert.DoesNotContain(all.Problems, problem => problem.Key == "BUNDLE");
         Assert.Equal(EnvOutcome.Resolved, code.Outcome);
         Assert.Equal(_code, code.Variables.Single(variable => variable.Key == "GITHUB_2FA").Value);
+        Assert.Equal(new EnvVariable("BUNDLE", _file), code.Variables.Single(variable => variable.Key == "BUNDLE"));
         Assert.DoesNotContain(code.Variables, variable => variable.Value.Contains(_setupKey, StringComparison.Ordinal));
     }
 
@@ -74,8 +75,9 @@ public sealed class TypedReleasePathsTests : IDisposable
         var listing = EnvResolution.ListFilled(_vault, "acme", "dev", _clock, out var refused);
 
         Assert.Equal(_code, listing.Variables.Single(variable => variable.Key == "GITHUB_2FA").Value);
-        Assert.DoesNotContain(listing.Variables, variable => variable.Key is "DEPLOY_KEY" or "SIGN_IN" or "BUNDLE");
-        Assert.Equal(["BUNDLE", "DEPLOY_KEY", "SIGN_IN"], refused.Select(problem => problem.Key).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(listing.Variables, variable => variable.Key is "DEPLOY_KEY" or "SIGN_IN");
+        Assert.Equal(_file, listing.Variables.Single(variable => variable.Key == "BUNDLE").Value);
+        Assert.Equal(["DEPLOY_KEY", "SIGN_IN"], refused.Select(problem => problem.Key).Order(StringComparer.Ordinal));
     }
 
     /// <summary>A <c>kp://</c> reference to a one-time code gives its current code, and one to a Private key gives nothing.</summary>
@@ -128,10 +130,10 @@ public sealed class TypedReleasePathsTests : IDisposable
     [Fact]
     public void A_share_never_seals_a_setup_key_or_a_private_key()
     {
-        Assert.Contains("one-time code", ShareService.Unshareable(_vault, _item, "GITHUB_2FA"), StringComparison.Ordinal);
-        Assert.Contains("private key", ShareService.Unshareable(_vault, _item, "DEPLOY_KEY"), StringComparison.Ordinal);
-        Assert.Contains("file", ShareService.Unshareable(_vault, _item, "BUNDLE"), StringComparison.Ordinal);
-        Assert.Null(ShareService.Unshareable(_vault, _item, "REGION"));
+        Assert.Contains("one-time code", ShareService.Unshareable(_vault, _item, ShareContents.OfWord("GITHUB_2FA")), StringComparison.Ordinal);
+        Assert.Contains("private key", ShareService.Unshareable(_vault, _item, ShareContents.OfWord("DEPLOY_KEY")), StringComparison.Ordinal);
+        Assert.Null(ShareService.Unshareable(_vault, _item, ShareContents.OfWord("BUNDLE")));
+        Assert.Null(ShareService.Unshareable(_vault, _item, ShareContents.OfWord("REGION")));
     }
 
     /// <summary>The browser's one-time code comes from a field typed One-time code under any name, as its current code.</summary>

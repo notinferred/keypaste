@@ -174,19 +174,9 @@ public sealed class SmartGroupsTests : IDisposable
     }
 
     [Fact]
-    public void A_tag_makes_a_group_named_by_it_listing_what_carries_it()
-    {
-        var group = SmartGroups.ForTag("billing");
-
-        Assert.Equal("billing", group.Name);
-        Assert.Equal([new SmartCondition(SmartRule.TagIs, "billing")], group.Conditions);
-        Assert.NotEqual(group.Id, SmartGroups.ForTag("billing").Id);
-    }
-
-    [Fact]
     public void Groups_read_back_as_written_and_what_this_keypaste_cannot_read_is_skipped()
     {
-        SmartGroup[] groups = [SmartGroups.ForTag("work"), SmartGroups.New("Expiring", [new(SmartRule.ExpiresWithin, "30"), new(SmartRule.KindIs, "Login")])];
+        SmartGroup[] groups = [SmartGroups.New("work", [new(SmartRule.TagIs, "work")]), SmartGroups.New("Expiring", [new(SmartRule.ExpiresWithin, "30"), new(SmartRule.KindIs, "Login")])];
 
         Assert.Equal(groups, SmartGroups.Read(SmartGroups.Write(groups)));
         Assert.Empty(SmartGroups.Read(null));
@@ -199,7 +189,7 @@ public sealed class SmartGroupsTests : IDisposable
     public void The_vault_keeps_its_groups_in_the_file_and_refuses_one_it_would_not_read()
     {
         var path = Path.Combine(_directory, "vault.kdbx");
-        SmartGroup[] groups = [SmartGroups.ForTag("work")];
+        SmartGroup[] groups = [SmartGroups.New("work", [new(SmartRule.TagIs, "work")])];
 
         using (var vault = ClaimedVault.Create(path, _master))
         {

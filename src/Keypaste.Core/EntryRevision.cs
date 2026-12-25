@@ -32,4 +32,8 @@ namespace Keypaste.Core;
 /// <param name="Fields">The values this revision held.</param>
 /// <param name="Tags">The revision's own tags, as KeePass normalizes them.</param>
 /// <param name="CustomFields">The revision's custom fields by name, protection and stored type, in its order as <see cref="Vault.Fields"/> reads one, never by value.</param>
-public sealed record EntryRevision(int Index, DateTime ModifiedUtc, VaultEntry Fields, IReadOnlyList<string> Tags, IReadOnlyList<EntryField> CustomFields);
+public sealed record EntryRevision(int Index, DateTime ModifiedUtc, VaultEntry Fields, IReadOnlyList<string> Tags, IReadOnlyList<EntryField> CustomFields)
+{
+    /// <summary>The revision's own notes as a field, which says whether they start hidden and never holds them.</summary>
+    public required EntryField Notes { get; init; }
+}

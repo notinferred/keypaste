@@ -153,19 +153,31 @@ public sealed class ShareVerbTests : IDisposable
         Assert.True(_cli.ClearStrategy.Cleared);
 
         Assert.Contains("\"method\":\"share-created\"", Audit(), StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"terminal\"", Audit(), StringComparison.Ordinal);
         Assert.DoesNotContain(key, Audit(), StringComparison.Ordinal);
     }
 
-    /// <summary>The link carries the key, so a clipboard that could not be read back straight after the copy is cleared anyway.</summary>
+    /// <summary>The link carries the key, so a clipboard whose system cannot say whether it still holds the link is cleared anyway.</summary>
     [Fact]
-    public void Share_ALinkWhoseClipboardCouldNotBeReadBack_IsStillCleared()
+    public void Share_WhenTheSystemCannotSayWhatTheClipboardHolds_TheLinkIsStillCleared()
     {
-        _cli.Clipboard.FailingReads = 1;
+        _cli.Clipboard.CannotSay = true;
 
         _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY"));
 
         Assert.True(_cli.ClearStrategy.Cleared);
         Assert.Null(_cli.Clipboard.Content);
+    }
+
+    [Fact]
+    public void Share_ALinkThatCouldNotBeCleared_IsStillMadeAndSaysTheCopyMayStillBeThere()
+    {
+        _cli.Clipboard.RefusedClears = 1;
+
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY"));
+
+        Assert.Contains("keypaste share: could not clear the clipboard", _cli.Err, StringComparison.Ordinal);
+        Assert.Contains("The copy may still be on it", _cli.Err, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -241,37 +253,87 @@ public sealed class ShareVerbTests : IDisposable
         Assert.Empty(_server.Requests);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void An_agreement_that_cannot_be_kept_holds_for_the_share_and_asks_again_next_time(bool settingsIsDirectory)
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void An_agreement_that_cannot_be_kept_holds_for_the_share_and_asks_again_next_time()
     {
-        var settings = KeypasteHome.SettingsPath(Home);
-        const string handEdit = "this is = not [[ a settings file\n";
-        File.Delete(settings);
-        if (settingsIsDirectory)
-        {
-            Directory.CreateDirectory(settings);
-        }
-        else
-        {
-            File.WriteAllText(settings, handEdit);
-        }
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix file modes do not exist on Windows");
+        Assert.SkipWhen(string.Equals(Environment.UserName, "root", StringComparison.Ordinal), "the test runs as root, which may write anywhere");
 
+        // The files a share itself writes are there already, so only app.toml can't be made.
+        CreatePrinted();
+        ForgetTheTerms();
         _cli.Prompt.Interactive = true;
-        for (var share = 0; share < 2; share++)
+        File.SetUnixFileMode(Home, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        try
+        {
+            for (var share = 0; share < 2; share++)
+            {
+                Clear();
+                _cli.Prompt.Enqueue("y", _master);
+                _cli.AssertExit(ExitCode.Success, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
+                Assert.Contains("  agreed for this command; keypaste could not keep it in app.toml, so it asks again next time", Lines(_cli.Err));
+                Assert.True(ShareLink.TryParse(Assert.Single(Lines(_cli.Out)), out _, out _));
+            }
+        }
+        finally
+        {
+            File.SetUnixFileMode(Home, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Theory]
+    [InlineData("[[internet]]\noffline_mode = 1\n", ExitCode.Refused, "Offline mode is on; turn it off in keypaste's Settings")]
+    [InlineData("this is = not [[ a settings file\n", ExitCode.UsageError, "app.toml can't be read, and it may say Offline mode is on, so nothing was sent; `keypaste doctor` says what is wrong with it")]
+    public void Offline_mode_refuses_a_share_an_open_and_a_sign_in_before_anything_is_asked_for(string file, int exit, string why)
+    {
+        var link = CreatePrinted();
+        _server.Requests.Clear();
+        File.WriteAllText(KeypasteHome.SettingsPath(Home), file);
+        _cli.Prompt.PromptsSeen.Clear();
+        _cli.Prompt.SecretPrompts.Clear();
+
+        foreach (var (args, said) in new (string[], string)[]
+                 {
+                     (["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], "keypaste share: "),
+                     (["share", "open", link, "--reveal", "--yes"], "keypaste share open: "),
+                 })
         {
             Clear();
-            _cli.Prompt.Enqueue("y", _master);
-            _cli.AssertExit(ExitCode.Success, CliApp.Run(["share", "env/acme-api/STRIPE_KEY", "--reveal", "--vault", _cli.VaultPath], _cli.NewContext(shareTransport: _server)));
-            Assert.Contains("  agreed for this command; keypaste could not keep it in app.toml, so it asks again next time", Lines(_cli.Err));
-            Assert.True(ShareLink.TryParse(Assert.Single(Lines(_cli.Out)), out _, out _));
+            _cli.AssertExit(exit, CliApp.Run(args, _cli.NewContext(shareTransport: _server)));
+            Assert.Equal(said + why + Environment.NewLine, _cli.Err);
+            Assert.Empty(_cli.Out);
         }
 
-        if (!settingsIsDirectory)
-        {
-            Assert.Equal(handEdit, File.ReadAllText(settings));
-        }
+        Assert.True(new AccountStore(Home).Forget());
+        Clear();
+        _cli.AssertExit(exit, CliApp.Run(["account", "login"], _cli.NewContext(shareTransport: _server)));
+        Assert.Equal($"keypaste account: {why}{Environment.NewLine}", _cli.Err);
+
+        Assert.Empty(_cli.Prompt.PromptsSeen);
+        Assert.Empty(_cli.Prompt.SecretPrompts);
+        Assert.Empty(_server.Requests);
+        Assert.Equal(file, File.ReadAllText(KeypasteHome.SettingsPath(Home)));
+    }
+
+    [Fact]
+    public void Offline_mode_lists_the_links_from_the_vault_and_says_why_and_revokes_none()
+    {
+        var link = CreatePrinted();
+        Assert.True(ShareLink.TryParse(link, out var id, out _));
+        _server.Requests.Clear();
+        File.AppendAllText(KeypasteHome.SettingsPath(Home), "\n[[internet]]\noffline_mode = 1\n");
+
+        Clear();
+        _cli.AssertExit(ExitCode.Success, Share("ls"));
+        Assert.Contains("  Offline mode is on; turn it off in keypaste's Settings, so this is what this computer knows", Lines(_cli.Err));
+        Assert.Contains("STRIPE_KEY", _cli.Out, StringComparison.Ordinal);
+
+        Clear();
+        _cli.AssertExit(ExitCode.InternalError, Share("revoke", id[..8]));
+        Assert.Contains("Offline mode is on; turn it off in keypaste's Settings; the link still opens", _cli.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Requests);
     }
 
     [Fact]
@@ -446,9 +508,9 @@ public sealed class ShareVerbTests : IDisposable
         Assert.Empty(Audit());
     }
 
-    /// <summary>The person's path in a terminal: refused, signed in, sharing, signed out and asked again, then the account deleted with its links.</summary>
+    /// <summary>The person's path in a terminal: refused, signed in, sharing, then signed out and asked again.</summary>
     [Fact]
-    public void A_person_signs_in_shares_signs_out_and_deletes_the_account_and_its_links()
+    public void A_person_signs_in_shares_and_signs_out()
     {
         int Account(params string[] args) => CliApp.Run(["account", .. args], _cli.NewContext(shareTransport: _server));
         Assert.True(new AccountStore(Home).Forget());
@@ -459,6 +521,7 @@ public sealed class ShareVerbTests : IDisposable
         Assert.Contains("run `keypaste account login`", _cli.Err, StringComparison.Ordinal);
 
         Clear();
+        _cli.Prompt.Forget();
         _cli.AssertExit(ExitCode.Success, Account("login", "new@acme.dev"));
         var link = CreatePrinted();
         Assert.True(ShareLink.TryParse(link, out var id, out _));
@@ -468,15 +531,6 @@ public sealed class ShareVerbTests : IDisposable
         Clear();
         _cli.AssertExit(ExitCode.UsageError, Share("env/acme-api/STRIPE_KEY", "--reveal"));
         Assert.Contains("run `keypaste account login`", _cli.Err, StringComparison.Ordinal);
-
-        Clear();
-        _cli.AssertExit(ExitCode.Success, Account("login", "new@acme.dev"));
-        _cli.AssertExit(ExitCode.Success, Account("delete", "--yes"));
-        Assert.Empty(_server.Shares);
-        Assert.Null(new AccountStore(Home).Read());
-
-        Clear();
-        _cli.AssertExit(ExitCode.UsageError, Share("env/acme-api/STRIPE_KEY", "--reveal"));
     }
 
     [Fact]

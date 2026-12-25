@@ -46,7 +46,7 @@ public sealed class LogVerbTests : IDisposable
         AuditMethod method) => new()
         {
             Tool = "request_credential",
-            Client = new AuditClient(client, "1.0", client),
+            Client = new AuditClient(AuditActor.Agent, client, "1.0", client),
             Args = AuditArgs.ForCredentialRequest(entry, "password", "deploy the billing service"),
             Decision = decision,
             Method = method,
@@ -237,7 +237,7 @@ public sealed class LogVerbTests : IDisposable
             new AuditRecord
             {
                 Tool = "request_credential",
-                Client = new AuditClient(_escape, "1.0", null),
+                Client = new AuditClient(AuditActor.Agent, _escape, "1.0", null),
                 Args = new AuditArgs { Entry = _escape, Field = "password" },
                 Decision = AuditDecision.Denied,
                 Method = AuditMethod.OutOfScope,
@@ -703,8 +703,39 @@ public sealed class LogVerbTests : IDisposable
         _cli.AssertExit(ExitCode.Success, _cli.Run("log"));
 
         var lines = _cli.Out.Split(Environment.NewLine);
-        Assert.Contains("  time (UTC)           agent        item                 decision  method", lines);
-        Assert.Contains("  2026-07-27 09:57:42  claude-code  env/demo/STRIPE_KEY  granted   prompt", lines);
+        Assert.Contains("  time (UTC)           who                  item                 decision  method", lines);
+        Assert.Contains("  2026-07-27 09:57:42  claude-code (agent)  env/demo/STRIPE_KEY  granted   prompt", lines);
         Assert.DoesNotContain("\u001b", _cli.Out, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The table and its JSON say who acted as the line records it: an agent by one of keypaste's names, or by the person's, is still
+    /// marked an agent, and a rule the person changed is the person's, found by the agent it changed.
+    /// </summary>
+    [Fact]
+    public void Log_says_who_acted_whatever_an_agent_calls_itself_and_finds_a_rule_change_by_its_agent()
+    {
+        Write(
+            new DateTimeOffset(2026, 7, 27, 9, 57, 42, TimeSpan.Zero),
+            Record("keypaste app", "env/demo/STRIPE_KEY", AuditDecision.Granted, AuditMethod.Prompt),
+            Record("you", "env/demo/STRIPE_KEY", AuditDecision.Granted, AuditMethod.Prompt),
+            RequestRecords.AccessChange(new AuditClient(AuditActor.Person, "keypaste app", "1.0", null), "claude-code", string.Empty, AuditDecision.Granted, AuditMethod.RulesChanged, "changed", null, null),
+            RequestRecords.AccessChange(new AuditClient(AuditActor.Terminal, RequestRecords.RulesClient, "1.0", null), "cursor", string.Empty, AuditDecision.Denied, AuditMethod.Prompt, "not changed", null, null),
+            RequestRecords.UntilLockedEnded(byPerson: true, "cursor", "work/github", "password", "id", "removed", null, null));
+
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log"));
+        Assert.Equal(
+            ["keypaste app (agent)", "you (agent)", "you", "keypaste agents", "you"],
+            _cli.Out.Split(Environment.NewLine).Where(line => line.StartsWith("  2026-07-27", StringComparison.Ordinal)).Select(line => line[23..].Split("  ")[0]));
+
+        Assert.Contains("  Changed settings for claude-code  ", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("  Asked to change settings for cursor  ", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("  Always allow ended for cursor, work/github  ", _cli.Out, StringComparison.Ordinal);
+
+        _cli.Stdout.GetStringBuilder().Clear();
+        _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--agent", "claude-code", "--json"));
+        using var document = System.Text.Json.JsonDocument.Parse(_cli.Out);
+        var changed = Assert.Single(document.RootElement.EnumerateArray());
+        Assert.Equal(("person", true, "claude-code", "keypaste app"), (changed.GetProperty("actor").GetString(), changed.GetProperty("actor_recorded").GetBoolean(), changed.GetProperty("agent").GetString(), changed.GetProperty("client").GetString()));
     }
 }

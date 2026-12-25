@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Generator"
+             x:Class="Keypaste.Desktop.Views.Generator.GeneratorHistoryView"
+             x:DataType="vm:GeneratorHistoryViewModel">
+
+  <!-- The generator history (A17), drawn by Theme/Patterns/Generator.axaml: every value kept, newest first, each masked with its item and
+       time; its eye, Copy and Delete act on one, Clear history on all, after an ask in place of the table's foot. -->
+  <ctl:SheetBox Name="GeneratorHistoryDialog"
+                Classes="sheet generator-history"
+                HasSingleTabStop="{Binding IsEmpty}"
+                ctl:FormKeys.Cancel="{Binding CloseCommand}"
+                KeyboardNavigation.TabNavigation="Cycle">
+    <StackPanel>
+      <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.GeneratorHistory}" />
+      <TextBlock Classes="sheet-sub generator-history-sub" Text="{x:Static res:Strings.GeneratedPasswordsYouUsedOrCopied}" />
+
+      <ctl:EmptyState Name="GeneratorHistoryEmpty" Classes="table meta generator-history-empty" IsVisible="{Binding IsEmpty}" Text="{x:Static res:Strings.GeneratorHistoryEmpty}" />
+      <ctl:BoxedTable Classes="generator-history-table" IsVisible="{Binding !IsEmpty}">
+        <ItemsControl Name="GeneratorHistoryRows" ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:GeneratedPasswordRow">
+              <Border Classes="generator-history-row action-row">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource KpGeneratorHistoryValueColumn}" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <ctl:RevealedValue Name="HistoryValue"
+                                     Source="{Binding}"
+                                     MaskedLength="{Binding MaskedLength}"
+                                     AutomationProperties.Name="{Binding Spoken}"
+                                     WrapsShownValue="True" />
+                  <StackPanel Grid.Column="1" Classes="what">
+                    <TextBlock Text="{Binding Item}" />
+                    <TextBlock Classes="when" Text="{Binding When}" />
+                  </StackPanel>
+                  <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center">
+                    <StackPanel Classes="acts">
+                      <ctl:RevealButton Classes="icon ghost sm" Target="{Binding #HistoryValue}" Subject="{Binding Spoken}" />
+                      <Button Classes="icon ghost sm" Command="{Binding CopyCommand}" ToolTip.Tip="{x:Static res:Strings.Copy}" AutomationProperties.Name="{Binding CopyName}">
+                        <ctl:KpIcon Icon="copy" />
+                      </Button>
+                      <Button Classes="icon ghost sm" Command="{Binding ForgetCommand}" ToolTip.Tip="{x:Static res:Strings.Delete}" AutomationProperties.Name="{Binding ForgetName}">
+                        <ctl:KpIcon Icon="trash" />
+                      </Button>
+                    </StackPanel>
+                  </ctl:HoverActions>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ctl:BoxedTable>
+
+      <ctl:Note Classes="warn generator-history-note" IsVisible="{Binding IsConfirmingClear}">
+        <DockPanel>
+          <ctl:KpIcon DockPanel.Dock="Left" Classes="warn" Icon="alert-triangle" />
+          <TextBlock Classes="note-text" Text="{Binding ClearQuestion}" />
+        </DockPanel>
+      </ctl:Note>
+      <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" ctl:Announcer.Says="{Binding Problem}" Text="{Binding Problem}" />
+
+      <Grid Classes="generator-history-foot" ColumnDefinitions="Auto,*,Auto">
+        <Button Name="ClearGeneratorHistory" Classes="ghost" Content="{x:Static res:Strings.ClearHistory}" Command="{Binding ClearCommand}" IsVisible="{Binding CanClear}" />
+        <Button Grid.Column="2" Name="CloseGeneratorHistory" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" IsVisible="{Binding !IsConfirmingClear}" />
+        <StackPanel Grid.Column="2" IsVisible="{Binding IsConfirmingClear}" ctl:FormKeys.Cancel="{Binding CancelClearCommand}">
+          <Button Name="CancelClearHistory" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelClearCommand}" />
+          <Button Name="ConfirmClearHistory" Classes="danger" Content="{x:Static res:Strings.DeleteForGood}" Command="{Binding ConfirmClearCommand}" />
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </ctl:SheetBox>
+
+</UserControl>

@@ -1,0 +1,775 @@
+<UserControl xmlns:sheetsv="using:Keypaste.Desktop.Views.Sheets"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+  xmlns="https://github.com/avaloniaui"
+             xmlns:settingsvm="using:Keypaste.Desktop.ViewModels.Settings"
+             xmlns:settings="using:Keypaste.Desktop.Views.Settings"
+             xmlns:itemsvm="using:Keypaste.Desktop.ViewModels.Items"
+             xmlns:shellvm="using:Keypaste.Desktop.ViewModels.Shell"
+             xmlns:items="using:Keypaste.Desktop.Views.Items"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:security="using:Keypaste.Desktop.Views.Security"
+             xmlns:agentsvm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
+             xmlns:vaultvm="using:Keypaste.Desktop.ViewModels.Vaults"
+             xmlns:projectsvm="using:Keypaste.Desktop.ViewModels.Projects"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:mvvm="using:CommunityToolkit.Mvvm.ComponentModel"
+             xmlns:sys="using:System"
+             xmlns:vault="using:Keypaste.Desktop.Views.Vaults"
+             xmlns:gen="using:Keypaste.Desktop.Views.Generator"
+             xmlns:searchviews="using:Keypaste.Desktop.Views.Search"
+             xmlns:suggestions="using:Keypaste.Desktop.Views.Suggestions"
+             xmlns:suggestionsvm="using:Keypaste.Desktop.ViewModels.Suggestions"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:plat="using:Keypaste.Desktop.Platform"
+             x:Class="Keypaste.Desktop.Views.Shell.ShellView"
+             x:DataType="shellvm:ShellViewModel"
+             ctl:CopyableValue.Clipboard="{Binding Clipboard}"
+             ctl:IconTile.SiteIcons="{Binding SiteIcons}"
+             Background="Transparent">
+
+  <UserControl.Resources>
+    <DataTemplate x:Key="Report" x:DataType="shellvm:Toast">
+      <ctl:ToastBox Classes.success="{Binding IsSuccess}" Classes.info="{Binding IsInformation}" Classes.warn="{Binding IsWarning}"
+                    Message="{Binding Message}" ActionText="{Binding OfferLabel}" ActionCommand="{Binding ActCommand}"
+                    DismissCommand="{Binding CloseCommand}"
+                    PointerEntered="HoldToast" PointerExited="ReleaseToast" GotFocus="HoldToast" LostFocus="ReleaseToast" />
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <!-- Implicit templates, matched by the type of whatever Content holds. Adding a destination
+       means a line in Destinations.All, a view model in ShellViewModel.Show and a template here. -->
+  <UserControl.DataTemplates>
+
+    <DataTemplate DataType="itemsvm:EntriesViewModel">
+      <items:EntriesView />
+    </DataTemplate>
+
+    <DataTemplate DataType="projectsvm:EnvSetsViewModel">
+      <projects:EnvSetsView />
+    </DataTemplate>
+
+    <DataTemplate DataType="suggestionsvm:SuggestionsViewModel">
+      <suggestions:SuggestionsView />
+    </DataTemplate>
+
+    <DataTemplate DataType="itemsvm:TrashViewModel">
+      <items:TrashView />
+    </DataTemplate>
+
+    <DataTemplate DataType="securityvm:LogViewModel">
+      <shell:PlaceFrame Title="{x:Static res:Strings.Security}"
+                        Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
+                        Sections="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).Recommendations.Sections, FallbackValue={x:Static securityvm:SecuritySectionChoice.All}}"
+                        Section="{x:Static securityvm:SecuritySectionChoice.ActivityLog}"
+                        Screen="Log"
+                        Subheading="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).VaultTitle, FallbackValue={x:Null}}"
+                        PageScrolls="False">
+        <!-- Show the result of Check history below the status so it stays with the log. -->
+        <shell:PlaceFrame.HeaderActions>
+          <Button Name="CheckHistory" Command="{Binding VerifyCommand}" AutomationProperties.Name="{x:Static res:Strings.CheckHistory}">
+            <StackPanel Classes="icon-label">
+              <ctl:KpIcon Classes="small" Icon="hash" VerticalAlignment="Center" />
+              <TextBlock Text="{x:Static res:Strings.CheckHistory}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </shell:PlaceFrame.HeaderActions>
+        <shell:PlaceFrame.Page>
+          <security:LogView />
+        </shell:PlaceFrame.Page>
+      </shell:PlaceFrame>
+    </DataTemplate>
+
+    <DataTemplate DataType="settingsvm:SettingsViewModel">
+      <settings:SettingsView />
+    </DataTemplate>
+
+    <DataTemplate DataType="agentsvm:AgentActivityViewModel">
+      <agents:AgentActivityView />
+    </DataTemplate>
+
+    <DataTemplate DataType="securityvm:SharingViewModel">
+      <shell:PlaceFrame Title="{x:Static res:Strings.Security}"
+                        Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
+                        Sections="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).Recommendations.Sections, FallbackValue={x:Static securityvm:SecuritySectionChoice.All}}"
+                        Section="{x:Static securityvm:SecuritySectionChoice.SharedLinks}"
+                        Screen="Sharing"
+                        Subheading="{Binding Subheading}">
+        <shell:PlaceFrame.HeaderActions>
+          <security:CheckLinksButton />
+        </shell:PlaceFrame.HeaderActions>
+        <shell:PlaceFrame.Page>
+          <security:SharingView />
+        </shell:PlaceFrame.Page>
+      </shell:PlaceFrame>
+    </DataTemplate>
+
+    <DataTemplate DataType="settingsvm:DiagnosticsViewModel">
+      <settings:DiagnosticsView />
+    </DataTemplate>
+
+    <DataTemplate DataType="securityvm:RecommendationsViewModel">
+      <shell:PlaceFrame Title="{x:Static res:Strings.Security}"
+                        Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"
+                        Sections="{Binding Sections}"
+                        Section="{Binding ChosenSection, Mode=TwoWay}"
+                        WarnTile="True"
+                        HeadingIsMachineName="{Binding Chosen.IsMachineName, FallbackValue=False}"
+                        Screen="Recommendations"
+                        Subheading="{Binding Chosen.PageSub, FallbackValue={x:Static res:Strings.CheckedOnThisComputerNothingChangesUntilYouChoose}}"
+                        PageScrolls="False">
+        <!-- A finding's Ignore, which dismisses it, and Review again once it is. -->
+        <shell:PlaceFrame.HeaderActions>
+          <security:FindingActions />
+        </shell:PlaceFrame.HeaderActions>
+        <!-- Offer a choice of vaults only while several are open. -->
+        <shell:PlaceFrame.ListHead>
+          <security:FindingsScope />
+        </shell:PlaceFrame.ListHead>
+        <shell:PlaceFrame.Page>
+          <security:RecommendationsView />
+        </shell:PlaceFrame.Page>
+      </shell:PlaceFrame>
+    </DataTemplate>
+
+    <DataTemplate DataType="vaultvm:LockedVaultViewModel">
+      <vault:LockedVaultView />
+    </DataTemplate>
+
+  </UserControl.DataTemplates>
+
+
+  <!-- The host covers the whole window so sheets can block input to every pane. -->
+  <Panel ctl:WindowSheet.HostsSheets="True">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+      <!-- The title bar: draggable everywhere but its controls. The search sits at the window's centre; New and Lock at the right on macOS, at the left elsewhere. -->
+      <Border Grid.Row="0"
+              Name="TitleBar"
+              Classes="title-bar"
+              Height="{x:Static shell:WindowChrome.TitleBarHeight}"
+              WindowDecorationProperties.ElementRole="TitleBar">
+        <Panel>
+          <DockPanel IsHitTestVisible="False">
+            <Border Name="SidebarTint" Background="{DynamicResource KpPaneSide}" />
+            <Border Name="ListTint" Background="{DynamicResource KpPaneList}" />
+            <Border Background="{DynamicResource KpPaneItem}" />
+          </DockPanel>
+          <Grid Name="TitleColumns" ColumnDefinitions="Auto,*,Auto,Auto">
+
+            <!-- The idle warning's first line, said once as the warning comes, while the ticking text stays quiet. -->
+            <Border Grid.Column="1" ctl:Announcer.Says="{Binding CountdownAnnouncement}" />
+
+            <!-- New and Lock: the first column on Windows and Linux, the last on macOS (WindowChrome.ActionsAtStart). -->
+            <StackPanel Grid.Column="0" Name="TitleActions" Classes="title-actions" IsVisible="{Binding ShowsVaultActions}">
+              <Button Name="NewButton" Classes="primary" WindowDecorationProperties.ElementRole="User"
+                      ToolTip.Tip="{Binding NewItemHeading}" AutomationProperties.Name="{x:Static res:Strings.NewLabel}">
+                <StackPanel Classes="icon-words">
+                  <ctl:KpIcon Icon="plus" />
+                  <TextBlock Text="{x:Static res:Strings.NewLabel}" />
+                </StackPanel>
+                <Button.Flyout>
+                  <ctl:ButtonMenu shell:NewItemMenu.OffersTemplates="True" />
+                </Button.Flyout>
+              </Button>
+              <Button Name="LockButton" Classes="ghost icon" WindowDecorationProperties.ElementRole="User"
+                      Command="{Binding LockCommand}"
+                      ToolTip.Tip="{x:Static res:Strings.LockNow}"
+                      AutomationProperties.Name="{x:Static res:Strings.LockNow}"
+                      AutomationProperties.HelpText="{Binding VaultStatusDetail}">
+                <ctl:KpIcon Icon="lock" />
+              </Button>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Name="TitleEnd" Classes="title-end">
+              <!-- The clock identifies the countdown to idle lock. -->
+              <StackPanel Classes="save-state" IsVisible="{Binding HasCountdown}">
+                <ctl:KpIcon Classes="small" Icon="clock" />
+                <TextBlock Name="TitleCountdown" Text="{Binding Countdown}" />
+              </StackPanel>
+              <!-- Keep the file and save time in the tooltip so the title bar has room for pending changes and errors. -->
+              <StackPanel Name="VaultFoot"
+                          Classes="save-state"
+                          Classes.danger="{Binding VaultStatusDanger}"
+                          Background="Transparent"
+                          IsVisible="{Binding ShowsVaultStatus}"
+                          ToolTip.Tip="{Binding VaultStatusDetail}"
+                          WindowDecorationProperties.ElementRole="User">
+                <ctl:Spinner IsVisible="{Binding VaultStatusPending}" />
+                <Border Classes="dot danger" IsVisible="{Binding VaultStatusDanger}" />
+                <TextBlock Name="VaultSaveState" Text="{Binding VaultSaveWords}" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+
+          <!-- The app's one search, centred on the window at its width, or in the room the bar's ends leave in a narrow window. -->
+          <searchviews:SearchBarView Name="SearchBar"
+                               IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsVaultActions, FallbackValue=True}"
+                               DataContext="{Binding SearchBar}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               WindowDecorationProperties.ElementRole="User" />
+        </Panel>
+      </Border>
+
+      <!-- The sidebar, or the icon rail it folds to, then the place in view. -->
+      <Grid Name="BodyColumns" Grid.Row="1">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="{DynamicResource KpSideColumn}" />
+          <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+
+        <!-- The sidebar: the vault's heading and its menu, the places in one list, so the arrow keys walk it, and Suggestions while it lists something, Security, Agents and Settings at its foot. -->
+        <Border Name="Sidebar" Grid.Column="0" Classes="side-pane" IsVisible="{Binding ShowsSidebar}">
+          <DockPanel KeyboardNavigation.TabNavigation="Local">
+
+            <!-- The keyboard reads the sidebar as it is drawn, top to bottom: the heading, the places, then the foot docked first for layout. -->
+            <Button Name="VaultHeading"
+                    Classes="vault-heading"
+                    KeyboardNavigation.TabIndex="1"
+                    DockPanel.Dock="Top"
+                    DataContext="{Binding VaultHeading}"
+                    x:DataType="shellvm:VaultRow"
+                    ToolTip.Tip="{Binding Vault.VaultPath}"
+                    AutomationProperties.Name="{x:Static res:Strings.VaultMenu}"
+                    AutomationProperties.HelpText="{Binding Title}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Name="VaultTitle" Classes="size-11-5" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <ctl:KpIcon Grid.Column="1" Classes="dim chevron" Icon="chevron-down" VerticalAlignment="Center" />
+              </Grid>
+              <Button.Flyout>
+                <!-- Drawn against the vault's name, inside the taller button that holds it. -->
+                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" Gap="-11" />
+              </Button.Flyout>
+            </Button>
+
+            <ListBox Name="FootNav"
+                     DockPanel.Dock="Bottom"
+                     KeyboardNavigation.TabIndex="3"
+                     AutomationProperties.Name="{x:Static res:Strings.Places}"
+                     Classes="nav foot"
+                     ItemsSource="{Binding FootPlaces}"
+                     SelectedItem="{Binding SelectedFootPlace}"
+                     ScrollViewer.VerticalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="shellvm:NavItem">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                    <ctl:KpIcon Classes="place-icon" Icon="{Binding Icon}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <Border Grid.Column="2" Name="AgentsMark" Classes="agent-mark place-mark" IsVisible="{Binding HasAgentMark}" />
+                    <Border Grid.Column="3"
+                            Name="AgentsDot"
+                            Classes="dot place-mark"
+                            Classes.danger="{Binding DotDanger}"
+                            Classes.refusing="{Binding DotDanger}"
+                            Classes.stopped="{Binding DotStopped}"
+                            ToolTip.Tip="{Binding DotWords}"
+                            IsVisible="{Binding ShowsDot}" />
+                    <TextBlock Grid.Column="4" Classes="place-count" Text="{Binding Count}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Separator DockPanel.Dock="Bottom" />
+
+            <ListBox Name="Nav"
+                     KeyboardNavigation.TabIndex="2"
+                     AutomationProperties.Name="{x:Static res:Strings.Places}"
+                     Classes="nav"
+                     ctl:ListRow.HeadingType="{x:Type shellvm:SectionRow}"
+                     ItemsSource="{Binding SidebarRows}"
+                     SelectedItem="{Binding SelectedSidebarRow}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.DataTemplates>
+                <DataTemplate DataType="shellvm:PlaceRow">
+                  <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Title}">
+                    <ctl:KpIcon Classes="place-icon" Icon="{Binding Icon}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding Count}" />
+                  </Grid>
+                </DataTemplate>
+                <DataTemplate DataType="shellvm:SectionRow">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="section-heading" VerticalAlignment="Bottom" Text="{Binding Title}" AutomationProperties.Name="{Binding Title}" />
+                    <Button x:Name="NewProjectButton" Grid.Column="1" Classes="ghost icon sm place-add" IsVisible="{Binding OffersNew}"
+                            Command="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).NewProjectCommand, FallbackValue={x:Null}}"
+                            ToolTip.Tip="{x:Static res:Strings.NewProject}" AutomationProperties.Name="{x:Static res:Strings.NewProject}">
+                      <ctl:KpIcon Classes="small" Icon="plus" />
+                    </Button>
+                  </Grid>
+                </DataTemplate>
+                <DataTemplate DataType="shellvm:ProjectRow">
+                  <Panel>
+                    <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsRenaming}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
+                      <ctl:KpIcon Classes="place-icon" Icon="box" />
+                      <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding CountText}" />
+                    </Grid>
+                    <projects:ProjectNameEdit DataContext="{Binding Renaming}" Count="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).CountText, FallbackValue={x:Null}}" IsVisible="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).IsRenaming, FallbackValue=False}" />
+                  </Panel>
+                </DataTemplate>
+                <DataTemplate DataType="shellvm:FolderRow">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Title}">
+                    <ctl:KpIcon Classes="place-icon" Icon="folder" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding Count}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.DataTemplates>
+            </ListBox>
+
+          </DockPanel>
+        </Border>
+
+        <!-- The icon rail below the rail's width or once the sidebar is hidden: the same places as icons, the counts hidden and the agent mark kept. -->
+        <Border Name="Rail" Grid.Column="0" Classes="side-pane rail" IsVisible="{Binding ShowsRail}">
+          <DockPanel KeyboardNavigation.TabNavigation="Local">
+            <ListBox Name="RailFoot"
+                     DockPanel.Dock="Bottom"
+                     KeyboardNavigation.TabIndex="2"
+                     AutomationProperties.Name="{x:Static res:Strings.Places}"
+                     Classes="rail foot"
+                     ItemsSource="{Binding FootPlaces}"
+                     SelectedItem="{Binding SelectedFootPlace}"
+                     ScrollViewer.VerticalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="shellvm:NavItem">
+                  <Panel Classes="rail-tile">
+                    <ctl:KpIcon Classes="rail-icon" Icon="{Binding Icon}" />
+                    <Border Name="RailAgentsMark" Classes="agent-mark rail-mark" IsVisible="{Binding HasAgentMark}" />
+                    <Border Name="RailAgentsDot"
+                            Classes="dot rail-mark"
+                            Classes.danger="{Binding DotDanger}"
+                            Classes.refusing="{Binding DotDanger}"
+                            Classes.stopped="{Binding DotStopped}"
+                            IsVisible="{Binding ShowsDot}" />
+                  </Panel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Separator DockPanel.Dock="Bottom" />
+            <ListBox Name="RailNav"
+                     KeyboardNavigation.TabIndex="1"
+                     AutomationProperties.Name="{x:Static res:Strings.Places}"
+                     Classes="rail"
+                     ItemsSource="{Binding RailRows}"
+                     SelectedItem="{Binding SelectedRailRow}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.DataTemplates>
+                <DataTemplate DataType="shellvm:PlaceRow">
+                  <ctl:KpIcon Classes="rail-icon" Icon="{Binding Icon}" />
+                </DataTemplate>
+                <DataTemplate DataType="shellvm:SectionRow">
+                  <ctl:KpIcon Classes="rail-icon" Icon="{Binding Icon}" />
+                </DataTemplate>
+              </ListBox.DataTemplates>
+            </ListBox>
+          </DockPanel>
+        </Border>
+
+        <Grid Grid.Column="1" Name="ContentColumn" Classes="content-column" RowDefinitions="Auto,Auto,Auto,*" Classes.own-panes="{Binding DrawsOwnPanes}">
+
+          <!-- A screen under a place, such as History under Agents, goes back up to it. -->
+          <!-- A row of its own, so nothing a page scrolls can sit under the link or be hidden by it; the screens under a place keep 16 less at their top for this. -->
+          <Border Grid.Row="0"
+                  Name="BackStrip"
+                  IsVisible="{Binding HasBack}">
+            <Button Name="Back"
+                    Classes="ghost sm back-link"
+                    AutomationProperties.Name="{Binding BackTitle, StringFormat={x:Static res:Strings.BackToValue}}"
+                    Command="{Binding BackCommand}">
+              <StackPanel>
+                <ctl:KpIcon Classes="small" Icon="chevron-left" />
+                <TextBlock Text="{Binding BackTitle}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </Border>
+
+          <!-- Until a screen draws its own title (Destination.OwnsHeader), the shell draws it. -->
+          <TextBlock Grid.Row="1"
+                     Classes="h1 shell-title"
+                     Text="{Binding CurrentTitle}"
+                     IsVisible="{Binding ShowsHeader}" />
+
+          <Border Grid.Row="3" Name="ContentArea" Classes="content" Classes.padded="{Binding ShowsHeader}">
+            <ContentControl Content="{Binding Content}" />
+          </Border>
+
+        </Grid>
+      </Grid>
+      <!-- A save that could not be merged takes precedence over the update notice. -->
+      <StackPanel Grid.Row="2" Name="FootStrips">
+        <!-- The merge notice names the changes kept from the other save. -->
+        <Border Name="MergeStrip" Classes="strip" IsVisible="{Binding HasMergeNotice}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ctl:KpIcon Classes="small muted" Icon="refresh-cw" VerticalAlignment="Center" />
+            <TextBlock ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="{Binding NoticeMachineNames}" Grid.Column="1"
+                       Name="MergeNotice"
+                       ctl:Announcer.Says="{Binding Notice}"
+                       Text="{Binding Notice}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="2"
+                    Name="DismissMerge"
+                    Classes="icon ghost sm"
+                    Command="{Binding DismissNoticeCommand}"
+                    ToolTip.Tip="{x:Static res:Strings.Close}"
+                    AutomationProperties.Name="{x:Static res:Strings.CloseThisMessage}">
+              <ctl:KpIcon Classes="small" Icon="x" />
+            </Button>
+          </Grid>
+        </Border>
+        <Border Name="VaultChangedStrip" Classes="strip danger" IsVisible="{Binding HasVaultChanged}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ctl:KpIcon Classes="small" Icon="alert-triangle" VerticalAlignment="Center" />
+            <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
+                       Name="VaultChanged"
+                       Text="{Binding VaultChanged}"
+                       ToolTip.Tip="{Binding VaultChangedDetail}"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Classes="strip-links">
+              <Button Name="SaveOverFile" Classes="link" Content="{x:Static res:Strings.SaveWhatsOpenHere}" IsVisible="{Binding OffersSaveOverFile}" Command="{Binding SaveOverFileCommand}" />
+              <Button Name="Reload" Classes="link" Content="{x:Static res:Strings.Reload}" Command="{Binding ReloadCommand}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+        <!-- The app's update, ready, refused or just installed; it waits while a toast shows, one at a time, and comes back after. -->
+        <Panel IsVisible="{Binding ShowsUpdateNotice}">
+          <shell:UpdateNoticeView DataContext="{Binding Updates}" />
+        </Panel>
+        <!-- A tag that starts env: and breaks the grammar puts its item in no project: Projects says so here, one at a time, with the one thing to do about it. -->
+        <ContentControl Name="IgnoredTagStrip" Content="{Binding Content}">
+          <ContentControl.DataTemplates>
+            <DataTemplate DataType="projectsvm:EnvSetsViewModel">
+              <Border Classes="strip warn" IsVisible="{Binding HasIgnoredTag}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <ctl:KpIcon Classes="small" Icon="alert-triangle" VerticalAlignment="Center" />
+                  <TextBlock Name="IgnoredTag" Classes="with-code" Grid.Column="1" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="{Binding IgnoredTag.MachineNames, FallbackValue={x:Null}}"
+                             Text="{Binding IgnoredTag.Sentence, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding IgnoredTag.Sentence, FallbackValue={x:Null}}"
+                             TextWrapping="Wrap" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="2" Classes="strip-links">
+                    <Button Name="ChangeIgnoredTag" Classes="link" Content="{Binding IgnoredTag.ActLabel, FallbackValue={x:Null}}" Command="{Binding IgnoredTag.Act, FallbackValue={x:Null}}" />
+                    <Button Name="CloseIgnoredTag" Classes="icon ghost sm" Command="{Binding IgnoredTag.Close, FallbackValue={x:Null}}"
+                            ToolTip.Tip="{x:Static res:Strings.Close}" AutomationProperties.Name="{x:Static res:Strings.CloseThisMessage}">
+                      <ctl:KpIcon Classes="small" Icon="x" />
+                    </Button>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+            <!-- Any other screen has none, and never draws itself again here. -->
+            <DataTemplate DataType="mvvm:ObservableObject">
+              <Panel />
+            </DataTemplate>
+          </ContentControl.DataTemplates>
+        </ContentControl>
+        <!-- End affects only grants that expire on lock. Saved rules can be reviewed separately. -->
+        <Border Name="AccessStrip" Classes="strip" DataContext="{Binding AccessStrip}" IsVisible="{Binding IsShown}"
+                x:DataType="shellvm:AccessStripViewModel" AutomationProperties.Name="{x:Static res:Strings.AgentAccessStrip}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <Border Classes="agent-mark" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Name="AccessSentence" Text="{Binding Sentence}" ctl:Announcer.Says="{Binding Sentence}"
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Classes="strip-links">
+              <TextBlock Name="AccessSavedRules" Text="{Binding SavedRules}" IsVisible="{Binding HasSavedRules}" VerticalAlignment="Center" />
+              <Button Name="ReviewAccess" Classes="link" Content="{x:Static res:Strings.Review}" Command="{Binding ReviewCommand}" />
+              <Button Name="EndAccess" Classes="link danger" Content="{x:Static res:Strings.End}" IsVisible="{Binding OffersEnd}" Command="{Binding EndCommand}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Grid>
+
+    <!-- Float notices over the content so a new notice never shifts a control under the pointer. -->
+    <StackPanel Name="Notices"
+                Classes="notices"
+                Margin="{x:Static shell:WindowChrome.NoticeMargin}">
+
+      <shell:CaptureWarningView DataContext="{Binding CaptureWarning}" />
+      <shell:UpdateResultView DataContext="{Binding Updates}" />
+
+      <!-- Keep restore and upgrade details below the summary so the backup link stays in view. -->
+      <ctl:ToastBox Name="ShellNotice" Classes="info" IsVisible="{Binding HasToastNotice}"
+                    Message="{Binding NoticeHeadline}" Details="{Binding NoticeDetails}"
+                    ActionText="{x:Static res:Strings.ShowBackup}" ShowsAction="{Binding ShowsUpgradeBackup}" ActionCommand="{Binding ShowBackupCommand}"
+                    DismissCommand="{Binding DismissNoticeCommand}" />
+
+      <!-- The screen in view's own notices, each drawn here by its screen's template; a screen with none draws nothing. -->
+      <ContentControl Name="ScreenNotices" Content="{Binding Content}">
+        <ContentControl.DataTemplates>
+
+          <DataTemplate DataType="itemsvm:EntriesViewModel">
+            <StackPanel Classes="toast-list">
+              <!-- What the last change did, and the way back while nothing has been written since. -->
+              <ctl:ToastBox Name="EntryNotice" IsVisible="{Binding HasNotice}" Message="{Binding Notice}"
+                            Classes.deletion="{Binding NoticeIsDeletion}" Classes.success="{Binding !NoticeIsDeletion}"
+                            ActionText="{x:Static res:Strings.Undo}" ShowsAction="{Binding OffersUndoKey}" ActionCommand="{Binding UndoCommand}"
+                            ActionTip="{x:Static plat:ShortcutText.UndoHint}" KeyText="{x:Static plat:ShortcutText.UndoKey}"
+                            DismissCommand="{Binding DismissNoticeCommand}" />
+              <ctl:ToastBox Name="EntriesError" Classes="danger" IsVisible="{Binding HasError}"
+                            Message="{Binding Error}" DismissCommand="{Binding DismissErrorCommand}" />
+            </StackPanel>
+          </DataTemplate>
+
+          <DataTemplate DataType="projectsvm:EnvSetsViewModel">
+            <StackPanel Classes="toast-list">
+              <ctl:ToastBox Classes="danger" IsVisible="{Binding HasError}" Message="{Binding Error}" DismissCommand="{Binding DismissErrorCommand}" />
+              <ctl:ToastBox Classes="info" IsVisible="{Binding HasNotice}" Message="{Binding Notice}" DismissCommand="{Binding DismissNoticeCommand}" />
+
+              <ContentControl Content="{Binding OpenProject}">
+                <ContentControl.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="HasOpenProject" />
+                    <Binding Path="!IsAdding" />
+                  </MultiBinding>
+                </ContentControl.IsVisible>
+                <ContentControl.DataTemplates>
+                  <DataTemplate DataType="projectsvm:EnvProjectViewModel">
+                    <StackPanel Classes="toast-list">
+                      <!-- A plain .env in the folder with names the stage lacks: offered once per opening, asked before anything moves. -->
+                      <ctl:ToastBox Name="MoveBanner" Icon="file" MessageWords=".env" Message="{Binding Folder.BannerText}" MessageTip="{Binding Folder.FolderTip}"
+                                    ActionText="{x:Static res:Strings.MoveIntoKeypasteLabel}" ActionCommand="{Binding Folder.BeginMoveCommand}"
+                                    DismissCommand="{Binding Folder.DismissCommand}">
+                        <ctl:ToastBox.IsVisible>
+                          <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="Folder.OffersMove" />
+                            <Binding Path="!Folder.IsReviewingMove" />
+                            <Binding Path="!Paste.IsPreviewing" />
+                          </MultiBinding>
+                        </ctl:ToastBox.IsVisible>
+                      </ctl:ToastBox>
+
+                      <!-- What the open project's record could not match back after an edit in another app. -->
+                      <ctl:ToastBox Name="RecordNotice" Classes="info" IsVisible="{Binding HasRecordNotice}"
+                                    Message="{Binding RecordNotice}" DismissCommand="{Binding DismissRecordNoticeCommand}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ContentControl.DataTemplates>
+              </ContentControl>
+            </StackPanel>
+          </DataTemplate>
+
+          <DataTemplate DataType="itemsvm:TrashViewModel">
+            <StackPanel Classes="toast-list">
+              <ctl:ToastBox Classes="success" IsVisible="{Binding HasNotice}" Message="{Binding Notice}" DismissCommand="{Binding DismissNoticeCommand}" />
+              <ctl:ToastBox Classes="danger" IsVisible="{Binding HasError}" Message="{Binding Error}" DismissCommand="{Binding DismissErrorCommand}" />
+            </StackPanel>
+          </DataTemplate>
+
+          <!-- The empty log is shown on the screen. Closing a warning here leaves the log untouched. -->
+          <DataTemplate DataType="securityvm:LogViewModel">
+            <ctl:ToastBox Name="LogNotice" IsVisible="{Binding HasNotice}" Message="{Binding Message}"
+                          Classes.info="{Binding !IsBroken}" Classes.warn="{Binding IsBroken}"
+                          ActionText="{x:Static res:Strings.KeepThisLog}" ShowsAction="{Binding OffersKeepLog}"
+                          ActionTip="{x:Static res:Strings.KeepThisLogTip}" ActionCommand="{Binding KeepThisLogCommand}"
+                          DismissCommand="{Binding DismissNoticeCommand}" />
+          </DataTemplate>
+
+          <!-- Last, so it answers only a screen none of the templates above draws: nothing, never the screen itself again. A screen is a
+               view model, never a string, so a button's words inside a notice still draw as words. -->
+          <DataTemplate DataType="mvvm:ObservableObject">
+            <Panel />
+          </DataTemplate>
+        </ContentControl.DataTemplates>
+      </ContentControl>
+    </StackPanel>
+
+    <!-- Share…, from an item's ⋯ menu, modal over the whole window. -->
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasShare}">
+      <ctl:SheetBackdrop.View>
+        <sheetsv:ShareDialogView DataContext="{Binding Share}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
+
+    <!-- A share link opened in keypaste, from its page or File › Open share link…, modal over the whole window. -->
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasReceived}">
+      <ctl:SheetBackdrop.View>
+        <sheetsv:ReceiveShareView DataContext="{Binding Received}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
+
+    <!-- The one generator's popover: on its own from Generate ▾, or at a field of New item, the open item or a project. -->
+    <!-- Its DataContext is its own choice of the four, so each reads the shell's. -->
+    <gen:GeneratorPopover>
+      <gen:GeneratorPopover.DataContext>
+        <MultiBinding Converter="{x:Static shell:FirstOpen.Generator}">
+          <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).GeneratorPopover" />
+          <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).EntriesInView.NewItem.GeneratorPopover" />
+          <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).EntriesInView.Detail.GeneratorPopover" />
+          <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ProjectsInView.OpenProject.GeneratorPopover" />
+        </MultiBinding>
+      </gen:GeneratorPopover.DataContext>
+    </gen:GeneratorPopover>
+
+    <!-- Generate ▾ › History…: the vault's generator history, modal over the whole window. -->
+    <Border Classes="backdrop" IsVisible="{Binding HasGeneratorHistory}">
+      <gen:GeneratorHistoryView DataContext="{Binding GeneratorHistory}" />
+    </Border>
+
+    <!-- The import and export sheets, which come before the import dialogs and the save dialog. -->
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasImportSheet}">
+      <ctl:SheetBackdrop.View>
+        <sheetsv:ImportSheetView DataContext="{Binding ImportSheet}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasExportSheet}">
+      <ctl:SheetBackdrop.View>
+        <sheetsv:ExportSheetView DataContext="{Binding ExportSheet}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
+
+    <!-- The import dialogs, modal over the whole window: a KeePass database's, or another app's export's. -->
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasKdbxImport}">
+      <ctl:SheetBackdrop.View>
+        <sheetsv:KdbxImportView DataContext="{Binding Import}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasExportImport}">
+      <ctl:SheetBackdrop.View>
+        <sheetsv:ExportImportView DataContext="{Binding ExportImport}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
+
+
+    <!-- A save waiting for the YubiKey. Modal, so nothing else is edited while the save is half done. -->
+    <Border Classes="backdrop" IsVisible="{Binding IsWaitingForTouch}">
+      <!-- Keep Cancel available while the hardware key confirms the save. -->
+      <ctl:SheetBox Name="TouchDialog" Classes="sheet touch">
+        <StackPanel>
+          <TextBlock Text="{x:Static res:Strings.TouchYourYubiKey}" Classes="dialog-title" />
+          <TextBlock Classes="sheets-sub" Text="{x:Static res:Strings.TheVaultIsSavedOnceTheKeyX6aa2e0}" />
+          <ctl:Note Classes="touch-key">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ctl:KpIcon Classes="small muted" Icon="usb" />
+              <TextBlock Grid.Column="1" Classes="note-text" Text="{Binding TouchKeyLabel}" />
+              <ctl:Spinner Grid.Column="2" />
+            </Grid>
+          </ctl:Note>
+          <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="1">
+              <Button Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelTouchCommand}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </ctl:SheetBox>
+    </Border>
+
+    <!-- Asked before a place change or an Escape loses what was typed. Above every other dialog, since Share's Escape asks too. -->
+    <Border Classes="backdrop" IsVisible="{Binding HasDiscardPrompt}">
+      <!-- The heading and confirmation button name the same action. -->
+      <ctl:SheetBox Name="DiscardDialog"
+              Classes="sheet"
+              KeyboardNavigation.TabNavigation="Cycle">
+        <StackPanel Classes="sheet-body">
+          <TextBlock Name="DiscardPrompt" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding DiscardPrompt}" />
+          <ctl:Note>
+            <TextBlock Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{x:Static res:Strings.WhatYouTypedHasNotBeenSaved}" />
+          </ctl:Note>
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="1">
+              <Button Name="KeepDraft" Content="{x:Static res:Strings.Cancel}" Command="{Binding KeepDraftCommand}" />
+              <Button Name="ConfirmDiscard" Classes="danger" Content="{x:Static res:Strings.Discard}" Command="{Binding ConfirmDiscardCommand}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </ctl:SheetBox>
+    </Border>
+
+    <!-- New folder…, Rename folder… and Delete folder…: a name, or a deletion asked first with Cancel first and the action named by its result last. -->
+    <Border Classes="backdrop" IsVisible="{Binding HasFolderPrompt}">
+      <ctl:SheetBox Name="FolderDialog"
+              Classes="sheet"
+              DataContext="{Binding FolderPrompt}"
+              x:DataType="shellvm:FolderPrompt"
+              KeyboardNavigation.TabNavigation="Cycle">
+        <StackPanel Classes="sheet-body">
+          <TextBlock Name="FolderPromptHeading" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Heading}" />
+          <ctl:Note IsVisible="{Binding HasDetail}">
+            <TextBlock Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{Binding Detail}" />
+          </ctl:Note>
+          <StackPanel Classes="labelled" IsVisible="{Binding AsksName}">
+            <TextBlock Classes="label" Text="{x:Static res:Strings.FolderName}" />
+            <TextBox Name="FolderName" Classes="field" DataValidationErrors.HasErrors="{Binding HasProblem}" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.FolderName}" MaxLength="128" />
+          </StackPanel>
+          <TextBlock Name="FolderProblem" Classes="caption danger" TextWrapping="Wrap" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="1">
+              <Button Name="CancelFolder" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
+              <Button Name="ConfirmFolder" Classes.danger="{Binding IsDanger}" Classes.primary="{Binding AsksName}" IsDefault="{Binding AsksName}" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </ctl:SheetBox>
+    </Border>
+
+    <!-- The smart group editor: a name, conditions every listed item meets, and the count of what meets them now. -->
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasSmartGroupEditor}">
+      <ctl:SheetBackdrop.View>
+        <searchviews:SmartGroupEditorView DataContext="{Binding SmartGroupEditor}" />
+      </ctl:SheetBackdrop.View>
+    </ctl:SheetBackdrop>
+
+    <!-- A file or an item being dragged: what it would land on, and what it would do. -->
+    <ctl:DropCue Name="Cue" />
+
+    <!-- A file the system or a second start named. Asked because only the person may lock this vault for it, so Cancel holds the keyboard and Return is not the action. -->
+    <Border Classes="backdrop" IsVisible="{Binding HasHandedPrompt}">
+      <ctl:SheetBox Name="HandedDialog"
+              Classes="sheet"
+              KeyboardNavigation.TabNavigation="Cycle">
+        <StackPanel Classes="sheet-body">
+          <TextBlock Name="HandedPrompt" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding HandedPrompt}" />
+          <TextBlock Name="HandedLocation" Classes="mono muted size-12" TextWrapping="Wrap" Text="{Binding HandedLocation}" />
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.KeypasteWasAskedToOpenThisFileX50ed11}" />
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="1">
+              <Button Name="KeepVault" Content="{x:Static res:Strings.Cancel}" Command="{Binding KeepVaultCommand}" />
+              <Button Name="LockAndOpen" Content="{x:Static res:Strings.LockAndOpen}" Command="{Binding LockAndOpenCommand}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </ctl:SheetBox>
+    </Border>
+
+    <!-- ToastClearance lets the last row scroll clear of both notices and toasts without resizing the content. -->
+    <StackPanel Name="ToastStack"
+                Classes="toasts"
+                Margin="{x:Static shell:WindowChrome.NoticeMargin}">
+
+      <!-- Never KpDanger: a working auto-clear is the most normal thing this feature does. -->
+      <!-- What was copied, when the clipboard clears and Clear now (424). -->
+      <ctl:ToastBox Name="ClipboardToast" IsVisible="{Binding Clipboard.IsVisible}"
+                    Message="{Binding Clipboard.Message}" Countdown="{Binding Clipboard.Countdown}"
+                    ActionText="{x:Static res:Strings.ClearNow}" ShowsAction="{Binding Clipboard.IsCounting}"
+                    ActionCommand="{Binding Clipboard.ClearNowCommand}" DismissCommand="{Binding Clipboard.DismissCommand}" />
+
+      <!-- Each saved attachment keeps its own dismissal. When the stack fills, the reports scroll above the strips. -->
+      <ScrollViewer Name="Reports" Classes="reports" Focusable="False" IsVisible="{Binding Toasts.Shown.Count}"
+                    HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" ScrollChanged="ReportsScrolled">
+        <ItemsControl ItemsSource="{Binding Toasts.Shown}" ItemTemplate="{StaticResource Report}" ClipToBounds="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Classes="toast-list" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <!-- Outside the reports that scroll, so nothing moves it out of view while its time runs. -->
+      <ItemsControl Name="LostChange" ItemsSource="{Binding Toasts.Lost}" ItemTemplate="{StaticResource Report}"
+                    IsVisible="{Binding Toasts.Lost.Count}" ClipToBounds="False" />
+
+    </StackPanel>
+
+    <!-- Help › Uninstall keypaste…, as a dialog on the modal backdrop over the window. -->
+    <Panel IsVisible="{Binding Removal, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <sheetsv:ComputerRemovalDialog DataContext="{Binding Removal}" />
+    </Panel>
+
+  </Panel>
+
+</UserControl>

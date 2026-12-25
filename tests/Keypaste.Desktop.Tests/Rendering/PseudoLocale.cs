@@ -3,7 +3,7 @@ using System.Resources;
 using Avalonia;
 using Avalonia.Styling;
 using Keypaste.Desktop.Resources;
-using Keypaste.Desktop.Theme;
+using Keypaste.Desktop.Theme.Patterns;
 
 namespace Keypaste.Desktop.Tests.Rendering;
 

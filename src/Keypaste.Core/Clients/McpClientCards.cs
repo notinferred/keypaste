@@ -1,6 +1,5 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
-using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Ipc;
 
 namespace Keypaste.Core.Clients;
@@ -42,6 +41,9 @@ public sealed record McpClientCard(
 
     /// <summary>What a found tool's own configuration starts for keypaste, or null when it holds none or it cannot be read.</summary>
     public McpEntryLaunch? Launch { get; init; }
+
+    /// <summary>The file a found tool's configuration was read from, or null for a tool set up by its own command that names none.</summary>
+    public string? Configuration { get; init; }
 
     /// <summary>Each live session: the folder it says it runs in, display only (T-3), and when it last asked.</summary>
     public IReadOnlyList<McpClientSession> Sessions { get; init; } = [];
@@ -119,7 +121,7 @@ public static class McpClientCards
             var draft = Card(key, Nonempty(client.Label), client.Name);
             draft.Connections++;
             draft.Sessions.Add(new McpClientSession(
-                client.Folder is { Length: > 0 } folder ? EntryNameSanitizer.Sanitize(folder, AttachClient.MaximumLength).Text : null,
+                client.Folder is { Length: > 0 } folder ? EntryNameSanitizer.SanitizePath(folder, maximumLength: AttachClient.MaximumLength).Text : null,
                 client.LastRequestAt));
 
             draft.Seen(client.LastRequestAt);
@@ -127,12 +129,9 @@ public static class McpClientCards
 
         foreach (var entry in audit)
         {
-            // A token run and a run --session name themselves like a client but have no bridge. The token
-            // run is matched on its method, which a bridge's line never has; an unlabelled bridge asserting
-            // the runner's name only hides its own card.
+            // A run from a terminal, the shell hook or a token names a client but has no bridge.
             if (!_bridgeTools.Contains(entry.Tool)
-                || string.Equals(entry.Method, "token", StringComparison.Ordinal)
-                || (entry.Label.Length == 0 && string.Equals(entry.Name, RequestRecords.SessionRunner, StringComparison.Ordinal))
+                || entry.Actor != AuditActor.Agent
                 || !string.Equals(entry.Vault, vaultKey, StringComparison.Ordinal)
                 || entry.At is not { } at
                 || now - at > SeenWindow
@@ -171,6 +170,7 @@ public static class McpClientCards
             {
                 Sessions = draft.Sessions,
                 Launch = draft.Finding?.Reading?.Launch,
+                Configuration = draft.Finding?.Reading?.Path,
                 Tool = draft.Finding?.Tool ?? McpClientCatalog.All.FirstOrDefault(known => string.Equals(known.Id, draft.Label, StringComparison.Ordinal)),
                 Presence = draft.Finding?.Presence,
             };

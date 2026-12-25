@@ -35,7 +35,6 @@ public sealed class VaultUpgradeTests : IDisposable
     public void The_upgrade_keeps_a_copy_then_converts_every_shape_and_writes_the_version()
     {
         var project = ProjectIdsBefore();
-        AddImportRecord();
         var before = File.ReadAllBytes(_path);
 
         VaultUpgradeReport report;
@@ -98,7 +97,6 @@ public sealed class VaultUpgradeTests : IDisposable
             ["KEY=sk-live-1", "URL=https://api.shop.example", "DB=postgres://shop:pw@db.example/shop"],
             resolved.Variables.Select(variable => $"{variable.Key}={variable.Value}"));
 
-        Assert.Equal([new EntryName("env/shop", "API_KEY")], ImportRecords.Latest(upgraded, "shop", DateTimeOffset.UtcNow, "home-1")!.Added.Select(added => added.Entry));
         Assert.Equal(FieldReferences.To(new EntryName("env/shop", "API_KEY") { Uuid = apiKey }, "API_KEY"), upgraded.ReadField(UpgradeFixture.Deploy, "SHOP_KEY"));
     }
 
@@ -111,7 +109,7 @@ public sealed class VaultUpgradeTests : IDisposable
         }
 
         var kept = VaultBackups.List(_path).Count(backup => backup.KeptApart);
-        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, """[{"name":"Region","type":"multiline"}]""");
+        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, $"[{UpgradeFixture.Multiline("Region", "eu")}]");
 
         using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
         {
@@ -306,12 +304,174 @@ public sealed class VaultUpgradeTests : IDisposable
     {
         using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
         VaultUpgrade.Run(vault);
-        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, """[{"name":"Region","type":"multiline"}]""");
+        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, $"[{UpgradeFixture.Multiline("Region", "eu")}]");
 
         using var reloaded = vault.Reload();
 
+        Assert.Equal(VaultSaveStatus.Saved, reloaded.SaveState().Status);
         Assert.Equal(new EntryField("Region", false, false) { Type = FieldType.Note }, reloaded.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Region"));
     }
+
+    /// <summary>A reload that finds the first upgrade, which an unlock asks about, writes nothing.</summary>
+    [Fact]
+    public void A_reload_never_writes_the_first_upgrade()
+    {
+        var earlier = File.ReadAllBytes(_path);
+        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        VaultUpgrade.Run(vault);
+        File.WriteAllBytes(_path, earlier);
+
+        using var reloaded = vault.Reload();
+
+        Assert.Equal(VaultSaveStatus.Unsaved, reloaded.SaveState().Status);
+        Assert.Equal(earlier, File.ReadAllBytes(_path));
+    }
+
+    /// <summary>
+    /// A merge with a file from before the upgrade put back saves the upgrade with what it takes from the open copy, whose person agreed to it;
+    /// one that takes nothing leaves the file as it is.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_merge_with_a_file_from_before_the_upgrade_saves_it_only_with_something_from_the_open_copy(bool takes)
+    {
+        var path = Path.Combine(_directory, "earlier.kdbx");
+        using (var made = ClaimedVault.Create(path, UpgradeFixture.Password))
+        {
+            made.AddEntry(new VaultEntry { Title = "site", Password = "x" });
+            made.Save();
+        }
+
+        ForeignEdit.InFile(path, UpgradeFixture.Password, database => database.RootGroup.CustomData.Remove(VaultFormat.Key));
+        var earlier = File.ReadAllBytes(path);
+        using var vault = ClaimedVault.Open(path, UpgradeFixture.Password);
+        Assert.True(VaultUpgrade.AsksFirst(vault));
+        VaultUpgrade.Run(vault);
+
+        if (takes)
+        {
+            vault.AddEntry(new VaultEntry { Title = "mine", Password = "y" });
+            vault.Save();
+        }
+
+        File.WriteAllBytes(path, earlier);
+
+        var merged = vault.MergeAnotherSave();
+        using var copy = merged.Copy!;
+
+        Assert.Equal(takes ? VaultMergeSaveOutcome.Saved : VaultMergeSaveOutcome.Updated, merged.Outcome);
+        Assert.Equal(takes ? VaultSaveStatus.Saved : VaultSaveStatus.Unsaved, copy.SaveState().Status);
+        Assert.Equal(!takes, earlier.AsSpan().SequenceEqual(File.ReadAllBytes(path)));
+    }
+
+    /// <summary>A reload whose conversion cannot be saved still gives what the file holds, and says it is unsaved.</summary>
+    [Fact]
+    public void A_reload_that_cannot_save_what_it_converted_gives_it_unsaved()
+    {
+        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        VaultUpgrade.Run(vault);
+        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, """[{"name":"Region","type":"multiline"}]""");
+        vault.AddBeforeEachSave(_ => throw new VaultException("There is not enough space on the disk."));
+
+        using var reloaded = vault.Reload();
+
+        Assert.Equal(VaultSaveStatus.Unsaved, reloaded.SaveState().Status);
+        Assert.Equal(FieldType.Note, reloaded.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Region").Type);
+    }
+
+    /// <summary>The upgrade hides no note the person typed, whatever 1.0.2 masked: not on the item, in its versions or on a variable's own item. One it only guesses stays hidden, unless its name holds no secret.</summary>
+    [Fact]
+    public void A_typed_note_102_masked_is_readable_after_the_upgrade_and_search_finds_it()
+    {
+        var path = UpgradeFixture.CopyNotes(_directory);
+        EntryName router = new("home", "Router");
+
+        using (var vault = ClaimedVault.Open(path, UpgradeFixture.Password))
+        {
+            Assert.NotNull(VaultUpgrade.Run(vault));
+        }
+
+        using var upgraded = ClaimedVault.Open(path, UpgradeFixture.Password);
+        Assert.Equal(["Steps"], Hidden(upgraded, router));
+        Assert.All(upgraded.Fields(router)!, field => Assert.Equal(FieldType.Note, field.Type));
+        Assert.False(upgraded.NotesField(router)!.IsMarkedHidden);
+
+        var versions = upgraded.ReadHistory(router)!.SelectMany(version => version.CustomFields).Where(field => field.Name == "Recovery").ToList();
+        Assert.Contains(versions, field => field.IsProtected);
+        Assert.All(versions, field => Assert.Equal((FieldType.Note, false), (field.Type!.Value, FieldTypes.StartsHidden(field, ItemKind.None))));
+
+        Assert.Empty(Hidden(upgraded, new EntryName("env/shop", "RELEASE_NOTES")));
+        Assert.Equal(["BANNER"], Hidden(upgraded, new EntryName("env/shop", "BANNER")));
+
+        Assert.Single(upgraded.SearchShown("\"fourth recovery line\""));
+        Assert.Empty(upgraded.SearchShown("\"first step\""));
+        Assert.Single(upgraded.SearchShown("\"first release line\""));
+        Assert.Single(upgraded.SearchShown("\"first plan line\""));
+        Assert.Single(upgraded.SearchShown("\"first street line\""));
+    }
+
+    /// <summary>1.0.2 stopped showing a Multi-line field once another app changed its value; as a Note it is readable either way.</summary>
+    [Theory]
+    [InlineData("eu")]
+    [InlineData("us")]
+    public void A_multiline_field_is_readable_after_the_upgrade_whether_or_not_another_app_changed_its_value(string typed)
+    {
+        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, $"[{UpgradeFixture.Multiline("Region", typed)}]");
+
+        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        VaultUpgrade.Run(vault);
+
+        Assert.Equal((FieldType.Note, false), vault.Fields(UpgradeFixture.Stripe)!.Where(field => field.Name == "Region").Select(field => (field.Type!.Value, field.IsMarkedHidden)).Single());
+    }
+
+    /// <summary>A 1.0.2 peer that writes a variable back onto the home item, where the person hid it: its own item takes the value and the hide.</summary>
+    [Fact]
+    public void A_hidden_note_written_back_onto_a_home_item_hides_it_on_its_own_item()
+    {
+        EntryName own = new("env/shop", "API_KEY");
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            VaultUpgrade.Run(vault);
+            vault.EditItem(own, new ItemEdit { Fields = [new FieldEdit("API_KEY", "API_KEY", Type: FieldType.Note)] });
+            vault.AddEntry(new VaultEntry { GroupPath = "env/shop", Title = ".env", Username = "", Password = "", Notes = "" });
+            vault.SetFields(UpgradeFixture.Home, [new FieldWrite("API_KEY", "one\ntwo", true)]);
+            vault.AddTag(UpgradeFixture.Home, "env:shop");
+            vault.Save();
+        }
+
+        // The home item the first upgrade retired is in the Trash under the same title.
+        ForeignEdit.InFile(_path, UpgradeFixture.Password, database => database.RootGroup.GetEntries(true)
+            .Single(entry => entry.Strings.ReadSafe("API_KEY") == "one\ntwo").CustomData.Set("keypaste.fields", """[{"name":"API_KEY","type":"multiline"}]"""));
+        ForeignEdit.InFile(_path, UpgradeFixture.Password, database => database.RootGroup.GetEntries(true)
+            .Single(entry => entry.Strings.ReadSafe("API_KEY") == "one\ntwo").CustomData.Set("keypaste.hidden-notes", """["API_KEY"]"""));
+
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            Assert.NotNull(VaultUpgrade.Run(vault));
+            Assert.Equal("one\ntwo", vault.ReadField(own, "API_KEY"));
+            Assert.Equal(["API_KEY"], Hidden(vault, own));
+        }
+    }
+
+    /// <summary>An import converts in memory, and a note the person typed arrives readable though 1.0.2 masked it.</summary>
+    [Fact]
+    public void An_import_brings_a_typed_note_102_masked_in_readable()
+    {
+        var target = Path.Combine(_directory, "target.kdbx");
+        using var vault = ClaimedVault.Create(target, "target-pw");
+        using (var source = Import.KdbxImport.Open(UpgradeFixture.CopyNotes(_directory), UpgradeFixture.Password, null))
+        {
+            source.ApplyTo(vault, source.DefaultPlan(vault, "imported"));
+        }
+
+        var router = EntryName.Of(vault.ReadEntries().Single(entry => entry.Title == "Router"));
+        Assert.All(vault.Fields(router)!, field => Assert.Equal(FieldType.Note, field.Type));
+        Assert.Equal(["Steps"], Hidden(vault, router));
+    }
+
+    private static string[] Hidden(Vault vault, EntryName name) =>
+        [.. vault.Fields(name)!.Where(field => FieldTypes.StartsHidden(field, vault.Find(name)!.Kind)).Select(field => field.Name).Order(StringComparer.Ordinal)];
 
     /// <summary>Importing a vault 1.0.2 wrote brings its items in as this keypaste keeps them; one a newer keypaste wrote is refused.</summary>
     [Fact]
@@ -342,16 +502,5 @@ public sealed class VaultUpgradeTests : IDisposable
         var record = ProjectRecords.Find(vault, "shop")!;
         var home = vault.Find(UpgradeFixture.Home)!.Uuid;
         return (record.Id, record.VariableId(home, "API_KEY")!, record.VariableId(home, "api_url")!);
-    }
-
-    /// <summary>Keeps the undo record of an import that added API_KEY to the home item, as the app's Import and convert kept one.</summary>
-    private void AddImportRecord()
-    {
-        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
-        ImportRecords.Keep(
-            vault,
-            new ImportRecord(string.Empty, DateTimeOffset.UtcNow, Path.Combine(_directory, ".env"), "shop", "dev", "home-1") { Added = [new ImportedVariable("API_KEY", UpgradeFixture.Home)] },
-            Encoding.UTF8.GetBytes("API_KEY=sk-live-1\n"));
-        vault.Save();
     }
 }

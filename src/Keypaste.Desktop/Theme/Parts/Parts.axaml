@@ -1,0 +1,1094 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    xmlns:platform="using:Keypaste.Desktop.Platform"
+                    xmlns:presentation="using:Keypaste.Desktop.Presentation"
+                    xmlns:res="using:Keypaste.Desktop.Resources">
+
+  <!-- Control themes for this app's own controls; ctl:EmptyState is what an empty list or page shows: one line and one link. Stock controls are restyled by class in
+       Controls/ (Buttons, Inputs, Lists) and Patterns/ (Surfaces, Typography). -->
+
+  <!-- A long text's first six lines, then Show all 4 under them, its words as far from the row's end as a line is. One of seven shows whole,
+       since the link would take the room of the line it hides. -->
+  <ControlTheme x:Key="{x:Type ctl:FoldedLines}" TargetType="ctl:FoldedLines">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel>
+          <ctl:FoldedLinesArea Name="PART_Area">
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" />
+          </ctl:FoldedLinesArea>
+          <ctl:ShowAllButton Name="PART_Toggle" Classes="link sm" HorizontalAlignment="Left" Margin="{StaticResource KpShowAllMargin}"
+                             IsOpen="{TemplateBinding IsOpen}" IsVisible="{TemplateBinding IsLong}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- A generator preview accepts a selection only while revealed. -->
+  <ControlTheme x:Key="{x:Type ctl:SelectableReveal}" TargetType="ctl:SelectableReveal">
+    <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Style Selector="^:shown">
+      <Setter Property="Focusable" Value="True" />
+      <Setter Property="Cursor" Value="Ibeam" />
+    </Style>
+  </ControlTheme>
+
+  <!-- A stored secret edited in place: drawn in the monospace with its caret, its digits and symbols tinted as a revealed value's are, and one dot per character while masked. -->
+  <ControlTheme x:Key="{x:Type ctl:SecretEditor}" TargetType="ctl:SecretEditor">
+    <Setter Property="Focusable" Value="True" />
+    <Setter Property="MinHeight" Value="{StaticResource KpSecretEditorHeight}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="CaretHeight" Value="{StaticResource KpCaretHeight}" />
+    <Setter Property="PlaceholderBrush" Value="{DynamicResource KpDim}" />
+    <Setter Property="PlaceholderFontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
+    <Setter Property="SymbolBrush" Value="{DynamicResource KpRevealSymbol}" />
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type ctl:MaskedInput}" TargetType="ctl:MaskedInput">
+    <!-- The eye's highlight reaches past the field's line; the value keeps its own clip. -->
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="MinHeight" Value="{StaticResource KpInputHeight}" />
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMask}" />
+    <Setter Property="Padding" Value="{DynamicResource KpFieldPadding}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Name="Lines">
+          <Border Name="ErrorFocus" IsHitTestVisible="False" />
+          <Border Name="Frame"
+                  Background="{DynamicResource TextControlBackground}"
+                  BorderBrush="{DynamicResource KpBorderControl}"
+                  BorderThickness="{StaticResource KpHairline}"
+                  CornerRadius="{DynamicResource KpRadiusSmall}"
+                  Padding="{TemplateBinding Padding}">
+            <Grid ColumnDefinitions="*,Auto">
+              <Panel>
+                <!-- The one editor: one dot per character and the caret among them; the placeholder while empty. -->
+                <ctl:SecretEditor Name="PART_Editor"
+                                  Sink="{TemplateBinding Sink}"
+                                  MaskedLength="{TemplateBinding MaskedLength}"
+                                  PlaceholderText="{TemplateBinding PlaceholderText}"
+                                  FontFamily="{TemplateBinding FontFamily}"
+                                  FontSize="{TemplateBinding FontSize}"
+                                  AlwaysMasked="True"
+                                  DrawsLines="{TemplateBinding DrawsLines}"
+                                  Foreground="{DynamicResource KpInk}" />
+                <!-- Draws nothing until its eye shows the value, which then stands where the dots stood, starting where they started. -->
+                <ctl:RevealedValue Name="PART_Revealed"
+                                   FontFamily="{TemplateBinding FontFamily}"
+                                   FontSize="{TemplateBinding FontSize}"
+                                   Foreground="{DynamicResource KpInk}"
+                                   VerticalAlignment="Center"
+                                   ClipToBounds="True"
+                                   KeepsMaskRoom="True"
+                                   IsHitTestVisible="False" />
+              </Panel>
+              <!-- The eye is drawn bare at the field's end: its icon ends where the value's room does, its 24 target centred on it and
+                   reaching 5 past, into the padding of a field that has some. -->
+              <ctl:RevealButton Name="PART_Eye"
+                                Grid.Column="1"
+                                Classes="icon ghost sm"
+                                Margin="{DynamicResource KpEyeOutset}"
+                                VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+
+    <!-- Selected by its class, since a small button's own size otherwise outranks this one. -->
+    <Style Selector="^ /template/ Button.icon#PART_Eye">
+      <Setter Property="Width" Value="{StaticResource KpEyeTarget}" />
+      <Setter Property="Height" Value="{StaticResource KpEyeTarget}" />
+      <Setter Property="MinHeight" Value="{StaticResource KpEyeTarget}" />
+    </Style>
+
+    <Style Selector="^:pointerover /template/ Border#Frame">
+      <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushPointerOver}" />
+    </Style>
+
+    <!-- A keyboard-first app whose focus is invisible is not keyboard-first. This is never
+         removed, and that is a review rule rather than a preference. -->
+    <Style Selector="^:focus-within /template/ Border#Frame">
+      <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+      <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+    </Style>
+
+    <Style Selector="^:disabled /template/ Border#Frame">
+      <Setter Property="Opacity" Value="{StaticResource KpDisabledOpacity}" />
+    </Style>
+    <!-- While the editor has the keyboard, it draws the revealed glyphs with the caret and selection. -->
+    <Style Selector="^:revealed /template/ ctl|SecretEditor#PART_Editor">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="^:editing-reveal /template/ ctl|RevealedValue#PART_Revealed">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+
+    <!-- Bare inside a cell, which draws its line and padding (Groups.axaml, FieldCell.in-place). -->
+    <Style Selector="^.bare">
+      <Setter Property="MinHeight" Value="{StaticResource KpBareInputHeight}" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="^.bare /template/ Border#Frame">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="^.bare:focus-within /template/ Border#Frame">
+      <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- A pane centres its message. A table keeps the message and any actions in the flow of its rows. -->
+  <ControlTheme x:Key="{x:Type ctl:EmptyState}" TargetType="ctl:EmptyState">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
+          <TextBlock Name="PART_Text"
+                     Text="{TemplateBinding Text}"
+                     TextAlignment="Center"
+                     VerticalAlignment="Center"
+                     TextWrapping="Wrap"
+                     ctl:MachineRuns.InText="True"
+                     ctl:MachineRuns.Words="{TemplateBinding MachineWords}"
+                     FontSize="{TemplateBinding FontSize}"
+                     Foreground="{TemplateBinding Foreground}" />
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Grid.Row="1"
+                            Margin="{StaticResource KpEmptyStateActionMargin}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:not(.table):not(.unselected)">
+      <Setter Property="MaxWidth" Value="{StaticResource KpEmptyStateMaxWidth}" />
+      <Setter Property="Margin" Value="{StaticResource KpEmptyStateMargin}" />
+    </Style>
+    <!-- Buttons for what is chosen, set apart from the line that counts it. -->
+    <Style Selector="^.buttons /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Margin" Value="{StaticResource KpEmptyStateButtonsMargin}" />
+    </Style>
+    <Style Selector="^.raised">
+      <Setter Property="Margin" Value="{StaticResource KpListEmptyMargin}" />
+    </Style>
+    <Style Selector="^.unselected /template/ TextBlock#PART_Text">
+      <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
+    </Style>
+    <Style Selector="^.table">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+    <Style Selector="^.table /template/ TextBlock#PART_Text">
+      <Setter Property="TextAlignment" Value="Start" />
+    </Style>
+    <Style Selector="^.table /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Margin" Value="{StaticResource KpEmptyStateInlineMargin}" />
+    </Style>
+    <Style Selector="^.table.caption">
+      <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    </Style>
+    <Style Selector="^.table.caption /template/ TextBlock#PART_Text">
+      <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
+    </Style>
+    <Style Selector="^.table.meta">
+      <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- Equal insets under the title bar centre the form and keep scrolling content clear of the logo and links. -->
+  <ControlTheme x:Key="{x:Type ctl:VaultScreen}" TargetType="ctl:VaultScreen">
+    <Setter Property="Background" Value="{DynamicResource KpPaneItem}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid RowDefinitions="Auto,*" Background="{TemplateBinding Background}">
+          <Border Height="{DynamicResource KpBarHeight}" BorderBrush="{DynamicResource KpLine}" BorderThickness="{StaticResource KpHairlineUnder}" />
+          <ctl:BrandLockup Grid.Row="1"
+                           Margin="{DynamicResource KpVaultMarkMargin}"
+                           VerticalAlignment="Top"
+                           IsVisible="{TemplateBinding ShowsMark}" />
+          <ContentPresenter Grid.Row="1" Name="PART_ContentPresenter"
+                            Margin="{DynamicResource KpVaultBodyMargin}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+          <ContentPresenter Grid.Row="1" Name="PART_Foot"
+                            Margin="{DynamicResource KpVaultFootMargin}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Content="{TemplateBinding Foot}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- The spinner (DESIGN, 1.16): a ring at 14 px in the spinner's line, its accent arc turning once a second. -->
+  <ControlTheme x:Key="{x:Type ctl:Spinner}" TargetType="ctl:Spinner">
+    <Setter Property="Width" Value="{DynamicResource KpSpinnerSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpSpinnerSize}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Ellipse Stroke="{DynamicResource KpSpinnerRing}" StrokeThickness="{DynamicResource KpSpinnerStroke}" />
+          <!-- The arc is the ring's top quarter, centred on the top as the kit's ring with its top border coloured. -->
+          <Arc Name="PART_Arc" Stroke="{DynamicResource KpAccent}" StrokeThickness="{DynamicResource KpSpinnerStroke}" StartAngle="-135" SweepAngle="90" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^ /template/ Arc#PART_Arc">
+      <Style.Animations>
+        <Animation Duration="0:0:1" IterationCount="Infinite">
+          <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360" /></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </ControlTheme>
+
+  <!-- A one-time code's time left (DESIGN, Field types): a 14 px ring, its track faint and its arc in muted from the top, clockwise. -->
+  <ControlTheme x:Key="{x:Type ctl:CodeRing}" TargetType="ctl:CodeRing">
+    <Setter Property="Width" Value="{DynamicResource KpCodeRingSize}" />
+    <Setter Property="Height" Value="{DynamicResource KpCodeRingSize}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Ellipse Stroke="{DynamicResource KpCodeRingTrack}" StrokeThickness="{DynamicResource KpCodeRingStroke}" />
+          <Arc Name="PART_Arc" Stroke="{DynamicResource KpMuted}" StrokeThickness="{DynamicResource KpCodeRingStroke}" StartAngle="-90" SweepAngle="{TemplateBinding Sweep}" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- Inline forms keep their frame inside the pane. Approval windows and sheets have their own surfaces. -->
+  <ControlTheme x:Key="{x:Type ctl:Card}" TargetType="ctl:Card">
+    <Setter Property="Background" Value="{DynamicResource KpBgPanel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
+    <Setter Property="Padding" Value="{StaticResource KpFormPad}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                          Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                          BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                          Padding="{TemplateBinding Padding}" />
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^.outline">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="^.danger">
+      <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpDanger}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- An inset ring leaves room for the same words when the tone changes. -->
+  <ControlTheme x:Key="{x:Type ctl:Note}" TargetType="ctl:Note">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Padding" Value="{StaticResource KpNotePad}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}" />
+          <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{StaticResource KpHairline}"
+                  CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^.warn">
+      <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpWarnLine}" />
+    </Style>
+    <Style Selector="^.danger">
+      <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+    </Style>
+    <Style Selector="^.agent">
+      <Setter Property="Background" Value="{DynamicResource KpAgentTint}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
+    </Style>
+    <Style Selector="^.agent.access">
+      <Setter Property="Padding" Value="{StaticResource KpAccessNowPad}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- An item's website's icon, else its kind's, on its tile. List rows show the same icon without a tile. -->
+  <ControlTheme x:Key="{x:Type ctl:IconTile}" TargetType="ctl:IconTile">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+    <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+          <ctl:KpIcon HorizontalAlignment="Center" Icon="{TemplateBinding Icon}" Data="{TemplateBinding SiteIcon}" IsFilled="{TemplateBinding SiteIcon, Converter={x:Static ObjectConverters.IsNotNull}}" Size="{TemplateBinding Size}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:not(.row-kind):not(.start)">
+      <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
+      <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+      <Setter Property="Background" Value="{DynamicResource KpSel}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+      <Setter Property="Size" Value="{DynamicResource KpTileIconSize}" />
+    </Style>
+    <!-- A website's icon is drawn in the text's colour, in a chosen row too, on a plain tile. -->
+    <Style Selector="^:site /template/ ctl|KpIcon">
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    </Style>
+    <Style Selector="^:site:not(.row-kind)">
+      <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+      <Setter Property="Size" Value="{DynamicResource KpTileSiteIconSize}" />
+    </Style>
+    <Style Selector="^.start">
+      <Setter Property="Width" Value="{DynamicResource KpStartTileSize}" />
+      <Setter Property="Height" Value="{DynamicResource KpStartTileSize}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusStartTile}" />
+      <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    </Style>
+    <Style Selector="^.finding">
+      <Setter Property="Width" Value="{StaticResource KpFindingTileSize}" />
+      <Setter Property="Height" Value="{StaticResource KpFindingTileSize}" />
+    </Style>
+    <Style Selector="^.plain">
+      <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    </Style>
+    <Style Selector="^.agent">
+      <Setter Property="Background" Value="{DynamicResource KpAgentTintStrong}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpAgent}" />
+    </Style>
+    <Style Selector="^.warn">
+      <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- An interface icon at the design's icon size; small for a hover button's or a strip's icon, chevron for a menu's ⌄. -->
+  <ControlTheme x:Key="{x:Type ctl:KpIcon}" TargetType="ctl:KpIcon">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
+    <Setter Property="StrokeThickness" Value="{StaticResource KpIconStroke}" />
+    <Style Selector="^.small">
+      <Setter Property="Size" Value="{DynamicResource KpIconSizeHover}" />
+    </Style>
+    <Style Selector="^.chevron">
+      <Setter Property="Size" Value="{DynamicResource KpIconSizeChevron}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- A disclosure, such as an agent's Settings on Agents: a ghost header with a chevron, and its
+       content below while open. The header toggle carries the Expander's own name, so a reader hears
+       which disclosure it is and whether it is open. -->
+  <ControlTheme x:Key="{x:Type Expander}" TargetType="Expander">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Spacing="{StaticResource KpDisclosureGap}">
+          <ToggleButton Name="PART_ExpanderHeader"
+                        Classes="disclosure"
+                        HorizontalAlignment="Left"
+                        IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
+                        AutomationProperties.Name="{Binding $parent[Expander].(AutomationProperties.Name)}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource KpDisclosureIconGap}">
+              <ctl:KpIcon Name="Chevron" Classes="small" Icon="chevron-right" />
+              <ContentPresenter Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <ContentPresenter Name="PART_ContentPresenter"
+                            IsVisible="{TemplateBinding IsExpanded}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:expanded /template/ ctl|KpIcon#Chevron">
+      <Setter Property="Icon" Value="chevron-down" />
+    </Style>
+  </ControlTheme>
+
+  <!-- DESIGN's sheet-box (ctl:SheetBox): the surface with its ring and shadow, the card radius, 22 / 24 / 18 in; sheet sets a
+       window-level sheet 520 wide and centred, inside the scrim's 24 px padding so its top sits at DESIGN's 84 px. -->
+  <ControlTheme x:Key="{x:Type ctl:SheetBox}" TargetType="ctl:SheetBox">
+    <!-- A ContentControl clips to its bounds, which would cut off the shadow its box draws outside them. -->
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusCard}" />
+    <Setter Property="Padding" Value="{DynamicResource KpSheetBoxPad}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpSurfaceShadow}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
+                BoxShadow="{TemplateBinding BoxShadow}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^.sheet, ^.windowed">
+      <Setter Property="Width" Value="{DynamicResource KpSheetWidth}" />
+    </Style>
+    <Style Selector="^.windowed">
+      <Setter Property="Margin" Value="{StaticResource KpSheetWindowShadowRoom}" />
+    </Style>
+    <Style Selector="^.sheet">
+      <Setter Property="MaxWidth" Value="{DynamicResource KpSheetWidth}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="{StaticResource KpSheetDrop}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- What a drag would land on (ctl:DropCue, A21): the target framed 6 inside by a 2 px accent ring on the selection's tint, the table radius, and a
+       toast low in the frame, centred on it as the window's width allows (the cue sets where), with the drop's icon in the accent before what
+       dropping does. A list's row is framed in the row's own shape by one line, as the keyboard outlines it, under the toast. -->
+  <ControlTheme x:Key="{x:Type ctl:DropCue}" TargetType="ctl:DropCue">
+    <Setter Property="CaptionRoom" Value="{DynamicResource KpDropCaptionRoom}" />
+    <Setter Property="CaptionLift" Value="{DynamicResource KpDropCaptionLift}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Panel Margin="{TemplateBinding FrameMargin}" Width="{TemplateBinding FrameWidth}" Height="{TemplateBinding FrameHeight}"
+                 HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Border Name="DropFrame" BorderThickness="{DynamicResource KpDropFrameStroke}" BorderBrush="{DynamicResource KpAccent}" Background="{DynamicResource KpSel}" />
+          </Panel>
+          <ctl:ToastBox Classes="cue" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{TemplateBinding CaptionMargin}"
+                        Icon="{TemplateBinding Icon}" Message="{TemplateBinding Caption}" />
+          <!-- Over a whole window, the caption stands by the pointer instead: the drop's icon, large and muted, and what dropping does in a tag. -->
+          <StackPanel Name="PointerCaption" Margin="{TemplateBinding PointerMargin}" IsVisible="False">
+            <ctl:KpIcon Icon="{TemplateBinding Icon}" />
+            <Border>
+              <TextBlock Text="{TemplateBinding Caption}" ctl:MachineRuns.Words="{TemplateBinding CaptionWords}" />
+            </Border>
+          </StackPanel>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^ /template/ Border#DropFrame">
+      <Setter Property="Margin" Value="{DynamicResource KpDropFrameInset}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    </Style>
+    <Style Selector="^:row">
+      <Setter Property="CaptionLift" Value="{DynamicResource KpDropRowCaptionLift}" />
+    </Style>
+    <Style Selector="^:row /template/ Border#DropFrame">
+      <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    </Style>
+    <!-- Over a whole vault screen (A01): the window's fainter wash, and the caption by the pointer, 12 right of and under it. -->
+    <Style Selector="^.window /template/ Border#DropFrame">
+      <Setter Property="Background" Value="{DynamicResource KpDropWindowFill}" />
+    </Style>
+    <Style Selector="^.window /template/ ctl|ToastBox">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^.window">
+      <Setter Property="PointerOffset" Value="{DynamicResource KpDropPointerOffset}" />
+    </Style>
+    <Style Selector="^.window /template/ StackPanel#PointerCaption">
+      <Setter Property="IsVisible" Value="True" />
+      <Setter Property="Orientation" Value="Horizontal" />
+      <Setter Property="Spacing" Value="{DynamicResource KpDropPointerSpacing}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="^.window /template/ StackPanel#PointerCaption > ctl|KpIcon">
+      <Setter Property="Size" Value="{DynamicResource KpDropPointerIconSize}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    </Style>
+    <Style Selector="^.window /template/ StackPanel#PointerCaption > Border">
+      <Setter Property="Height" Value="{DynamicResource KpTagHeight}" />
+      <Setter Property="Padding" Value="{DynamicResource KpTagPadding}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTag}" />
+      <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+      <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="^.window /template/ StackPanel#PointerCaption > Border > TextBlock">
+      <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </ControlTheme>
+
+  <!-- The message gets the flexible column. Optional parts carry their own leading gap. -->
+  <ControlTheme x:Key="{x:Type ctl:ToastBox}" TargetType="ctl:ToastBox">
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpToastHeight}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpToastsMaxWidth}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Padding" Value="{StaticResource KpToastPad}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}" BoxShadow="{DynamicResource KpSurfaceShadow}">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" VerticalAlignment="Center">
+            <ctl:KpIcon Name="Mark" Icon="{TemplateBinding Icon}" VerticalAlignment="Center"
+                        Size="{StaticResource KpIconSizeHover}"
+                        IsVisible="{TemplateBinding Icon, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <StackPanel Grid.Column="1" Name="Body" VerticalAlignment="Center" Spacing="{StaticResource KpToastBodySpacing}"
+                        MaxWidth="{StaticResource KpNoticeTextWidth}">
+              <TextBlock Name="Summary" Text="{TemplateBinding Message}" TextWrapping="Wrap" ctl:MachineRuns.InText="True"
+                         ctl:MachineRuns.Words="{TemplateBinding MessageWords}"
+                         ToolTip.Tip="{TemplateBinding MessageTip}" FontSize="{StaticResource KpFontSizeMeta}" Foreground="{DynamicResource KpText2}" />
+              <TextBlock Name="Details" Text="{TemplateBinding Details}" TextWrapping="Wrap" ctl:MachineRuns.InText="True"
+                         FontSize="{StaticResource KpFontSizeMeta}" Foreground="{DynamicResource KpMuted}"
+                         IsVisible="{TemplateBinding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Name="Countdown" Orientation="Horizontal" VerticalAlignment="Center"
+                        Spacing="{StaticResource KpStatusDotGap}" Margin="{StaticResource KpToastGap}"
+                        IsVisible="{TemplateBinding Countdown, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <ctl:KpIcon Icon="clock" Size="{StaticResource KpToastClockSize}" Foreground="{DynamicResource KpDim}" VerticalAlignment="Center" />
+              <TextBlock Text="{TemplateBinding Countdown}" VerticalAlignment="Center"
+                         FontSize="{StaticResource KpFontSizeMeta}" Foreground="{DynamicResource KpDim}" />
+            </StackPanel>
+            <StackPanel Grid.Column="3" Name="Action" Orientation="Horizontal" VerticalAlignment="Center" Spacing="{StaticResource KpToastKeyGap}"
+                        Margin="{StaticResource KpToastGap}">
+              <Button Name="ToastOffer" Classes="link" Height="{StaticResource KpToastButtonSize}"
+                      Content="{TemplateBinding ActionText}" Command="{TemplateBinding ActionCommand}"
+                      VerticalAlignment="Center" ToolTip.Tip="{TemplateBinding ActionTip}" />
+              <ctl:KeyHint Name="UndoKeyHint" IsVisible="{TemplateBinding KeyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="{TemplateBinding KeyText}" />
+              </ctl:KeyHint>
+            </StackPanel>
+            <Button Grid.Column="4" Name="Dismiss" Classes="icon ghost toast-close" VerticalAlignment="Center"
+                    Margin="{StaticResource KpToastGap}" Command="{TemplateBinding DismissCommand}"
+                    ToolTip.Tip="{x:Static res:Strings.Dismiss}" AutomationProperties.Name="{x:Static res:Strings.Dismiss}">
+              <ctl:KpIcon Classes="small muted" Icon="x" />
+            </Button>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <!-- Set here on a state, since a link's own padding wins over a value in the template or a style with no state. -->
+    <Style Selector="^:action /template/ Button#ToastOffer">
+      <Setter Property="Padding" Value="{StaticResource KpToastActionPad}" />
+    </Style>
+    <!-- A report with lines under it keeps its mark, action and close on its first line. -->
+    <Style Selector="^:tall">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="{StaticResource KpToastTallPad}" />
+    </Style>
+    <Style Selector="^:tall /template/ StackPanel#Body">
+      <Setter Property="Margin" Value="{StaticResource KpToastTallBodyMargin}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="^:tall /template/ TextBlock#Summary">
+      <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    </Style>
+    <Style Selector="^:tall /template/ TextBlock#Details">
+      <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+    </Style>
+    <Style Selector="^:tall /template/ ctl|KpIcon#Mark">
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="{StaticResource KpToastTallMarkGap}" />
+    </Style>
+    <Style Selector="^:tall /template/ StackPanel#Action">
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="^:tall /template/ Button#Dismiss">
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="^:not(:action) /template/ StackPanel#Action">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^.info">
+      <Setter Property="Icon" Value="info" />
+    </Style>
+    <Style Selector="^.success">
+      <Setter Property="Icon" Value="circle-check" />
+    </Style>
+    <Style Selector="^.danger, ^.warn">
+      <Setter Property="Icon" Value="alert-triangle" />
+    </Style>
+    <Style Selector="^.deletion">
+      <Setter Property="Icon" Value="trash" />
+    </Style>
+    <Style Selector="^ /template/ ctl|KpIcon#Mark">
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+      <Setter Property="Margin" Value="{StaticResource KpToastMarkGap}" />
+    </Style>
+    <Style Selector="^.success /template/ ctl|KpIcon#Mark">
+      <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+    </Style>
+    <Style Selector="^.warn /template/ ctl|KpIcon#Mark">
+      <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    </Style>
+    <Style Selector="^.danger /template/ ctl|KpIcon#Mark">
+      <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    </Style>
+    <!-- A drag preview follows the pointer and ends with the drag. It takes no input. -->
+    <Style Selector="^.cue /template/ Button#Dismiss">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^.cue /template/ ctl|KpIcon#Mark">
+      <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+      <Setter Property="Margin" Value="{StaticResource KpDropMarkGap}" />
+    </Style>
+    <Style Selector="^.cue /template/ TextBlock#Summary">
+      <Setter Property="MaxWidth" Value="{StaticResource KpDropCaptionWidth}" />
+    </Style>
+    <Style Selector="^.cue">
+      <Setter Property="Padding" Value="{StaticResource KpDropCuePad}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- DESIGN's search field (ctl:SearchField, DX-037), every search box in the app: 30 high on the control fill, radius r-row, 10 in; the
+       search icon in dim, 8 before the text; the placeholder in dim, and at rest the shortcut at the end at the small size. Typing: the
+       edit-line under the whole field, no fill, the icon in muted and the placeholder a step after the caret. In use, the owner's ends and ×
+       (14 px icons in muted on 24 px targets) at the end; Tab's focus ring 4 outside the field. -->
+  <ControlTheme x:Key="{x:Type ctl:SearchField}" TargetType="ctl:SearchField">
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Height" Value="{DynamicResource KpSearchFieldHeight}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpSearchFieldHeight}" />
+    <Setter Property="Padding" Value="{DynamicResource KpSearchInsidePadding}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="ContextFlyout" Value="{DynamicResource KpTextMenu}" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Border Name="PART_Ring"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  BoxShadow="{DynamicResource KpFocus}"
+                  IsHitTestVisible="False"
+                  Opacity="0" />
+          <Border Name="PART_BorderElement"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="{TemplateBinding CornerRadius}" />
+          <DockPanel Margin="{TemplateBinding Padding}">
+            <ctl:KpIcon Name="PART_Icon" DockPanel.Dock="Left" Icon="search" />
+            <ContentPresenter Name="PART_InnerLeftContent"
+                              DockPanel.Dock="Left"
+                              VerticalAlignment="Center"
+                              Content="{TemplateBinding InnerLeftContent}"
+                              IsVisible="{TemplateBinding InnerLeftContent, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <!-- The end: at rest the shortcut, in use the owner's ends and × in its place. -->
+            <Panel DockPanel.Dock="Right">
+              <TextBlock Name="PART_Hint"
+                         HorizontalAlignment="Right"
+                         Text="{TemplateBinding Hint}"
+                         IsHitTestVisible="False"
+                         IsVisible="{TemplateBinding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <ContentPresenter Name="PART_InnerRightContent"
+                                  VerticalAlignment="Center"
+                                  Content="{TemplateBinding InnerRightContent}"
+                                  IsVisible="{TemplateBinding InnerRightContent, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Button Name="PART_Clear"
+                        Classes="icon ghost xs"
+                        ToolTip.Tip="{x:Static res:Strings.ClearSearch}"
+                        AutomationProperties.Name="{x:Static res:Strings.ClearSearch}">
+                  <ctl:KpIcon Icon="x" />
+                </Button>
+              </StackPanel>
+            </Panel>
+            <!-- The text beam over the text alone; a cursor is inherited, so on the field it would reach the buttons at its ends. -->
+            <ScrollViewer Name="PART_ScrollViewer"
+                          Cursor="Ibeam"
+                          HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                          VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                          VerticalContentAlignment="Center">
+              <Panel>
+                <TextBlock Name="PART_Watermark"
+                           Text="{TemplateBinding PlaceholderText}"
+                           TextTrimming="CharacterEllipsis"
+                           IsHitTestVisible="False"
+                           IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                <TextPresenter Name="PART_TextPresenter"
+                               Text="{TemplateBinding Text, Mode=TwoWay}"
+                               CaretIndex="{TemplateBinding CaretIndex}"
+                               SelectionStart="{TemplateBinding SelectionStart}"
+                               SelectionEnd="{TemplateBinding SelectionEnd}"
+                               TextAlignment="{TemplateBinding TextAlignment}"
+                               TextWrapping="{TemplateBinding TextWrapping}"
+                               LineHeight="{TemplateBinding LineHeight}"
+                               LetterSpacing="{TemplateBinding LetterSpacing}"
+                               PasswordChar="{TemplateBinding PasswordChar}"
+                               RevealPassword="{TemplateBinding RevealPassword}"
+                               SelectionBrush="{TemplateBinding SelectionBrush}"
+                               SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                               CaretBrush="{TemplateBinding CaretBrush}"
+                               VerticalAlignment="Center" />
+              </Panel>
+            </ScrollViewer>
+          </DockPanel>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^ /template/ ctl|KpIcon#PART_Icon">
+      <Setter Property="Size" Value="{DynamicResource KpIconSize}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+      <Setter Property="Margin" Value="{DynamicResource KpSearchPartGap}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="^ /template/ TextBlock#PART_Watermark">
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="^ /template/ TextBlock#PART_Hint">
+      <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+      <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+      <Setter Property="Margin" Value="{DynamicResource KpSearchHintMargin}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- At rest the placeholder starts right after the icon; the start's part takes its room only in use. -->
+    <Style Selector="^:not(:active) /template/ ContentPresenter#PART_InnerLeftContent">
+      <Setter Property="MaxWidth" Value="0" />
+    </Style>
+    <Style Selector="^:not(:clearable) /template/ Button#PART_Clear">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+
+    <!-- Typing, or held by its scope menu: the edit line under the whole field and no fill, the icon in muted, the placeholder a step after the caret (A13 focused). -->
+    <Style Selector="^:focus /template/ Border#PART_BorderElement, ^:held /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+    </Style>
+    <Style Selector="^:focus /template/ ctl|KpIcon#PART_Icon, ^:held /template/ ctl|KpIcon#PART_Icon">
+      <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    </Style>
+    <Style Selector="^:focus /template/ TextBlock#PART_Watermark">
+      <Setter Property="Margin" Value="{DynamicResource KpSearchPlaceholderMargin}" />
+    </Style>
+    <Style Selector="^:keyboard /template/ Border#PART_Ring">
+      <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
+    </Style>
+  </ControlTheme>
+
+  <!-- DESIGN's key-hint (ctl:KeyHint): at least 18 square, 4 in, the control fill with a hairline under it. -->
+  <ControlTheme x:Key="{x:Type ctl:KeyHint}" TargetType="ctl:KeyHint">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusKeyHint}" />
+    <Setter Property="Padding" Value="{StaticResource KpKeyHintPadding}" />
+    <Setter Property="MinWidth" Value="{StaticResource KpKeyHintMinWidth}" />
+    <Setter Property="Height" Value="{StaticResource KpKeyHintHeight}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}"
+                BoxShadow="{DynamicResource KpKeycapLine}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- DESIGN's tag (ctl:TagChip), 7 in, radius 5, the control fill, its words at the label size in the
+       muted text; a tone recolours words and fill together, so a tone is never colour on the words alone. -->
+  <ControlTheme x:Key="{x:Type ctl:TagChip}" TargetType="ctl:TagChip">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTag}" />
+    <Setter Property="Padding" Value="{DynamicResource KpTagPadding}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpTagHeight}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeLabel}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}">
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            TextTrimming="CharacterEllipsis"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^.mono">
+      <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+      <Setter Property="LetterSpacing" Value="{DynamicResource KpLetterSpacingMono}" />
+      <Setter Property="FlowDirection" Value="LeftToRight" />
+    </Style>
+    <Style Selector="^.item-tag">
+      <Setter Property="MinHeight" Value="{StaticResource KpItemTagHeight}" />
+      <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    </Style>
+    <!-- A state that stands apart from its row, such as Dismissed: no fill, a ring in the surface's line, the ink. -->
+    <Style Selector="^.outline">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpRingSurface}" />
+      <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    </Style>
+    <Style Selector="^.ok">
+      <Setter Property="Background" Value="{DynamicResource KpSuccessTint}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
+    </Style>
+    <Style Selector="^.warn">
+      <Setter Property="Background" Value="{DynamicResource KpWarnTint}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    </Style>
+    <Style Selector="^.danger">
+      <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    </Style>
+    <Style Selector="^.agent">
+      <Setter Property="Background" Value="{DynamicResource KpAgentTintStrong}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpAgent}" />
+    </Style>
+    <Style Selector="^.outline.warn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource KpWarn}" />
+    </Style>
+    <!-- Guessed sits inside the field's type button or menu option, which already supplies the fill. -->
+    <Style Selector="^.guessed">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+      <Setter Property="Content" Value="{x:Static res:Strings.Guessed}" />
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme x:Key="{x:Type ctl:TagEditor}" TargetType="ctl:TagEditor">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <WrapPanel Margin="{StaticResource KpTagEditorInset}" ItemSpacing="{StaticResource KpTagInputGap}" LineSpacing="{StaticResource KpTableLabelGap}">
+          <ItemsControl Name="DraftTags" Classes="tags removable" Margin="{StaticResource KpDraftTagsMargin}" ItemsSource="{TemplateBinding Tags}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="presentation:EntryTagChip">
+                <!-- The × is beside the words at all times. Its target runs from their end across the space before the next tag, so it covers neither. -->
+                <Panel>
+                  <ctl:TagChip Classes="item-tag removable" Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}"
+                               ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
+                    <DockPanel>
+                      <ctl:KpIcon Classes="small" DockPanel.Dock="Left" Margin="{StaticResource KpTagMarkMargin}" Icon="alert-triangle" IsVisible="{Binding IsMalformed}" />
+                      <!-- The ×'s place in the tag, which the button drawn over it fills. -->
+                      <Border DockPanel.Dock="Right" Width="{StaticResource KpIconSizeChevron}" Margin="{StaticResource KpTagRemoveGap}" />
+                      <TextBlock Text="{Binding Written}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                  </ctl:TagChip>
+                  <Button Classes="chip-remove" Command="{Binding RemoveCommand}"
+                          AutomationProperties.Name="{Binding RemoveLabel}" ToolTip.Tip="{Binding RemoveLabel}">
+                    <ctl:KpIcon Icon="x" />
+                  </Button>
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ContentPresenter Name="PART_ContentPresenter" MinWidth="{StaticResource KpTagInputMinWidth}" MinHeight="{StaticResource KpValueCellHeight}" VerticalContentAlignment="Center"
+                            Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" ctl:FormKeys.Confirm="{TemplateBinding AddCommand}" />
+        </WrapPanel>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^ /template/ ItemsControl#DraftTags:empty">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </ControlTheme>
+
+  <!-- The ring overlays the rows so it never adds to the table's size or intercepts a press. -->
+  <ControlTheme x:Key="{x:Type ctl:BoxedTable}" TargetType="ctl:BoxedTable">
+    <Setter Property="Grid.IsSharedSizeScope" Value="True" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{DynamicResource KpFillTable}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            ClipToBounds="True"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          <Border BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  IsHitTestVisible="False" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- A field's row (ctl:FieldRow): its label in a fixed column, its value from one x after it, quiet actions and an optional detail under the label; the
+       row's variants and states are classes and pseudo-classes in Theme/Patterns/Groups.axaml, where every screen's rows are described. -->
+  <ControlTheme x:Key="{x:Type ctl:FieldRow}" TargetType="ctl:FieldRow">
+    <Setter Property="Margin" Value="{DynamicResource KpFieldRowMargin}" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpFieldHeight}" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+        <Panel>
+        <Border Name="Fill" />
+        <Border Name="ErrorFocus" IsHitTestVisible="False" />
+        <Border Name="Rule" Height="{DynamicResource KpHairlineHeight}" VerticalAlignment="Top" Background="{DynamicResource KpLine}" IsVisible="False" />
+        <Grid Name="Columns" RowDefinitions="Auto,Auto" Margin="{DynamicResource KpFieldRowColumnsMargin}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="{DynamicResource KpNameShare}" />
+            <ColumnDefinition Width="{DynamicResource KpValueShare}" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <!-- The label, and the agent mark after it while an agent was lately released the field; the label's words give way first. -->
+          <DockPanel Name="LabelLine" HorizontalAlignment="Left">
+            <Border Name="AgentMark" Classes="agent-mark" DockPanel.Dock="Right" IsVisible="False" />
+            <TextBlock Name="Label"
+                       Text="{TemplateBinding Label}"
+                       TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" />
+          </DockPanel>
+          <ContentPresenter Name="LabelContent"
+                            Content="{TemplateBinding LabelContent}"
+                            VerticalAlignment="Center"
+                            IsVisible="False" />
+          <Border Name="LabelGrip"
+                  Grid.RowSpan="2"
+                  Width="{DynamicResource KpLabelGripWidth}"
+                  HorizontalAlignment="Right"
+                  Background="Transparent"
+                  Cursor="SizeWestEast"
+                  IsVisible="False" />
+          <!-- The 8 between the columns is each column's own margin, so a row with no actions gives its value the whole width to the row's end. -->
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Grid.Column="1"
+                            Margin="{DynamicResource KpFieldRowColumnGap}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          <ContentPresenter Name="Actions"
+                            Grid.Column="2"
+                            Margin="{DynamicResource KpFieldRowColumnGap}"
+                            VerticalAlignment="Center"
+                            Content="{TemplateBinding Actions}"
+                            IsVisible="{TemplateBinding Actions, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <ContentPresenter Name="Detail"
+                            Grid.Row="1"
+                            Content="{TemplateBinding Detail}"
+                            IsVisible="{TemplateBinding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Grid>
+        </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- Opacity leaves the actions in place for Tab and the first press. -->
+  <ControlTheme x:Key="{x:Type ctl:HoverActions}" TargetType="ctl:HoverActions">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="*,Auto">
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          <TextBlock Name="EditHint" Grid.Column="1" Classes="key-hint" Text="{x:Static platform:ShortcutText.EditHint}"
+                     VerticalAlignment="Center" Margin="{DynamicResource KpEditHintMargin}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:faint:not(:revealed)">
+      <Setter Property="Opacity" Value="{StaticResource KpFaintActionsOpacity}" />
+    </Style>
+    <Style Selector="^:revealed, ^.persistent">
+      <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
+    </Style>
+    <Style Selector="^:not(:keys) /template/ TextBlock#EditHint, ^:buttons-only /template/ TextBlock#EditHint">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </ControlTheme>
+
+  <!-- A field's value (ctl:FieldCell): the value in a 28-high cell 8 in from a 1px edge, and the slot at the row's end for its icons. -->
+  <ControlTheme x:Key="{x:Type ctl:FieldCell}" TargetType="ctl:FieldCell">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource KpFieldSlotSpacing}">
+          <Border Name="Cell"
+                  MinHeight="{DynamicResource KpValueCellHeight}"
+                  Padding="{DynamicResource KpValueCellPadding}"
+                  BorderThickness="{DynamicResource KpHairline}"
+                  BorderBrush="Transparent"
+                  Background="Transparent"
+                  CornerRadius="{DynamicResource KpRadiusSmall}">
+            <ContentPresenter Name="Value"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+          <ctl:HoverActions Name="Slot"
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            HorizontalContentAlignment="Right"
+                            Content="{TemplateBinding Actions}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+
+    <!-- Lines run to the row's end, under the buttons beside the first. -->
+    <Style Selector="^:lines /template/ Border#Cell">
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Padding" Value="{StaticResource KpLinesCellPadding}" />
+    </Style>
+  </ControlTheme>
+
+</ResourceDictionary>

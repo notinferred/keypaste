@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
@@ -113,6 +112,91 @@ public sealed class LinuxNotificationsTests
         Assert.Equal(["default", "Open Settings", "press", "Open Settings"], notified.Actions);
     }
 
+    /// <summary>A drop fails the post that waits for an answer before the watcher is told, so a post made right then must not take the same connection.</summary>
+    [Fact]
+    public async Task A_post_made_as_the_drop_fails_another_connects_again()
+    {
+        var socket = Path.Combine(Path.GetTempPath(), $"kp-bus-{Guid.NewGuid():N}");
+        var bus = PrivateBus.Start(socket);
+        var server = await FakeServer.StartAsync(bus.Address, ["actions"]);
+        using var handling = new SemaphoreSlim(0);
+        using var done = new ManualResetEventSlim();
+        // Outside the try, so the press is let go before this is disposed, which waits for it.
+        using var notifications = new LinuxNotifications($"unix:path={socket}");
+
+        try
+        {
+            Assert.NotNull(await notifications.PostAsync(SystemNotice.BrowserTaken, () =>
+            {
+                handling.Release();
+                done.Wait(Token);
+            }).WaitAsync(_wait, Token));
+            server.Invoke(server.Notified[^1].Id);
+            Assert.True(await handling.WaitAsync(_wait, Token), "the press never reached keypaste");
+
+            server.Dispose();
+            bus.Dispose();
+            bus = PrivateBus.Start(socket);
+            server = await FakeServer.StartAsync(bus.Address, ["actions"]);
+
+            // The press holds the thread that reads the bus, so the first post still waits as the second is made to follow it on that thread.
+            var first = notifications.PostAsync(SystemNotice.BrowserTaken, () => { });
+            var second = first.ContinueWith(
+                _ => notifications.PostAsync(SystemNotice.BrowserTaken, () => { }),
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default).Unwrap();
+            Assert.False(first.IsCompleted);
+            done.Set();
+
+            Assert.Null(await first.WaitAsync(_wait, Token));
+            Assert.NotNull(await second.WaitAsync(_wait, Token));
+            Assert.Single(server.Notified);
+        }
+        finally
+        {
+            done.Set();
+            server.Dispose();
+            bus.Dispose();
+            File.Delete(socket);
+        }
+    }
+
+    /// <summary>A session bus that drops takes one post with it at most: the next connects to the one that came back, and its press is heard.</summary>
+    [Fact]
+    public async Task A_bus_that_came_back_takes_the_next_notice_and_its_press()
+    {
+        var socket = Path.Combine(Path.GetTempPath(), $"kp-bus-{Guid.NewGuid():N}");
+        var bus = PrivateBus.Start(socket);
+        var server = await FakeServer.StartAsync(bus.Address, ["actions"]);
+
+        try
+        {
+            using var notifications = new LinuxNotifications($"unix:path={socket}");
+            using var pressed = new SemaphoreSlim(0);
+            Assert.NotNull(await notifications.PostAsync(SystemNotice.BrowserTaken, () => { }).WaitAsync(_wait, Token));
+
+            server.Dispose();
+            bus.Dispose();
+            bus = PrivateBus.Start(socket);
+            server = await FakeServer.StartAsync(bus.Address, ["actions"]);
+
+            if (await notifications.PostAsync(SystemNotice.BrowserTaken, () => pressed.Release()).WaitAsync(_wait, Token) is null)
+            {
+                Assert.NotNull(await notifications.PostAsync(SystemNotice.BrowserTaken, () => pressed.Release()).WaitAsync(_wait, Token));
+            }
+
+            server.Invoke(server.Notified[^1].Id);
+            Assert.True(await pressed.WaitAsync(_wait, Token), "a press on the bus that came back never reached keypaste");
+        }
+        finally
+        {
+            server.Dispose();
+            bus.Dispose();
+            File.Delete(socket);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -127,42 +211,6 @@ public sealed class LinuxNotificationsTests
 
     private static Task Until(Func<bool> condition) =>
         Eventually.HoldsAsync(condition, _wait, "the bus never reached that state");
-
-    private sealed class PrivateBus : IDisposable
-    {
-        private readonly Process _daemon;
-
-        private PrivateBus(Process daemon, string address)
-        {
-            _daemon = daemon;
-            Address = address;
-        }
-
-        internal string Address { get; }
-
-        internal static PrivateBus Start()
-        {
-            var program = new[] { "/usr/bin/dbus-daemon", "/bin/dbus-daemon" }.FirstOrDefault(File.Exists);
-            Assert.SkipWhen(program is null, "No dbus-daemon to start a private bus with.");
-
-            var start = new ProcessStartInfo(program!, "--session --nofork --print-address")
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-            var daemon = Process.Start(start)!;
-            var address = daemon.StandardOutput.ReadLine();
-            Assert.False(string.IsNullOrEmpty(address), "dbus-daemon printed no address");
-            return new PrivateBus(daemon, address!);
-        }
-
-        public void Dispose()
-        {
-            _daemon.Kill();
-            _daemon.WaitForExit();
-            _daemon.Dispose();
-        }
-    }
 
     /// <summary>What a desktop's settings portal answers, each value in the variant within a variant its Read has always given.</summary>
     private sealed class FakePortal : IDisposable, IPathMethodHandler

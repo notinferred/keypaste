@@ -1,0 +1,163 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!--
+    Items' list pane (Views/Items/ItemListView): its header, the All kinds row and its rows. A row is the ItemRow container theme in
+    Lists.axaml; what it holds is styled here.
+    Classes:
+      Border.list-pane        the pane on the list's tint, a hairline at its right
+      StackPanel.list-head    the header and the kinds row, 18 in at the left and 16 at the right
+      Button.list-menu        the header's Recent menu: its words and chevron 7 apart, muted
+      Button.kinds-menu       the All kinds row: 36 high, its words in the body size and its chevron 4 apart, muted
+      Button.title-menu       a list's title that opens a menu: its words where the plain title draws them, 8 in, its chevron 6 after; its list-head takes title-menu too
+      Grid.item-row           a row's kind icon, name and marks, 10 apart; two, on two lines, under its name what tells it from another
+                              item of its title or why a search found it
+  -->
+
+  <Style Selector="Border.list-pane">
+    <Setter Property="Background" Value="{DynamicResource KpPaneList}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpListPaneBorderThickness}" />
+  </Style>
+  <Style Selector="StackPanel.list-head">
+    <Setter Property="Margin" Value="{StaticResource KpListHeadMargin}" />
+  </Style>
+  <Style Selector="StackPanel.list-head :is(TextBlock).list-title">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeListTitle}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpListTitleMaxWidth}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.list-count">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="Margin" Value="{StaticResource KpListCountMargin}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.list-menu">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.list-menu > StackPanel, Button.kinds-menu > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpKindsMenuSpacing}" />
+  </Style>
+  <Style Selector="Button.kinds-menu > StackPanel">
+    <Setter Property="Spacing" Value="{StaticResource KpKindsMenuSpacing2}" />
+  </Style>
+  <Style Selector="Button.list-menu > StackPanel > TextBlock, Button.kinds-menu > StackPanel > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.list-menu > StackPanel > ctl|KpIcon, Button.kinds-menu > StackPanel > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.kinds-menu">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Height" Value="{StaticResource KpKindsMenuHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpKindsMenuPadding}" />
+  </Style>
+
+  <Style Selector="StackPanel.list-head.title-menu">
+    <Setter Property="Margin" Value="{StaticResource KpTitleMenuMargin}" />
+  </Style>
+  <!-- Over a pane its words start where the pane's do. -->
+  <Style Selector=":is(UserControl).in-pane StackPanel.list-head.title-menu">
+    <Setter Property="Margin" Value="{StaticResource KpPaneTitleMenuMargin}" />
+  </Style>
+  <Style Selector="Button.title-menu">
+    <Setter Property="Height" Value="{StaticResource KpButtonSmallHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpButtonSmallHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpTitleMenuPadding}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.title-menu > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpVaultHeadingSpacing}" />
+  </Style>
+  <Style Selector="Button.title-menu > Grid > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+  </Style>
+
+  <!-- An empty list's links, centred under its line. -->
+  <Style Selector="WrapPanel.empty-actions">
+    <Setter Property="ItemsAlignment" Value="Center" />
+  </Style>
+
+  <!-- A row: its kind's icon muted until the row is chosen, then the accent; its name in the body weight. -->
+  <Style Selector="Grid.item-row > Panel, Grid.item-row :is(TextBlock).row-title">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.item-row.two">
+    <Setter Property="Margin" Value="{StaticResource KpItemRowTwoMargin}" />
+  </Style>
+  <Style Selector="Grid.item-row.two > Panel, Grid.item-row.two :is(TextBlock).row-title">
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Grid.item-row.two > Panel">
+    <Setter Property="Margin" Value="{StaticResource KpItemRowTwoIconMargin}" />
+  </Style>
+  <!-- Its two lines 1.4 times their size high, as the kit sets them, so a row of two is 48 high. -->
+  <Style Selector="Grid.item-row.two :is(TextBlock).row-title">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
+  </Style>
+  <Style Selector="Grid.item-row > :is(TextBlock).row-tell">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSmall}" />
+  </Style>
+  <Style Selector="Grid.item-row :is(TextBlock).row-title">
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+  </Style>
+  <!-- An unnamed item's site or username in its title's place, muted, so it doesn't read as a name. -->
+  <Style Selector="Grid.item-row :is(TextBlock).row-title.unnamed">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <!-- The agent mark, Security's dot and a result's vault at the row's end, 6 apart. -->
+  <Style Selector="StackPanel.row-marks">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpRowMarksSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- Where a result is, at its row's end: small and dim, and muted on the chosen row, where dim falls under 4.5:1. -->
+  <Style Selector="TextBlock.row-place">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpTrailMaxWidth}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="ListBoxItem:pointerover TextBlock.row-place, ListBoxItem:selected TextBlock.row-place">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+
+  <!-- A section's heading is one button the row's width, so a press folds it and chooses nothing. -->
+  <Style Selector="Button.section-fold">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpSectionFoldMinHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpSectionFoldPadding}" />
+  </Style>
+  <Style Selector="Button.section-fold > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpSectionFoldSpacing}" />
+  </Style>
+  <Style Selector="Button.section-fold > StackPanel > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.section-fold > StackPanel > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <Style Selector="Button.section-fold /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="Button.section-fold:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
+</Styles>

@@ -36,6 +36,23 @@ public sealed class SelfTestTests
     {
         Assert.Equal("--selftest", Program.SelfTestFlag);
         Assert.Equal("--version", Program.VersionFlag);
+        Assert.Equal("--selftest-card", Program.CardCheckFlag);
+    }
+
+    /// <summary>The card check says yes only where it saw the card, so a system that makes no such card fails it.</summary>
+    [Fact]
+    public void The_card_check_fails_where_there_is_no_mac()
+    {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "a Mac makes the card");
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        var handled = Program.TryRunHeadless(["--selftest-card"], stdout, stderr, out var exit);
+
+        Assert.True(handled);
+        Assert.Equal(1, exit);
+        Assert.Empty(stdout.ToString());
+        Assert.Contains("card check failed", stderr.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

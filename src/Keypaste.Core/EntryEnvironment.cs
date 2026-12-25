@@ -62,7 +62,7 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
 
         bool? Required(string project) => read is null
             ? null
-            : live || fields.Any(field => read.Decide(null, item, field.Name, FieldTypes.OfRequest(field.Name, kind, field.Type, field.IsProtected), [project]).Rule != AccessRule.Allow);
+            : live || fields.Any(field => read.DecideHeld(null, item, field.Name, FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected), [project]).Rule != AccessRule.Allow);
 
         var snapshot = vault.ReadEnvSnapshot();
         var now = clock.GetUtcNow();

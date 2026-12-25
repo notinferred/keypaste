@@ -5,10 +5,12 @@
 #
 # The payload goes to Contents/MacOS, which must hold Mach-O code alone: the single-file app, the keypaste it gives
 # clients and the libraries they load. The icon, licences and Terminal's launcher go to Contents/Resources.
+# macos-app-sdk.sh gives the app the macOS SDK its window code was built with, which macOS picks its windows' look by.
 # sign-macos.sh signs the bundle under the hardened runtime with KEYPASTE_MACOS_IDENTITY, ad hoc by default, and the
 # notarize.yml notarizes the zip. ditto zips the bundle, keeping its modes in a format notarytool also accepts, and the bundle is then
 # checked as unzipped from that archive: its seal holds and refuses a changed byte, and a --selftest started through
-# LaunchServices, like the keypaste's doctor, must derive with the libargon2.1.dylib beside it.
+# LaunchServices, like the keypaste's doctor, must derive with the libargon2.1.dylib beside it. check-macos-card.sh then holds
+# its unlock card to being a panel.
 #
 # Build logs go to stderr; the path of the archive is the only line on stdout.
 #
@@ -59,6 +61,7 @@ while IFS= read -r -d '' path; do
   esac
 done < <(find "$app/Contents/MacOS" -type f -print0)
 chmod 755 "$app/Contents/Resources/keypaste-launch.command"
+"$ROOT/scripts/macos-app-sdk.sh" set "$app/Contents/MacOS"
 "$ROOT/scripts/sign-macos.sh" "$app" "${KEYPASTE_MACOS_IDENTITY:--}"
 
 mkdir -p "$out"
@@ -80,6 +83,7 @@ cmp -s "$ROOT/packaging/macos/keypaste-launch.command" "$contents/Resources/keyp
 [ "$(plist CFBundleDocumentTypes.0.LSHandlerRank)" = Alternate ] || die "$NAME declares .kdbx at rank $(plist CFBundleDocumentTypes.0.LSHandlerRank), not Alternate"
 [ "$(plist CFBundleDocumentTypes.0.CFBundleTypeExtensions.0)" = kdbx ] || die "$NAME declares no .kdbx document type"
 
+"$ROOT/scripts/macos-app-sdk.sh" check "$contents/MacOS"
 codesign --verify --deep --strict "$unzipped/keypaste.app" >&2 || die "$NAME's signature does not verify"
 while IFS= read -r -d '' path; do
   case "$(codesign -dv "$path" 2>&1)" in *'flags=0x'*'runtime'*) ;; *) die "$(basename "$path") is not signed under the hardened runtime" ;; esac
@@ -112,5 +116,7 @@ grep -q '^keypaste-app: notifications allowed$' "$work/launched" \
   || grep -Eq '^keypaste-app: notification add (accepted|refused)$' "$work/launched" \
   || die "the bundle's add to the notification center was never answered: $(cat "$work/launched")"
 cat "$work/launched" >&2
+
+"$ROOT/scripts/check-macos-card.sh" "$unzipped/keypaste.app" >&2
 
 echo "$out/$NAME"

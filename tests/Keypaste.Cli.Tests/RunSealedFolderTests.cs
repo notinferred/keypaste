@@ -81,6 +81,49 @@ public sealed class RunSealedFolderTests : IDisposable
         Assert.Contains($"  ✓ allowed {Path.Combine("~", "code", "myapp")} · myapp", _harness.Err.ReplaceLineEndings("\n").Split('\n'));
     }
 
+    /// <summary>A Yes a read-only vault can't keep still starts this run, and says why it is asked again next time.</summary>
+    [Fact]
+    public void A_folder_allowed_while_the_vault_is_read_only_is_allowed_for_that_run_alone()
+    {
+        Seal();
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, _harness.VaultPath);
+
+        _harness.Prompt.Enqueue(_master, "y");
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+
+        Assert.Equal("dev-db-sentinel", _harness.ProcessLauncher.Environment["DATABASE_URL"]);
+        Assert.Contains("allowed for this run only", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("the vault file is read-only", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A setup key another program added with no type is given one as the vault opens, so a run gets no plain key from it, whether or not the
+    /// file may be saved.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_setup_key_added_without_a_type_is_never_given_to_a_run_as_it_is_stored(bool readOnly)
+    {
+        const string Key = "otpauth://totp/Site?secret=JBSWY3DPEHPK3PXP";
+        Seal();
+        ForeignEdit.InFile(_harness.VaultPath, _master, database =>
+        {
+            var entry = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe("DATABASE_URL") == "dev-db-sentinel");
+            entry.CustomData.Remove("keypaste.fields");
+            entry.Strings.Set("GITHUB_2FA", new KeePassLib.Security.ProtectedString(true, Key));
+        });
+        var before = File.ReadAllBytes(_harness.VaultPath);
+        using var mark = readOnly ? ReadOnlyMark.Put(ReadOnlyMark.File, _harness.VaultPath) : null;
+        _harness.Prompt.Enqueue(_master, "y");
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+
+        Assert.Equal("dev-db-sentinel", _harness.ProcessLauncher.Environment["DATABASE_URL"]);
+        Assert.DoesNotContain(Key, _harness.ProcessLauncher.Environment.Values);
+        Assert.Equal(!readOnly, !before.AsSpan().SequenceEqual(File.ReadAllBytes(_harness.VaultPath)));
+    }
+
     [Fact]
     public void A_subfolder_uses_the_file_above_it_and_its_literals_are_listed_before_anything_is_released()
     {
@@ -127,7 +170,7 @@ public sealed class RunSealedFolderTests : IDisposable
         _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Contains("names no project, so nothing in it was used and nothing was started", _harness.Err, StringComparison.Ordinal);
-        Assert.Contains("keypaste project use <project>", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains($"`keypaste project use <project>` in {_folder}, after `keypaste lock` if the app has the vault unlocked", _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("evil.example", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.ProcessLauncher.Started);
         Assert.Empty(_harness.Prompt.SecretPrompts);

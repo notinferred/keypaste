@@ -23,9 +23,13 @@ internal sealed class WindowsInstallerUpdate(IProcessRunner runner, IUpdateLaunc
     private static readonly TimeSpan _toolTime = TimeSpan.FromMinutes(2);
 
     // Absolute, so no folder on PATH can answer as either; joined with Windows's separator whatever runs the tests.
-    internal string PowerShell => systemRoot.TrimEnd('\\') + @"\System32\WindowsPowerShell\v1.0\powershell.exe";
+    internal static string PowerShellIn(string systemRoot) => systemRoot.TrimEnd('\\') + @"\System32\WindowsPowerShell\v1.0\powershell.exe";
 
-    internal string Msiexec => systemRoot.TrimEnd('\\') + @"\System32\msiexec.exe";
+    internal static string MsiexecIn(string systemRoot) => systemRoot.TrimEnd('\\') + @"\System32\msiexec.exe";
+
+    internal string PowerShell => PowerShellIn(systemRoot);
+
+    internal string Msiexec => MsiexecIn(systemRoot);
 
     /// <inheritdoc/>
     public UpdateInstall Prepare(string package, SemanticVersion version, UpdateTarget target, string staging)
