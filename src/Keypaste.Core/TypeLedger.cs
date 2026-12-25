@@ -69,7 +69,7 @@ internal sealed class TypeLedger
 
         lock (_gate)
         {
-            FieldType? held = _seen.TryGetValue(key, out var seen) ? seen : _recorded.TryGetValue(key, out var recorded) ? recorded : null;
+            FieldType? held = _seen.TryGetValue(key, out var seen) ? seen : _recorded.TryGetValue(key, out var recorded) ? FieldTypes.OfText(recorded) : null;
 
             if (FieldTypes.Strictness(type) > 0 && (held is null || FieldTypes.Strictness(type) > FieldTypes.Strictness(held.Value)))
             {

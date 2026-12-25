@@ -1093,7 +1093,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
                     {
                         var equals = item.IndexOf('=', StringComparison.Ordinal);
 
-                        if (equals != 16 || !item[..equals].All(char.IsAsciiHexDigitLower) || !FieldTypes.TryParse(item[(equals + 1)..], out var type) || !records.TryAdd(item[..equals], FieldTypes.OfText(type)))
+                        if (equals != 16 || !item[..equals].All(char.IsAsciiHexDigitLower) || !FieldTypes.TryParse(item[(equals + 1)..], out var type) || !records.TryAdd(item[..equals], type))
                         {
                             error = $"{At(pair.Line)}: a field type record is a key of 16 hex characters, =, and a type, each key once";
                             return false;

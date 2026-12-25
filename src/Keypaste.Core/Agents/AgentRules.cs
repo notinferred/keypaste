@@ -188,7 +188,7 @@ public sealed record AgentRules
     /// <param name="field">The custom field's name.</param>
     /// <returns>The type, or null.</returns>
     public FieldType? ConfirmedFor(string item, string field) =>
-        Records.TryGetValue(RecordKey(item, field), out var type) ? type : RecordsFull ? FieldType.Secret : null;
+        Records.TryGetValue(RecordKey(item, field), out var type) ? FieldTypes.OfText(type) : RecordsFull ? FieldType.Secret : null;
 
     /// <summary>The key a field's record is kept under: a short hash of its item and name, so the file names neither.</summary>
     /// <param name="item">The item's UUID as hex, in any case.</param>

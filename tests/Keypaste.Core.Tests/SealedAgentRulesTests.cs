@@ -593,6 +593,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         Assert.True(_rules.TryRead(out var read, out var unread), unread);
 
+        Assert.Null(_rules.Ignored);
         Assert.Equal(FieldType.Secret, read.ConfirmedFor(item, "BUNDLE"));
         var decided = read.Decide(_agent, item, "BUNDLE", FieldType.Text, []);
         Assert.Equal((AccessRule.Ask, FieldType.Secret), (decided.Rule, decided.Target.Type));
