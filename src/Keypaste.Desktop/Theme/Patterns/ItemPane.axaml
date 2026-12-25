@@ -534,10 +534,10 @@
   <Style Selector="TextBlock.field-note">
     <Setter Property="Margin" Value="{StaticResource KpFieldNoteMargin}" />
   </Style>
-  <!-- A value's chip or icon beside its words. -->
-  <Style Selector="StackPanel.value-line">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpValueLineSpacing}" />
+  <!-- A value's chip or icon beside its words; in a WrapPanel, words that don't fit beside it go under it whole. -->
+  <Style Selector="WrapPanel.value-line">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpValueLineSpacing}" />
+    <Setter Property="LineSpacing" Value="{StaticResource KpFieldLinesSpacing}" />
   </Style>
   <Style Selector="Grid.value-line">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpValueLineSpacing}" />
@@ -554,11 +554,11 @@
   <Style Selector="Grid.expiry-line > TextBlock.warn">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
-  <Style Selector="Grid.expiry-line, Grid.held-type">
+  <Style Selector="Grid.expiry-line, Grid.held-type, Grid.agents-get">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpMarkWordsSpacing}" />
   </Style>
   <!-- What agents get, and a type held for confirmation, under a field's value. -->
-  <Style Selector="StackPanel.agents-get">
+  <Style Selector="Grid.agents-get">
     <Setter Property="Margin" Value="{StaticResource KpAgentsGetMargin}" />
   </Style>
   <Style Selector="Grid.held-type">

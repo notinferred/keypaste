@@ -237,10 +237,10 @@
                         ctl:RowClick.Command="{Binding RowCommand}" ctl:RowKeys.Edit="{Binding Owner.EditCommand}"
                         ctl:RowKeys.Part="{Binding}" ctl:RowKeys.Delete="{Binding Owner.DeleteFieldCommand}">
             <StackPanel Classes="field-lines">
-              <StackPanel x:Name="AgentsGetLine" Classes="mark-words agents-get" IsVisible="{Binding HasAgentsGet}">
+              <Grid x:Name="AgentsGetLine" Classes="agents-get" ColumnDefinitions="Auto,*" IsVisible="{Binding HasAgentsGet}">
                 <ctl:KpIcon Classes="muted small" Icon="info" VerticalAlignment="Center" />
-                <TextBlock Classes="caption" Text="{Binding AgentsGet}" TextWrapping="Wrap" VerticalAlignment="Center" />
-              </StackPanel>
+                <TextBlock Grid.Column="1" Classes="caption" Text="{Binding AgentsGet}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              </Grid>
             </StackPanel>
           </ctl:FieldRow>
         </DataTemplate>
@@ -303,7 +303,7 @@
         <DataTemplate x:DataType="itemsvm:EntryFieldRow">
           <!-- A private key: its kind and fingerprint, never the key; Copy public key sits in the item's header. -->
           <ctl:FieldCell Classes="words">
-            <StackPanel Classes="value-line" VerticalAlignment="Center">
+            <WrapPanel Classes="value-line" VerticalAlignment="Center">
               <ctl:TagChip IsVisible="{Binding Key, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <StackPanel Classes="mark-words">
                   <ctl:KpIcon Classes="small" Icon="lock" VerticalAlignment="Center" />
@@ -311,7 +311,7 @@
                 </StackPanel>
               </ctl:TagChip>
               <TextBlock x:Name="KeyFingerprint" Classes="mono value" Text="{Binding KeyText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
+            </WrapPanel>
           </ctl:FieldCell>
         </DataTemplate>
       </items:ItemFieldTemplate.PrivateKey>
@@ -319,15 +319,15 @@
         <DataTemplate x:DataType="itemsvm:EntryFieldRow">
           <!-- A certificate: the name it is for and until when, its facts in the table under it. -->
           <ctl:FieldCell Classes="words">
-            <Grid ColumnDefinitions="Auto,*" Classes="value-line" VerticalAlignment="Center">
+            <WrapPanel Classes="value-line" VerticalAlignment="Center">
               <ctl:TagChip IsVisible="{Binding HasCertificateFacts}">
                 <StackPanel Classes="mark-words">
                   <ctl:KpIcon Classes="small" Icon="shield-check" VerticalAlignment="Center" />
                   <TextBlock Text="{x:Static res:Strings.X509}" />
                 </StackPanel>
               </ctl:TagChip>
-              <TextBlock Grid.Column="1" Classes="value" TextTrimming="CharacterEllipsis" Text="{Binding CertificateName}" VerticalAlignment="Center" />
-            </Grid>
+              <TextBlock Classes="value" TextTrimming="CharacterEllipsis" Text="{Binding CertificateName}" VerticalAlignment="Center" />
+            </WrapPanel>
             <ctl:FieldCell.Actions>
               <Button x:Name="SaveCertificateCopy" Classes="hover-button" ToolTip.Tip="{x:Static res:Strings.SaveACopy}" Command="{Binding SaveCopyCommand}" IsVisible="{Binding HasCertificateFacts}"
                       AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.SaveACopyOfValue}}">
@@ -344,16 +344,16 @@
         <DataTemplate x:DataType="itemsvm:EntryFieldRow">
           <!-- A passkey: its site and account; no Copy or Reveal, since it is never released. -->
           <ctl:FieldCell Classes="words">
-            <StackPanel Classes="value-line" VerticalAlignment="Center">
-              <ctl:TagChip >
+            <WrapPanel Classes="value-line" VerticalAlignment="Center">
+              <ctl:TagChip>
                 <StackPanel Classes="mark-words">
                   <ctl:KpIcon Classes="small" Icon="passkey" VerticalAlignment="Center" />
                   <TextBlock Text="{x:Static res:Strings.FieldTypePasskey}" />
                 </StackPanel>
               </ctl:TagChip>
-              <TextBlock Classes="value" Text="{Binding PasskeyAccount}" VerticalAlignment="Center" />
-              <TextBlock Classes="muted" Text="{Binding PasskeySite}" VerticalAlignment="Center" />
-            </StackPanel>
+              <TextBlock Classes="value" Text="{Binding PasskeyAccount}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="muted" Text="{Binding PasskeySite}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </WrapPanel>
           </ctl:FieldCell>
         </DataTemplate>
       </items:ItemFieldTemplate.Passkey>
