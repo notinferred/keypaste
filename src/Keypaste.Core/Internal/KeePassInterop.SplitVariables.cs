@@ -98,9 +98,9 @@ internal sealed partial class KeePassInterop
                 continue;
             }
 
-            HashSet<string> placeholders = [.. FieldsOf(home).Select(field => field.Name).Except(WithoutPlaceholders(home, FieldsOf(home)).Select(field => field.Name))];
+            List<EntryField> settling = WithoutPlaceholders(home, FieldsOf(home).FindAll(field => HomeItems.IsVariable(field.Name)));
 
-            foreach (string name in VariablesEverIn(home).Where(name => !placeholders.Contains(name)))
+            foreach (string name in VariablesEverIn(home).Where(name => !home.Strings.Exists(name) || settling.Exists(field => string.Equals(field.Name, name, StringComparison.Ordinal))))
             {
                 Settle(tally, home, name, ProjectOf(TagsWhenStaged(home)), group: null, returned: false);
             }
@@ -530,7 +530,7 @@ internal sealed partial class KeePassInterop
     /// Puts a value that may be the later one beside the variable's own item, as another item like it, so the variable is on two items and the person picks one.
     /// Its UUID follows from the own item's and the value's date, so every copy makes the same one, and one the person took away is not made again.
     /// </summary>
-    private void Ask(SplitTally tally, PwEntry own, string name, string field, VariableVersion value)
+    private static void Ask(SplitTally tally, PwEntry own, string name, string field, VariableVersion value)
     {
         PwUuid id = ToPwUuid(SplitVariable.IdOf(new Guid(own.Uuid.UuidBytes, bigEndian: true), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}/{Second(value.Since)}")));
 
