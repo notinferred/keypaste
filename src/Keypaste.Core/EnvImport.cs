@@ -61,7 +61,7 @@ public static class EnvImport
         }
 
         // The terminal's card names what a placeholder fills in from the variable's own item, so those are the person's to approve there.
-        if (document.Variables.FirstOrDefault(v => FieldReferences.TryTarget(v.Value, out _)) is { } linked)
+        if (document.Variables.FirstOrDefault(v => FieldReferences.TryTarget(v.Value, out _) || KeePassPlaceholders.Acts(v.Value)) is { } linked)
         {
             return EnvWritePlan.Refused(project, profile, LinkRefusal(linked.Key, linked.Value)!);
         }
@@ -168,10 +168,11 @@ public static class EnvImport
 
     /// <summary>
     /// Why a value read from a file or a paste isn't taken, or null when it is: the vault can't store its text as it is, or stored, it
-    /// would give another field's value, and only the person links a variable to a field, in keypaste.
+    /// would make another KeePass app do something or give another field's value, and only the person links a variable to a field, in keypaste.
     /// </summary>
-    internal static string? LinkRefusal(string key, string value) => Unstorable(key, value) ?? (KeePassPlaceholders.StandsForAnotherValue(value)
-        ? $"{key} holds text that names another field rather than a value; link {key} to that field in keypaste instead" : null);
+    internal static string? LinkRefusal(string key, string value) => Unstorable(key, value)
+        ?? (KeePassPlaceholders.Acts(value) ? $"{key} {Requests.SaveRequestRules.Acts}"
+        : KeePassPlaceholders.StandsForAnotherValue(value) ? $"{key} holds text that names another field rather than a value; link {key} to that field in keypaste instead" : null);
 
     private static string? Unstorable(string key, string value) =>
         Internal.KeePassInterop.CanHold(value) ? null : $"{key} {Requests.SaveRequestRules.Unstorable}";

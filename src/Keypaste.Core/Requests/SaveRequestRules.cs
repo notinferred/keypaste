@@ -10,17 +10,23 @@ public static class SaveRequestRules
     /// <summary>The longest value an agent may supply, room for a PEM key or a long token.</summary>
     public const int MaximumSuppliedLength = 16384;
 
-    /// <summary>Why an agent can't have an item created under a title that would be filled in from another field or item.</summary>
-    internal const string TitleStandsForAnother = "a new item's title is the title itself, with no reference and no KeePass placeholder in it, such as {PASSWORD}";
+    /// <summary>Why an agent can't have an item created under a title or in a folder that would be filled in from another field or item.</summary>
+    internal const string NameStandsForAnother = "a new item's title and folder are the names themselves, with no reference and no KeePass placeholder in them, such as {PASSWORD}";
 
     /// <summary>Why a text holding a character the vault's format can't keep isn't taken, completing a sentence that names it.</summary>
     internal const string Unstorable = "holds a character keypaste can't store";
 
-    /// <summary>Why an agent can't have an item created under a title, or null.</summary>
-    /// <param name="title">The new item's title.</param>
-    internal static string? TitleRefusal(string title) =>
-        !Internal.KeePassInterop.CanHold(title) ? $"the new item's title {Unstorable}"
-        : KeePassPlaceholders.StandsForAnotherValue(title) ? TitleStandsForAnother : null;
+    /// <summary>Why a text another KeePass app would act on isn't taken, completing a sentence that names it.</summary>
+    internal const string Acts = "holds a KeePass placeholder that makes another KeePass app do something, such as {CMD:…}, which runs a command";
+
+    /// <summary>Why an agent can't have an item created under a name, or null. Its folder counts too: KeePass 2 fills <c>{GROUP}</c> from it and then fills in what it holds.</summary>
+    /// <param name="name">The new item's folder and title.</param>
+    internal static string? NameRefusal(EntryName name) => NameRefusal("title", name.Title) ?? NameRefusal("folder", name.GroupPath);
+
+    private static string? NameRefusal(string part, string text) =>
+        !Internal.KeePassInterop.CanHold(text) ? $"the new item's {part} {Unstorable}"
+        : KeePassPlaceholders.Acts(text) ? $"the new item's {part} {Acts}"
+        : KeePassPlaceholders.StandsForAnotherValue(text) ? NameStandsForAnother : null;
 
     /// <summary>Why a request names no place a value can be saved, or null.</summary>
     /// <param name="request">The request.</param>
@@ -37,6 +43,11 @@ public static class SaveRequestRules
         if (request.Value is { } given && !Internal.KeePassInterop.CanHold(given))
         {
             return new CredentialRequestProblem("value", Unstorable);
+        }
+
+        if (request.Value is { } acting && KeePassPlaceholders.Acts(acting))
+        {
+            return new CredentialRequestProblem("value", Acts);
         }
 
         if (request.Value is { } text && KeePassPlaceholders.StandsForAnotherValue(text))

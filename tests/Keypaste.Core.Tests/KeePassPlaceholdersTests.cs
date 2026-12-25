@@ -401,6 +401,42 @@ public sealed class KeePassPlaceholdersTests
     public void A_text_whose_braces_name_nothing_is_its_own_value(string value) =>
         Assert.False(KeePassPlaceholders.StandsForAnotherValue(value));
 
+    /// <summary>What KeePass 2 carries out, as its source finds it: in any case, with no closing brace, inside other braces or an escape, and split by a comment it takes out first.</summary>
+    [Theory]
+    [InlineData("{CMD:/tool/}")]
+    [InlineData("pre{cmd:!tool --flag!W=0!}post")]
+    [InlineData("{CMD:/tool/")]
+    [InlineData("{x{CMD:/tool/}}")]
+    [InlineData("{C{C:note}MD:/tool/}")]
+    [InlineData("{CLIPBOARD-SET:/text/}")]
+    [InlineData("{NEWPASSWORD}")]
+    [InlineData("{NewPassword:/Profile/}")]
+    [InlineData("{HMACOTP}")]
+    [InlineData("{PICKCHARS}")]
+    [InlineData("{PICKCHARS:Password:C=3}")]
+    [InlineData("{PICKPASSWORDCHARS3}")]
+    [InlineData("{PICKFIELD}")]
+    public void A_text_another_KeePass_app_would_act_on_is_no_value_of_its_own(string value)
+    {
+        Assert.True(KeePassPlaceholders.Acts(value));
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(value));
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(@"\" + value + @"\}"));
+        Assert.Equal(value, KeePassPlaceholders.Fill(value, () => _stripe).Value);
+    }
+
+    [Theory]
+    [InlineData("{\"cmd\":\"npm start\",\"c\":1}")]
+    [InlineData("{CMD}")]
+    [InlineData("cmd://tool")]
+    [InlineData("CMD:/tool/")]
+    [InlineData("{ CMD:/tool/}")]
+    [InlineData("${CMD}{c}{newpasswords}")]
+    public void A_secret_that_only_looks_like_a_command_is_its_own_value(string value)
+    {
+        Assert.False(KeePassPlaceholders.Acts(value));
+        Assert.False(KeePassPlaceholders.StandsForAnotherValue(value));
+    }
+
     private static PlaceholderFields Fields(VaultEntry entry, params (string Name, string Value)[] custom) =>
         PlaceholderFields.Of(entry, custom.Select(field => KeyValuePair.Create(field.Name, field.Value)), custom.Select(field => field.Name), new Dictionary<string, FieldType>(StringComparer.Ordinal));
 

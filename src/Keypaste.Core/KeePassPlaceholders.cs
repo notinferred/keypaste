@@ -71,6 +71,13 @@ public static class KeePassPlaceholders
 
     private static readonly string[] _unfilledPrefixes = ["REF:", "URL:", "T-CONV:", "T-REPLACE-RX:"];
 
+    // KeePass 2 finds each by this text alone, with no closing brace needed, and takes {C:…} out first, so one can hide another.
+    private static readonly string[] _acting =
+    [
+        "{CMD:", "{CLIPBOARD-SET:", "{C:", "{NEWPASSWORD}", "{NEWPASSWORD:", "{HMACOTP}",
+        "{PICKCHARS}", "{PICKCHARS:", "{PICKPASSWORDCHARS", "{PICKFIELD}",
+    ];
+
     private static readonly Placeholder _escape = new(@"\{…\}", null);
 
     /// <summary>Whether a value holds any placeholder, filled in or not, or an escape: whether it leaves keypaste other than as it is held.</summary>
@@ -93,7 +100,7 @@ public static class KeePassPlaceholders
         return Scan(value).Any(token => token.Placeholder is not null);
     }
 
-    /// <summary>Whether a text from an agent, a file or a page isn't taken as a value of its own: a whole reference, a placeholder anywhere in it, or a character the vault's format can't hold.</summary>
+    /// <summary>Whether a text from an agent, a file or a page isn't taken as a value of its own: a whole reference, a placeholder anywhere in it, one <see cref="Acts"/> names included, or a character the vault's format can't hold.</summary>
     /// <param name="value">The value.</param>
     /// <returns><see langword="true"/> for <c>{REF:…}</c>, a whole <c>kp://</c> reference and <c>{PASSWORD}</c>; <see langword="false"/> for braces that name nothing, such as JSON.</returns>
     /// <remarks>
@@ -104,8 +111,19 @@ public static class KeePassPlaceholders
     {
         ArgumentNullException.ThrowIfNull(value);
 
-        return !Internal.KeePassInterop.CanHold(value)
+        return !Internal.KeePassInterop.CanHold(value) || Acts(value)
             || FieldReferences.IsReference(value) || HoldsPlaceholder(Escaped(value) ? Unescaped(value) : value);
+    }
+
+    /// <summary>Whether a text holds a placeholder KeePass 2 carries out where the text is copied or typed, such as <c>{CMD:…}</c>, which runs a command line, or <c>{NEWPASSWORD}</c>, which replaces the item's password.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns><see langword="true"/> wherever in the text it sits, KeePassXC's escape included, which KeePass 2 doesn't read.</returns>
+    /// <remarks>keypaste carries none out, and a value a person saved with one leaves as its text.</remarks>
+    internal static bool Acts(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return _acting.Any(placeholder => text.Contains(placeholder, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Fills in every placeholder a value holds from its own item's fields, or refuses it whole.</summary>

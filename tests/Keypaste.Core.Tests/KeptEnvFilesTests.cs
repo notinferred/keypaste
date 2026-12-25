@@ -1127,6 +1127,7 @@ public sealed class KeptEnvFilesTests : IDisposable
     [InlineData("LINKED={0}", KeptEnvStatus.ChangedByHand)]
     [InlineData("LINKED=kp:///Logins/Mail#password", KeptEnvStatus.Unreadable)]
     [InlineData("PORT={{PASSWORD}}", KeptEnvStatus.ChangedByHand)]
+    [InlineData("PORT={{CMD:/tool/}}", KeptEnvStatus.ChangedByHand)]
     public void Text_in_the_file_never_links_a_variable(string line, KeptEnvStatus expected)
     {
         var login = new EntryName("Logins", "Mail");
