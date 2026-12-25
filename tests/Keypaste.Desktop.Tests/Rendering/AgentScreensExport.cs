@@ -85,11 +85,6 @@ public sealed class AgentScreensExport
             on.Connect().Tiles.Single(tile => tile.Name == "Claude Desktop").IsTaken = true;
             on.Screen.Connect!.ContinueCommand.Execute(null);
         });
-        Screen("AA1-connect-connected", new AgentsSample(), on =>
-        {
-            on.Connect().ContinueCommand.Execute(null);
-            on.Screen.Connect!.ConnectCommand.Execute(null);
-        });
         Screen("AA1-connect-another", new AgentsSample(), on =>
         {
             on.Connect().Tiles[^1].IsTaken = true;

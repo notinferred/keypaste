@@ -215,25 +215,12 @@
   <Style Selector="StackPanel.removed-lines">
     <Setter Property="Spacing" Value="{StaticResource KpCommandLineHeight}" />
   </Style>
-  <Style Selector="ctl|BoxedTable.load-lines">
-    <Setter Property="Margin" Value="{StaticResource KpSeenListMargin}" />
-  </Style>
   <Style Selector="ItemsControl.agent-deeds Grid.recent-row">
     <Setter Property="MinHeight" Value="{StaticResource KpAgentDeedHeight}" />
   </Style>
   <Style Selector="TextBlock.recent-when">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-  </Style>
-  <Style Selector="StackPanel.sheet-wait">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpSeenPlaceGap}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="StackPanel.sheet-wait > TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="ctl|BoxedTable.seen-list">

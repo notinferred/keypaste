@@ -45,30 +45,17 @@
         </StackPanel>
       </StackPanel>
 
-      <StackPanel IsVisible="{Binding Loads}">
-        <TextBlock Name="LoadWords" Classes="sheet-load" Text="{Binding LoadWords}" />
-        <ctl:BoxedTable Classes="diff load-lines" IsVisible="{Binding ShowsLines}">
-          <SelectableTextBlock Name="LoadLines" Classes="diff-lines plain" Text="{Binding Lines}" />
-        </ctl:BoxedTable>
-      </StackPanel>
       <TextBlock Classes="body danger sheet-load" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
     </StackPanel>
     </ScrollViewer>
     <Grid Grid.Row="1" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
-      <StackPanel Classes="sheet-wait" HorizontalAlignment="Left" IsVisible="{Binding Loads}">
-        <ctl:Spinner IsVisible="{Binding Waits}" />
-        <ctl:KpIcon Classes="small ok" Icon="check" IsVisible="{Binding HasLoaded}" />
-        <TextBlock Name="WaitWords" Text="{Binding WaitWords}" ctl:Announcer.Says="{Binding WaitWords}" />
-      </StackPanel>
       <StackPanel Grid.Column="1">
-        <Button Name="Cancel" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" IsVisible="{Binding !Loads}" />
+        <Button Name="Cancel" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" />
         <Button Name="Continue" Classes="primary" Content="{x:Static res:Strings.Continue}" Command="{Binding ContinueCommand}" IsVisible="{Binding SetsUpNext}" />
         <Button Name="ConnectHere" Classes="primary" Content="{x:Static res:Strings.Connect}" Command="{Binding ConnectHereCommand}" IsVisible="{Binding ConnectsHere}" />
         <Button Name="CopyPlan" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyLinesCommand}" IsVisible="{Binding OffersCopy}" />
         <Button Name="CopyPrompt" Classes.primary="{Binding NamesIt}" Content="{x:Static res:Strings.CopyPrompt}" Command="{Binding CopyPromptCommand}" IsVisible="{Binding OffersPrompt}" />
         <Button Name="Connect" Classes="primary" Content="{Binding ConnectWords}" Command="{Binding ConnectCommand}" IsVisible="{Binding Runs}" />
-        <Button Name="CopyLines" Content="{x:Static res:Strings.Copy}" Command="{Binding CopyCommand}" IsVisible="{Binding ShowsLines}" AutomationProperties.Name="{x:Static res:Strings.CopyIt}" />
-        <Button Name="Done" Classes="primary" Content="{x:Static res:Strings.Done}" Command="{Binding CloseCommand}" IsVisible="{Binding Loads}" />
       </StackPanel>
     </Grid>
   </Grid>

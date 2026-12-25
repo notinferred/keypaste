@@ -146,12 +146,15 @@ internal sealed class AgentTools : IAgentTools, IDisposable
     {
         var lines = LinesOf("mcpServers", registration.FileEntry(typed: false));
 
-        return new ToolPlan(lines, File: null, () => Task.FromResult<string?>(null))
+        return new ToolPlan(lines, File: null, MakeLinkAsync)
         {
             Link = link?.Link.LinkPath,
             Prompt = UseText.SetUpPrompt(lines, Strings.YourSettings, Strings.RestartTheTool),
             Next = Strings.RestartTheTool,
         };
+
+        async Task<string?> MakeLinkAsync() =>
+            link is not null && await Task.Run(() => McpClientSetup.Apply(link)) is { Status: not McpSetupStatus.Done } failed ? SetupWords.LinkFailed(link, failed) : null;
     }
 
     private async Task<(ToolPlan? Plan, string? Problem)> PlanAsync(McpClient client, bool repairs)

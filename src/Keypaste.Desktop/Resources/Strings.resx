@@ -1830,11 +1830,7 @@
   <data name="WhatCanValueSee" xml:space="preserve"><value>What can {0} see?</value></data>
   <data name="Another" xml:space="preserve"><value>Another</value></data>
   <data name="ConnectAnotherTool" xml:space="preserve"><value>Connect another tool</value></data>
-  <data name="ValueIsSetUp" xml:space="preserve"><value>{0} is set up</value></data>
-  <data name="TypeThisInValueToLoadIt" xml:space="preserve"><value>Type this in {0} to load it.</value></data>
   <data name="StartValueAgainToLoadIt" xml:space="preserve"><value>Start {0} again to load it.</value></data>
-  <data name="WaitingForValue" xml:space="preserve"><value>Waiting for {0}…</value></data>
-  <data name="ValueHasLoadedIt" xml:space="preserve"><value>{0} has loaded it</value></data>
   <data name="TypeValueInTool" xml:space="preserve"><value>Type {0} in {1}</value></data>
   <data name="NotLoaded" xml:space="preserve"><value>Not loaded</value></data>
   <data name="NotLoadedYet" xml:space="preserve"><value>Not loaded yet</value></data>
@@ -1892,7 +1888,6 @@
   <data name="WhereToLook" xml:space="preserve"><value>Where to look</value></data>
   <data name="PartsShow" xml:space="preserve"><value>{0}, its parts show</value></data>
   <data name="PartsHidden" xml:space="preserve"><value>{0}, opens its parts</value></data>
-  <data name="CopyIt" xml:space="preserve"><value>Copy what to type</value></data>
   <data name="NeverLabel" xml:space="preserve"><value>Never</value></data>
   <data name="AddLabel" xml:space="preserve"><value>Add</value></data>
   <data name="ThisCommandAddsKeypasteToValue" xml:space="preserve"><value>This command adds keypaste to {0}. Run it yourself, or let keypaste run it.</value></data>
@@ -1917,9 +1912,6 @@ What you set to Never stays.</value></data>
   <data name="CopyPrompt" xml:space="preserve"><value>Copy prompt</value></data>
   <data name="LookingForValue" xml:space="preserve"><value>Looking for {0}…</value></data>
   <data name="ThenValue" xml:space="preserve"><value>Then {0}.</value></data>
-  <data name="RunThisInATerminal" xml:space="preserve"><value>Run this in a terminal.</value></data>
-  <data name="PasteThisIntoValue" xml:space="preserve"><value>Paste this into {0}. It shows you what it will do first.</value></data>
-  <data name="AddTheseLinesInValue" xml:space="preserve"><value>Add these lines to {0}.</value></data>
   <data name="SetUpPromptCommand" xml:space="preserve"><value>Set up keypaste, my password vault, as an MCP server for you. Show me this command, then run it:</value></data>
   <data name="SetUpPromptLines" xml:space="preserve"><value>Set up keypaste, my password vault, as an MCP server for you. Show me these lines and ask me before you add them to {0}. Keep everything else in that file:</value></data>
   <data name="ThenTellMeToValue" xml:space="preserve"><value>Then tell me to {0}.</value></data>

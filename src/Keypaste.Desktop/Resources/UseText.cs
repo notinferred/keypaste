@@ -1191,20 +1191,8 @@ internal static class UseText
     /// <summary>How many of them are ticked: <c>2 of 3</c>.</summary>
     internal static string SomeOf(int some, int all) => string.Format(CultureInfo.CurrentCulture, Strings.XOfYLabel, Count(some), Count(all));
 
-    /// <summary>The connect sheet's title once a tool holds keypaste.</summary>
-    internal static string IsSetUp(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValueIsSetUp, tool);
-
-    /// <summary>What to do with the words under it so a tool loads keypaste.</summary>
-    internal static string TypeThisIn(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.TypeThisInValueToLoadIt, tool);
-
     /// <summary>What loads keypaste in a tool that has nothing to type for it.</summary>
     internal static string StartAgain(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.StartValueAgainToLoadIt, tool);
-
-    /// <summary>The connect sheet's wait for a tool to load keypaste.</summary>
-    internal static string WaitingFor(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.WaitingForValue, tool);
-
-    /// <summary>The end of that wait.</summary>
-    internal static string HasLoaded(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ValueHasLoadedIt, tool);
 
     /// <summary>What the connect sheet says over the command that adds keypaste to a tool.</summary>
     internal static string CommandAddsKeypasteTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ThisCommandAddsKeypasteToValue, tool);
@@ -1235,12 +1223,6 @@ internal static class UseText
 
     /// <summary>What to do once keypaste is added.</summary>
     internal static string Then(string next) => string.Format(CultureInfo.CurrentCulture, Strings.ThenValue, next);
-
-    /// <summary>What to do with a copied prompt.</summary>
-    internal static string PasteThisInto(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.PasteThisIntoValue, tool);
-
-    /// <summary>What to do with copied lines.</summary>
-    internal static string AddTheseLinesIn(string file) => string.Format(CultureInfo.CurrentCulture, Strings.AddTheseLinesInValue, file);
 
     /// <summary>What to paste into a tool so that it adds keypaste itself.</summary>
     /// <param name="lines">The command it runs, or the lines it adds.</param>

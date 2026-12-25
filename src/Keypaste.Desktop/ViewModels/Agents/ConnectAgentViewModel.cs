@@ -42,7 +42,6 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         ];
 
         Tiles.First(tile => tile.CanTake).IsTaken = true;
-        access.Changed += OnAccessChanged;
     }
 
     /// <summary>Repairs an agent's connection.</summary>
@@ -83,7 +82,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
 
     /// <summary>Where the sheet is.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ChoosesTool), nameof(ShowsChanges), nameof(Loads), nameof(NamesIt), nameof(ShowsLines), nameof(WaitWords), nameof(ShowsPlan), nameof(IsLooking), nameof(OffersCopy), nameof(OffersPrompt), nameof(ConnectsHere), nameof(SetsUpNext), nameof(Runs))]
+    [NotifyPropertyChangedFor(nameof(ChoosesTool), nameof(ShowsChanges), nameof(NamesIt), nameof(ShowsPlan), nameof(IsLooking), nameof(OffersCopy), nameof(OffersPrompt), nameof(ConnectsHere), nameof(SetsUpNext), nameof(Runs))]
     [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
     internal partial ConnectStep Step { get; private set; }
 
@@ -92,9 +91,6 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
 
     /// <summary>Whether it shows what connecting changes, or looks for it.</summary>
     internal bool ShowsChanges => Step == ConnectStep.Changes;
-
-    /// <summary>Whether the tool is set up and has still to load keypaste.</summary>
-    internal bool Loads => Step == ConnectStep.Load;
 
     /// <summary>Whether it asks for the name of a tool keypaste doesn't know.</summary>
     internal bool NamesIt => ShowsChanges && _tool is null && _repaired is null;
@@ -170,33 +166,9 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         _ => Strings.RunItForMe,
     };
 
-    /// <summary>What to do with <see cref="Lines"/>.</summary>
-    [ObservableProperty]
-    internal partial string LoadWords { get; private set; } = string.Empty;
-
-    /// <summary>What to type in the tool, what was copied, or what to add to a tool set up by hand; empty for nothing.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsLines))]
-    internal partial string Lines { get; private set; } = string.Empty;
-
-    /// <summary>Whether there is something to type or add.</summary>
-    internal bool ShowsLines => Loads && Lines.Length > 0;
-
-    /// <summary>Whether the tool has loaded keypaste.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(WaitWords), nameof(Waits))]
-    internal partial bool HasLoaded { get; private set; }
-
-    /// <summary>Whether it still waits for the tool.</summary>
-    internal bool Waits => !HasLoaded;
-
-    /// <summary>The wait for the tool, or its end.</summary>
-    internal string WaitWords => HasLoaded ? UseText.HasLoaded(ShownAs) : UseText.WaitingFor(ShownAs);
-
     /// <inheritdoc/>
     public void Dispose()
     {
-        _access.Changed -= OnAccessChanged;
         _closed.Cancel();
         _closed.Dispose();
     }
@@ -320,14 +292,9 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
                 await LookAsync(tool);
             }
         }
-        else if (_repaired is not null)
-        {
-            CloseCommand.Execute(null);
-        }
         else
         {
-            Title = UseText.IsSetUp(ShownAs);
-            Await(tool.LoadCommand ?? string.Empty, tool.LoadCommand is null ? UseText.StartAgain(ShownAs) : UseText.TypeThisIn(ShownAs));
+            CloseCommand.Execute(null);
         }
     }
 
@@ -337,47 +304,22 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
 
     /// <summary>Copies the command or the lines, for the person to run or add.</summary>
     [RelayCommand]
-    private Task CopyLinesAsync() => Plan is { } plan
-        ? HandOverAsync(plan.Lines, plan.File is { } file ? UseText.AddTheseLinesIn(file) : _tool is null ? Strings.AddTheseLinesToTheToolsSettings : Strings.RunThisInATerminal)
-        : Task.CompletedTask;
+    private Task CopyLinesAsync() => Plan is { } plan ? HandOverAsync(plan, plan.Lines) : Task.CompletedTask;
 
     /// <summary>Copies what to paste into the tool.</summary>
     [RelayCommand]
-    private Task CopyPromptAsync() => Plan?.Prompt is { } prompt ? HandOverAsync(prompt, UseText.PasteThisInto(ShownAs)) : Task.CompletedTask;
+    private Task CopyPromptAsync() => Plan is { Prompt: { } prompt } plan ? HandOverAsync(plan, prompt) : Task.CompletedTask;
 
-    private async Task HandOverAsync(string text, string words)
+    private async Task HandOverAsync(ToolPlan plan, string text)
     {
-        // What is copied sets the tool up out of the app's sight, so it is connected in the vault before it is handed over.
-        if (_clipboard is null || (_repaired is null && !await TryAsync(ConnectInVaultAsync)))
+        if (_clipboard is not null && await TryAsync(() => PrepareAsync(plan)))
         {
-            return;
-        }
-
-        await _clipboard.CopyPlainAsync(text, Strings.Copied);
-
-        if (_repaired is null)
-        {
-            Await(text, $"{words} {NextWords}".TrimEnd());
+            await _clipboard.CopyPlainAsync(text, Strings.Copied);
+            CloseCommand.Execute(null);
         }
     }
 
-    private void Await(string lines, string words)
-    {
-        (Lines, LoadWords) = (lines, words);
-        Step = ConnectStep.Load;
-        OnAccessChanged(this, EventArgs.Empty);
-    }
-
-    private void OnAccessChanged(object? sender, EventArgs e) =>
-        HasLoaded = Loads && _access.Agents.Any(agent => string.Equals(agent.Name, AgentName, StringComparison.Ordinal) && agent.Presence == AgentPresence.InSession);
-
-    /// <summary>Copies what to type or add.</summary>
-    [RelayCommand]
-    private async Task CopyAsync()
-    {
-        if (_clipboard is not null)
-        {
-            await _clipboard.CopyPlainAsync(Lines, Strings.Copied);
-        }
-    }
+    // What is copied sets the tool up out of the app's sight, so what only keypaste can do comes first: the link the lines start, and connecting it in the vault.
+    private async Task<string?> PrepareAsync(ToolPlan plan) =>
+        (_tool is null ? await plan.RunAsync() : null) ?? (_repaired is null ? await ConnectInVaultAsync() : null);
 }

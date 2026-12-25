@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Linking;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -295,10 +296,8 @@ public sealed class AgentsViewModelTests
         Assert.Equal([AgentsSample.Claude], on.Connected);
         Assert.Same(before, on.Current.Sentences);
         Assert.Equal("All projects", SeenChoice.Of(on.Current, Who.Agent(AgentsSample.Claude)).Words());
-        Assert.Equal(("Start Claude Code again to load it.", true, "Waiting for Claude Code…"), (sheet.LoadWords, sheet.Waits, sheet.WaitWords));
         Assert.Equal(AccessRule.Ask, Decide(on, "dev"));
-        on.WithClaude();
-        Assert.Equal("Claude Code has loaded it", sheet.WaitWords);
+        Assert.Null(screen.Sheet);
     }
 
     [Fact]
@@ -343,7 +342,7 @@ public sealed class AgentsViewModelTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task What_is_copied_runs_nothing_changes_nothing_and_waits_for_the_tool(bool prompt)
+    public async Task What_is_copied_runs_nothing_changes_nothing_and_closes_the_sheet(bool prompt)
     {
         using AgentsSample on = new();
         FakeClipboard clipboard = new();
@@ -357,9 +356,21 @@ public sealed class AgentsViewModelTests
         Assert.Empty(on.Asked);
         Assert.Equal([AgentsSample.Claude], on.Connected);
         Assert.Same(before, on.Current.Sentences);
-        Assert.Equal((true, true, "Connect Claude Code"), (sheet.Loads, sheet.Waits, sheet.Title));
-        on.WithClaude();
-        Assert.False(sheet.Waits);
+        Assert.Null(screen.Sheet);
+    }
+
+    [Fact]
+    public async Task A_copy_the_vault_cant_connect_copies_nothing_and_says_why()
+    {
+        using AgentsSample on = new() { SaveProblem = "The vault is locked." };
+        FakeClipboard clipboard = new();
+        using ClipboardCountdown countdown = new(clipboard, on.Clock);
+        using AgentsViewModel screen = new(on, on, countdown, on.Clock, () => { });
+        var sheet = Opened(screen, "Claude Code");
+        await sheet.CopyLinesCommand.ExecuteAsync(null);
+        Assert.Null(clipboard.Content);
+        Assert.Equal((true, "The vault is locked."), (sheet.ShowsPlan, sheet.Problem));
+        Assert.Same(sheet, screen.Sheet);
     }
 
     [Fact]
@@ -376,8 +387,7 @@ public sealed class AgentsViewModelTests
         Assert.Empty(on.Connected);
         on.ConnectProblem = null;
         screen.Connect.ConnectCommand.Execute(null);
-        Assert.True(screen.Connect.Loads);
-        Assert.False(screen.Connect.HasProblem);
+        Assert.Null(screen.Sheet);
     }
 
     [Fact]
@@ -423,6 +433,46 @@ public sealed class AgentsViewModelTests
             Assert.Equal(sheet.Plan.Lines, clipboard.Content);
             Assert.Equal(["My tool"], on.Connected);
             Assert.Empty(on.Asked);
+            Assert.Null(screen.Sheet);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task The_link_lines_start_is_made_before_they_are_copied(bool prompt, bool fails)
+    {
+        var link = FakeCliLink.At(CliLinkState.Absent, answer: fails ? new CliLinkResult(CliLinkOutcome.Failed, Reason: "the folder can't be written") : null, location: "/home/sam/.local/bin/keypaste");
+        using AgentsSample on = new() { Link = AgentsSample.LinkToMake with { Link = link } };
+        FakeClipboard clipboard = new();
+        using ClipboardCountdown countdown = new(clipboard, on.Clock);
+        using AgentsViewModel screen = new(on, on, countdown, on.Clock, () => { });
+        screen.StartConnectCommand.Execute(null);
+        var sheet = screen.Connect!;
+        sheet.Tiles[^1].IsTaken = true;
+        sheet.ContinueCommand.Execute(null);
+        sheet.Name = "My tool";
+        Assert.EndsWith("keypaste first makes the link it uses, /home/sam/.local/bin/keypaste.", sheet.PlanWords, StringComparison.Ordinal);
+        Assert.Equal(0, link.Links);
+
+        await (prompt ? sheet.CopyPromptCommand : sheet.CopyLinesCommand).ExecuteAsync(null);
+
+        Assert.Equal(1, link.Links);
+
+        if (fails)
+        {
+            Assert.Null(clipboard.Content);
+            Assert.Empty(on.Connected);
+            Assert.Equal("keypaste could not create /home/sam/.local/bin/keypaste: the folder can't be written. Nothing else was changed. Correct that, then try again.", sheet.Problem);
+            Assert.Same(sheet, screen.Sheet);
+        }
+        else
+        {
+            Assert.Equal(prompt ? sheet.Plan!.Prompt : sheet.Plan!.Lines, clipboard.Content);
+            Assert.Equal(["My tool"], on.Connected);
+            Assert.Null(screen.Sheet);
         }
     }
 

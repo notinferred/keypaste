@@ -3,7 +3,7 @@ namespace Keypaste.Desktop.Session;
 /// <summary>Everything adding keypaste to one tool would change, shown and copied before it is run. What runs is made of the same steps.</summary>
 /// <param name="Lines">The command that adds it, or the lines that go into <paramref name="File"/>, as they are copied.</param>
 /// <param name="File">The file the lines go into, or null for a command, or for lines of a tool whose file keypaste doesn't know.</param>
-/// <param name="RunAsync">Does it, and gives why it isn't added, in words for the person, or null once it is.</param>
+/// <param name="RunAsync">Does it, and gives why it isn't added, in words for the person, or null once it is. For a tool keypaste doesn't know it does only what comes before its person adds the lines: it makes <see cref="Link"/>.</param>
 internal sealed record ToolPlan(string Lines, string? File, Func<Task<string?>> RunAsync)
 {
     /// <summary>Checks that the tool reaches keypaste once it is added, and gives null or why it doesn't.</summary>

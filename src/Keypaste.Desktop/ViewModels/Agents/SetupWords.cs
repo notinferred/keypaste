@@ -22,10 +22,14 @@ internal static class SetupWords
         McpSetupStatus.NotConnected => $"{plan.Client.DisplayName} is not connected; there is nothing to remove.",
         McpSetupStatus.NotInstalled => $"{plan.Client.DisplayName} could not be started, so nothing was changed. Check that it is installed, then try again.",
         McpSetupStatus.LinkFailed when plan.Steps.OfType<McpBridgeLink>().FirstOrDefault() is { } link =>
-            $"keypaste could not {link.Verb} {link.Link.LinkPath}: {result.Said}. Nothing else was changed. Correct that, then try again.",
+            LinkFailed(link, result),
         McpSetupStatus.Refused when plan.Client.Wiring == McpWiring.ConfigFile && result.Said is { } reason => Sentence(reason),
         _ => $"{plan.Client.DisplayName} refused" + (result.Said is { } said ? $": {said}" : "."),
     };
+
+    /// <summary>Why keypaste couldn't make the link a tool starts it through.</summary>
+    internal static string LinkFailed(McpBridgeLink link, McpSetupResult result) =>
+        $"keypaste could not {link.Verb} {link.Link.LinkPath}: {result.Said}. Nothing else was changed. Correct that, then try again.";
 
     /// <summary>Why a tool that was set up doesn't start keypaste.</summary>
     internal static string CantStart(McpClient client, McpServerRegistration registration) =>
