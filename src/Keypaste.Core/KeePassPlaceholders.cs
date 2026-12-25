@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Keypaste.Core;
 
 /// <summary>
@@ -27,7 +29,7 @@ namespace Keypaste.Core;
 /// whole, naming the placeholder and never a value.
 /// </para>
 /// </remarks>
-public static class KeePassPlaceholders
+public static partial class KeePassPlaceholders
 {
     /// <summary>The most placeholders one chain may nest, each in the field the one before it fills in from.</summary>
     public const int MaximumDepth = 10;
@@ -76,6 +78,10 @@ public static class KeePassPlaceholders
     [
         "{CMD:", "{CLIPBOARD-SET:", "{C:", "{NEWPASSWORD}", "{NEWPASSWORD:", "{HMACOTP}",
         "{PICKCHARS}", "{PICKCHARS:", "{PICKPASSWORDCHARS", "{PICKFIELD}",
+        "{CLIPBOARD}", "{BASE}", "{BASE:", "{PASSWORD_ENC}",
+        "{GROUP}", "{GROUP_PATH}", "{GROUPPATH}", "{GROUP_NOTES}", "{GROUP_SEL}", "{GROUP_SEL_PATH}", "{GROUP_SELPATH}", "{GROUP_SEL_NOTES}",
+        "{DB_PATH}", "{DB_NAME}", "{DB_BASENAME}", "{DB_EXT}", "{DOCDIR}", "{APPDIR}", "{ENV_DIRSEP}", "{ENV_PROGRAMFILES_X86}",
+        "{INTERNETEXPLORER}", "{FIREFOX}", "{OPERA}", "{GOOGLECHROME}", "{SAFARI}", "{EDGE}",
     ];
 
     private static readonly Placeholder _escape = new(@"\{…\}", null);
@@ -115,16 +121,20 @@ public static class KeePassPlaceholders
             || FieldReferences.IsReference(value) || HoldsPlaceholder(Escaped(value) ? Unescaped(value) : value);
     }
 
-    /// <summary>Whether a text holds a placeholder KeePass 2 carries out where the text is copied or typed, such as <c>{CMD:…}</c>, which runs a command line, or <c>{NEWPASSWORD}</c>, which replaces the item's password.</summary>
+    /// <summary>Whether a text holds a placeholder that, where the text is copied or typed, KeePass 2 carries out, such as <c>{CMD:…}</c>, which runs a command line, or fills in from outside the item, such as <c>{CLIPBOARD}</c> or the environment variable <c>%API_KEY%</c>.</summary>
     /// <param name="text">The text.</param>
     /// <returns><see langword="true"/> wherever in the text it sits, KeePassXC's escape included, which KeePass 2 doesn't read.</returns>
-    /// <remarks>keypaste carries none out, and a value a person saved with one leaves as its text.</remarks>
+    /// <remarks>keypaste carries out and fills in none, and a value a person saved with one leaves as its text.</remarks>
     internal static bool Acts(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        return _acting.Any(placeholder => text.Contains(placeholder, StringComparison.OrdinalIgnoreCase));
+        return _acting.Any(placeholder => text.Contains(placeholder, StringComparison.OrdinalIgnoreCase)) || EnvironmentName().IsMatch(text);
     }
+
+    // KeePass 2 fills in any name its computer has; these shapes are a variable's, where a password's or a web address's own percent signs seldom are.
+    [GeneratedRegex("%(?:[A-Z]{4,}|[a-z]{4,}|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*)%", RegexOptions.CultureInvariant)]
+    private static partial Regex EnvironmentName();
 
     /// <summary>Fills in every placeholder a value holds from its own item's fields, or refuses it whole.</summary>
     /// <param name="value">The value as the vault holds it.</param>

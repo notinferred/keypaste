@@ -254,6 +254,7 @@ public sealed class EnvImportTests : IDisposable
     [InlineData("{REF:P@I:0123456789ABCDEF\u00010123456789ABCDEF}", true)]
     [InlineData("sk-live\uFFFE-1", true)]
     [InlineData("{CMD:/tool/}", true)]
+    [InlineData("{CLIPBOARD}", true)]
     [InlineData("postgres://u:{PASSWORD}@db", false)]
     [InlineData("{S:\U0001F511}", false)]
     public void Text_from_a_file_or_a_paste_never_links_a_variable_or_acts_in_another_app(string value, bool refusedInATerminal)
@@ -268,7 +269,7 @@ public sealed class EnvImportTests : IDisposable
         Assert.Contains("LINKED", pasted.Rows[0].Reason, StringComparison.Ordinal);
         Assert.Null(pasted.Write.For("LINKED"));
         Assert.Equal(value.Any(letter => letter is '\u0001' or '\uFFFE'), pasted.Rows[0].Reason == "LINKED holds a character keypaste can't store");
-        Assert.Equal(value.StartsWith("{CMD:", StringComparison.Ordinal), pasted.Rows[0].Reason == "LINKED " + SaveRequestRules.Acts);
+        Assert.Equal(value.StartsWith("{C", StringComparison.Ordinal), pasted.Rows[0].Reason == "LINKED " + SaveRequestRules.Acts);
         Assert.Equal(refusedInATerminal, imported.Refusal is not null);
     }
 

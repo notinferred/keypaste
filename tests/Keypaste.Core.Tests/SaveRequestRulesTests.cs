@@ -169,6 +169,8 @@ public sealed class SaveRequestRulesTests : IDisposable
     [Theory]
     [InlineData("{CMD:!tool!W=0!}")]
     [InlineData("key{cmd:!tool!}")]
+    [InlineData("{CLIPBOARD}")]
+    [InlineData("%API_KEY%")]
     [InlineData("{NEWPASSWORD}")]
     public async Task A_supplied_text_another_KeePass_app_would_act_on_is_refused_unasked_wherever_it_would_go(string text)
     {

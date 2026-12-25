@@ -17,7 +17,7 @@ public static class SaveRequestRules
     internal const string Unstorable = "holds a character keypaste can't store";
 
     /// <summary>Why a text another KeePass app would act on isn't taken, completing a sentence that names it.</summary>
-    internal const string Acts = "holds a KeePass placeholder that makes another KeePass app do something, such as {CMD:…}, which runs a command";
+    internal const string Acts = "holds a KeePass placeholder that makes another KeePass app do something or put in text from outside the item, such as {CMD:…}, {CLIPBOARD} or %NAME%";
 
     /// <summary>Why an agent can't have an item created under a name, or null. Its folder counts too: KeePass 2 fills <c>{GROUP}</c> from it and then fills in what it holds.</summary>
     /// <param name="name">The new item's folder and title.</param>
