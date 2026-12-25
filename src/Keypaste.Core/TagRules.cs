@@ -40,6 +40,12 @@ public static class TagRules
             return false;
         }
 
+        if (!Internal.KeePassInterop.CanHold(tag))
+        {
+            error = $"a tag {Requests.SaveRequestRules.Unstorable}";
+            return false;
+        }
+
         if (tag.Trim().Length != tag.Length)
         {
             error = "a tag cannot begin or end with whitespace";

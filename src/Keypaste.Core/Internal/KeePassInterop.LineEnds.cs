@@ -14,6 +14,62 @@ internal sealed partial class KeePassInterop
     /// <summary>Whether the format can hold every character of a text. An emoji is held whole; half of one is not.</summary>
     internal static bool CanHold(string text) => string.Equals(AsSaved(text), text, StringComparison.Ordinal);
 
+    /// <summary>Refuses a value the file would keep as plain text without one of its characters, naming its field and never the value.</summary>
+    /// <exception cref="VaultException">The file can't hold it.</exception>
+    private void RefuseUnstorable(string field, ProtectedString value)
+    {
+        if (!IsStorable(field, value))
+        {
+            throw new VaultException($"The {Shown(field)} field {Requests.SaveRequestRules.Unstorable}. Delete that character, or type the text again.");
+        }
+    }
+
+    private void RefuseUnstorable(PwEntry entry)
+    {
+        foreach (KeyValuePair<string, ProtectedString> field in entry.Strings)
+        {
+            RefuseUnstorable(field.Key, field.Value);
+        }
+    }
+
+    /// <summary>
+    /// Refuses a save while an item holds a value the file can't, which one copied or merged from a vault that protects the field can, and names
+    /// both. An earlier version loses the character instead: nobody can edit one, so it would stop every later save.
+    /// </summary>
+    /// <exception cref="VaultException">An item holds one; the file and the open vault stay as they are.</exception>
+    private void SettleUnstorable()
+    {
+        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        {
+            if (Unstorable(entry).FirstOrDefault() is { } held)
+            {
+                var item = EntryNameSanitizer.Sanitize(ReadField(entry, PwDefs.TitleField)).Text;
+                throw new VaultException($"keypaste did not save: the {Shown(held)} field of '{item}' {Requests.SaveRequestRules.Unstorable}. Edit the item to delete that character, then save again.");
+            }
+
+            foreach (PwEntry version in entry.History)
+            {
+                foreach (string name in Unstorable(version))
+                {
+                    ProtectedString kept = version.Strings.Get(name)!;
+                    version.Strings.Set(name, new ProtectedString(kept.IsProtected, AsSaved(kept.ReadString())));
+                }
+            }
+        }
+    }
+
+    private List<string> Unstorable(PwEntry entry) =>
+        [.. entry.Strings.Where(field => !IsStorable(field.Key, field.Value)).Select(field => field.Key)];
+
+    private bool IsStorable(string field, ProtectedString value) => IsWrittenProtected(field, value) || CanHold(value.ReadString());
+
+    private static string Shown(string field) => field switch
+    {
+        PwDefs.UserNameField => "Username",
+        PwDefs.UrlField => "Website",
+        _ => EntryNameSanitizer.Sanitize(field).Text,
+    };
+
     /// <summary>
     /// Gives each value the file keeps as plain text the line ends every program keeps. KeePass and KeePassXC write a carriage return as it is,
     /// which XML then reads as <c>\n</c>, so their next save would change a value holding one, as a paste on Windows does: its stored type and

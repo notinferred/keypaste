@@ -80,6 +80,12 @@ public static class FieldNameRules
             return false;
         }
 
+        if (!Internal.KeePassInterop.CanHold(name))
+        {
+            error = $"the field name {Requests.SaveRequestRules.Unstorable}";
+            return false;
+        }
+
         if (name.Trim().Length != name.Length)
         {
             error = "the field name cannot begin or end with whitespace";
