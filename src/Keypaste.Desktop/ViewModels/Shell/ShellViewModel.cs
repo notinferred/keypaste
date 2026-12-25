@@ -1166,7 +1166,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             // The audit log is machine state, which is why `keypaste log` reads it without a vault.
             DestinationKind.Log => new LogViewModel(Home, _clock, Clipboard, ConnectAnAITool, CheckpointKey, () => _session.AuditAnchorAtUnlock, Authority is { } owner ? owner.AcknowledgeAuditAnchor : null, _post, CleanupWaitsOn, LetAskAgain, lines => Authority?.NamesNow(lines) ?? Core.Audit.AuditNames.None),
             DestinationKind.Settings => Settings(),
-            DestinationKind.AgentActivity => Activity(),
+            DestinationKind.AgentActivity => AgentAccess is { } access && AgentTools is { } tools ? AgentsScreen(access, tools) : Activity(),
             DestinationKind.Entries => ItemsScreen(),
             DestinationKind.EnvSets => new EnvSetsViewModel(
                 itemsVault,
@@ -1462,6 +1462,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         MoveTo(Destinations.Of(DestinationKind.AgentActivity));
         (Content as AgentActivityViewModel)?.OpenSettings(agent);
     });
+
+    /// <summary>What answers the screens for agents in <see cref="AgentsViewModel"/>, or null while today's rules decide and today's screens show.</summary>
+    internal IAgentAccess? AgentAccess { get; set; }
+
+    /// <summary>The AI tools those screens connect, or null as for <see cref="AgentAccess"/>.</summary>
+    internal IAgentTools? AgentTools { get; set; }
+
+    private AgentsViewModel AgentsScreen(IAgentAccess access, IAgentTools tools) =>
+        new(access, tools, Clipboard, _clock, () => Current = Destinations.Of(DestinationKind.Log));
 
     /// <summary>Agents, on the vault in view or the one its picker chose, since each vault keeps its own agents' rules.</summary>
     private AgentActivityViewModel Activity()

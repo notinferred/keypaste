@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.SeeSheetView"
+             x:DataType="vm:SeeSheetViewModel"
+             ClipToBounds="False">
+  <Grid RowDefinitions="*,Auto" ctl:FormKeys.Cancel="{Binding CloseCommand}">
+    <ScrollViewer Classes="sheets-scroll">
+    <StackPanel>
+      <StackPanel Classes="sheet-title">
+        <ctl:IconTile Classes="plain in-title" Icon="{Binding Icon}" Mark="{Binding Mark}" IsVisible="{Binding HasTile}" />
+        <TextBlock Classes="dialog-title" Text="{Binding Title}" VerticalAlignment="Center" />
+      </StackPanel>
+      <Grid Classes="seen-label">
+        <StackPanel>
+          <ctl:KpIcon Icon="eye" />
+          <TextBlock Classes="section-heading" Text="{x:Static res:Strings.NamesNeverValues}" />
+        </StackPanel>
+      </Grid>
+      <agents:SeenPickerView DataContext="{Binding Picker}" />
+      <TextBlock Classes="body danger sheet-load" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" ctl:Announcer.Says="{Binding Problem}" />
+    </StackPanel>
+    </ScrollViewer>
+    <Grid Grid.Row="1" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+      <StackPanel Grid.Column="1">
+        <Button Name="Cancel" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseCommand}" />
+        <Button Name="Save" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding SaveCommand}" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

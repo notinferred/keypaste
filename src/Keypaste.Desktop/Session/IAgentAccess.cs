@@ -1,0 +1,30 @@
+using Keypaste.Core.Agents;
+
+namespace Keypaste.Desktop.Session;
+
+/// <summary>
+/// What the screens for agents read and change: the sentences that decide in the open vault, who is connected, and what the person can pick
+/// from. A screen writes nothing itself; it says what is to change, and whoever keeps the sentences saves them and reads them again.
+/// </summary>
+internal interface IAgentAccess : IAccessReader
+{
+    /// <summary>Raised on the UI thread once anything here changed.</summary>
+    event EventHandler? Changed;
+
+    /// <summary>The agents connected, in the order they are listed.</summary>
+    IReadOnlyList<ConnectedAgent> Agents { get; }
+
+    /// <summary>What the vault holds.</summary>
+    VaultHoldings Holds { get; }
+
+    /// <summary>How many keys are marked not secret, whose values an agent may read without asking unless reading is refused there.</summary>
+    int KeysNotSecret { get; }
+
+    /// <summary>What an agent did today, or all of them for null, the latest first.</summary>
+    IReadOnlyList<AgentDeed> Today(string? agent);
+
+    /// <summary>Changes the sentences and keeps them.</summary>
+    /// <param name="change">Makes the new sentences from those that decide at that moment, so one saved meanwhile isn't lost.</param>
+    /// <returns>Null once they are kept, or why they aren't, in words for the person.</returns>
+    ValueTask<string?> SaveAsync(Func<LinkedAccess, AccessSentences> change);
+}

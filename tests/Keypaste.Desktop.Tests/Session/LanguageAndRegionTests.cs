@@ -193,7 +193,7 @@ public sealed partial class LanguageAndRegionTests
         {
             "keypaste", "API_KEY", "Work/github", "~/code/acme-api", "db.example.com:5432", "env:billing:prod", "https://", "OPENAI_API_KEY", "STRIPE_SECRET_KEY", "billing-api", "npm start", "staging", "STRIPE_KEY", "FIELD_NAME",
         };
-        var prompts = new[] { "PromptHead", "PromptFoot", "ApprovalWindow", "ItemPickWindow", "RunApprovalWindow", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow", "SaveValueWindow", "SetApprovalWindow", "ItemChangeWindow", "ValuePromptWindow", "StageReuseWindow", "SuppliedValueWindow", "ClashPickerWindow" };
+        var prompts = new[] { "PromptHead", "AgentCardWindow", "PromptFoot", "ApprovalWindow", "ItemPickWindow", "RunApprovalWindow", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow", "SaveValueWindow", "SetApprovalWindow", "ItemChangeWindow", "ValuePromptWindow", "StageReuseWindow", "SuppliedValueWindow", "ClashPickerWindow" };
         var app = Path.Combine(RepoRoot(), "src", "Keypaste.Desktop");
 
         var literals = Directory.EnumerateFiles(app, "*.axaml", SearchOption.AllDirectories)

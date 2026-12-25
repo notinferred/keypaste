@@ -344,7 +344,7 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
-          <ctl:KpIcon HorizontalAlignment="Center" Icon="{TemplateBinding Icon}" Data="{TemplateBinding SiteIcon}" IsFilled="{TemplateBinding SiteIcon, Converter={x:Static ObjectConverters.IsNotNull}}" Size="{TemplateBinding Size}" />
+          <ctl:KpIcon HorizontalAlignment="Center" Icon="{TemplateBinding Icon}" Mark="{TemplateBinding Mark}" Data="{TemplateBinding SiteIcon}" IsFilled="{TemplateBinding SiteIcon, Converter={x:Static ObjectConverters.IsNotNull}}" Size="{TemplateBinding Size}" />
         </Border>
       </ControlTemplate>
     </Setter>

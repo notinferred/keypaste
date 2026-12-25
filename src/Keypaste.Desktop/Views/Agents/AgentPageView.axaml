@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.AgentPageView"
+             x:DataType="vm:AgentPageViewModel">
+  <StackPanel>
+    <Border Classes="place-header">
+      <Grid Classes="place-head" ColumnDefinitions="Auto,*,Auto">
+        <ctl:IconTile Classes="plain" Classes.tool="{Binding Mark, Converter={x:Static ObjectConverters.IsNotNull}}" Icon="{Binding Icon}" Mark="{Binding Mark}" />
+        <StackPanel Grid.Column="1" Classes="place-heading">
+          <TextBlock Name="PageTitle" Classes="place-title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+          <ctl:WordsText x:Name="PageWhere" Classes="caption size-12-5 place-sub" Words="{Binding Where}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsAll}" />
+          <ItemsControl Classes="agent-marks" ItemsSource="{Binding AllMarks}" IsVisible="{Binding IsAll}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <ctl:KpIcon Mark="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Classes="place-actions agent" IsVisible="{Binding !IsAll}">
+          <Button Name="Repair" Content="{x:Static res:Strings.RepairLabel}" Command="{Binding RepairCommand}" />
+          <Button Name="Disconnect" Content="{x:Static res:Strings.DisconnectLabel}" Command="{Binding DisconnectCommand}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Border Classes="place-page">
+      <StackPanel Classes="sections">
+        <ctl:Note Name="LoadNote" IsVisible="{Binding AwaitsLoad}">
+          <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+            <ctl:KpIcon Classes="small muted" Icon="info" />
+            <ctl:WordsText Grid.Column="1" Classes="note-text" Words="{Binding LoadWords}" />
+          </Grid>
+        </ctl:Note>
+
+        <StackPanel Classes="section" IsVisible="{Binding HoldsSettings}">
+          <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="section-heading" Text="{x:Static res:Strings.CanUse}" />
+            <StackPanel Grid.Column="1" Classes="section-links">
+              <Button Name="ChangeWhen" Classes="link label" Content="{Binding WhenWords}" Command="{Binding ChangeWhenCommand}" />
+              <Button Name="AddPlace" Classes="link label" Content="{x:Static res:Strings.AddAProjectOrItem}" Command="{Binding AddPlaceCommand}" />
+            </StackPanel>
+          </Grid>
+          <agents:SettingRowsView Name="UseRows" DataContext="{Binding Uses}" />
+        </StackPanel>
+
+        <StackPanel Classes="section" IsVisible="{Binding HoldsSettings}">
+          <TextBlock Classes="section-heading" Text="{x:Static res:Strings.AlsoLabel}" />
+          <agents:SettingRowsView Name="OtherRows" DataContext="{Binding Others}" />
+        </StackPanel>
+
+        <StackPanel Classes="section" IsVisible="{Binding IsBesideAll}">
+          <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="section-heading" Text="{Binding OwnHeading}" />
+            <Button Grid.Column="1" Name="AddOverride" Classes="link label" Content="{x:Static res:Strings.AddAnOverride}">
+              <Button.Flyout>
+                <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding OverrideChoices}" ItemContainerTheme="{StaticResource CommandItem}" />
+              </Button.Flyout>
+            </Button>
+          </Grid>
+          <agents:SettingRowsView Name="OwnRows" DataContext="{Binding Own}" IsVisible="{Binding $parent[agents:AgentPageView].((vm:AgentPageViewModel)DataContext).HasOwn}" />
+          <Button Name="OpenAll" Classes="link rest" Content="{Binding RestWords}" Command="{Binding ShowAllCommand}" />
+        </StackPanel>
+
+        <StackPanel Classes="section" IsVisible="{Binding ShowsToday}">
+          <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Today}" />
+            <Button Grid.Column="1" Name="OpenLog" Classes="link label" Content="{x:Static res:Strings.ActivityLog}" Command="{Binding ShowLogCommand}" />
+          </Grid>
+          <ItemsControl Name="TodayRows" Classes="recent-rows agent-deeds" ItemsSource="{Binding Today}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AgentDeedRow">
+                <Grid Classes="recent-row" ColumnDefinitions="Auto,*,Auto">
+                  <Border Classes="agent-mark" />
+                  <ctl:WordsText Grid.Column="1" Classes="may-value" Words="{Binding Words}" />
+                  <TextBlock Grid.Column="2" Classes="recent-when" Text="{Binding When}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

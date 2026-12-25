@@ -3663,12 +3663,13 @@ internal static partial class ScreenDrawing
     // The window's frame with each menu's frame drawn over it where the menu stands on the screen.
     private static RenderTargetBitmap Composed(TopLevel window, Bitmap frame, IReadOnlyList<TopLevel> over)
     {
-        var composed = new RenderTargetBitmap(frame.PixelSize, frame.Dpi);
-        var scale = frame.Dpi.X / 96;
+        // A bitmap is cut in its pixels, however many of them the frame has for each unit.
+        var composed = new RenderTargetBitmap(frame.PixelSize);
+        var scale = window.RenderScaling;
 
         using (var context = composed.CreateDrawingContext())
         {
-            context.DrawImage(frame, new Rect(frame.Size));
+            context.DrawImage(frame, new Rect(frame.PixelSize.ToSize(1)), new Rect(frame.PixelSize.ToSize(1)));
 
             foreach (var menu in over)
             {
@@ -3676,10 +3677,10 @@ internal static partial class ScreenDrawing
 
                 if (drawn is not null)
                 {
-                    // A card's window draws its shadow band around the card, which a neighbouring card's would cover: only the card is taken.
-                    var band = menu is Keypaste.Desktop.Views.Cards.PromptWindow prompt ? prompt.ShadowBand * scale : default;
+                    // A card's window draws its shadow band around the card, which a neighbouring card's would cover: only the card and the line around it are taken.
+                    var band = menu is Keypaste.Desktop.Views.Cards.PromptWindow prompt ? (prompt.ShadowBand - new Thickness(1)) * scale : default;
                     var at = OffsetIn(window, menu) * scale;
-                    var card = new Rect(drawn.Size).Deflate(band);
+                    var card = new Rect(drawn.PixelSize.ToSize(1)).Deflate(band);
                     context.DrawImage(drawn, card, card.Translate(new Vector(at.X, at.Y)));
                 }
             }

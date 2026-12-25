@@ -1,0 +1,112 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.AgentsView"
+             x:DataType="vm:AgentsViewModel">
+  <Panel>
+    <ctl:ListDetail x:Name="Split"
+                    ListWidth="{x:Static shell:WindowChrome.ListWidth}"
+                    DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
+                    ShowsDetail="{Binding ShowsDetail}">
+
+      <!-- The agents connected. Names are what agents say about themselves or their connections were given: display only (T-3, T-36). -->
+      <Border x:Name="ListColumn" Classes="list-pane" ZIndex="1">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Classes="list-head">
+            <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*,Auto">
+              <TextBlock Name="AgentsTitle" Classes="list-title" Text="{x:Static res:Strings.Agents}" />
+              <TextBlock Grid.Column="1" Name="AgentsCount" Classes="list-count" Text="{Binding Count}" />
+              <Button Grid.Column="3" Name="AddAnAgent" Classes="icon ghost sm"
+                      IsVisible="{Binding !IsEmpty}"
+                      Command="{Binding StartConnectCommand}"
+                      ToolTip.Tip="{x:Static res:Strings.ConnectAnAIToolEllipsis}"
+                      AutomationProperties.Name="{x:Static res:Strings.ConnectAnAIToolEllipsis}">
+                <ctl:KpIcon Icon="plus" />
+              </Button>
+            </Grid>
+          </StackPanel>
+          <Border DockPanel.Dock="Top" Classes="all-agents" IsVisible="{Binding OffersAll}">
+            <Button Name="OpenAllAgents" Classes="ghost place-row" Classes.chosen="{Binding ShowsAll}" Command="{Binding ShowAllCommand}"
+                    AutomationProperties.Name="{x:Static res:Strings.AllAgents}">
+              <StackPanel>
+                <ctl:KpIcon Icon="users" />
+                <TextBlock Text="{x:Static res:Strings.AllAgents}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </Border>
+          <Panel>
+            <ctl:EmptyState Name="NoAgents" Classes="raised" Text="{x:Static res:Strings.NoAIToolIsConnectedYet}" IsVisible="{Binding IsEmpty}">
+              <Button Name="ConnectFromEmpty" Classes="link" Content="{x:Static res:Strings.ConnectAnAITool}" Command="{Binding StartConnectCommand}" />
+            </ctl:EmptyState>
+            <ListBox Name="AgentRows" Classes="line-rows" AutomationProperties.Name="{x:Static res:Strings.Agents}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEmpty}"
+                     ItemsSource="{Binding Agents}" SelectedItem="{Binding Chosen}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:AgentListRow">
+                  <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Spoken}">
+                    <ctl:KpIcon Classes="row-kind" Icon="cpu" Mark="{Binding Mark}" />
+                    <DockPanel Grid.Column="1" LastChildFill="False">
+                      <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <Border DockPanel.Dock="Left" Classes="agent-mark" IsVisible="{Binding InSession}" />
+                    </DockPanel>
+                    <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding State}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Panel>
+        </DockPanel>
+      </Border>
+
+      <DockPanel>
+        <Border DockPanel.Dock="Top" IsVisible="{Binding #Split.ShowsBack}">
+          <Button Name="BackToList" Classes="ghost sm back-link" Command="{Binding CloseDetailCommand}"
+                  AutomationProperties.Name="{Binding Source={x:Static res:Strings.Agents}, StringFormat={x:Static res:Strings.BackToValue}}">
+            <StackPanel>
+              <ctl:KpIcon Classes="small" Icon="chevron-left" />
+              <TextBlock Text="{x:Static res:Strings.Agents}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Border>
+        <Border DockPanel.Dock="Top" Classes="place-notices" IsVisible="{Binding HasProblem}">
+          <StackPanel>
+            <ctl:Note Classes="danger">
+              <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+                <ctl:KpIcon Classes="small danger" Icon="alert-triangle" />
+                <TextBlock Grid.Column="1" Name="SaveProblem" Classes="note-text" Text="{Binding Problem}" ctl:Announcer.Says="{Binding Problem}" />
+              </Grid>
+            </ctl:Note>
+          </StackPanel>
+        </Border>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasPage}">
+          <agents:AgentPageView DataContext="{Binding Page}" />
+        </ScrollViewer>
+      </DockPanel>
+    </ctl:ListDetail>
+
+    <ctl:WindowSheet Name="ConnectSheet" TakesKeyboard="True" IsOpen="{Binding Connect, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ctl:SheetBox Classes="sheet">
+        <agents:ConnectSheetView DataContext="{Binding Connect}" />
+      </ctl:SheetBox>
+    </ctl:WindowSheet>
+    <ctl:WindowSheet Name="SeeSheet" TakesKeyboard="True" IsOpen="{Binding See, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ctl:SheetBox Classes="sheet">
+        <agents:SeeSheetView DataContext="{Binding See}" />
+      </ctl:SheetBox>
+    </ctl:WindowSheet>
+    <ctl:WindowSheet Name="WhenSheet" TakesKeyboard="True" IsOpen="{Binding When, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ctl:SheetBox Classes="sheet">
+        <agents:WhenSheetView DataContext="{Binding When}" />
+      </ctl:SheetBox>
+    </ctl:WindowSheet>
+    <ctl:WindowSheet Name="AddPlacesSheet" TakesKeyboard="True" IsOpen="{Binding AddPlaces, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <ctl:SheetBox Classes="sheet">
+        <agents:AddPlacesView DataContext="{Binding AddPlaces}" />
+      </ctl:SheetBox>
+    </ctl:WindowSheet>
+  </Panel>
+</UserControl>

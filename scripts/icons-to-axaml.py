@@ -26,7 +26,7 @@ TARGET = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "Icons" / "Icons.axaml"
 MEANINGS = ROOT / "src" / "Keypaste.Desktop" / "Theme" / "Icons" / "icon-meanings.json"
 
 ICONS = """
-activity alert-triangle app-window arrow-down arrow-right arrow-up book-open bot box braces bug calendar check
+activity alert-triangle app-window arrow-down arrow-right arrow-up bell book-open bot box braces bug calendar check
 chevron-down chevron-left chevron-right chevrons-up-down circle-check circle-dot clipboard-check clock copy cpu credit-card
 database download ellipsis ethernet-port external-link eye eye-off file file-code file-down file-input file-key
 file-lock-2 file-text file-up filter fingerprint folder folder-git-2 folder-input folder-open folder-pen folder-plus

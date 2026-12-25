@@ -1,0 +1,195 @@
+<views:PromptWindow xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="using:Keypaste.Desktop.ViewModels.Cards"
+                    xmlns:views="using:Keypaste.Desktop.Views.Cards"
+                    xmlns:ctl="using:Keypaste.Desktop.Controls"
+                    xmlns:core="using:Keypaste.Core.Agents"
+                    xmlns:res="using:Keypaste.Desktop.Resources"
+                    xmlns:presentation="using:Keypaste.Desktop.Presentation"
+                    x:Class="Keypaste.Desktop.Views.Cards.AgentCardWindow"
+                    x:DataType="vm:AgentCardViewModel"
+                    Icon="avares://keypaste-app/Assets/keypaste.ico"
+                    Title="keypaste: an agent is asking"
+                    Width="{StaticResource KpCardWindowWidth}"
+                    SizeToContent="Height"
+                    CanResize="False"
+                    WindowDecorations="None"
+                    TransparencyLevelHint="Transparent"
+                    Background="Transparent"
+                    Topmost="True"
+                    WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
+    <StyleInclude Source="avares://keypaste-app/Theme/Patterns/AgentCard.axaml" />
+  </Window.Styles>
+
+  <!-- An agent's request: the tool's mark and name, the question, what for, the agent's own words in a box that never grows
+       (THREATS.md T-2), then the answers. Always allow turns the card into its second step, the same card with what the yes
+       covers as rows. Nothing starts focused, and every allow waits for the card to be in front, a key's for it to arm. -->
+
+  <Border Classes="claim agent agent-request">
+    <Panel>
+      <TextBlock Classes="live" ctl:Announcer.Says="{Binding Announced}" />
+      <StackPanel Classes="agent-card">
+
+        <Grid Classes="claim-head-row" ColumnDefinitions="*,Auto">
+          <DockPanel Name="Requester" Background="Transparent" ToolTip.Tip="{Binding RequesterExplained}" AutomationProperties.HelpText="{Binding RequesterExplained}">
+            <ctl:KpIcon Classes="agent-card-tool" Icon="bot" Mark="{Binding Mark}" />
+            <TextBlock Name="HeadText" Classes="claim-head" Text="{Binding Head}" />
+          </DockPanel>
+          <StackPanel IsVisible="{Binding HasPlace}">
+            <TextBlock Name="Place" Classes="claim-place count" Text="{Binding Place}" />
+            <Button Name="Previous" Classes="claim-step" Command="{Binding PreviousCommand}" AutomationProperties.Name="Previous request">
+              <ctl:KpIcon Icon="chevron-left" />
+            </Button>
+            <Button Name="Next" Classes="claim-step" Command="{Binding NextCommand}" AutomationProperties.Name="Next request">
+              <ctl:KpIcon Icon="chevron-right" />
+            </Button>
+          </StackPanel>
+        </Grid>
+
+        <TextBlock Name="Question" Classes="agent-card-question" Text="{Binding Question}" />
+
+        <StackPanel IsVisible="{Binding IsAsking}">
+          <StackPanel Classes="agent-card-lines">
+            <ctl:WordsText x:Name="FirstLine" Words="{Binding FirstLine}" IsVisible="{Binding HasFirstLine}" />
+            <ctl:WordsText x:Name="SecondLine" Words="{Binding SecondLine}" IsVisible="{Binding HasSecondLine}" />
+            <StackPanel Name="Hint" Classes="agent-card-hint" IsVisible="{Binding HasHint}">
+              <ctl:KpIcon Icon="{Binding HintIcon}" Mark="{Binding HintMark}" />
+              <TextBlock Text="{Binding Words.HintText}" />
+            </StackPanel>
+          </StackPanel>
+
+        </StackPanel>
+
+        <ScrollViewer Name="Said" Classes="agent-card-said" Classes.first="{Binding !HasLines}" IsVisible="{Binding HasSaid}">
+          <TextBlock Name="ReasonText" Text="{Binding Said}" />
+        </ScrollViewer>
+
+        <StackPanel IsVisible="{Binding IsAsking}">
+          <ListBox Name="Options" Classes="claim-options agent-card-options" ItemsSource="{Binding Options}" SelectedItem="{Binding Picked}"
+                   IsVisible="{Binding HasOptions}" AutomationProperties.Name="{Binding Question}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:AgentCardOption">
+                <DockPanel Classes="claim-option" AutomationProperties.Name="{Binding Spoken}">
+                  <ctl:KpIcon Classes="claim-option-icon" Icon="key" />
+                  <TextBlock DockPanel.Dock="Right" Classes="claim-option-small" Text="{Binding Where}" />
+                  <TextBlock Classes="claim-option-text" Text="{Binding Title}" />
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <ctl:BoxedTable Classes="may-table agent-card-table" IsVisible="{Binding HasVersions}">
+            <ItemsControl Name="Versions" ItemsSource="{Binding Versions}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AgentCardVersion">
+                  <Border Classes="may-line">
+                    <DockPanel Classes="may-fact alone" AutomationProperties.Name="{Binding Spoken}">
+                      <TextBlock Classes="may-value" DockPanel.Dock="Right" Text="{Binding Used}" />
+                      <TextBlock Classes="may-name" Text="{Binding Label}" />
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ctl:BoxedTable>
+
+          <StackPanel Classes="agent-card-entry" IsVisible="{Binding HasValue}">
+            <ctl:MaskedInput x:Name="ValueInput" Classes="field awaits-keyboard"
+                             AutomationProperties.Name="{x:Static res:Strings.TheValueToSave}"
+                             Sink="{Binding Value}" MaskedLength="{Binding Value.MaskedLength}" />
+            <StackPanel Classes="agent-card-fills">
+              <Button Name="Generate" Command="{Binding GenerateCommand}">
+                <StackPanel Classes="icon-words">
+                  <ctl:KpIcon Icon="wand-2" />
+                  <TextBlock Text="{x:Static res:Strings.Generate}" />
+                </StackPanel>
+              </Button>
+              <Button Name="UseOther" Command="{Binding UseOtherCommand}" IsVisible="{Binding OffersOther}">
+                <StackPanel Classes="icon-words">
+                  <ctl:KpIcon Icon="copy" />
+                  <TextBlock Text="{Binding UseOtherLabel}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+            <TextBlock Name="ValueNote" Classes="agent-card-note" Text="{Binding Value.Note}" IsVisible="{Binding Value.Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Name="AlwaysStep" IsVisible="{Binding IsChoosing}">
+          <ctl:BoxedTable Classes="may-table agent-card-table" Classes.first="{Binding !HasSaid}">
+            <ItemsControl Name="Rows" ItemsSource="{Binding Rows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AgentCardRow">
+                  <Border Classes="may-line">
+                    <Panel>
+                      <Button Classes="may-row" IsVisible="{Binding HasMenu}" AutomationProperties.Name="{Binding Spoken}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                          <TextBlock Classes="may-name" Text="{Binding Label}" />
+                          <StackPanel Grid.Column="1" Classes="may-values">
+                            <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Value}" />
+                            <TextBlock Classes="may-small" Text="{Binding Except}" IsVisible="{Binding HasExcept}" />
+                          </StackPanel>
+                          <ctl:KpIcon Grid.Column="2" Icon="chevron-down" />
+                        </Grid>
+                        <Button.Flyout>
+                          <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" Gap="{StaticResource KpAccessMenuGap}" FlyoutPresenterClasses="covers" ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource WordsChoiceItem}" />
+                        </Button.Flyout>
+                      </Button>
+                      <DockPanel Classes="may-fact" AutomationProperties.Name="{Binding Spoken}" IsVisible="{Binding IsFact}">
+                        <StackPanel DockPanel.Dock="Right" Classes="may-answer">
+                          <TextBlock Classes="may-value was" Text="{Binding Was}" IsVisible="{Binding HasWas}" />
+                          <TextBlock Classes="may-value was" Text="→" IsVisible="{Binding HasWas}" />
+                          <ContentControl Classes="answer-signs" Content="{Binding Signs}" ContentTemplate="{StaticResource AnswerSigns}" />
+                          <ctl:WordsText Classes="may-value" SetsNamesApart="True" Words="{Binding Value}" />
+                        </StackPanel>
+                        <TextBlock Classes="may-name" Text="{Binding Label}" />
+                      </DockPanel>
+                      <Grid Classes="may-fact" ColumnDefinitions="*,Auto" IsVisible="{Binding IsSwitch}">
+                        <TextBlock Classes="may-name" Text="{Binding Label}" />
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsOn}" AutomationProperties.Name="{Binding Spoken}" />
+                      </Grid>
+                    </Panel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ctl:BoxedTable>
+        </StackPanel>
+
+        <ScrollViewer Name="Details" Classes="agent-card-details" IsVisible="{Binding ShowsDetails}" AutomationProperties.Name="Details">
+          <ItemsControl ItemsSource="{Binding Words.Facts}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="core:AskFact">
+                <Grid Classes="agent-card-fact" ColumnDefinitions="Auto,*">
+                  <TextBlock Classes="fact" Text="{Binding Label}" />
+                  <SelectableTextBlock Grid.Column="1" Classes.name="{Binding IsName}" Text="{Binding Text}" AutomationProperties.Name="{Binding Label}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <UniformGrid Classes="claim-answers agent-card-answers" IsVisible="{Binding IsAsking}">
+          <Button Name="Deny" Classes="answer" Classes.danger="{Binding IsRefusal}" Classes.secondary="{Binding IsRefusal}" Content="{Binding DenyLabel}" Command="{Binding DenyCommand}" />
+          <Button Name="AllowOnce" Classes="answer primary" Content="{Binding OnceLabel}" Command="{Binding AllowOnceCommand}" />
+          <Button Name="Always" Classes="answer" Content="Always allow" Command="{Binding ChooseCommand}" IsVisible="{Binding OffersChoosing}" />
+        </UniformGrid>
+        <UniformGrid Classes="claim-answers agent-card-answers" Classes.last="{Binding !HasDetails}" IsVisible="{Binding IsChoosing}">
+          <Button Name="Back" Classes="answer" Classes.danger="{Binding IsSuggestion}" Classes.secondary="{Binding IsSuggestion}" Content="{Binding BackLabel}" Command="{Binding LeaveCommand}" />
+          <Button Name="Keep" Classes="answer primary" Content="{Binding KeepLabel}" Command="{Binding KeepCommand}" />
+        </UniformGrid>
+
+        <ProgressBar Name="TimeBar" Classes="claim-time agent agent-card-time" Value="{Binding TimeLeft}"
+                     AutomationProperties.Name="{Binding DeniesIn}" IsVisible="{Binding HasTimer}" />
+        <DockPanel Classes="claim-footer agent-card-foot" IsVisible="{Binding HasDetails}">
+          <ToggleButton Name="DetailsToggle" Classes="claim-foot-details" Content="Details" IsChecked="{Binding DetailsOpen}" />
+          <TextBlock Name="Age" Classes="claim-foot-line" Text="{Binding Age}" />
+        </DockPanel>
+      </StackPanel>
+    </Panel>
+  </Border>
+
+</views:PromptWindow>

@@ -1,0 +1,130 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctl="using:Keypaste.Desktop.Controls">
+
+  <!-- What an agent may do, as rows in a table: the heading at the left, the answer at the right and the chevron of the menu that
+       changes it. A card's second step, an agent's page and the connect sheet draw the same rows. -->
+
+  <Style Selector="Border.may-line">
+    <Setter Property="MinHeight" Value="{StaticResource KpAccessRowHeight}" />
+  </Style>
+  <Style Selector="ContentPresenter:nth-child(n+2) > Border.may-line, StackPanel > Border.may-line:nth-child(n+2)">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
+  </Style>
+
+  <Style Selector="Button.may-row">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Padding" Value="{StaticResource KpAccessRowPad}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTable}" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button.may-row /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.may-row:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.may-row:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
+  <Style Selector="Button.may-row > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpAccessRowGap}" />
+  </Style>
+  <Style Selector="Button.may-row > Grid > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(Panel).may-fact">
+    <Setter Property="Margin" Value="{StaticResource KpAccessFactPad}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- In a table where no row has a menu, so there is no chevron to stand clear of. -->
+  <Style Selector=":is(Panel).may-fact.alone">
+    <Setter Property="Margin" Value="{StaticResource KpAccessRowPad}" />
+  </Style>
+  <!-- A part of the row above it, further in and lower. -->
+  <Style Selector="ContentPresenter > Border.may-line.part">
+    <Setter Property="MinHeight" Value="{StaticResource KpAccessPartHeight}" />
+  </Style>
+  <Style Selector="Border.may-line.part TextBlock.may-name">
+    <Setter Property="Margin" Value="{StaticResource KpAccessPartInset}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector="Border.may-line.part TextBlock.may-except">
+    <Setter Property="Margin" Value="{StaticResource KpAccessPartInset}" />
+  </Style>
+  <Style Selector="Button.may-row.open > Grid > ctl|KpIcon">
+    <Setter Property="RenderTransform" Value="rotate(180deg)" />
+  </Style>
+  <Style Selector="StackPanel.may-answer">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpAccessAnswerGap}" />
+  </Style>
+  <Style Selector="StackPanel.signs">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpAccessSignGap}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ContentControl.answer-signs">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+  </Style>
+  <Style Selector="Border.sign">
+    <Setter Property="Width" Value="{StaticResource KpAccessSignSize}" />
+    <Setter Property="Height" Value="{StaticResource KpAccessSignSize}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpAccessSignRadius}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.sign.free">
+    <Setter Property="Background" Value="{DynamicResource KpSuccess}" />
+  </Style>
+  <Style Selector="Border.sign.ask">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpAccent}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpAccessSignRing}" />
+  </Style>
+  <Style Selector="Border.sign.no">
+    <Setter Property="Height" Value="{StaticResource KpAccessNeverHeight}" />
+    <Setter Property="Background" Value="{DynamicResource KpDanger}" />
+  </Style>
+  <Style Selector="StackPanel.may-values">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpAccessValueGap}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.may-name">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.may-value">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.may-value.was">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="TextBlock.may-small">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- What a row leaves out, under its name and never cut. -->
+  <Style Selector="StackPanel.may-about">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.may-except">
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+</Styles>

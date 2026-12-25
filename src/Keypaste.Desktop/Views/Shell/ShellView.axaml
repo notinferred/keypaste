@@ -90,6 +90,10 @@
       <agents:AgentActivityView />
     </DataTemplate>
 
+    <DataTemplate DataType="agentsvm:AgentsViewModel">
+      <agents:AgentsView />
+    </DataTemplate>
+
     <DataTemplate DataType="securityvm:SharingViewModel">
       <shell:PlaceFrame Title="{x:Static res:Strings.Security}"
                         Count="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).SecurityPlace.Count, FallbackValue={x:Null}}"

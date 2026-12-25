@@ -41,6 +41,8 @@ public sealed class UseTextTests
         ["OnItems.count"] = "never one: said only of a key held by several items",
         ["More.count"] = "never one: a list names three keys in full, so at least two are left out",
         ["AndMore.count"] = "the lines left out, with no noun after the number: and 1 more, and 2 more; said only when some are left out",
+        ["SomeOf.some"] = "the ones ticked of a total, with no noun after either number: 1 of 7",
+        ["SomeOf.all"] = "the total itself, with no noun after it: 1 of 1",
         ["ConnectTools.count"] = "never one: a single tool's button names it instead, Connect Cursor",
         ["FolderNamedMoreThanOnce.count"] = "never one: said only of a folder path the vault holds more than once",
         ["VaultsOpen.count"] = "a count before open, a word that is the same for every count: 1 open, 2 open",

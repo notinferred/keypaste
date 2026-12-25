@@ -95,7 +95,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     }
 
     /// <summary>Escape: Deny, or Dismiss on an expired card. Called on the UI thread.</summary>
-    internal void Escape()
+    internal virtual void Escape()
     {
         if (IsExpired)
         {
@@ -262,10 +262,10 @@ internal abstract partial class PromptViewModel : ObservableObject
             var limit = TimeLimit(seconds);
             Opening = (Asks.EndsWith('?', StringComparison.Ordinal), Vault) switch
             {
-                (true, { } vault) => $"{Asks} In {vault}. {limit} to answer.",
-                (true, null) => $"{Asks} {limit} to answer.",
-                (false, { } vault) => $"{Asks}, in {vault}. {limit} to answer.",
-                _ => $"{Asks}. {limit} to answer.",
+                (true, { } vault) => $"{Asks} In {vault}. {TimeSaid(limit)}",
+                (true, null) => $"{Asks} {TimeSaid(limit)}",
+                (false, { } vault) => $"{Asks}, in {vault}. {TimeSaid(limit)}",
+                _ => $"{Asks}. {TimeSaid(limit)}",
             };
         }
 
@@ -275,8 +275,14 @@ internal abstract partial class PromptViewModel : ObservableObject
         }
 
         TimeLeft = Math.Clamp(remaining.TotalSeconds / _answerSeconds, 0, 1);
-        DeniesIn = string.Create(CultureInfo.InvariantCulture, $"Denies in {seconds / 60}:{seconds % 60:00}");
+        DeniesIn = $"{AtTheEnd} in {string.Create(CultureInfo.InvariantCulture, $"{seconds / 60}:{seconds % 60:00}")}";
     }
+
+    /// <summary>What a screen reader is told of the time there is, as the card opens.</summary>
+    protected virtual string TimeSaid(string limit) => $"{limit} to answer.";
+
+    /// <summary>What the card does by itself when its time runs out, which the time bar says before how long is left.</summary>
+    protected virtual string AtTheEnd => "Denies";
 
     /// <summary>The window closed with no answer, which is a no. Called on the UI thread.</summary>
     internal void Closed() => Decide(ApprovalAnswer.Denied);

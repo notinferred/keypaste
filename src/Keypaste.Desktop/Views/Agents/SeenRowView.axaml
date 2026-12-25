@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.SeenRowView"
+             x:DataType="vm:SeenRow">
+  <Panel>
+    <TextBlock Classes="section-heading" Text="{Binding Name}" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsHeading}" />
+    <Grid Classes="tick-row" Classes.inside="{Binding IsInside}" ColumnDefinitions="Auto,Auto,*,Auto" Background="Transparent" IsVisible="{Binding !IsHeading}">
+      <Border Classes="tick" Classes.on="{Binding IsSolid}" Classes.included="{Binding IsFaint}" Classes.partly="{Binding IsPartly}">
+        <Panel>
+          <ctl:KpIcon Icon="check" IsVisible="{Binding IsFull}" />
+          <Border IsVisible="{Binding IsPartly}" />
+        </Panel>
+      </Border>
+      <ctl:KpIcon Grid.Column="1" Icon="{Binding Icon}" />
+      <ctl:MatchText Grid.Column="2" Classes.mono="{Binding IsName}" Whole="{Binding Name}" Spans="{Binding Found}" ToolTip.Tip="{Binding Name}" />
+      <TextBlock Grid.Column="3" Classes="place-count" Text="{Binding Count}" />
+    </Grid>
+  </Panel>
+</UserControl>

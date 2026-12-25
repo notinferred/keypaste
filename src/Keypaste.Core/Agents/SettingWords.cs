@@ -1,0 +1,105 @@
+using System.Globalization;
+
+namespace Keypaste.Core.Agents;
+
+/// <summary>A sentence about access as a person reads it. A card, an agent's page and Activity all take their words from here, so each says the same of one sentence.</summary>
+public static class SettingWords
+{
+    /// <summary>The name of an action, as a row is headed.</summary>
+    /// <param name="action">The action.</param>
+    /// <returns>The name.</returns>
+    public static string Action(AccessActions action) => action switch
+    {
+        AccessActions.Read => "Read values",
+        AccessActions.Use or AccessActions.Commands or AccessActions.WebRequests => "Use",
+        AccessActions.Make => "Make new secrets",
+        AccessActions.Save => "Save keys it was given",
+        AccessActions.Edit => "Move to Trash or mark expired",
+        AccessActions.Replace => "Replace secrets",
+        AccessActions.DeleteForever => "Delete forever",
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "a row is about one action"),
+    };
+
+    /// <summary>The name of a kind of value a yes must name, as a row is headed.</summary>
+    public const string PrivateKeys = "Private keys and passkeys";
+
+    /// <summary>An answer in words.</summary>
+    /// <param name="answer">The answer.</param>
+    /// <returns>The words.</returns>
+    public static string Answer(AccessRule answer) => answer switch
+    {
+        AccessRule.Allow => "Without asking",
+        AccessRule.Block => "Never",
+        _ => "Asks",
+    };
+
+    /// <summary>What a sentence is about, such as <c>shopfront dev</c>.</summary>
+    /// <param name="place">The place.</param>
+    /// <param name="itemName">An item's name by its UUID, or null where it isn't known.</param>
+    /// <returns>The words.</returns>
+    public static IReadOnlyList<Word> Place(AccessPlace place, Func<string, string?>? itemName = null)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+
+        return place switch
+        {
+            { Item: { } item } => [new Word(ShownName.Of(itemName?.Invoke(item) ?? "an item that is gone"), IsName: true)],
+            { Names: { Stage: { } environment } names } => [new Word(ShownName.Of(names.Project), IsName: true), new Word($" {ShownName.Of(environment)}")],
+            { Names: { } names } => [new Word(ShownName.Of(names.Project), IsName: true), new Word(", all environments")],
+            { Stages: StageKind.Production } => [new Word("Production keys, all projects")],
+            { Stages: StageKind.Development } => [new Word("Development keys, all projects")],
+            { Stages: StageKind.Any } => [new Word("All projects")],
+            { Stages: StageKind.None } => [new Word("What is in no project")],
+            { Folder: not null } => [new Word(ShownName.Of(place.FolderName ?? "a folder that is gone"), IsName: true)],
+            { Pattern: { } pattern } => [new Word(ShownName.Of(pattern), IsName: true)],
+            _ => [new Word("Everything it can see")],
+        };
+    }
+
+    /// <summary>When a sentence ends, after "Until".</summary>
+    /// <param name="end">The end, or null for none.</param>
+    /// <param name="now">The time, whose offset is the person's.</param>
+    /// <returns>The words.</returns>
+    public static string Until(AccessEnd? end, DateTimeOffset now)
+    {
+        if (end is null)
+        {
+            return "I remove it";
+        }
+
+        if (end.Time is not { } time)
+        {
+            return "keypaste locks";
+        }
+
+        var local = time.ToOffset(now.Offset);
+        var clock = local.ToString("HH:mm", CultureInfo.InvariantCulture);
+        return (local.Date - now.Date).Days switch
+        {
+            0 => $"{clock} today",
+            1 => $"{clock} tomorrow",
+            _ => $"{clock} on {local.ToString("d MMM", CultureInfo.InvariantCulture)}",
+        };
+    }
+
+    /// <summary>How long ago something was, as a line says it.</summary>
+    /// <param name="then">When it was.</param>
+    /// <param name="now">The time, whose offset is the person's.</param>
+    /// <param name="isShort">Whether minutes and hours are cut short.</param>
+    /// <returns>The words.</returns>
+    public static string Ago(DateTimeOffset then, DateTimeOffset now, bool isShort = false)
+    {
+        var minutes = (int)Math.Max(0, (now - then).TotalMinutes);
+        return minutes switch
+        {
+            0 => "Just now",
+            < 60 when isShort => string.Create(CultureInfo.InvariantCulture, $"{minutes} min ago"),
+            1 => "1 minute ago",
+            < 60 => string.Create(CultureInfo.InvariantCulture, $"{minutes} minutes ago"),
+            < 120 when !isShort => "1 hour ago",
+            < 24 * 60 when !isShort => string.Create(CultureInfo.InvariantCulture, $"{minutes / 60} hours ago"),
+            _ when then.ToOffset(now.Offset).Date == now.Date => then.ToOffset(now.Offset).ToString("H:mm", CultureInfo.InvariantCulture),
+            _ => then.ToOffset(now.Offset).ToString("d MMM", CultureInfo.InvariantCulture),
+        };
+    }
+}

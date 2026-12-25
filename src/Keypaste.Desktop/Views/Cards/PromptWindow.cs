@@ -43,6 +43,12 @@ internal abstract class PromptWindow : Window
     // When the window last got focus, on the system clock, or null while it has none.
     private long? _frontSince;
 
+    // Longer after StartOver, since a slow double click's second press lands on what the first one brought.
+    private TimeSpan _frontNeeded = FrontDelay;
+
+    // Arms the card again after StartOver.
+    private ITimer? _rearming;
+
     protected PromptWindow()
     {
         OpensOn = ScreenItOpensOn;
@@ -143,10 +149,10 @@ internal abstract class PromptWindow : Window
     }
 
     /// <summary>
-    /// Whether the window has had focus for <see cref="FrontDelay"/>, so an allow, clicked or invoked, answers. A screen reader's
+    /// Whether the window has had focus for <see cref="FrontDelay"/>, or after a change of step for as long as arming takes, so an allow, clicked or invoked, answers. A screen reader's
     /// invoke on Windows moves the focus to the button, which activates the card just before the invoke runs, so the time counts from that activation.
     /// </summary>
-    internal bool HasBeenInFront => IsActive && _frontSince is { } since && Clock.GetElapsedTime(since) >= FrontDelay;
+    internal bool HasBeenInFront => IsActive && _frontSince is { } since && Clock.GetElapsedTime(since) >= _frontNeeded;
 
     /// <summary>The clock the time in front is counted by; a test gives one it moves itself.</summary>
     internal TimeProvider Clock { get; set; } = TimeProvider.System;
@@ -249,6 +255,35 @@ internal abstract class PromptWindow : Window
 
     private bool HasFocusedControl => FocusManager?.GetFocusedElement() is Visual focused && focused != this && this.IsVisualAncestorOf(focused);
 
+    /// <summary>
+    /// Starts the card's protections over, for a step that asks something else in the same window: nothing is focused, no press counts
+    /// until the card arms again, <see cref="PromptViewModel.ArmingDelay"/> from now.
+    /// </summary>
+    protected void StartOver()
+    {
+        if (DataContext is not PromptViewModel prompt)
+        {
+            return;
+        }
+
+        prompt.Disarm();
+        _frontSince = IsActive ? Clock.GetTimestamp() : null;
+        _frontNeeded = PromptViewModel.ArmingDelay;
+        var arming = prompt.Arming;
+        _rearming?.Dispose();
+        _rearming = Clock.CreateTimer(
+            _ => Dispatcher.UIThread.Post(() =>
+            {
+                if (IsActive)
+                {
+                    prompt.Arm(arming);
+                }
+            }),
+            null,
+            PromptViewModel.ArmingDelay,
+            Timeout.InfiniteTimeSpan);
+    }
+
     private void StartFocus()
     {
         if (AnswersRequest)
@@ -262,7 +297,7 @@ internal abstract class PromptWindow : Window
     }
 
     /// <summary>Where Tab goes from nothing focused: the value field when it shows, else Deny.</summary>
-    private Control? FirstStop() =>
+    protected virtual Control? FirstStop() =>
         this.FindControl<Control>("ValueInput") is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } field ? field : this.FindControl<Button>("Deny");
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -298,6 +333,7 @@ internal abstract class PromptWindow : Window
             }
         }
 
+        _rearming?.Dispose();
         base.OnClosed(e);
     }
 }

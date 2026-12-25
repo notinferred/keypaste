@@ -183,6 +183,17 @@ public sealed class AccessConversionTests
         Assert.Equal(AccessSentences.Defaults.Access, Convert(allowed).Access);
     }
 
+    /// <summary>An agent that ran nothing runs nothing where a rule of its own asks either.</summary>
+    [Fact]
+    public void AnAgentsOwnRunTurnedOff_HoldsWhereARuleOfItsAsks()
+    {
+        var access = _map.Follow(Convert(new EarlierRules(
+            [new(null, EarlierCategory.Variable, AccessRule.Block), new("codex", EarlierCategory.Variable, AccessRule.Ask)], [new("codex", Run: false)], [])));
+        AccessRule Now(AccessActions action) => access.Request(Who.Agent("codex"), action, "02", _field, _secret)!.Decide(default).Answer;
+
+        Assert.Equal((AccessRule.Block, AccessRule.Ask), (Now(AccessActions.Commands), Now(AccessActions.Read)));
+    }
+
     /// <summary>A kept pattern shows each field exactly where the pattern reached it.</summary>
     [Theory]
     [InlineData("personal/*")]

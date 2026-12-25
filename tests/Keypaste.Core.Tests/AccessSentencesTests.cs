@@ -74,19 +74,64 @@ public sealed class AccessSentencesTests
         Assert.Equal(AccessRule.Allow, Decide([mineDevFree, Says(_claude, AccessActions.Use, _shopfrontDev, AccessRule.Allow, _private)], _inDev, _dev, _private));
     }
 
-    /// <summary>A sentence about one item that covers more actions than a wider one is no more exact than it, so for the action both cover the strictest decides.</summary>
+    /// <summary>One sentence about several actions means what one for each would, so how much else a sentence covers never decides.</summary>
     [Theory]
-    [InlineData(AccessRule.Allow, AccessRule.Block, AccessRule.Block)]
-    [InlineData(AccessRule.Block, AccessRule.Allow, AccessRule.Block)]
-    [InlineData(AccessRule.Allow, AccessRule.Ask, AccessRule.Ask)]
-    public void ASentenceForMoreActionsInANarrowerPlace_LeavesTheStrictest(AccessRule narrower, AccessRule wider, AccessRule read)
+    [InlineData(11)]
+    [InlineData(12)]
+    public void OneSentenceAboutSeveralActions_MeansWhatOneForEachMeans(int seed)
     {
-        var item = Says(_claude, AccessActions.Read | AccessActions.Use, new AccessPlace { Vault = _vault, Item = _inDev }, narrower);
-        var everywhere = Says(_claude, AccessActions.Read, _everywhere, wider);
+        var random = new Random(seed);
+        AccessPlace[] places = [_everywhere, _inSight, new() { Vault = _vault }, _shopfront, _shopfrontDev, _production, new() { Stages = StageKind.Development }, new() { Stages = StageKind.None }, new() { Vault = _vault, Item = _inDev }, new() { Vault = _vault, Folder = _work }];
+        RuledType?[] kinds = [null, null, _secret, _private];
 
-        Assert.All(new AccessSentence[][] { [item, everywhere], [everywhere, item] }, written => Assert.Equal(read, Decide(written, _inDev, _dev, action: AccessActions.Read)));
-        Assert.Equal(narrower, Decide([item, everywhere], _inDev, _dev));
-        Assert.Equal(narrower, Decide([item with { Actions = AccessActions.Read }, everywhere], _inDev, _dev, action: AccessActions.Read));
+        for (var round = 0; round < 1500; round++)
+        {
+            List<AccessSentence> said = [.. Enumerable.Range(0, random.Next(2, 5)).Select(_ => Says(random.Next(3) == 0 ? _all : _claude, (AccessActions)random.Next(1, 256), places[random.Next(places.Length)], (AccessRule)random.Next(3), kinds[random.Next(kinds.Length)]))];
+            var whole = _map.Follow(Over([.. said]));
+            var split = _map.Follow(Over([.. said.SelectMany(one => _actions.Where(action => (one.Actions & action) != 0).Select(action => one with { Id = AccessStatement.NewId(), Actions = action }))]));
+
+            foreach (var (action, item, kind) in from action in _actions from item in new[] { _inDev, _inProd, _login } from kind in new[] { _secret, _private } select (action, item, kind))
+            {
+                Assert.True(Ask(whole, _claude, action, item, kind).Answer == Ask(split, _claude, action, item, kind).Answer, $"{action} of {kind.Token} in {item}: {string.Join(" | ", said)}");
+            }
+        }
+    }
+
+    [Fact]
+    public void ReadingAndUsingOneItem_BeatsAWiderSentenceAboutUsing()
+    {
+        var item = Says(_claude, AccessActions.Read | AccessActions.Use, new AccessPlace { Vault = _vault, Item = _inDev }, AccessRule.Allow);
+        Assert.Equal(AccessRule.Allow, Decide([item, Says(_claude, AccessActions.Use, _production, AccessRule.Block), Says(_claude, AccessActions.Use, new AccessPlace { Stages = StageKind.Development }, AccessRule.Block)], _inDev, _dev));
+        Assert.Equal(AccessRule.Allow, Decide([item, Says(_claude, AccessActions.Commands, _everywhere, AccessRule.Block)], _inDev, _dev));
+    }
+
+    /// <summary>What is in no project has answers of its own, which reach no stage, and a folder or item in it is more exact.</summary>
+    [Fact]
+    public void WhatIsInNoProject_IsAPlaceOfItsOwn()
+    {
+        var never = Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Stages = StageKind.None }, AccessRule.Block);
+        var free = never with { Id = "free", Answer = AccessRule.Allow };
+
+        Assert.Equal((AccessRule.Block, AccessRule.Ask), (Decide([never], _login), Decide([free], _login)));
+
+        // A yes reaches only what the agent can see.
+        Assert.Equal(AccessRule.Allow, Ask(_map.Follow(With(Over(free), new SightSentence("shown", _claude, _bank, Sight.Shown))), _claude, AccessActions.Commands, _login, _secret).Answer);
+        Assert.All(new[] { never, free }, sentence => Assert.All(new[] { _inDev, _inProd, _inBoth }, item => Assert.Equal(AccessRule.Ask, Decide([sentence], item))));
+        Assert.Equal(AccessRule.Block, Decide([never, Says(_claude, AccessActions.Use, _everywhere, AccessRule.Allow)], _login));
+        Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Folder = _work }, AccessRule.Allow)], _login));
+        Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, _bank, AccessRule.Allow)], _login));
+        Assert.Equal(AccessRule.Block, Decide([Says(_all, AccessActions.Use, _bank, AccessRule.Block), free], _login));
+    }
+
+    [Fact]
+    public void AnAskThatNamesNoKind_LiftsNoNeverOnAPrivateKey()
+    {
+        Assert.All(RuledType.All.Where(kind => kind.NamedOnly), kind =>
+        {
+            Assert.Equal(AccessRule.Block, Decide([Says(_claude, AccessActions.Read, _shopfrontDev, AccessRule.Ask)], _inDev, _dev, kind, AccessActions.Read));
+            Assert.Equal(AccessRule.Ask, Decide([Says(_claude, AccessActions.Read, _shopfrontDev, AccessRule.Ask, kind)], _inDev, _dev, kind, AccessActions.Read));
+            Assert.Equal(AccessRule.Block, Decide([Says(_claude, AccessActions.Use, _everywhere, AccessRule.Block), Says(_claude, AccessActions.Use, _shopfrontDev, AccessRule.Ask)], _inDev, _dev, kind));
+        });
     }
 
     [Fact]
@@ -141,6 +186,22 @@ public sealed class AccessSentencesTests
         Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, _shopfront, AccessRule.Allow)], _inDev, _dev));
         Assert.Equal(AccessRule.Allow, Decide([never, Says(_claude, AccessActions.Use, new AccessPlace { Vault = _vault, Item = _inDev }, AccessRule.Allow)], _inDev, _dev));
         Assert.Equal(AccessRule.Block, Decide([never with { Kind = _private }, Says(_claude, AccessActions.Use, _shopfront, AccessRule.Allow)], _inDev, _dev, _private));
+    }
+
+    /// <summary>No screen says a yes covers making or replacing secrets, so a request for either asks where the sentences allow it, and a never stays one.</summary>
+    [Theory]
+    [InlineData(AccessActions.Make)]
+    [InlineData(AccessActions.Replace)]
+    public void MakingAndReplacing_AskAtMost(AccessActions action)
+    {
+        var yes = Says(_claude, action | AccessActions.Use, _everywhere, AccessRule.Allow);
+        Assert.Equal([(AccessRule.Allow, AccessRule.Ask), (AccessRule.Ask, AccessRule.Ask), (AccessRule.Block, AccessRule.Block)], new[] { yes, yes with { Answer = AccessRule.Ask }, yes with { Answer = AccessRule.Block } }.Select(sentence =>
+        {
+            var access = _map.Follow(Over([sentence]));
+            var request = Request(access, _claude, action, _inDev, _secret, _dev);
+            return (access.Decide(request, _now).Answer, request.Decide(_now).Answer);
+        }));
+        Assert.Equal(AccessRule.Allow, Decide([yes], _inDev, _dev));
     }
 
     [Fact]
@@ -476,7 +537,7 @@ public sealed class AccessSentencesTests
             foreach (var (who, action, item, kind, asked) in requests)
             {
                 var request = Request(access, who, action, item, kind, asked);
-                var decided = request.Decide(_now);
+                var decided = access.Decide(request, _now);
                 Assert.Equal(decided, Ask(reversed, who, action, item, kind, asked));
                 answers.Add((action, decided.Answer));
 
@@ -526,7 +587,7 @@ public sealed class AccessSentencesTests
         access.Request(who, action, item, RequestSubject.OfField(_key), kind, asked)!;
 
     private static AccessDecision Ask(LinkedAccess access, Who who, AccessActions action, string item, RuledType kind, KeyStage? asked = null) =>
-        Request(access, who, action, item, kind, asked).Decide(_now);
+        access.Decide(Request(access, who, action, item, kind, asked), _now);
 
     private static (Sight Sight, string? By) See(LinkedAccess access, Who who, AccessActions action, string item, RuledType kind) =>
         Request(access, who, action, item, kind).Sees(_now);
@@ -536,7 +597,9 @@ public sealed class AccessSentencesTests
 
     private static (AccessRule Answer, string? By) Make(AccessSentence[] written, string tag)
     {
-        var (answer, by) = _map.Follow(Over(written)).RequestForNewItem(_claude, AccessActions.Make, RequestSubject.OfField(_key), _secret, [tag], []).Decide(_now);
+        // What the sentences come to, before a request is answered.
+        var access = _map.Follow(Over(written));
+        var (answer, by) = access.Decide(access.RequestForNewItem(_claude, AccessActions.Make, RequestSubject.OfField(_key), _secret, [tag], []), _now);
         return (answer, by);
     }
 }

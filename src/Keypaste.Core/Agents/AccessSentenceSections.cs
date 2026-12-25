@@ -45,7 +45,7 @@ internal sealed class AccessSentenceSections
     private static readonly (AccessRule Value, string Word)[] _answers = [(AccessRule.Ask, "ask"), (AccessRule.Allow, "allow"), (AccessRule.Block, "block")];
     private static readonly (Sight Value, string Word)[] _sights = [(Sight.Unlisted, "unlisted"), (Sight.Shown, "shown"), (Sight.Never, "never")];
     private static readonly (SuggestWhen Value, string Word)[] _whens = [(SuggestWhen.BroughtUp, "brought-up"), (SuggestWhen.Anytime, "anytime"), (SuggestWhen.Never, "never")];
-    private static readonly (StageKind Value, string Word)[] _stageKinds = [(StageKind.Any, "any"), (StageKind.Development, "development"), (StageKind.Production, "production")];
+    private static readonly (StageKind Value, string Word)[] _stageKinds = [(StageKind.Any, "any"), (StageKind.Development, "development"), (StageKind.Production, "production"), (StageKind.None, "none")];
 
     private static readonly (FieldGroup Value, string Word)[] _groups =
     [

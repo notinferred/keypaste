@@ -18,6 +18,10 @@ internal sealed class IconTile : TemplatedControl
     internal static readonly StyledProperty<string?> IconProperty =
         AvaloniaProperty.Register<IconTile, string?>(nameof(Icon));
 
+    /// <summary>A tool's mark as <see cref="KpIcon.Mark"/> takes, drawn in place of the kind's icon.</summary>
+    internal static readonly StyledProperty<string?> MarkProperty =
+        AvaloniaProperty.Register<IconTile, string?>(nameof(Mark));
+
     /// <summary>The drawn edge length of the icon, in pixels.</summary>
     internal static readonly StyledProperty<double> SizeProperty =
         AvaloniaProperty.Register<IconTile, double>(nameof(Size));
@@ -41,6 +45,12 @@ internal sealed class IconTile : TemplatedControl
     {
         get => GetValue(IconProperty);
         set => SetValue(IconProperty, value);
+    }
+
+    internal string? Mark
+    {
+        get => GetValue(MarkProperty);
+        set => SetValue(MarkProperty, value);
     }
 
     internal double Size
