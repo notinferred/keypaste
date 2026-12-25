@@ -166,6 +166,12 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// </summary>
     internal TimeSpan ReleaseBound { get; init; } = TimeSpan.FromSeconds((ApprovalLimits.MaximumWindowSeconds * Lanes) + 15);
 
+    /// <summary>
+    /// The longest a withdrawn call waits for the locked app to say what became of its request. A call that ends without knowing is
+    /// refused, and the app may still write its own line for it (THREATS.md T-6).
+    /// </summary>
+    internal TimeSpan WithdrawalBound { get; init; } = LockedAppEndpoint.WithdrawalBound;
+
     /// <summary>The clock <see cref="AnswerBound"/> and <see cref="ReleaseBound"/> are kept on.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
@@ -415,7 +421,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
 
         try
         {
-            var (outcome, refusal) = await UnlockHold.WaitForAgentAsync(locked, requester, asked, Clock, ClosedApp is null ? null : new ClosedAppStart(ClosedApp, vaultPath), withdrawn).ConfigureAwait(false);
+            var (outcome, refusal) = await UnlockHold.WaitForAgentAsync(locked, requester, asked, Clock, ClosedApp is null ? null : new ClosedAppStart(ClosedApp, vaultPath), withdrawn, WithdrawalBound).ConfigureAwait(false);
 
             // The agent is told keypaste did not open, or that nothing approves; why goes to the bridge's own log, which its client keeps.
             if (refusal.Length > 0 && outcome is UnlockHoldOutcome.StartFailed or UnlockHoldOutcome.NoApp)
