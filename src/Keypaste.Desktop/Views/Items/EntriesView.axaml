@@ -651,7 +651,7 @@
                   </Button.IsVisible>
                   <StackPanel Classes="mark-words">
                     <ctl:KpIcon Classes="small" Icon="upload" VerticalAlignment="Center" />
-                    <TextBlock Text="{x:Static res:Strings.ReplaceX64ca19}" VerticalAlignment="Center" />
+                    <TextBlock Classes="gives-way" Text="{x:Static res:Strings.ReplaceX64ca19}" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
                 <!-- The history in place of the fields (DESIGN 208): its one way back. -->

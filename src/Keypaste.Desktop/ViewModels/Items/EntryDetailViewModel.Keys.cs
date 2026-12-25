@@ -15,6 +15,18 @@ internal sealed partial class EntryDetailViewModel
     internal bool CanReplace(EntryFieldRow? row) =>
         row is { IsWritable: true } && !_disposed && !IsReadOnlyVault && !IsEditing && !IsSaving && !History.IsOpen;
 
+    // A file marked read-only while the person chose a key says so, since the row was on when they pressed it.
+    private bool StillCanReplace(EntryFieldRow row)
+    {
+        if (!_disposed && ReadOnlyReason is { } why)
+        {
+            Report(why);
+            return false;
+        }
+
+        return CanReplace(row);
+    }
+
     /// <summary>Puts the private key on the clipboard in place of the field's.</summary>
     internal async Task PasteKeyAsync(EntryFieldRow row)
     {
@@ -22,7 +34,7 @@ internal sealed partial class EntryDetailViewModel
         using var pasted = new SecretBuffer();
         var outcome = await _clipboard.TryPasteLinesIntoAsync(pasted).ConfigureAwait(true);
 
-        if (!CanReplace(row))
+        if (!StillCanReplace(row))
         {
             return;
         }
@@ -80,10 +92,10 @@ internal sealed partial class EntryDetailViewModel
     private EntryFieldRow? CertificateField => ItemCertificate is null ? null : Fields.FirstOrDefault(row => row.HasCertificateFacts);
 
     /// <summary>Whether the header offers to replace the item's certificate.</summary>
-    internal bool OffersReplaceCertificate => CertificateField is { IsWritable: true } && !IsReadOnlyVault;
+    internal bool OffersReplaceCertificate => CertificateField is { IsWritable: true };
 
     /// <summary>Puts the certificate in a file the person chooses in place of the item's.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private async Task ReplaceCertificateAsync()
     {
         if (CertificateField is not { } row || !CanReplace(row) || await ReadChosenAsync(row, Strings.ChooseACertificate).ConfigureAwait(true) is not { } file)
@@ -118,7 +130,7 @@ internal sealed partial class EntryDetailViewModel
         var failure = string.Empty;
         var file = await Task.Run(() => KeyFile.Read(path, out failure)).ConfigureAwait(true);
 
-        if (CanReplace(row))
+        if (StillCanReplace(row))
         {
             if (file is null)
             {

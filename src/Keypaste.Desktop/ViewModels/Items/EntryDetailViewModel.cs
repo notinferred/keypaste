@@ -199,6 +199,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Changes.Follow(ToggleBrowserFillCommand);
         Changes.Follow(AddUserCommand);
         Changes.Follow(ImportVariablesCommand);
+        Changes.Follow(ReplaceCertificateCommand);
         Changes.Changed += OnCanChange;
 
         CertificatesCountedAt = Now;

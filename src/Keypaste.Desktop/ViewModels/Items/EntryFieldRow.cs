@@ -96,8 +96,8 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
 
         if (Type == FieldType.PrivateKey)
         {
-            PasteKeyCommand = new AsyncRelayCommand(() => Owner.PasteKeyAsync(this), () => Owner.CanReplace(this));
-            ImportKeyCommand = new AsyncRelayCommand(() => Owner.ImportKeyAsync(this), () => Owner.CanReplace(this));
+            PasteKeyCommand = Owner.Changes.Command(() => Owner.PasteKeyAsync(this), () => Owner.CanReplace(this));
+            ImportKeyCommand = Owner.Changes.Command(() => Owner.ImportKeyAsync(this), () => Owner.CanReplace(this));
         }
     }
 
