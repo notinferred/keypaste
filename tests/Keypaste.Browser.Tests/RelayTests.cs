@@ -966,8 +966,24 @@ public sealed class RelayTests
 
         await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = Key() }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
         Assert.Equal(1, app.Starts);
-        await StartAsync(rig);
+        var answer = await StartAsync(rig);
 
+        Assert.Equal("6", answer.ErrorCode);
+        Assert.Equal(1, app.Starts);
+    }
+
+    /// <summary>Pressed again while the failed start still holds back the next, the person is told at once, in the same bytes, that keypaste isn't running.</summary>
+    [Fact]
+    public async Task A_second_press_soon_after_a_failed_start_is_refused_as_the_first_and_starts_nothing_T81()
+    {
+        using var app = new FakeAppStarter(() => null, fails: "no such file");
+        await using var rig = await RelayRig.KeyedAsync(app, owner: false);
+
+        var first = await StartAsync(rig);
+        var second = await StartAsync(rig);
+
+        Assert.Equal("6", first.ErrorCode);
+        Assert.Equal(first.Reply.ToJsonString(), second.Reply.ToJsonString());
         Assert.Equal(1, app.Starts);
     }
 

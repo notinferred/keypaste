@@ -41,8 +41,8 @@ public sealed record ClosedAppStart(ClosedApp App, string Vault);
 /// listening is waited on; once it is let go with no mark left, the app is started as for keypaste closed.
 /// </para>
 /// <para>
-/// The stamp of each start is a file under the home's <c>sessions</c> folder holding its time, since a terminal's <c>keypaste run</c> is a
-/// new process each time.
+/// The stamp of each start is a file under the home's <c>sessions</c> folder holding its time and whether it failed, since a terminal's
+/// <c>keypaste run</c> is a new process each time.
 /// </para>
 /// </remarks>
 public sealed class ClosedApp
@@ -57,6 +57,7 @@ public sealed class ClosedApp
     public static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(250);
 
     private const string _stampPrefix = "app-start-";
+    private const string _failedMark = "failed";
 
     private readonly IAppStarter _starter;
     private readonly string _home;
@@ -101,7 +102,7 @@ public sealed class ClosedApp
             return (ClosedAppOutcome.NotStarted, string.Empty);
         }
 
-        var (outcome, reason, deadline, onHolder) = Start(limited, vault);
+        var (outcome, reason, deadline, onHolder) = Start(limited, vault, waits: true);
 
         if (outcome != ClosedAppOutcome.Started)
         {
@@ -123,7 +124,7 @@ public sealed class ClosedApp
             // The holder let the claim go without listening, as an unfinished uninstall or an app that failed to start does.
             if (onHolder && !AppClaim.IsTaken(_home))
             {
-                (outcome, reason, deadline, onHolder) = Start(limited, vault);
+                (outcome, reason, deadline, onHolder) = Start(limited, vault, waits: true);
 
                 if (outcome != ClosedAppOutcome.Started)
                 {
@@ -147,17 +148,17 @@ public sealed class ClosedApp
     /// <summary>Starts the app, unless one runs or a start is under way, and returns at once.</summary>
     /// <param name="limited">What one start is limited for, such as the requester's kind and the vault's endpoint.</param>
     /// <param name="vault">The vault the request is for, which the started app opens at; null where there is no vault yet, which opens it on its first page.</param>
-    /// <returns><see cref="ClosedAppOutcome.Started"/>, <see cref="ClosedAppOutcome.NotStarted"/>, or a failure with its reason.</returns>
+    /// <returns><see cref="ClosedAppOutcome.Started"/>, <see cref="ClosedAppOutcome.NotStarted"/>, or a failure with its reason, also while a failed start still holds back the next.</returns>
     public (ClosedAppOutcome Outcome, string Reason) StartWithoutWaiting(string limited, string? vault)
     {
         ArgumentException.ThrowIfNullOrEmpty(limited);
 
-        var (outcome, reason, _, _) = Start(limited, vault);
+        var (outcome, reason, _, _) = Start(limited, vault, waits: false);
         return (outcome, reason);
     }
 
     // Started also for a start under way, whose own deadline the requester then waits to; OnHolder when it is only the claim's holder that is waited on.
-    private (ClosedAppOutcome Outcome, string Reason, DateTimeOffset Deadline, bool OnHolder) Start(string limited, string? vault)
+    private (ClosedAppOutcome Outcome, string Reason, DateTimeOffset Deadline, bool OnHolder) Start(string limited, string? vault, bool waits)
     {
         var now = _clock.GetUtcNow();
 
@@ -180,16 +181,24 @@ public sealed class ClosedApp
         var stamp = StampPath(limited);
 
         // A start under way, this requester's own or its kind's, is waited on, never repeated.
-        if (LastStart(stamp) is { } last && now - last < StartsAtMostEvery && now >= last)
+        if (LastStart(stamp) is { } last && now - last.At < StartsAtMostEvery && now >= last.At)
         {
-            return (ClosedAppOutcome.Started, string.Empty, last + AppearsWithin, false);
+            // A requester that waits still finds an app the person opens meanwhile; one that doesn't would be told of an app that never comes.
+            return last.Failed && !waits
+                ? (ClosedAppOutcome.Failed, string.Create(CultureInfo.InvariantCulture, $"keypaste could not be started, and is tried again {StartsAtMostEvery.TotalSeconds:0} seconds after that"), now, false)
+                : (ClosedAppOutcome.Started, string.Empty, last.At + AppearsWithin, false);
         }
 
-        Stamp(stamp, now);
+        // Stamped before the start, so a request that comes while it is under way starts no second one.
+        Stamp(stamp, now, failed: false);
 
-        return _starter.Start(vault) is { } failure
-            ? (ClosedAppOutcome.Failed, $"keypaste could not be started: {failure}", now, false)
-            : (ClosedAppOutcome.Started, string.Empty, now + AppearsWithin, false);
+        if (_starter.Start(vault) is { } failure)
+        {
+            Stamp(stamp, now, failed: true);
+            return (ClosedAppOutcome.Failed, $"keypaste could not be started: {failure}", now, false);
+        }
+
+        return (ClosedAppOutcome.Started, string.Empty, now + AppearsWithin, false);
     }
 
     private string StampPath(string limited)
@@ -198,11 +207,12 @@ public sealed class ClosedApp
         return Path.Combine(_home, VaultClaim.DirectoryName, _stampPrefix + key);
     }
 
-    private static DateTimeOffset? LastStart(string stamp)
+    private static (DateTimeOffset At, bool Failed)? LastStart(string stamp)
     {
         try
         {
-            return DateTimeOffset.TryParse(File.ReadAllText(stamp), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? at : null;
+            var parts = File.ReadAllText(stamp).Split(' ');
+            return DateTimeOffset.TryParse(parts[0], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) ? (at, parts is [_, _failedMark]) : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -211,12 +221,13 @@ public sealed class ClosedApp
     }
 
     // A stamp that cannot be written limits nothing more than the app's own single start does.
-    private static void Stamp(string stamp, DateTimeOffset at)
+    private static void Stamp(string stamp, DateTimeOffset at, bool failed)
     {
         try
         {
             HomeFiles.CreateOwnerOnlyFolder(Path.GetDirectoryName(stamp)!);
-            HomeFiles.Replace(stamp, Encoding.UTF8.GetBytes(at.ToString("O", CultureInfo.InvariantCulture)));
+            var time = at.ToString("O", CultureInfo.InvariantCulture);
+            HomeFiles.Replace(stamp, Encoding.UTF8.GetBytes(failed ? $"{time} {_failedMark}" : time));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
