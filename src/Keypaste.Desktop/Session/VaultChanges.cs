@@ -4,9 +4,9 @@ namespace Keypaste.Desktop.Session;
 
 /// <summary>Whether one session's vault can be changed, as its file last answered, and the commands that start a change of it, which are off while it can't.</summary>
 /// <remarks>
-/// A form already open keeps its Save, which asks the file again and says why it was refused, so nothing typed is lost.
-/// A notice's Undo stays on too and says why when it is refused, and so does saving the open copy over a file that is gone or unreadable, which
-/// may be the only way to keep it. Agents' rules, folders and pairings aren't commands of these.
+/// A form already open keeps its Save, which asks the file again and says why it was refused, so nothing typed is lost. Saving the open copy over
+/// a file that is gone or unreadable stays on too, since it may be the only way to keep it. Undo changes the vault, so it goes off; a toast's
+/// Undo isn't a command of these, and says why when it is refused. Agents' rules, folders and pairings aren't commands of these either.
 /// </remarks>
 /// <param name="ask">Asks the file why nothing can be changed now; null when something can, or no vault is open.</param>
 internal sealed class VaultChanges(Func<string?> ask)
