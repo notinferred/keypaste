@@ -1,0 +1,26 @@
+{
+ "candidate": "f0039b4c50c92bd4606c5ecb90198afdbcecf315",
+ "old": "77582ab5a603ea7825db51ce2ddce594b35e2cc3",
+ "old_tests": [],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Rendering.ScreenRenderer"
+   ],
+   "trait": "",
+   "name": "1-desktop"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Rendering.StateChecks"
+   ],
+   "trait": "",
+   "name": "2-desktop",
+   "findings": true
+  }
+ ]
+}
