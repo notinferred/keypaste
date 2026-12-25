@@ -613,12 +613,12 @@ public sealed partial class KeptEnvFiles(
         {
             List<string> names = [.. look.Text!.Names];
             var logged = false;
-            var removed = KeptEnvDisk.Remove(look.Path, bytes, () => Ready(choice, look, () => logged = Log(person, EnvFileAct.Remove, true, path, project, stage, names)), Delete);
+            var removed = KeptEnvDisk.Remove(look.Path, bytes, () => Ready(choice, look, () => logged = Log(person, EnvFileAct.Remove, true, path, project, stage, names)), Delete, out var left);
 
             if (removed != KeptEnvDiskProblem.None)
             {
                 LogFailure(logged, person, EnvFileAct.Remove, path, project, stage, names);
-                return NotRemoved(choice, look.Path, removed, Words(removed), project, stage, vault => KeptEnvChoices.Write(vault, current.Home, before));
+                return NotRemoved(choice, look.Path, removed, left is null ? Words(removed) : NotRemoved(left), project, stage, vault => KeptEnvChoices.Write(vault, current.Home, before));
             }
         }
 
@@ -693,6 +693,8 @@ public sealed partial class KeptEnvFiles(
         KeptEnvDiskProblem.NotRemoved => "it could not be removed",
         _ => "the file couldn't be written; another program may have it open",
     };
+
+    private static string NotRemoved(string left) => $"'{left}' could not be removed";
 
     /// <summary>What to tell the person of copies that hold an edit.</summary>
     /// <param name="editedCopies">Their folders, from a state or a result.</param>

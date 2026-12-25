@@ -250,8 +250,10 @@ internal static class KeptEnvDisk
     /// <param name="expected">What the file held when it was judged.</param>
     /// <param name="ready">Called once everything is ready, just before the file is set aside; a problem stops the removal.</param>
     /// <param name="delete">Deletes the file at its set-aside path.</param>
-    internal static KeptEnvDiskProblem Remove(string path, byte[] expected, Func<KeptEnvDiskProblem> ready, Action<string> delete)
+    /// <param name="left">Where the file is set aside still, when it could neither go nor come back.</param>
+    internal static KeptEnvDiskProblem Remove(string path, byte[] expected, Func<KeptEnvDiskProblem> ready, Action<string> delete, out string? left)
     {
+        left = null;
         var aside = Aside(path);
         var before = Path.Combine(aside, _before);
 
@@ -279,6 +281,7 @@ internal static class KeptEnvDisk
             if (!Holds(before, expected))
             {
                 PutBack(before, path);
+                left = File.Exists(before) ? before : null;
                 return KeptEnvDiskProblem.ChangedMeanwhile;
             }
 
@@ -288,6 +291,7 @@ internal static class KeptEnvDisk
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             PutBack(before, path);
+            left = File.Exists(before) ? before : null;
             return ProblemOf(ex) is not KeptEnvDiskProblem.Failed and var problem ? problem : KeptEnvDiskProblem.NotRemoved;
         }
         finally

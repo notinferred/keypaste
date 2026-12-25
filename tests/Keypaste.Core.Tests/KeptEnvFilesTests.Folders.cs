@@ -335,6 +335,72 @@ public sealed partial class KeptEnvFilesTests
         Assert.Equal([aside], folder.File?.EditedCopies ?? folder.Copies);
     }
 
+    /// <summary>A program that holds the set-aside file on Windows lets it neither go nor come back; a folder in the file's place does the same anywhere.</summary>
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    public void A_file_that_can_neither_go_nor_come_back_is_named_and_is_back_once_it_can(bool held, bool imported, bool kept)
+    {
+        Assert.SkipUnless(!held || OperatingSystem.IsWindows(), "an open file can be deleted here");
+
+        if (kept)
+        {
+            TurnOn();
+        }
+        else
+        {
+            Written($"API_KEY={_devKey}\nPORT=8080\n");
+        }
+
+        var before = File.ReadAllBytes(EnvPath);
+        FileStream? hold = null;
+        _delete = path =>
+        {
+            if (!held)
+            {
+                Directory.CreateDirectory(EnvPath);
+                throw new IOException("in use");
+            }
+
+            hold = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            File.Delete(path);
+        };
+
+        KeptEnvResult done;
+
+        try
+        {
+            done = imported ? _files.RemoveImported(_folder.Path_, "app", "dev", SHA256.HashData(before)) : _files.TurnOff(_folder.Path_, ".env", removeFile: true);
+            Assert.False(File.Exists(EnvPath));
+        }
+        finally
+        {
+            hold?.Dispose();
+        }
+
+        Assert.Equal((false, false, false), (done.Done, done.IsStillThere, done.StoppedUpdating));
+        Assert.Equal($"'{Path.Combine(Assert.Single(Asides()), "before")}' could not be removed", done.Reason);
+        Assert.Equal(PathIdentity.Canonical(_folder.Path_), Assert.Single(_files.Folders).Path);
+
+        if (!held)
+        {
+            Directory.Delete(EnvPath);
+        }
+
+        SomeSecondsLater();
+        _files.Refresh();
+
+        Assert.Equal(before, File.ReadAllBytes(EnvPath));
+        Assert.Empty(Asides());
+        var folder = Assert.Single(_files.Folders);
+        Assert.Equal(kept ? KeptEnvStatus.UpToDate : null, folder.File?.Status);
+        Assert.Equal(!kept, folder.IsBack);
+    }
+
     [Fact]
     public void The_only_copy_stays_when_it_cannot_go_back()
     {

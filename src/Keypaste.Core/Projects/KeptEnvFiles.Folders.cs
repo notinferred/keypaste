@@ -266,12 +266,12 @@ public sealed partial class KeptEnvFiles
             }
 
             var logged = false;
-            var removed = KeptEnvDisk.Remove(path, bytes, () => (logged = Log(person, EnvFileAct.Remove, true, file, project, stage, [])) ? KeptEnvDiskProblem.None : KeptEnvDiskProblem.NotLogged, Delete);
+            var removed = KeptEnvDisk.Remove(path, bytes, () => (logged = Log(person, EnvFileAct.Remove, true, file, project, stage, [])) ? KeptEnvDiskProblem.None : KeptEnvDiskProblem.NotLogged, Delete, out var left);
 
             if (removed != KeptEnvDiskProblem.None)
             {
                 LogFailure(logged, person, EnvFileAct.Remove, file, project, stage, []);
-                var reason = removed == KeptEnvDiskProblem.ChangedMeanwhile ? ChangedSinceRead : Words(removed);
+                var reason = removed == KeptEnvDiskProblem.ChangedMeanwhile ? ChangedSinceRead : left is null ? Words(removed) : NotRemoved(left);
 
                 if (choice is not null)
                 {
@@ -279,7 +279,17 @@ public sealed partial class KeptEnvFiles
                 }
 
                 LogFailure(isRemembered, person, EnvFileAct.Off, file, project, stage, []);
-                Links(id, (_, _) => links);
+
+                // Through its link the next look finds a file that isn't back.
+                if (left is null)
+                {
+                    Links(id, (_, _) => links);
+                }
+                else
+                {
+                    Follow();
+                }
+
                 return new KeptEnvResult(false, reason, null) { IsStillThere = IsStillThere(removed, path) };
             }
 
