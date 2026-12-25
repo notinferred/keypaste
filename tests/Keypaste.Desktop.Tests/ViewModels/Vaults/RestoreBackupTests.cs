@@ -318,6 +318,81 @@ public sealed class RestoreBackupTests : IDisposable
 
     // ------------------------------------------------------------------ what leaves the live file alone
 
+    /// <summary>Turning to another vault or a new one leaves the restore as Cancel does: its password goes and the vault's file is left alone.</summary>
+    [Theory]
+    [InlineData("another", false)]
+    [InlineData("another", true)]
+    [InlineData("new", false)]
+    [InlineData("new", true)]
+    public async Task Turning_elsewhere_ends_the_restore_and_forgets_its_password(string to, bool confirming)
+    {
+        ChangeThroughTheApp("v1");
+        var digest = Digest(_vaultPath);
+        var other = Path.Combine(_directory, "other.kdbx");
+        File.Copy(_vaultPath, other);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
+        using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker { NewPath = Path.Combine(_directory, "new.kdbx") }, () => { });
+        unlock.StartRestoreCommand.Press();
+        var restore = unlock.Restore!;
+        Enter(restore, _master);
+
+        if (confirming)
+        {
+            await restore.CheckAsync();
+            Assert.True(restore.IsConfirming);
+        }
+
+        if (to == "another")
+        {
+            Assert.True(unlock.Offer(other));
+            Assert.Equal(other, unlock.SelectedPath);
+            Assert.True(unlock.IsOpening);
+        }
+        else
+        {
+            Assert.True(unlock.StartCreateCommand.CanExecute(null));
+            await unlock.StartCreateAsync();
+            Assert.True(unlock.IsCreating);
+        }
+
+        Assert.Null(unlock.Restore);
+        Assert.Equal(0, restore.MaskedLength);
+        await restore.ConfirmAsync();
+        Assert.Equal(digest, Digest(_vaultPath));
+        Assert.Equal(digest, Digest(other));
+        Assert.False(session.IsUnlocked);
+    }
+
+    /// <summary>While a backup is checked or put back nothing turns away from it.</summary>
+    [Fact]
+    public async Task Nothing_turns_away_from_a_running_check()
+    {
+        ChangeThroughTheApp("v1");
+        var other = Path.Combine(_directory, "other.kdbx");
+        File.Copy(_vaultPath, other);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
+        using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
+        unlock.StartRestoreCommand.Press();
+        var restore = unlock.Restore!;
+        Enter(restore, _master);
+        var told = 0;
+        unlock.StartCreateCommand.CanExecuteChanged += (_, _) => told++;
+
+        var checking = restore.CheckAsync();
+        Assert.True(restore.Busy);
+        Assert.False(unlock.BrowseCommand.CanExecute(null));
+        Assert.False(unlock.StartCreateCommand.CanExecute(null));
+        unlock.SelectedPath = other;
+        Assert.Equal(_vaultPath, unlock.SelectedPath);
+        Assert.Same(restore, unlock.Restore);
+        await checking;
+
+        Assert.True(restore.IsConfirming);
+        Assert.True(unlock.BrowseCommand.CanExecute(null));
+        Assert.True(unlock.StartCreateCommand.CanExecute(null));
+        Assert.Equal(2, told);
+    }
+
     [Fact]
     public async Task Cancelling_the_confirmation_changes_nothing_and_forgets_the_password()
     {

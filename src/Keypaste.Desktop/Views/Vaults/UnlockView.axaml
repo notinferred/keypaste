@@ -46,7 +46,7 @@
            screen, Open a file… where the form isn't opening one already, and the terms of use, agreed to only at an online service's first use. -->
       <ctl:VaultScreen.Foot>
         <StackPanel Name="LockFoot" Classes="fw-links">
-          <Button Name="OpenAnotherVault" Classes="link" Content="{x:Static res:Strings.OpenAnotherVault}" IsVisible="{Binding !IsFirstRunForm}">
+          <Button Name="OpenAnotherVault" Classes="link" IsEnabled="{Binding CanOpenAnother}" Classes.busy="{Binding !CanOpenAnother}" Content="{x:Static res:Strings.OpenAnotherVault}" IsVisible="{Binding !IsFirstRunForm}">
             <Button.Flyout>
               <ctl:ButtonMenu Placement="Top" />
             </Button.Flyout>

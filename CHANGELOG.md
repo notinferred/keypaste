@@ -339,6 +339,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 ### Fixed
 
 - **Fields keep the order you add them in:** Fields pasted from a `.env` or added in Edit to an item that had none came back in alphabetical order once saved. They stay where they stood.
+- **Turning to another vault from the lock:** Create a vault… and Restore a backup… work while a backup is being chosen or keypaste asks about a vault's upgrade, and stay off only while either runs. Choosing another vault there now closes the restore or the question and forgets its password; before, Restore and Upgrade now could go on with that password for the vault chosen next.
 - **Unlocking for your browser on a busy computer:** What your browser asks of a locked keypaste now goes on after you unlock even if keypaste was slow to answer while it waited. Before, one late answer ended the request.
 - **A reference that leads nowhere:** On an item's page, a reference keypaste can't follow says only why. It also said "Agents get what gives.", with the name missing; agents get nothing from it, as before.
 - **Scrolling past a menu keeps its choice:** The mouse wheel over a closed menu, such as one in Settings you just chose from, now scrolls the page. Before, it changed the choice.
