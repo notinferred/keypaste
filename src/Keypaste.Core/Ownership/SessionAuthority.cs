@@ -872,7 +872,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <returns>The names; none while the vault is locked.</returns>
     /// <remarks>The vault names an item only by its upper-case ID.</remarks>
     public AuditNames NamesNow(IEnumerable<AuditEntry> lines) =>
-        OpenVault() is { } vault ? AuditNames.Read(lines, _vault.Key, item => _inner.ItemShown(item.ToUpperInvariant()), place => place.NamedIn(vault)) : AuditNames.None;
+        OpenVault() is { } vault ? AuditNames.Read(lines, _vault.Key, item => _inner.ItemShown(string.Concat(item.Select(InvariantUpper.Of))), place => place.NamedIn(vault)) : AuditNames.None;
 
     private Vault? OpenVault() => Live() is { } live ? _environments?.VaultFor(live) : null;
 

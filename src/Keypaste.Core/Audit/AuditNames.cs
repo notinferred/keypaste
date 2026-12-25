@@ -12,7 +12,7 @@ public sealed class AuditNames
         (_vault, _items, _places) = (vault, items, places);
 
     /// <summary>No name but those the lines hold.</summary>
-    public static AuditNames None { get; } = new(string.Empty, new Dictionary<string, string>(), new Dictionary<(string Project, string? Stage), AuditPlace>());
+    public static AuditNames None { get; } = new(string.Empty, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), new Dictionary<(string Project, string? Stage), AuditPlace>());
 
     /// <summary>Reads the names of everything one vault's lines hold by ID.</summary>
     /// <param name="lines">The lines.</param>
