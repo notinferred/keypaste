@@ -183,6 +183,9 @@ internal sealed partial class KeePassInterop
         // The file's smart groups before its root group can take the open copy's custom data whole.
         private readonly string? _theirSmartGroups;
 
+        // Each old .env item either copy's upgrade split into items of its variables' own.
+        private readonly HashSet<Guid> _splitHomes;
+
         // A history version keeps its content through a merge but for Hold's mark, which digests leave out, so its digests are taken once.
         private readonly Dictionary<PwEntry, byte[]> _versionDigests = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<PwEntry, byte[]> _versionHistoryCopyDigests = new(ReferenceEqualityComparer.Instance);
@@ -211,6 +214,7 @@ internal sealed partial class KeePassInterop
             _theirBin = file.Bin();
             _theirSmartGroups = _result.RootGroup.CustomData.Get(SmartGroups.CustomDataKey);
             _sharedUntil = forked ? SharedUntil() : null;
+            _splitHomes = forked ? [.. open.ReadEnvReadings().Keys, .. file.ReadEnvReadings().Keys] : [];
         }
 
         public void Dispose()
@@ -458,7 +462,8 @@ internal sealed partial class KeePassInterop
         /// <param name="theirs">It in the result.</param>
         /// <param name="recycled">Whether the copy has it in its recycle bin.</param>
         /// <param name="seen">Whether the copy had seen its content, and for a folder everything in it, as the file has them.</param>
-        private void PlaceForked(IStructureItem mine, IStructureItem theirs, bool recycled, bool seen)
+        /// <param name="changedSince">Whether the file changed an item after the copy placed it.</param>
+        private void PlaceForked(IStructureItem mine, IStructureItem theirs, bool recycled, bool seen, bool changedSince = false)
         {
             PwGroup target = _groups[mine.ParentGroup.Uuid];
             bool binned = IsRecycled(theirs, _theirBin);
@@ -486,7 +491,7 @@ internal sealed partial class KeePassInterop
             // Where the copy recycled it from is where the file has it, or the file's last move of it is older than what both share.
             bool follows = later && (recycled
                 ? _result.RecycleBinEnabled
-                    && (IsOldEnvItem(theirs) || (seen && (mine.PreviousParentGroup.Equals(theirs.ParentGroup.Uuid) || Second(theirs.LocationChanged) < _sharedUntil)))
+                    && (IsSplitHome(theirs) || (seen && (mine.PreviousParentGroup.Equals(theirs.ParentGroup.Uuid) || Second(theirs.LocationChanged) < _sharedUntil)))
                 : !ReferenceEquals(target, _theirBin) && !IsRecycled(target, _theirBin));
 
             // A move that would put a group inside itself keeps the file's place.
@@ -510,6 +515,12 @@ internal sealed partial class KeePassInterop
 
             MovedWhen(theirs, mine);
 
+            if (recycled && changedSince)
+            {
+                Report(before, deletedInFile: false, recycled: true);
+                return;
+            }
+
             NotePlace(theirs, before, recycled ? MergePlaceOutcome.Recycled : MergePlaceOutcome.Moved);
         }
 
@@ -528,11 +539,10 @@ internal sealed partial class KeePassInterop
         }
 
         /// <summary>
-        /// Whether it is a .env item from before the upgrade, whose variables have items of their own that stay. Recycling it in a copy is then
+        /// Whether it is an old .env item an upgrade split, whose variables have items of their own that stay. Recycling it in a copy is then
         /// listed for the person as each variable's removal, which leaving it in place would hide.
         /// </summary>
-        private static bool IsOldEnvItem(IStructureItem item) =>
-            item is PwEntry entry && entry.Strings.ReadSafe(PwDefs.TitleField) is var title && (HomeItems.IsHomeTitle(title) || HomeItems.IsRetiredTitle(title));
+        private bool IsSplitHome(IStructureItem item) => item is PwEntry entry && _splitHomes.Contains(IdOf(entry));
 
         /// <summary>Recycles each folder a forked copy recycled, once its items are merged, unless the file holds in it something the copy may not have seen.</summary>
         private void RecycleForkedGroups()
@@ -663,6 +673,7 @@ internal sealed partial class KeePassInterop
             string? theirKind = theirs.CustomData.Get(ItemKinds.CustomDataKey);
             DateTime theirAccess = theirs.LastAccessTime;
             ulong theirUses = theirs.UsageCount;
+            bool changedSince = Second(theirs.LastModificationTime) > Second(mine.LocationChanged);
 
             // A record two copies hold differing only in the marks a save writes again is one record, whichever copy marked it.
             bool equal = Same(myDigest, theirDigest) || (IsReservedEntry(mine, theirs) && OnlyMarksDiffer(mine, theirs));
@@ -762,7 +773,7 @@ internal sealed partial class KeePassInterop
                     _unseen.Add(theirs.Uuid);
                 }
 
-                PlaceForked(mine, theirs, IsRecycled(mine, _myBin), seen);
+                PlaceForked(mine, theirs, IsRecycled(mine, _myBin), seen, changedSince);
             }
 
             // Use is not content, so it changes no item: the later access and the larger count are kept whichever version won.
