@@ -404,10 +404,12 @@ public sealed class UpgradeMergeTests : IDisposable
     }
 
     /// <summary>One copy removed FOO after the other had changed it, so the removal is the later of the two and the changed value stays in the history of .env alone.</summary>
-    [Fact]
-    public void A_variable_removed_after_the_other_copy_changed_it_goes_and_its_value_stays_in_history()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_variable_removed_after_the_other_copy_changed_it_goes_and_its_value_stays_in_history(bool note)
     {
-        Seed(note: false);
+        Seed(note);
         OldEdit(A, 5, "FOO", null);
         Upgrade(A, 6);
         OldEdit(B, 3, "FOO", "foo-3");

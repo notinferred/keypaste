@@ -788,11 +788,8 @@ public static class ProjectRecords
             }),
         ];
 
-        string StageName(IReadOnlyList<ProjectRecord> newest, string key)
-        {
-            var same = newest.SelectMany(held => held.Stages).Where(stage => string.Equals(places.KeyOf(stage.Id), key, StringComparison.Ordinal)).ToList();
-            return (same.Find(stage => !same.Exists(stage.WasReplacedBy)) ?? same[0]).Name;
-        }
+        string StageName(IReadOnlyList<ProjectRecord> newest, string key) =>
+            newest.SelectMany(held => held.Stages).First(stage => string.Equals(places.KeyOf(stage.Id), key, StringComparison.Ordinal)).Name;
 
         // A name another record of the project had before is an earlier one, unless each had the other's.
         static bool Replaced(ProjectRecord held, ProjectRecord other) =>
