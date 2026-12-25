@@ -676,7 +676,6 @@ public sealed class AccessMapTests : IDisposable
         Assert.Equal(VaultMergeOutcome.Merged, _vault.MergeInto(merged, out _));
         var now = LinkedAccess.Read(merged, Identity, kept);
         Assert.Equal(expected, Asking(now, item).Decide(default).Answer);
-        Assert.Equal(AccessMaps.PlaceIn(merged, Id, "shop", "live").Stage, Assert.Single(now.NamedOtherwise));
     }
 
     /// <summary>An item moved out of a folder that is still there leaves its never, as one taken out of a project does.</summary>

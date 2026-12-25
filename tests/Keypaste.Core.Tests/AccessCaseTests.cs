@@ -472,30 +472,39 @@ public sealed class AccessCaseTests : IDisposable
         Assert.Equal(AccessRule.Ask, Decide(Map([], Item(_a)), written, _a));
     }
 
-    /// <summary>A stage is what it was first read as, whatever it is called after, until the person says otherwise.</summary>
+    /// <summary>A stage that ever has a production name is production, under every name after and before, until the person takes it out, which no name undoes.</summary>
     [Theory]
     [InlineData("prod", "live")]
     [InlineData("live", "prod")]
-    public void AStage_StaysProductionOrNot_UnderAnyName(string first, string later)
+    [InlineData("live", "prod-eu", "live")]
+    [InlineData("live", "main")]
+    public void AStageEverNamedProduction_StaysProduction_UntilThePersonTakesItOut(params string[] names)
     {
-        var (before, after) = (Map([Record("p", "shop", ("s1", first))], Item(_a, $"env:shop:{first}")), Map([Record("p", "shop", ("s1", later))], Item(_a, $"env:shop:{later}")));
-        var written = Written(
+        AccessMap Under(string name) => Map([Record("p", "shop", ("s1", name))], Item(_a, $"env:shop:{name}"));
+        var kept = Written(
             Says("never", _all, AccessRule.Block, new AccessPlace { Stages = StageKind.Production }),
             Says("dev", _agent, AccessRule.Allow, new AccessPlace { Stages = StageKind.Development }));
-        var expected = first == "prod" ? AccessRule.Block : AccessRule.Allow;
-        var other = first == "prod" ? AccessRule.Allow : AccessRule.Block;
-        var read = before.Follow(written);
-        Assert.Equal((expected, true), (Decide(before, written, _a), read.HasChanged));
-        Assert.Empty(read.NamedOtherwise);
+        var isProduction = false;
 
-        var now = after.Follow(read.Sentences);
-        Assert.Equal((expected, false), (Decide(after, read.Sentences, _a), now.HasChanged));
-        Assert.Equal((first == "prod", "s1"), (now.IsProduction("s1"), Assert.Single(now.NamedOtherwise)));
+        foreach (var name in names)
+        {
+            isProduction |= name.StartsWith("prod", StringComparison.Ordinal);
+            Assert.Equal(isProduction ? AccessRule.Block : AccessRule.Allow, Decide(Under(name), kept, _a));
+            var read = Under(name).Follow(kept);
+            Assert.Equal(isProduction, read.IsProduction("s1"));
+            kept = read.Sentences;
+            Assert.False(Under(name).Follow(kept).HasChanged);
+        }
 
-        var said = now.WithProduction("s1", later == "prod");
-        Assert.Equal((other, later == "prod"), (Decide(after, said, _a), after.Follow(said).IsProduction("s1")));
-        Assert.Empty(after.Follow(said).NamedOtherwise);
-        Assert.Equal(other, Decide(before, said, _a));
+        var last = Under(names[^1]).Follow(kept);
+        kept = last.WithProduction("s1", isProduction: false);
+        Assert.All(names, name => Assert.Equal(isProduction || !name.StartsWith("prod", StringComparison.Ordinal) ? AccessRule.Allow : AccessRule.Block, Decide(Under(name), kept, _a)));
+
+        // Never production, it isn't taken out, so the name still counts.
+        Assert.Equal(isProduction ? AccessRule.Allow : AccessRule.Block, Decide(Under("production"), kept, _a));
+
+        kept = Under("live").Follow(kept).WithProduction("s1", isProduction: true);
+        Assert.Equal(AccessRule.Block, Decide(Under("live"), kept, _a));
     }
 
     /// <summary>One stage of two joined keeps being production if either was.</summary>

@@ -132,6 +132,9 @@ internal sealed class ProjectPlaces
         return [.. Reached(project).Select(key => (key, (string?)null))];
     }
 
+    /// <summary>Whether a record holds a stage, by its key.</summary>
+    internal bool HasStage(string key) => _stages.ContainsKey(key);
+
     /// <summary>The stages an earlier stage's ID stands for now.</summary>
     internal IReadOnlyList<string> FollowedStages(string stage) => [.. Reached(stage).Where(_stages.ContainsKey)];
 

@@ -89,9 +89,9 @@ internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State
 /// <remarks>
 /// <para>
 /// It is read again after each change to the vault, one synced from another computer included, and <see cref="Sentences"/> is saved each
-/// time <see cref="HasChanged"/> is set. Reading keeps only a vault and a stage met for the first time, today's name of a project or
-/// folder a sentence names and the project's ID, and that a yes has ended, so a missed save makes no answer looser, but for a stage renamed
-/// before it was ever kept as production. Nothing read while <see cref="MayBe"/> is open is kept.
+/// time <see cref="HasChanged"/> is set. Reading keeps only a vault met for the first time, that a stage has a production name, today's name of a project or
+/// folder a sentence names and the project's ID, and that a yes has ended, so a missed save makes no answer looser, but for a stage that
+/// loses its production name before that was ever kept. Nothing read while <see cref="MayBe"/> is open is kept.
 /// </para>
 /// <para>A key is judged by the stage it is asked for in, and by every stage it is in when none is named, the strictest answer deciding.
 /// A yes needs the item to be a <see cref="Projects.StageMembership.Member"/> there. An ask or never also holds for each stage the item may
@@ -110,9 +110,9 @@ public sealed class LinkedAccess
     private readonly IReadOnlyList<PlacedSentence> _access;
     private readonly IReadOnlyList<PlacedSentence> _seen;
     private readonly ILookup<string, FieldKind> _keptKinds;
-    private readonly IReadOnlyDictionary<string, bool> _production;
+    private readonly IReadOnlySet<string> _production;
 
-    internal LinkedAccess(AccessMap map, AccessSentences sentences, bool hasChanged, IReadOnlyList<PlacedSentence> access, IReadOnlyList<PlacedSentence> seen, VaultInUse vault, IReadOnlyDictionary<string, bool> production)
+    internal LinkedAccess(AccessMap map, AccessSentences sentences, bool hasChanged, IReadOnlyList<PlacedSentence> access, IReadOnlyList<PlacedSentence> seen, VaultInUse vault, IReadOnlySet<string> production)
     {
         _map = map;
         Sentences = sentences;
@@ -228,30 +228,22 @@ public sealed class LinkedAccess
     private static bool IsReplaced(PlacedSentence held, IReadOnlyList<PlacedSentence> added) =>
         added.Any(placed => held.IsSame(placed) && (placed.Sentence.End is null || held.Sentence.End is not null));
 
-    /// <summary>
-    /// The live stages whose name says another kind than they are kept as, by ID: one called prod after a rename is still not production,
-    /// and one called live still is, until the person says otherwise.
-    /// </summary>
-    public IReadOnlyList<string> NamedOtherwise => _map.NamedOtherwise(_production);
-
-    /// <summary>Whether a stage is production; one this vault doesn't hold isn't.</summary>
+    /// <summary>Whether a stage is production (<see cref="AccessSentences.Stages"/>).</summary>
     /// <param name="stage">Any ID the stage has.</param>
     /// <returns>Whether it is.</returns>
     public bool IsProduction(string stage)
     {
         ArgumentNullException.ThrowIfNull(stage);
-        return _production.GetValueOrDefault(_map.KeyOf(stage)!);
+        return _production.Contains(_map.KeyOf(stage)!);
     }
 
-    /// <summary>The sentences once the person said whether a stage is production, which no name changes after.</summary>
+    /// <summary>The sentences once the person said whether a stage is production. Taking out one that isn't changes nothing, so a production name still makes it one.</summary>
     /// <param name="stage">Any ID the stage has.</param>
     /// <param name="isProduction">Whether it is.</param>
     /// <returns>The sentences to save and read again.</returns>
-    public AccessSentences WithProduction(string stage, bool isProduction)
-    {
-        ArgumentNullException.ThrowIfNull(stage);
-        return Sentences with { Stages = _map.Counted(Sentences.Stages, new KnownStage(stage, isProduction)) };
-    }
+    public AccessSentences WithProduction(string stage, bool isProduction) => IsProduction(stage) == isProduction
+        ? Sentences
+        : Sentences with { Stages = _map.Counted(Sentences.Stages, new KnownStage(stage, isProduction)) };
 
     /// <summary>The sentences that ask or refuse in a folder or one inside it, by ID: before deleting it, the person says whether they stay on its items.</summary>
     /// <param name="folder">The folder's UUID as hex.</param>
@@ -587,7 +579,7 @@ public sealed class LinkedAccess
 
     private bool IsOf(StageKind kind, ItemPlace at) =>
         kind == StageKind.Any
-        || (at.Stage is not null && _production.TryGetValue(at.Stage, out var isProduction) ? isProduction : EnvProfileNames.IsProtected(at.Named.Stage)) == (kind == StageKind.Production);
+        || (at.Stage is not null && _map.HasStage(at.Stage) ? _production.Contains(at.Stage) : EnvProfileNames.IsProtected(at.Named.Stage)) == (kind == StageKind.Production);
 
     /// <summary>
     /// Whether everything one sentence is about lies within the other, both covering the request: an item is inside the project, stage,

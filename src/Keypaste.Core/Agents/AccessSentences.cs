@@ -19,8 +19,8 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     public static AccessSentences Defaults { get; } = new([.. DefaultsFor(Who.AllAgents, "default"), .. DefaultsFor(Who.Terminals, "default-terminals")], [DefaultSight(Who.AllAgents, "default"), DefaultSight(Who.Terminals, "default-terminals")], []);
 
     /// <summary>
-    /// Which stages are production, each by its ID and so under any name: what its name said when it was first read, until the person says
-    /// otherwise (<see cref="LinkedAccess.WithProduction"/>). One renamed before it was ever read here goes by its new name.
+    /// The stages that are production, by ID: each one ever read under a production name, however it got it and whatever it is called now,
+    /// and each the person put there; and those the person took out, which no name puts back. One read here only under other names isn't known to be one.
     /// </summary>
     public IReadOnlyList<KnownStage> Stages { get; init; } = [];
 
@@ -63,7 +63,7 @@ public sealed record KnownVault(string Id, string Key, string Root, string Path)
     public override string ToString() => Id;
 }
 
-/// <summary>A stage and whether it is production.</summary>
+/// <summary>What is kept of a stage that is production, or was until the person took it out (<see cref="LinkedAccess.WithProduction"/>).</summary>
 /// <param name="Id">Any ID it has.</param>
 /// <param name="IsProduction">Whether it is.</param>
 public sealed record KnownStage(string Id, bool IsProduction);

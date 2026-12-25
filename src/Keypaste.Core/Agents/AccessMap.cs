@@ -71,22 +71,21 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
     internal string? KeyOf(string? id) => id is null ? null : memberships.Places.KeyOf(id);
 
     /// <summary>
-    /// Whether each stage is production, by what its ID leads to: as kept for it, for one restored as kept for the one deleted, and
-    /// else as its name says. Of two joined into one, either makes it production.
+    /// The stages that are production, by what their IDs lead to: those kept so, one restored if the deleted one was, and any named so that
+    /// the person didn't take out. Of two joined into one, either makes it production.
     /// </summary>
-    private Dictionary<string, bool> Production(IReadOnlyList<KnownStage> kept)
+    private HashSet<string> Production(IReadOnlyList<KnownStage> kept)
     {
         var places = memberships.Places;
         var own = kept.ToLookup(each => places.KeyOf(each.Id), each => each.IsProduction, StringComparer.Ordinal);
-        var earlier = kept.SelectMany(each => places.FollowedStages(places.KeyOf(each.Id)).Select(stage => (Stage: stage, each.IsProduction))).ToLookup(each => each.Stage, each => each.IsProduction, StringComparer.Ordinal);
-        return StagesOf(places).ToDictionary(stage => stage.Key, stage => (own[stage.Key].Any() ? own : earlier)[stage.Key] is var said && said.Any() ? said.Contains(true) : stage.Names.Any(EnvProfileNames.IsProtected), StringComparer.Ordinal);
+        var restored = kept.Where(each => each.IsProduction).SelectMany(each => places.FollowedStages(places.KeyOf(each.Id))).ToHashSet(StringComparer.Ordinal);
+        return [.. StagesOf(places).Where(stage => own[stage.Key].Any() ? own[stage.Key].Contains(true) : restored.Contains(stage.Key) || stage.Names.Any(EnvProfileNames.IsProtected)).Select(stage => stage.Key)];
     }
 
-    private static IEnumerable<StagePlace> StagesOf(ProjectPlaces places) => places.Projects.SelectMany(project => project.Stages).DistinctBy(stage => stage.Key, StringComparer.Ordinal);
+    /// <summary>Whether a record holds the stage an ID leads to.</summary>
+    internal bool HasStage(string stage) => memberships.Places.HasStage(stage);
 
-    /// <summary>The live stages whose name says production where they aren't, or doesn't where they are.</summary>
-    internal IReadOnlyList<string> NamedOtherwise(IReadOnlyDictionary<string, bool> production) =>
-        [.. StagesOf(memberships.Places).Where(stage => stage.IsLive && stage.Names.Any(EnvProfileNames.IsProtected) != production[stage.Key]).Select(stage => stage.Id)];
+    private static IEnumerable<StagePlace> StagesOf(ProjectPlaces places) => places.Projects.SelectMany(project => project.Stages);
 
     /// <summary>What is kept of which stages are production once the person said it of one.</summary>
     internal IReadOnlyList<KnownStage> Counted(IReadOnlyList<KnownStage> kept, KnownStage stage) =>
@@ -109,7 +108,7 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
 
         var production = Production(sentences.Stages);
         var keptStages = sentences.Stages.Select(each => KeyOf(each.Id)!).ToHashSet(StringComparer.Ordinal);
-        List<KnownStage> metStages = [.. production.Where(stage => !keptStages.Contains(stage.Key)).Select(stage => new KnownStage(stage.Key, stage.Value))];
+        List<KnownStage> metStages = [.. production.Where(stage => !keptStages.Contains(stage)).Select(stage => new KnownStage(stage, IsProduction: true))];
 
         // What reads right in a file that may be another vault's says nothing of the vault the sentences are for.
         var hasChanged = mayBe.Count == 0

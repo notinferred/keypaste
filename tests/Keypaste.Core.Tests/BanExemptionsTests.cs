@@ -76,6 +76,17 @@ public sealed class BanExemptionsTests
         }
     }
 
+    /// <summary>Logs and answers to agents are written outside the app's own code, which alone shows the person where a vault is.</summary>
+    [Fact]
+    public void Only_the_app_reads_a_known_vaults_path()
+    {
+        var root = VendoredWordList.RepoRoot();
+        var props = File.ReadAllText(Path.Combine(root, "src", "Directory.Build.props"));
+
+        Assert.StartsWith("P:Keypaste.Core.Agents.KnownVault.Path;", File.ReadAllText(Path.Combine(root, "src", "BannedSymbols.NoVaultPath.txt")), StringComparison.Ordinal);
+        Assert.All(new[] { "Keypaste.Core", "Keypaste.Cli", "Keypaste.Mcp", "Keypaste.Browser" }, project => Assert.Matches($@"'{project}'"">[^<]*\bNoVaultPath\b", props));
+    }
+
     [Fact]
     public void Nothing_else_mentions_the_ban() => Assert.Empty(OtherMentions(Sources()));
 
