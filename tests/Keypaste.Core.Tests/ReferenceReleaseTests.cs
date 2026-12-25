@@ -288,25 +288,33 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.Equal(0, _channel.Asked);
     }
 
-    /// <summary>The vault's format leaves some control characters out of an unprotected value, so a text is judged as it will be read back.</summary>
+    /// <summary>
+    /// The vault's format leaves some control characters out of a value it keeps as plain text. A text is judged as it would read back, a save
+    /// that would change one replaces nothing, and a protected value comes back as it was given.
+    /// </summary>
     [Theory]
-    [InlineData(false, "{RE\u0001F:P@I:<id>}")]
-    [InlineData(true, "{RE\u0001F:P@I:<id>}")]
-    [InlineData(false, "kp:/\u0001//work/Stripe?id=<id>#password")]
-    [InlineData(true, "kp:/\u0001//work/Stripe?id=<id>#password")]
-    public void A_text_that_reads_back_as_a_reference_is_judged_as_one_before_it_is_saved(bool isProtected, string written)
+    [InlineData("{RE\u0001F:P@I:<id>}")]
+    [InlineData("kp:/\u0001//work/Stripe?id=<id>#password")]
+    public void A_text_that_would_read_back_as_a_reference_is_judged_as_one_and_never_becomes_one(string written)
     {
         var value = written.Replace("<id>", _vault.EntryUuid(_stripe), StringComparison.Ordinal);
-        Assert.True(_vault.SetFields(_demo, [new FieldWrite("KEPT", value, Protect: isProtected)]));
-        _vault.Save();
-
-        using var reopened = Vault.OpenReadOnly(VaultPath, EnvStoreTests.MasterPassword);
-        var held = reopened.ReadField(_demo, "KEPT")!;
 
         Assert.False(FieldReferences.IsReference(value));
-        Assert.Equal(isProtected ? value : value.Replace("\u0001", string.Empty, StringComparison.Ordinal), held);
-        Assert.Equal(!isProtected, FieldReferences.IsReference(held));
         Assert.True(KeePassPlaceholders.StandsForAnotherValue(value));
+
+        Assert.True(_vault.SetFields(_demo, [new FieldWrite("KEPT", value, Protect: true)]));
+        _vault.Save();
+        Assert.Equal(value, Kept("KEPT"));
+
+        Assert.True(_vault.SetFields(_demo, [new FieldWrite("PLAIN", value, Protect: false)]));
+        Assert.Throws<VaultException>(_vault.Save);
+        Assert.Null(Kept("PLAIN"));
+
+        string? Kept(string field)
+        {
+            using var reopened = Vault.OpenReadOnly(VaultPath, EnvStoreTests.MasterPassword);
+            return reopened.ReadField(_demo, field);
+        }
     }
 
     /// <summary>What Copy reference puts on the clipboard works wherever a person may paste a reference: a field, a project's variable, a share and a run.</summary>
