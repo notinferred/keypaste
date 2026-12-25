@@ -110,6 +110,7 @@ public sealed class EnvDifferenceFindingTests : IDisposable
         {
             OldEdit(old, 3, "FOO", null);
             KeePassXcMerges(B, old);
+            Upgrade(B, 3);
             InKeypaste(B, 4, vault => Assert.True(vault.TakeEnvDifference(vault.EnvDifferences().Single(difference => difference.Key == "FOO"))));
         }
         else
