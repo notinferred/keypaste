@@ -5,8 +5,9 @@ namespace Keypaste.Core.Ownership;
 /// <param name="Field">The field or variable, sanitized.</param>
 /// <param name="Where">The item, or the project and environment, sanitized.</param>
 /// <param name="Problem">keypaste's own words for why it was not saved, or null once it was.</param>
-/// <param name="Locked">Whether the vault locked before it was saved, so what it was for is no longer the owner's to name.</param>
-public sealed record SaveEnd(string Agent, string Field, string Where, string? Problem = null, bool Locked = false)
+/// <param name="Locked">Whether the vault locked before it was saved.</param>
+/// <param name="InProject">Whether <paramref name="Where"/> is a project and its environment.</param>
+public sealed record SaveEnd(string Agent, string Field, string Where, string? Problem = null, bool Locked = false, bool InProject = false)
 {
     /// <summary>Whether the vault holds it.</summary>
     public bool Saved => Problem is null;

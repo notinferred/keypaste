@@ -189,7 +189,7 @@ public sealed class SetupVerbTests
         Assert.Empty(harness.ProcessRunner.RealCalls);
         Assert.Contains("  claude-code      claude mcp remove --scope user keypaste", harness.Out, StringComparison.Ordinal);
         Assert.Contains($"  claude-code      starts: {Program(harness, "claude")} mcp remove --scope user keypaste", harness.Out, StringComparison.Ordinal);
-        Assert.Contains(OperatingSystem.IsWindows() ? "--expose \"**\"" : "--expose '**'", harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("--expose", harness.Out, StringComparison.Ordinal);
         Assert.Contains($"  cursor           edit {cursor}: set mcpServers.keypaste ", harness.Out, StringComparison.Ordinal);
         Assert.Equal("{}", File.ReadAllText(cursor));
         Assert.Empty(harness.Prompt.PromptsSeen);
@@ -320,7 +320,7 @@ public sealed class SetupVerbTests
     }
 
     /// <summary>
-    /// The bridge is registered under the tool's own name, reaching every item, since Every agent's rules and each agent's page decide
+    /// The bridge is registered under the tool's own name, with no limit of its own on what it reaches, since Every agent's rules and each agent's page decide
     /// what it gets; <c>--tool</c> chooses the tools, and <c>--client</c>, its 1.0.0 spelling, still does with a notice.
     /// </summary>
     [Theory]
@@ -333,7 +333,7 @@ public sealed class SetupVerbTests
         harness.AssertExit(ExitCode.Success, RunSetup(harness, flag, "claude-code"));
 
         var call = Assert.Single(Ran(harness), Adds);
-        Assert.EndsWith("--client-label claude-code --allow-run --expose **", call, StringComparison.Ordinal);
+        Assert.EndsWith("--client-label claude-code --allow-run", call, StringComparison.Ordinal);
         Assert.Contains("can see        what you allow it to, in the keypaste app", harness.Out, StringComparison.Ordinal);
         Assert.Equal(flag == "--client", harness.Err.Contains("keypaste setup: --client is now --tool; --client keeps working until keypaste 2.0", StringComparison.Ordinal));
     }
@@ -386,14 +386,14 @@ public sealed class SetupVerbTests
     }
 
     /// <summary>
-    /// Running setup again over a registration an earlier setup narrowed with <c>--expose</c> replaces it with <c>**</c>, so the
-    /// plan says so before the question; one that already reaches every item says nothing of it.
+    /// Running setup again over a registration an earlier setup narrowed with <c>--expose</c> leaves that out, so the plan says so before
+    /// the question; one that names every item or nothing says nothing of it.
     /// </summary>
     [Theory]
     [InlineData("""["mcp", "--client-label", "cursor", "--expose", "work/**", "--expose", "tag:env:web"]""", "work/** tag:env:web")]
-    [InlineData("""["mcp", "--client-label", "cursor"]""", "tag:env:*")]
+    [InlineData("""["mcp", "--client-label", "cursor"]""", null)]
     [InlineData("""["mcp", "--client-label", "cursor", "--expose", "**"]""", null)]
-    public void Setup_says_before_asking_that_a_narrower_expose_is_replaced(string arguments, string? narrower)
+    public void Setup_says_before_asking_that_a_narrower_expose_goes(string arguments, string? narrower)
     {
         using var harness = Wired();
         Seed(harness, "cursor", """{"mcpServers": {"keypaste": {"command": "keypaste", "args": """ + arguments + "}}}");
@@ -406,12 +406,12 @@ public sealed class SetupVerbTests
 
         if (narrower is null)
         {
-            Assert.DoesNotContain("narrower --expose", harness.Out, StringComparison.Ordinal);
+            Assert.DoesNotContain("--expose", harness.Out, StringComparison.Ordinal);
         }
         else
         {
             Assert.Contains(
-                $"  cursor           this tool's narrower --expose {narrower} is replaced with **, so its agent will see every item's title, group, tags and website; use Block on Every agent to keep kinds of values from it",
+                $"  cursor           this tool's --expose {narrower} goes; what its agent can see is set in the keypaste app's Agents",
                 harness.Out,
                 StringComparison.Ordinal);
         }

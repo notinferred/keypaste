@@ -67,7 +67,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
 
     /// <summary>The sheet over the window, or null.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Connect), nameof(See), nameof(When), nameof(AddPlaces))]
+    [NotifyPropertyChangedFor(nameof(Connect), nameof(See), nameof(When), nameof(AddPlaces), nameof(OwnQuestion), nameof(Disconnecting))]
     internal partial AgentSheetViewModel? Sheet { get; private set; }
 
     /// <summary>The sheet that connects a tool, while it shows.</summary>
@@ -81,6 +81,12 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
 
     /// <summary>The sheet that adds a project or an item, while it shows.</summary>
     internal AddPlacesViewModel? AddPlaces => Sheet as AddPlacesViewModel;
+
+    /// <summary>The sheet that stops a tool's own question, while it shows.</summary>
+    internal OwnQuestionViewModel? OwnQuestion => Sheet as OwnQuestionViewModel;
+
+    /// <summary>The sheet that disconnects an agent, while it shows.</summary>
+    internal DisconnectSheetViewModel? Disconnecting => Sheet as DisconnectSheetViewModel;
 
     /// <summary>Why a change wasn't saved, or empty.</summary>
     [ObservableProperty]
@@ -124,6 +130,16 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     }
 
     /// <inheritdoc/>
+    public void Repair(ConnectedAgent agent)
+    {
+        Show(null);
+        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, () => Show(null), agent);
+    }
+
+    /// <inheritdoc/>
+    public void Disconnect(ConnectedAgent agent) => Show(new DisconnectSheetViewModel(_access, _tools, _clipboard, agent, () => Show(null)));
+
+    /// <inheritdoc/>
     [RelayCommand]
     public void ShowAll()
     {
@@ -143,16 +159,35 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
         ShowsDetail = true;
     }
 
+    /// <summary>Opens an agent's page from elsewhere in the app.</summary>
+    /// <param name="name">The name its requests carry; one that isn't listed opens nothing.</param>
+    internal void OpenAgent(string name)
+    {
+        if (Agents.FirstOrDefault(row => string.Equals(row.Agent.Name, name, StringComparison.Ordinal)) is { } row)
+        {
+            Open(row);
+        }
+    }
+
     /// <summary>Goes back to the list in a narrow window.</summary>
     [RelayCommand]
     private void CloseDetail() => ShowsDetail = false;
 
     /// <summary>Opens the sheet that connects a tool.</summary>
     [RelayCommand]
-    private void StartConnect()
+    private void StartConnect() => OpenConnect(null);
+
+    /// <summary>Opens the sheet that connects a tool, from elsewhere in the app too.</summary>
+    /// <param name="toolId">The tool to connect, or null to ask which.</param>
+    internal void OpenConnect(string? toolId)
     {
         Show(null);
-        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, _clock, () => Show(null));
+        Sheet = new ConnectAgentViewModel(_access, _tools, _clipboard, () => Show(null));
+
+        if (toolId is not null)
+        {
+            Connect!.Start(toolId);
+        }
     }
 
     partial void OnChosenChanged(AgentListRow? value)

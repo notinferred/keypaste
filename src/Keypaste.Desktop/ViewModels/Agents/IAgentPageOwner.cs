@@ -1,4 +1,5 @@
 using Keypaste.Core.Agents;
+using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
 
@@ -10,6 +11,12 @@ internal interface IAgentPageOwner
 
     /// <summary>Shows a sheet over the window, or closes the one that shows.</summary>
     void Show(AgentSheetViewModel? sheet);
+
+    /// <summary>Opens what mends an agent's connection.</summary>
+    void Repair(ConnectedAgent agent);
+
+    /// <summary>Opens what disconnects an agent, which asks first.</summary>
+    void Disconnect(ConnectedAgent agent);
 
     /// <summary>Shows the page of all agents.</summary>
     void ShowAll();

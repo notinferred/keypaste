@@ -74,6 +74,17 @@ public sealed record McpOwnQuestion(McpOwnQuestionFormat Format, string Path, bo
         return location.MovedOn(machine) is null ? new McpOwnQuestion(format, path, Holds(format, path)) : null;
     }
 
+    /// <summary>Gets the lines <see cref="Edit"/> adds to stop both questions.</summary>
+    public string Lines => Format switch
+    {
+        McpOwnQuestionFormat.AllowedTools => $"\"{Owner}\": {{\n  \"{List}\": [{string.Join(", ", Rules.Select(rule => $"\"{rule}\""))}]\n}}",
+        McpOwnQuestionFormat.PolicyFile => Policy.TrimEnd(),
+        _ => string.Join("\n\n", Tools.Select(tool => $"{CodexToolTables.Header(tool)}\n{CodexToolTables.Approved}")),
+    };
+
+    /// <summary>Gets what <see cref="Edit"/> takes out so both questions are asked again.</summary>
+    public string Removed => Format == McpOwnQuestionFormat.AllowedTools ? string.Join('\n', Rules.Select(rule => $"\"{rule}\"")) : Lines;
+
     /// <summary>The edit that stops both questions, or that lets the AI tool ask them again.</summary>
     public McpOwnQuestionEdit Edit(bool stops) => new(Format, Path, stops);
 

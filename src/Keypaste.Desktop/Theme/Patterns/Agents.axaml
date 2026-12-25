@@ -12,6 +12,7 @@
       StackPanel.section-links      a heading's links, 14 apart
       StackPanel.sheet-title        a sheet's tile and title, 12 apart
       RadioButton.choice-tile       one of a few large choices, 78 high; tool, 104 with the tool's mark
+      ctl:BoxedTable.command        the command or the lines that connect a tool, 14 under the sentence over them
       Grid.seen-label               what the tiles ask and Names, never values, 18 under the title
       ctl:BoxedTable.seen-list      what is ticked under the tiles, 10 under them; its Border.seen-find a search over it,
                                     Border.seen-places the places beside the items
@@ -172,18 +173,6 @@
     <Setter Property="Spacing" Value="{StaticResource KpSheetSubtitleGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="StackPanel.starts-as">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpCardIconGap}" />
-  </Style>
-  <Style Selector="StackPanel.starts-as > ctl|KpIcon">
-    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="StackPanel.starts-as > TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
   <Style Selector="Grid.seen-label">
     <Setter Property="Margin" Value="{StaticResource KpSeenLabelMargin}" />
   </Style>
@@ -200,14 +189,31 @@
   </Style>
   <Style Selector="StackPanel.sheet-lines > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.sheet-load">
     <Setter Property="Margin" Value="{StaticResource KpToolTilesMargin}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.diff.command">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardTableMargin}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.command SelectableTextBlock.diff-lines">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpCommandLineHeight}" />
+  </Style>
+  <Style Selector="SelectableTextBlock.diff-lines.removed">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    <Setter Property="TextDecorations" Value="Strikethrough" />
+  </Style>
+  <!-- A blank line between the command and each file. -->
+  <Style Selector="StackPanel.removed-lines">
+    <Setter Property="Spacing" Value="{StaticResource KpCommandLineHeight}" />
   </Style>
   <Style Selector="ctl|BoxedTable.load-lines">
     <Setter Property="Margin" Value="{StaticResource KpSeenListMargin}" />

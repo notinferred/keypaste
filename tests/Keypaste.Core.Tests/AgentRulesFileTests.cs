@@ -248,6 +248,22 @@ public sealed class AgentRulesFileTests : IDisposable
     }
 
     [Fact]
+    public void Disconnecting_ends_what_an_agent_may_do_and_the_last_one_takes_what_all_agents_may_with_it()
+    {
+        AccessSentence Said(Who who, AccessRule answer) => new(AccessStatement.NewId(), who, AccessActions.Use, AccessPlace.Everywhere, null, answer);
+        AccessSentence all = Said(Who.AllAgents, AccessRule.Allow), never = Said(Who.Agent("codex"), AccessRule.Block), other = Said(Who.Agent("cursor"), AccessRule.Allow);
+        var rules = AgentRules.Defaults.Connecting("codex").Connecting("cursor") with
+        {
+            Sentences = AccessSentences.Defaults with { Access = [all, never, other, Said(Who.Agent("codex"), AccessRule.Allow)] },
+        };
+
+        var first = rules.Disconnecting("codex");
+        Assert.Equal([all, never, other], first.Sentences.Access);
+        Assert.Equal(["cursor"], first.Agents.Select(agent => agent.Name));
+        Assert.Equal([never], first.Disconnecting("cursor").Sentences.Access);
+    }
+
+    [Fact]
     public void Removing_an_agent_leaves_it_following_every_agents_run()
     {
         var rules = AgentRules.Defaults.WithRun("claude-code", run: true).Without("claude-code");

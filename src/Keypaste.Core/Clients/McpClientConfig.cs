@@ -35,6 +35,16 @@ public sealed record McpEntryReading(McpEntryPresence Presence, string? Path, st
 /// <param name="Arguments">Its arguments, in order.</param>
 public sealed record McpEntryLaunch(string Command, IReadOnlyList<string> Arguments)
 {
+    /// <summary>The name its requests carry, or null where it gives none.</summary>
+    public string? Label
+    {
+        get
+        {
+            var at = Arguments.ToList().IndexOf("--client-label");
+            return at < 0 || at + 1 >= Arguments.Count ? null : Arguments[at + 1];
+        }
+    }
+
     /// <summary>Whether another names the same command and the same arguments, in the same order.</summary>
     /// <param name="other">The other launch.</param>
     /// <returns><see langword="true"/> when every string matches ordinally.</returns>

@@ -367,7 +367,8 @@ public sealed partial class SessionValues
             prompt.Variable,
             prompt.Place,
             decided.Reply.Decision == AuditDecision.Granted ? null : decided.Reply.Reason,
-            !lifetime.IsLive));
+            !lifetime.IsLive,
+            !prompt.ForField));
         return decided;
     }
 

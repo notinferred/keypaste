@@ -186,11 +186,11 @@ public sealed class ConnectClientViewModelTests : IDisposable
         Assert.StartsWith("Connected Claude Code to all your vaults.", model.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>Connecting a tool whose registration an earlier setup narrowed with --expose says, beside the action, that it becomes every item; disconnecting says nothing of it.</summary>
+    /// <summary>Connecting a tool whose registration an earlier setup narrowed with --expose says, beside the action, that it goes; disconnecting says nothing of it.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Connect_says_a_narrower_expose_is_replaced_and_disconnect_does_not(bool removes)
+    public async Task Connect_says_a_narrower_expose_goes_and_disconnect_does_not(bool removes)
     {
         var narrower = McpClientSetup.NarrowerExposure(new McpEntryLaunch("keypaste", ["mcp", "--client-label", "claude-code", "--expose", "work/**"]));
         using var model = Model(removes: removes, narrower: narrower);
@@ -198,7 +198,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
         await model.PreviewAsync();
 
         Assert.Equal("work/**", narrower);
-        const string Replaced = "This tool's narrower --expose work/** is replaced with **, so its agent will see every item's title, group, tags and website; use Block on Every agent to keep kinds of values from it.";
+        const string Replaced = "This tool's --expose work/** goes; what its agent can see is set in the keypaste app's Agents.";
 
         if (removes)
         {
@@ -318,7 +318,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
         Assert.True(model.HasPlan, model.Message);
         Assert.True(model.ShowsActionNote);
-        Assert.Contains("--expose work/** is replaced with **", model.ActionNote, StringComparison.Ordinal);
+        Assert.Contains("--expose work/** goes", model.ActionNote, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -513,9 +513,9 @@ public sealed class ConnectClientViewModelTests : IDisposable
         await model.ConfirmCommand.PressAsync();
 
         var registered = model.Registered!;
-        Assert.EndsWith("--client-label claude-code --allow-run --expose " + (OperatingSystem.IsWindows() ? "\"**\"" : "'**'"), _runner.Changes[^1], StringComparison.Ordinal);
-        Assert.Equal([McpServerRegistration.WideExposure], registered.Expose);
-        Assert.Equal(["--allow-run", "--expose", "**"], registered.CommandLine().TakeLast(3));
+        Assert.EndsWith("--client-label claude-code --allow-run", _runner.Changes[^1], StringComparison.Ordinal);
+        Assert.Empty(registered.Expose);
+        Assert.Equal("--allow-run", registered.CommandLine()[^1]);
     }
 
     [Fact]

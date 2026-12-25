@@ -1,6 +1,8 @@
+using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Ownership;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
@@ -23,13 +25,9 @@ internal sealed class SaveNoticeViewModel
             openKeypaste();
         });
 
-        // Once the vault is locked, what was asked for is no longer said outside its own cards.
-        (Title, Detail) = end switch
-        {
-            { Locked: true } => ("A save didn't finish", $"The vault locked first, so nothing was saved. {Agent} can ask again."),
-            { Problem: { } problem } => ($"{end.Field} wasn't saved", Sentence(problem)),
-            _ => ($"Saved {end.Field}", $"in {end.Where}"),
-        };
+        (Title, Detail) = end.Problem is { } problem
+            ? ($"{end.Field} wasn't saved", [new Word(Sentence(problem))])
+            : ($"Saved {end.Field}", (IReadOnlyList<Word>)[new Word("in "), .. WaitingWords.Place(end.Where, end.InProject)]);
     }
 
     internal SaveEnd End { get; }
@@ -43,14 +41,14 @@ internal sealed class SaveNoticeViewModel
     internal string Title { get; }
 
     /// <summary>Where it is, or why it isn't.</summary>
-    internal string Detail { get; }
+    internal IReadOnlyList<Word> Detail { get; }
 
     internal bool Saved => End.Saved;
 
     internal bool Failed => !Saved;
 
     /// <summary>What a screen reader is told, once.</summary>
-    internal string Spoken => Saved ? $"{Title} {Detail}." : $"{Title}. {Detail}";
+    internal string Spoken => Saved ? $"{Title} {Word.Join(Detail)}." : $"{Title}. {Word.Join(Detail)}";
 
     internal RelayCommand DismissCommand { get; }
 

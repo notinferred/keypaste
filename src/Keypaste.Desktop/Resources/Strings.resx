@@ -1920,15 +1920,12 @@
   <data name="AllProjects" xml:space="preserve"><value>All projects</value></data>
   <data name="AllLabel" xml:space="preserve"><value>All</value></data>
   <data name="XOfYLabel" xml:space="preserve"><value>{0} of {1}</value></data>
-  <data name="WhatCanItSee" xml:space="preserve"><value>What can it see?</value></data>
   <data name="WhatCanValueSee" xml:space="preserve"><value>What can {0} see?</value></data>
-  <data name="SameAsAllAgents" xml:space="preserve"><value>Same as All agents</value></data>
   <data name="Another" xml:space="preserve"><value>Another</value></data>
   <data name="ConnectAnotherTool" xml:space="preserve"><value>Connect another tool</value></data>
   <data name="ValueIsSetUp" xml:space="preserve"><value>{0} is set up</value></data>
   <data name="TypeThisInValueToLoadIt" xml:space="preserve"><value>Type this in {0} to load it.</value></data>
   <data name="StartValueAgainToLoadIt" xml:space="preserve"><value>Start {0} again to load it.</value></data>
-  <data name="AddThisToValue" xml:space="preserve"><value>Add this to the MCP servers in {0}.</value></data>
   <data name="WaitingForValue" xml:space="preserve"><value>Waiting for {0}…</value></data>
   <data name="ValueHasLoadedIt" xml:space="preserve"><value>{0} has loaded it</value></data>
   <data name="TypeValueInTool" xml:space="preserve"><value>Type {0} in {1}</value></data>
@@ -1992,21 +1989,30 @@
   <data name="NeverLabel" xml:space="preserve"><value>Never</value></data>
   <data name="AddLabel" xml:space="preserve"><value>Add</value></data>
   <data name="ThisCommandAddsKeypasteToValue" xml:space="preserve"><value>This command adds keypaste to {0}. Run it yourself, or let keypaste run it.</value></data>
+  <data name="ThisCommandAddsKeypasteToValueItself" xml:space="preserve"><value>This command adds keypaste to {0}.</value></data>
+  <data name="KeypasteFirstMakesTheLinkItUsesValue" xml:space="preserve"><value>keypaste first makes the link it uses, {0}.</value></data>
+  <data name="ThisRemovesKeypasteFromValueAndAddsItAgain" xml:space="preserve"><value>This removes keypaste from {0} and adds it again.</value></data>
+  <data name="RunItYourself" xml:space="preserve"><value>Run it yourself, or let keypaste run it.</value></data>
+  <data name="RepairToolValue" xml:space="preserve"><value>Repair {0}</value></data>
+  <data name="ValueIsSetUpNotInThisVault" xml:space="preserve"><value>{0} is set up on this computer.
+This vault shows it nothing until you connect it.</value></data>
+  <data name="ValuesOwnQuestion" xml:space="preserve"><value>{0}’s own question</value></data>
+  <data name="WhatItCanUseEndsInEveryVault" xml:space="preserve"><value>What it can use without asking ends, in every vault.
+What you set to Never stays.</value></data>
+  <data name="RemoveItForMe" xml:space="preserve"><value>Remove it for me</value></data>
+  <data name="StopIt" xml:space="preserve"><value>Stop it</value></data>
+  <data name="AddTheseLinesToTheToolsSettings" xml:space="preserve"><value>Add these lines to the tool’s settings.</value></data>
+  <data name="YourSettings" xml:space="preserve"><value>your settings</value></data>
+  <data name="RestartTheTool" xml:space="preserve"><value>restart the tool</value></data>
   <data name="TheseLinesAddKeypasteToValue" xml:space="preserve"><value>These lines in {1} add keypaste to {0}. Add them yourself, or let keypaste do it.</value></data>
   <data name="RunItForMe" xml:space="preserve"><value>Run it for me</value></data>
   <data name="AddItForMe" xml:space="preserve"><value>Add it for me</value></data>
   <data name="CopyPrompt" xml:space="preserve"><value>Copy prompt</value></data>
   <data name="LookingForValue" xml:space="preserve"><value>Looking for {0}…</value></data>
   <data name="ThenValue" xml:space="preserve"><value>Then {0}.</value></data>
-  <data name="ValueCantSetItselfUp" xml:space="preserve"><value>{0} can&apos;t set itself up, so there is no prompt to copy.</value></data>
-  <data name="OnlyKeypasteCanMakeValue" xml:space="preserve"><value>keypaste first makes {0}, which only keypaste can do, so this can&apos;t be copied.</value></data>
-  <data name="TerminalsReadThisCommandDifferently" xml:space="preserve"><value>Windows terminals read this command in different ways, so it can&apos;t be copied.</value></data>
-  <data name="StopItForFindingAndAsking" xml:space="preserve"><value>Stop it for finding and asking</value></data>
-  <data name="OnlyWhenKeypasteAddsIt" xml:space="preserve"><value>Only when keypaste adds it for you. What you copy leaves it out.</value></data>
   <data name="RunThisInATerminal" xml:space="preserve"><value>Run this in a terminal.</value></data>
   <data name="PasteThisIntoValue" xml:space="preserve"><value>Paste this into {0}. It shows you what it will do first.</value></data>
   <data name="AddTheseLinesInValue" xml:space="preserve"><value>Add these lines to {0}.</value></data>
-  <data name="ValueStillAsksToo" xml:space="preserve"><value>{0} still asks its own question too: {1}</value></data>
   <data name="SetUpPromptCommand" xml:space="preserve"><value>Set up keypaste, my password vault, as an MCP server for you. Show me this command, then run it:</value></data>
   <data name="SetUpPromptLines" xml:space="preserve"><value>Set up keypaste, my password vault, as an MCP server for you. Show me these lines and ask me before you add them to {0}. Keep everything else in that file:</value></data>
   <data name="ThenTellMeToValue" xml:space="preserve"><value>Then tell me to {0}.</value></data>

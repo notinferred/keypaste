@@ -40,6 +40,8 @@ public sealed class WaitingScreensExport
         {
             ProjectVariables.Set(vault, "shopfront", "DATABASE_URL", "made-up");
             vault.AddEntry(new VaultEntry { GroupPath = "logins", Title = "old mail login", Password = "made-up" });
+            // An agent sees what is in a project, and only what it sees can be saved to.
+            vault.AddTag(new EntryName("logins", "old mail login"), "env:shopfront:dev");
         });
         using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock) { Unanswered = app.Unanswered };
         var window = new MainWindow { Width = 1280, Height = 800 };
@@ -62,11 +64,10 @@ public sealed class WaitingScreensExport
         shell.Current = Destinations.Of(DestinationKind.Settings);
         shell.Current = Destinations.Of(DestinationKind.AgentActivity);
         Draw("4-on-the-new-page");
-
         await OpenedAsync(0, "5-run-card-from-the-list");
         await OpenedAsync(1, "5-save-card-from-the-list");
 
-        var end = new SaveEnd("claude-code", "PAYMENTS_KEY", "shopfront dev");
+        var end = new SaveEnd("claude-code", "PAYMENTS_KEY", "shopfront dev", InProject: true);
         Notice("6-saved", end);
         Notice("6-not-saved", end with { Problem = "the vault file is read-only" });
         Notice("6-locked", end with { Problem = "the vault locked first", Locked = true });

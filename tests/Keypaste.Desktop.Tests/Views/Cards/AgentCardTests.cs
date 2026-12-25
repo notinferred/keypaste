@@ -121,7 +121,7 @@ public sealed class AgentCardTests
         AgentCardWindow window = new(card) { Clock = clock, LeavesKeyboard = true, ShowActivated = false };
         window.Show();
         WindowInput.Drain();
-        DrawnFrame.Capture(window);
+        WindowInput.NextFrame(window);
         clock.Advance(PromptWindow.StillDelay);
         WindowInput.Tap(window, Named<Button>(window, "Always"));
         Assert.True(card.IsChoosing);
@@ -130,8 +130,9 @@ public sealed class AgentCardTests
         WindowInput.Tap(window, Named<Button>(window, "Keep"));
         Assert.False(card.IsAnswered);
 
-        DrawnFrame.Capture(window);
+        WindowInput.NextFrame(window);
         clock.Advance(PromptWindow.StillDelay);
+        Assert.True(window.HasBeenInFront);
         WindowInput.Tap(window, Named<Button>(window, "Keep"));
         Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
         window.Close();
@@ -327,7 +328,7 @@ public sealed class AgentCardTests
         Shown(card, (window, clock) =>
         {
             Assert.Equal("Asked 12 minutes ago", Text(window, "AskedAgo"));
-            Assert.Equal("Runs when Claude Code asks again", Named<TextBlock>(window, "AfterwardsText").Text);
+            Assert.Equal("Runs when Claude Code asks again", window.GetVisualDescendants().OfType<TextBlock>().Single(line => line.Name == "AfterwardsText").Text);
             Assert.EndsWith("Asked 12 minutes ago. Runs when Claude Code asks again.", card.Opening, StringComparison.Ordinal);
             Assert.False(card.IsAnswered);
             clock.Advance(PromptWindow.FrontDelay);

@@ -3,6 +3,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Requests;
+using Keypaste.Core.Settings;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
@@ -59,6 +60,9 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     public IReadOnlyList<ConnectedAgent> Agents { get; private set; } = [];
 
     /// <inheritdoc/>
+    public IReadOnlyList<string> NotConnectedHere { get; private set; } = [];
+
+    /// <inheritdoc/>
     public bool HasUnnamed => _lines.Exists(line => line.Actor == AuditActor.Agent && !AgentNames.IsNamed(line.Label));
 
     /// <inheritdoc/>
@@ -112,6 +116,20 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
     /// <inheritdoc/>
     public ValueTask<string?> ConnectAsync(string agent, Func<LinkedAccess, AccessSentences> change) => new(Save(agent, change, connects: true));
+
+    /// <inheritdoc/>
+    public ValueTask<string?> DisconnectAsync(string agent)
+    {
+        // This computer's ID for it ends it in every vault, a locked one's at its next unlock; this vault's own rules are written now.
+        if (!AgentConnections.In(_authority.Session.Home).TryDisconnect(agent, out var problem))
+        {
+            return new(problem);
+        }
+
+        var reply = _authority.ChangeRules(agent, rules => rules.Disconnecting(agent));
+        Refresh();
+        return new(reply.Changed ? null : reply.Reason);
+    }
 
     /// <summary>Reads everything again and says so where something shown changed.</summary>
     internal void Refresh()
@@ -176,14 +194,22 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
                 .ThenBy(agent => agent.Name, StringComparer.Ordinal),
         ];
 
+        NotConnectedHere = [.. _tools.Where(finding => ReachesHere(finding) && !rules.Agents.Any(known => string.Equals(known.Name, finding.Tool.Id, StringComparison.Ordinal))).Select(finding => finding.Tool.Id)];
+
         IReadOnlyList<object> shown =
         [
             .. linked.Sentences.Access, .. linked.Sentences.Seen, .. linked.Sentences.Suggestions, .. linked.MayBe,
-            .. Agents, .. _contents.Places, _contents.Items.Count, _contents.Folders.Count, _contents.KeysNotSecret, _position.Line,
+            .. Agents, .. NotConnectedHere, .. _contents.Places, _contents.Items.Count, _contents.Folders.Count, _contents.KeysNotSecret, _position.Line,
         ];
         (var before, _shown) = (_shown, shown);
         return !before.SequenceEqual(shown);
     }
+
+    // Whether what a tool starts asks under the tool's own name and reaches this vault, so connecting it here is all that is missing.
+    private bool ReachesHere(McpToolFinding finding) =>
+        finding is { Presence.State: McpToolState.Connected, Reading.Launch: { } launch }
+        && string.Equals(launch.Label, finding.Tool.Id, StringComparison.Ordinal)
+        && McpVaultReach.Of(launch.Arguments, ChosenVault.Read(_authority.Session.Home)).Includes(_authority.Session.VaultPath);
 
     private void ReadLines()
     {
@@ -234,7 +260,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
     private static string WordsOf(Deed deed, int times) => deed switch
     {
-        Deed.Command => times == 1 ? Strings.ACommandUsed : UseText.CommandsUsed(times),
+        Deed.Command => UseText.CommandsUsed(times),
         Deed.Saved => Strings.SavedDeed,
         Deed.Changed => Strings.ChangedDeed,
         Deed.Denied => Strings.DeniedDeed,

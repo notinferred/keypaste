@@ -703,16 +703,8 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     }
 
     /// <summary>Whether a tool's entry starts something other than what Connect writes: another program, or not under the tool's own name.</summary>
-    private static bool Differs(McpEntryLaunch? launch, string server, string label)
-    {
-        if (launch is null || !PathIdentity.SameFile(launch.Command, server))
-        {
-            return true;
-        }
-
-        var at = launch.Arguments.ToList().IndexOf("--client-label");
-        return at < 0 || at + 1 >= launch.Arguments.Count || !string.Equals(launch.Arguments[at + 1], label, StringComparison.Ordinal);
-    }
+    private static bool Differs(McpEntryLaunch? launch, string server, string label) =>
+        launch is null || !PathIdentity.SameFile(launch.Command, server) || !string.Equals(launch.Label, label, StringComparison.Ordinal);
 
     /// <summary>A row that moves between Connected and Found on this computer, or starts or stops the look, lists again.</summary>
     private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
