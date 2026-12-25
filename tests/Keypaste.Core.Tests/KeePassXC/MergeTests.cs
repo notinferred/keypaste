@@ -412,7 +412,7 @@ public sealed class MergeTests
 
         internal static HeldByTheApp Start(KeePassXcVault file) => new(file);
 
-        /// <summary>Narrows the agent's rule for a type, as <c>keypaste agents set</c> asks the app to.</summary>
+        /// <summary>Narrows the agent's rule for a type.</summary>
         internal bool Narrow(FieldType type, AccessRule rule, out string said) =>
             _owner.Authority.ChangeRules(ApproverFixture.Agent, rules => rules.Narrowing(new TypeRule(new RuledType(type), ApproverFixture.Agent, ThisVault: false, Project: null, AccessRule.Ask), rule), RequestRecords.RulesClient, out said).Changed;
 

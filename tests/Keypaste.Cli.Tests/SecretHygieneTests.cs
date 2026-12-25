@@ -65,8 +65,7 @@ public sealed class SecretHygieneTests
     [InlineData(ExitCode.Success, "share", "ls", "--offline", "--json")]
     [InlineData(ExitCode.Success, "set", "secrets/target", "--generate", "--words", "6")]
     [InlineData(ExitCode.NotFound, "get", "secrets/absent")]
-    [InlineData(ExitCode.Success, "agents")]
-    [InlineData(ExitCode.Success, "agents", "--json")]
+    [InlineData(ExitCode.InternalError, "agents", "start-over")]
     [InlineData(ExitCode.NeedsFixing, "doctor")]
     [InlineData(ExitCode.NeedsFixing, "doctor", "--json")]
     public void NoVerb_LeaksAFieldValue_ToStdoutOrStderr(int exit, params string[] verb)

@@ -74,7 +74,7 @@ public sealed class LockVerbTests : IDisposable
         _harness.Run("doctor", "--vault", _harness.VaultPath);
         Assert.Contains($"no keypaste app using KEYPASTE_HOME={other} has the vault open; agents that use it are refused", _harness.Out, StringComparison.Ordinal);
 
-        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "--run", "on", "--vault", _harness.VaultPath));
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "start-over", "--vault", _harness.VaultPath));
         Assert.Contains($"no keypaste app using KEYPASTE_HOME={other} has the vault unlocked, and only the app can seal", _harness.Err, StringComparison.Ordinal);
         Assert.True(owner.Lifetime.IsLive);
 

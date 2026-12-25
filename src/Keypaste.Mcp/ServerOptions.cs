@@ -69,7 +69,7 @@ internal sealed record ServerOptions
                 + "you do not run it yourself, and `keypaste setup` connects this computer's AI tools to your vault.\n\n"
                 + "nothing is released unless a person says yes to that specific request, or allowed that kind of value for "
                 + "agents on this computer. requests go to the keypaste app while it has the vault unlocked, so no agent can cause "
-                + "a master password prompt to appear. with the vault not open in the app, every request is denied. `keypaste agents` lists agents and turns run on or off.")
+                + "a master password prompt to appear. with the vault not open in the app, every request is denied. what each agent may do is set in the app, under Agents.")
         {
             _help, _vault, _allVaults, _expose, _clientLabel, _allowRun, _auditLog, _approver,
         },

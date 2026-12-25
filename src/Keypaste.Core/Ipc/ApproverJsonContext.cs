@@ -29,7 +29,7 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(SetReplyFrame))]
 [JsonSerializable(typeof(AttachedFrame))]
 [JsonSerializable(typeof(LockReplyFrame))]
-[JsonSerializable(typeof(RulesChangeRequestFrame))]
+[JsonSerializable(typeof(StartOverRequestFrame))]
 [JsonSerializable(typeof(RulesChangeReplyFrame))]
 [JsonSerializable(typeof(SaveRequestFrame))]
 [JsonSerializable(typeof(SaveReplyFrame))]
@@ -343,15 +343,15 @@ internal sealed class WaitingFrame(int place)
     public int Place => place;
 }
 
-internal sealed class RulesChangeRequestFrame(RulesChangeRequest request)
+internal sealed class StartOverRequestFrame(StartOverRequest request)
 {
     public int V { get; } = ApproverWire.Version;
     public string Kind { get; } = ApproverWire.RulesKind;
     public string Vault => request.Vault;
     public string Session => request.Session;
-    public string Agent => request.Agent;
-    public string Change => ApproverWire.ChangeWord(request.Change);
-    public string Target => request.Target;
+    public string Agent { get; } = string.Empty;
+    public string Change { get; } = ApproverWire.StartOver;
+    public string Target { get; } = string.Empty;
 }
 
 internal sealed class RulesChangeReplyFrame(RulesChangeReply reply)

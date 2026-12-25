@@ -526,9 +526,9 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.ReleaseRunAsync(run, connectionId, cancellationToken).ConfigureAwait(false));
 
-            case ApproverMessageKind.RulesChange when ApproverProtocol.TryDecode(frame, out RulesChangeRequest? rulesChange):
+            case ApproverMessageKind.RulesChange when ApproverProtocol.TryDecode(frame, out StartOverRequest? startOver):
                 return ApproverProtocol.Encode(
-                    await _handler.ChangeRulesAsync(rulesChange, connectionId, cancellationToken).ConfigureAwait(false));
+                    await _handler.StartOverAsync(startOver, connectionId, cancellationToken).ConfigureAwait(false));
 
             case ApproverMessageKind.Save when ApproverProtocol.TryDecode(frame, out SaveRequest? save):
                 return ApproverProtocol.Encode(

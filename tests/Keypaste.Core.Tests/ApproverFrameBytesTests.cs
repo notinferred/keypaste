@@ -149,8 +149,7 @@ public sealed class ApproverFrameBytesTests
         new("AttachedFrame.browserLock", typeof(AttachedFrame), () => ApproverProtocol.Encode(new BrowserLockRequest { Vault = _vault, Session = _session })),
         new("LockReplyFrame", typeof(LockReplyFrame), () => ApproverProtocol.Encode(new LockReply(true, "locked"))),
 
-        new("RulesChangeRequestFrame", typeof(RulesChangeRequestFrame), () => ApproverProtocol.Encode(
-            new RulesChangeRequest("claude-code", RulesChangeKind.Set) { Target = "ask/github", Vault = _vault, Session = _session })),
+        new("StartOverRequestFrame", typeof(StartOverRequestFrame), () => ApproverProtocol.Encode(new StartOverRequest(_vault, _session))),
         new("RulesChangeReplyFrame", typeof(RulesChangeReplyFrame), () => ApproverProtocol.Encode(
             new RulesChangeReply(true, "changed") { Recorded = true })),
         new("RulesChangeReplyFrame.refused", typeof(RulesChangeReplyFrame), () => ApproverProtocol.Encode(

@@ -64,18 +64,8 @@ public static class ApproverWire
     /// <summary>The most globs a run request carries.</summary>
     public const int MaximumExposureGlobs = 64;
 
-    /// <summary>The word a rules change is sent as.</summary>
-    internal static string ChangeWord(RulesChangeKind change) => change switch
-    {
-        RulesChangeKind.RunOn => "run-on",
-        RulesChangeKind.RunOff => "run-off",
-        RulesChangeKind.Set => "set",
-        RulesChangeKind.Forget => "forget",
-        RulesChangeKind.EveryRunOn => "every-run-on",
-        RulesChangeKind.EveryRunOff => "every-run-off",
-        RulesChangeKind.StartOver => "start-over",
-        _ => "remove",
-    };
+    /// <summary>The one change to a vault's agent rules a terminal asks the owner for.</summary>
+    public const string StartOver = "start-over";
 
     /// <summary>Every terminal edit's wire word, which an owner that takes them all lists when a terminal attaches.</summary>
     internal static IReadOnlyList<string> EditWords { get; } = [.. Enum.GetValues<EditAction>().Select(ActionWord)];

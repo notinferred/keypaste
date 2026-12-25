@@ -219,39 +219,18 @@ public sealed class ApproverProtocolTests
         Assert.Null(old.Refusal);
     }
 
-    /// <summary>A set or a forget carries its target; one without a target, or with one too long to name a rule or a key, is not read.</summary>
-    [Theory]
-    [InlineData(RulesChangeKind.Set, "password=block")]
-    [InlineData(RulesChangeKind.Forget, "0123456789ab")]
-    [InlineData(RulesChangeKind.RunOn, "")]
-    public void ARulesChangeSurvivesTheRoundTripWithItsTarget(RulesChangeKind change, string target)
+    /// <summary>A change to one agent, as an earlier terminal asks for it, is not read as starting over.</summary>
+    [Fact]
+    public void AStartOverSurvivesTheRoundTrip_AndNoOtherChangeIsRead()
     {
-        var request = new RulesChangeRequest("claude-code", change) { Vault = "/v.kdbx", Session = "s", Target = target };
+        var request = new StartOverRequest("/v.kdbx", "s");
+        var frame = ApproverProtocol.Encode(request);
 
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out RulesChangeRequest? decoded));
+        Assert.True(ApproverProtocol.TryDecode(frame, out StartOverRequest? decoded));
         Assert.Equal(request, decoded);
 
-        foreach (var missing in new[] { string.Empty, new string('x', 65) })
-        {
-            var bad = request with { Target = missing };
-            Assert.Equal(change is RulesChangeKind.RunOn, ApproverProtocol.TryDecode(ApproverProtocol.Encode(bad), out RulesChangeRequest? _));
-        }
-    }
-
-    /// <summary>A change to Every agent's run names no agent; one that names an agent, or a change to one agent that names none, is not read.</summary>
-    [Theory]
-    [InlineData(RulesChangeKind.EveryRunOn)]
-    [InlineData(RulesChangeKind.EveryRunOff)]
-    [InlineData(RulesChangeKind.StartOver)]
-    public void AChangeToEveryAgentNamesNoAgent(RulesChangeKind change)
-    {
-        var request = new RulesChangeRequest(string.Empty, change) { Vault = "/v.kdbx", Session = "s" };
-
-        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out RulesChangeRequest? decoded));
-        Assert.Equal(request, decoded);
-        Assert.True(decoded.IsEveryAgent);
-        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request with { Agent = "claude-code" }), out RulesChangeRequest? _));
-        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new RulesChangeRequest(string.Empty, RulesChangeKind.RunOn) { Vault = "/v.kdbx", Session = "s" }), out RulesChangeRequest? _));
+        var earlier = ApproverFrame.Versioned("""{"kind":"rules-change","vault":"/v.kdbx","session":"s","agent":"claude-code","change":"set","target":"password=block"}""");
+        Assert.False(ApproverProtocol.TryDecode(earlier, out StartOverRequest? _));
     }
 
     [Fact]

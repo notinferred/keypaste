@@ -335,20 +335,6 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal((true, AccessRule.Allow, AccessRule.Block, null), Held());
     }
 
-    /// <summary>A terminal with no app never writes over sealed rules, which would end them all.</summary>
-    [Fact]
-    public void Sealed_rules_are_never_written_over_unsealed()
-    {
-        var file = RulesOf(_first);
-        var before = File.ReadAllText(file.Path);
-
-        Assert.False(file.TryChangeUnsealed(rules => rules.WithRun(_agent, run: false), out var problem));
-
-        Assert.Contains("unlock the vault", problem, StringComparison.Ordinal);
-        Assert.Equal(before, File.ReadAllText(file.Path));
-        Assert.True(Held().Runs);
-    }
-
     /// <summary>What the first vault's rules block for one agent holds in a second one before and after it starts its own.</summary>
     [Fact]
     public void One_agents_block_holds_in_a_second_vault_that_starts_its_own()
@@ -376,22 +362,6 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Change(rules => rules with { EveryAgentRuns = true });
         Assert.True(_rules.TryRead(out var after, out problem), problem);
         Assert.False(after.Runs("cursor"));
-    }
-
-    /// <summary>A change a terminal makes with no app at a vault's new path leaves what its rules block.</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_terminals_change_at_a_new_path_leaves_the_blocks(bool isMoved)
-    {
-        var second = PathIn("second", "vault.kdbx");
-        Reopen(second, () =>
-        {
-            Bring(_first, second, isMoved);
-            _ = RulesOf(second).TryChangeUnsealed(rules => rules.Ruling(FieldType.Text, AccessRule.Block), out _);
-        });
-
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Block, SealedAgentRules.MayBeCopyText), Held());
     }
 
     /// <summary>A second copy opened after the first vault was renamed gets nothing the rules allow, and neither does the renamed one before the person says which it is.</summary>

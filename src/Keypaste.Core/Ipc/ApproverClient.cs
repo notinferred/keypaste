@@ -338,11 +338,11 @@ public sealed class ApproverClient : IAsyncDisposable
         return ApproverProtocol.Decoded<LockReply>(frame, ApproverProtocol.TryDecode);
     }
 
-    /// <summary>Asks the owner to change one agent in this computer's rules, which it seals.</summary>
-    /// <param name="request">The change, and the attachment it is made under.</param>
+    /// <summary>Asks the owner to start the vault's agent rules over.</summary>
+    /// <param name="request">The attachment it is made under.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
     /// <returns>The reply, or null when the owner could not be reached or understood.</returns>
-    public async ValueTask<RulesChangeReply?> ChangeRulesAsync(RulesChangeRequest request, CancellationToken cancellationToken)
+    public async ValueTask<RulesChangeReply?> StartOverAsync(StartOverRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
