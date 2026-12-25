@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
@@ -277,9 +278,23 @@ public sealed class ItemListDrawnTests
         WindowInput.Hover(shell.Window, shell.Named<TextBlock>("HistoryHeading"));
         shell.Frame();
         Assert.Equal(whole, names.Bounds.Width);
-        Assert.True(RestoreIn(resting).Focus(NavigationMethod.Tab), "Tab can't reach a resting row's Restore");
+        Assert.DoesNotContain(RestoreIn(resting).GetVisualDescendants().OfType<TextBlock>(), word => word.IsEffectivelyVisible);
+        Assert.Equal("Restore this revision", ControlAutomationPeer.CreatePeerForElement(RestoreIn(resting)).GetName());
+        Assert.True(RestoreIn(resting).Focus(NavigationMethod.Tab), "a screen reader can't move to a resting row's Restore");
         shell.Frame();
         Assert.True(RestoreIn(resting).Bounds.Width > 0);
+        Assert.Contains(RestoreIn(resting).GetVisualDescendants().OfType<TextBlock>(), word => word.IsEffectivelyVisible && word.Text == "Restore");
+
+        // The list is one stop, so Tab goes on to the chosen version's own Restore.
+        row.Focus(NavigationMethod.Tab);
+
+        for (var stops = 0; stops < 10 && !shell.Named<Button>("RestoreRevision").IsFocused; stops++)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        }
+
+        Assert.True(shell.Named<Button>("RestoreRevision").IsFocused, "Tab doesn't reach the chosen version's Restore");
 
         static Button RestoreIn(Control row) => row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreRow");
     });
