@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Platform;
 using Keypaste.Desktop.Tests.Rendering;
@@ -64,7 +65,7 @@ public sealed class KeepTypingTests
         Click(card, "AllowOnce");
         Assert.False(IsAnswered(card), "a click answered a card that had just appeared, or one clicked on without a pause");
 
-        DrawnFrame.Capture(card);
+        WindowInput.NextFrame(card);
         on.Clock.Advance(PromptWindow.StillDelay);
         Click(card, "AllowOnce");
         Assert.Equal(ApprovalAnswer.ApprovedOnce, await asked.WaitAsync(_wait, Token));
@@ -206,6 +207,7 @@ public sealed class KeepTypingTests
         WindowInput.Deactivate(card);
         card.Activate();
         WindowInput.Drain();
+        Assert.True(card.IsActive);
         Assert.False(card.TakesKeys, "the system gave back the keyboard and the card's keys answered it");
 
         Key(card, PhysicalKey.Escape);
@@ -224,6 +226,51 @@ public sealed class KeepTypingTests
         Assert.False(IsAnswered(card));
         Assert.Equal(0, on.Keyboard.Taken);
         Assert.False(card.IsActive);
+
+        on.Deny(card);
+        Assert.Equal(ApprovalAnswer.Denied, await asked.WaitAsync(_wait, Token));
+    });
+
+    [Fact]
+    public Task Deny_answers_a_second_after_the_card_came_however_often_it_was_clicked_before() => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        var asked = on.Ask();
+        var card = await on.CardAsync();
+        var soon = PromptWindow.StillDelay - TimeSpan.FromMilliseconds(1);
+
+        Click(card, "Deny");
+        on.Clock.Advance(soon);
+        Click(card, "Deny");
+        Assert.False(IsAnswered(card));
+
+        on.Clock.Advance(PromptWindow.StillDelay - soon);
+        Click(card, "Deny");
+        Assert.Equal(ApprovalAnswer.Denied, await asked.WaitAsync(_wait, Token));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_keyboard_handed_over_long_after_the_person_asked_answers_nothing(bool neverSays) => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        on.Keyboard.Gives = false;
+        on.Keyboard.KeysProveIt = neverSays;
+        var asked = on.Ask();
+        var card = await on.CardAsync();
+        Assert.True(on.Screen.BringForward());
+        WindowInput.Drain();
+        Assert.True(card.TakesKeys);
+
+        on.Clock.Advance(KeyboardHold.Settled);
+        WindowInput.Drain();
+        Assert.Equal(neverSays, card.TakesKeys);
+
+        on.Keyboard.Gives = true;
+        WindowInput.ActivateFromAnotherApp(card);
+        Assert.True(card.IsActive);
+        Assert.False(card.TakesKeys, "the system handed over the keyboard and the card's keys answered it");
 
         on.Deny(card);
         Assert.Equal(ApprovalAnswer.Denied, await asked.WaitAsync(_wait, Token));
@@ -321,7 +368,7 @@ public sealed class KeepTypingTests
         var card = await on.CardAsync();
         var prompt = (ValuePromptViewModel)card.DataContext!;
         prompt.Value.Type('x');
-        DrawnFrame.Capture(card);
+        WindowInput.NextFrame(card);
         on.Clock.Advance(PromptWindow.StillDelay);
 
         var save = card.FindControl<Button>("SaveStep")!;
@@ -329,14 +376,14 @@ public sealed class KeepTypingTests
         Click(card, "SaveStep");
         Assert.True(prompt.OnSaveStep);
 
-        DrawnFrame.Capture(card);
+        WindowInput.NextFrame(card);
         card.MouseDown(place, MouseButton.Left);
         card.MouseUp(place, MouseButton.Left);
         Click(card, "AllowOnce");
         Assert.True(prompt.OnSaveStep, "the second press took the step back");
         Assert.False(prompt.IsAnswered, "the second press saved");
 
-        DrawnFrame.Capture(card);
+        WindowInput.NextFrame(card);
         on.Clock.Advance(PromptWindow.StillDelay);
         Click(card, "AllowOnce");
         Assert.Equal(new ValueAnswer(ApprovalAnswer.ApprovedOnce, ValueAction.Save, "x", 0), await asked.WaitAsync(_wait, Token));
@@ -395,7 +442,7 @@ public sealed class KeepTypingTests
         /// <summary>Denies with a click, once the card has stood still.</summary>
         internal void Deny(PromptWindow card)
         {
-            DrawnFrame.Capture(card);
+            WindowInput.NextFrame(card);
             Clock.Advance(PromptWindow.StillDelay);
             Click(card, "Deny");
         }
@@ -403,7 +450,7 @@ public sealed class KeepTypingTests
         internal async Task<PromptWindow> CardAsync(int count = 1)
         {
             await PromptedApp.UntilAsync(() => _shown.Count >= count && _shown[^1].IsVisible);
-            DrawnFrame.Capture(_shown[^1]);
+            WindowInput.NextFrame(_shown[^1]);
             return (PromptWindow)_shown[^1];
         }
     }
