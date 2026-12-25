@@ -61,6 +61,7 @@ public sealed class ReplaceKeyTests : IDisposable
         Assert.True(Key(detail).IsProtected);
         Assert.Equal(FieldType.PrivateKey, Key(detail).StoredType);
         Assert.Equal("Private key replaced · the old one is kept in History", context.Entries.Notice);
+        Assert.False(context.Entries.NoticeIsDeletion);
         Assert.Equal(_unfit, context.Entries.Error);
         Assert.DoesNotContain("BEGIN", context.Entries.Notice + context.Entries.Error, StringComparison.Ordinal);
 
@@ -100,7 +101,7 @@ public sealed class ReplaceKeyTests : IDisposable
             Assert.StartsWith("The clipboard doesn't hold one whole private key, so nothing changed.", context.Entries.Error, StringComparison.Ordinal);
             _picker.KeyFilePath = Chosen("chosen", pasted);
             await Key(detail).ImportKeyCommand!.PressAsync();
-            Assert.StartsWith("That file doesn't hold one private key keypaste can read, so nothing changed.", context.Entries.Error, StringComparison.Ordinal);
+            Assert.StartsWith("That file doesn't hold one whole private key keypaste can read, so nothing changed.", context.Entries.Error, StringComparison.Ordinal);
         }
 
         _picker.KeyFilePath = null;
@@ -113,6 +114,52 @@ public sealed class ReplaceKeyTests : IDisposable
         Assert.False(context.Entries.CanUndo);
     }
 
+    /// <summary>A key damaged on its way here, as from a settings file or a selection that missed a line, never takes a good one's place.</summary>
+    [Theory]
+    [InlineData("cut")]
+    [InlineData("changed")]
+    [InlineData("written out")]
+    public async Task A_broken_key_never_replaces_a_good_one(string how)
+    {
+        var good = Pem(_new);
+        var broken = how switch
+        {
+            "cut" => string.Join('\n', good.Split('\n').Where((_, line) => line != 1)),
+            "changed" => $"{good[..60]}{(good[60] == 'A' ? 'B' : 'A')}{good[61..]}",
+            _ => good.Replace("\n", "\\n", StringComparison.Ordinal),
+        };
+        using var context = Open();
+        var detail = context.Open(_ssh);
+        var before = File.ReadAllBytes(_temp.Path_);
+        context.Clipboard.Plant(broken);
+        _picker.KeyFilePath = Chosen("chosen", broken);
+
+        foreach (var command in new[] { Key(detail).PasteKeyCommand!, Key(detail).ImportKeyCommand! })
+        {
+            await command.PressAsync();
+            Assert.Equal(before, File.ReadAllBytes(_temp.Path_));
+            Assert.False(context.Entries.CanUndo);
+            Assert.Contains("so nothing changed", context.Entries.Error, StringComparison.Ordinal);
+            Assert.Equal(how == "written out", context.Entries.Error!.StartsWith("This key's line breaks are missing, so nothing changed. Copy it again from its own file.", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task A_kind_of_key_keypaste_does_not_know_is_not_called_broken()
+    {
+        using var context = Open();
+        var detail = context.Open(_ssh);
+        context.Clipboard.Plant(DemoKeys.OfUnknownKind);
+        _picker.KeyFilePath = Chosen("chosen", DemoKeys.OfUnknownKind);
+
+        foreach (var command in new[] { Key(detail).PasteKeyCommand!, Key(detail).ImportKeyCommand! })
+        {
+            await command.PressAsync();
+            Assert.Equal(Pem(_old), context.Vault.ReadField(_ssh, "Private key"));
+            Assert.Equal("keypaste doesn't know this kind of key, so nothing changed. To use it anyway, open Edit.", context.Entries.Error);
+        }
+    }
+
     [Fact]
     public async Task The_same_key_again_writes_nothing()
     {
@@ -122,10 +169,71 @@ public sealed class ReplaceKeyTests : IDisposable
         await Key(detail).PasteKeyCommand!.PressAsync();
         var before = File.ReadAllBytes(_temp.Path_);
 
+        // As a held key pastes it, with the notice of the first paste still up.
+        await Key(detail).PasteKeyCommand!.PressAsync();
+        Assert.Equal(_unfit, context.Entries.Error);
+        Assert.Equal("Private key replaced · the old one is kept in History", context.Entries.Notice);
+
+        context.Entries.DismissNoticeCommand.Press();
+        context.Clipboard.Plant(Pem(_new).ReplaceLineEndings("\r\n"));
         await Key(detail).PasteKeyCommand!.PressAsync();
 
         Assert.Equal(before, File.ReadAllBytes(_temp.Path_));
         Assert.Equal("Private key already holds that one, so nothing changed. " + _unfit, context.Entries.Error);
+    }
+
+    [Fact]
+    public async Task An_item_that_is_gone_is_said_to_be()
+    {
+        using var context = Open();
+        var detail = context.Open(_ssh);
+        var key = Key(detail);
+        context.Clipboard.Plant(Pem(_new));
+        context.Vault.RemoveEntry(_ssh, out _);
+
+        await key.PasteKeyCommand!.PressAsync();
+
+        Assert.Equal("'deploy' is no longer in this vault. Choose another item.", context.Entries.Error);
+    }
+
+    [Fact]
+    public async Task A_field_removed_meanwhile_comes_back_as_a_private_key()
+    {
+        using var context = Open();
+        var detail = context.Open(_ssh);
+        context.Clipboard.Plant(Pem(_new));
+        Assert.True(context.Vault.RemoveField(_ssh, "Private key"));
+
+        await Key(detail).PasteKeyCommand!.PressAsync();
+
+        var field = context.Vault.Fields(_ssh)!.Single(field => field.Name == "Private key");
+        Assert.Equal((FieldType.PrivateKey, true), (field.Type, field.IsProtected));
+    }
+
+    [Fact]
+    public async Task An_empty_public_key_beside_it_raises_no_doubt()
+    {
+        using var context = Open();
+        Assert.True(context.Vault.SetFields(_ssh, [new FieldWrite("Public key", string.Empty)]));
+        var detail = context.Open(_ssh);
+        context.Clipboard.Plant(Pem(_new));
+
+        await Key(detail).PasteKeyCommand!.PressAsync();
+
+        Assert.Null(context.Entries.Error);
+    }
+
+    [Fact]
+    public async Task A_certificate_after_its_issuer_in_the_file_still_fits_its_key()
+    {
+        using var context = Open();
+        var detail = context.Open(_tls);
+        _picker.KeyFilePath = Chosen("chain.pem", $"{Certificate(_new)}\n{Certificate(_old)}\n");
+
+        await detail.ReplaceCertificateCommand.PressAsync();
+
+        Assert.Equal("Certificate replaced · the old one is kept in History", context.Entries.Notice);
+        Assert.Null(context.Entries.Error);
     }
 
     /// <summary>Nothing asks before a replacement, so a key the vault's limits would drop from history is never written over.</summary>
@@ -183,6 +291,25 @@ public sealed class ReplaceKeyTests : IDisposable
     }
 
     [Fact]
+    public async Task The_list_and_the_details_follow_a_replaced_certificate()
+    {
+        using var context = Open();
+        Assert.True(context.Vault.SetFields(_tls, [new FieldWrite("Certificate", Certificate(_old, days: 10))]));
+        context.Entries.Reload();
+        var detail = context.Open(_tls);
+        Assert.DoesNotContain(",", detail.ChangedLine, StringComparison.Ordinal);
+        Assert.True(context.Entries.Selected!.ExpiresSoon);
+        _picker.KeyFilePath = Chosen("other.pem", Certificate(_new));
+
+        await detail.ReplaceCertificateCommand.PressAsync();
+
+        Assert.False(context.Entries.Selected!.ExpiresSoon);
+        Assert.Same(detail, context.Entries.Detail);
+        Assert.EndsWith(", by you", detail.ChangedLine, StringComparison.Ordinal);
+        Assert.Equal("This certificate doesn't fit the private key kept with it. Replace the key too, or undo.", context.Entries.Error);
+    }
+
+    [Fact]
     public async Task A_certificate_of_another_key_is_taken_and_said_not_to_fit_without_the_key_beside_it()
     {
         using var context = Open();
@@ -229,9 +356,9 @@ public sealed class ReplaceKeyTests : IDisposable
 
     private static string Pem(ECDsa key) => key.ExportPkcs8PrivateKeyPem();
 
-    private static string Certificate(ECDsa key)
+    private static string Certificate(ECDsa key, int days = 90)
     {
-        using var certificate = new CertificateRequest("CN=api.acme.dev", key, HashAlgorithmName.SHA256).CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(90));
+        using var certificate = new CertificateRequest("CN=api.acme.dev", key, HashAlgorithmName.SHA256).CreateSelfSigned(AppClock.Start.AddDays(-1), AppClock.Start.AddDays(days));
         return certificate.ExportCertificatePem();
     }
 

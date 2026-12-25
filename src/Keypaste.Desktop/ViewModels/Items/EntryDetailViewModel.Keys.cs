@@ -8,6 +8,9 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <summary>Another private key or certificate in place of the one a field holds, from the clipboard or a file; the old one stays in the item's history.</summary>
 internal sealed partial class EntryDetailViewModel
 {
+    // The field whose key or certificate was replaced last.
+    private string? _replaced;
+
     /// <summary>Whether a field's key or certificate can be replaced from its row.</summary>
     internal bool CanReplace(EntryFieldRow? row) =>
         row is { IsWritable: true } && !_disposed && !IsReadOnlyVault && !IsEditing && !IsSaving && !History.IsOpen;
@@ -28,13 +31,13 @@ internal sealed partial class EntryDetailViewModel
         {
             Report(SecretField.NoteFor(outcome));
         }
-        else if (KeyHalves.TryPrivateKey(new string(pasted.Value), out var key))
+        else if (KeyHalves.TryPrivateKey(new string(pasted.Value), out var key, out var refusal))
         {
             await ReplaceAsync(row, key).ConfigureAwait(true);
         }
         else
         {
-            Report("The clipboard doesn't hold one whole private key, so nothing changed. Copy the key from its BEGIN line to its END line, then paste again.");
+            Report(Refused(refusal) ?? "The clipboard doesn't hold one whole private key, so nothing changed. Copy the key from its BEGIN line to its END line, then paste again.");
         }
     }
 
@@ -50,13 +53,13 @@ internal sealed partial class EntryDetailViewModel
 
         try
         {
-            if (KeyHalves.TryPrivateKey(KeyHalves.Text(file), out var key))
+            if (KeyHalves.TryPrivateKey(KeyHalves.Text(file), out var key, out var refusal))
             {
                 await ReplaceAsync(row, key).ConfigureAwait(true);
             }
             else
             {
-                Report("That file doesn't hold one private key keypaste can read, so nothing changed. Choose a key that starts with a BEGIN line.");
+                Report(Refused(refusal) ?? "That file doesn't hold one whole private key keypaste can read, so nothing changed. Choose a key that starts with a BEGIN line.");
             }
         }
         finally
@@ -64,6 +67,14 @@ internal sealed partial class EntryDetailViewModel
             CryptographicOperations.ZeroMemory(file);
         }
     }
+
+    /// <summary>What to say of a key that was found and not taken; null when the text holds no one whole key.</summary>
+    private static string? Refused(PrivateKeyRefusal refusal) => refusal switch
+    {
+        PrivateKeyRefusal.LacksLineBreaks => "This key's line breaks are missing, so nothing changed. Copy it again from its own file.",
+        PrivateKeyRefusal.UnknownKind => "keypaste doesn't know this kind of key, so nothing changed. To use it anyway, open Edit.",
+        _ => null,
+    };
 
     /// <summary>The field that holds the certificate the item is for.</summary>
     private EntryFieldRow? CertificateField => ItemCertificate is null ? null : Fields.FirstOrDefault(row => row.HasCertificateFacts);
@@ -126,37 +137,55 @@ internal sealed partial class EntryDetailViewModel
         var old = ReadField(row.Name);
         var unfit = Unfit(row, value);
 
-        if (old == value)
+        if (Bare(old) == Bare(value))
         {
-            // What doesn't fit is said again, since a paste repeated by a held key would otherwise put this in its place.
-            Report(string.Join(' ', new[] { $"{row.DisplayName} already holds that one, so nothing changed.", unfit }.OfType<string>()));
+            // A held key pastes again and again, and the notice of the first paste says it all while it stands.
+            var same = _replaced == row.Name && OffersUndo?.Invoke() == true ? null : $"{row.DisplayName} already holds that one, so nothing changed.";
+            Report(string.Join(' ', new[] { same, unfit }.OfType<string>()) is { Length: > 0 } again ? again : null);
             return;
         }
 
         var item = Name;
         var held = !string.IsNullOrEmpty(old);
 
+        var keeps = true;
+
         // Nothing asks before a replacement, so one that would lose the old value for good is left to Edit.
-        var replaced = await WriteAsync(
-            (vault, name) => (!held || vault.KeepsNextRevision(name)) && vault.SetFields(name, [new FieldWrite(row.Name, value)]),
-            $"This vault wouldn't keep the old {row.DisplayName} in the item's history, so nothing changed. To replace it for good, open Edit.").ConfigureAwait(true);
+        var replaced = await WriteOrSayAsync(
+            (vault, name) =>
+            {
+                if (vault.Fields(name) is null)
+                {
+                    return false;
+                }
+
+                keeps = !held || vault.KeepsNextRevision(name);
+                return keeps && vault.SetFields(name, [new FieldWrite(row.Name, value, Type: row.StoredType)]);
+            },
+            () => keeps ? null : $"This vault wouldn't keep the old {row.DisplayName} in the item's history, so nothing changed. To replace it for good, open Edit.").ConfigureAwait(true);
 
         if (replaced)
         {
-            OfferUndo?.Invoke(held ? UseText.FieldReplaced(row.DisplayName) : UseText.FieldAdded(row.DisplayName), row.DisplayName, PutBackField(item));
+            _replaced = row.Name;
+            ListedFactsChanged?.Invoke(Name);
+            OfferUndo?.Invoke(held ? UseText.FieldReplaced(row.DisplayName) : UseText.FieldAdded(row.DisplayName), row.DisplayName, PutBackField(item), false);
             FieldRebuilt?.Invoke(row.Name);
             Report(string.Join(' ', new[] { unfit, leftOut }.OfType<string>()) is { Length: > 0 } said ? said : null);
         }
+
+        static string? Bare(string? held) => held?.ReplaceLineEndings("\n").Trim();
     }
 
     /// <summary>What to say when a new key or certificate is not for the other half the item keeps beside it, or when that can't be told; null when it fits or there is none.</summary>
     private string? Unfit(EntryFieldRow row, string value)
     {
         var isKey = row.Type == FieldType.PrivateKey;
-        var others = Fields.Where(other => isKey
-            ? other.Type == FieldType.Certificate || other.Name is KindFieldNames.PublicKey or KindFieldNames.Fingerprint
-            : other.Type == FieldType.PrivateKey).ToList();
-        var halves = others.Select(other => (other.DisplayName, Fits: isKey ? KeyHalves.Match(value, ReadField(other.Name)) : KeyHalves.Match(ReadField(other.Name), value))).ToList();
+        var halves = Fields
+            .Where(other => isKey ? other.Type == FieldType.Certificate || other.Name is KindFieldNames.PublicKey or KindFieldNames.Fingerprint : other.Type == FieldType.PrivateKey)
+            .Select(other => (other.DisplayName, Held: ReadField(other.Name)))
+            .Where(other => !string.IsNullOrWhiteSpace(other.Held))
+            .Select(other => (other.DisplayName, Fits: isKey ? KeyHalves.Match(value, other.Held) : KeyHalves.Match(other.Held, value)))
+            .ToList();
 
         if (isKey)
         {

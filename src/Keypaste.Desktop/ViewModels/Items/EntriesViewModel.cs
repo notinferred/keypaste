@@ -621,7 +621,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             if (previous is not null)
             {
                 previous.PropertyChanged -= OnDetailChanged;
-                previous.KindChanged -= OnKindChanged;
+                previous.ListedFactsChanged -= OnListedFactsChanged;
                 previous.Renamed -= FollowRenamed;
                 previous.OpenRequested -= OpenOther;
                 previous.AddUserRequested -= AddUserOn;
@@ -630,7 +630,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             if (value is not null)
             {
                 value.PropertyChanged += OnDetailChanged;
-                value.KindChanged += OnKindChanged;
+                value.ListedFactsChanged += OnListedFactsChanged;
                 value.Renamed += FollowRenamed;
                 value.OpenRequested += OpenOther;
                 value.AddUserRequested += AddUserOn;
@@ -714,7 +714,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     internal bool OffersUndoKey => OffersRestore || OffersUndoLink;
 
     /// <summary>Whether the notice reports a deletion, an item moved to Trash or a field deleted, which it marks with the trash, not the check.</summary>
-    internal bool NoticeIsDeletion => _undo is { Restores: true } or { Linked: true };
+    internal bool NoticeIsDeletion => _undo is { Restores: true } or { Deletes: true };
 
     /// <summary>How many entries the vault holds, for the empty state.</summary>
     internal int TotalCount => _all.Count;
@@ -1225,7 +1225,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         detail.ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null;
         detail.OpenStage = stage => OpenStage?.Invoke(stage, session);
         detail.OpenAgents = () => OpenAgents?.Invoke(session);
-        detail.OfferUndo = (notice, field, reverse) => Offer(reverse is null ? null : new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice, field);
+        detail.OffersUndo = () => CanUndo && HasNotice;
+        detail.OfferUndo = (notice, field, reverse, deletes) => Offer(reverse is null ? null : new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true, Deletes: deletes), notice, field);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
     }
 
@@ -1242,7 +1243,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <remarks>
     /// An <see cref="EntryRow"/> is a record, so reselecting an equal row changes nothing.
     /// </remarks>
-    private void OnKindChanged(EntryName name) => Reselect(name, _session);
+    private void OnListedFactsChanged(EntryName name) => Reselect(name, _selectionVault ?? _session);
 
     /// <summary>Opens another item of the same vault, as a server card's user row does.</summary>
     private void OpenOther(EntryName name) => SelectIfListed(name, _selectionVault ?? _session);
@@ -1867,5 +1868,5 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         UndoCommand.NotifyCanExecuteChanged();
     }
 
-    private sealed record Undoable(Func<Vault, bool> Reverse, Action Show, bool Restores = false, AppVaultSession? Vault = null, bool Linked = false, ToastAction? InNotice = null);
+    private sealed record Undoable(Func<Vault, bool> Reverse, Action Show, bool Restores = false, AppVaultSession? Vault = null, bool Linked = false, bool Deletes = false, ToastAction? InNotice = null);
 }
