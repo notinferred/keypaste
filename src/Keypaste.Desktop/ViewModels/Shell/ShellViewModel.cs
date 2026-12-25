@@ -1706,13 +1706,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal bool HasGeneratorPopover => GeneratorPopover is not null;
 
-    /// <summary>Whether New item, Edit, a one-time code's setup, the question before a field is deleted or a form's generator is over the window, which the menus wait behind as they do behind a dialog.</summary>
+    /// <summary>Whether New item, Edit, a one-time code's setup, the question before a field is deleted, a form's generator or a question of Trash or Security is over the window, which the menus wait behind as they do behind a dialog.</summary>
     internal bool HasSheet =>
         EntriesInView is { IsAdding: true }
         || EntriesInView?.Detail is { IsEditing: true } or { IsSettingTotp: true } or { IsRemovingField: true }
         || EntriesInView?.NewItem?.GeneratorPopover is not null
         || EntriesInView?.Detail?.GeneratorPopover is not null
-        || ProjectsInView?.OpenProject?.GeneratorPopover is not null;
+        || ProjectsInView?.OpenProject?.GeneratorPopover is not null
+        || Content is TrashViewModel { IsConfirming: true } or RecommendationsViewModel { HasSheet: true };
 
     /// <summary>Whether a dialog, a sheet or a form covers the window, which nothing may move the focus or the page out from under.</summary>
     internal bool IsCovered =>
