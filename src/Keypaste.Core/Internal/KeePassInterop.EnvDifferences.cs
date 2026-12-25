@@ -47,13 +47,25 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        List<EnvFinding> waiting = ReadEnvFindings();
+
+        if (waiting.Count > 0)
+        {
+            Dictionary<Guid, EnvReading> readings = ReadEnvReadings();
+            waiting.RemoveAll(finding => IsAnswered(readings, finding));
+        }
+
+        // Each project opened asks, so a vault where nothing waits isn't walked.
+        if (waiting.Count == 0)
+        {
+            return [];
+        }
+
         Dictionary<PwUuid, PwEntry> entries = EntriesByUuid();
-        Dictionary<Guid, EnvReading> readings = ReadEnvReadings();
 
         return
         [
-            .. ReadEnvFindings().Where(finding => !IsAnswered(readings, finding))
-                .GroupBy(finding => (finding.Home, finding.Name, finding.Print))
+            .. waiting.GroupBy(finding => (finding.Home, finding.Name, finding.Print))
                 .Select(same => DifferenceOf(entries, same.MinBy(finding => finding.Set)!) is { } difference ? difference with { Records = [.. same.Select(finding => finding.Entry!.Uuid.ToHexString())] } : null)
                 .OfType<EnvDifference>()
                 .OrderBy(difference => difference.Project, StringComparer.Ordinal)

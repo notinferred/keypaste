@@ -127,6 +127,51 @@ public sealed class TableSecretsTests
         TableChangeLine Changed() => Assert.Single(Assert.Single(table.Changes).Lines);
     });
 
+    [Theory]
+    [InlineData("time")]
+    [InlineData("window")]
+    [InlineData("page")]
+    [InlineData("lock")]
+    public Task The_box_of_earlier_values_hides_them(string how) => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out _);
+        var cell = shell.Window.GetVisualDescendants().OfType<TableCellView>().Single(each => each.Cell is { Row.Name: "SESSION_SECRET", Environment: "dev" });
+        cell.OpenMenu();
+        shell.Settle();
+        var menu = cell.Menu!;
+        menu.Items.OfType<MenuItem>().Single(item => item.Name == "CellHistory").Command!.Execute(null);
+        menu.Hide();
+        shell.Settle();
+        var box = Menus.Presenter(cell.Opened!);
+        var values = Assert.IsType<ValueChoicesViewModel>(box.GetVisualDescendants().OfType<ValueChoicesView>().Single().DataContext);
+        values.ToggleRevealCommand.Execute(null);
+        shell.Settle();
+        Assert.Contains(box.GetVisualDescendants().OfType<RevealedValue>(), Shows);
+
+        switch (how)
+        {
+            case "time":
+                shell.SessionClock.Advance(Mask.HideRevealedAfter);
+                break;
+            case "window":
+                WindowInput.Deactivate(shell.Window);
+                break;
+            case "page":
+                shell.Shell.Current = Destinations.All.Single(each => each.Kind == DestinationKind.Settings);
+                break;
+            default:
+                shell.Session.Lock(VaultLockReason.Idle);
+                shell.UntilLocked();
+                break;
+        }
+
+        RenderedShell.Drain();
+        Assert.True(cell.Opened is null || !values.Reveals);
+        Assert.DoesNotContain(box.GetVisualDescendants().OfType<RevealedValue>(), value => value.IsAttachedToVisualTree() && Shows(value));
+
+        static bool Shows(RevealedValue value) => value.IsEffectivelyVisible && value.IsRevealed;
+    });
+
     /// <summary>The search the other tests rely on finds a value that a name, a help text or a list's words hold.</summary>
     [Theory]
     [InlineData("name")]

@@ -5,6 +5,9 @@ namespace Keypaste.Core.Upgrades;
 /// <summary>The changes of old <c>.env</c> items whose notice was dismissed on this computer, by the UUIDs of the records that hold them. The records stay in the vault.</summary>
 public static class DismissedEnvChanges
 {
+    /// <summary>The largest file read, in bytes. A larger one dismisses nothing, and the next dismissal replaces it.</summary>
+    public const int MaximumBytes = 1024 * 1024;
+
     /// <summary>The changes a person has not dismissed here. A file that can't be read dismisses none.</summary>
     /// <param name="differences">The vault's (<see cref="Vault.EnvDifferences"/>).</param>
     /// <param name="home"><c>KEYPASTE_HOME</c>, or null for the default home.</param>
@@ -49,7 +52,7 @@ public static class DismissedEnvChanges
 
         try
         {
-            return File.Exists(path) ? [.. File.ReadAllLines(path).Where(line => line.Length > 0)] : [];
+            return new FileInfo(path) is { Exists: true, Length: <= MaximumBytes } ? [.. File.ReadAllLines(path).Where(line => line.Length > 0)] : [];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
