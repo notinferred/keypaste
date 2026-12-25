@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
@@ -177,7 +178,7 @@ public sealed class NewProjectTests : IDisposable
 
         Assert.Equal(folder, seen[0].Reading);
         Assert.False(seen[0].Ready);
-        Assert.Equal(UseText.ReadingFolder("~/billing-api"), seen[0].Line.Replace(_fixture.Home, "~", StringComparison.Ordinal));
+        Assert.Equal(UseText.ReadingFolder(HomeFolder.Shorten(folder)), seen[0].Line);
         Assert.Null(screen.ReadingFolder);
         Assert.Equal(Strings.StartFolderLine, screen.FolderLine);
         Assert.Equal("billing-api", screen.OpenProject?.Name);

@@ -400,8 +400,11 @@ public sealed class AgentActivityViewModelTests
 
         Assert.Equal(3, model.Tools.Parts.Count);
         Assert.All(model.Tools.Parts, part => Assert.Equal("Acme", part.ReachWords));
-        Assert.All(model.Tools.Parts, part => Assert.Contains(acme, part.Preview, StringComparison.Ordinal));
-        Assert.All(model.Tools.Parts, part => Assert.DoesNotContain(app.Fixture.Path_, part.Preview, StringComparison.Ordinal));
+        Assert.All(model.Tools.Parts, part => Assert.Contains(acme, Paths(part), StringComparison.Ordinal));
+        Assert.All(model.Tools.Parts, part => Assert.DoesNotContain(app.Fixture.Path_, Paths(part), StringComparison.Ordinal));
+
+        // A tool's configuration is shown as its JSON, which doubles the backslashes of a Windows path.
+        static string Paths(ConnectClientViewModel part) => part.Preview.Replace(@"\\", @"\", StringComparison.Ordinal);
     }
 
     /// <summary>While the plans run no tick, close or other connection can start; a vault that closes the sheet meanwhile runs no further plan.</summary>
