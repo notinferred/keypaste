@@ -419,6 +419,7 @@ public static class Strings
     public static string DeletedItems => Manager.GetString("DeletedItems", CultureInfo.CurrentUICulture)!;
     public static string DeletedProjectValue => Manager.GetString("DeletedProjectValue", CultureInfo.CurrentUICulture)!;
     public static string DeletedTheFolder => Manager.GetString("DeletedTheFolder", CultureInfo.CurrentUICulture)!;
+    public static string Deleting => Manager.GetString("Deleting", CultureInfo.CurrentUICulture)!;
     public static string Denied => Manager.GetString("Denied", CultureInfo.CurrentUICulture)!;
     public static string Descending => Manager.GetString("Descending", CultureInfo.CurrentUICulture)!;
     public static string Details => Manager.GetString("Details", CultureInfo.CurrentUICulture)!;

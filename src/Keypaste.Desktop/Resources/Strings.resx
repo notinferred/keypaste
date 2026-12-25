@@ -139,6 +139,7 @@
   <data name="DaysAgo" xml:space="preserve"><value>{0} days ago</value></data>
   <data name="WeeksAgo" xml:space="preserve"><value>{0} weeks ago</value></data>
   <data name="Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Deleting" xml:space="preserve"><value>Deleting…</value></data>
   <data name="DeleteForGood" xml:space="preserve"><value>Delete for good</value></data>
   <data name="DeleteReport" xml:space="preserve"><value>Delete report</value></data>
   <data name="Deleted" xml:space="preserve"><value>Deleted</value></data>
