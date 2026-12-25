@@ -21,7 +21,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     private readonly ClipboardCountdown? _clipboard;
     private readonly CancellationTokenSource _closed = new();
     private AgentTool? _tool;
-    private string? _repaired;
+    private readonly string? _repaired;
 
     /// <param name="access">What decides, and what there is to pick from.</param>
     /// <param name="tools">The tools.</param>
@@ -45,21 +45,21 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
         access.Changed += OnAccessChanged;
     }
 
-    /// <summary>The sheet that repairs an agent's connection.</summary>
+    /// <summary>Repairs an agent's connection.</summary>
     /// <param name="access">What decides.</param>
     /// <param name="tools">The tools.</param>
     /// <param name="clipboard">Where Copy puts what to type, or null for none.</param>
     /// <param name="close">Closes the sheet.</param>
     /// <param name="agent">The agent.</param>
-    internal static ConnectAgentViewModel Repairing(IAgentAccess access, IAgentTools tools, ClipboardCountdown? clipboard, Action close, ConnectedAgent agent)
+    internal ConnectAgentViewModel(IAgentAccess access, IAgentTools tools, ClipboardCountdown? clipboard, Action close, ConnectedAgent agent)
+        : this(access, tools, clipboard, close)
     {
-        ConnectAgentViewModel sheet = new(access, tools, clipboard, close) { _repaired = agent.Name };
+        _repaired = agent.Name;
 
         // keypaste's own command gives a tool its own name, so an agent under another was set up by hand and is again.
-        sheet._tool = tools.Tools.FirstOrDefault(tool => string.Equals(tool.Id, agent.Name, StringComparison.Ordinal));
-        sheet.Name = sheet._tool?.Name ?? agent.Name;
-        sheet.Show(UseText.RepairTool(sheet.ShownAs), Marks.OfTool(agent.Tool), "cpu");
-        return sheet;
+        _tool = tools.Tools.FirstOrDefault(tool => string.Equals(tool.Id, agent.Name, StringComparison.Ordinal));
+        Name = _tool?.Name ?? agent.Name;
+        Show(UseText.RepairTool(ShownAs), Marks.OfTool(agent.Tool), "cpu");
     }
 
     /// <summary>Takes a tool as if the person picked it, and shows its page where it still has to be set up.</summary>
@@ -100,7 +100,7 @@ internal sealed partial class ConnectAgentViewModel : AgentSheetViewModel, IDisp
     internal bool NamesIt => ShowsChanges && _tool is null && _repaired is null;
 
     /// <summary>Whether the tool taken is set up on this computer, so connecting it in this vault is all that is left.</summary>
-    internal bool ConnectsHere => ChoosesTool && _tool is { } tool && _access.NotConnectedHere.Contains(tool.Id);
+    internal bool ConnectsHere => ChoosesTool && _tool is { } tool && _access.NotConnectedHere.Contains(tool.Id, StringComparer.Ordinal);
 
     /// <summary>Whether the tool taken has still to be set up.</summary>
     internal bool SetsUpNext => ChoosesTool && !ConnectsHere;

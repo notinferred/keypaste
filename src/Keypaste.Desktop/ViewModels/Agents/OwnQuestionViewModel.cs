@@ -1,5 +1,4 @@
 using Keypaste.Core.Clients;
-using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
