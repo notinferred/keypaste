@@ -261,9 +261,27 @@ public sealed class ItemListDrawnTests
         Assert.Equal(1, rule.Bounds.Height);
         Assert.Equal(0, fill.BorderThickness.Bottom);
         Assert.True(rule.TranslatePoint(default, row)!.Value.Y >= fill.TranslatePoint(new Point(0, fill.Bounds.Height), row)!.Value.Y, "the chosen row's fill covers the line under it");
-        var restore = row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreRow");
+        var restore = RestoreIn(row);
         Assert.True(restore.IsEffectivelyVisible);
         Assert.Equal(1, restore.FindAncestorOfType<HoverActions>()!.Opacity);
+
+        // A row at rest gives its names the room Restore takes only while it shows, by the pointer or the keyboard.
+        var resting = Assert.IsType<ListBoxItem>(revisions.ContainerFromIndex(0));
+        var names = resting.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "RevisionChanges");
+        var whole = names.Bounds.Width;
+        Assert.Equal(0, RestoreIn(resting).FindAncestorOfType<HoverActions>()!.Bounds.Width);
+        WindowInput.Hover(shell.Window, resting);
+        shell.Frame();
+        Assert.True(RestoreIn(resting).Bounds.Width > 0);
+        Assert.True(names.Bounds.Width < whole - 40, $"the names keep {names.Bounds.Width} of {whole} under Restore");
+        WindowInput.Hover(shell.Window, shell.Named<TextBlock>("HistoryHeading"));
+        shell.Frame();
+        Assert.Equal(whole, names.Bounds.Width);
+        Assert.True(RestoreIn(resting).Focus(NavigationMethod.Tab), "Tab can't reach a resting row's Restore");
+        shell.Frame();
+        Assert.True(RestoreIn(resting).Bounds.Width > 0);
+
+        static Button RestoreIn(Control row) => row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreRow");
     });
 
     /// <summary>Shift with an arrow and typing a heading's first letter choose rows as plain keys do, never a heading.</summary>

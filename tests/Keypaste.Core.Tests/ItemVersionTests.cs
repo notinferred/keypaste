@@ -106,12 +106,53 @@ public sealed class ItemVersionTests : IDisposable
             entry.Strings.Set("Script", new ProtectedString(true, "one\ntwo"));
             entry.Binaries.Set("kept.pem", new ProtectedBinary(true, [3, 4]));
             entry.Binaries.Remove("gone.pem");
-            entry.Binaries.Set("new.pem", new ProtectedBinary(false, [1]));
+            entry.Binaries.Set("URL", new ProtectedBinary(false, [1]));
         });
 
         using var vault = ClaimedVault.Open(File, _master);
+        var version = vault.ReadVersions(_item)![0];
 
-        Assert.Equal("Changed kept.pem, Added new.pem, Removed gone.pem", Said(vault.ReadVersions(_item)![0]));
+        Assert.Equal("Added URL, Changed kept.pem, Removed gone.pem", string.Join(", ", version.Changes.Select(change => $"{change.Kind} {change.Name}").Order(StringComparer.Ordinal)));
+        Assert.All(version.Changes, change => Assert.True(change.IsAttachment));
+    }
+
+    /// <summary>A save that changed nothing says so, apart from one that changed what isn't a field, such as the icon.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_version_that_differs_in_no_field_says_whether_anything_else_does(bool changesIcon)
+    {
+        WriteElsewhere(entry => entry.CustomData.Set("_LAST_MODIFIED", "one"), entry =>
+        {
+            entry.CustomData.Set("_LAST_MODIFIED", "two");
+            entry.IconId = changesIcon ? PwIcon.Star : entry.IconId;
+        });
+
+        using var vault = ClaimedVault.Open(File, _master);
+        var version = vault.ReadVersions(_item)![0];
+
+        Assert.Empty(version.Changes);
+        Assert.False(version.TagsChanged);
+        Assert.Equal(changesIcon, version.OtherDetailsChanged);
+    }
+
+    /// <summary>Edits made in one go are a second apart, so the oldest one the history's limit leaves isn't taken for the item's creation.</summary>
+    [Fact]
+    public void The_oldest_of_edits_made_in_one_go_is_not_called_the_creation()
+    {
+        using var vault = ClaimedVault.Create(File, _master, new ManualClock(_written));
+        vault.AddEntry(new VaultEntry { Title = "newsletter" });
+
+        for (var edit = 1; edit <= 11; edit++)
+        {
+            Assert.True(vault.SetFields(_item, [new FieldWrite("COUNT", $"{edit}", Protect: false)]));
+        }
+
+        var versions = vault.ReadVersions(_item)!;
+
+        Assert.Equal(11, versions.Count);
+        Assert.True(versions[^1].IsOldest);
+        Assert.DoesNotContain(versions, version => version.IsCreation);
     }
 
     /// <summary>The first versions were trimmed, so the oldest one left isn't what the item was made as and says no more than that.</summary>
