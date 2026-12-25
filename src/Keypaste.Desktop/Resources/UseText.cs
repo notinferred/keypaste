@@ -693,9 +693,6 @@ internal static class UseText
     /// <summary>"Deleted acme-api."</summary>
     internal static string DeletedEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeletedProjectValue, name);
 
-    /// <summary>"2 items hold it with different values", where no run can use the variable until one is picked.</summary>
-    internal static string HeldWithDifferentValues(int items) => string.Format(CultureInfo.CurrentCulture, Strings.HeldWithDifferentValues, Items(items));
-
     private static LinkReason Whole(string sentence) => new(string.Empty, sentence, string.Empty);
 
     // Every language's sentence holds the name as {0}, wherever that falls in it.
@@ -709,12 +706,6 @@ internal static class UseText
         string Filled(string part) => string.Format(CultureInfo.CurrentCulture, part, string.Empty, field);
     }
 
-    /// <summary>"Links API_KEY on services/Stripe, which billing/dev and billing/prod read.", over the fields a link may lead to.</summary>
-    /// <param name="variable">The variable's name.</param>
-    /// <param name="item">The item whose field is linked.</param>
-    /// <param name="stages">", which billing/dev and billing/prod read".</param>
-    internal static string LinksFieldReadBy(string variable, string item, string stages) => string.Format(CultureInfo.CurrentCulture, Strings.LinksFieldReadBy, variable, item, stages);
-
     /// <summary>A field a reference names, as its item's row labels it.</summary>
     private static string FieldLabel(string field) => field switch
     {
@@ -725,19 +716,6 @@ internal static class UseText
         "notes" => Strings.Notes,
         _ => EntryNameSanitizer.Sanitize(field).Text,
     };
-
-    /// <summary>Why a pick linked nothing: the variable's field no longer holds the link its row drew.</summary>
-    internal static string ChangedSinceSoNotLinked(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ChangedSinceSoNotLinked, name);
-
-    /// <summary>"release isn't protected: agents stop being asked."</summary>
-    internal static string StageIsntProtected(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.StageIsntProtected, stage);
-
-    /// <summary>"Postgres and Resend get the new tag."</summary>
-    internal static string GetTheNewTag(IReadOnlyList<string> items) =>
-        string.Format(CultureInfo.CurrentCulture, items.Count == 1 ? Strings.GetsTheNewTag : Strings.GetTheNewTag, FirstNames(items));
-
-    /// <summary>"Rename to release".</summary>
-    internal static string RenameToName(string name) => string.Format(CultureInfo.CurrentCulture, Strings.RenameToName, name);
 
     /// <summary>"Postgres and Resend", or three names and how many more, so what is said of many stays one sentence.</summary>
     internal static string FirstNames(IReadOnlyList<string> names) => names.Count <= 4
@@ -974,9 +952,6 @@ internal static class UseText
 
     /// <summary>Project stages a log line names: "1 set", "3 sets".</summary>
     internal static string Sets(int count) => Plural(count, Strings.SetCountOne, Strings.SetCount);
-
-    /// <summary>Values a stage lacks, as a sentence names them: "a value", "3 values".</summary>
-    internal static string SomeValues(int count) => Plural(count, Strings.SomeValuesOne, Strings.SomeValues);
 
     /// <summary>The tray's status with several vaults open: "2 vaults unlocked".</summary>
     internal static string VaultsUnlocked(int count) => Plural(count, Strings.VaultsUnlockedOne, Strings.VaultsUnlocked);

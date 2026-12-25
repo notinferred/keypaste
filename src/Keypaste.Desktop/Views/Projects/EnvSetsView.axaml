@@ -201,13 +201,6 @@
           <TextBlock Name="EnvironmentRenameProblem" Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasEnvironmentRenameProblem, FallbackValue=False}"
                      Text="{Binding EnvironmentRenameProblem, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding EnvironmentRenameProblem, FallbackValue={x:Null}}" />
         </StackPanel>
-        <ctl:Note Classes="warn" IsVisible="{Binding LosesProtection, FallbackValue=False}">
-          <Grid Classes="note-row" ColumnDefinitions="Auto,*">
-            <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
-            <TextBlock Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{Binding Loosening.Warning, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding Loosening.Warning, FallbackValue={x:Null}}" />
-          </Grid>
-        </ctl:Note>
-        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Loosening.Items, FallbackValue={x:Null}}" IsVisible="{Binding HasLinkedItems, FallbackValue=False}" />
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
           <StackPanel Grid.Column="1">
             <Button Name="CancelRenameEnvironment" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRenameEnvironmentCommand, FallbackValue={x:Null}}" />

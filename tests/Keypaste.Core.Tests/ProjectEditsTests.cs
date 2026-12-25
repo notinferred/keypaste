@@ -115,7 +115,6 @@ public sealed class ProjectEditsTests : IDisposable
     {
         var rename = StageRename.Preview(_vault, "acme", "prod", "qa");
         Assert.Null(rename.Refusal);
-        Assert.False(rename.BecomesProtected);
         Assert.Equal(2, rename.Retagged.Count);
 
         Assert.True(rename.TryApply(_vault, out var problem), problem);
@@ -129,7 +128,6 @@ public sealed class ProjectEditsTests : IDisposable
         Assert.Equal(EnvOutcome.NoProfile, EnvResolution.List(_vault, "acme", "prod").Outcome);
 
         var back = StageRename.Preview(_vault, "acme", "qa", "production");
-        Assert.True(back.BecomesProtected);
     }
 
     [Theory]

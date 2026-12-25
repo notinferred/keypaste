@@ -117,7 +117,7 @@ public sealed class EnvironmentChangesTests
     });
 
     [Fact]
-    public Task A_new_name_that_loses_the_protection_says_so_first_and_moves_the_linked_items_tag() => HeadlessSession.On(async () =>
+    public Task A_new_name_for_production_moves_the_linked_items_tag() => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-rename-environment-loose-", Seed);
         var before = File.ReadAllBytes(shell.Session.VaultPath!);
@@ -125,8 +125,6 @@ public sealed class EnvironmentChangesTests
         project.BeginRenameEnvironment("prod");
         project.EnvironmentRenameTo = "release";
 
-        Assert.Equal("release isn't protected: agents stop being asked.", project.Loosening!.Warning);
-        Assert.Equal("Stripe gets the new tag.", project.Loosening.Items);
         Assert.Equal(before, File.ReadAllBytes(shell.Session.VaultPath!));
 
         await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);

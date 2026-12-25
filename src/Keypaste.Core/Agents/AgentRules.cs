@@ -285,24 +285,6 @@ public sealed record AgentRules
         return AsksUnlessBlocked ? decided with { Unconfirmed = true } : decided;
     }
 
-    /// <summary>
-    /// The rule a remembered pick's item is released under: Allow, as the pick answers the question an Ask would put, unless what decides
-    /// the item's field now blocks it: its type, the item's own answer or a rule.
-    /// </summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <param name="item">The picked item's UUID as hex.</param>
-    /// <param name="field">What the request names within the item.</param>
-    /// <param name="type">The field's type now.</param>
-    /// <param name="projects">The projects the item's tags put it in.</param>
-    /// <returns>Block when the field is blocked now, the item's remembered answer, otherwise Allow.</returns>
-    public AccessRule DecidePicked(string agent, string item, RequestSubject field, FieldType type, IReadOnlyList<string> projects) =>
-        Decide(agent, item, field, type, projects) switch
-        {
-            { Rule: AccessRule.Block } => AccessRule.Block,
-            { Level: RuleLevel.Item } remembered => remembered.Rule,
-            _ => AccessRule.Allow,
-        };
-
     /// <summary>What rules alone decide for one target, with no item's remembered answer or confirmed type, as a rules page lists it.</summary>
     /// <param name="target">The type, or a one-time code's setup key.</param>
     /// <param name="agent">The agent's name, or null for Every agent.</param>
