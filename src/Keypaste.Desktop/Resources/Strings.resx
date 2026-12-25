@@ -240,7 +240,6 @@
   <data name="NewMasterPassword" xml:space="preserve"><value>New master password</value></data>
   <data name="NewProject" xml:space="preserve"><value>New project</value></data>
   <data name="NewValue" xml:space="preserve"><value>New value</value></data>
-  <data name="NewValueOfValue" xml:space="preserve"><value>New value of {0}</value></data>
   <data name="NoActivityYet" xml:space="preserve"><value>No activity yet</value></data>
   <data name="NoKeyFile" xml:space="preserve"><value>No key file</value></data>
   <data name="NoKeysFoundInNotesNoWeakX50d3ee" xml:space="preserve"><value>No keys found in notes, no weak, reused or expired passwords, no items about to expire or needing an update, and no project tags dropped.</value></data>
