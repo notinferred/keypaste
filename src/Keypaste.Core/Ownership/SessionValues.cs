@@ -41,6 +41,9 @@ public sealed record ValueSurvey(ValueHolding Holding)
     /// <summary>The item that holds it in <see cref="ReuseStage"/>.</summary>
     public EntryName? ReuseHolder { get; init; }
 
+    /// <summary>The item a value nothing holds is for: the one asked for, or one of the variable's own, which may not be made yet.</summary>
+    public EntryName? Target { get; init; }
+
     /// <summary>Where a typed value may be saved.</summary>
     public IReadOnlyList<ValueSaveTarget> SaveTargets { get; init; } = [];
 
@@ -98,6 +101,8 @@ public sealed partial class SessionValues
 
     // The most items Save as a field… and Link list, so the prompt keeps its height.
     private const int _maximumTargets = 6;
+
+    private const string _unseen = "the variable is outside what this agent can see through this bridge";
 
     private readonly ApprovalGate _gate;
     private readonly Func<SessionLifetime, Func<Vault, bool>, AgentSave> _write;
@@ -166,36 +171,13 @@ public sealed partial class SessionValues
         {
             return Sees(holder.Entry, holder.Field)
                 ? survey with { Holding = ValueHolding.Held, Holder = holder.Entry, HolderField = holder.Field }
-                : ValueSurvey.Refused(AuditMethod.OutOfScope, "the variable is outside what this agent can see through this bridge");
-        }
-
-        if (!writes || vault.WriteBlock is not null)
-        {
-            return survey;
-        }
-
-        var catalog = ProjectCatalog.Read(vault);
-        var stages = catalog.Find(project)?.Environments ?? [];
-
-        // Offered, never assumed, never for a protected stage and never from one, whose value must not leak down; dev first, as the
-        // stage a folder loads unless another is chosen.
-        if (!EnvProfileNames.IsProtected(stage))
-        {
-            foreach (var other in stages
-                .Where(environment => !string.Equals(environment.Name, stage, StringComparison.Ordinal) && !EnvProfileNames.IsProtected(environment.Name))
-                .OrderBy(environment => string.Equals(environment.Name, EnvProfileNames.Default, StringComparison.Ordinal) ? 0 : 1)
-                .ThenBy(environment => environment.Name, StringComparer.Ordinal))
-            {
-                if (Holder(vault, project, other.Name, variable) is { } there && Sees(there.Entry, there.Field))
-                {
-                    survey = survey with { Holding = ValueHolding.HeldInOtherStage, ReuseStage = other.Name, ReuseHolder = there.Entry };
-                    break;
-                }
-            }
+                : ValueSurvey.Refused(AuditMethod.OutOfScope, _unseen);
         }
 
         ProjectTag.TryFor(project, stage, out var tag, out _);
         var home = new EnvStore(vault).NewItemFor(project, variable);
+        survey = survey with { Target = home };
+        var stages = ProjectCatalog.Read(vault).Find(project)?.Environments ?? [];
         List<ValueSaveTarget> saves = [];
 
         if (sight is null || sight.Permits(home, vault.Tags(home) ?? [tag], variable))
@@ -212,6 +194,33 @@ public sealed partial class SessionValues
                 .Where(member => member != home && !shared.Contains(member) && !ReservedGroups.IsReserved(member.GroupPath) && Sees(member, variable))
                 .Take(_maximumTargets - 1)
                 .Select(member => new ValueSaveTarget(TerminalEdit.PathOf(member), EntryNameSanitizer.Sanitize(member.Title).Text, member.ShownFolder())));
+        }
+
+        if (sight is not null && saves.Count == 0)
+        {
+            return ValueSurvey.Refused(AuditMethod.OutOfScope, _unseen);
+        }
+
+        if (!writes || vault.WriteBlock is not null)
+        {
+            return survey;
+        }
+
+        // Offered, never assumed, never for a protected stage and never from one, whose value must not leak down; dev first, as the
+        // stage a folder loads unless another is chosen.
+        if (!EnvProfileNames.IsProtected(stage))
+        {
+            foreach (var other in stages
+                .Where(environment => !string.Equals(environment.Name, stage, StringComparison.Ordinal) && !EnvProfileNames.IsProtected(environment.Name))
+                .OrderBy(environment => string.Equals(environment.Name, EnvProfileNames.Default, StringComparison.Ordinal) ? 0 : 1)
+                .ThenBy(environment => environment.Name, StringComparer.Ordinal))
+            {
+                if (Holder(vault, project, other.Name, variable) is { } there && Sees(there.Entry, there.Field))
+                {
+                    survey = survey with { Holding = ValueHolding.HeldInOtherStage, ReuseStage = other.Name, ReuseHolder = there.Entry };
+                    break;
+                }
+            }
         }
 
         return survey with { SaveTargets = saves, LinkTargets = LinkTargets(vault, project, stage, variable, shared, Sees) };
@@ -244,7 +253,7 @@ public sealed partial class SessionValues
             return ValueSurvey.Refused(AuditMethod.InvalidRequest, named);
         }
 
-        var survey = new ValueSurvey(ValueHolding.Missing) { Item = TerminalEdit.PathOf(name), Variable = field };
+        var survey = new ValueSurvey(ValueHolding.Missing) { Item = TerminalEdit.PathOf(name), Variable = field, Target = name };
         var holds = entry is not null && (string.Equals(field, SaveRequestRules.Password, StringComparison.Ordinal)
             ? entry.Password.Length > 0
             : vault.Fields(name)?.Any(held => string.Equals(held.Name, field, StringComparison.Ordinal)) == true);

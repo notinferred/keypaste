@@ -1301,7 +1301,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             }
 
             // Decided for this agent, as its own requests are, so a run is no way around an agent's Block or an item's Always block.
-            // A variable whose value is a reference is decided as its source, which the bridge must reach too, and its line names both fields.
+            // A variable whose value is a reference is decided as itself and as its source, which the agent must see too, and its line names both fields.
             List<(string Field, DecidedRule Decided)> decisions = [];
             List<string?> referred = [];
 
@@ -1323,7 +1323,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                     return false;
                 }
 
-                if (source is not null && !access.Permits(source.Item, _inner.Tags(source.Item), source.Field))
+                if (source is not null && !_inner.Reaches(access, source))
                 {
                     (refused, refusedMethod) = ($"{EntryNameSanitizer.Sanitize(field).Text} is a reference to {source.Shown}, which this agent can't reach", AuditMethod.OutOfScope);
                     return false;
@@ -1332,7 +1332,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 referred.Add(source?.Shown);
                 decisions.Add(source is null
                     ? (field, _inner.DecideVariable(access, name, field, place))
-                    : ($"{field} → {source.Shown}", _inner.Decide(access, AskedFor.Command, source.Item, source.Field)));
+                    : ($"{field} → {source.Shown}", _inner.DecideReference(access, AskedFor.Command, name, field, source, place)));
             }
 
             typedLine = string.Join("; ", decisions.Select(entry => $"{entry.Field} {entry.Decided.Named}").Distinct(StringComparer.Ordinal));
@@ -1459,7 +1459,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             return broken is null && IsKeptBack(source is null
                 ? _inner.DecideVariable(access, variable.Entry, variable.Field, place)
-                : _inner.Decide(access, AskedFor.Command, source.Item, source.Field));
+                : _inner.DecideReference(access, AskedFor.Command, variable.Entry, variable.Field, source, place));
         }
 
         static bool IsKeptBack(DecidedRule decided) => decided.Rule == AccessRule.Block || !FieldRelease.ReachesRun(decided.Type);

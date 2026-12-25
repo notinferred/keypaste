@@ -345,6 +345,9 @@ public sealed class AccessRequest
 
     internal RuledType Kind { get; }
 
+    /// <summary>Whether the person marked the value "not secret", which answers what would be asked about reading it.</summary>
+    internal bool IsNotSecret { get; init; }
+
     /// <summary>
     /// What it is judged as: the item, with an empty ID for one not made yet, in the stage asked for, or in every stage it is in when none
     /// was named or it isn't in the one that was, so neither gets more; no stage for a key in no project. Two live items with one ID are both judged.

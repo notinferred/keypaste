@@ -129,13 +129,13 @@ public sealed class NotSecretKeyTests : IDisposable
         AssertHidden(last);
     }
 
-    /// <summary>The mark answers a question and never undoes a Never: what the person set for the agent is asked first.</summary>
+    /// <summary>The mark answers a question nobody set: an Ask or a Never the person set wins over it.</summary>
     [Theory]
     [InlineData(null, AccessRule.Allow)]
     [InlineData(AccessRule.Allow, AccessRule.Allow)]
-    [InlineData(AccessRule.Ask, AccessRule.Allow)]
+    [InlineData(AccessRule.Ask, AccessRule.Ask)]
     [InlineData(AccessRule.Block, AccessRule.Block)]
-    public void A_mark_answers_what_an_agent_would_be_asked_and_never_a_Never(AccessRule? set, AccessRule marked)
+    public void A_mark_answers_what_an_agent_would_be_asked_and_never_what_the_person_set(AccessRule? set, AccessRule marked)
     {
         using var fixture = new ApproverFixture();
         using var vault = ClaimedVault.Create(VaultPath, _master);
@@ -151,6 +151,29 @@ public sealed class NotSecretKeyTests : IDisposable
         // A rule for one type the value isn't leaves the mark's answer.
         var secrets = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block, "claude-code");
         Assert.Equal(AccessRule.Allow, Read(fixture, handler, secrets, EnvStore.VariableItem(_project, "PORT"), "PORT"));
+    }
+
+    /// <summary>A never whose folder can't be found asks before a yes counts, and a mark is no stronger than a yes.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_never_about_a_folder_that_is_gone_asks_with_and_without_a_mark(bool isMarked)
+    {
+        using var fixture = new ApproverFixture();
+        using var vault = ClaimedVault.Create(VaultPath, _master);
+        Apply(vault, Set("PORT", "dev", "3000"));
+
+        if (isMarked)
+        {
+            NotSecretKeys.Mark(vault, _project, "PORT");
+        }
+
+        var handler = new ApproverHandler(new VaultCredentialSource(() => vault), new VaultEntryNameLister(() => vault), fixture.Gate, fixture.Rules);
+        var rules = TestRules.Open
+            .Saying(AccessActions.Read, AccessRule.Allow)
+            .Saying(AccessActions.Read, AccessRule.Block, new AccessPlace { Folder = "00000000000000000000000000000001", FolderName = "gone" });
+
+        Assert.Equal(AccessRule.Ask, Read(fixture, handler, rules, EnvStore.VariableItem(_project, "PORT"), "PORT"));
     }
 
     [Fact]

@@ -324,12 +324,13 @@ public sealed class LinkedAccess
     /// <param name="field">The field.</param>
     /// <param name="kind">The kind of value it holds.</param>
     /// <param name="askedIn">The stage it is asked for in, or null when none was named.</param>
+    /// <param name="isNotSecret">Whether the person marked the value "not secret".</param>
     /// <returns>The request, or null when no live item has the UUID.</returns>
     /// <exception cref="ArgumentException">It isn't about one action.</exception>
-    public AccessRequest? Request(Who who, AccessActions action, string item, RequestSubject field, RuledType kind, KeyStage? askedIn = null)
+    public AccessRequest? Request(Who who, AccessActions action, string item, RequestSubject field, RuledType kind, KeyStage? askedIn = null, bool isNotSecret = false)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return _map.Find(item) is { Count: > 0 } found ? new AccessRequest(this, who, action, Judged(found, askedIn), field, kind) : null;
+        return _map.Find(item) is { Count: > 0 } found ? new AccessRequest(this, who, action, Judged(found, askedIn), field, kind) { IsNotSecret = isNotSecret } : null;
     }
 
     /// <summary>The items an agent's request for a name is about: the one of its UUID, every one of its path, or one to be made there.</summary>
@@ -340,6 +341,9 @@ public sealed class LinkedAccess
 
     internal AccessRequest RequestFor(Who who, AccessActions action, MappedItem item, RequestSubject field, RuledType kind) =>
         new(this, who, action, Judged([item], null), field, kind);
+
+    /// <summary>The UUIDs of the folders an item at a path is to be in, as <see cref="RequestForNewItem"/> takes them.</summary>
+    internal IReadOnlyList<string> FoldersNamed(string path) => _map.FoldersNamed(path);
 
     /// <summary>The environment a project's and a stage's names lead to; one without an ID yet has none until a yes is kept for it.</summary>
     internal AskedPlace PlaceNamed(string project, string stage) => _map.PlaceNamed(project, stage);
@@ -472,8 +476,20 @@ public sealed class LinkedAccess
             ? followed
             : Weighed(_access, asked, action) ?? new AccessDecision(AccessRule.Block, null);
 
+        if (IsAnsweredByMark(asked, action, decided))
+        {
+            decided = new AccessDecision(AccessRule.Allow, null);
+        }
+
         return UnlessLost(_access, decided, asked, action, YesesOn(_access, asked, action));
     }
+
+    /// <summary>
+    /// Whether a mark "not secret" answers what would be asked. As a yes at the level of a default it gives way to every ask and never the
+    /// person set, and to a sentence that can't be told to be about it or not.
+    /// </summary>
+    private bool IsAnsweredByMark(Case asked, AccessActions action, AccessDecision decided) =>
+        asked.Request.IsNotSecret && action == AccessActions.Read && decided.Answer == AccessRule.Ask && Sentence(decided.By) is { IsDefault: true };
 
     /// <summary>
     /// The answer for using the stage's keys, which making one there takes unless a sentence about making says otherwise. What all agents

@@ -82,6 +82,12 @@ public sealed record AskedKey(string Name, string Title, string? Item, RequestSu
 
     /// <summary>When its item expires or expired, or null for one with no such date.</summary>
     public DateTimeOffset? Expires { get; init; }
+
+    /// <summary>The path of the folder an item not made yet is to be made in; empty at the top of the vault.</summary>
+    public string Folder { get; init; } = string.Empty;
+
+    /// <summary>Whether the person marked it "not secret" and this computer has confirmed that (<see cref="Projects.NotSecretKeys"/>).</summary>
+    public bool IsNotSecret { get; init; }
 }
 
 /// <summary>
@@ -203,7 +209,7 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
     private IEnumerable<AccessRequest> Requests(LinkedAccess access, AccessActions action) => Keys.Select(key => Request(access, key, action)).OfType<AccessRequest>();
 
     private AccessRequest? Request(LinkedAccess access, AskedKey key, AccessActions action) =>
-        key.Item is { } item && action != AccessActions.Make
-            ? access.Request(Who, action, item, key.Field, key.Kind, PlaceOf(key)?.Stage)
-            : access.RequestForNewItem(Who, action, key.Field, key.Kind, PlaceOf(key)?.Tags ?? [], []);
+        key.Item is { } item
+            ? access.Request(Who, action, item, key.Field, key.Kind, PlaceOf(key)?.Stage, key.IsNotSecret)
+            : access.RequestForNewItem(Who, action, key.Field, key.Kind, PlaceOf(key)?.Tags ?? [], access.FoldersNamed(key.Folder));
 }

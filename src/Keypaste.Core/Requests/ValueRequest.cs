@@ -44,7 +44,7 @@ public sealed record ValueRequest
     /// <summary>Whether the agent's call waits for the person. One that doesn't is told at once that they were asked, and collects the answer by asking again.</summary>
     public bool Waits { get; init; } = true;
 
-    /// <summary>Whether this bridge was started with <c>--allow-run</c>, so it offers the run tool that Use once needs.</summary>
+    /// <summary>Whether this bridge offers the run tool that Use once needs.</summary>
     public bool AllowRun { get; init; }
 
     /// <summary>The vault this connection attached to.</summary>

@@ -329,7 +329,10 @@ internal sealed partial class AgentPageViewModel : ObservableObject
         // Nobody chose what those that have to be named get, so it is told beside the answer and isn't one of them.
         List<AccessRule> answers = [.. rows.Where(row => row != named || row.IsOwn).Select(row => row.Answer)];
         var leavesNamed = !named.IsOwn && named.Answer != general.Answer;
-        var leavesMarked = _access.KeysNotSecret > 0 && general.Answer == AccessRule.Ask;
+
+        // A mark answers only an ask nobody set.
+        var marked = general is { Answer: AccessRule.Ask, IsGiven: false } ? AccessRule.Allow : general.Answer;
+        var leavesMarked = _access.KeysNotSecret > 0 && marked != general.Answer;
 
         yield return Whole("reading", general.Name[0].Text, answers, _showsReading, () => _showsReading = !_showsReading) with
         {
@@ -354,10 +357,10 @@ internal sealed partial class AgentPageViewModel : ObservableObject
 
         if (_access.KeysNotSecret > 0)
         {
-            var isNever = general.Answer == AccessRule.Block;
-            yield return new AgentSettingWords("not-secret", [new Word(Strings.KeysMarkedNotSecret)], SettingWords.Answer(isNever ? AccessRule.Block : AccessRule.Allow))
+            var isNever = marked == AccessRule.Block;
+            yield return new AgentSettingWords("not-secret", [new Word(Strings.KeysMarkedNotSecret)], SettingWords.Answer(marked))
             {
-                Signs = AnswerSigns.Of([isNever ? AccessRule.Block : AccessRule.Allow]),
+                Signs = AnswerSigns.Of([marked]),
                 Except = !rows.Any(row => row != named && (row.Answer == AccessRule.Block) != isNever) ? string.Empty : isNever ? Strings.ExceptWhereReadingIsNotNever : Strings.ExceptWhereReadingIsNever,
                 IsPart = true,
             };

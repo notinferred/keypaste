@@ -383,6 +383,28 @@ public sealed class ItemChangeRequestTests : IDisposable
         Assert.Equal(AuditDecision.Granted, allowed.Decision);
     }
 
+    /// <summary>A yes for changing items covers a private key or a setup key only where it names that kind.</summary>
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData(FieldType.Secret, 0)]
+    [InlineData(FieldType.PrivateKey, 1)]
+    [InlineData(FieldType.OneTimeCode, 1)]
+    public async Task A_yes_for_changing_items_covers_what_must_be_named_only_when_named(FieldType? holds, int asked)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        if (holds is { } type)
+        {
+            Assert.True(_vault.SetFields(_github, [new FieldWrite("DEPLOY_KEY", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", Protect: true, type)]));
+            _vault.Save();
+        }
+
+        _rules.Rules = TestRules.Open.Saying(AccessActions.Edit, AccessRule.Allow);
+        var reply = await ChangeAsync(Change("work/github", ItemChangeRules.MoveToRecycleBin));
+
+        Assert.Equal((AuditDecision.Granted, asked), (reply.Decision, _channel.Asked));
+    }
+
     [Fact]
     public async Task Delete_is_refused_unasked_for_an_item_no_agent_created()
     {

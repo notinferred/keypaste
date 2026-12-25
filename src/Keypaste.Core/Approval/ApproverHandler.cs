@@ -298,33 +298,110 @@ public sealed partial class ApproverHandler
             decided = decided with { Unconfirmed = true };
         }
 
-        return asked == AskedFor.Read && !isWord && !subject.IsAttachment && _source.IsNotSecret(name, subject.Name) ? decided.ForNotSecret() : decided;
+        return !decided.Unconfirmed && !isWord && !subject.IsAttachment && _source.IsNotSecret(name, subject.Name) ? As(type, isNotSecret: true) : decided;
 
-        DecidedRule As(FieldType kind)
+        DecidedRule As(FieldType kind, bool isNotSecret = false) => Ruled(access, asked, name, subject, kind, place, isNotSecret, hasValue);
+    }
+
+    /// <summary>How the sentences decide one field as a type, whatever this computer recorded of it.</summary>
+    private DecidedRule Ruled(AgentAccess access, AskedFor asked, EntryName name, RequestSubject subject, FieldType type, AskedPlace? place, bool isNotSecret, bool? hasValue = null)
+    {
+        var decided = Of(new RuledType(type));
+
+        // A command never gets a setup key, only the code it makes now; what is done to a whole item is done to its setup key too.
+        if (type == FieldType.OneTimeCode && asked is AskedFor.Read or AskedFor.Trash or AskedFor.DeleteForever)
         {
-            // A command never gets a setup key, only the code it makes now.
-            if (kind == FieldType.OneTimeCode && asked == AskedFor.Read && Of(new RuledType(kind, SetupKey: true)) is { Rule: not AccessRule.Block } setupKey)
-            {
-                return setupKey;
-            }
+            var setupKey = Of(new RuledType(type, SetupKey: true));
 
-            return Of(new RuledType(kind));
+            return asked == AskedFor.Read
+                ? setupKey.Rule == AccessRule.Block ? decided : setupKey
+                : setupKey.Rule == AccessRule.Block || decided.Rule == AccessRule.Allow ? setupKey : decided;
         }
 
-        DecidedRule Of(RuledType kind) => access.Decide(asked, new AskedKey(subject.Name, name.Title, item, subject, kind), place, hasValue);
+        return decided;
+
+        DecidedRule Of(RuledType kind) => access.Decide(
+            asked,
+            new AskedKey(subject.Name, name.Title, _source.ItemId(name), subject, kind) { Folder = name.GroupPath, IsNotSecret = isNotSecret },
+            place,
+            hasValue);
     }
+
+    /// <summary>
+    /// How a field whose value is a reference is decided: as the field asked for where it is asked for, as every reference it leads through
+    /// and as its source, the strictest answer of them all, each for the kind of value and in the form the source gives.
+    /// </summary>
+    /// <param name="access">What decides.</param>
+    /// <param name="asked">What it asks to do with it.</param>
+    /// <param name="name">The entry holding the field asked for.</param>
+    /// <param name="field">That field.</param>
+    /// <param name="source">Where it leads.</param>
+    /// <param name="place">The environment it is asked for in, or null when none was named.</param>
+    /// <returns>The decision.</returns>
+    public DecidedRule DecideReference(AgentAccess access, AskedFor asked, EntryName name, string field, ReferenceSource source, AskedPlace? place = null)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(source);
+
+        var decided = Decide(access, asked, source.Item, source.Field);
+        var isNotSecret = _source.IsNotSecret(source.Item, source.Field);
+
+        foreach (var (item, held, at) in Links(source).Select(link => (link.Item, link.Field, At: (AskedPlace?)null)).Prepend((name, field, place)))
+        {
+            var said = Ruled(access, asked, item, RequestSubject.OfField(held), decided.Target.Type, at, !decided.Unconfirmed && (isNotSecret || _source.IsNotSecret(item, held)));
+
+            if (DecidedRule.Strictness(said.Rule) > DecidedRule.Strictness(decided.Rule))
+            {
+                decided = said with { Release = decided.Release, Unconfirmed = decided.Unconfirmed, Type = decided.Type };
+            }
+        }
+
+        return decided;
+    }
+
+    /// <summary>Whether an agent sees where a reference leads, and every reference on the way.</summary>
+    /// <param name="access">What decides.</param>
+    /// <param name="source">Where it leads.</param>
+    /// <returns>Whether it does.</returns>
+    public bool Reaches(AgentAccess access, ReferenceSource source)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        ArgumentNullException.ThrowIfNull(source);
+
+        var links = Links(source);
+        return links.Count == source.Through.Count && links.Append((source.Item, source.Field)).All(link => access.Permits(link.Item, _source.Tags(link.Item), link.Field));
+    }
+
+    /// <summary>The references between a field asked for and its source, without one whose item is gone meanwhile.</summary>
+    private List<(EntryName Item, string Field)> Links(ReferenceSource source) =>
+        [.. source.Through.Select(step => (Item: _source.ItemNamed(step.Item), step.Field)).Where(link => link.Item is not null).Select(link => (link.Item!, link.Field))];
+
+    /// <summary>How something done to a whole item is decided: the strictest answer for its password and for each field and file it holds, by the kind each is.</summary>
+    /// <param name="access">What decides.</param>
+    /// <param name="asked">What is asked for.</param>
+    /// <param name="name">The item, with its UUID.</param>
+    /// <returns>The decision.</returns>
+    internal DecidedRule DecideItem(AgentAccess access, AskedFor asked, EntryName name) =>
+        access.Linked.Named(name, []).SelectMany(held => held.Subjects).Distinct()
+            .Select(subject => subject.IsAttachment ? Decide(access, asked, name, subject) : Decide(access, asked, name, subject, HeldType(name, subject.Name), isWord: false, place: null))
+            .Prepend(Decide(access, asked, name, SaveRequestRules.Password))
+            .MaxBy(decided => DecidedRule.Strictness(decided.Rule));
 
     /// <summary>How a value the vault does not hold is decided: as a Secret, never looser, since it has no type yet.</summary>
     /// <param name="access">What decides.</param>
+    /// <param name="name">The item it is to be kept on, which may not be made yet.</param>
     /// <param name="field">The field it is to be kept in.</param>
     /// <param name="place">The environment it is for, or null for a field of an item.</param>
     /// <returns>The decision.</returns>
-    public static DecidedRule DecideMissing(AgentAccess access, RequestSubject field, AskedPlace? place)
+    public DecidedRule DecideMissing(AgentAccess access, EntryName name, RequestSubject field, AskedPlace? place)
     {
         ArgumentNullException.ThrowIfNull(access);
+        ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(field);
 
-        return access.Decide(AskedFor.Add, new AskedKey(field.Name, field.Name, null, field, new RuledType(FieldType.Secret)), place);
+        return Ruled(access, AskedFor.Add, name, field, FieldType.Secret, place, isNotSecret: false);
     }
 
     /// <summary>Where a field whose whole value is a reference leads, as a run's set decides it: the source, or why it leads nowhere.</summary>
@@ -580,8 +657,8 @@ public sealed partial class ApproverHandler
 
     /// <summary>Decides a request one item answers to, from the re-check of what the agent can see on.</summary>
     /// <remarks>
-    /// A field whose whole value is a reference is decided as its source: the source's type and rule decide it and the source is read, as
-    /// one credential, and the prompt and the log line name both fields. The bridge must reach both items. A reference that leads nowhere is
+    /// A field whose whole value is a reference is decided as itself and as its source (<see cref="DecideReference"/>) and its source is read,
+    /// as one credential, and the prompt and the log line name both fields. The agent must see both items. A reference that leads nowhere is
     /// refused, never released as its text (law 7).
     /// </remarks>
     private async ValueTask<CredentialReply> DecideAsync(
@@ -630,9 +707,9 @@ public sealed partial class ApproverHandler
 
             if (source is not null)
             {
-                var through = new Referred(name, request.Field, source.Shown);
+                var through = new Referred(name, request.Field, source);
 
-                if (!sight.Permits(source.Item, _source.Tags(source.Item), source.Field))
+                if (!Reaches(sight, source))
                 {
                     return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
                 }
@@ -648,7 +725,7 @@ public sealed partial class ApproverHandler
         var itemId = _source.ItemId(name);
 
         var subject = Subject(request);
-        var decided = Decide(sight, AskedFor.Read, name, subject);
+        var decided = referred is null ? Decide(sight, AskedFor.Read, name, subject) : DecideReference(sight, AskedFor.Read, referred.Name, referred.Field, referred.Source);
 
         if (referred is not null)
         {
@@ -691,7 +768,16 @@ public sealed partial class ApproverHandler
         }
 
         var lasts = sight.Rules.AlwaysAllowLasts;
-        var offersAlways = MayAlways(sight, itemId, decided);
+        List<(string? Item, RequestSubject Field)> asked = [(itemId, subject)];
+
+        // A yes for the source alone would leave the field asked for, and each reference on the way, asking again.
+        if (referred is not null)
+        {
+            asked.Add((_source.ItemId(referred.Name), RequestSubject.OfField(referred.Field)));
+            asked.AddRange(Links(referred.Source).Select(link => (_source.ItemId(link.Item), RequestSubject.OfField(link.Field))));
+        }
+
+        var offersAlways = asked.TrueForAll(each => MayAlways(sight, each.Item, decided));
         var prompt = ApprovalPrompt.For(request.ClientName, referred?.Name ?? name, referred?.Asked ?? Subject(request).Shown, request.Reason, request.ClientLabel) with
         {
             Item = itemId,
@@ -701,7 +787,7 @@ public sealed partial class ApproverHandler
         };
         _askedAs[cooldownKey] = decided.Type;
         var answer = await _gate.AskAsync(cooldownKey, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
-        var unremembered = answer == ApprovalAnswer.AlwaysAllowed ? Keep(sight, itemId!, subject, lasts) : null;
+        var unremembered = answer == ApprovalAnswer.AlwaysAllowed ? Keep(sight, [.. asked.Select(each => (each.Item!, each.Field))], lasts) : null;
         SayNotKept(unremembered);
         var approved = (answer, lasts, unremembered) switch
         {
@@ -718,24 +804,24 @@ public sealed partial class ApproverHandler
     private static bool MayAlways(AgentAccess access, string? item, DecidedRule decided) =>
         access.Who.Name is not null && item is not null && !decided.Target.NamedOnly && access.Linked.Vault is not null;
 
-    /// <summary>Keeps a person's Always allow as a sentence for this agent and this field, with the name it settles when the person picked the item (<see cref="AccessSentence.Picks"/>).</summary>
+    /// <summary>Keeps a person's Always allow as a sentence for this agent and each field it was asked about, with the name it settles when the person picked the item (<see cref="AccessSentence.Picks"/>).</summary>
     /// <returns>Null once it holds, otherwise why it does not.</returns>
-    private string? Keep(AgentAccess access, string item, RequestSubject field, AlwaysAllowLasts lasts, string? pick = null) => Remember(held =>
+    private string? Keep(AgentAccess access, IReadOnlyList<(string Item, RequestSubject Field)> fields, AlwaysAllowLasts lasts, string? pick = null) => Remember(held =>
+        held with { Sentences = fields.Aggregate(held.Sentences, (sentences, each) => Allowing(sentences, access.Who, each.Item, each.Field, lasts, pick)) });
+
+    private AccessSentences Allowing(AccessSentences sentences, Who who, string item, RequestSubject field, AlwaysAllowLasts lasts, string? pick)
     {
-        if (!_source.TryLink(held.Sentences, out var linked, out var failure))
+        if (!_source.TryLink(sentences, out var linked, out var failure))
         {
             throw new InvalidOperationException(Explain(failure));
         }
 
         AccessPlace place = new() { Vault = linked.Vault, Item = item, Field = field };
-        AccessSentence yes = new(AccessStatement.NewId(), access.Who, AccessActions.Read, place, null, AccessRule.Allow) { End = lasts == AlwaysAllowLasts.UntilLocked ? AccessEnd.AtLock : null };
-        var earlier = held.Sentences.Access.Where(said => said.Who == yes.Who && said.Place == place && said.Kind is null && said.Answer == AccessRule.Allow && said.End == yes.End).SelectMany(said => said.Picks);
+        AccessSentence yes = new(AccessStatement.NewId(), who, AccessActions.Read, place, null, AccessRule.Allow) { End = lasts == AlwaysAllowLasts.UntilLocked ? AccessEnd.AtLock : null };
+        var earlier = sentences.Access.Where(said => said.Who == yes.Who && said.Place == place && said.Kind is null && said.Answer == AccessRule.Allow && said.End == yes.End).SelectMany(said => said.Picks);
 
-        return held with
-        {
-            Sentences = linked.With(yes with { Picks = [.. (pick is null ? earlier : earlier.Append(pick)).Distinct(StringComparer.Ordinal).TakeLast(_mostPicks)] }),
-        };
-    });
+        return linked.With(yes with { Picks = [.. (pick is null ? earlier : earlier.Append(pick)).Distinct(StringComparer.Ordinal).TakeLast(_mostPicks)] });
+    }
 
     /// <summary>How the operator's terminal says a prompted release lasts.</summary>
     private static string Lasting(ApprovalAnswer answer, AlwaysAllowLasts lasts, string? unremembered) => (answer, lasts, unremembered) switch
@@ -847,7 +933,7 @@ public sealed partial class ApproverHandler
         };
         var pick = await _gate.AskPickingAsync(cooldownKeys, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
         var picked = pick.Picked is { } index ? candidates[index] : null;
-        var unremembered = (pick.Answer, picked) is (ApprovalAnswer.AlwaysAllowed, not null) ? Keep(sight, picked.Item, subject, lasts, name) : null;
+        var unremembered = (pick.Answer, picked) is (ApprovalAnswer.AlwaysAllowed, not null) ? Keep(sight, [(picked.Item, subject)], lasts, name) : null;
         SayNotKept(unremembered);
         var approved = (pick.Answer, lasts, unremembered) switch
         {
@@ -1192,16 +1278,16 @@ public sealed partial class ApproverHandler
     /// <summary>The field an agent asked for whose reference led to the field being decided.</summary>
     /// <param name="Name">The item holding the reference.</param>
     /// <param name="Field">The field holding it, as the request named it.</param>
-    /// <param name="Source">The source, as <see cref="ReferenceSource.Shown"/> names it.</param>
-    private sealed record Referred(EntryName Name, string Field, string Source)
+    /// <param name="Source">The source.</param>
+    private sealed record Referred(EntryName Name, string Field, ReferenceSource Source)
     {
         /// <summary>What a prompt says is asked for: the field, then the source, such as <c>STRIPE_KEY → work/Stripe › password</c>.</summary>
-        internal string Asked => $"{EntryNameSanitizer.Sanitize(Field).Text} → {Source}";
+        internal string Asked => $"{EntryNameSanitizer.Sanitize(Field).Text} → {Source.Shown}";
 
         /// <summary>How the operator's terminal names the request.</summary>
         internal string Display => $"{EntryName.Shown(Name)} › {Asked}";
 
         /// <summary>The type and release form a line names, after the source that decided them.</summary>
-        internal string Naming(string? typed) => typed is { Length: > 0 } ? $"reference to {Source}; {typed}" : $"reference to {Source}";
+        internal string Naming(string? typed) => typed is { Length: > 0 } ? $"reference to {Source.Shown}; {typed}" : $"reference to {Source.Shown}";
     }
 }

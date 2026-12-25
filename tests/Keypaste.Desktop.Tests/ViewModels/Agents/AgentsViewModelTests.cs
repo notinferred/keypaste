@@ -145,6 +145,11 @@ public sealed class AgentsViewModelTests
         Assert.Equal(["Everything it can see: Never", "Private keys, passkeys and setup keys: Never", "Keys marked not secret: Never"], Parts());
         Assert.Equal(("Never", string.Empty), (whole.Value, whole.Except));
 
+        // An ask the person set asks about a marked key too.
+        Choose(screen.Page.Others.First(row => row.IsPart), "Ask");
+        Assert.Equal(["Everything it can see: Asks", "Private keys, passkeys and setup keys: Never", "Keys marked not secret: Asks"], Parts());
+        Assert.Equal(("Asks", "except private keys, passkeys and setup keys"), (whole.Value, whole.Except));
+
         IEnumerable<string> Parts() => screen.Page!.Others.Where(row => row.IsPart).Select(row => row.Spoken);
     }
 

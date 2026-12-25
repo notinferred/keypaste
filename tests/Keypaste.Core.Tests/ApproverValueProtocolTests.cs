@@ -482,6 +482,21 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.InRange(_channel.ValuePrompts.Count, 2, waits + 1);
     }
 
+    /// <summary>What is said of a folder holds for a key that is to be added in it.</summary>
+    [Fact]
+    public async Task A_missing_key_is_refused_unasked_where_adding_to_its_folder_is_set_to_never()
+    {
+        Assert.Null(new EnvStore(_vault).Set("acme", "dev", "OTHER", "x").Refusal);
+        _vault.Save();
+        var folder = VaultContents.Read(_vault).Folders.Single(held => held.Name == "env");
+        _rules.Rules = TestRules.Open.SayingIn(_vault, AccessActions.Make, AccessRule.Block, new AccessPlace { Folder = folder.Id, FolderName = folder.Name });
+
+        var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (reply.Decision, reply.Method));
+        Assert.Empty(_channel.ValuePrompts);
+    }
+
     [Fact]
     public async Task A_blocked_project_variable_category_refuses_without_a_prompt()
     {

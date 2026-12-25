@@ -85,6 +85,40 @@ public sealed class SavedUnaskedTests : IDisposable
         Assert.Equal(_held, Kept());
     }
 
+    /// <summary>What is said of a folder holds for an item that is to be made in it, a new folder within it included.</summary>
+    [Theory]
+    [InlineData("work/new", AccessRule.Block, AuditMethod.Blocked)]
+    [InlineData("work/deeper/new", AccessRule.Block, AuditMethod.Blocked)]
+    [InlineData("work/new", AccessRule.Ask, AuditMethod.Prompt)]
+    [InlineData("home/new", AccessRule.Block, AuditMethod.Allowed)]
+    public async Task What_is_said_of_a_folder_holds_for_a_new_item_in_it(string item, AccessRule said, AuditMethod expected)
+    {
+        var folder = VaultContents.Read(_owner.Vault).Folders.Single(held => held.Name == "work");
+        _owner.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _owner.Channel.AnswerSupplied = _ => (0, true);
+        _owner.Rules.Rules = _owner.Rules.Rules.SayingIn(_owner.Vault, AccessActions.Save, said, new AccessPlace { Folder = folder.Id, FolderName = folder.Name }, agent: "claude-code");
+
+        var reply = await _owner.SaveAsync(new SaveRequest { Item = item, Field = "API_TOKEN", Reason = "a new key", Exposure = ["**"], Value = _sent });
+
+        Assert.Equal(expected, reply.Method);
+    }
+
+    /// <summary>What an agent doesn't see of a folder holds for a new folder in it.</summary>
+    [Theory]
+    [InlineData("work/new", AuditMethod.OutOfScope)]
+    [InlineData("work/deeper/new", AuditMethod.OutOfScope)]
+    [InlineData("home/new", AuditMethod.Allowed)]
+    public async Task A_new_folder_in_one_an_agent_does_not_see_is_not_seen_either(string item, AuditMethod expected)
+    {
+        var folder = VaultContents.Read(_owner.Vault).Folders.Single(held => held.Name == "work");
+        var rules = _owner.Rules.Rules.SayingIn(_owner.Vault, AccessActions.DeleteForever, AccessRule.Ask, new AccessPlace());
+        _owner.Rules.Rules = rules.Seeing(new SightSentence("never", Who.AllAgents, new AccessPlace { Vault = rules.Sentences.Vaults[^1].Id, Folder = folder.Id, FolderName = folder.Name }, Sight.Never));
+
+        var reply = await _owner.SaveAsync(new SaveRequest { Item = item, Field = "API_TOKEN", Reason = "a new key", Exposure = ["**"], Value = _sent });
+
+        Assert.Equal(expected, reply.Method);
+    }
+
     private static SaveRequest Sent() => new() { Project = "acme", Environment = "dev", Key = "STRIPE_KEY", Reason = "a new key", Exposure = ["**"], Value = _sent };
 
     private void Hold()

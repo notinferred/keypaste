@@ -54,16 +54,6 @@ public sealed class AgentAccess : IAgentSight
     private bool IsShown(IReadOnlyList<MappedItem> items, RequestSubject field) =>
         items.All(item => Linked.RequestFor(Who, AccessActions.Read, item, field, new RuledType(FieldType.Text)).Sees(Now).Sight == Sight.Shown);
 
-    /// <summary>How the sentences decide something done to a whole item: the strictest answer for its password and each field and file it holds.</summary>
-    /// <param name="asked">What is asked for.</param>
-    /// <param name="name">The item.</param>
-    /// <param name="item">Its UUID as hex.</param>
-    /// <returns>The decision.</returns>
-    internal DecidedRule DecideItem(AskedFor asked, EntryName name, string item) =>
-        Linked.Named(name with { Uuid = item }, []).SelectMany(held => held.Subjects).Prepend(RequestSubject.OfField(SaveRequestRules.Password)).Distinct()
-            .Select(field => Decide(asked, new AskedKey(field.Name, name.Title, item, field, new RuledType(FieldType.Text)), null))
-            .MaxBy(decided => DecidedRule.Strictness(decided.Rule));
-
     /// <summary>How the sentences decide one key.</summary>
     /// <param name="asked">What is asked for.</param>
     /// <param name="key">The key.</param>

@@ -76,9 +76,22 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
             : projects.Select(project => new ItemPlace(named, KeyOf(project), KeyOf(memberships.StageIdsOf(project, named.Stage) is [var stage, ..] ? stage : null), projects.Count == 1 ? StageMembership.Member : StageMembership.Asks));
     }
 
-    /// <summary>The UUIDs of the folders of a path, the innermost first; none for one not made yet.</summary>
-    internal IReadOnlyList<string> FoldersNamed(string path) =>
-        folders.Where(folder => string.Equals(folder.Value.Name, path, StringComparison.Ordinal)).Select(folder => (IReadOnlyList<string>)[folder.Key, .. folder.Value.Within]).FirstOrDefault() ?? [];
+    /// <summary>The UUIDs of the folders of a path, the innermost first; for one not made yet, those of the nearest folder it is to be made in.</summary>
+    internal IReadOnlyList<string> FoldersNamed(string path)
+    {
+        for (var left = path; left.Length > 0; left = left[..Math.Max(left.LastIndexOf('/', StringComparison.Ordinal), 0)])
+        {
+            foreach (var (id, folder) in folders)
+            {
+                if (string.Equals(folder.Name, left, StringComparison.Ordinal))
+                {
+                    return [id, .. folder.Within];
+                }
+            }
+        }
+
+        return [];
+    }
 
     /// <summary>A stage by its project's name and its own, with the IDs they have.</summary>
     internal AskedPlace PlaceNamed(string project, string stage)

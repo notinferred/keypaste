@@ -214,7 +214,7 @@ public sealed partial class SessionAuthority
         var label = request.ClientLabel;
         var asker = ApprovalGate.Asker(label, connectionId);
         var place = request.ForProject ? access.Linked.PlaceNamed(survey.Project, survey.Stage) : null;
-        var ruled = ApproverHandler.DecideMissing(access, survey.Variable, place);
+        var ruled = _inner.DecideMissing(access, survey.Target!, survey.Variable, place);
         var plan = ValueRequestRules.Plan(
             !request.ForProject,
             survey.Stage,

@@ -4,7 +4,11 @@ namespace Keypaste.Core;
 /// <param name="Item">The source item, with its UUID.</param>
 /// <param name="Field">The source field as a request names it.</param>
 /// <param name="Shown">How a prompt and a log line name it, such as <c>work/Stripe › password</c>.</param>
-public sealed record ReferenceSource(EntryName Item, string Field, string Shown);
+public sealed record ReferenceSource(EntryName Item, string Field, string Shown)
+{
+    /// <summary>The fields between the one asked for and this one, each itself a reference.</summary>
+    internal IReadOnlyList<ReferenceStep> Through { get; init; } = [];
+}
 
 /// <summary>Why a reference leads nowhere, which a front end says in its own words.</summary>
 public enum ReferenceProblem
@@ -79,7 +83,7 @@ public sealed class FollowedReference
     internal PlaceholderFields? Fields { get; }
 
     /// <summary>The source as a request for it names it, or null with a refusal.</summary>
-    public ReferenceSource? Reached => Source is { } source ? new ReferenceSource(source, Field, Shown) : null;
+    public ReferenceSource? Reached => Source is { } source ? new ReferenceSource(source, Field, Shown) { Through = [.. Steps.SkipLast(1)] } : null;
 
     /// <summary>Each field after the first whose value it read on its way, the source's or the last before a refusal among them: a change to any of them changes where it leads or what it gives.</summary>
     internal IReadOnlyList<ReferenceStep> Steps { get; }

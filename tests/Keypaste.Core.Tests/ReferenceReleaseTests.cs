@@ -448,6 +448,53 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.Equal(1, _channel.Asked);
     }
 
+    /// <summary>What is said of an environment holds for a variable whose value is a reference, whatever is said of its source.</summary>
+    [Theory]
+    [InlineData(AccessRule.Block, AuditMethod.Blocked, 0)]
+    [InlineData(AccessRule.Ask, AuditMethod.Prompt, 1)]
+    public async Task What_is_said_of_an_environment_holds_for_a_variable_that_is_a_reference(AccessRule said, AuditMethod expected, int asked)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _rules.Rules = TestRules.Open
+            .Saying(AccessActions.Read | AccessActions.Use, AccessRule.Allow)
+            .Saying(AccessActions.Read | AccessActions.Use, said, new AccessPlace { Stages = StageKind.Development }, agent: _agent);
+
+        var run = await RunAsync(["STRIPE_KEY"]);
+        var askedByRun = _channel.Asked;
+        var read = await RequestAsync("work/acme-api variables", "STRIPE_KEY");
+
+        Assert.Equal((expected, asked), (run.Method, askedByRun));
+        Assert.Equal((expected, asked * 2), (read.Method, _channel.Asked));
+    }
+
+    /// <summary>A reference to a reference is decided as each of them, so a never on the one in between holds.</summary>
+    [Fact]
+    public async Task What_is_said_of_a_reference_holds_for_one_that_leads_through_it()
+    {
+        _rules.Rules = TestRules.Open
+            .SayingIn(_vault, AccessActions.Read, AccessRule.Allow, new AccessPlace())
+            .SayingIn(_vault, AccessActions.Read, AccessRule.Block, new AccessPlace { Item = _vault.EntryUuid(_demo)!.ToLowerInvariant(), Field = "STRIPE_KEY" });
+
+        var through = await RequestAsync("work/demo", "CHAIN");
+        var beside = await RequestAsync("work/demo", "password");
+
+        Assert.Equal((AuditMethod.Blocked, null), (through.Method, through.Value));
+        Assert.Equal((AuditMethod.Allowed, _password), (beside.Method, beside.Value));
+        Assert.Equal(0, _channel.Asked);
+    }
+
+    [Fact]
+    public async Task Always_allow_for_a_reference_is_not_asked_again()
+    {
+        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
+
+        var first = await RequestAsync("work/demo", "CHAIN");
+        var again = await RequestAsync("work/demo", "CHAIN");
+
+        Assert.Equal((AuditMethod.Prompt, AuditMethod.Allowed, 1), (first.Method, again.Method, _channel.Asked));
+        Assert.Equal(_secretKey, again.Value);
+    }
+
     private async ValueTask<RunReply> RunAsync(IReadOnlyList<string> keys)
     {
         var connection = $"conn-{Guid.NewGuid():N}";

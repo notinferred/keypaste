@@ -145,7 +145,7 @@ public sealed class SessionItemChanger
         }
 
         // The mark that an item needs updating is only recorded, and still not made where the person refuses changes.
-        var decided = access.DecideItem(change.Kind switch { ItemChangeKind.MoveToTrash => AskedFor.Trash, ItemChangeKind.Delete => AskedFor.DeleteForever, _ => AskedFor.Edit }, name, item.Uuid!);
+        var decided = decider.DecideItem(access, change.Kind switch { ItemChangeKind.MoveToTrash => AskedFor.Trash, ItemChangeKind.Delete => AskedFor.DeleteForever, _ => AskedFor.Edit }, name with { Uuid = item.Uuid });
 
         if (decided.Rule == AccessRule.Block)
         {
