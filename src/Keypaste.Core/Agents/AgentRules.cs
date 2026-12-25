@@ -130,6 +130,9 @@ public sealed record AgentRules
     /// <summary>How long a new Always allow lasts; an answer already kept stays until removed whatever this says.</summary>
     public AlwaysAllowLasts AlwaysAllowLasts { get; init; }
 
+    /// <summary>What the person said agents may do and see, as sentences, which decide nothing yet.</summary>
+    public AccessSentences Sentences { get; init; } = AccessSentences.Defaults;
+
     /// <summary>The agents this computer knows, by name.</summary>
     /// <exception cref="ArgumentException">Two share a name, or there are more than <see cref="MaximumAgents"/>.</exception>
     public IReadOnlyList<KnownAgent> Agents
@@ -832,7 +835,8 @@ public sealed record AgentRules
         && Records.Count == other.Records.Count
         && Records.All(record => other.Records.TryGetValue(record.Key, out var type) && type == record.Value)
         && Answers.SequenceEqual(other.Answers)
-        && Picks.SequenceEqual(other.Picks);
+        && Picks.SequenceEqual(other.Picks)
+        && (ReferenceEquals(Sentences, other.Sentences) || string.Equals(AgentRulesFile.Canonical(Defaults with { Sentences = Sentences }), AgentRulesFile.Canonical(Defaults with { Sentences = other.Sentences }), StringComparison.Ordinal));
 
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(ShowsLinkedHosts, EveryAgentRuns, AlwaysAllowLasts, _agents.Count, Rules.Count, Answers.Count, Picks.Count);
@@ -871,7 +875,7 @@ public sealed record AgentRules
             .Take(MaximumRecords)
             .ToDictionary(record => record.Key, record => record.Type, StringComparer.Ordinal);
 
-        return Defaults.WithRecordsFull() with { Agents = [.. agents], Rules = rules, Answers = answers, Records = records };
+        return Defaults.WithRecordsFull() with { Agents = [.. agents], Rules = rules, Answers = answers, Records = records, Sentences = AccessSentences.OnlyRefusing([.. several.Select(each => each.Sentences)]) };
     }
 
     /// <summary>These rules asking about each type an agent would get unasked by default, while the rules a person set can't be followed; what they block stays blocked.</summary>

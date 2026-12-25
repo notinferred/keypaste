@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Keypaste.Core.Home;
 using Keypaste.Core.Internal;
-using Keypaste.Core.Requests;
 using Keypaste.Core.Upgrades;
 using Keypaste.Infrastructure;
 
@@ -99,7 +98,7 @@ public sealed record RulesFileRead(AgentRules Rules, string? Seal, bool Present)
 
 /// <summary>
 /// One vault's agent rules under the keypaste home, <c>agents/&lt;vault&gt;.toml</c>: Every agent's switches in <c>[[rules]]</c>, each
-/// rule by type in a <c>[[rule]]</c>, each known agent's run in its <c>[[agent]]</c>, each field type this computer's app confirmed in a
+/// rule by type in a <c>[[rule]]</c>, what agents may do as sentences in the sections <see cref="AccessSentenceSections"/> lists, each known agent's run in its <c>[[agent]]</c>, each field type this computer's app confirmed in a
 /// <c>[[confirmed]]</c>, and the seal its owner wrote, which <see cref="SealedAgentRules"/> checks; and
 /// <c>agents.id</c>, this home's random identity, which the seal covers so a file copied from another home is not valid here.
 /// </summary>
@@ -112,7 +111,7 @@ public sealed record RulesFileRead(AgentRules Rules, string? Seal, bool Present)
 /// The file carries its own format version, <c>format</c> in <c>[[rules]]</c>. A file without it, which an earlier build wrote with rules by
 /// category, is read with those rules and every remembered answer but an Always block left out (<see cref="AgentRulesUpgrade"/>), so every
 /// type starts at its default, and its seal is checked over the text as that build wrote it; the owner writes it again in this form once.
-/// A file with a newer version than this build's is not read, which refuses every agent request.
+/// A file with any other version than this build's is not read, which refuses every agent request: a newer keypaste's, or one of a build that was never released.
 /// </para>
 /// <para>
 /// keypaste 1.0.0 kept no run for every agent and wrote each agent's run as the number 0 or 1. Such a file is read as the same rules:
@@ -166,13 +165,14 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     // Room for every agent, every remembered answer, each naming a field or an attachment and a name up to a request's length, and an earlier keypaste's [[fill]] sections.
     private static readonly TomlLimits _limits = TomlLimits.Policy with
     {
-        Tables = AgentRules.MaximumAgents + AgentRules.MaximumRemembered + AgentRules.MaximumRules + (AgentRules.MaximumRecords / _recordsPerSection) + _retiredFills + 3,
-        Pairs = 12,
-        Lines = 2048 + (_retiredFills * 6) + (AgentRules.MaximumRules * 7) + (AgentRules.MaximumRecords / _recordsPerSection * 3),
+        Tables = AgentRules.MaximumAgents + AgentRules.MaximumRemembered + AgentRules.MaximumRules + (AgentRules.MaximumRecords / _recordsPerSection) + _retiredFills + 3
+            + (AccessSentenceSections.Maximum * 4),
+        Pairs = AccessSentenceSections.Keys,
+        Lines = 2048 + (AccessSentenceSections.Maximum * AccessSentenceSections.Keys) + (_retiredFills * 6) + (AgentRules.MaximumRules * 7) + (AgentRules.MaximumRecords / _recordsPerSection * 3),
         Bytes = 1024 * 1024,
         Items = _recordsPerSection,
-        LineLength = 1024,
-        StringLength = CredentialRequestRules.MaximumEntryLength + 128,
+        LineLength = 8192,
+        StringLength = 8000,
     };
 
     /// <summary>The file the rules are read from and written to.</summary>
@@ -602,6 +602,30 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
     private string AsideDirectory => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path))!, AsideDirectoryName);
 
+    /// <summary>The vault's key the file is named by.</summary>
+    internal string VaultKey => VaultOf(System.IO.Path.GetFileName(Path)) ?? AsideName;
+
+    /// <summary>Copies the file as it is, one an earlier keypaste wrote, to the folder of kept files under a name <see cref="DropOldest"/> leaves alone. The caller holds the lock.</summary>
+    /// <param name="problem">Why it could not be, otherwise empty.</param>
+    /// <returns>Whether the copy is there.</returns>
+    internal bool TryKeepEarlier(out string problem)
+    {
+        try
+        {
+            HomeFiles.Replace(EarlierPath, ReadBounded(Path) ?? throw new FileNotFoundException(null, Path));
+            problem = string.Empty;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            problem = $"{Path} could not be kept in {AsideDirectory}: {ex.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>Where the file keypaste 1.0.2 or earlier wrote is kept.</summary>
+    internal string EarlierPath => System.IO.Path.Combine(AsideDirectory, $"{AsideName}.before-1.1.0.toml");
+
     private string AsideName => System.IO.Path.GetFileNameWithoutExtension(Path);
 
     private bool TryWrite(string path, AgentRules rules, string? seal, out string problem)
@@ -624,6 +648,12 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             || rules.Rules.Any(rule => rule.Project is { } project && !CanWrite(project)))
         {
             problem = "a remembered answer names a field or an item that cannot be written";
+            return false;
+        }
+
+        if (rules.Sentences.Access.Count + rules.Sentences.Seen.Count + rules.Sentences.Suggestions.Count > AccessSentenceSections.Maximum)
+        {
+            problem = $"keypaste keeps at most {AccessSentenceSections.Maximum} settings about agents in one vault; remove one first";
             return false;
         }
 
@@ -760,6 +790,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             }
         }
 
+        AccessSentenceSections.Write(writer, rules.Sentences);
         return writer;
     }
 
@@ -811,6 +842,8 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         List<RememberedAnswer> answers = [];
         List<RememberedPick> picks = [];
         List<(string SiteKey, string[] Texts)> fills = [];
+        AccessSentenceSections sections = new();
+        var hasSections = false;
         var sawRules = false;
         var numberedRuns = false;
 
@@ -891,6 +924,15 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
                     fills.Add(fill);
                     break;
+                case var name when AccessSentenceSections.Has(name):
+                    if (!sections.TryAdd(table))
+                    {
+                        error = $"{At(table.Line)}: this [[{table.Name}]] section holds something keypaste can't read";
+                        return false;
+                    }
+
+                    hasSections = true;
+                    break;
                 default:
                     error = $"{At(table.Line)}: [[{table.Name}]] is not a section keypaste reads here";
                     return false;
@@ -942,8 +984,15 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         }
 
         var isEarlier = retired.Format is null;
+
+        if (sections.Read() is not { } sentences || (isEarlier && hasSections))
+        {
+            error = "its sections on what agents may do don't go together";
+            return false;
+        }
+
         List<RememberedAnswer> kept = isEarlier ? answers.FindAll(AgentRulesUpgrade.Survives) : answers;
-        rules = (parsed with { Agents = agents }).Read(typeRules, records, recordsFull, kept, isEarlier ? [] : picks);
+        rules = (parsed with { Agents = agents, Sentences = sentences }).Read(typeRules, records, recordsFull, kept, isEarlier ? [] : picks);
 
         if (isEarlier)
         {
@@ -977,6 +1026,12 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
                 if (pair.Value is not { Kind: TomlValueKind.Number, Number: > 0 and var format })
                 {
                     error = $"{At(pair.Line)}: {AgentRulesUpgrade.FormatKey} is a whole number";
+                    return false;
+                }
+
+                if (format < AgentRulesUpgrade.CurrentFormat)
+                {
+                    error = $"{At(pair.Line)}: a test version of keypaste wrote these rules, and no released version reads them";
                     return false;
                 }
 

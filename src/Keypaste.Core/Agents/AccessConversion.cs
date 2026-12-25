@@ -91,6 +91,9 @@ internal static class AccessConversion
         ];
     }
 
+    /// <summary>The ID a vault is known by when its rules are carried over: the same for each reading of them until they are written.</summary>
+    internal static string VaultId(string home, string key, string root) => System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{home}\n{key}\n{root}")))[..16];
+
     private static AccessPlace In(string pattern, string vault) => EntryExposure.TryReadProject(pattern, out var project, out var stage, out var rest)
         ? new() { Vault = vault, Names = new ProjectNames(project, stage), Pattern = rest }
         : new() { Vault = vault, Pattern = pattern };

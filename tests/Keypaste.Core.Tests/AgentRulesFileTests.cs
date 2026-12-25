@@ -155,7 +155,7 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.Equal((true, false, true, true), (read.Runs("claude-code"), read.Runs("cursor"), read.Runs("codex"), read.Runs("gemini-cli")));
         Assert.Equal((null, false, true), (read.RunFor("claude-code"), read.RunFor("cursor"), read.RunFor("codex")));
         Assert.False(read.Runs(null));
-        Assert.Contains("[[rules]]\nformat = 1\nrun = \"on\"\n", text, StringComparison.Ordinal);
+        Assert.Contains("[[rules]]\nformat = 2\nrun = \"on\"\n", text, StringComparison.Ordinal);
         Assert.Contains("name = \"claude-code\"\n\n", text, StringComparison.Ordinal);
         Assert.Contains("name = \"cursor\"\nrun = \"off\"\n", text, StringComparison.Ordinal);
         Assert.DoesNotContain("run = \"", AgentRulesFile.Canonical(AgentRules.Defaults.WithRun("claude-code", run: null)), StringComparison.Ordinal);
@@ -216,7 +216,7 @@ public sealed class AgentRulesFileTests : IDisposable
         Assert.True(read.Rules.EveryAgentRuns);
 
         var canonical = AgentRulesFile.Canonical(read.Rules);
-        Assert.StartsWith("[[rules]]\nformat = 1\n", canonical, StringComparison.Ordinal);
+        Assert.StartsWith("[[rules]]\nformat = 2\n", canonical, StringComparison.Ordinal);
         Assert.DoesNotContain(allowed, canonical, StringComparison.Ordinal);
         Assert.Contains(blocked, canonical, StringComparison.Ordinal);
 
@@ -229,7 +229,7 @@ public sealed class AgentRulesFileTests : IDisposable
     [Fact]
     public void A_file_a_newer_keypaste_wrote_is_not_read()
     {
-        System.IO.File.WriteAllText(File.Path, "[[rules]]\nformat = 2\n");
+        System.IO.File.WriteAllText(File.Path, "[[rules]]\nformat = 3\n");
 
         Assert.False(File.TryRead(out _, out var problem));
         Assert.Contains("a newer keypaste wrote this file; update keypaste", problem, StringComparison.Ordinal);

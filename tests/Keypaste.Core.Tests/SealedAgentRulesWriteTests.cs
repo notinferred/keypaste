@@ -312,6 +312,20 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
         vault.Save();
     }
 
+    /// <summary>Counts one write as keypaste 1.0.2 does, in its own record, with no file of this form counted where this is the home's first.</summary>
+    internal static void AsAnEarlierKeypasteCounts(Vault vault, AgentRulesFile file, bool isFirst)
+    {
+        vault.WriteRecord(new EntryName(ReservedGroups.Keys, SealedAgentRules.EarlierCountTitle(file.HomeId()!)), AcafIds.Agent, "count", "1");
+
+        if (isFirst)
+        {
+            vault.WriteRecord(new EntryName(ReservedGroups.Keys, SealedAgentRules.CountTitle(file.HomeId()!)), AcafIds.Agent, "count", string.Empty);
+            WithoutKeptSeal(vault, file);
+        }
+
+        vault.Save();
+    }
+
     /// <summary>Whether the vault keeps a seal for any home.</summary>
     internal static bool HoldsKeptSeal(Vault vault) => vault.ReadRecords(ReservedGroups.Keys, "seal").Any(record => record.Value is { Length: > 0 });
 

@@ -208,31 +208,23 @@ public sealed class SealedAgentRulesTests : IDisposable
     }
 
     /// <summary>
-    /// keypaste 1.0.0 changes the rules as its owner does, counting up this home's record and sealing the file, and never reads or writes
-    /// the setting's record, so the setting survives it; choosing Until the vault locks again then holds.
+    /// keypaste 1.0.0, used again in this home, seals its own file and counts it in its own record. This one goes by neither once it has a
+    /// file of its own, and the setting's record, which 1.0.0 never writes, still holds.
     /// </summary>
     [Fact]
-    public void Until_removed_survives_a_change_keypaste_1_0_0_makes_and_is_set_back()
+    public void A_change_keypaste_1_0_0_makes_afterwards_is_not_followed_and_leaves_how_long_an_allow_lasts()
     {
         Assert.True(_rules.TryChange(rules => rules with { AlwaysAllowLasts = AlwaysAllowLasts.UntilRemoved }, out var problem), problem);
-        Assert.True(_file.TryEnsureHomeId(out var home, out problem), problem);
+        var counted = _vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.CountField).Single(record => record.Title == SealedAgentRules.CountTitle(_file.HomeId()!)).Value;
+        WriteSealedAsWritten(Earlier(cursorRun: 0), isFirst: false);
 
-        // What 1.0.0's SealedAgentRules.TryChange does: count up its home's record, then write the file sealed over the new count.
-        var title = SealedAgentRules.CountTitle(home);
-        var count = ulong.Parse(_vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.CountField).Single(record => record.Title == title).Value!, System.Globalization.CultureInfo.InvariantCulture) + 1;
-        _vault.WriteRecord(new EntryName(ReservedGroups.Keys, title), AcafIds.Agent, SealedAgentRules.CountField, count.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        _vault.Save();
-        var oneZeroZero = AgentRules.Defaults.WithRun(_agent, run: true);
-        Assert.True(_file.TryWrite(oneZeroZero, SealedAgentRules.Seal(SealedAgentRules.KeyOf(_vault)!, home, count, oneZeroZero), out problem), problem);
+        Assert.True(_rules.TryRead(out var held, out _));
 
-        Assert.True(_rules.TryRead(out var afterOneZeroZero, out _));
-        Assert.True(_rules.TryChange(rules => rules with { AlwaysAllowLasts = AlwaysAllowLasts.UntilLocked }, out problem), problem);
-        Assert.True(_rules.TryRead(out var setBack, out _));
-
-        Assert.Null(_rules.Ignored);
-        Assert.True(afterOneZeroZero.Runs(_agent));
-        Assert.Equal(AlwaysAllowLasts.UntilRemoved, afterOneZeroZero.AlwaysAllowLasts);
-        Assert.Equal(AlwaysAllowLasts.UntilLocked, setBack.AlwaysAllowLasts);
+        Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
+        Assert.False(held.Runs(_agent));
+        Assert.Equal(AlwaysAllowLasts.UntilRemoved, held.AlwaysAllowLasts);
+        Assert.Contains(held.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Name: "cursor", Place.Fields: FieldGroup.Passwords });
+        Assert.Equal(counted, _vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.CountField).Single(record => record.Title == SealedAgentRules.CountTitle(_file.HomeId()!)).Value);
     }
 
     /// <summary>An Allow until locked is kept in the owner's memory alone: the rules file is not written, nor anything else under the home but the log.</summary>
@@ -769,7 +761,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         var covered = $"keypaste agents.toml 2\n{_file.HomeId()}\n1\n{earlier}";
         var seal = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(Key(), System.Text.Encoding.UTF8.GetBytes(covered)));
         File.WriteAllText(_file.Path, $"{earlier}\n[[seal]]\nmac = \"{seal}\"\n");
-        SealedAgentRulesWriteTests.WithoutKeptSeal(_vault, _file);
+        SealedAgentRulesWriteTests.AsAnEarlierKeypasteCounts(_vault, _file, isFirst: true);
 
         Assert.Equal(2, _rules.PendingReset());
         Assert.True(_rules.TryRead(out var before, out _));
@@ -781,7 +773,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         var rewritten = File.ReadAllText(_file.Path);
         StartOwner();
 
-        Assert.Contains("format = 1", rewritten, StringComparison.Ordinal);
+        Assert.Contains("format = 2", rewritten, StringComparison.Ordinal);
         Assert.True(SealedAgentRulesWriteTests.HoldsKeptSeal(_vault));
         Assert.Equal(rewritten, File.ReadAllText(_file.Path));
         Assert.Equal(0, _rules.PendingReset());
@@ -848,6 +840,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.False(after.EveryAgentRuns);
         Assert.Equal((true, false, false), (after.Runs(_agent), after.Runs("cursor"), after.Runs("gemini-cli")));
         Assert.Empty(after.Rules);
+        Assert.Contains(after.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Name: "cursor", Place.Fields: FieldGroup.Passwords });
         var line = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
         Assert.Equal(SessionServer.RewroteEarlierFormReason, line.GetProperty("reason").GetString());
         var reply = await RequestAsync();
@@ -878,12 +871,12 @@ public sealed class SealedAgentRulesTests : IDisposable
         + $"\n[[agent]]\nname = \"cursor\"\nrun = {cursorRun}  # 1 lets it ask to run commands, each run asked\npassword = \"block\"\n";
 
     /// <summary>Writes rules text as an earlier keypaste wrote and sealed it, at this home's first count.</summary>
-    private void WriteSealedAsWritten(string covered)
+    private void WriteSealedAsWritten(string covered, bool isFirst = true)
     {
         var sealedText = $"keypaste agents.toml 2\n{_file.HomeId()}\n1\n{covered}";
         var seal = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(Key(), System.Text.Encoding.UTF8.GetBytes(sealedText)));
         File.WriteAllText(_file.Path, $"# written by keypaste 1.0.0\n{covered}\n[[seal]]\nmac = \"{seal}\"\n");
-        SealedAgentRulesWriteTests.WithoutKeptSeal(_vault, _file);
+        SealedAgentRulesWriteTests.AsAnEarlierKeypasteCounts(_vault, _file, isFirst);
     }
 
     /// <summary>A sealed file without remembered fills is left as it is when an owner starts, and no line says otherwise.</summary>

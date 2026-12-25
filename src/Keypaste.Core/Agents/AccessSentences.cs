@@ -38,6 +38,16 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
         bool Lasts(AccessStatement held) => held.End is not { } end || (end.Time is null ? !hasLocked : !end.HasPassed(now));
     }
 
+    /// <summary>What any of several sets of sentences refuse, over the defaults: every never, and each stage and vault they know.</summary>
+    internal static AccessSentences OnlyRefusing(IReadOnlyList<AccessSentences> several) => Defaults with
+    {
+        Access = [.. Defaults.Access, .. several.SelectMany(each => each.Access).Where(sentence => sentence is { IsDefault: false, Answer: AccessRule.Block }).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
+        Seen = [.. Defaults.Seen, .. several.SelectMany(each => each.Seen).Where(sentence => sentence is { IsDefault: false, Sight: not Sight.Shown }).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
+        Suggestions = [.. several.SelectMany(each => each.Suggestions).Where(sentence => sentence.When == SuggestWhen.Never).DistinctBy(sentence => sentence.Id, StringComparer.Ordinal)],
+        Stages = [.. several.SelectMany(each => each.Stages).GroupBy(stage => stage.Id, StringComparer.Ordinal).Select(same => new KnownStage(same.Key, same.Any(stage => stage.IsProduction)))],
+        Vaults = [.. several.SelectMany(each => each.Vaults).DistinctBy(known => known.Id, StringComparer.Ordinal)],
+    };
+
     private static IEnumerable<AccessSentence> DefaultsFor(Who who, string id) =>
     [
         new($"{id}-ask", who, _asked, AccessPlace.Everywhere, null, AccessRule.Ask) { IsDefault = true },

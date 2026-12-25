@@ -54,6 +54,8 @@ Rules go by the vault's place. After you move, rename or copy a vault, keypaste 
 
 A file keypaste 1.0.0 wrote keeps its seal and is read as the same rules: an agent whose run was on keeps its own On, and any other follows Every agent, whose run is off, so no agent gains anything. The first unlock rewrites it once in the new form, with one `rules-changed` line in the log.
 
+The file keypaste 1.0.2 or earlier wrote is kept as it was, as `~/.keypaste/agents/old/<vault>.before-1.1.0.toml`. An earlier keypaste refuses the new form, and follows its own file again once you put that copy back in the file's place. This keypaste doesn't, once it has written its own: it keeps to what that file blocks until you start the rules over.
+
 ## Limits
 
 - Nobody reads the agent's reason for a release under Allow or Always allow, and the agent keeps what it got ([THREATS](../THREATS.md) T-12).

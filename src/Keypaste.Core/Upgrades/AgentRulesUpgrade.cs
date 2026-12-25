@@ -10,8 +10,11 @@ namespace Keypaste.Core.Upgrades;
 /// </summary>
 internal static class AgentRulesUpgrade
 {
-    /// <summary>The format version this build writes, in <c>[[rules]]</c> as <see cref="FormatKey"/>; a file without one is the earlier form.</summary>
-    internal const int CurrentFormat = 1;
+    /// <summary>
+    /// The format version this build writes, in <c>[[rules]]</c> as <see cref="FormatKey"/>; a file without one is the earlier form. It goes up
+    /// whenever what a sentence covers changes, so a later build reading this number knows what each yes in the file was given for.
+    /// </summary>
+    internal const int CurrentFormat = 2;
 
     /// <summary>The key of <c>[[rules]]</c> holding the file's format version.</summary>
     internal const string FormatKey = "format";
