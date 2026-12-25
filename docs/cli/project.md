@@ -51,7 +51,7 @@ Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every comm
 - `import` reads `./.env` unless you name a file, lists names and never values, and writes nothing if any line is malformed. It names the type each new variable is given and whether it was guessed. Without `--keep` it then offers to delete the file.
 - `export` writes each variable, and an agent's run receives it, in its type's form: a checkbox as `true` or `false`, a date as `yyyy-MM-dd` and a one-time code as its current code, never its setup key. A reference, such as one `--link` made, gives its source's value in its source's form, and a private key or passkey is refused.
 - `export` writes the values in plain text, as a `.env`, the one way keypaste puts them on disk unencrypted: on Linux and macOS only you can read the file; on Windows it takes its folder's permissions.
-- While the app has the vault unlocked, `ls`, `show` and `diff` read the names from it, without a password or a question. When the app can't tell that your own terminal asks, as over SSH or from an AI tool, they ask for the master password instead.
+- `ls`, `show` and `diff` ask for the master password even while the app has the vault unlocked, so an agent typing in your terminal learns no name it isn't allowed to see.
 - `diff` names a key one stage lacks or cannot release, and a value two stages share. It never prints a value.
 - `prod`, `production` and their `-…` forms are [protected stages](../policy.md#protected-stages).
 

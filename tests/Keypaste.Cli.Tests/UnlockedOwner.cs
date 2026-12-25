@@ -4,7 +4,6 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
@@ -71,13 +70,6 @@ internal sealed class UnlockedOwner : IAsyncDisposable
     }
 
     internal ScriptedChannel Channel { get; }
-
-    /// <summary>What the system is taken to say of the program asking, in place of what it says of the test's own process.</summary>
-    internal Func<PeerLineage?> Peer
-    {
-        get => _served.Authority.Peer;
-        set => _served.Authority.Peer = value;
-    }
 
     internal SessionLifetime Lifetime { get; } = new();
 

@@ -331,14 +331,6 @@
     {
       "name": "ShareReceivedReplyFrame",
       "frame": "{\"v\":3,\"kind\":\"share-received\",\"taken\":true}"
-    },
-    {
-      "name": "ProjectNamesRequestFrame",
-      "frame": "{\"v\":3,\"kind\":\"project-names\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"compares\":true,\"stage\":\"dev\",\"other\":\"prod\",\"under_agent\":true}"
-    },
-    {
-      "name": "ProjectNamesReplyFrame",
-      "frame": "{\"v\":3,\"kind\":\"project-names\",\"method\":45,\"reason\":\"\",\"projects\":[{\"name\":\"api\",\"stages\":[{\"name\":\"dev\",\"protected\":false,\"items\":[{\"group\":\"Work/Projects\",\"title\":\"api\",\"keys\":[\"API_KEY\"]}]}]}],\"comparisons\":[{\"stage\":\"dev\",\"other\":\"prod\",\"lines\":[{\"key\":\"API_KEY\",\"kind\":0,\"in\":\"prod\"}]}],\"warnings\":[\"warning\"]}"
     }
   ]
 }

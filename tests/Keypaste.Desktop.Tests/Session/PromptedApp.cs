@@ -44,8 +44,7 @@ internal sealed class PromptedApp : IAsyncDisposable
                 return around is null ? channel : around(channel);
             },
             turns: Turns,
-            screen: Screen,
-            started: authority => authority.Peer = () => ShellPeer());
+            screen: Screen);
 #pragma warning restore CA2000
     }
 
@@ -60,9 +59,6 @@ internal sealed class PromptedApp : IAsyncDisposable
 
     /// <summary>The prompt on screen this app's vault shares with any other app given it, as every vault open in the app shares one.</summary>
     internal SharedPromptScreen Screen { get; }
-
-    /// <summary>The process a connection comes from, as each unlock's authority reads the shell above it; the pipe's own caller unless a test gives another.</summary>
-    internal Func<Core.Ipc.PeerLineage?> ShellPeer { get; set; } = () => Core.Ipc.PipeCaller.Lineage;
 
     internal string Vault { get; }
 

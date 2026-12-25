@@ -136,14 +136,6 @@ public interface IApproverHandler
     ValueTask<ItemExistsReply> ItemExistsAsync(ItemExistsRequest request, string connectionId, CancellationToken cancellationToken) =>
         ValueTask.FromResult(new ItemExistsReply(null, Audit.AuditMethod.NoSession, TakesNoTerminalEdits));
 
-    /// <summary>Reads the names in the vault's projects for the person's terminal, asking nobody.</summary>
-    /// <param name="request">What is asked, and the attachment it is asked under.</param>
-    /// <param name="connectionId">Who is asking.</param>
-    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
-    /// <returns>The names, never a value. A handler that takes no edits refuses.</returns>
-    ValueTask<ProjectNamesReply> ReadProjectsAsync(ProjectNamesRequest request, string connectionId, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(new ProjectNamesReply(null, Audit.AuditMethod.NoSession, TakesNoTerminalEdits));
-
     /// <summary>Asks the person to save a value an agent named the place of, which the agent never receives.</summary>
     /// <param name="request">Where the value goes and why.</param>
     /// <param name="connectionId">Who is asking.</param>

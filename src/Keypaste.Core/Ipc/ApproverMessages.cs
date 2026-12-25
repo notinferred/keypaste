@@ -81,10 +81,6 @@ public enum ApproverMessageKind
 
     /// <summary>A bridge telling an owner which of the items a search sent it are in the answer the agent gets.</summary>
     Shown = 36,
-
-    /// <summary>A terminal's question about the names in the vault's projects, answered without asking anybody and recorded.</summary>
-    ProjectNames = 37,
-
 }
 
 /// <summary>Who a bridge says its client is, for display and counting only (THREATS.md T-3).</summary>

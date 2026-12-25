@@ -270,7 +270,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 
 **Limits**
 
-- The child keeps those values after a lock, and process inspection and logs can expose them.
+- A command an agent started before a lock, or before the app closed, isn't stopped by either: it runs until it ends or reaches its time limit, 120 seconds unless the agent asked for another and at most 600. It keeps its values until then, and process inspection and logs can expose them.
 - Unreleased: a File variable's path is gone when the run ends, and on macOS and Windows a tool that seeks in its file, needs its size or maps it can't read it; such a tool needs the person's own export, `keypaste get <item> --attachment <name> -o <file>`, which writes it to disk. A served file's memory can be swapped like keypaste's own. A macOS run folder left by a keypaste that was killed holds an empty FIFO and no content, and the next run that serves a file removes it [T-87].
 - `project set <project> KEY=value` puts the value in shell history; the command warns (v0.3.0).
 - A variable's earlier values, up to ten, stay in the vault's encrypted history.

@@ -2,7 +2,7 @@ using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Projects;
 
-/// <summary>Reads the names a <see cref="ProjectQuestion"/> asks for, the same way for a vault the command opened and for one the keypaste app has open.</summary>
+/// <summary>Reads the names a <see cref="ProjectQuestion"/> asks for from an open vault.</summary>
 public static class ProjectReader
 {
     /// <summary>Reads the answer from an open vault.</summary>

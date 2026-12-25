@@ -69,7 +69,7 @@ public sealed class OpenVaultsTests : IDisposable
             {
                 var prompt = new HeldPrompt();
                 _prompts[session] = prompt;
-                return new AppAuthority(session, approverOverride: null, () => prompt, turns: vaults.Turns, otherKeys: () => vaults.KeysBesides(session), pairings: vaults.Pairings, started: authority => authority.Peer = () => PipeCaller.Lineage);
+                return new AppAuthority(session, approverOverride: null, () => prompt, turns: vaults.Turns, otherKeys: () => vaults.KeysBesides(session), pairings: vaults.Pairings);
             });
 #pragma warning restore CA2000
         _personal = _vaults.InView;

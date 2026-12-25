@@ -45,8 +45,6 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(EditReplyFrame))]
 [JsonSerializable(typeof(ItemExistsRequestFrame))]
 [JsonSerializable(typeof(ItemExistsReplyFrame))]
-[JsonSerializable(typeof(ProjectNamesRequestFrame))]
-[JsonSerializable(typeof(ProjectNamesReplyFrame))]
 [JsonSerializable(typeof(BrowserPairRequestFrame))]
 [JsonSerializable(typeof(BrowserCheckRequestFrame))]
 [JsonSerializable(typeof(BrowserListRequestFrame))]

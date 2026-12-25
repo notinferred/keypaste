@@ -1,5 +1,3 @@
-using Keypaste.Core.Audit;
-
 namespace Keypaste.Core.Requests;
 
 /// <summary>What a person's terminal asks of a vault's projects: the list of them, one of them, or how one's stages differ.</summary>
@@ -24,8 +22,7 @@ public sealed record ProjectKey(string Stage, EntryName Item, string Key);
 public sealed record StageComparison(string A, string B, IReadOnlyList<EnvDiffLine> Lines);
 
 /// <summary>
-/// The answer to a <see cref="ProjectQuestion"/>, read the same way from a vault the command opened and from one the keypaste app has open.
-/// Names only, never a value.
+/// The answer to a <see cref="ProjectQuestion"/>. Names only, never a value.
 /// </summary>
 /// <param name="Projects">Every project, or the one asked about; empty when the vault has none by that name.</param>
 public sealed record ProjectReading(IReadOnlyList<ProjectListing> Projects)
@@ -39,23 +36,3 @@ public sealed record ProjectReading(IReadOnlyList<ProjectListing> Projects)
     /// <summary>The stages compared; empty when the project has one stage, or not the ones asked about.</summary>
     public IReadOnlyList<StageComparison> Comparisons { get; init; } = [];
 }
-
-/// <summary>A terminal asking the app with the vault open for the names in its projects: <c>keypaste project ls</c>, <c>show</c> and <c>diff</c>.</summary>
-/// <param name="Question">What is asked.</param>
-public sealed record ProjectNamesRequest(ProjectQuestion Question)
-{
-    /// <summary>The vault this connection attached to.</summary>
-    public string Vault { get; init; } = string.Empty;
-
-    /// <summary>The session this connection attached to.</summary>
-    public string Session { get; init; } = string.Empty;
-
-    /// <summary>Whether an AI tool's marker is in the terminal's environment, which only ever makes the owner refuse.</summary>
-    public bool UnderAgent { get; init; }
-}
-
-/// <summary>An owner's answer to a <see cref="ProjectNamesRequest"/>.</summary>
-/// <param name="Reading">The names, or null when it did not answer.</param>
-/// <param name="Method"><see cref="AuditMethod.LookedUp"/> for an answer; <see cref="AuditMethod.InvalidRequest"/> when what was asked can't be answered anywhere; any other when the terminal may open the vault itself.</param>
-/// <param name="Reason">Why not, in keypaste's own words; otherwise empty.</param>
-public sealed record ProjectNamesReply(ProjectReading? Reading, AuditMethod Method, string Reason);

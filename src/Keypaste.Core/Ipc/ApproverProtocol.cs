@@ -371,7 +371,6 @@ public static partial class ApproverProtocol
                 ApproverWire.ItemChangeKind => ApproverMessageKind.ItemChange,
                 FindKind => ApproverMessageKind.Find,
                 ShownKind => ApproverMessageKind.Shown,
-                ProjectNamesKind => ApproverMessageKind.ProjectNames,
                 SetKind => ApproverMessageKind.Set,
                 AttachmentPartKind => ApproverMessageKind.AttachmentPart,
                 ShareReceivedKind => ApproverMessageKind.ShareReceived,

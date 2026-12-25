@@ -58,7 +58,7 @@ internal static class ProjectListCommand
 
         var json = line.GetValue(CliOptions.Json);
 
-        return OwnerProjects.Read("ls", path, line, context, new ProjectQuestion(null), reading =>
+        return ProjectCommand.Read(path, line, context, new ProjectQuestion(null), reading =>
             json ? ProjectsAsJson(reading.Projects, context) : Projects(reading.Projects, context));
     }
 
@@ -79,7 +79,7 @@ internal static class ProjectListCommand
         var stagesOnly = line.GetValue(StagesOnly) || line.GetValue(FormerProfiles);
         var json = line.GetValue(CliOptions.Json);
 
-        return OwnerProjects.Read("show", path, line, context, new ProjectQuestion(given), reading =>
+        return ProjectCommand.Read(path, line, context, new ProjectQuestion(given), reading =>
         {
             if (reading.Projects is not [var listing])
             {

@@ -448,19 +448,6 @@ public sealed class ApproverFrameBytesTests
         new("ShareReceivedRequestFrame", typeof(ShareReceivedRequestFrame), () => ApproverProtocol.Encode(
             new ShareReceivedRequest("q7Yd2kLm") { Vault = _vault, Session = _session })),
         new("ShareReceivedReplyFrame", typeof(ShareReceivedReplyFrame), () => ApproverProtocol.Encode(new ShareReceivedReply(true))),
-
-        new("ProjectNamesRequestFrame", typeof(ProjectNamesRequestFrame), () => ApproverProtocol.Encode(
-            new ProjectNamesRequest(new ProjectQuestion("api", Compares: true) { Stages = ("dev", "prod") }) { Vault = _vault, Session = _session, UnderAgent = true })),
-        new("ProjectNamesReplyFrame", typeof(ProjectNamesReplyFrame), () => ApproverProtocol.Encode(
-            new ProjectNamesReply(
-                new ProjectReading([new ProjectListing("api", [new ProjectEnvironment("dev", false, [_api])])])
-                {
-                    Keys = [new ProjectKey("dev", _api, "API_KEY")],
-                    Comparisons = [new StageComparison("dev", "prod", [new EnvDiffLine("API_KEY", EnvDiffKind.Missing, "prod", null)])],
-                    Warnings = ["warning"],
-                },
-                AuditMethod.LookedUp,
-                string.Empty))),
     ];
 
     public static TheoryData<string> CaseNames => new(_cases.Select(frame => frame.Name));

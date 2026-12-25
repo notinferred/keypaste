@@ -9,14 +9,13 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// The project commands that only read names, <c>ls</c>, <c>show</c> and <c>diff</c>, take them from the app that has the vault open, when it
-/// can tell the terminal is the person's, and otherwise open the vault with the master password.
+/// The project commands that only read names, <c>ls</c>, <c>show</c> and <c>diff</c>, ask for the master password while the app has the
+/// vault open too: whoever types them, an agent included, learns no name from the app that the agent's own view would hide.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ProjectNamesFromTheAppTests : IDisposable
 {
     private const string _master = "names-from-the-app-master-pw";
-    private const string _value = "sk_live_names_from_the_app_sentinel";
 
     private readonly CliHarness _harness = new();
     private readonly string _pipe = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
@@ -27,7 +26,8 @@ public sealed class ProjectNamesFromTheAppTests : IDisposable
 
         using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
         {
-            ProjectVariables.Set(vault, "dev", "TOKEN", _value);
+            ProjectVariables.Set(vault, "hidden-project", "HIDDEN_TOKEN", "sk_live_names_from_the_app_sentinel");
+            ProjectVariables.Set(vault, "hidden-project", "hidden-stage", "HIDDEN_TOKEN", "another");
             vault.Save();
         }
 
@@ -39,60 +39,31 @@ public sealed class ProjectNamesFromTheAppTests : IDisposable
 
     public void Dispose() => _harness.Dispose();
 
-    private UnlockedOwner Owner(ApprovalAnswer answer) => UnlockedOwner.Start(_harness, _pipe, _master, answer);
-
-    /// <summary>The vault's claim, taken as the app takes it when it unlocks.</summary>
-    private VaultClaim Hold(OwnerKind holder)
+    [Theory]
+    [InlineData("project ls", "hidden-stage")]
+    [InlineData("project show hidden-project", "HIDDEN_TOKEN")]
+    [InlineData("project diff hidden-project", "hidden-stage")]
+    public async Task With_the_app_open_no_name_is_given_without_the_master_password(string verb, string named)
     {
+        await using var owner = UnlockedOwner.Start(_harness, _pipe, _master, ApprovalAnswer.ApprovedOnce);
         var home = KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]);
-        Assert.True(VaultClaim.TryAcquire(home, _harness.VaultPath, holder, out var claim, out var refusal), refusal);
-        return claim;
-    }
+        Assert.True(VaultClaim.TryAcquire(home, _harness.VaultPath, OwnerKind.DesktopApp, out var claim, out var refusal), refusal);
+        using var held = claim;
+        string[] args = [.. verb.Split(' '), "--vault", _harness.VaultPath];
 
-    [Fact]
-    public async Task The_project_verbs_that_read_names_open_the_vault_here_when_the_app_cannot_tell_whose_terminal_asks()
-    {
-        await using var owner = Owner(ApprovalAnswer.Denied);
-        owner.Peer = () => null;
-        _harness.Prompt.Enqueue(_master);
-
-        using (Hold(OwnerKind.DesktopApp))
-        {
-            _harness.AssertExit(0, _harness.Run("project", "ls", "--vault", _harness.VaultPath));
-        }
+        _harness.Prompt.Enqueue("not-the-master-password");
+        Assert.NotEqual(ExitCode.Success, _harness.Run(args));
 
         Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
-        Assert.Contains("a terminal it can tell is yours", _harness.Err, StringComparison.Ordinal);
-        Assert.Contains("dev", _harness.Out, StringComparison.Ordinal);
-    }
+        Assert.Empty(_harness.Out);
+        Assert.DoesNotContain("hidden-stage", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("HIDDEN_TOKEN", _harness.Err, StringComparison.Ordinal);
 
-    [Theory]
-    [InlineData("project ls", "dev")]
-    [InlineData("project show dev", "TOKEN")]
-    [InlineData("project diff dev", "has only the dev stage")]
-    public async Task With_the_app_open_the_project_verbs_that_read_names_ask_it_and_need_no_password(string verb, string shown)
-    {
-        await using var owner = Owner(ApprovalAnswer.Denied);
-        owner.Peer = () => PeerLineage.Read(500, "/usr/local/bin/keypaste", new Terminal(), _ => true);
+        _harness.ResetOutput();
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(ExitCode.Success, _harness.Run(args));
 
-        using (Hold(OwnerKind.DesktopApp))
-        {
-            _harness.AssertExit(0, _harness.Run([.. verb.Split(' '), "--vault", _harness.VaultPath]));
-        }
-
-        Assert.Empty(_harness.Prompt.PromptsSeen);
-        Assert.Contains(shown, _harness.Out, StringComparison.Ordinal);
-        Assert.DoesNotContain(_value, _harness.Out + _harness.Err, StringComparison.Ordinal);
-    }
-
-    private sealed class Terminal : IProcessTree
-    {
-        public ProcessFacts? Of(int pid) => pid switch
-        {
-            500 => new(500, "/usr/local/bin/keypaste", 400, 300),
-            400 => new(400, "/bin/zsh", 200, 200),
-            200 => new(200, "/Applications/iTerm.app/Contents/MacOS/iTerm2", 1, 100),
-            _ => null,
-        };
+        Assert.Contains(named, _harness.Out, StringComparison.Ordinal);
+        Assert.Equal(0, owner.Channel.EditsAsked);
     }
 }

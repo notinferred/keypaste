@@ -9,7 +9,7 @@ namespace Keypaste.Cli.Commands;
 
 /// <summary>Compares stages by name: <c>keypaste project diff &lt;project&gt; [&lt;stageA&gt; &lt;stageB&gt;]</c>.</summary>
 /// <remarks>
-/// Values are compared where the vault is open and never printed: a key is missing from one
+/// Values are compared in memory and never printed: a key is missing from one
 /// environment, unusable in one, or holds the value another environment holds. Two environments
 /// holding different values is what environments are for, so it is not a difference.
 /// </remarks>
@@ -51,7 +51,7 @@ internal static class ProjectDiffCommand
             return Fail(context, locateError);
         }
 
-        return OwnerProjects.Read("diff", path, line, context, new ProjectQuestion(given, Compares: true) { Stages = pair }, reading =>
+        return ProjectCommand.Read(path, line, context, new ProjectQuestion(given, Compares: true) { Stages = pair }, reading =>
         {
             if (reading.Projects is not [var listing])
             {

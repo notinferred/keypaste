@@ -107,7 +107,7 @@ The [desktop guide](desktop.md) describes what the person sees.
 
 ### keypaste project
 
-`project ls`, `show` and `diff` ask the app (`Cli/Commands/OwnerProjects.cs`, `Ipc/ApproverProtocol.Projects.cs`, `Ownership/SessionAuthority.Projects.cs`). Names, and which values two stages share, leave it unasked only to a terminal `Approval/OwnTerminal.cs` can tell is the person's, with no tool `Agents/AgentTools.cs` lists above it; `Core/Projects/ProjectReader.cs` reads them the same way in the app and in a vault opened by the command.
+`project ls`, `show` and `diff` open the vault with the master password whether or not the app has it open, and read the names through `Core/Projects/ProjectReader.cs`. The app gives a terminal no names: it can't tell a person from an agent typing there.
 
 ### Other verbs
 
