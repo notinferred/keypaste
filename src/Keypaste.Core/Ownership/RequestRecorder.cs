@@ -162,11 +162,25 @@ internal sealed class RequestRecorder(Func<AuditLog?> audit, Func<Vault?>? vault
     /// <returns>Whether it was written.</returns>
     internal bool Recorded(AuditRecord record) => TryAppend(record);
 
+    private AuditPlace Identified(AuditPlace place)
+    {
+        try
+        {
+            return vault?.Invoke() is { } open ? place.IdentifiedIn(open) : place;
+        }
+        catch (ObjectDisposedException)
+        {
+            // The vault locked meanwhile, and the line is still owed.
+            return place;
+        }
+    }
+
     private AuditRecord Attributed(AuditRecord record) => record with
     {
         Caller = record.Caller ?? PipeCaller.Current,
         Request = record.Request ?? AuditRequest.Current,
-        Args = record.Args.Place is { } place && vault?.Invoke() is { } open ? record.Args with { Place = place.IdentifiedIn(open) } : record.Args,
+        // Another vault's project may share its name with one here.
+        Args = record is { ReleasedFrom: null, Args.Place: { } place } ? record.Args with { Place = Identified(place) } : record.Args,
     };
 
     private bool TryAppendAll(IReadOnlyList<AuditRecord> records)
