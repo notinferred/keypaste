@@ -212,6 +212,9 @@
   <Style Selector="ctl|BoxedTable.load-lines">
     <Setter Property="Margin" Value="{StaticResource KpSeenListMargin}" />
   </Style>
+  <Style Selector="ItemsControl.agent-deeds Grid.recent-row">
+    <Setter Property="MinHeight" Value="{StaticResource KpAgentDeedHeight}" />
+  </Style>
   <Style Selector="TextBlock.recent-when">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />

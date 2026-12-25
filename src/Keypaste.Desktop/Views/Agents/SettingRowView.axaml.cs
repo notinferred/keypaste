@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Keypaste.Desktop.Controls;
@@ -33,7 +34,9 @@ internal sealed partial class SettingRowView : UserControl
     private void Offer()
     {
         _menu.ItemsSource = _row?.Choices;
-        _menu.FlyoutPresenterClasses.Set("answers", _row is { HasSigns: true });
+        var answers = _row is { HasSigns: true };
+        _menu.FlyoutPresenterClasses.Set("answers", answers);
+        _menu.Gap = (double)Application.Current!.FindResource(answers ? "KpAccessAnswersMenuGap" : "KpAccessMenuGap")!;
         _button.Flyout = _row is { HasMenu: true } ? _menu : null;
     }
 }

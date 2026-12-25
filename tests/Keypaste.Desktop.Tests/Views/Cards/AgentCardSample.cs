@@ -28,7 +28,9 @@ internal sealed class AgentCardSample : IDisposable
         CloudflareLogin = Access.Login("Personal", "Cloudflare login");
         GitHub = Access.Login("Personal", "GitHub login");
         Access.Key("shopfront", "dev", "PORT");
-        Password = Access.Key("shopfront", "production", "DATABASE_PASSWORD");
+        Access.Key("shopfront", "staging", "PORT");
+        Access.Key("shopfront", "production", "PORT");
+        Password = Access.Key("shopfront", "dev", "DATABASE_PASSWORD");
     }
 
     internal AccessVault Access { get; } = new();
@@ -98,12 +100,12 @@ internal sealed class AgentCardSample : IDisposable
 
     internal AgentAsk AddCron() => Ask(AskedFor.Add, "Needed to run the nightly job.", Shop, string.Empty, Unsaved("CRON_SECRET"));
 
-    internal AgentAsk AddCronAlsoInDev() => AddCron() with { In = Access.Place("shopfront", "production"), AlsoIn = "dev" };
+    internal AgentAsk AddCronAlsoInDev() => AddCron() with { In = Access.Place("shopfront", "staging"), AlsoIn = "dev" };
 
     internal AgentAsk Switch() => Ask(
         AskedFor.Replace,
         "The database accepts the new one.",
-        Access.Place("shopfront", "production"),
+        Shop,
         string.Empty,
         Password with { LastUsed = Clock.GetLocalNow().AddMinutes(-3) },
         Password with { LastUsed = Clock.GetLocalNow().AddMinutes(-1) });

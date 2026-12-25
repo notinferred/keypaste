@@ -18,12 +18,12 @@ internal sealed partial class WhenSheetViewModel : AgentSheetViewModel
         (_save, _close) = (save, close);
         Tiles =
         [
-            Tile("bell", WhenItAsks.EveryTime, now),
-            Tile("box", WhenItAsks.PerProject, now),
-            Tile("square-check", WhenItAsks.Picked, now),
-            Tile("lock-open", WhenItAsks.Never, now),
+            Tile("bell", WhenItAsks.EveryTime),
+            Tile("box", WhenItAsks.PerProject),
+            Tile("square-check", WhenItAsks.Picked),
+            Tile("lock-open", WhenItAsks.Never),
         ];
-        Chosen = now;
+        Take(now);
     }
 
     /// <summary>The four choices.</summary>
@@ -54,7 +54,16 @@ internal sealed partial class WhenSheetViewModel : AgentSheetViewModel
         _ => Strings.YouPick,
     };
 
-    private ChoiceTile Tile(string icon, WhenItAsks when, WhenItAsks now) => new(icon, Words(when), () => Chosen = when) { IsTaken = when == now };
+    private ChoiceTile Tile(string icon, WhenItAsks when) => new(icon, Words(when), () => Take(when));
+
+    private void Take(WhenItAsks when)
+    {
+        Chosen = when;
+        foreach (var tile in Tiles)
+        {
+            tile.IsTaken = tile.Name == Words(when);
+        }
+    }
 
     /// <summary>Saves what is chosen.</summary>
     [RelayCommand]

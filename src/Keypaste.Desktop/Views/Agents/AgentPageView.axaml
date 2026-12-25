@@ -70,7 +70,7 @@
             <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Today}" />
             <Button Grid.Column="1" Name="OpenLog" Classes="link label" Content="{x:Static res:Strings.ActivityLog}" Command="{Binding ShowLogCommand}" />
           </Grid>
-          <ItemsControl Name="TodayRows" Classes="recent-rows" ItemsSource="{Binding Today}">
+          <ItemsControl Name="TodayRows" Classes="recent-rows agent-deeds" ItemsSource="{Binding Today}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:AgentDeedRow">
                 <Grid Classes="recent-row" ColumnDefinitions="Auto,*,Auto">

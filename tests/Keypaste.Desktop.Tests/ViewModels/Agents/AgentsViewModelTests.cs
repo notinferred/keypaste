@@ -126,6 +126,7 @@ public sealed class AgentsViewModelTests
         {
             screen.Page!.ChangeWhenCommand.Execute(null);
             screen.When!.Tiles.Single(tile => tile.Name == name).IsTaken = true;
+            Assert.Equal(name, Assert.Single(screen.When.Tiles, tile => tile.IsTaken).Name);
             screen.When.SaveCommand.Execute(null);
             Assert.Null(screen.Sheet);
             Assert.Equal($"When it asks: {name}", screen.Page.WhenWords);

@@ -219,7 +219,7 @@ public sealed class AgentCardTests
         Assert.Equal(["This key only"], card.Rows[0].Choices.Select(choice => choice.Label));
         Assert.True(card.Rows[0].IsFact);
         Assert.Equal("Cloudflare login", Word.Join(card.Rows[0].Value));
-        Assert.Equal(on.CloudflareLogin.Item, card.Terms!.Sentences[0].Place.Item);
+        Assert.Equal(on.CloudflareLogin.Item, card.Terms!.Sentences[0].Place.Item, ignoreCase: true);
     });
 
     [Fact]

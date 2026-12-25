@@ -10,6 +10,7 @@
     <Setter Property="BoxShadow" Value="{DynamicResource KpShadowAgentCard}" />
   </Style>
   <Style Selector=".opaque Border.claim.agent-request">
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
     <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
   </Style>
   <Style Selector="StackPanel.agent-card">
@@ -130,6 +131,13 @@
   </Style>
   <Style Selector="UniformGrid.agent-card-answers">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardAnswersMargin}" />
+  </Style>
+  <!-- With no Details under them, the answers keep its gap. -->
+  <Style Selector="UniformGrid.agent-card-answers.last">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardLastAnswersMargin}" />
+  </Style>
+  <Style Selector="DockPanel.agent-card-foot">
+    <Setter Property="MinHeight" Value="{StaticResource KpAgentCardFootHeight}" />
   </Style>
   <Style Selector="ProgressBar.agent-card-time, DockPanel.agent-card-foot">
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />

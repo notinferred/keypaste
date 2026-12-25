@@ -64,7 +64,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.Make => ($"Make {ShownName.Of(key.Name)}?", [[new Word("in "), .. At(ask, key)]]),
             AskedFor.Add => ($"Add {ShownName.Of(key.Name)}", [[new Word("to "), .. At(ask, key)]]),
             AskedFor.Save => ($"Save {ShownName.Of(key.Name)}?", [[new Word("to "), .. At(ask, key)]]),
-            AskedFor.Rename => ("Rename this item?", [[Name(key.Title), new Word(" to "), Name(what)], [new Word("in "), .. Within(ask, key)]]),
+            AskedFor.Rename => ("Rename this item?", [Renamed(key.Title, what), [new Word("in "), .. Within(ask, key)]]),
             AskedFor.Edit => ("Edit this item?", [Beside(key.Title, " in ", Within(ask, key)), [Name(what)]]),
             AskedFor.Trash => ("Move this item to Trash?", [Beside(key.Title, " in ", Within(ask, key))]),
             AskedFor.DeleteForever => ("Delete this item forever?", [Beside(key.Title, " in ", Within(ask, key)), [new Word("Nothing brings it back.")]]),
@@ -127,6 +127,13 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
     // The place ends the line, so a long name gives way to it and never pushes it out of sight.
     private static IReadOnlyList<Word> Beside(string name, string join, IReadOnlyList<Word> place) =>
         [Name(name, Math.Max(_shortest, LineLength - place.Sum(word => word.Text.Length))), new Word(join), .. place];
+
+    // Each name takes what the other leaves of the line, and half of it when both are long.
+    private static IReadOnlyList<Word> Renamed(string name, string to)
+    {
+        const int room = LineLength - 4;
+        return [Name(name, Math.Max(room / 2, room - to.Length)), new Word(" to "), Name(to, Math.Max(room / 2, room - name.Length))];
+    }
 
     // A key that is released only by naming it is asked for by its own name, since its environment says nothing of it.
     private static string UseOf(AgentAsk ask, AskedKey key) => ask switch

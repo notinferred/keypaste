@@ -206,7 +206,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
         };
     }
 
-    // What the engine answers for a value nobody set anything exact for: in a project by its environment's kind, and outside every project.
+    // What the engine answers for a value nobody set anything exact for. What an environment says for using keys has a row of its own, so the rows for everything leave it out.
     private IEnumerable<AccessDecision> Probes(LinkedAccess access, AccessActions actions, AccessPlace place, IReadOnlyList<RuledType> kinds)
     {
         var action = actions.HasFlag(AccessActions.Use) ? AccessActions.Commands : OneOf(actions);
@@ -224,7 +224,7 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
             { Stages: StageKind.Development } => [Any("dev")],
             { Stages: StageKind.Production } => [Any("production")],
             { Stages: StageKind.Any } => [Any("dev"), Any("production")],
-            { InSight: true } when actions.HasFlag(AccessActions.Use) && kinds.Count == 0 => [null],
+            { InSight: true } when actions.HasFlag(AccessActions.Use) => [null],
             _ => [null, Any("dev"), Any("production")],
         };
         IReadOnlyList<string> folders = place.Folder is { } folder ? [folder] : [];
