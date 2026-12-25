@@ -59,7 +59,7 @@ public sealed class AccessAnswerModelTests
         HashSet<AccessRule> given = [];
         var stricterExample = string.Empty;
         var records = _projects.Select(name => new ProjectRecord(ProjectId(name), name, [.. _stages.Select(stage => new ProjectStageId(StageId(name, stage), stage))], [])).ToList();
-        var map = AccessMaps.Of(_vault, records, _held, _outer, _inner);
+        var map = AccessMaps.Of(_vault, records, [.. _held.Select(item => item with { Subjects = ["KEY", "OTHER"] })], _outer, _inner);
 
         for (var round = 0; round < 1500; round++)
         {

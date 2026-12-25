@@ -572,7 +572,8 @@ public static class ProjectRecords
             return false;
         }
 
-        var stageId = record.Stages.FirstOrDefault(held => string.Equals(held.Name, stage, StringComparison.Ordinal))?.Id;
+        // A stage removed and made again is in the record twice, under one name.
+        var stageId = new ProjectPlaces(Read(vault)).LiveNamed(project).SelectMany(place => place.LiveStages(stage)).FirstOrDefault()?.Id;
         var variableId = record.VariableId(uuid, field);
 
         if (stageId is null || variableId is null)

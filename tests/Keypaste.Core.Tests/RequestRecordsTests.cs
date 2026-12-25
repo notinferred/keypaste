@@ -174,7 +174,7 @@ public sealed class RequestRecordsTests : IDisposable
 
         Assert.Equal(AuditTools.Run, line.Tool);
         Assert.Equal(_client, line.Client);
-        Assert.Equal(AuditArgs.ForRun("env/acme-api/staging", "run the pending migration"), line.Args);
+        Assert.Equal(AuditArgs.ForRun("env/acme-api/staging", "run the pending migration") with { Place = new AuditPlace("acme-api", "staging") }, line.Args);
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, "a person approved this one run"), (line.Decision, line.Method, line.Reason));
         Assert.Equal(["env/acme-api/DATABASE_URL"], line.Entries!);
         Assert.Equal("npm run migrate", line.Command);
@@ -343,7 +343,7 @@ public sealed class RequestRecordsTests : IDisposable
 
         Assert.Equal(AuditTools.Run, line.Tool);
         Assert.Equal(new AuditClient(AuditActor.Terminal, "keypaste run --session", CoreInfo.Version, null), line.Client);
-        Assert.Equal(new AuditArgs { Entry = "env/acme-api/staging" }, line.Args);
+        Assert.Equal(new AuditArgs { Entry = "env/acme-api/staging", Place = new AuditPlace("acme-api", "staging") }, line.Args);
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, "2 variable(s)"), (line.Decision, line.Method, line.Reason));
         Assert.Equal(["env/acme-api/DATABASE_URL", "services/Stripe"], line.Entries!);
         Assert.Equal((_session, _vault), (line.Session, line.Vault));

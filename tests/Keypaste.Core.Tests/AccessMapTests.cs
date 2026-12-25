@@ -239,8 +239,8 @@ public sealed class AccessMapTests : IDisposable
     public void AnEmptyProject_KeepsItsYesUntilItIsDeleted(bool hadItems, bool isDeleted)
     {
         var project = hadItems ? "shop" : "new";
-        var place = PlaceOf(project);
         ProjectRecords.EnsurePlace(_vault, project, "prod");
+        var place = PlaceOf(project);
         var kept = Follow(Written(Yes(place), Yes(PlaceOf(project, "prod")) with { Id = "yes-prod" }) with { Seen = [.. AccessSentences.Defaults.Seen, new SightSentence("seen", _agent, place, Sight.Shown)] }).Sentences;
         Empty(project);
         kept = Follow(kept).Sentences;
@@ -348,16 +348,16 @@ public sealed class AccessMapTests : IDisposable
         Assert.True(Follow(first.Sentences).HasChanged);
     }
 
-    /// <summary>An item in Trash keeps the tag it had, so restoring it brings back a name that is no project's now.</summary>
+    /// <summary>An item in Trash keeps the tag it had, so restoring it brings back a name that is no project's now, while its link says which project that was.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void AnItemRestoredUnderAFormerName_IsAskedAbout(bool wasFollowedBetween)
+    public void AnItemRestoredUnderAFormerName_KeepsTheProjectsNever(bool wasFollowedBetween)
     {
         var (kept, item) = RestoredAfterRename(wasFollowedBetween, isNameTaken: false);
         var now = Follow(kept);
 
-        Assert.Equal(new AccessDecision(AccessRule.Ask, "never"), Asking(now, item).Decide(default));
+        Assert.Equal(new AccessDecision(AccessRule.Block, "never"), Asking(now, item).Decide(default));
         Assert.Equal(AccessRule.Block, Decide(now, Home("store")));
     }
 

@@ -29,7 +29,7 @@ public static class AccessConversion
             Access =
             [
                 .. AccessSentences.Defaults.Access,
-                .. Kept(rules.Rules).Select(rule => Says(rule.Agent, _ruled, In(rule, vault), rule.Type, rule.Rule)),
+                .. Kept(rules.Rules).Select(rule => Says(rule.Agent, _ruled, In(rule, vault, rules.Rules), rule.Type, rule.Rule)),
                 .. rules.Answers
                     .Where(answer => answer.Rule == AccessRule.Block)
                     .Select(answer => Says(answer.Agent, _ruled, new AccessPlace { Vault = vault, Item = answer.Item, Field = answer.Field }, null, AccessRule.Block)),
@@ -77,10 +77,10 @@ public static class AccessConversion
     }
 
     /// <summary>Where a rule holds. One in a project keeps to this vault, whose project of that name <see cref="LinkedAccess.Read"/> finds; every vault holds its own copy of a rule for them all.</summary>
-    private static AccessPlace In(TypeRule rule, string vault) => new()
+    private static AccessPlace In(TypeRule rule, string vault, IReadOnlyList<TypeRule> rules) => new()
     {
-        Vault = rule.ThisVault || rule.Project is not null ? vault : null,
-        Names = rule.Project is { } project ? new ProjectNames(project, null) { IsExpected = rule.ThisVault } : null,
+        Vault = rule.ThisVault ? vault : null,
+        Names = rule.Project is { } project ? new ProjectNames(project, null) { IsExpected = rules.Any(held => held.ThisVault && string.Equals(held.Project, project, StringComparison.Ordinal)) } : null,
     };
 
     private static AccessPlace In(string pattern, string vault) => EntryExposure.TryReadProject(pattern, out var project, out var stage, out var rest)
@@ -120,9 +120,13 @@ public static class AccessConversion
 
             var answer = deciding.Rule == AccessRule.Block ? AccessRule.Block : AccessRule.Ask;
 
-            if (Said(kept, scope) != answer || (answer == AccessRule.Block && deciding.SameScope(scope)))
+            // A project's rule is written for this vault's project alone, so one for every vault and one for this vault are one place there.
+            var written = scope with { ThisVault = scope.ThisVault || scope.Project is not null };
+
+            if (Said(kept, written) != answer || (answer == AccessRule.Block && deciding.SameScope(scope)))
             {
-                kept.Add(scope with { Rule = answer });
+                kept.RemoveAll(held => held.SameScope(written));
+                kept.Add(written with { Rule = answer });
             }
         }
 
