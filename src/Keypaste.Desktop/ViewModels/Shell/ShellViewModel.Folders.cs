@@ -51,8 +51,10 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>New folder… asks for a name and creates a folder directly in the vault.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAddFolder))]
     internal void NewFolder(VaultSection? vault) => AskFolderName(vault ?? VaultForItems, thenMoves: false);
+
+    private bool CanAddFolder(VaultSection? vault) => (vault ?? VaultForItems).CanChange;
 
     /// <summary>Move to folder's New folder…: makes a folder in the chosen items' vault and moves them into it.</summary>
     private void NewFolderForChosen() => AskFolderName(VaultOfChosen, thenMoves: true);
@@ -223,7 +225,7 @@ internal sealed partial class ShellViewModel
         RebuildSidebar();
         OnPropertyChanged(nameof(SelectedSidebarRow));
         OnPropertyChanged(nameof(SearchPlaceholder));
-        OnPropertyChanged(nameof(NewItemHeading));
+        NotifyNew();
     }
 
     /// <summary>Reports a folder's deletion with Undo, in the notice from any screen and as ⌘Z on Items.</summary>
@@ -328,7 +330,7 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>The + beside Smart groups: a new smart group in the vault in view.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanImport))]
     private void NewSmartGroup() => BeginSmartGroup(VaultForScreens, null);
 
     [RelayCommand]

@@ -80,26 +80,25 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         _post = post;
         _picker = picker;
 
-        foreach (var listed in ListedVaults)
-        {
-            listed.Edited += OnVaultEdited;
-            listed.Used += OnUsed;
-        }
-
         Table = table ?? TableStates.NewItems();
         Table.OrderChanged += OnOrderChanged;
 
-        BeginAddCommand = new RelayCommand(BeginAdd, () => !IsAdding);
-        BeginAddOfKindCommand = new RelayCommand<ItemTemplate>(BeginAddOfKind, _ => !IsAdding);
+        BeginAddCommand = _session.Changes.Command(BeginAdd, () => !IsAdding);
+        BeginAddOfKindCommand = _session.Changes.Command<ItemTemplate>(BeginAddOfKind, _ => !IsAdding);
         DeleteCommand = new AsyncRelayCommand(
             DeleteOrAskAsync,
-            () => Selected is not null && !IsConfirmingDelete);
+            () => Selected is not null && !IsConfirmingDelete && ChosenCanChange);
         ConfirmDeleteCommand = new AsyncRelayCommand(DeleteAsync, () => IsConfirmingDelete);
         CancelDeleteCommand = new RelayCommand(
             () => IsConfirmingDelete = false,
             () => IsConfirmingDelete);
 
-        DuplicateCommand = new AsyncRelayCommand(DuplicateAsync, () => Selected is not null);
+        DuplicateCommand = new AsyncRelayCommand(DuplicateAsync, () => Selected is not null && ChosenCanChange);
+
+        foreach (var listed in ListedVaults)
+        {
+            FollowVault(listed);
+        }
 
         Reload();
 
@@ -107,6 +106,17 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         {
             _activity.Changed += OnActivity;
             ApplyActivity();
+        }
+    }
+
+    private void FollowVault(AppVaultSession listed)
+    {
+        listed.Edited += OnVaultEdited;
+        listed.Used += OnUsed;
+
+        foreach (var command in (IRelayCommand[])[DeleteCommand, DuplicateCommand, MoveToCommand, NewFolderForChosenItemsCommand, BeginMoveCommand, UndoCommand])
+        {
+            listed.Changes.Follow(command);
         }
     }
 
@@ -220,8 +230,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         foreach (var listed in _alsoListed)
         {
-            listed.Edited += OnVaultEdited;
-            listed.Used += OnUsed;
+            FollowVault(listed);
         }
 
         if (_undo is { Vault.IsUnlocked: false })
@@ -693,7 +702,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     internal partial string? NoticeMachineName { get; private set; }
 
     /// <summary>Whether the last deletion can still be taken back from here.</summary>
-    internal bool CanUndo => _undo is not null;
+    internal bool CanUndo => _undo is { } last && (last.Vault ?? _session).Changes.Allowed;
 
     /// <summary>Whether the last change was a delete, which the notice's Restore link puts back.</summary>
     internal bool OffersRestore => _undo is { Restores: true };

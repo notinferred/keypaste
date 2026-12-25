@@ -26,8 +26,8 @@ internal sealed class PasswordRow : IRecommendationRow
 
         _sharers = sharers;
         OpenCommand = new RelayCommand(() => owner.Open(this));
-        ChangePasswordCommand = new RelayCommand(() => owner.ChangePassword(this));
-        DismissCommand = new AsyncRelayCommand(() => owner.DismissAsync(this));
+        ChangePasswordCommand = owner.Changes.Command(() => owner.ChangePassword(this));
+        DismissCommand = owner.Dismisses(() => owner.DismissAsync(this));
         ReviewAgainCommand = new RelayCommand(() => owner.ReviewAgain(this));
     }
 

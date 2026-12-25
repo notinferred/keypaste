@@ -32,6 +32,9 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
 
     internal virtual bool IsEditing => false;
 
+    /// <summary>Whether the row says why its save was refused; a named field's editor says it itself.</summary>
+    internal virtual bool HasSaveProblem => false;
+
     internal virtual bool IsShown => true;
 
     internal virtual bool ShowsValue => true;

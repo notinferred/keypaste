@@ -80,17 +80,18 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         }
 
         HeldAs = owner.HeldTypeOf(field.Name) is { } held && FieldTypes.Strictness(held) > FieldTypes.Strictness(Type) ? held : null;
-        AgentsGet = owner.AgentsGetLine(Type, Reference?.Shown);
+        // A reference that leads nowhere gives agents nothing, and its own words say why.
+        AgentsGet = Reference is { Source: null } ? null : owner.AgentsGetLine(Type, Reference?.Shown);
 
         CopyValueCommand = new AsyncRelayCommand(CopyAsync, () => Copies);
         OpenCommand = new AsyncRelayCommand(() => Owner.OpenFieldAsync(this), () => Type == FieldType.Url);
         WriteCommand = new AsyncRelayCommand(() => Owner.WriteToFieldAsync(this), () => Type == FieldType.Email);
         SaveCopyCommand = new AsyncRelayCommand(() => Owner.SaveCertificateCopyAsync(this), () => HasCertificateFacts);
         GoToSourceCommand = new RelayCommand(() => Owner.GoTo(Reference!.Source!), () => Reference?.Source is not null);
-        ToggleCommand = new AsyncRelayCommand(() => Owner.ToggleCheckboxAsync(this), () => Type == FieldType.Checkbox && !IsReadOnly);
-        ConfirmTypeCommand = new AsyncRelayCommand(() => Owner.ConfirmFieldTypeAsync(this), () => HeldAs is not null && !IsReadOnly);
-        GenerateCommand = new RelayCommand(() => Owner.GenerateField(this), () => !IsReadOnly && IsProtected);
-        RemoveCommand = new RelayCommand(() => Owner.BeginRemoveField(this), () => !IsReadOnly);
+        ToggleCommand = Owner.Changes.Command(() => Owner.ToggleCheckboxAsync(this), () => Type == FieldType.Checkbox && !IsReadOnly);
+        ConfirmTypeCommand = Owner.Changes.Command(() => Owner.ConfirmFieldTypeAsync(this), () => HeldAs is not null && !IsReadOnly);
+        GenerateCommand = Owner.Changes.Command(() => Owner.GenerateField(this), () => !IsReadOnly && IsProtected);
+        RemoveCommand = Owner.Changes.Command(() => Owner.BeginRemoveField(this), () => !IsReadOnly);
         TypeAndRulesCommand = new RelayCommand(() => Owner.OpenTypeAndRules(this));
     }
 

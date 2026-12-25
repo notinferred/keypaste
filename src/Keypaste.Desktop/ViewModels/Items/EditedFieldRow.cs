@@ -98,6 +98,12 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         };
         PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is nameof(HasNameProblem) or nameof(SaveProblem))
+            {
+                OnPropertyChanged(nameof(Problem));
+                OnPropertyChanged(nameof(HasProblem));
+            }
+
             if (e.PropertyName is nameof(Name) or nameof(IsProtected) or nameof(Text) or nameof(Type))
             {
                 OnPropertyChanged(nameof(IsChanged));
@@ -557,6 +563,15 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
     }
 
     internal bool HasNameProblem => ShownNameProblem is not null;
+
+    /// <summary>Why the last save of this field was refused, until the next one.</summary>
+    [ObservableProperty]
+    internal partial string? SaveProblem { get; set; }
+
+    /// <summary>What stands under the row.</summary>
+    internal string? Problem => ShownNameProblem ?? SaveProblem;
+
+    internal bool HasProblem => Problem is not null;
 
     /// <summary>Reject an unseen replacement or a short-lived code supplied in place of a setup key.</summary>
     internal string? ValueProblem() =>

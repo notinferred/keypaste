@@ -734,6 +734,11 @@ internal sealed partial class EntriesView : UserControl
 
         var row = next.GetSelfAndVisualAncestors().OfType<StyledElement>().Select(element => element.DataContext).OfType<EditedFieldRow>().FirstOrDefault();
 
+        if (((object?)row ?? next.FindAncestorOfType<FieldRow>(includeSelf: true)?.DataContext as BuiltInField) is { } field)
+        {
+            _detail?.KeyboardIn(field);
+        }
+
         if (ReferenceEquals(row, _keyboardRow))
         {
             return;

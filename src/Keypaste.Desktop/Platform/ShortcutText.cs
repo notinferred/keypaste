@@ -58,6 +58,9 @@ internal static partial class ShortcutText
     /// <summary>The Return key inside a sentence, by the name its keyboard gives it: on a Mac the sign a bundled typeface has.</summary>
     public static string ReturnKey => DrawnSystem.IsMac ? "↩" : "Enter";
 
+    /// <summary>The Return key named in a sentence about what pressing it does.</summary>
+    public static string ReturnKeyName => DrawnSystem.IsMac ? "Return" : "Enter";
+
     /// <summary>The library icon every button and menu row shows for Return on every system, since neither bundled typeface has the character.</summary>
     public const string ReturnIcon = "return";
 

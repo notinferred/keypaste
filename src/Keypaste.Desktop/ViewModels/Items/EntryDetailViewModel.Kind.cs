@@ -107,7 +107,7 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    private bool CanAddUser => Server is not null && _connection is not null;
+    private bool CanAddUser => CanChange && Server is not null && _connection is not null;
 
     private void ReadServer(Vault vault)
     {

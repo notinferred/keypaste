@@ -90,8 +90,11 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         _dismissalsPath = KeypasteHome.RecommendationsPath(home);
         _dismissalsReadable = RecommendationDismissals.TryLoad(_dismissalsPath, out _dismissals);
 
-        MoveSelectedCommand = new AsyncRelayCommand(() => MoveAsync([.. Rows.Where(row => row.IsSelected && !row.IsDismissed)]));
+        MoveSelectedCommand = Changes.Command(() => MoveAsync([.. Rows.Where(row => row.IsSelected && !row.IsDismissed)]));
         SelectAllCommand = new RelayCommand(SelectAll);
+        Changes.Follow(DismissFragileKeyFileCommand);
+        Changes.Follow(DismissKeyDerivationCommand);
+        Changes.Follow(AskStrengthenCommand);
 
         if (_preferences is not null)
         {
@@ -210,7 +213,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     [
         .. Passwords.Where(row => row.Finding.Shared is not null)
             .GroupBy(row => row.Finding.Shared)
-            .Select(cluster => new ReusedPassword([.. cluster])),
+            .Select(cluster => new ReusedPassword(this, [.. cluster])),
     ];
 
     // The kinds in the order one vault's list builds them.
@@ -1028,7 +1031,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         return name;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanDismiss))]
     private Task DismissFragileKeyFileAsync() => DismissAsync(FragileKeyFileDismissal(VaultKey()));
 
     [RelayCommand]
@@ -1037,7 +1040,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private Dismissal FragileKeyFileDismissal(string vaultKey) =>
         new(vaultKey, RecommendationDismissals.FragileKeyFile, RecommendationDismissals.FragileKeyFile, FragileKeyFile ?? string.Empty);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanDismiss))]
     private Task DismissKeyDerivationAsync() => DismissAsync(KeyDerivationDismissal(VaultKey()));
 
     [RelayCommand]
@@ -1046,7 +1049,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private Dismissal KeyDerivationDismissal(string vaultKey) =>
         new(vaultKey, RecommendationDismissals.KeyDerivation, RecommendationDismissals.KeyDerivation, WeakKeyDerivation?.Name ?? string.Empty);
 
-    [RelayCommand]
+    private bool CanStrengthen => Changes.Allowed;
+
+    [RelayCommand(CanExecute = nameof(CanStrengthen))]
     private void AskStrengthen()
     {
         ConfirmsStrengthen = true;
@@ -1224,6 +1229,14 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         _recheck?.Dispose();
         _check.Dispose();
     }
+
+    /// <summary>Whether the vault can be changed, and the commands here that change it.</summary>
+    internal VaultChanges Changes => _session.Changes;
+
+    // A dismissal is kept on this computer; only the first one changes the vault, which is given the key it is kept under.
+    private bool CanDismiss => Changes.Allowed || KeyNow() is not null;
+
+    internal AsyncRelayCommand Dismisses(Func<Task> dismiss) => Changes.Follow(new AsyncRelayCommand(dismiss, () => CanDismiss));
 
     private async Task DismissAsync(params IReadOnlyList<Dismissal> dismissals)
     {

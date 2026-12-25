@@ -134,6 +134,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         HardwareKeys = hardwareKeys;
         QuickUnlock = quickUnlock is null ? null : new QuickUnlockCopies(quickUnlock);
         Environments = new SessionEnvResolver(() => Lifetime, UnlockedFor, clock);
+        Changes = new VaultChanges(ReadOnlyNow);
     }
 
     /// <summary>The way to the internet a terminal's share takes through this session: the app's own, or one that reads this home's settings.</summary>
@@ -637,10 +638,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     /// <summary>
-    /// Why nothing in the open vault can be changed now, as a note says it, or null while its file may be written or none is open; asked of
-    /// the file each time, since it can be marked and unmarked while the vault is open.
+    /// Whether the open vault can be changed, and the commands that change it. The file is asked at the unlock, at the file watch's poll and
+    /// after a write that says something else, since it can be marked and unmarked while the vault is open.
     /// </summary>
-    internal string? ReadOnlyNote => Unlocked is not { WriteBlock: { } block } ? null : block switch
+    internal VaultChanges Changes { get; }
+
+    private string? ReadOnlyNow() => Unlocked is not { WriteBlock: { } block } ? null : block switch
     {
         VaultWriteBlock.Upgrade => Resources.Strings.ReadOnlyUntilUpgraded,
         VaultWriteBlock.Locked => Resources.Strings.ReadOnlyTheVaultFileIsLocked,
@@ -1804,6 +1807,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             LockedForWatch?.Invoke(this, EventArgs.Empty);
         }
 
+        Changes.Look();
         Opened?.Invoke(this, EventArgs.Empty);
 
         return UnlockOutcome.Opened;
@@ -2245,6 +2249,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         ArgumentNullException.ThrowIfNull(lifetime);
 
         var written = WriteMerging(lifetime, edit, changed, lockApart);
+        LookAfter(written.Outcome);
 
         if (!lockApart && written.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
         {
@@ -2252,6 +2257,15 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
 
         return written;
+    }
+
+    // A save that failed, or landed while the screens say it can't, knows more than the last look at the file.
+    private void LookAfter(WriteOutcome written)
+    {
+        if (written == WriteOutcome.Failed || (written == WriteOutcome.Saved && !Changes.Allowed))
+        {
+            Changes.Look();
+        }
     }
 
     /// <summary>Tells the person, once <paramref name="lifetime"/> has ended, that the lock lost a change asked under it.</summary>
@@ -2328,6 +2342,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
 
         Finish(merging);
+        LookAfter(written.Outcome);
 
         if (written.Outcome != WriteOutcome.Saved)
         {
@@ -3160,6 +3175,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         if (said is { } reason)
         {
+            Changes.Look();
             Locked?.Invoke(this, reason);
             LockedForWatch?.Invoke(this, EventArgs.Empty);
         }

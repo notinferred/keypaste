@@ -48,6 +48,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         _picker = picker;
         _paste = paste;
 
+        session.Changes.Follow(ChangeMethodCommand);
         ConfirmCommand = new AsyncRelayCommand(ChangeAsync, () => IsConfirming && !Busy);
         CancelCommand = new RelayCommand(BackToForm, () => IsConfirming && !Busy);
         ChooseKeyfileCommand = new AsyncRelayCommand(ChooseKeyfileAsync, () => IsEditing && _picker is not null);
@@ -233,8 +234,10 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(QuickUnlockOn));
     }
 
+    private bool CanChange => _session.Changes.Allowed;
+
     /// <summary>Opens one method's form in place, the change it starts already chosen: a new password, or a key file or YubiKey added where none is.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private void ChangeMethod(UnlockMethod method)
     {
         if (Busy || IsConfirming)

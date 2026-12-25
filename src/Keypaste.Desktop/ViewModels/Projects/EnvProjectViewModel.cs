@@ -106,21 +106,23 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         };
         ConfirmReplaceCommand = new AsyncRelayCommand(ConfirmReplaceAsync, () => Replacing is not null);
         CancelReplaceCommand = new RelayCommand(CancelReplace, () => Replacing is not null);
-        BeginAddProfileCommand = new RelayCommand(BeginAddProfile, () => !IsAddingProfile);
+        BeginAddProfileCommand = Changes.Command(BeginAddProfile, () => !IsAddingProfile);
         ConfirmAddProfileCommand = new RelayCommand(ConfirmAddProfile, () => IsAddingProfile);
         CancelAddProfileCommand = new RelayCommand(() => IsAddingProfile = false, () => IsAddingProfile);
         ShowKeysCommand = new RelayCommand(ShowKeys);
-        BeginRenameCommand = new RelayCommand(() => LeaveRow(Paste.Draft(), () =>
+        BeginRenameCommand = Changes.Command(() => LeaveRow(Paste.Draft(), () =>
         {
             Paste.Forget();
             BeginRename();
         }));
-        BeginRenameSelectedStageCommand = new RelayCommand(() => BeginRenameStage(SelectedProfile), () => !string.Equals(SelectedProfile, EnvProfileNames.Default, StringComparison.Ordinal));
+        BeginRenameSelectedStageCommand = Changes.Command(() => BeginRenameStage(SelectedProfile), () => !string.Equals(SelectedProfile, EnvProfileNames.Default, StringComparison.Ordinal));
         ConfirmRenameStageCommand = new AsyncRelayCommand(ConfirmRenameStageAsync, () => IsRenamingStage && StageRenameProblem is null);
         CancelRenameStageCommand = new RelayCommand(CancelRenameStage, () => IsRenamingStage);
         ConfirmRenameCommand = new AsyncRelayCommand(ConfirmRenameAsync, () => IsRenaming && RenameProblem is null);
         CancelRenameCommand = new RelayCommand(CancelRename, () => IsRenaming);
         ShowItemsCommand = new RelayCommand(ShowItems);
+        Changes.Follow(BeginDeleteCommand);
+        Changes.Follow(BeginRemoveSelectedStageCommand);
         CancelLooseningCommand = new RelayCommand(CancelLoosening, () => IsConfirmingLoosening);
 
         _screenChanged = imported is null ? ReloadWithProjects : () => { imported(); _projectsChanged(); };
@@ -224,6 +226,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal partial string? RecordNotice { get; private set; }
 
     internal bool HasRecordNotice => RecordNotice is not null;
+
+    /// <summary>Whether the project's vault can be changed, and the commands here that change it.</summary>
+    internal VaultChanges Changes => _session.Changes;
 
     [RelayCommand]
     private void DismissRecordNotice() => RecordNotice = null;
@@ -731,11 +736,11 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                     column.Name,
                     KeysOn(vault, entry, Name),
                     Elsewhere(entry, column.Name),
-                    new AsyncRelayCommand(() => TakeOutAsync(entry, column.Name)))
+                    Changes.Command(() => TakeOutAsync(entry, column.Name)))
                 {
                     FollowsAnother = index > 0,
                 })],
-                new RelayCommand(() => BeginAddEntry(column.Name)))),
+                Changes.Command(() => BeginAddEntry(column.Name)))),
         ];
     }
 
@@ -786,8 +791,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             {
                 ShowsDefault = _catalog?.Find(Name) is null && string.Equals(profile.Name, EnvProfileNames.Default, StringComparison.Ordinal),
                 IsRenaming = string.Equals(profile.Name, RenamingStage, StringComparison.Ordinal),
-                Rename = string.Equals(profile.Name, EnvProfileNames.Default, StringComparison.Ordinal) ? null : new RelayCommand(() => BeginRenameStage(profile.Name)),
-                Remove = CanRemoveStage(profile.Name) ? new RelayCommand(() => BeginRemoveStage(profile.Name)) : null,
+                Rename = string.Equals(profile.Name, EnvProfileNames.Default, StringComparison.Ordinal) ? null : Changes.Command(() => BeginRenameStage(profile.Name)),
+                Remove = CanRemoveStage(profile.Name) ? Changes.Command(() => BeginRemoveStage(profile.Name)) : null,
                 MissingCount = Rows.Count(row => row.Cells.Any(cell => cell.IsMissing && string.Equals(cell.Profile, profile.Name, StringComparison.Ordinal))),
             }),
         ];
@@ -805,7 +810,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 state,
                 known?.Problems ?? [],
                 variable,
-                new RelayCommand(() => Act(key, profile, state)))
+                state == EnvCellState.Missing ? Changes.Command(() => Act(key, profile, state)) : new RelayCommand(() => Act(key, profile, state)))
             {
                 Sources = [.. sources.Select(EntryName.Shown)],
                 SourceTitles = [.. sources.Select(TitleOf)],
@@ -818,7 +823,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                         TitleOf(holder.Source.Entry),
                         known.HolderOrigins.ElementAtOrDefault(index) ?? string.Empty,
                         known.Picked && sources is [var answers] && string.Equals(answers.Uuid, holder.Item, StringComparison.Ordinal),
-                        new AsyncRelayCommand(() => PickItemAsync(new EnvClash(Name, profile, key, holders), index))))]
+                        Changes.Command(() => PickItemAsync(new EnvClash(Name, profile, key, holders), index))))]
                     : [],
             };
         }
