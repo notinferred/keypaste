@@ -46,7 +46,7 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal(["protected", "KeePassXC"], detail.Fields.Select(field => field.Kind));
         Assert.All(detail.Fields, field => Assert.Equal(EntryFieldRow.MaskWidth, field.MaskedLength));
         Assert.False(detail.Fields[1].GenerateCommand.CanExecute(null));
-        Assert.False(detail.Fields[1].RemoveCommand.CanExecute(null));
+        Assert.False(detail.Fields[1].RemoveCommand!.CanExecute(null));
         Assert.Equal("4321", detail.Fields[0].Reveal());
     }
 
@@ -190,7 +190,7 @@ public sealed class EntryFieldsTests : IDisposable
         var detail = context.Open(_checking);
         var revisions = Revisions();
 
-        detail.Fields.Single(field => field.Name == "PIN").RemoveCommand.Press();
+        detail.Fields.Single(field => field.Name == "PIN").RemoveCommand!.Press();
         Assert.True(detail.IsRemovingField);
         Assert.Equal(revisions, Revisions());
 

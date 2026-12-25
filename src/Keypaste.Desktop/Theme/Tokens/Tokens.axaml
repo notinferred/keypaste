@@ -523,6 +523,11 @@
   <!-- A Details line of its own, 2 above and below; a generated password's parts 2 apart. -->
   <Thickness x:Key="KpDetailsValueLineMargin">0,2</Thickness>
   <x:Double x:Key="KpLetterSpacingSetupCode">0.96</x:Double>
+  <!-- The question before a field is deleted, 300 wide: its lines 4 apart, its buttons 12 under them. -->
+  <x:Double x:Key="KpDeleteAskWidth">300</x:Double>
+  <Thickness x:Key="KpDeleteAskPad">14,12</Thickness>
+  <x:Double x:Key="KpDeleteAskSpacing">4</x:Double>
+  <Thickness x:Key="KpDeleteAskButtonsMargin">0,8,0,0</Thickness>
   <x:Double x:Key="KpTypeAndRulesWidth">460</x:Double>
   <Thickness x:Key="KpTypeAndRulesPad">16,14</Thickness>
   <x:Double x:Key="KpTypeAndRulesSpacing">10</x:Double>

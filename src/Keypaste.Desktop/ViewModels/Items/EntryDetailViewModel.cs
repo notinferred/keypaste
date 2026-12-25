@@ -523,7 +523,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRemovingField), nameof(RemoveFieldPrompt))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmRemoveFieldCommand), nameof(CancelRemoveFieldCommand))]
-    internal partial EntryFieldRow? RemovingField { get; private set; }
+    internal partial ItemField? RemovingField { get; private set; }
 
     internal bool IsRemovingField => RemovingField is not null;
 
@@ -1089,7 +1089,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     /// <summary>Asks whether to remove one field.</summary>
-    internal void BeginRemoveField(EntryFieldRow row) =>
+    internal void BeginRemoveField(ItemField row) =>
         LeavingFieldForm(() =>
         {
             CloseTotpForms();
@@ -2235,10 +2235,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-        var field = row.Name;
         var shown = row.DisplayName;
 
-        if (await WriteAsync((vault, name) => vault.RemoveField(name, field), $"{shown} is no longer on this item.").ConfigureAwait(true))
+        if (await WriteAsync((vault, name) => row.RemoveFrom(vault, name), $"{shown} is no longer on this item.").ConfigureAwait(true))
         {
             RemovingField = null;
 

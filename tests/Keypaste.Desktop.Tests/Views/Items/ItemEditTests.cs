@@ -879,12 +879,25 @@ public sealed class ItemEditTests
         Assert.True(entries.Detail!.IsRemovingField, "Delete did not ask first");
         Assert.Equal("Delete Region?", entries.Detail.RemoveFieldPrompt);
         shell.Settle();
-        var card = Assert.Single(shell.Window.GetVisualDescendants().OfType<Card>(), panel => panel.IsEffectivelyVisible);
-        Assert.Contains("danger", card.Classes);
-        Assert.Same(entries.Detail.CancelRemoveFieldCommand, FormKeys.GetCancel(card));
-        Assert.Null(FormKeys.GetConfirm(card));
-        var remove = Assert.Single(card.GetVisualDescendants().OfType<Button>(), button => button.Command == entries.Detail.ConfirmRemoveFieldCommand);
-        Assert.True(remove.IsEffectivelyVisible);
+        var ask = shell.Named<Border>("DeleteField");
+        Assert.Contains(ask.GetVisualDescendants().OfType<TextBlock>(), line => line.Text == "It stays in the item's history.");
+        Assert.Null(FormKeys.GetConfirm(ask));
+        Assert.True(shell.Named<Button>("ConfirmDeleteField").IsEffectivelyVisible);
+        // Under its row, never over what it asks about.
+        Assert.True(ask.TranslatePoint(default, shell.Window)!.Value.Y >= row.TranslatePoint(new Point(0, row.Bounds.Height), shell.Window)!.Value.Y);
+
+        // Return and Escape both keep the field, and give the keyboard back to its row.
+        Assert.True(shell.Named<Button>("KeepField").IsFocused, "Cancel does not hold the keyboard over a removal");
+        foreach (var keep in new[] { PhysicalKey.Enter, PhysicalKey.Escape })
+        {
+            Press(shell, keep);
+            Assert.False(entries.Detail.IsRemovingField);
+            shell.Settle();
+            Assert.True(row.IsFocused, $"{keep} left the keyboard on {shell.Window.FocusManager?.GetFocusedElement()}");
+            Press(shell, PhysicalKey.Delete);
+            shell.Settle();
+        }
+
         entries.Detail.ConfirmRemoveFieldCommand.Press();
         shell.Settle();
 
@@ -912,6 +925,79 @@ public sealed class ItemEditTests
             Assert.Equal(RenderedShell.PlainFieldValue, file.ReadField(_github, "Region"));
         }
     });
+
+    /// <summary>KeePass keeps its standard fields on every item, so deleting one empties it: it asks as an added field does, keeps the old value in history and Undo brings it back. The password isn't deleted.</summary>
+    [Theory]
+    [InlineData("UsernameRow", "Username")]
+    [InlineData("UrlRow", "Website")]
+    [InlineData("NotesRow", "Notes")]
+    public Task Deleting_a_standard_field_empties_it_and_Undo_brings_it_back(string rowName, string label) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-delete-standard-", vault => vault.UpdateEntry(vault.Find(_github)! with { Notes = "A note", Url = "https://github.com" }));
+        var entries = OpenGithub(shell);
+        var (before, versions) = (Standard(shell), Versions(shell));
+
+        shell.Named<FieldRow>(rowName).Focus(NavigationMethod.Tab);
+        Press(shell, PhysicalKey.Delete);
+        Assert.Equal($"Delete {label}?", entries.Detail!.RemoveFieldPrompt);
+        Assert.Equal(before, Standard(shell));
+
+        entries.Detail.ConfirmRemoveFieldCommand.Press();
+        shell.Settle();
+        Assert.Equal(before with { Item1 = rowName == "UsernameRow" ? "" : before.Item1, Item2 = rowName == "UrlRow" ? "" : before.Item2, Item3 = rowName == "NotesRow" ? "" : before.Item3 }, Standard(shell));
+        Assert.Equal(versions + 1, Versions(shell));
+
+        entries.UndoCommand.Press();
+        shell.Settle();
+        Assert.Equal(before, Standard(shell));
+        Assert.False(entries.Detail!.DeleteFieldCommand.CanExecute(entries.Detail.PasswordField));
+    });
+
+    /// <summary>In a zoomed window whose pane scrolls, the question opens against its row, which stays where it was as the question takes the keyboard.</summary>
+    [Fact]
+    public Task The_question_before_a_delete_leaves_its_row_where_it_was() => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(200);
+
+        try
+        {
+            using var shell = new RenderedShell("keypaste-edit-delete-scrolled-", vault => vault.UpdateEntry(vault.Find(_github)! with { Notes = "A note", Url = "https://github.com" }));
+            shell.Window.Width = 1440;
+            shell.Window.Height = 1040;
+            OpenGithub(shell);
+            var row = shell.Named<FieldRow>("UrlRow");
+            row.Focus(NavigationMethod.Tab);
+            shell.Settle();
+            var stood = Top(row, 0);
+
+            Press(shell, PhysicalKey.Delete);
+            shell.Settle();
+
+            var ask = shell.Named<Border>("DeleteField");
+            Assert.True(shell.Named<Button>("KeepField").IsFocused);
+            Assert.Equal(stood, Top(row, 0));
+            Assert.InRange(Top(ask, 0) - Top(row, row.Bounds.Height), 0, row.Bounds.Height);
+
+            double Top(Visual shown, double under) => shown.TranslatePoint(new Point(0, under), shell.Window)!.Value.Y;
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+    });
+
+    private static (string, string, string) Standard(RenderedShell shell)
+    {
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        var item = file.Find(_github)!;
+        return (item.Username, item.Url, item.Notes);
+    }
+
+    private static int Versions(RenderedShell shell)
+    {
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        return file.ReadHistory(_github)!.Count;
+    }
 
     /// <summary>A field in Edit takes no Delete: the key edits its value.</summary>
     [Fact]

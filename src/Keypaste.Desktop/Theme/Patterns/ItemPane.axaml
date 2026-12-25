@@ -660,6 +660,19 @@
     <Setter Property="MaxWidth" Value="{StaticResource KpCardWidth}" />
   </Style>
 
+  <!-- Whether to delete a field: the question, that its history keeps it, and Cancel and Delete at the right. -->
+  <Style Selector="Border.delete-ask">
+    <Setter Property="ctl:ShadowRoom.Of" Value="{StaticResource KpMenuShadowRoom}" />
+    <Setter Property="Width" Value="{StaticResource KpDeleteAskWidth}" />
+    <Setter Property="Padding" Value="{StaticResource KpDeleteAskPad}" />
+  </Style>
+  <Style Selector="Border.delete-ask > StackPanel">
+    <Setter Property="Spacing" Value="{StaticResource KpDeleteAskSpacing}" />
+  </Style>
+  <Style Selector="Border.delete-ask StackPanel.form-buttons">
+    <Setter Property="Margin" Value="{StaticResource KpDeleteAskButtonsMargin}" />
+  </Style>
+
   <!-- Type and rules: a surface popover, the field's name as its title, its parts 10 apart. -->
   <Style Selector="Border.type-and-rules">
     <Setter Property="Width" Value="{StaticResource KpTypeAndRulesWidth}" />

@@ -354,7 +354,7 @@ public sealed class EachFactOnceTests
 
         foreach (var (name, press) in new (string, Action)[]
         {
-            ("Remove", () => token.RemoveCommand.Press()),
+            ("Remove", () => token.RemoveCommand!.Press()),
             ("Generate", () => token.GenerateCommand.Press()),
             ("Edit", () => detail.EditCommand.Press()),
         })
