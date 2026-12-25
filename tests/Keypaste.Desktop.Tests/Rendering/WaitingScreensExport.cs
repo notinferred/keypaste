@@ -62,6 +62,13 @@ public sealed class WaitingScreensExport
         shell.Current = Destinations.Of(DestinationKind.Settings);
         shell.Current = Destinations.Of(DestinationKind.AgentActivity);
         Draw("4-on-the-new-page");
+        window.Width = 820;
+        Draw("8-narrow-bar");
+        var agents = shell.FootPlaces.Single(place => place.Destination.Kind == DestinationKind.AgentActivity);
+        (agents.HasAgentMark, agents.DotDanger) = (true, true);
+        WindowInput.Drain();
+        ScreenDrawing.Save(window, output!, "8-narrow-bar-refusing", sheet: true);
+        (agents.HasAgentMark, agents.DotDanger, window.Width) = (false, false, 1280);
 
         await OpenedAsync(0, "5-run-card-from-the-list");
         await OpenedAsync(1, "5-save-card-from-the-list");

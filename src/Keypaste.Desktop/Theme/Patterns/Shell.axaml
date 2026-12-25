@@ -203,10 +203,11 @@
     <Setter Property="Margin" Value="{StaticResource KpPlaceCountMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <!-- At the bottom, as the agent mark and the warning are at the top. -->
+  <!-- In the bottom corner at the start, as the agent mark and the warning run down the end. -->
   <Style Selector="Border.waiting-badge.on-rail">
     <Setter Property="Margin" Value="0" />
-    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Padding" Value="{StaticResource KpWaitingBadgeRailPadding}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
   </Style>
   <Style Selector="Border.waiting-badge > TextBlock">
