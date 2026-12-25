@@ -558,7 +558,7 @@
               <!-- In a stack, so its height is never offered: a grid offered a new height as a child narrows keeps its old columns (Avalonia 12). -->
               <StackPanel DockPanel.Dock="Top" ZIndex="1">
               <Border x:Name="ItemHeader" Classes="item-header">
-                <Grid ColumnDefinitions="Auto,*,Auto">
+                <ctl:ItemHeaderLine ColumnDefinitions="Auto,*,Auto">
                   <ctl:IconTile x:Name="ItemTile" Classes.warn="{Binding CertificateExpiresSoon}" Icon="{Binding KindIcon}" Website="{Binding Url}" ToolTip.Tip="{Binding KindLabel}" />
                   <StackPanel Grid.Column="1" Classes="item-heading">
                     <Panel Classes="title-cells">
@@ -621,7 +621,7 @@
                   </Button.IsVisible>
                   <StackPanel Classes="icon-words">
                     <ctl:KpIcon Classes="small" Icon="copy" />
-                    <TextBlock Text="{x:Static res:Strings.CopyAsDotEnv}" />
+                    <TextBlock Classes="gives-way" Text="{x:Static res:Strings.CopyAsDotEnv}" />
                   </StackPanel>
                 </Button>
                 <!-- A private key's public half is copied from here, once, since the key's own row offers nothing (final F2-2). -->
@@ -636,7 +636,7 @@
                   </Button.IsVisible>
                   <StackPanel Classes="mark-words">
                     <ctl:KpIcon Classes="small" Icon="copy" VerticalAlignment="Center" />
-                    <TextBlock Text="{x:Static res:Strings.CopyPublicKey}" VerticalAlignment="Center" />
+                    <TextBlock Classes="gives-way" Text="{x:Static res:Strings.CopyPublicKey}" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
                 <!-- The history in place of the fields (DESIGN 208): its one way back. -->
@@ -778,7 +778,7 @@
                     </StackPanel>
                   </Border>
                 </Popup>
-                </Grid>
+                </ctl:ItemHeaderLine>
               </Border>
               </StackPanel>
               <!-- The vault can't be changed from here: one line across the pane says why, and no field opens for editing (final 407). -->

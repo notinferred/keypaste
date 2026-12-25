@@ -466,6 +466,10 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpItemToolbarSpacing}" />
   </Style>
+  <!-- A button that shows its icon alone, where the item's name needs the room its words take. -->
+  <Style Selector="StackPanel.item-toolbar > Button.icon TextBlock.gives-way">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
   <!-- While a save runs its controls are off, but what is being saved reads as it did: only Save looks off. -->
   <Style Selector="DockPanel.saving TextBox:disabled">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
