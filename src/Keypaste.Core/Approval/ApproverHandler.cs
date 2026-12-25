@@ -168,11 +168,8 @@ public sealed partial class ApproverHandler
 
         if (_rules.TryRead(out var after, out _))
         {
-            // A key naming no field, such as a run's, is held back whatever a sentence says.
-            if (before?.Sentences != after.Sentences)
-            {
-                _gate.ClearCooldowns(key => key.Contains('|', StringComparison.Ordinal));
-            }
+            // An expired refusal holds nothing back and IsInCooldown drops it, so only a standing one has its entry resolved.
+            _gate.ClearCooldowns(key => _gate.IsInCooldown(key) && Moved(before, after, key));
 
             _untilLocked.EndMoved(after);
         }
@@ -202,6 +199,33 @@ public sealed partial class ApproverHandler
         }
 
         return true;
+    }
+
+    /// <summary>Whether a change to the rules moved how a refused field is decided, for any agent; never for a key naming no field, such as a run's.</summary>
+    private bool Moved(AgentRules? before, AgentRules after, string cooldownKey)
+    {
+        var bar = cooldownKey.IndexOf('|', StringComparison.Ordinal);
+
+        if (bar < 0 || before?.Sentences == after.Sentences || !_source.TryResolve(cooldownKey[..bar], out var name, out _))
+        {
+            return false;
+        }
+
+        if (before is null || !_source.TryLink(before.Sentences, out var held, out _) || !_source.TryLink(after.Sentences, out var now, out _))
+        {
+            return true;
+        }
+
+        var subject = RequestSubject.Parse(cooldownKey[(bar + 1)..]);
+
+        return after.Agents.Select(agent => agent.Name).Append(null).Any(label =>
+            new[] { AskedFor.Read, AskedFor.Command }.Any(asked => Decided(held, before, label, asked) != Decided(now, after, label, asked)));
+
+        (AccessRule Rule, string? By) Decided(LinkedAccess linked, AgentRules rules, string? label, AskedFor asked)
+        {
+            var decided = Decide(new AgentAccess(linked, rules, label, [], _gate.Now), asked, name, subject);
+            return (decided.Rule, decided.Said?.Id);
+        }
     }
 
     /// <summary>The type that decides one field of an entry, read without reading the field's value.</summary>

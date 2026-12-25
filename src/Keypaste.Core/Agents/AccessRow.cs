@@ -37,7 +37,7 @@ public sealed record AccessRow(IReadOnlyList<Word> Name, AccessActions Actions, 
     public string Except { get; init; } = string.Empty;
 
     /// <summary>What tells it from the other rows, whatever its answer is.</summary>
-    public string Key => $"{Place.Vault} {Place.Project} {Place.Stage} {Place.Stages} {Place.Folder} {Place.Item} {Place.Field} {Place.Pattern} {Place.Names?.Project} {Place.InSight}|{Actions}|{string.Join(' ', Kinds.Select(kind => kind.Token))}";
+    public string Key => $"{Place.Vault} {Place.Project} {Place.Stage} {Place.Stages} {Place.Folder} {Place.Item} {Place.Field} {Place.Fields} {Place.Pattern} {Place.Names?.Project} {Place.InSight}|{Actions}|{string.Join(' ', Kinds.Select(kind => kind.Token))}";
 
     /// <summary>The answer in words.</summary>
     public string AnswerWords => FollowsUse ? "Follows the project" : AsksOnce ? "Asks once" : SettingWords.Answer(Answer);

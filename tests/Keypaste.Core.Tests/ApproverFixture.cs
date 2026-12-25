@@ -95,7 +95,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
         linked = Locked ? null : AccessMaps.Of(
             Vault,
             [],
-            [.. names.Select(name => new MappedItem(name.Uuid!.ToLowerInvariant(), name, Tags(name), [name.GroupPath]))],
+            [.. names.Select(name => new MappedItem(name.Uuid!.ToLowerInvariant(), name, Tags(name), [name.GroupPath]) { Subjects = [RequestSubject.OfField("STRIPE_SECRET_KEY")] })],
             [.. names.Select(name => name.GroupPath).Distinct()]).Follow(sentences);
         failure = Locked ? CredentialFailure.VaultLocked : CredentialFailure.None;
         return linked is not null;

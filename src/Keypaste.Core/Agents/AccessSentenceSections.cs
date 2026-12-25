@@ -141,7 +141,7 @@ internal sealed class AccessSentenceSections
             case _access:
                 var actions = section.List("may").Select(word => _actions.FirstOrDefault(each => each.Word == word).Action).ToList();
                 var kind = section.Text("type") is not { } token ? (RuledType?)null : RuledType.TryParse(token, out var type) ? type : section.Wrong<RuledType>();
-                _said.Add(Completed(new AccessSentence(id, Asker(section), actions.Aggregate(AccessActions.None, (one, other) => one | other), Place(section), kind, section.OneOf("answer", _answers) ?? section.Wrong<AccessRule>()) { Picks = section.Has("picks") ? section.List("picks") : [] }, section));
+                _said.Add(Completed(new AccessSentence(id, Asker(section), actions.Aggregate(AccessActions.None, (one, other) => one | other), Place(section), kind, section.OneOf("answer", _answers) ?? section.Wrong<AccessRule>()) { Picks = section.Has("picks") ? section.List("picks") : (IReadOnlyList<string>)[] }, section));
                 section.Refuse(actions.Count == 0 || actions.Contains(AccessActions.None));
                 break;
             case _sight:

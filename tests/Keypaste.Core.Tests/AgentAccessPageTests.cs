@@ -42,6 +42,23 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal("All projects", SeenChoice.Of(_vault.Current, _claude).Words());
     }
 
+    /// <summary>What a Block on a kind of field became has a row of its own, and an answer for all reading leaves it.</summary>
+    [Fact]
+    public void A_never_from_an_earlier_block_is_a_row_and_only_its_own_row_ends_it()
+    {
+        Convert(new EarlierRule(null, EarlierCategory.Variable, AccessRule.Block), new EarlierRule(null, EarlierCategory.Password, AccessRule.Block));
+        Assert.Equal(["Keys in projects: Never", "Passwords: Never"], Page().CanUse().Where(row => row.Place.Fields is not null).Select(Line));
+        Assert.Equal(["Keys in projects: Never", "Passwords: Never"], Page().Doing(AccessActions.Read).Where(row => row.Place.Fields is not null).Select(Line));
+
+        var reading = Page().Doing(AccessActions.Read);
+        _vault.Keep(Page().Answer(reading[0], AccessRule.Ask, null)(_vault.Current));
+        Assert.Equal(AccessRule.Block, new AgentAsk(_claude, "Claude Code", AskedFor.Read, [_database]).Decide(_vault.Current, _now).Answer);
+
+        _vault.Keep(Page().Answer(reading.Single(row => row.Place.Fields == FieldGroup.ProjectKeys), AccessRule.Ask, null)(_vault.Current));
+        Assert.Equal(AccessRule.Ask, new AgentAsk(_claude, "Claude Code", AskedFor.Read, [_database]).Decide(_vault.Current, _now).Answer);
+        Assert.Equal(AccessRule.Block, new AgentAsk(_claude, "Claude Code", AskedFor.Command, [_database]) { In = _vault.Place("keypaste-services", "dev"), What = "npm run x" }.Decide(_vault.Current, _now).Answer);
+    }
+
     [Fact]
     public void A_yes_from_a_card_is_a_row_of_its_own()
     {
@@ -581,12 +598,13 @@ public sealed class AgentAccessPageTests : IDisposable
             && (row.Kinds.Count == 0 || row.Kinds.Any(kind => kind.Type == probe.Kind && !kind.SetupKey))
             && (place.Item is null || string.Equals(place.Item, at.Key?.Item, StringComparison.OrdinalIgnoreCase))
             && (place.Field is null || place.Field.Name == at.FieldName)
+            && (place.Fields is not { } fields || (fields == FieldGroup.Passwords ? at.FieldName == "password" : fields == FieldGroup.ProjectKeys && at.Project is not null && RequestSubject.OfField(at.FieldName).IsCustom))
             && ((place.Project is null && place.Names is null) || (at.Project is { } project && (place.Project == _vault.Place(project, "dev").ProjectId || place.Names?.Project == project)))
             && (place.Stage is null || (at is { Key: not null, Project: { } its } && place.Stage == _vault.Place(its, at.Environment!).EnvironmentId))
             && place.Stages switch { null => true, StageKind.None => at.Project is null, StageKind.Any => at.Project is not null, StageKind.Production => IsProduction(at), _ => at.Project is not null && !IsProduction(at) };
     }
 
-    private static int Rank(AccessPlace place) => place switch { { Field: not null } => 5, { Item: not null } => 4, { Stage: not null } => 3, { Project: not null } or { Names: not null } => 2, { Stages: not null } => 1, _ => 0 };
+    private static int Rank(AccessPlace place) => place switch { { Field: not null } => 5, { Item: not null } => 4, { Stage: not null } => 3, { Project: not null } or { Names: not null } or { Fields: not null } => 2, { Stages: not null } => 1, _ => 0 };
 
     // Whether a place lies within another. A project and a kind of environment don't hold each other, so the stricter of the two answers.
     private static bool IsInside(AccessPlace place, AccessPlace other) => Rank(other) switch

@@ -56,6 +56,7 @@ public sealed class FindToolTests
     {
         await using var harness = new McpHarness();
         harness.Approver.Found = new FindReply(false, [], "this agent isn't connected in this vault", true) { Refusal = AuditMethod.NotConnected };
+        harness.Approver.Names = new NamesReply(false, [], "this agent isn't connected in this vault", true) { Refusal = AuditMethod.NotConnected };
         harness.Approver.StartApproving();
         var client = await harness.StartAsync();
 

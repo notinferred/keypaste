@@ -11,7 +11,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// Kept answers on the request path, with a real vault, the owner's own authority and log, and only the person faked.
-/// The most specific answer decides, an item's field, then what the agent may do, then what all agents may; a never wins over each,
+/// The most specific answer decides, an item's field, then what the agent may do, then what all agents may; a never wins over another answer for the same place,
 /// removing an answer asks again, and a lock releases nothing.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -98,16 +98,19 @@ public sealed class RememberedAnswerRequestTests : IDisposable
         Assert.Equal([("granted", "allowed"), ("denied", "prompt"), ("granted", "allowed")], Lines());
     }
 
-    /// <summary>A never wins over an answer for a smaller place, a kept one included.</summary>
+    /// <summary>A never for the same field wins over a kept answer; one for a wider place gives way to it, as any more exact sentence does.</summary>
     [Fact]
     public async Task A_never_refuses_what_a_kept_answer_allows()
     {
         _rules.Rules = TestRules.Open.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, Password, agent: _agent).Saying(AccessActions.Read, AccessRule.Block, agent: _agent);
-
+        var kept = await RequestAsync("work/github", "password");
+        _rules.Rules = _rules.Rules.SayingIn(_vault, AccessActions.Read, AccessRule.Block, Password, agent: _agent);
         var reply = await RequestAsync("work/github", "password");
 
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (kept.Decision, kept.Method));
+
         Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (reply.Decision, reply.Method, reply.Value));
-        Assert.Equal("the person set Read values to Never for this agent, for everything", reply.Reason);
+        Assert.Equal("the person set Read values to Never for this agent, for this field", reply.Reason);
         Assert.Equal(0, _channel.Asked);
     }
 
@@ -229,11 +232,12 @@ public sealed class RememberedAnswerRequestTests : IDisposable
     public async Task Always_allow_on_a_pick_by_another_name_keeps_the_first()
     {
         PickBobAlways();
-
         await RequestAsync("services/Mail", "password");
-        await RequestAsync("Mail", "password");
+        RenameTheFolder("services", "accounts");
+        await RequestAsync("accounts/Mail", "password");
+        var second = await RequestAsync("accounts/Mail", "password");
+        RenameTheFolder("accounts", "services");
         var first = await RequestAsync("services/Mail", "password");
-        var second = await RequestAsync("Mail", "password");
 
         Assert.Equal((AuditMethod.Allowed, AuditMethod.Allowed), (first.Method, second.Method));
         Assert.Equal(2, _channel.PickersAsked);
@@ -301,6 +305,12 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
         Assert.Equal((AuditMethod.Prompt, null), (byName.Method, byName.Value));
         Assert.Equal((AuditMethod.Blocked, null), (byItem.Method, byItem.Value));
+    }
+
+    private void RenameTheFolder(string from, string to)
+    {
+        Assert.Equal(GroupOutcome.Renamed, _vault.RenameGroup(from, to, out _));
+        _vault.Save();
     }
 
     private void PickBobAlways()

@@ -132,14 +132,14 @@ public sealed class ApproverValueProtocolTests : IDisposable
     }
 
     [Fact]
-    public async Task Use_once_is_not_offered_to_an_agent_that_may_not_run_commands()
+    public async Task A_missing_key_is_refused_unasked_where_commands_are_set_to_never()
     {
         _rules.Rules = TestRules.Open.Saying(AccessActions.Commands, AccessRule.Block);
-        _channel.Answer = ApprovalAnswer.Denied;
 
-        await AskAsync("acme", "dev", "STRIPE_KEY");
+        var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
 
-        Assert.Equal(UseOnceOffer.RunOff, Assert.Single(_channel.ValuePrompts).UseOnce);
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (reply.Decision, reply.Method));
+        Assert.Empty(_channel.ValuePrompts);
     }
 
     [Fact]
@@ -448,7 +448,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     }
 
     [Fact]
-    public async Task A_value_typed_for_an_agent_is_asked_every_time_it_asks_again_whatever_an_always_allow_or_a_rule_says()
+    public async Task A_value_typed_for_an_agent_follows_its_rules_as_any_other()
     {
         Typing(ValueAction.Save, target: 0);
         await AskAsync("acme", "dev", "STRIPE_KEY");
@@ -458,32 +458,8 @@ public sealed class ApproverValueProtocolTests : IDisposable
 
         var again = await AskAsync("acme", "dev", "STRIPE_KEY");
 
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, _typed), (again.Decision, again.Method, again.Value));
-        Assert.Equal(asked + 1, _channel.Asked);
-        var prompt = _channel.LastPrompt!;
-        Assert.Equal((_agent, "Claude Code", DateOnly.FromDateTime(_clock.GetLocalNow().DateTime)), (prompt.TypedFor?.Agent, prompt.TypedFor?.Client, prompt.TypedFor?.On));
-        Assert.False(prompt.OffersAlways);
-        LogHoldsNo(_typed);
-    }
-
-    [Fact]
-    public async Task A_value_typed_into_an_agent_s_save_request_is_asked_every_time_that_agent_asks_whatever_an_always_allow_or_a_rule_says()
-    {
-        _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _channel.SaveValue = _typed;
-        var saved = await SaveAsync(new SaveRequest { Project = "acme", Environment = "dev", Key = "STRIPE_KEY", Reason = "store the new key", Exposure = ["**"] });
-        Assert.Equal(AuditDecision.Granted, saved.Decision);
-        AllowUnasked("STRIPE_KEY");
-        var asked = _channel.Asked;
-
-        var again = await AskAsync("acme", "dev", "STRIPE_KEY");
-        var other = await AskAsync("acme", "dev", "STRIPE_KEY", label: "codex");
-
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, _typed), (again.Decision, again.Method, again.Value));
-        Assert.Equal(_agent, _channel.LastPrompt!.TypedFor?.Agent);
-        Assert.False(_channel.LastPrompt.OffersAlways);
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (other.Decision, other.Method));
-        Assert.Equal(asked + 1, _channel.Asked);
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, _typed), (again.Decision, again.Method, again.Value));
+        Assert.Equal(asked, _channel.Asked);
         LogHoldsNo(_typed);
     }
 
@@ -497,36 +473,6 @@ public sealed class ApproverValueProtocolTests : IDisposable
 
         Assert.Equal(AuditDecision.Granted, saved.Decision);
         Assert.Equal(_agent, Reopened(vault => vault.TypedFor(new EntryName("work", "Stripe (test)"), "SIGNING_SECRET"))?.Agent);
-    }
-
-    [Fact]
-    public async Task A_value_typed_for_one_agent_follows_the_rules_for_another()
-    {
-        Typing(ValueAction.Save, target: 0);
-        await AskAsync("acme", "dev", "STRIPE_KEY");
-        AllowUnasked("STRIPE_KEY");
-        var asked = _channel.Asked;
-
-        var other = await AskAsync("acme", "dev", "STRIPE_KEY", label: "codex");
-
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, _typed), (other.Decision, other.Method, other.Value));
-        Assert.Equal(asked, _channel.Asked);
-    }
-
-    [Fact]
-    public async Task A_value_typed_for_an_agent_follows_the_rules_once_the_person_changes_it()
-    {
-        Typing(ValueAction.Save, target: 0);
-        await AskAsync("acme", "dev", "STRIPE_KEY");
-        Assert.True(_vault.SetFields(EnvStore.VariableItem("acme", "STRIPE_KEY"), [new FieldWrite("STRIPE_KEY", "SENTINEL-CHANGED-VALUE")]));
-        _vault.Save();
-        AllowUnasked("STRIPE_KEY");
-        var asked = _channel.Asked;
-
-        var again = await AskAsync("acme", "dev", "STRIPE_KEY");
-
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed, "SENTINEL-CHANGED-VALUE"), (again.Decision, again.Method, again.Value));
-        Assert.Equal(asked, _channel.Asked);
     }
 
     [Fact]

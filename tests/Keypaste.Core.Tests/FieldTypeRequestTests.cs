@@ -641,7 +641,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         var never = await RunAsync();
 
         Assert.Equal((EnvOutcome.Resolved, AuditMethod.Prompt), (asked.Set.Outcome, asked.Method));
-        Assert.Equal((EnvOutcome.Unauthorized, AuditMethod.Blocked), (never.Set.Outcome, never.Method));
+        Assert.Equal((EnvOutcome.Declined, AuditMethod.Blocked), (never.Set.Outcome, never.Method));
         Assert.Equal(1, _channel.Asked);
         Assert.EndsWith("[DATABASE_URL secret: the value]", _log.Lines().First().GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
