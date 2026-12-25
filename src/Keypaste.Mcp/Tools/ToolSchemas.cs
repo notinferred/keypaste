@@ -31,7 +31,7 @@ internal static class ToolSchemas
         "directory":{"type":"string","description":"Absolute path."},
         "project":{"type":"string"},
         "environment":{"type":"string","description":"Defaults to dev."},
-        "keys":{"type":"array","items":{"type":"string"}},
+        "keys":{"type":"array","items":{"type":"string"} },
         "env":{"type":"object","additionalProperties":{"type":"string"},"description":"Variable to id, instead of project."},
         "timeout":{"type":"integer","description":"Seconds, 120 unless given, up to 600."},
         {{_reason}}

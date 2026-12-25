@@ -194,6 +194,45 @@ public sealed class SetupVerbTests
         Assert.Empty(harness.Prompt.PromptsSeen);
     }
 
+    /// <summary>What it writes is shown before the question, and only a yes to that question writes it.</summary>
+    [Theory]
+    [InlineData("n", false)]
+    [InlineData("y", true)]
+    public void After_connecting_is_agreed_the_tools_own_question_is_offered_apart(string answer, bool stops)
+    {
+        using var harness = Wired("claude", "codex");
+        var settings = Path.Combine(harness.Directory, ".claude", "settings.json");
+        harness.Prompt.Interactive = true;
+        harness.Prompt.Enqueue("y");
+        harness.Prompt.Enqueue(answer);
+
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--vault", harness.VaultPath));
+
+        Assert.Equal(["Connect keypaste to these 2 tools? [y/N] ", "Write this? [y/N] "], harness.Prompt.PromptsSeen);
+        Assert.Contains($"edit {settings}: add mcp__keypaste__find and mcp__keypaste__ask to permissions.allow", harness.Out, StringComparison.Ordinal);
+        Assert.Contains("Claude Code and Codex may also ask you before they use keypaste. Stop that for finding and asking?", harness.Out, StringComparison.Ordinal);
+        Assert.Contains("where you let an agent read values without asking, no question is left at all", harness.Out, StringComparison.Ordinal);
+        Assert.Equal(stops, File.Exists(settings));
+        Assert.Equal(2, Ran(harness).Count(Adds));
+    }
+
+    [Fact]
+    public void A_run_nobody_answers_writes_nothing_about_the_tools_own_question_unless_told_to_and_removing_takes_it_back()
+    {
+        using var harness = Wired("claude");
+        var settings = Path.Combine(harness.Directory, ".claude", "settings.json");
+
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", "claude-code"));
+        Assert.False(File.Exists(settings));
+
+        harness.AssertExit(ExitCode.Success, RunSetup(harness, "--tool", "claude-code", "--ask-once"));
+        Assert.Contains("mcp__keypaste__ask", File.ReadAllText(settings), StringComparison.Ordinal);
+
+        harness.AssertExit(ExitCode.UsageError, harness.Run("setup", "--remove", "--ask-once", "--yes"));
+        harness.AssertExit(ExitCode.Success, harness.Run("setup", "--remove", "--yes", "--tool", "claude-code"));
+        Assert.DoesNotContain("keypaste", File.ReadAllText(settings), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void One_answer_covers_every_client_and_anything_but_yes_changes_nothing()
     {
@@ -210,9 +249,11 @@ public sealed class SetupVerbTests
         harness.Prompt.PromptsSeen.Clear();
         harness.Prompt.Enqueue("y");
 
+        harness.Prompt.Enqueue("n");
+
         harness.AssertExit(ExitCode.Success, harness.Run("setup", "--vault", harness.VaultPath));
 
-        Assert.Single(harness.Prompt.PromptsSeen);
+        Assert.Equal(2, harness.Prompt.PromptsSeen.Count);
         Assert.Equal(2, Ran(harness).Count(Adds));
     }
 

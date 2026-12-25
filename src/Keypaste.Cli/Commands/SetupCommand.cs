@@ -40,6 +40,8 @@ internal static class SetupCommand
         Syntax.Value("--tool", "a,b", "only these, from: " + KnownClientIds(McpClientMachine.CurrentPlatform)), "--client");
     private static readonly Option<bool> _dryRun = Syntax.Flag("--dry-run", "print every step and change nothing");
     private static readonly Option<bool> _remove = Syntax.Flag("--remove", "take keypaste out again, leaving everything else alone");
+    private static readonly Option<bool> _askOnce = Syntax.Flag(
+        "--ask-once", "also stop the AI tool's own question before it finds or asks through keypaste, where it can be limited to those two");
     private static readonly Option<bool> _link = Syntax.Flag("--link", "print links that have Cursor and VS Code add keypaste");
 
     internal static CliVerb Command { get; } = new(
@@ -51,7 +53,7 @@ internal static class SetupCommand
             + "file and keeps the first original beside it.",
         Execute)
     {
-        CliOptions.Vault, _tool.Now, _tool.Old, _dryRun, _remove, CliOptions.Yes, _link,
+        CliOptions.Vault, _tool.Now, _tool.Old, _dryRun, _remove, _askOnce, CliOptions.Yes, _link,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -74,6 +76,14 @@ internal static class SetupCommand
 
         var removing = line.GetValue(_remove);
         var dryRun = line.GetValue(_dryRun);
+        var askOnce = line.GetValue(_askOnce);
+
+        if (askOnce && removing)
+        {
+            context.Refuse("keypaste: --ask-once goes with connecting; --remove takes back what it wrote");
+            return ExitCode.UsageError;
+        }
+
         var assumeYes = line.GetValue(CliOptions.Yes);
 
         // A change to other programs' configuration is not something to have answered by whatever the next line of stdin is.
@@ -92,7 +102,7 @@ internal static class SetupCommand
             return ExitCode.UsageError;
         }
 
-        var tools = clients.Select(client => Compose(client, machine, context, removing ? null : registrations[client.Id])).ToList();
+        var tools = clients.Select(client => Compose(client, machine, context, removing ? null : registrations[client.Id], askOnce)).ToList();
 
         if (!tools.Any(tool => tool.Installed))
         {
@@ -130,6 +140,11 @@ internal static class SetupCommand
         {
             context.Refuse($"keypaste: could not {link.Verb} {link.Link.LinkPath}: {failed.Said}. Nothing else was changed.");
             return ExitCode.InternalError;
+        }
+
+        if (!removing && !askOnce && !assumeYes)
+        {
+            acting = OfferAskOnce(context, acting);
         }
 
         var succeeded = tools.Count(tool => tool.Plan is { IsNotConnected: true });
@@ -207,7 +222,7 @@ internal static class SetupCommand
         return true;
     }
 
-    private static Tool Compose(McpClient client, McpClientMachine machine, CliContext context, McpServerRegistration? registration)
+    private static Tool Compose(McpClient client, McpClientMachine machine, CliContext context, McpServerRegistration? registration, bool askOnce)
     {
         var detection = McpClientSetup.Detect(client, machine, context.ProcessRunner);
 
@@ -231,7 +246,7 @@ internal static class SetupCommand
         }
 
         return McpClientSetup.TryConnect(client, detection, registration, link: null, out var plan, out var refusal)
-            ? new Tool(client, Installed: true, plan, Skipped: null, offered) { Narrower = McpClientSetup.NarrowerExposure(McpClientConfig.Read(client, machine).Launch) }
+            ? new Tool(client, Installed: true, askOnce && detection.OwnQuestion is { IsStopped: false } question ? plan.Stopping(question) : plan, Skipped: null, offered) { OwnQuestion = detection.OwnQuestion, Narrower = McpClientSetup.NarrowerExposure(McpClientConfig.Read(client, machine).Launch) }
             : new Tool(client, Installed: true, Plan: null, refusal, offered);
     }
 
@@ -351,6 +366,29 @@ internal static class SetupCommand
         }
     }
 
+    /// <summary>Offers to stop each tool's own question before finding and asking, showing what it writes, and adds that to the plans when the person agrees.</summary>
+    private static List<Tool> OfferAskOnce(CliContext context, List<Tool> acting)
+    {
+        var offered = acting.Where(tool => tool.OwnQuestion is { IsStopped: false }).ToList();
+
+        if (offered.Count == 0)
+        {
+            return acting;
+        }
+
+        context.Stdout.WriteLine();
+        context.Stdout.WriteLine(McpOwnQuestion.Offer([.. offered.Select(tool => tool.Client.DisplayName)]));
+
+        foreach (var tool in offered)
+        {
+            Line(context, tool.Client.Id, tool.OwnQuestion!.Edit(stops: true).Display);
+        }
+
+        return Confirmed(context, "Write this? [y/N] ")
+            ? [.. acting.Select(tool => tool.OwnQuestion is { IsStopped: false } question ? tool with { Plan = tool.Plan!.Stopping(question) } : tool)]
+            : acting;
+    }
+
     private static string Question(bool removing, McpBridgeLink? link, int count)
     {
         var these = count == 1 ? "this tool" : $"these {count} tools";
@@ -369,6 +407,12 @@ internal static class SetupCommand
         {
             case McpSetupStatus.Done:
                 Line(context, client.Id, (removing ? "removed" : "configured") + Notes(client, result, removing));
+
+                if (result.OwnQuestionProblem is { } problem)
+                {
+                    context.Stderr.WriteLine($"keypaste: {client.DisplayName}'s own question was left as it was: {problem}");
+                }
+
                 return;
 
             case McpSetupStatus.NotConnected:
@@ -515,5 +559,8 @@ internal static class SetupCommand
     {
         /// <summary>The narrower <c>--expose</c> its registration holds now, which the plan replaces, or null.</summary>
         public string? Narrower { get; init; }
+
+        /// <summary>Where the tool's own question before finding and asking can be stopped, or null.</summary>
+        public McpOwnQuestion? OwnQuestion { get; init; }
     }
 }
