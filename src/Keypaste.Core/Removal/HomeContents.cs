@@ -48,6 +48,7 @@ public sealed partial class HomeContents
         KeypasteHome.SettingsFileName,
         KeypasteHome.RecentFileName,
         KeypasteHome.RecommendationsFileName,
+        KeypasteHome.DismissedEnvChangesFileName,
         KeypasteHome.BrowserHostsFileName,
         BrowserPairings.FileName,
     ];

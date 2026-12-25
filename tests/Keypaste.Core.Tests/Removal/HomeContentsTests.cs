@@ -24,7 +24,7 @@ public sealed class HomeContentsTests : IDisposable
     {
         string[] settings =
         [
-            "policy.toml", "agents.toml", "agents.id", "app.toml", "recent.toml", "recommendations.json", "browser-hosts.toml",
+            "policy.toml", "agents.toml", "agents.id", "app.toml", "recent.toml", "recommendations.json", "dismissed-env-changes.txt", "browser-hosts.toml",
             "browsers.json", "projects.json", "projects.json.1.0.0", $"agents/{_vault}.toml", $"agents/{_vault}.toml.lock", $"agents/{_vault}.toml.next", $"folders/{_vault}.json", $"save-counts/{_vault}",
         ];
         string[] passing =

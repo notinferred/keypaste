@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Upgrades;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -16,6 +17,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     private readonly IVaultFilePicker? _picker;
     private readonly Action _projectsChanged;
     private readonly ProjectConnections _connections;
+    private IReadOnlyList<string> _copyRecords = [];
 
     // Whether this project was left, so nothing of the vault is read back into it.
     private bool _left;
@@ -96,6 +98,20 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void DismissRecordNotice() => RecordNotice = null;
 
+    /// <summary>Which keys another copy of the vault changed on an old .env item, never a value, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCopyNotice))]
+    internal partial string? CopyNotice { get; private set; }
+
+    internal bool HasCopyNotice => CopyNotice is not null;
+
+    [RelayCommand]
+    private void DismissCopyNotice()
+    {
+        CopyNotice = null;
+        DismissedEnvChanges.Dismiss(_copyRecords, _session.Home);
+    }
+
     /// <summary>Whether its vault locked under it.</summary>
     internal bool IsLockedOut => !_session.IsUnlocked;
 
@@ -153,10 +169,23 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             CancelRename();
             CancelRenameEnvironment();
             RecordNotice = null;
+            CopyNotice = null;
             return;
         }
 
         RecordNotice = Unmatched(vault);
+        CopyNotice = CopyChanges(vault);
+    }
+
+    /// <summary>The keys another copy changed that were not dismissed here, whose records a dismissal keeps; null when there are none.</summary>
+    private string? CopyChanges(Vault vault)
+    {
+        var changes = DismissedEnvChanges.Without(vault.EnvDifferences(), _session.Home).Where(change => string.Equals(change.Project, Name, StringComparison.Ordinal)).ToList();
+        _copyRecords = [.. changes.SelectMany(change => change.Records)];
+
+        return changes.Count == 0
+            ? null
+            : UseText.AnotherCopyChanged([.. changes.Select(change => EntryNameSanitizer.Sanitize(change.Key).Text).Distinct(StringComparer.Ordinal)]);
     }
 
     /// <summary>Each finding of this project's record, then what settles it; null when there is none.</summary>

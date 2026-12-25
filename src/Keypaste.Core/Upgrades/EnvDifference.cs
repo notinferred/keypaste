@@ -44,6 +44,9 @@ public sealed record EnvDifference(string Project, IReadOnlyList<string> Environ
     /// </summary>
     public DateTimeOffset? EnvChangedAgain { get; init; }
 
+    /// <summary>The records that hold it, by UUID in hex: one, or one from each copy that found it by itself.</summary>
+    public IReadOnlyList<string> Records { get; init; } = [];
+
     /// <summary>The <c>.env</c> item's UUID.</summary>
     internal Guid Home { get; init; }
 

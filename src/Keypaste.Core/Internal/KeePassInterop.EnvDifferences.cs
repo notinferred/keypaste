@@ -54,7 +54,7 @@ internal sealed partial class KeePassInterop
         [
             .. ReadEnvFindings().Where(finding => !IsAnswered(readings, finding))
                 .GroupBy(finding => (finding.Home, finding.Name, finding.Print))
-                .Select(same => DifferenceOf(entries, same.MinBy(finding => finding.Set)!))
+                .Select(same => DifferenceOf(entries, same.MinBy(finding => finding.Set)!) is { } difference ? difference with { Records = [.. same.Select(finding => finding.Entry!.Uuid.ToHexString())] } : null)
                 .OfType<EnvDifference>()
                 .OrderBy(difference => difference.Project, StringComparer.Ordinal)
                 .ThenBy(difference => string.Join(' ', difference.Environments), StringComparer.Ordinal)
