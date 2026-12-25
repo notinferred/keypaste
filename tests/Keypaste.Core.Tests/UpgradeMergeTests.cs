@@ -1324,7 +1324,7 @@ public sealed class UpgradeMergeTests : IDisposable
     {
         TheoryData<int, bool, bool, bool, int> runs = [];
 
-        for (var seed = 1; seed <= 300; seed++)
+        for (var seed = 50001; seed <= 53000; seed++)
         {
             runs.Add(seed, seed % 2 == 0, seed % 6 > 1, seed % 6 > 3, (seed / 6 % 3) switch { 0 => -1, 1 => 10, _ => 3 });
         }
