@@ -24,6 +24,7 @@
                                           Source="{Binding}"
                                           MaskedLength="{Binding MaskedLength}"
                                           BreaksAfter="{Binding BreaksAfter}"
+                                          FillsLines="True"
                                           AutomationProperties.Name="{x:Static res:Strings.GeneratedValueName}"
                                           WrapsShownValue="True" />
                   </ScrollViewer>
