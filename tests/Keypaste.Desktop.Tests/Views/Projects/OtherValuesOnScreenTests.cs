@@ -133,6 +133,7 @@ public sealed class OtherValuesOnScreenTests
     {
         using var shell = Open(out var project, ("SESSION_SECRET", _older));
         Assert.Equal([ProjectTableSample.Shopfront], Waiting(shell));
+        Assert.Contains(UseText.ProjectWithOtherValues(ProjectTableSample.Shopfront), shell.Shell.SidebarRows.OfType<ProjectRow>().Select(row => row.Title));
 
         project.Table.KeepAll();
         shell.Settle();

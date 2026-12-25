@@ -48,7 +48,14 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        HomeItemWork work = StartWork(ReadEnvFindings());
+        List<EnvFinding> findings = ReadEnvFindings();
+
+        if (findings.Count == 0)
+        {
+            return [];
+        }
+
+        HomeItemWork work = StartWork(findings);
 
         return
         [
