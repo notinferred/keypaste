@@ -7,6 +7,7 @@ using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Projects;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -27,6 +28,7 @@ public sealed class ShellViewModelTests : IDisposable
     private readonly TempVault _fixture = new();
     private readonly ManualClock _clock = new(AppClock.Start);
     private readonly AppVaultSession _session;
+    private readonly AgentsSample _agents = new();
 
     public ShellViewModelTests()
     {
@@ -54,6 +56,7 @@ public sealed class ShellViewModelTests : IDisposable
     public void Dispose()
     {
         _session.Dispose();
+        _agents.Dispose();
         _fixture.Dispose();
     }
 
@@ -307,11 +310,11 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.IsType<SettingsViewModel>(shell.Content);
 
         Assert.True(shell.GoTo(2));
-        Assert.IsType<AgentActivityViewModel>(shell.Content);
+        Assert.IsType<AgentsViewModel>(shell.Content);
         Assert.Equal("Agents", shell.SelectedFootPlace?.Title);
 
         Assert.False(shell.GoTo(5));
-        Assert.IsType<AgentActivityViewModel>(shell.Content);
+        Assert.IsType<AgentsViewModel>(shell.Content);
     }
 
     [Fact]
@@ -368,7 +371,7 @@ public sealed class ShellViewModelTests : IDisposable
         using var shell = Shell();
         shell.GoTo(2);
 
-        Assert.IsType<AgentActivityViewModel>(shell.Content).OpenActivityCommand.Press();
+        Assert.IsType<AgentsViewModel>(shell.Content).ShowLog();
 
         Assert.IsType<LogViewModel>(shell.Content);
         Assert.Equal("Security", shell.SelectedFootPlace?.Title);
@@ -714,5 +717,5 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Null(shell.Content);
     }
 
-    private ShellViewModel Shell() => new(_session, _fixture.Home, authority: null, clock: _clock);
+    private ShellViewModel Shell() => new(_session, _fixture.Home, authority: null, clock: _clock) { AgentsOf = _ => (_agents, _agents) };
 }

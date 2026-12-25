@@ -23,6 +23,7 @@ public sealed class CurrentStateTests
         workspace.Add(_entry, _first);
         workspace.Keypaste("set", Workspace.Master, "keep-value", "personal/KEEP", "--vault", workspace.Vault);
         using var app = HeldApp.HoldEditing(workspace, "keep-edited", "--approving-prompt");
+        app.ConnectHere();
         using var bridge = McpBridge.Start(workspace);
         Assert.Contains(_first, bridge.Call("ask", Request()).ToString(), StringComparison.Ordinal);
 

@@ -282,7 +282,7 @@ public sealed class AgentScreensExport
             app.Window.Width = width;
             app.Window.Height = 800;
             app.Window.SetRenderScaling(_scale);
-            (app.Shell.AgentAccess, app.Shell.AgentTools) = (sample, sample);
+            app.Shell.AgentsOf = _ => (sample, sample);
             DrawnScreen on = new(app, app.Show<AgentsViewModel>(DestinationKind.AgentActivity));
             arrange(on);
             WindowInput.Drain();

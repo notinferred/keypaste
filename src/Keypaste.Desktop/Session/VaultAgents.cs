@@ -60,6 +60,9 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     public IReadOnlyList<ConnectedAgent> Agents { get; private set; } = [];
 
     /// <inheritdoc/>
+    public string RulesProblem { get; private set; } = string.Empty;
+
+    /// <inheritdoc/>
     public IReadOnlyList<string> NotConnectedHere { get; private set; } = [];
 
     /// <inheritdoc/>
@@ -120,15 +123,15 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     /// <inheritdoc/>
     public ValueTask<string?> DisconnectAsync(string agent)
     {
-        // This computer's ID for it ends it in every vault, a locked one's at its next unlock; this vault's own rules are written now.
+        // This computer's ID for it ends it in every vault, a locked one's at its next unlock; this vault's own rules only follow, so one that can't be written changes nothing about it.
         if (!AgentConnections.In(_authority.Session.Home).TryDisconnect(agent, out var problem))
         {
             return new(problem);
         }
 
-        var reply = _authority.ChangeRules(agent, rules => rules.Disconnecting(agent));
+        _ = _authority.ChangeRules(agent, rules => rules.Disconnecting(agent));
         Refresh();
-        return new(reply.Changed ? null : reply.Reason);
+        return new((string?)null);
     }
 
     /// <summary>Reads everything again and says so where something shown changed.</summary>
@@ -152,12 +155,18 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
 
     private string? Save(string agent, Func<LinkedAccess, AccessSentences> change, bool connects)
     {
-        var isUnread = false;
+        string? refusal = null;
         var reply = _authority.ChangeRules(agent, rules =>
         {
             if (Linked(rules.Sentences) is not { } linked)
             {
-                isUnread = true;
+                refusal = Strings.VaultIsLocked;
+                return rules;
+            }
+
+            if (linked.MayBe.Count > 0)
+            {
+                refusal = Strings.SayWhichVaultFirst;
                 return rules;
             }
 
@@ -166,7 +175,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         });
 
         Refresh();
-        return isUnread ? Strings.VaultIsLocked : reply.Changed ? null : reply.Reason;
+        return refusal ?? (reply.Changed ? null : reply.Reason);
     }
 
     private LinkedAccess? Linked(AccessSentences sentences) => _authority.Session.Identity is { } identity
@@ -176,10 +185,17 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     // Whether anything a screen shows is another than at the last read.
     private bool Read()
     {
-        if (!_authority.TryRules(out var rules, out _) || Linked(rules.Sentences) is not { } linked)
+        var isRead = _authority.TryRules(out var held, out var ignored);
+        var rules = isRead ? held! : AgentRules.Defaults;
+
+        if (Linked(rules.Sentences) is not { } linked)
         {
             return false;
         }
+
+        RulesProblem = !isRead ? $"{Strings.KeypasteCantReadItsAgentSettings} {SealedAgentRules.WayOut}."
+            : ignored is { } why ? $"{Strings.KeypasteIgnoresItsAgentSettings} {char.ToUpperInvariant(why[0])}{why[1..]}. {SealedAgentRules.WayOut}."
+            : string.Empty;
 
         ReadLines();
         _contents = _authority.Session.Read(VaultContents.Read, VaultContents.None);
@@ -199,7 +215,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
         IReadOnlyList<object> shown =
         [
             .. linked.Sentences.Access, .. linked.Sentences.Seen, .. linked.Sentences.Suggestions, .. linked.MayBe,
-            .. Agents, .. NotConnectedHere, .. _contents.Places, _contents.Items.Count, _contents.Folders.Count, _contents.KeysNotSecret, _position.Line,
+            RulesProblem, .. Agents, .. NotConnectedHere, .. _contents.Places, _contents.Items.Count, _contents.Folders.Count, _contents.KeysNotSecret, _position.Line,
         ];
         (var before, _shown) = (_shown, shown);
         return !before.SequenceEqual(shown);

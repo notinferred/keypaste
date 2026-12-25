@@ -6,10 +6,8 @@
     Places with a list of their own, Security and Agents: the list's
     headings and rows, a place's header over its page, its notices, and the quiet controls its tables hold.
     Classes:
-      Grid.list-looking           the look in progress at the list's end, its turning mark and words
       Button.place-row            a row of the list's own above its sections, Every agent, chosen while its page is open
       Grid.list-row               an agent's row: its icon, its name, the name it gave and its mark, then its state at the end
-      TextBlock.row-named         the name an agent gave itself, after its tool's
       TextBlock.row-state         a row's state at its end, In session or Not set up, in the small size and the dim text
       Border.place-header         a page's header: its tile, name and line under it, and its buttons at the end
       Grid.place-head             the header's columns, the tile 14 from the name
@@ -17,34 +15,18 @@
       Border.place-page           the page under its header, 36 in; ContentPresenter.place-page and place-fixed-page the same in PlaceFrame
       Border.place-notices        notices over a page, 20 down and 36 in, 8 apart
       Grid.note-row               a note's mark or icon, words and actions, 9 apart
-      StackPanel.status-line      a status's dot 7 before its words
       StackPanel.cell-words       a value and its small note, said by the agent, 6 apart
       TextBlock.cell-small        that note: the label size in the dim text
       Grid.section-head           a table's label with a link at its end
-      TextBlock.label-words       a boxed row's label set in runs, a project's name in mono, as the row's label reads
-      ctl:Note.agent.access           what an agent may use until the vault locks, on the agent's tint in its line: Grid.access-who its mark,
-                                  name, until lock and End; Grid.access-row each item, what it used and when, 8 under the one before
       ItemsControl.recent-rows    what an agent did lately, 9 apart; Grid.recent-row its mark, the log's sentence and when, 10 apart
-      TextBlock.terminal-text     an entry to paste, in a Border.terminal, 16 in and 12 down
-      Button.terminal-copy        its Copy, in the box's top corner; under, below the box on its edge
-      Panel.terminal-lines        lines removed or a command run, 14 in and 10 down
-      ItemsControl.choice-indent  choices under the one they belong to, 24 in
-      Grid.lines-label            over lines a sheet shows, what they are in the label size and dim, and their file in mono at the end, 6 above
       ctl:BoxedTable.diff         lines keypaste adds, or to paste by hand, on the table fill in its line; SelectableTextBlock.diff-lines
                                   their words in mono at 1.6 lines, in the success tone where added, plain in the secondary text
-      :is(TextBlock).in-row       a tool's lines or a note opened under its row, 14 in and 10 up from the next row
-      StackPanel.found-heading    the sheet's title and what was found, 16 over the tools; Panel.sheet-reach the Reaches row of several, 14 over the foot
       Expander.in-sheet           Set it up by hand, its chevron 12 and on the sheet's edge; as-heading reads as a table's heading, as Browsers on this computer
-      Grid.found-row              a tool the Connect sheet found: its tick and name, and what was found at the end, 10 apart and 40 high
       ctl:BoxedTable.in-sheet a boxed table in a sheet, its names 110 wide, as Reaches
       StackPanel.finding-page     a finding's page: its tables and how to fix it, 30 apart
       Grid.login-row              a login a finding names: its icon, its name and line, 9 apart
       StackPanel.fix-steps        how to fix it, 10 apart; Grid.fix-step its number 12 before its words; Border.step-number the
                                   number in a 20 circle on the control fill, in the label size and muted
-      Border.table-expander       a table row that opens more rows under it, Per type
-      Grid.rule-row               a more specific rule: its reach, its answer and Remove, 12 apart, 40 high and 14 in
-      ComboBox.rule-choice        a new rule's menus, at least the name column's width
-      Border.boxed-row.remembered an answer kept for an agent, 16 in and 8 down
     Findings (210):
       StackPanel.findings-page    the findings' column, 36 from the pane's end
       StackPanel.finding-stack    a finding and what it offers, 8 apart; finding-line the same in a row, finding-lines its two lines, 2 apart
@@ -73,10 +55,6 @@
       Border.log-detail           a chosen row's account under it
       ctl:TagChip.danger          the Edited label on a log row
   -->
-
-  <Style Selector="Grid.list-looking">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
-  </Style>
 
   <Style Selector="Button.place-row">
     <Setter Property="Height" Value="{StaticResource KpRowHeight}" />
@@ -112,9 +90,6 @@
   <Style Selector="Grid.list-row > DockPanel > Border.agent-mark">
     <Setter Property="Margin" Value="{StaticResource KpRowMarkMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector=":is(TextBlock).row-named">
-    <Setter Property="Margin" Value="{StaticResource KpRowNamedMargin}" />
   </Style>
   <Style Selector=":is(TextBlock).row-state">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
@@ -166,13 +141,6 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <Style Selector="StackPanel.status-line">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpStatusDotGap}" />
-  </Style>
-  <Style Selector="StackPanel.status-line > Border.dot">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
   <Style Selector="StackPanel.cell-words">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpCellNoteGap}" />
@@ -187,29 +155,6 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Grid.access-who">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpNoteRowGap}" />
-  </Style>
-  <Style Selector="Grid.access-who > :is(Control)">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector=":is(TextBlock).access-name">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-  </Style>
-  <Style Selector="Grid.access-row">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpRecentRowGap}" />
-    <Setter Property="Margin" Value="{StaticResource KpAccessRowMargin}" />
-  </Style>
-  <Style Selector="Grid.access-row > :is(Control)">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector=":is(TextBlock).access-words">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-  </Style>
   <Style Selector="ItemsControl.recent-rows">
     <Setter Property="ItemsPanel">
       <ItemsPanelTemplate>
@@ -223,46 +168,10 @@
   <Style Selector="Grid.recent-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="TextBlock.label-words">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-  </Style>
   <Style Selector="Grid.section-head">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
   </Style>
 
-  <Style Selector=":is(TextBlock).terminal-text">
-    <Setter Property="Margin" Value="{StaticResource KpTerminalTextPad}" />
-    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <Style Selector="Button.terminal-copy">
-    <Setter Property="Margin" Value="{StaticResource KpTerminalCopyMargin}" />
-    <Setter Property="VerticalAlignment" Value="Top" />
-  </Style>
-  <Style Selector="Button.terminal-copy.under">
-    <Setter Property="Margin" Value="{StaticResource KpTerminalCopyUnderMargin}" />
-  </Style>
-  <Style Selector="Panel.terminal-lines">
-    <Setter Property="Margin" Value="{StaticResource KpTerminalLinesPad}" />
-  </Style>
-  <Style Selector="Grid.lines-label">
-    <Setter Property="Margin" Value="{StaticResource KpLinesLabelMargin}" />
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
-  </Style>
-  <Style Selector="Grid.lines-label > TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="VerticalAlignment" Value="Bottom" />
-  </Style>
-  <Style Selector="Grid.lines-label > TextBlock.mono">
-    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-  </Style>
   <Style Selector="ctl|BoxedTable.diff">
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
     <Setter Property="Padding" Value="{StaticResource KpDiffPad}" />
@@ -278,16 +187,6 @@
   </Style>
   <Style Selector="SelectableTextBlock.diff-lines.plain">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <Style Selector=":is(TextBlock).in-row">
-    <Setter Property="Margin" Value="{StaticResource KpInRowMargin}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-  <Style Selector="StackPanel.found-heading">
-    <Setter Property="Margin" Value="{StaticResource KpFoundHeadingMargin}" />
-  </Style>
-  <Style Selector="Panel.sheet-reach">
-    <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />
   </Style>
   <!-- In a sheet Set it up by hand starts on the sheet's own edge, so its header has no fill to show it is pointed at. -->
   <Style Selector="Expander.in-sheet /template/ ToggleButton#PART_ExpanderHeader">
@@ -359,43 +258,6 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Grid.found-row">
-    <Setter Property="MinHeight" Value="{StaticResource KpFoundRowHeight}" />
-    <Setter Property="Margin" Value="{StaticResource KpFoundRowMargin}" />
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpFoundRowSpacing}" />
-  </Style>
-  <Style Selector="Grid.found-row > :is(Control)">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Grid.found-row > TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-  </Style>
-  <!-- The room its focus ring leaves at the box's left, the same as over and under it. -->
-  <Style Selector="Grid.found-row > CheckBox">
-    <Setter Property="Padding" Value="{StaticResource KpFoundCheckPad}" />
-  </Style>
-  <Style Selector="ItemsControl.choice-indent">
-    <Setter Property="Margin" Value="{StaticResource KpChoiceIndent}" />
-  </Style>
-  <Style Selector="Border.table-expander">
-    <Setter Property="Padding" Value="{StaticResource KpTableRowPad}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
-  </Style>
-  <Style Selector="Grid.rule-row">
-    <Setter Property="Margin" Value="{StaticResource KpRuleRowMargin}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpRuleRowHeight}" />
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />
-  </Style>
-  <Style Selector="Grid.rule-row > :is(Control)">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="ComboBox.rule-choice">
-    <Setter Property="MinWidth" Value="{StaticResource KpNameColumnWidth}" />
-  </Style>
-  <Style Selector="Border.boxed-row.remembered">
-    <Setter Property="Padding" Value="{StaticResource KpRememberedPad}" />
   </Style>
   <Style Selector="StackPanel.findings-page">
     <Setter Property="Margin" Value="{StaticResource KpLogPagePad}" />
@@ -486,9 +348,6 @@
   <Style Selector=":is(TextBlock).log-text.wraps">
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextTrimming" Value="None" />
-  </Style>
-  <Style Selector="SelectableTextBlock.terminal-text">
-    <Setter Property="IsTabStop" Value="False" />
   </Style>
   <Style Selector="ctl|Note.verdict">
     <Setter Property="Margin" Value="{StaticResource KpLogVerdictMargin}" />

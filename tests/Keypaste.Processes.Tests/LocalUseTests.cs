@@ -56,6 +56,7 @@ public sealed class LocalUseTests
         Keypaste(workspace, [0], "generate");
 
         // The app, through its own start, holding the vault, and the CLI and the bridge asking it.
+        workspace.ConnectHere(workspace.Vault);
         var log = Path.Combine(workspace.Home, "network.log");
         var environment = workspace.Environment;
         environment["KEYPASTE_DRIVER_PASSWORD"] = Workspace.Master;
@@ -156,6 +157,7 @@ public sealed class LocalUseTests
         workspace.AddLogin(_entry, _secret, "sam", "https://gist.github.com:8443/private-path?token=local");
         Keypaste(workspace, [0], "get", _entry, "--reveal", "--vault", workspace.Vault);
 
+        workspace.ConnectHere(workspace.Vault);
         var log = Path.Combine(workspace.Home, "network.log");
         var environment = workspace.Environment;
         environment["KEYPASTE_DRIVER_PASSWORD"] = Workspace.Master;

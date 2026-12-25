@@ -102,9 +102,8 @@ internal static class Program
         "             and with the app's own\n" +
         "             prompt: once, always, allow, deny, close, show-prompt, type (KEYPASTE_DRIVER_NEW_PASSWORD into a value prompt),\n" +
         "             frame <png> (the prompt as drawn); activity;\n" +
-        "             tools, connect <tool>, connect-remove <tool>, confirm; settings <label>,\n" +
-        "             setting <label> mode|values|run <word>, setting <label> see <selector,...>,\n" +
-        "             setting <label> row <scope>, setting <label> row-mode <scope> <word>, setting <label> use-vault;\n" +
+        "             tools, connect <tool>, connect-remove <agent>, confirm, connect-here <agent>;\n" +
+        "             answers <agent>, answer <agent> <row>[=<answer>];\n" +
         "             pairings, unpair <name>, which list Settings › Browser's pairings and press Remove;\n" +
         "             browser-status, browser-on <browser>, browser-off <browser>, which list Settings › Browser's browsers\n" +
         "             and press Turn on or Turn off, set up under the KEYPASTE_DRIVER_BROWSER_ folders)\n" +
@@ -952,7 +951,7 @@ internal sealed class Driver(string home)
             PromptScreen.Unexpected,
             screen: screen?.Shared);
 #pragma warning restore CA2000
-        using var agents = new AgentsScreen(this, authority);
+        using var agents = new AgentsScreen(authority, home);
         session.Merged += (_, merged) => Console.Out.WriteLine(Merged(session, merged));
 
         if (startLocked)
@@ -1074,12 +1073,16 @@ internal sealed class Driver(string home)
                     await agents.ConfirmAsync().ConfigureAwait(true);
                     break;
 
-                case ["settings", var label]:
-                    await agents.ShowSettingsAsync(label).ConfigureAwait(true);
+                case ["connect-here", var agent]:
+                    await agents.ConnectHereAsync(agent).ConfigureAwait(true);
                     break;
 
-                case ["setting", var label, .. var change]:
-                    await agents.ChangeAsync(label, change).ConfigureAwait(true);
+                case ["answers", var agent]:
+                    await agents.AnswersAsync(agent).ConfigureAwait(true);
+                    break;
+
+                case ["answer", var agent, ..]:
+                    await agents.AnswerAsync(agent, command[$"answer {agent} ".Length..]).ConfigureAwait(true);
                     break;
 
                 case ["type"]:
@@ -1230,22 +1233,21 @@ internal sealed class Driver(string home)
 
     private static string Word(bool value) => value ? "true" : "false";
 
-    /// <summary>Prints what Agents shows, read by its own view model from the authority and the audit file.</summary>
+    /// <summary>Prints what waits for the person, what Security › Activity log shows, and why agents can't reach the vault where they can't.</summary>
     private void Activity(AppAuthority authority)
     {
-        using var model = OpenActivity(authority);
-
-        if (model.IsUnavailable)
+        if (authority.Status is not AuthorityStatus.Serving)
         {
-            Console.Out.WriteLine($"unavailable {model.Unavailable}");
+            Console.Out.WriteLine($"unavailable {authority.Status.GetType().Name}");
         }
 
-        foreach (var row in model.Waiting)
+        foreach (var (index, waiting) in authority.Activity.Waiting.Index())
         {
-            Console.Out.WriteLine($"waiting n={row.Number} {Describe(row)}");
+            var asked = waiting.Prompt;
+            Console.Out.WriteLine($"waiting n={index + 1} client={asked.Client} label={asked.Label} entry={asked.Entry} field={asked.Field}");
         }
 
-        // What Security › Activity log draws, read by that screen's own view model, which shows the whole file.
+        // Read by that screen's own view model, which shows the whole file.
         var history = new LogViewModel(home);
 
         if (history.HasMessage)
@@ -1261,169 +1263,159 @@ internal sealed class Driver(string home)
         Console.Out.WriteLine("activity end");
     }
 
-    /// <summary>Presses Show the prompt on Agents, on the prompt's display thread, as the person's click does.</summary>
-    private void ShowPrompt(AppAuthority authority)
+    /// <summary>Brings the prompt forward on its display thread, as Show the prompt does.</summary>
+    private static void ShowPrompt(AppAuthority authority)
     {
-        using var model = OpenActivity(authority);
-        Press(model.ShowPromptCommand, "Show the prompt");
+        if (!authority.ShowPrompt())
+        {
+            throw new DriverException("no prompt waits to be shown");
+        }
     }
 
-    // Its ticks are posted nowhere and it looks for no tools: each command reads once, and a timer thread
-    // must not rewrite the lists while they are printed.
-    private AgentActivityViewModel OpenActivity(AppAuthority authority) => new(authority, home, TimeProvider.System, _ => { });
-
-    // The screen a person keeps open: its ticks and what a look finds are posted to a queue this driver
-    // applies before each command, as the window's loop would, and it looks for the tools on this machine.
-    private AgentActivityViewModel OpenAgents(AppAuthority authority, Action<Action> post) =>
-        new(authority, home, TimeProvider.System, post, ClientConnector.ForThisProcess(), toast: _said.Tell);
-
     /// <summary>
-    /// The Agents screen, kept open across lines as the screen stays open and closed by a lock as the shell
-    /// closes it: the AI tools it finds on this machine, a tool's Connect pane and an agent's settings.
+    /// The Agents page, kept open across lines as the page stays open and closed by a lock as the shell closes it: the agents connected
+    /// in the vault, the AI tools found on this machine, and the sheets that connect and disconnect one.
     /// </summary>
     /// <remarks>
-    /// Connecting uses the programs the app would: each tool's own command on PATH, and the
-    /// <c>keypaste mcp</c> the app finds. What the pane says is printed as it changes, so the check can be
-    /// started on one line and its prompt answered on the next. A change to an agent's settings is made the
-    /// same way, so the confirmation it opens can be answered on the next line.
+    /// Connecting uses the programs the app would: each tool's own command on PATH, and the <c>keypaste mcp</c> the app finds. What the
+    /// page's source posts goes to a queue this driver applies before each command, as the window's loop would.
     /// </remarks>
-    private sealed class AgentsScreen(Driver driver, AppAuthority authority) : IDisposable
+    private sealed class AgentsScreen(AppAuthority authority, string home) : IDisposable
     {
         private readonly ConcurrentQueue<Action> _posted = new();
-        private AgentActivityViewModel? _screen;
-        private ConnectClientViewModel? _watched;
+        private VaultAgents? _access;
+        private AgentTools? _tools;
+        private AgentsViewModel? _screen;
 
-        /// <summary>Waits for the look in progress and applies what the screen posted, as its window's loop would.</summary>
-        private async Task<AgentActivityViewModel> SettledAsync()
+        /// <summary>Looks for the tools again, as opening the page does, and applies what was posted.</summary>
+        private async Task<AgentsViewModel> SettledAsync()
         {
-            var screen = _screen ??= driver.OpenAgents(authority, _posted.Enqueue);
-            await screen.Looking.ConfigureAwait(true);
+            var connector = ClientConnector.ForThisProcess();
+            _access ??= new VaultAgents(authority, KeypasteHome.AuditPath(home), TimeProvider.System, _posted.Enqueue);
+            _tools ??= new AgentTools(authority.Session, connector, () => { });
+            _access.Tools = await McpToolSurvey.LookAsync(connector.Machine, CancellationToken.None).ConfigureAwait(true);
 
             while (_posted.TryDequeue(out var posted))
             {
                 posted();
             }
 
-            return screen;
+            return _screen ??= new AgentsViewModel(_access, _tools, null, TimeProvider.System, () => { });
         }
 
-        /// <summary>Prints each row once the look has finished: a found tool by its id and state, any other by its key.</summary>
+        /// <summary>Prints each agent connected in the vault, and each tool found with whether it is set up and connected.</summary>
         internal async Task ToolsAsync()
         {
             var screen = await SettledAsync().ConfigureAwait(true);
 
-            foreach (var row in screen.Rows)
+            foreach (var row in screen.Agents)
             {
-                Console.Out.WriteLine(row is { Tool: not null, Presence: { } presence }
-                    ? $"tool id={row.Key} state={State(presence.State)}"
-                    : $"agent key={row.Key}");
+                Console.Out.WriteLine($"agent name={row.Agent.Name}");
+            }
+
+            foreach (var found in _access!.Tools)
+            {
+                Console.Out.WriteLine($"tool id={found.Tool.Id} state={(_access.NotConnectedHere.Contains(found.Tool.Id) ? "connect-here" : State(found.Presence.State))}");
             }
 
             Console.Out.WriteLine("tools end");
         }
 
-        /// <summary>Presses a tool's Connect, or Repair where its entry differs from what Connect writes, and prints the plan.</summary>
+        /// <summary>Connects an agent in the vault under the name its bridge gives, as the sheet does for a tool set up already.</summary>
+        internal async Task ConnectHereAsync(string agent)
+        {
+            await SettledAsync().ConfigureAwait(true);
+            Console.Out.WriteLine(await _access!.ConnectAsync(agent, access => access.Sentences).ConfigureAwait(true) is { } problem ? $"not connected here: {problem}" : $"connected here {agent}");
+        }
+
+        /// <summary>Opens the sheet that connects a tool, and prints what connecting runs or adds.</summary>
         internal async Task ConnectAsync(string tool)
         {
             var screen = await SettledAsync().ConfigureAwait(true);
-            var row = Row(screen, tool);
+            screen.OpenConnect(tool);
+            var sheet = screen.Connect!;
 
-            if (screen.ConnectCommand.CanExecute(row))
+            if (sheet.SetsUpNext)
             {
-                screen.ConnectCommand.Execute(row);
+                sheet.ContinueCommand.Execute(null);
             }
-            else if (screen.RepairCommand.CanExecute(row))
+
+            await sheet.Looking.ConfigureAwait(true);
+            Preview([sheet.Plan?.Lines ?? string.Empty], sheet.Problem);
+        }
+
+        /// <summary>Opens the sheet that disconnects an agent, and prints what leaves its tool's settings.</summary>
+        internal async Task DisconnectAsync(string agent)
+        {
+            var screen = await SettledAsync().ConfigureAwait(true);
+            var row = screen.Agents.FirstOrDefault(each => each.Agent.Name == agent) ?? throw new DriverException($"Agents lists no {agent}");
+            screen.Disconnect(row.Agent);
+            var sheet = screen.Disconnecting!;
+            await sheet.Looking.ConfigureAwait(true);
+            Preview([sheet.Command, .. sheet.Files.Select(file => file.Lines)], sheet.Problem);
+        }
+
+        /// <summary>Presses the open sheet's action, and prints what it says then: a problem, that the tool is set up, or that the sheet closed.</summary>
+        internal async Task ConfirmAsync()
+        {
+            var screen = await SettledAsync().ConfigureAwait(true);
+            var sheet = screen.Sheet ?? throw new DriverException("no sheet is open");
+            await PressAsync(sheet is DisconnectSheetViewModel leaving ? leaving.RemoveCommand : ((ConnectAgentViewModel)sheet).ConnectCommand, sheet.Title).ConfigureAwait(true);
+            Console.Out.WriteLine($"message {(screen.Sheet is null ? "closed" : sheet.HasProblem ? sheet.Problem : sheet.Title)}");
+        }
+
+        /// <summary>Prints each row of an agent's page as a screen reader says it.</summary>
+        internal async Task AnswersAsync(string agent)
+        {
+            foreach (var row in await RowsAsync(agent).ConfigureAwait(true))
             {
-                screen.RepairCommand.Execute(row);
+                Console.Out.WriteLine($"answer {row.Spoken}");
+            }
+
+            Console.Out.WriteLine("answers end");
+        }
+
+        /// <summary>Chooses an answer on a row of an agent's page, each named as the page names it, such as <c>Development=Never</c>; a row named alone is pressed, which opens its parts.</summary>
+        internal async Task AnswerAsync(string agent, string change)
+        {
+            var (name, answer) = change.Split('=') is [var named, var chosen] ? (named, chosen) : (change, null);
+            var row = (await RowsAsync(agent).ConfigureAwait(true)).FirstOrDefault(each => each.Spoken.StartsWith(name + ":", StringComparison.Ordinal))
+                ?? throw new DriverException($"{agent}'s page has no {name}");
+
+            if (answer is null)
+            {
+                row.PressCommand.Execute(null);
             }
             else
             {
-                throw new DriverException($"{tool}'s row offers no Connect");
+                (row.Choices.FirstOrDefault(each => each.Label == answer) ?? throw new DriverException($"{name} offers no {answer}")).Command!.Execute(null);
             }
 
-            await ShownAsync(screen).ConfigureAwait(true);
+            Console.Out.WriteLine($"answered {_screen!.Problem}");
         }
 
-        /// <summary>Opens a tool's Settings, presses Disconnect, and prints the plan.</summary>
-        internal async Task DisconnectAsync(string tool)
+        private async Task<IReadOnlyList<AgentSettingRow>> RowsAsync(string agent)
         {
             var screen = await SettledAsync().ConfigureAwait(true);
-            var row = Row(screen, tool);
-            row.IsOpen = true;
+            screen.OpenAgent(agent);
 
-            if (!screen.DisconnectCommand.CanExecute(row))
+            return screen.Page is { Agent.Name: var shown } page && shown == agent ? [.. page.Uses, .. page.Others] : throw new DriverException($"Agents lists no {agent}");
+        }
+
+        private static void Preview(IEnumerable<string> lines, string problem)
+        {
+            foreach (var line in lines.SelectMany(shown => shown.Split('\n', StringSplitOptions.RemoveEmptyEntries)))
             {
-                throw new DriverException($"{tool}'s Settings offer no Disconnect");
+                Console.Out.WriteLine($"preview {line}");
             }
 
-            screen.DisconnectCommand.Execute(row);
-            await ShownAsync(screen).ConfigureAwait(true);
-        }
-
-        /// <summary>Presses the action, prints what it did, and once connected the check's one line.</summary>
-        internal async Task ConfirmAsync()
-        {
-            var model = await PaneAsync().ConfigureAwait(true);
-            await PressAsync(model.ConfirmCommand, model.Title).ConfigureAwait(true);
-            Console.Out.WriteLine($"message {model.Message}");
-            await model.Checking.ConfigureAwait(true);
-            Console.Out.WriteLine("check end");
-        }
-
-        /// <summary>Opens a row's Settings, as pressing its disclosure does, and prints what they hold.</summary>
-        internal async Task ShowSettingsAsync(string label)
-        {
-            var settings = await SettingsAsync(label).ConfigureAwait(true);
-            settings.Refresh();
-
-            Console.Out.WriteLine(
-                $"settings agent={settings.Agent} run={settings.RunChoices.FirstOrDefault(choice => choice.IsChosen)?.Word ?? "none"}" +
-                (settings.HasProblem ? $" problem={settings.Problem}" : string.Empty));
-        }
-
-        /// <summary>Starts one change on a row's settings and returns; <c>setting-done</c> and what the panel then says follow once it has its answer.</summary>
-        internal async Task ChangeAsync(string label, string[] change)
-        {
-            var settings = await SettingsAsync(label).ConfigureAwait(true);
-
-            if (change is not ["run", var word])
+            if (problem.Length > 0)
             {
-                throw new DriverException($"setting does not understand '{string.Join(' ', change)}'");
+                Console.Out.WriteLine($"message {problem}");
             }
 
-            driver._said.Clear();
-            settings.ChooseCommand.Execute(settings.RunChoices.FirstOrDefault(choice => string.Equals(choice.Word, word, StringComparison.Ordinal))
-                ?? throw new DriverException($"the settings offer no run {word}"));
-            Console.Out.WriteLine($"setting-done {driver._said.Last}");
+            Console.Out.WriteLine("preview end");
         }
-
-        /// <summary>The settings open on a row, opened from its disclosure if they are not.</summary>
-        private async Task<AgentSettingsViewModel> SettingsAsync(string label)
-        {
-            var screen = await SettledAsync().ConfigureAwait(true);
-
-            if (screen.Rows.FirstOrDefault(row => string.Equals(row.Label, label, StringComparison.Ordinal)) is { Settings: { } open })
-            {
-                return open;
-            }
-
-            // Read again, as the screen does each second, so an agent that asked since it opened has its row.
-            screen.Refresh();
-            var row = screen.Rows.FirstOrDefault(row => string.Equals(row.Label, label, StringComparison.Ordinal))
-                ?? throw new DriverException($"Agents shows no row for {label}");
-
-            if (!row.HasSettings)
-            {
-                throw new DriverException($"{label}'s row has no settings");
-            }
-
-            row.IsOpen = true;
-            return row.Settings ?? throw new DriverException($"{label}'s settings did not open");
-        }
-
-        private static AgentRow Row(AgentActivityViewModel screen, string key) =>
-            screen.Rows.FirstOrDefault(row => string.Equals(row.Key, key, StringComparison.Ordinal))
-                ?? throw new DriverException($"Agents shows no row for {key}");
 
         private static string State(McpToolState state) => state switch
         {
@@ -1433,63 +1425,17 @@ internal sealed class Driver(string home)
             _ => "problem",
         };
 
-        /// <summary>The pane open on the screen, watched so what it says is printed as it changes.</summary>
-        private async Task<ConnectClientViewModel> PaneAsync()
-        {
-            var screen = await SettledAsync().ConfigureAwait(true);
-            var pane = screen.Connection ?? throw new DriverException("no Connect pane is open");
-
-            if (!ReferenceEquals(pane, _watched))
-            {
-                _watched = pane;
-                pane.PropertyChanged += (_, changed) => Print(pane, changed.PropertyName);
-            }
-
-            return pane;
-        }
-
-        /// <summary>Waits for the pane just opened to compose its plan, then prints it.</summary>
-        private async Task ShownAsync(AgentActivityViewModel screen)
-        {
-            await screen.Opening.ConfigureAwait(true);
-            var model = await PaneAsync().ConfigureAwait(true);
-
-            foreach (var line in model.Preview.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            {
-                Console.Out.WriteLine($"preview {line}");
-            }
-
-            if (model.HasMessage)
-            {
-                Console.Out.WriteLine($"message {model.Message}");
-            }
-
-            Console.Out.WriteLine("preview end");
-        }
-
-        /// <summary>Closes the screen, as a lock or quitting does.</summary>
+        /// <summary>Closes the page, as a lock or quitting does.</summary>
         internal void Close()
         {
             _screen?.Dispose();
-            _screen = null;
-            _watched = null;
+            _tools?.Dispose();
+            _access?.Dispose();
+            (_screen, _tools, _access) = (null, null, null);
         }
 
         public void Dispose() => Close();
-
-        private static void Print(ConnectClientViewModel model, string? property)
-        {
-            switch (property)
-            {
-                case nameof(ConnectClientViewModel.CheckMessage) when model.HasCheckMessage:
-                    Console.Out.WriteLine($"check {model.CheckMessage}");
-                    break;
-            }
-        }
     }
-
-    private static string Describe(ActivityRow row) =>
-        $"client={row.Client} label={row.Label} entry={row.Entry} field={row.Field} left={row.Left}";
 
     /// <summary>A person in front of the prompt who approves whatever is asked.</summary>
     internal sealed class ApprovingPrompt : IApprovalChannel

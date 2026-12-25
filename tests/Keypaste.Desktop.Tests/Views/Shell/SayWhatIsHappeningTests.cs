@@ -14,15 +14,11 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.Tests.Session;
-using Keypaste.Desktop.Tests.ViewModels.Agents;
-using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
-using Keypaste.Desktop.Views.Agents;
 using Keypaste.Desktop.Views.Security;
 using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Shell;
@@ -313,42 +309,6 @@ public sealed class SayWhatIsHappeningTests
                 access.TypeCurrent(c);
             }
         }
-    });
-
-    [Fact]
-    public Task Looking_for_tools_and_running_a_plan_move_and_say_so() => HeadlessSession.On(async () =>
-    {
-        using var fixture = new TempVault();
-        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: fixture.Home), null, () => new NobodyToAsk());
-        using (var master = TempVault.Secret(TempVault.Password))
-        {
-            Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(fixture.Path_, master.Value));
-        }
-
-        var tools = new FakeTools(Path.Combine(fixture.Home, "computer")).ClaudeCode(connected: false);
-        List<Action> found = [];
-        using var model = new AgentActivityViewModel(authority, fixture.Home, _clock, found.Add, tools.Connector());
-        var window = new Window { Content = new AgentActivityView { DataContext = model } };
-        window.Show();
-        WindowInput.Drain();
-
-        AssertWaiting(window, "Looking for AI tools on this computer…");
-        await model.Looking;
-        found.ForEach(each => each());
-        WindowInput.Drain();
-
-        var row = model.Rows.Single(row => row.Label == "claude-code");
-        model.ConnectCommand.Press(row);
-        await model.Opening;
-        WindowInput.Drain();
-
-        using var running = new ManualResetEventSlim();
-        tools.Runner.HoldChanges = running;
-        var run = model.Connection!.ConfirmCommand.ExecuteAsync(null);
-
-        AssertWaiting(window, "Connecting…");
-        running.Set();
-        await run;
     });
 
     [Fact]

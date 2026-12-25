@@ -71,10 +71,6 @@ printf '%s\n%s\n%s\n' "$MASTER" "$API_KEY" "$RECOVERY" \
   | "$CLI" set "$API_ENTRY" --field OPENAI_API_KEY --field 'Recovery codes' --vault "$VAULT" >/dev/null \
   || die "could not set the entry's custom fields"
 
-# ci-probe sees every entry and may run commands, each still asked about, as a person confirmed in
-# the app; without them it would see only what is tagged into a project and run nothing.
-agent_settings "$CLI" "$VAULT" "$MASTER" 'ci-probe --see ** --run on' || die "could not save ci-probe's settings in the vault"
-
 # ------------------------------------------------------------------------------- no agent yet
 # The ordinary state of a freshly spawned bridge, and it has to be a refusal that names the fix
 # rather than a hang or a grant.
@@ -101,6 +97,7 @@ grep -q "$SECRET" "$OUT" && die "a credential was returned with no agent running
 # appears: Allow once, then Deny, then Allow once for the custom field, then Allow once for one run
 # and Deny for the next. The second request comes from a new bridge, so a new connection, and is asked again.
 hold_start "$MASTER" "$VAULT" "$WORK/app.txt" || die "the app driver did not hold the vault"
+hold_connect ci-probe || die "could not connect ci-probe in the vault"
 SESSION="$HOLD_SESSION"
 (
   WAIT_SECONDS=90

@@ -20,7 +20,7 @@ public sealed class McpRunTests
     private const string _secret = _core + "\"q'x\\y$z\né%40end";
 
     [Fact]
-    public void A_run_is_refused_while_the_agents_commands_are_off_and_once_the_owner_seals_them_on_each_is_asked_and_scrubbed()
+    public void A_run_is_refused_until_the_agent_is_connected_in_the_vault_and_then_each_is_asked_and_scrubbed()
     {
         using var workspace = new Workspace();
         var project = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "project");
@@ -34,19 +34,19 @@ public sealed class McpRunTests
         environment["KEYPASTE_APPROVER"] = pipe;
         using var app = HeldApp.Hold(workspace.Vault, environment);
         var session = app.Session;
-        var offMarker = Path.Combine(project, "run-off-ran");
+        var earlyMarker = Path.Combine(project, "early-run-ran");
         var deniedMarker = Path.Combine(project, "denied-run-ran");
 
         using (var bridge = Bridge(workspace, pipe))
         {
-            Assert.True(McpBridge.IsError(bridge.Call("run", Run(project, ["sh", "-c", $"printf ran > \"{offMarker}\""]))));
+            Assert.True(McpBridge.IsError(bridge.Call("run", Run(project, ["sh", "-c", $"printf ran > \"{earlyMarker}\""]))));
             Assert.Equal(0, bridge.Close());
         }
 
-        Assert.False(File.Exists(offMarker), "a run started while the agent's commands are off");
+        Assert.False(File.Exists(earlyMarker), "a run started before its agent was connected in the vault");
         Assert.Equal(0, Prompts(app));
 
-        TurnRunsOn(workspace, app, pipe);
+        app.ConnectHere();
 
         RunAnswer printed, again, spliced;
         JsonElement denied;
@@ -76,8 +76,8 @@ public sealed class McpRunTests
         Assert.Single(logged, line => line.GetProperty("tool").GetString() == "audit_unlocked" && line.GetProperty("session").GetString() == session);
         var lines = logged.Where(line => line.GetProperty("tool").GetString() != "audit_unlocked").ToList();
         Assert.Equal(6, lines.Count);
-        Assert.Equal(("run", "denied", "run-off", session), (lines[0].GetProperty("tool").GetString(), lines[0].GetProperty("decision").GetString(), lines[0].GetProperty("method").GetString(), lines[0].GetProperty("session").GetString()));
-        Assert.Equal(("access_change", "granted", "prompt", "ci-probe"), (lines[1].GetProperty("tool").GetString(), lines[1].GetProperty("decision").GetString(), lines[1].GetProperty("method").GetString(), lines[1].GetProperty("args").GetProperty("agent").GetString()));
+        Assert.Equal(("run", "denied", session), (lines[0].GetProperty("tool").GetString(), lines[0].GetProperty("decision").GetString(), lines[0].GetProperty("session").GetString()));
+        Assert.Equal(("access_change", "granted", "ci-probe"), (lines[1].GetProperty("tool").GetString(), lines[1].GetProperty("decision").GetString(), lines[1].GetProperty("args").GetProperty("agent").GetString()));
         foreach (var run in lines.Skip(2))
         {
             Assert.Equal(("run", session, 16), (run.GetProperty("tool").GetString(), run.GetProperty("session").GetString(), run.GetProperty("vault").GetString()!.Length));
@@ -90,17 +90,6 @@ public sealed class McpRunTests
 
         Assert.StartsWith("sh -c", lines[2].GetProperty("command").GetString(), StringComparison.Ordinal);
         Assert.Equal(("denied", "prompt"), (lines[5].GetProperty("decision").GetString(), lines[5].GetProperty("method").GetString()));
-    }
-
-    /// <summary>Lets <c>ci-probe</c> ask to run commands, as the person allows it at the app's prompt.</summary>
-    internal static void TurnRunsOn(Workspace workspace, HeldApp app, string pipe)
-    {
-        using var agents = RunningProcess.Start(Built.Keypaste, workspace.Environment, "agents", "set", "ci-probe", "--run", "on", "--vault", workspace.Vault, "--approver", pipe);
-        agents.CloseInput();
-        app.WaitFor("^edit-prompt command=");
-        app.Send("allow");
-        Assert.Equal(0, agents.WaitForExit());
-        Assert.Contains(agents.Error, line => line.Contains("sealed by the keypaste app", StringComparison.Ordinal));
     }
 
     internal static void EnvSet(Workspace workspace, string assignment, params string[] options)

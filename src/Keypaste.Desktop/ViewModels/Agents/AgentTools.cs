@@ -19,6 +19,7 @@ internal sealed class AgentTools : IAgentTools, IDisposable
     private readonly ClientConnector _connector;
     private readonly Action _changed;
     private readonly CancellationTokenSource _closing = new();
+    private bool _disposed;
     private readonly CancellationToken _closed;
 
     /// <param name="session">The open vault.</param>
@@ -82,8 +83,12 @@ internal sealed class AgentTools : IAgentTools, IDisposable
 
     public void Dispose()
     {
-        _closing.Cancel();
-        _closing.Dispose();
+        if (!_disposed)
+        {
+            _disposed = true;
+            _closing.Cancel();
+            _closing.Dispose();
+        }
     }
 
     /// <summary>Puts a plan into the words the sheet shows and copies.</summary>

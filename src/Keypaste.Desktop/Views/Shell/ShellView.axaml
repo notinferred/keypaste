@@ -86,10 +86,6 @@
       <settings:SettingsView />
     </DataTemplate>
 
-    <DataTemplate DataType="agentsvm:AgentActivityViewModel">
-      <agents:AgentActivityView />
-    </DataTemplate>
-
     <DataTemplate DataType="agentsvm:AgentsViewModel">
       <agents:AgentsView />
     </DataTemplate>

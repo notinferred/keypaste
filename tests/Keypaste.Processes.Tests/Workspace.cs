@@ -52,6 +52,15 @@ internal sealed class Workspace : IDisposable
         Keypaste("set", Master, null, entry, "--username", username, "--url", url, "--vault", Vault);
     }
 
+    /// <summary>Connects <c>ci-probe</c> in a vault through an app that holds it only for that, for a test whose own app is driven another way.</summary>
+    internal void ConnectHere(string vault)
+    {
+        using var app = HeldApp.Hold(vault, Environment);
+        app.ConnectHere();
+        app.Quit();
+        app.WaitFor("^shut down");
+    }
+
     /// <summary>The owner's or bridge's log lines from <paramref name="after"/> on.</summary>
     internal static IReadOnlyList<JsonElement> Lines(string log, int after = 0) =>
         [.. Read(log).Skip(after).Select(line => JsonElement.Parse(line))];

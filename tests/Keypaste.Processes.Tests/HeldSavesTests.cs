@@ -26,6 +26,7 @@ public sealed class HeldSavesTests
     {
         using var held = new Held();
         using var app = HeldApp.Hold(held.Workspace, "--approving-prompt");
+        app.ConnectHere("ci-held-app");
 
         held.AssertRefusesAll(app.Process, "or run `keypaste lock` and try again.");
         var asked = 0;
@@ -50,6 +51,7 @@ public sealed class HeldSavesTests
     {
         using var held = new Held();
         using var app = HeldApp.Hold(held.Workspace);
+        app.ConnectHere("ci-held-drawn");
 
         held.AssertOldStyleRefused("set", "drawn");
         for (var i = 0; i < _edits.Length; i++)

@@ -9,7 +9,6 @@ using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.Views.Agents;
-using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
@@ -43,7 +42,8 @@ public sealed class WaitingScreensExport
             // An agent sees what is in a project, and only what it sees can be saved to.
             vault.AddTag(new EntryName("logins", "old mail login"), "env:shopfront:dev");
         });
-        using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock) { Unanswered = app.Unanswered };
+        using var sample = new AgentsSample("shopfront").WithThree();
+        using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock) { Unanswered = app.Unanswered, AgentsOf = _ => (sample, sample) };
         var window = new MainWindow { Width = 1280, Height = 800 };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
@@ -52,18 +52,12 @@ public sealed class WaitingScreensExport
         await LeaveAsync(app, () => other.ReleaseRunAsync(app.Run() with { Project = "shopfront" }, default).AsTask(), TimeSpan.FromMinutes(9));
         Draw("1-from-any-page");
         shell.Current = Destinations.Of(DestinationKind.AgentActivity);
-        await Assert.IsType<AgentActivityViewModel>(shell.Content).Looking;
         Draw("2-one-waiting");
 
         await LeaveAsync(app, () => app.AskSave("logins/old mail login", "RECOVERY_CODE"), TimeSpan.FromMinutes(3));
         await LeaveAsync(app, () => app.Ask(), TimeSpan.FromMinutes(1));
         Draw("3-three-waiting");
 
-        using var sample = new AgentsSample("shopfront").WithThree();
-        (shell.AgentAccess, shell.AgentTools) = (sample, sample);
-        shell.Current = Destinations.Of(DestinationKind.Settings);
-        shell.Current = Destinations.Of(DestinationKind.AgentActivity);
-        Draw("4-on-the-new-page");
         await OpenedAsync(0, "5-run-card-from-the-list");
         await OpenedAsync(1, "5-save-card-from-the-list");
 

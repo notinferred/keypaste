@@ -3,7 +3,6 @@ using System.Globalization;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Approval;
@@ -44,7 +43,6 @@ public sealed partial class ApproverHandler
     private readonly ApprovalGate _gate;
     private readonly IAgentRules _rules;
     private readonly Action<string>? _narrate;
-    private readonly UntilLockedAnswers _untilLocked = new();
 
     // The type each field was asked about under, so a refusal given for one type does not hold back the field once its type changes.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, FieldType> _askedAs = new(StringComparer.Ordinal);
@@ -75,45 +73,17 @@ public sealed partial class ApproverHandler
         _narrate = narrate;
     }
 
-    /// <summary>Raised as Always allows that last until the vault locks end, naming each and why.</summary>
-    public event EventHandler<UntilLockedEnding>? UntilLockedEnding
-    {
-        add => _untilLocked.Ending += value;
-        remove => _untilLocked.Ending -= value;
-    }
+    /// <summary>keypaste's own sentence for a release a person approved and allowed until the vault locks, which the activity log reads.</summary>
+    public const string ApprovedUntilLocked = "a person approved this request and allows this item's field to this agent until the vault locks";
 
-    /// <summary>The Always allows one agent holds until the vault locks.</summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <returns>Its answers.</returns>
-    public IReadOnlyList<UntilLockedAnswer> UntilLockedOf(string agent) => _untilLocked.Of(agent);
+    /// <summary>keypaste's own sentence for a pick a person made and gave until the vault locks, which the activity log reads.</summary>
+    public const string PickedUntilLocked = "a person picked this item and gives it to this agent for that name until the vault locks";
 
-    /// <summary>Every Always allow that lasts until the vault locks, for every agent.</summary>
-    /// <returns>The answers, in no order.</returns>
-    public IReadOnlyList<UntilLockedAnswer> UntilLockedHeld() => _untilLocked.All();
-
-    /// <summary>Ends every Always allow one agent holds until the vault locks, as the person's End does; its saved rules stay.</summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <returns>How many ended.</returns>
-    public int EndUntilLocked(string agent) => _untilLocked.EndByPerson(agent);
-
-    /// <summary>Raised after an Always allow that lasts until the vault locks is held or ends, on the thread that changed it.</summary>
-    public event EventHandler? UntilLockedChanged
-    {
-        add => _untilLocked.Changed += value;
-        remove => _untilLocked.Changed -= value;
-    }
+    /// <summary>Raised, on the thread that changed them, after the rules changed, by a card's answer as by a change made elsewhere.</summary>
+    public event EventHandler? RulesChanged;
 
     /// <summary>Raised, on the thread that answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
     public event EventHandler<string>? AlwaysAllowNotKept;
-
-    /// <summary>Ends one Always allow that lasts until the vault locks.</summary>
-    /// <param name="answer">The answer.</param>
-    /// <returns>Whether it was held.</returns>
-    public bool ForgetUntilLocked(UntilLockedAnswer answer) => _untilLocked.Forget(answer);
-
-    /// <summary>Holds Always allows until <paramref name="lifetime"/> ends, ending every one an earlier unlock held.</summary>
-    /// <param name="lifetime">The unlock now served.</param>
-    public void ServeUntilLocked(SessionLifetime lifetime) => _untilLocked.Serve(lifetime);
 
     /// <summary>An entry's UUID as hex, which a line names it by.</summary>
     /// <param name="name">The entry.</param>
@@ -143,19 +113,8 @@ public sealed partial class ApproverHandler
     /// <param name="change">The new rules from those that hold now.</param>
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
     /// <returns>Whether the rules now hold the change.</returns>
-    /// <remarks>
-    /// Each refusal a person gave for a field ends with a change to what agents may do, so the field is decided by what holds now; an
-    /// Always allow that lasts until the vault locks ends with any change to its agent's rules, every agent's included.
-    /// </remarks>
-    public bool TryChangeRules(Func<AgentRules, AgentRules> change, out string problem) => TryChangeRules(change, null, out problem);
-
-    /// <summary>Changes the rules as this owner does for one agent, ending that agent's Always allows that last until the vault locks whatever the change was.</summary>
-    /// <param name="change">The new rules from those that hold now.</param>
-    /// <param name="agent">The agent the change is for, or null for one that names none.</param>
-    /// <param name="problem">Why nothing changed, otherwise empty.</param>
-    /// <returns>Whether the rules now hold the change.</returns>
-    /// <remarks>Named, so removing an agent the rules never listed still ends what it holds.</remarks>
-    public bool TryChangeRules(Func<AgentRules, AgentRules> change, string? agent, out string problem)
+    /// <remarks>Each refusal a person gave for a field ends with a change to what agents may do, so the field is decided by what holds now.</remarks>
+    public bool TryChangeRules(Func<AgentRules, AgentRules> change, out string problem)
     {
         ArgumentNullException.ThrowIfNull(change);
 
@@ -170,19 +129,13 @@ public sealed partial class ApproverHandler
         {
             // An expired refusal holds nothing back and IsInCooldown drops it, so only a standing one has its entry resolved.
             _gate.ClearCooldowns(key => _gate.IsInCooldown(key) && Moved(before, after, key));
-
-            _untilLocked.EndMoved(after);
         }
 
-        if (agent is not null)
-        {
-            _untilLocked.EndAgent(agent);
-        }
-
+        RulesChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
-    /// <summary>Starts the ignored rules over as this owner does, once the person said so, ending each Always allow until the vault locks that the new rules no longer give.</summary>
+    /// <summary>Starts the ignored rules over as this owner does, once the person said so.</summary>
     /// <param name="said">Why the rules were ignored when the person was asked, or null when they couldn't be read; nothing changes when that is no longer so.</param>
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
     /// <returns>Whether the rules started over.</returns>
@@ -193,11 +146,7 @@ public sealed partial class ApproverHandler
             return false;
         }
 
-        if (_rules.TryRead(out var after, out _))
-        {
-            _untilLocked.EndMoved(after);
-        }
-
+        RulesChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
@@ -757,7 +706,7 @@ public sealed partial class ApproverHandler
         var approved = (answer, lasts, unremembered) switch
         {
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person approved this one request",
-            (_, AlwaysAllowLasts.UntilLocked, null) => UntilLockedAnswers.ApprovedUntilLocked,
+            (_, AlwaysAllowLasts.UntilLocked, null) => ApprovedUntilLocked,
             (_, _, null) => "a person approved this request and always allows this item's field to this agent",
             _ => $"a person approved this one request; keypaste could not keep Always allow: {unremembered}",
         };
@@ -903,7 +852,7 @@ public sealed partial class ApproverHandler
         var approved = (pick.Answer, lasts, unremembered) switch
         {
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person picked this item and approved this one request",
-            (_, AlwaysAllowLasts.UntilLocked, null) => UntilLockedAnswers.PickedUntilLocked,
+            (_, AlwaysAllowLasts.UntilLocked, null) => PickedUntilLocked,
             (_, _, null) => "a person picked this item and always allows its field to this agent",
             _ => $"a person picked this item and approved this one request; keypaste could not keep Always allow: {unremembered}",
         };

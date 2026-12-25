@@ -40,6 +40,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private readonly TimeProvider _clock;
     private readonly Action<Action>? _post;
     private readonly ITimer? _statusTimer;
+
+    // What the Agents page last opened reads and changes; the page ends its own as it closes.
+    private VaultAgents? _agentAccess;
+    private AgentTools? _agentTools;
+
     private VaultFileWatch? _ownWatch;
     private readonly Dictionary<AppVaultSession, VaultFileWatch?> _followed = [];
     private AppVaultSession? _statusSession;
@@ -69,7 +74,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private bool _contentSpansVaults;
     private VaultSection? _settingsVault;
     private PlaceSection? _openingSettingsSection;
-    private VaultSection? _agentsVault;
     private VaultSection? _securityVault;
 
     internal ShellViewModel(
@@ -149,7 +153,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             authority.TerminalEdited += OnTerminalEdited;
             authority.RulesChanged += OnRulesChanged;
-            authority.UntilLockedChanged += OnUntilLockedChanged;
             authority.AlwaysAllowNotKept += OnAlwaysAllowNotKept;
             authority.PairingsChanged += OnSetUpChanged;
         }
@@ -159,9 +162,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Suggestions.Listed += (_, _) => PlaceSuggestions();
 
         AccessStrip = new AccessStripViewModel(
-            () => Authority?.UntilLockedHeld() ?? [],
-            SavedRulesOf,
-            agent => Authority?.EndUntilLocked(agent) ?? 0,
+            () => Rules is { } rules ? Core.Agents.AccessUntilLock.Holders(rules) : [],
+            agent => Rules is { } rules ? Core.Agents.AccessUntilLock.KeptBeyond(rules, agent, _clock.GetUtcNow()) : 0,
+            EndAccess,
             ReviewAccess);
         AccessStrip.PropertyChanged += OnAccessStripChanged;
 
@@ -1158,7 +1161,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             // The audit log is machine state, which is why `keypaste log` reads it without a vault.
             DestinationKind.Log => new LogViewModel(Home, _clock, Clipboard, ConnectAnAITool, CheckpointKey, () => _session.AuditAnchorAtUnlock, Authority is { } owner ? owner.AcknowledgeAuditAnchor : null, _post, CleanupWaitsOn, lines => Authority?.NamesNow(lines) ?? Core.Audit.AuditNames.None),
             DestinationKind.Settings => Settings(),
-            DestinationKind.AgentActivity => AgentAccess is { } access && AgentTools is { } tools ? AgentsScreen(access, tools) : Activity(),
+            DestinationKind.AgentActivity => AgentsScreen(),
             DestinationKind.Entries => ItemsScreen(),
             DestinationKind.EnvSets => new EnvSetsViewModel(
                 itemsVault,
@@ -1216,8 +1219,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 return [_itemsVault.Session];
             case SettingsViewModel or SharingViewModel:
                 return [_settingsVault?.Session ?? _session];
-            case AgentActivityViewModel:
-                return [_agentsVault?.Session ?? _session];
+            case AgentsViewModel:
+                return [VaultForScreens.Session];
             case RecommendationsViewModel check:
                 return [check.Session, .. check.AlsoShown.Select(other => other.Session)];
             default:
@@ -1447,37 +1450,44 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private IReadOnlyList<AppVaultSession> OthersUnlocked(VaultSection home) => [.. UnlockedSections.Where(vault => vault != home).Select(vault => vault.Session)];
 
-    /// <summary>Shows Agents with one agent's settings open on its row.</summary>
+    /// <summary>Shows Agents with one agent's page open.</summary>
     /// <param name="agent">The agent's name.</param>
-    internal void OpenAgentSettings(string agent) => Leave(() =>
+    internal void OpenAgent(string agent) => Leave(() =>
     {
         MoveTo(Destinations.Of(DestinationKind.AgentActivity));
-        (Content as AgentActivityViewModel)?.OpenSettings(agent);
+        (Content as AgentsViewModel)?.OpenAgent(agent);
     });
 
-    /// <summary>What answers the screens for agents in <see cref="AgentsViewModel"/>, or null while today's rules decide and today's screens show.</summary>
-    internal IAgentAccess? AgentAccess { get; set; }
-
-    /// <summary>The AI tools those screens connect, or null as for <see cref="AgentAccess"/>.</summary>
-    internal IAgentTools? AgentTools { get; set; }
-
-    private AgentsViewModel AgentsScreen(IAgentAccess access, IAgentTools tools) =>
-        new(access, tools, Clipboard, _clock, () => Current = Destinations.Of(DestinationKind.Log)) { WaitingForYou = _waitingForYou };
-
-    /// <summary>Agents, on the vault in view or the one its picker chose, since each vault keeps its own agents' rules.</summary>
-    private AgentActivityViewModel Activity()
+    /// <summary>Agents, on the vault in view, since each vault keeps its own agents' rules; nothing where it locked meanwhile, which builds the window again.</summary>
+    private AgentsViewModel? AgentsScreen()
     {
-        var vault = Chosen(_agentsVault, VaultForScreens);
-        _agentsVault = vault;
-        var authority = AuthorityOf(vault.Session);
+        var session = VaultForScreens.Session;
 
-        return new(authority, Home, _clock, _post, authority is null ? null : Tools(), ShowToast, () => Current = Destinations.Of(DestinationKind.Log), Clipboard, _web)
+        if (AgentsOf is { } source)
         {
-            Found = TakeToolsFound,
-            VaultChoices = authority is null ? [] : VaultChoices(withAll: false),
-            ShowVault = choice => ShowAnother(choice, chosen => _agentsVault = chosen, null),
-            WaitingForYou = _waitingForYou,
-        };
+            var (from, by) = source(session);
+            return Page(from, by, null);
+        }
+
+        var authority = AuthorityOf(session) ?? throw new InvalidOperationException("nothing here answers agents for the vault in view");
+        var access = _agentAccess = new VaultAgents(authority, KeypasteHome.AuditPath(Home), _clock, Post) { Tools = _toolsFound };
+
+        if (!access.IsReadable)
+        {
+            access.Dispose();
+            return null;
+        }
+
+        var connector = Tools() ?? throw new InvalidOperationException("nothing here finds or connects AI tools");
+        var tools = _agentTools = new AgentTools(session, connector, () => LookForTools(access, connector));
+        LookForTools(access, connector);
+        return Page(access, tools, () =>
+        {
+            access.Dispose();
+            tools.Dispose();
+        });
+
+        AgentsViewModel Page(IAgentAccess from, IAgentTools by, Action? closed) => new(from, by, Clipboard, _clock, () => Current = Destinations.Of(DestinationKind.Log)) { WaitingForYou = _waitingForYou, Closed = closed };
     }
 
     private void OnProjectsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -1533,8 +1543,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Lists the requests waiting for a locked vault on its form in the list's room, and keeps its field asleep as the unlock screen's; null lists none.</summary>
     internal Action<UnlockViewModel>? FollowLockedForm { get; init; }
 
-    /// <summary>What Agents finds and connects AI tools through each time it opens; none looks for no tools.</summary>
+    /// <summary>What Agents finds and connects AI tools through each time it opens.</summary>
     internal Func<ClientConnector?> Tools { get; init; } = () => null;
+
+    /// <summary>What Agents reads and changes a vault's agents and tools by, or null for the authority serving that vault and <see cref="Tools"/>.</summary>
+    internal Func<AppVaultSession, (IAgentAccess Access, IAgentTools Tools)>? AgentsOf { get; set; }
 
     /// <summary>Help › Uninstall keypaste…, made each time it is asked for; none offers no removal.</summary>
     internal Func<ComputerRemovalViewModel?> ComputerRemoval { get; init; } = () => null;
@@ -2354,7 +2367,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void ConnectAnAITool()
     {
         Current = Destinations.Of(DestinationKind.AgentActivity);
-        (Content as AgentActivityViewModel)?.StartConnect();
+        (Content as AgentsViewModel)?.OpenConnect(null);
     }
 
     private void ShowSaving()
@@ -2681,8 +2694,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         AccessStrip.Refresh();
     });
 
-    private void OnUntilLockedChanged(object? sender, EventArgs e) => Post(AccessStrip.Refresh);
-
     private void OnAlwaysAllowNotKept(object? sender, string why) => Post(() => ShowToast($"Always allow wasn't kept, so keypaste asks you again next time: {why}.", ToastTone.Warning));
 
     // Agents carries the agent mark while the strip says an agent holds access.
@@ -2697,11 +2708,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>The access strip at the window's foot: agents holding an Always allow until the vault locks.</summary>
     internal AccessStripViewModel AccessStrip { get; }
 
-    /// <summary>How many Always allows an agent has saved as rules, which outlast the lock and the strip's End.</summary>
-    private int SavedRulesOf(string agent) =>
-        Authority is { } authority && authority.TryRules(out var rules, out _)
-            ? rules.AnswersOf(agent).Count(answer => answer.Rule == Core.Agents.AccessRule.Allow)
-            : 0;
+    private Core.Agents.AgentRules? Rules => Authority is { } authority && authority.TryRules(out var rules, out _) ? rules : null;
+
+    /// <summary>The strip's End, which says so when nothing ended.</summary>
+    private void EndAccess(string agent)
+    {
+        if (Authority?.ChangeRules(agent, rules => Core.Agents.AccessUntilLock.Ended(rules, agent)) is { Changed: false } kept)
+        {
+            ShowToast(kept.Reason, ToastTone.Warning);
+        }
+    }
 
     /// <summary>The strip's Review: Agents on the one agent holding access, or Agents when several do.</summary>
     private void ReviewAccess(string? agent)
@@ -2712,7 +2728,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
         else
         {
-            OpenAgentSettings(agent);
+            OpenAgent(agent);
         }
     }
 
@@ -2843,6 +2859,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         _looking.Dispose();
         Removal?.Dispose();
         _waitingForYou?.Dispose();
+        _agentAccess?.Dispose();
+        _agentTools?.Dispose();
         _session.Locked -= ForgetRecentSearches;
         _session.LockingSoon -= OnLockingSoon;
         _session.WaitingForTouch -= OnWaitingForTouch;
@@ -2859,7 +2877,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             Authority.TerminalEdited -= OnTerminalEdited;
             Authority.RulesChanged -= OnRulesChanged;
-            Authority.UntilLockedChanged -= OnUntilLockedChanged;
             Authority.AlwaysAllowNotKept -= OnAlwaysAllowNotKept;
             Authority.PairingsChanged -= OnSetUpChanged;
         }

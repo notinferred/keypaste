@@ -20,6 +20,7 @@ public sealed class SessionAuthorityTests
         using var workspace = new Workspace();
         workspace.Add(_entry, _secret);
         using var app = HeldApp.Hold(workspace);
+        app.ConnectHere();
         using var bridge = McpBridge.Start(workspace);
 
         var listing = bridge.Call("find");
@@ -93,6 +94,7 @@ public sealed class SessionAuthorityTests
         workspace.Add(_entry, _secret);
         using (var app = HeldApp.Hold(workspace))
         {
+            app.ConnectHere();
             var first = app.Session;
             app.Send("lock");
             app.WaitFor("^locked");

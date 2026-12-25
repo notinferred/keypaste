@@ -201,10 +201,13 @@ public sealed class OpenVaultsTests : IDisposable
 
         await shell.Suggestions.Rows.Single(row => row.Suggestion.Kind == SetUpKind.AITool).ActCommand.ExecuteAsync(null);
 
-        var agents = Assert.IsType<AgentActivityViewModel>(shell.Content);
-        await Eventually.HoldsAsync(() => agents.Connection is { AddedLines.Length: > 0 }, _connect, () => $"Connect planned nothing: {agents.Connection?.Message}");
-        Assert.Contains("acme.kdbx", agents.Connection!.AddedLines, StringComparison.Ordinal);
-        Assert.DoesNotContain("test.kdbx", agents.Connection.AddedLines, StringComparison.Ordinal);
+        var agents = Assert.IsType<AgentsViewModel>(shell.Content);
+        await Eventually.HoldsAsync(() => agents.Connect is { Plan: not null }, _connect, () => $"Connect planned nothing: {agents.Connect?.Problem}");
+        await agents.Connect!.ConnectCommand.ExecuteAsync(null);
+        Assert.Contains("claude-code", ConnectedIn(_acme.Authority));
+        Assert.DoesNotContain("claude-code", ConnectedIn(_personal.Authority));
+
+        static IEnumerable<string> ConnectedIn(AppAuthority authority) => authority.TryRules(out var rules, out _) ? rules.Agents.Select(agent => agent.Name) : [];
     });
 
     /// <summary>Your change to the second vault meeting another program's change to the same item is merged and saved there, the notice naming that vault.</summary>
@@ -1205,12 +1208,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.EndsWith("acme.kdbx", acmeSettings.VaultLocation, StringComparison.Ordinal);
 
         shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.AgentActivity);
-        var agents = Assert.IsType<AgentActivityViewModel>(shell.Content);
-        Assert.Equal("test", agents.ShownVault?.Title);
-        Assert.Equal([("test", true), ("acme", false)], agents.VaultMenu.Select(choice => (choice.Label, choice.IsChosen)));
-        agents.VaultMenu.Single(choice => choice.Label == "acme").Command.Execute(null);
-        Assert.Equal("acme", Assert.IsType<AgentActivityViewModel>(shell.Content).VaultMenu.Single(choice => choice.IsChosen).Label);
-
+        var agents = Assert.IsType<AgentsViewModel>(shell.Content);
         shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.Recommendations);
         var security = Assert.IsType<RecommendationsViewModel>(shell.Content);
         Assert.Equal(["All vaults", "test", "acme"], security.VaultChoices.Select(choice => choice.Title));

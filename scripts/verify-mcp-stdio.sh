@@ -203,16 +203,6 @@ for word in serve setup policy; do
   done
 done
 
-policies="$(KEYPASTE_HOME="$HOME_DIR" "$BIN_PATH" agents --json --vault "$WORK/vault.kdbx")" || die "keypaste agents --json exited non-zero"
-printf '%s' "$policies" | jq -e '(map(select(.kind == "category")) | all(.rule == (if .category == "passkeys" then "block" else "ask" end))) and (map(select(.kind == "agent")) == [])' >/dev/null \
-  || die "keypaste agents --json printed '$policies' for a vault with no rules, not every value asked and no agent"
-
-# With nothing holding a vault, nothing can be sealed: run on is refused, and run off is written unsealed.
-if KEYPASTE_HOME="$HOME_DIR" "$BIN_PATH" agents set cursor --run on --vault "$WORK/vault.kdbx" 2>/dev/null; then die "keypaste agents set turned run on with nothing holding a vault"; fi
-KEYPASTE_HOME="$HOME_DIR" "$BIN_PATH" agents set cursor --run off --vault "$WORK/vault.kdbx" 2>/dev/null \
-  || die "keypaste agents set did not turn cursor's run off with nothing holding a vault"
-cat "$HOME_DIR/agents/"*.toml | grep -q '^\[\[seal\]\]' && die "a change made with nothing holding a vault left its rules looking sealed"
-
 echo "ok: keypaste mcp speaks MCP over stdio, exposes eight tools, denies every call, audits them,"
 echo "    refuses a tool call that arrives before the initialize handshake, adds run only with --allow-run,"
 echo "    prints one help for every help form, and refuses mcp serve, setup and policy saying what replaced them"

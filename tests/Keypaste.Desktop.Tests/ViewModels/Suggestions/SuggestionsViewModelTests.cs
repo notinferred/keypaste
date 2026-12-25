@@ -149,15 +149,15 @@ public sealed class SuggestionsViewModelTests
 
         await fixture.Row(SetUpKind.AITool).ActCommand.ExecuteAsync(null);
 
-        var agents = Assert.IsType<AgentActivityViewModel>(fixture.Shell.Content);
-        await agents.Looking;
+        var agents = Assert.IsType<AgentsViewModel>(fixture.Shell.Content);
+        await fixture.Shell.LookingForTools;
         WindowInput.Drain();
-        Assert.Equal("claude-code", agents.Connection?.Client.Id);
+        Assert.Equal("Connect Claude Code", agents.Connect?.Title);
 
         fixture.Computer.ClaudeCode(connected: true);
         fixture.Shell.Current = Destinations.Of(DestinationKind.Entries);
         fixture.Shell.Current = Destinations.Of(DestinationKind.AgentActivity);
-        await Assert.IsType<AgentActivityViewModel>(fixture.Shell.Content).Looking;
+        await fixture.Shell.LookingForTools;
         WindowInput.Drain();
 
         Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
@@ -194,7 +194,7 @@ public sealed class SuggestionsViewModelTests
         fixture.Computer.ClaudeCode(connected: true);
         holds = false;
         fixture.Shell.Current = Destinations.Of(DestinationKind.AgentActivity);
-        await Assert.IsType<AgentActivityViewModel>(fixture.Shell.Content).Looking;
+        await fixture.Shell.LookingForTools;
         WindowInput.Drain();
         Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
 

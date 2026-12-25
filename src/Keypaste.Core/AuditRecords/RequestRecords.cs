@@ -495,43 +495,6 @@ public static class RequestRecords
         };
     }
 
-    /// <summary>The line for an Always allow that lasted until the vault locks and ended.</summary>
-    /// <param name="byPerson">Whether the person ended it, rather than keypaste at a lock or a change of rules.</param>
-    /// <param name="agent">The agent it was given to, its bridge's label.</param>
-    /// <param name="entry">The item as every prompt shows it, or its UUID when no live item has it.</param>
-    /// <param name="field">What it released within the item.</param>
-    /// <param name="item">The item's UUID as hex.</param>
-    /// <param name="reason">Why it ended, and for a pick the name it answered. Trusted text.</param>
-    /// <param name="session">The unlocked session it was given in.</param>
-    /// <param name="vault">The vault's identity key.</param>
-    /// <returns>The record to append.</returns>
-    public static AuditRecord UntilLockedEnded(bool byPerson, string agent, string entry, string field, string item, string reason, string? session, string? vault)
-    {
-        ArgumentNullException.ThrowIfNull(agent);
-        ArgumentNullException.ThrowIfNull(entry);
-        ArgumentNullException.ThrowIfNull(field);
-        ArgumentNullException.ThrowIfNull(reason);
-
-        return new AuditRecord
-        {
-            Tool = AuditTools.AccessChange,
-            Client = AuditClient.Of(byPerson ? AuditActor.Person : AuditActor.Keypaste, "keypaste", CoreInfo.Version, null),
-            Args = new AuditArgs
-            {
-                Entry = EntryNameSanitizer.SanitizePath(entry, maximumLength: AuditArgs.EntryLength).Text,
-                EntryKind = EntryAddressKind.Path,
-                Field = EntryNameSanitizer.Sanitize(field, CredentialFields.MaximumFieldLength).Text,
-                Agent = Changed(agent),
-                Item = item,
-            },
-            Decision = AuditDecision.Granted,
-            Method = AuditMethod.UntilLockedEnded,
-            Reason = reason,
-            Session = session,
-            Vault = vault,
-        };
-    }
-
     /// <summary>The line for a request to change an agent's settings.</summary>
     /// <param name="client">Who asked: the person in the app, a terminal, or keypaste itself.</param>
     /// <param name="agent">The agent the change is for, or null when it is for none.</param>

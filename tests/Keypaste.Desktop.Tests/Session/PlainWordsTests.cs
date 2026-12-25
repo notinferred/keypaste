@@ -1,3 +1,4 @@
+using Keypaste.Desktop.ViewModels.Agents;
 using System.Text;
 using System.Text.RegularExpressions;
 using Avalonia.Automation;
@@ -176,41 +177,48 @@ public sealed partial class PlainWordsTests
         Assert.Empty(Offending(said));
     });
 
-    /// <summary>Agents in every state it can be in, then with every Settings open and each kind of Connect pane, before and after its action.</summary>
+    /// <summary>Agents with none connected and with several, each page, and each sheet it opens, a tool's before and after it is connected.</summary>
     [Fact]
     public Task Agents_HoldsNoneOfTheRetiredWords() => HeadlessSession.On(async () =>
     {
         var said = new List<(string Where, string Text)>();
-        var state = 0;
-        await AgentsFirstLevelTests.EveryStateAsync(window => said.AddRange(Shown(window, $"Agents, state {++state}")));
+        using var on = new AgentsSample("shopfront") { Question = AgentsSample.OwnQuestion };
+        using RenderedShell app = new();
+        app.Shell.AgentsOf = _ => (on, on);
+        app.Show<AgentsViewModel>(DestinationKind.AgentActivity);
+        Say("none connected");
 
-        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
-        await agents.RequestAsync("password");
-        var model = agents.Model;
+        on.WithThree().WithDeeds();
+        app.Show<EntriesViewModel>(DestinationKind.Entries);
+        var screen = app.Show<AgentsViewModel>(DestinationKind.AgentActivity);
+        Say("all agents");
 
-        foreach (var row in model.Rows.Where(row => row.HasSettings).ToList())
+        foreach (var row in screen.Agents.ToList())
         {
-            model.Choose(row);
-            agents.Settle();
-            said.AddRange(Shown(agents.Window, $"Agents, {row.Key}'s settings"));
+            screen.Open(row);
+            Say($"{row.Name}'s page");
+            screen.Repair(row.Agent);
+            Say($"{row.Name}'s repair");
+            screen.Disconnect(row.Agent);
+            Say($"{row.Name}'s removal");
+            screen.Sheet!.CloseCommand.Execute(null);
         }
 
-        foreach (var (open, key) in new (IRelayCommand Open, string Key)[] { (model.ConnectCommand, "cursor"), (model.DisconnectCommand, "gemini-cli") })
-        {
-            var target = model.Rows.Single(row => row.Key == key);
-            Assert.True(open.CanExecute(target), key);
-            open.Press(target);
-            await model.Opening.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-            agents.Settle();
-            said.AddRange(Shown(agents.Window, $"Agents, {key}'s pane"));
-        }
-
-        await model.Connection!.ConfirmCommand.PressAsync();
-        await model.Looking.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-        agents.Settle();
-        said.AddRange(Shown(agents.Window, "Agents, after Connect"));
+        screen.OpenConnect(null);
+        Say("which tool");
+        screen.OpenConnect("gemini-cli");
+        await screen.Connect!.Looking;
+        Say("a tool's plan");
+        await screen.Connect.ConnectCommand.ExecuteAsync(null);
+        Say("a tool set up");
 
         Assert.Empty(Offending(said));
+
+        void Say(string state)
+        {
+            RenderedShell.Drain();
+            said.AddRange(Shown(app.Window, $"Agents, {state}"));
+        }
     });
 
     /// <summary>

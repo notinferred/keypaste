@@ -8,7 +8,6 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Suggestions;
-using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
@@ -115,7 +114,7 @@ public sealed class SuggestionsViewTests
         using var opened = Open(fixture, width);
         fixture.Shell.Current = Destinations.Of(fromAgents ? DestinationKind.AgentActivity : DestinationKind.Suggestions);
         await fixture.Shell.LookingForSuggestions;
-        await ((fixture.Shell.Content as AgentActivityViewModel)?.Looking ?? Task.CompletedTask);
+        await fixture.Shell.LookingForTools;
         WindowInput.Drain();
 
         var pressed = opened.Window.GetVisualDescendants().OfType<Button>().Single(one => one.IsEffectivelyVisible && ControlAutomationPeer.CreatePeerForElement(one).GetName() == button);

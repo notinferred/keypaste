@@ -15,17 +15,10 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Agents;
 
-/// <summary>The Agents screen from the keyboard and to a screen reader; it shows only where something answers it, so today's rules stay in force.</summary>
+/// <summary>The Agents screen from the keyboard and to a screen reader.</summary>
 [Trait("Level", "UI")]
 public sealed class AgentsViewTests
 {
-    [Fact]
-    public Task Without_what_answers_it_todays_screen_shows() => HeadlessSession.On(() =>
-    {
-        using RenderedShell app = new();
-        app.Show<AgentActivityViewModel>(DestinationKind.AgentActivity);
-    });
-
     [Fact]
     public Task Every_control_of_every_page_and_sheet_has_a_name_of_its_own() => HeadlessSession.On(() =>
     {
@@ -185,7 +178,7 @@ public sealed class AgentsViewTests
     private static RenderedShell Shown(AgentsSample on, out AgentsViewModel screen)
     {
         RenderedShell app = new();
-        (app.Shell.AgentAccess, app.Shell.AgentTools) = (on, on);
+        app.Shell.AgentsOf = _ => (on, on);
         screen = app.Show<AgentsViewModel>(DestinationKind.AgentActivity);
         return app;
     }

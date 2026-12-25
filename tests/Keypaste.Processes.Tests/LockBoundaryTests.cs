@@ -20,6 +20,7 @@ public sealed class LockBoundaryTests
     {
         using var workspace = Seeded();
         using var app = HeldApp.Hold(workspace, "--held-prompt");
+        app.ConnectHere();
         var first = app.Session;
 
         using (var bridge = McpBridge.Start(workspace))
@@ -47,6 +48,7 @@ public sealed class LockBoundaryTests
     {
         using var workspace = Seeded();
         using var app = HeldApp.Hold(workspace, "--held-prompt");
+        app.ConnectHere();
         using var bridge = McpBridge.Start(workspace);
 
         var waiting = bridge.Send("ask", Request());

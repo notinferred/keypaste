@@ -145,7 +145,7 @@ public sealed class RememberedAnswerRequestTests : IDisposable
 
     [Theory]
     [InlineData(AlwaysAllowLasts.UntilRemoved, "a person approved this request and always allows this item's field to this agent")]
-    [InlineData(AlwaysAllowLasts.UntilLocked, UntilLockedAnswers.ApprovedUntilLocked)]
+    [InlineData(AlwaysAllowLasts.UntilLocked, ApproverHandler.ApprovedUntilLocked)]
     public async Task Always_allow_on_the_prompt_releases_now_and_then_without_asking(AlwaysAllowLasts lasts, string because)
     {
         _rules.Rules = TestRules.Open with { AlwaysAllowLasts = lasts };

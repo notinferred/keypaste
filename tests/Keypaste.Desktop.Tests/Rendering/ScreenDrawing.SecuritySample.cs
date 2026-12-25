@@ -319,7 +319,7 @@ internal static partial class ScreenDrawing
         {
             var (field, item) = named.Count > 0 ? named[0] : ("password", "drawn");
             client = new AuditClient(AuditActor.Agent, holder.Id, null, holder.Id);
-            return Asked(item, field, AuditDecision.Granted, AuditMethod.Prompt, Keypaste.Core.Approval.UntilLockedAnswers.ApprovedUntilLocked);
+            return Asked(item, field, AuditDecision.Granted, AuditMethod.Prompt, Keypaste.Core.Approval.ApproverHandler.ApprovedUntilLocked);
         }
 
         if (Regex.Match(what, @"^Used (?<field>\S+) from (?<item>\S+)$") is { Success: true } used)
@@ -329,7 +329,7 @@ internal static partial class ScreenDrawing
                 "Always allowed" => AuditMethod.AlwaysAllowed,
                 "Allowed by rule" => AuditMethod.Automatic,
                 _ => AuditMethod.Prompt,
-            }, result == "Allowed until lock" ? Keypaste.Core.Approval.UntilLockedAnswers.ApprovedUntilLocked : "drawn");
+            }, result == "Allowed until lock" ? Keypaste.Core.Approval.ApproverHandler.ApprovedUntilLocked : "drawn");
         }
 
         if (Regex.Match(what, @"^(?:Asked for|Was denied) (?<field>\S+)$") is { Success: true } asked)

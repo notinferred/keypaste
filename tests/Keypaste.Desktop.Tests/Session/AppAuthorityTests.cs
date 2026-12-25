@@ -5,7 +5,6 @@ using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
 
@@ -126,7 +125,6 @@ public sealed class AppAuthorityTests
 
         var status = Assert.IsType<AuthorityStatus.NotServing>(authority.Status);
         Assert.Contains("cannot name a pipe", status.Reason, StringComparison.Ordinal);
-        Assert.StartsWith("Agents cannot reach this vault:", AgentActivityViewModel.Describe(status), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -152,7 +150,6 @@ public sealed class AppAuthorityTests
 
             var held = Assert.IsType<AuthorityStatus.HeldBy>(authority.Status);
             Assert.Equal(OwnerKind.CommandLine, held.Owner.Kind);
-            Assert.Equal($"A keypaste command (process {Environment.ProcessId}) has this vault open, so agents can't reach it here.", AgentActivityViewModel.Describe(held));
 
             Type(model, "x");
             Assert.False(model.HasMessage);
@@ -256,7 +253,6 @@ public sealed class AppAuthorityTests
         Assert.Equal(authority.Session.SessionId, serving.Session);
         Assert.Equal(OwnerKind.DesktopApp, serving.Owner.Kind);
         Assert.Equal(Environment.ProcessId, serving.Owner.ProcessId);
-        Assert.Empty(AgentActivityViewModel.Describe(serving));
 
         await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
         Assert.NotNull(client);

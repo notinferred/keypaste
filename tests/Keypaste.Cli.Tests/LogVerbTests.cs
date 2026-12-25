@@ -715,13 +715,15 @@ public sealed class LogVerbTests : IDisposable
     [Fact]
     public void Log_says_who_acted_whatever_an_agent_calls_itself_and_finds_a_rule_change_by_its_agent()
     {
+        var ended = RequestRecords.AccessChange(new AuditClient(AuditActor.Person, "keypaste", "1.0", null), "cursor", string.Empty, AuditDecision.Granted, AuditMethod.UntilLockedEnded, "removed", null, null);
+        ended = ended with { Args = new AuditArgs { Agent = "cursor", Entry = "work/github", Field = "password" } };
         Write(
             new DateTimeOffset(2026, 7, 27, 9, 57, 42, TimeSpan.Zero),
             Record("keypaste app", "env/demo/STRIPE_KEY", AuditDecision.Granted, AuditMethod.Prompt),
             Record("you", "env/demo/STRIPE_KEY", AuditDecision.Granted, AuditMethod.Prompt),
             RequestRecords.AccessChange(new AuditClient(AuditActor.Person, "keypaste app", "1.0", null), "claude-code", string.Empty, AuditDecision.Granted, AuditMethod.RulesChanged, "changed", null, null),
             RequestRecords.AccessChange(new AuditClient(AuditActor.Terminal, RequestRecords.RulesClient, "1.0", null), "cursor", string.Empty, AuditDecision.Denied, AuditMethod.Prompt, "not changed", null, null),
-            RequestRecords.UntilLockedEnded(byPerson: true, "cursor", "work/github", "password", "id", "removed", null, null));
+            ended);
 
         _cli.AssertExit(ExitCode.Success, _cli.Run("log"));
         Assert.Equal(

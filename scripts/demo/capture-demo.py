@@ -167,15 +167,9 @@ def main():
     app = App([options.driver, "hold", vault], dict(env, KEYPASTE_DRIVER_PASSWORD=MASTER, KEYPASTE_DRIVER_NEW_PASSWORD=SECRET))
     app.wait_for("holding session")
 
-    # Use once goes into the agent's next run, so the agent may run commands; the app asks to allow that change.
-    allowing = subprocess.Popen([options.keypaste, "agents", "set", CLIENT, "--run", "on", "--vault", vault],
-                                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
-    allowing.stdin.write(f"{MASTER}\n".encode())
-    allowing.stdin.close()
-    app.wait_for("edit-prompt command=")
-    app.send("allow")
-    if allowing.wait(timeout=60) != 0:
-        sys.exit("capture: the agent's run could not be turned on")
+    # An agent gets nothing from a vault until it is connected there, which the person does on Agents.
+    app.send(f"connect-here {CLIENT}")
+    app.wait_for("connected here")
 
     tape = Tape()
 

@@ -84,7 +84,7 @@ public sealed class CliAppTests
         using var harness = new CliHarness();
 
         Assert.Equal(ExitCode.Success, harness.Run("agents", "--help"));
-        Assert.StartsWith("list the rules agents follow, and change them", harness.Out, StringComparison.Ordinal);
+        Assert.StartsWith("disconnect an agent, or start a vault's agent rules over", harness.Out, StringComparison.Ordinal);
         Assert.Empty(harness.Err);
     }
 
@@ -329,7 +329,7 @@ public sealed class CliAppTests
             "",
             "AGENTS",
             "  setup     connect AI tools by registering the bridge, `keypaste mcp`, for them",
-            "  agents    list the rules agents follow, and change them",
+            "  agents    disconnect an agent, or start a vault's agent rules over",
             "  doctor    check the vault, the AI tools and the app, and say what to fix",
             "  log       show the audit log",
             "",

@@ -7,7 +7,7 @@ namespace Keypaste.Processes.Tests;
 /// Agents shows what the app's session holds and History what agents asked for, when the asking is a built keypaste mcp in
 /// another process: tests/Keypaste.AppDriver's <c>activity</c> prints what the screens' own view models read from the authority and the log.
 /// </summary>
-/// <remarks>How the rows, the prompt and the settings behave is Desktop.Tests' <c>AgentActivityViewModelTests</c> and <c>DesktopApprovalTests</c>.</remarks>
+/// <remarks>How the page and the prompt behave is Desktop.Tests' <c>AgentsViewModelTests</c> and <c>DesktopApprovalTests</c>.</remarks>
 [Trait("Level", "Process")]
 public sealed class AgentActivityTests
 {
@@ -20,6 +20,7 @@ public sealed class AgentActivityTests
     {
         using var workspace = Seeded();
         using var app = HeldApp.Hold(workspace);
+        app.ConnectHere(_label);
         var shown = new Shown(app);
 
         var before = shown.Activity();
@@ -29,7 +30,7 @@ public sealed class AgentActivityTests
         using var bridge = McpBridge.Start(workspace, label: _label);
         var asked = bridge.Send("ask", Request("password"));
         app.WaitFor("^prompt client");
-        Assert.Contains(shown.Activity(), line => line.StartsWith($"waiting n=1 client=ci-probe label={_label} entry={_entry} field=password left=answered for you in ", StringComparison.Ordinal));
+        Assert.Contains(shown.Activity(), line => line.StartsWith($"waiting n=1 client=ci-probe label={_label} entry={_entry} field=password", StringComparison.Ordinal));
 
         app.Send("show-prompt");
         Assert.Equal("prompt raised armed=false focus=none", app.WaitFor("^prompt raised "));
@@ -47,6 +48,7 @@ public sealed class AgentActivityTests
     {
         using var workspace = Seeded();
         using var app = HeldApp.Hold(workspace);
+        app.ConnectHere(_label);
         var shown = new Shown(app);
         var first = app.Session;
         using (var bridge = McpBridge.Start(workspace, label: _label))
@@ -77,52 +79,29 @@ public sealed class AgentActivityTests
     }
 
     [Fact]
-    public void Run_turned_on_and_off_in_an_agents_settings_is_sealed_and_recorded_and_each_request_is_still_asked()
+    public void An_agent_gets_nothing_until_connected_and_a_never_set_on_its_page_is_sealed_and_refuses_it_unasked()
     {
         using var workspace = Seeded();
         using var app = HeldApp.Hold(workspace);
         using var bridge = McpBridge.Start(workspace, label: _label);
-        var settings = 0;
-        var changes = 0;
-        var prompts = 0;
+        Assert.True(McpBridge.IsError(bridge.Reply(bridge.Send("ask", Request("password")))));
 
-        // Agents lists an agent that has asked, so this one asks once first.
-        Allowed();
-        Assert.Contains($"agent={_label} run=every", Settings(), StringComparison.Ordinal);
-        Change("run on");
+        app.ConnectHere(_label);
+        var asked = bridge.Send("ask", Request("password"));
+        app.WaitFor("^prompt client");
+        app.Send("once");
+        Assert.Contains(_secret, bridge.Reply(asked).ToString(), StringComparison.Ordinal);
+
+        Answer("Read values into the conversation", 1);
+        Answer("Everything it can see=Never", 2);
         Assert.Contains("[[seal]]", File.ReadAllText(Directory.GetFiles(Path.Combine(workspace.Home, "agents"), "*.toml").Single()), StringComparison.Ordinal);
-        Assert.Contains("run=on", Settings(), StringComparison.Ordinal);
+        Assert.True(McpBridge.IsError(bridge.Reply(bridge.Send("ask", Request("password")))));
+        Assert.Single(app.Driver.Output, line => line.StartsWith("prompt client", StringComparison.Ordinal));
 
-        Allowed();
-        Change("run off");
-        Assert.Contains("run=off", Settings(), StringComparison.Ordinal);
-
-        void Allowed()
+        void Answer(string change, int count)
         {
-            var asked = bridge.Send("ask", Request("password"));
-            app.WaitFor("^prompt client", ++prompts);
-            app.Send("once");
-            Assert.False(McpBridge.IsError(bridge.Reply(asked)));
-            var line = Workspace.Lines(workspace.OwnerLog)[^1];
-            Assert.Equal(("request_credential", "granted", "prompt"), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString()));
-        }
-
-        string Settings()
-        {
-            app.Send($"settings {_label}");
-            return app.WaitFor("^settings agent=", ++settings);
-        }
-
-        void Change(string setting)
-        {
-            app.Send($"setting {_label} {setting}");
-            app.WaitFor("^setting-done ", ++changes);
-            var recorded = Workspace.Lines(workspace.OwnerLog)[^1];
-            Assert.Equal(
-                ("access_change", "person", "keypaste app", _label, "granted", "rules-changed"),
-                (recorded.GetProperty("tool").GetString(), recorded.GetProperty("actor").GetString(), recorded.GetProperty("client").GetProperty("name").GetString(),
-                 recorded.GetProperty("args").GetProperty("agent").GetString(), recorded.GetProperty("decision").GetString(),
-                 recorded.GetProperty("method").GetString()));
+            app.Send($"answer {_label} {change}");
+            Assert.Equal("answered ", app.WaitFor("^answered ", count));
         }
     }
 

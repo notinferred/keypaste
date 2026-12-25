@@ -245,23 +245,16 @@ public sealed class UnansweredRequestsTests
         await PromptedApp.WithdrawnAsync(shown[0]);
     });
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task The_agents_page_lists_it_whichever_page_the_app_shows(bool isNew) => HeadlessSession.On(async () =>
+    [Fact]
+    public Task The_agents_page_lists_it() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync(keepsUnanswered: true);
         using var sample = new AgentsSample().WithClaude();
-        using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock) { Unanswered = app.Unanswered };
-
-        if (isNew)
-        {
-            (shell.AgentAccess, shell.AgentTools) = (sample, sample);
-        }
+        using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock) { Unanswered = app.Unanswered, AgentsOf = _ => (sample, sample) };
 
         await LeftUnansweredAsync(app, app.Ask());
         shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.AgentActivity);
-        var window = new Window { Width = 1000, Height = 700, Content = isNew ? new AgentsView { DataContext = shell.Content } : new AgentActivityView { DataContext = shell.Content } };
+        var window = new Window { Width = 1000, Height = 700, Content = new AgentsView { DataContext = shell.Content } };
         window.Show();
         await PromptedApp.UntilAsync(() => window.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "WaitingRequest" && button.IsEffectivelyVisible));
         window.Close();

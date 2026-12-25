@@ -15,7 +15,6 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Agents;
-using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
@@ -267,7 +266,7 @@ public sealed class ContextMenuTests
     public Task The_agents_list_starts_in_the_list_header_as_the_items_list_does() => HeadlessSession.On(async () =>
     {
         await using var agents = await AgentsInShell.StartAsync();
-        Assert.False(agents.Model.IsUnavailable || agents.Model.HasAuditRefusal || agents.Model.HasClientsProblem || agents.Model.HasWaiting);
+        Assert.False(agents.Model.HasProblem || agents.Model.WaitingForYou is { HasRows: true });
         var agentsTop = TopOf(agents.Window, agents.Window.GetVisualDescendants().OfType<TextBlock>()
             .Single(title => title.Classes.Contains("list-title") && title.Text == Strings.Agents && title.IsEffectivelyVisible));
 
@@ -284,48 +283,27 @@ public sealed class ContextMenuTests
 
     private static double TopOf(Window window, Control control) => control.TranslatePoint(default, window)!.Value.Y;
 
-    /// <summary>An agent's menu opens its settings, and the menu bar's agent commands act on the agent the keyboard is in.</summary>
+    /// <summary>An agent's menu acts on the agent it opened on, and the menu bar's agent commands on the one whose page shows.</summary>
     [Fact]
-    public Task An_agents_menu_opens_its_settings_and_the_menu_bar_reaches_the_focused_agent() => HeadlessSession.On(async () =>
+    public Task An_agents_menu_acts_on_its_agent_and_the_menu_bar_on_the_one_shown() => HeadlessSession.On(async () =>
     {
         await using var agents = await AgentsInShell.StartAsync();
-        var claude = agents.Model.Rows.Single(row => row.Key == "claude-code");
-        agents.Model.Choose(agents.Model.Rows.First(row => row != claude));
-        WindowInput.Drain();
-        var card = agents.Card(claude);
-
-        var menu = RightClick(agents.Window, card);
-        Assert.Equal(["Rules…", "Connect Claude Code…", "Repair Claude Code…", "-", "Disconnect…"], Headers(menu));
-        Choose(menu, "Rules…");
-        Assert.Same(claude, agents.Model.Selected);
+        var row = agents.Model.Agents.Single(one => one.Agent.Name == "claude-code");
+        var menu = RightClick(agents.Window, agents.Card(row));
+        Assert.Equal(["Repair…", "-", "Disconnect…"], Headers(menu));
+        Choose(menu, "Disconnect…");
+        Assert.Equal("Disconnect Claude Code?", agents.Model.Disconnecting?.Title);
         WindowInput.Drain();
 
-        agents.Model.CloseDetailCommand.Press();
-        WindowInput.Drain();
-        Assert.Same(claude, agents.Model.Selected);
-        Choose(RightClick(agents.Window, agents.Card(claude)), "Rules…");
-        Assert.True(agents.Model.IsOpened);
-        WindowInput.Drain();
-
-        var inside = agents.Window.GetVisualDescendants().OfType<Button>().First(button => button is { Name: "DisconnectTool", IsEffectivelyVisible: true });
-        inside.Focus(NavigationMethod.Tab);
-        WindowInput.Drain();
-        var open = FromTheKeyboard(agents.Window, inside, PhysicalKey.F10, RawInputModifiers.Shift);
-        Assert.False(Item(open, "Rules…").IsEffectivelyEnabled);
-        open.Hide();
-
+        // The sheet covers the screen, so nothing behind it acts on an agent until it closes.
         var disconnect = agents.Commands.Menus.Single(group => group.Header == "Agents").Entries.OfType<AppCommand>().Single(command => command.Header == "Disconnect…");
-        Assert.True(disconnect.CanRun());
-        agents.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "LockButton").Focus();
         Assert.False(disconnect.CanRun());
-
-        agents.Model.DisconnectCommand.Press(claude);
-        await agents.Model.Opening;
+        agents.Model.Sheet!.CloseCommand.Execute(null);
         WindowInput.Drain();
+        Assert.True(disconnect.CanRun());
 
-        // The Connect sheet covers the screen, so nothing behind it acts on an agent until it closes.
-        Assert.True(agents.Model.HasSheet);
-        inside.Focus(NavigationMethod.Tab);
+        agents.Shell.Current = Destinations.Of(DestinationKind.Entries);
+        WindowInput.Drain();
         Assert.False(disconnect.CanRun());
     });
 
@@ -432,15 +410,15 @@ public sealed class ContextMenuTests
 
         internal AppCommands Commands { get; }
 
-        internal AgentActivityViewModel Model => Assert.IsType<AgentActivityViewModel>(_shell.Content);
+        internal AgentsViewModel Model => Assert.IsType<AgentsViewModel>(_shell.Content);
 
         internal static async Task<AgentsInShell> StartAsync()
         {
             var fixture = new TempVault();
-            fixture.Sees();
+            fixture.Sees("claude-code");
             var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000 // The authority owns and disposes its session; the shell and window are disposed with the fixture.
-            var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => new AgentsFirstLevelTests.Person());
+            var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home), null, () => new Session.NobodyToAsk());
 
             using (var master = TempVault.Secret(TempVault.Password))
             {
@@ -458,15 +436,14 @@ public sealed class ContextMenuTests
             window.Content = new ShellView { DataContext = shell, Commands = commands };
             window.Show();
             shell.Current = Destinations.Of(DestinationKind.AgentActivity);
-            await Assert.IsType<AgentActivityViewModel>(shell.Content).Looking.WaitAsync(_wait, TestContext.Current.CancellationToken);
-            Assert.IsType<AgentActivityViewModel>(shell.Content).Refresh();
+            await shell.LookingForTools.WaitAsync(_wait, TestContext.Current.CancellationToken);
             WindowInput.Drain();
             window.UpdateLayout();
             return new AgentsInShell(fixture, authority, shell, window, commands);
         }
 
         /// <summary>The agent's row on the screen.</summary>
-        internal Control Card(AgentRow row) =>
+        internal Control Card(AgentListRow row) =>
             Container(Window.GetVisualDescendants().OfType<ItemsControl>().Single(list => list.Name == "AgentRows"), row);
 
         public ValueTask DisposeAsync()

@@ -40,7 +40,6 @@ using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Agents;
 using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.Theme.Controls;
-using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -698,8 +697,6 @@ internal static partial class ScreenDrawing
         Save(window, output, "60-empty-items");
         shell.Current = Destinations.Of(DestinationKind.EnvSets);
         Save(window, output, "60-empty-projects");
-        shell.Current = Destinations.Of(DestinationKind.AgentActivity);
-        Save(window, output, "60-agents-unavailable");
         shell.Current = Destinations.Of(DestinationKind.Log);
         Save(window, output, "60-empty-log");
         shell.Current = Destinations.Of(DestinationKind.Settings);
@@ -714,7 +711,7 @@ internal static partial class ScreenDrawing
         {
             window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = connected };
             connected.Current = Destinations.Of(DestinationKind.AgentActivity);
-            Wait(Assert.IsType<AgentActivityViewModel>(connected.Content).Looking);
+            Wait(connected.LookingForTools);
             WindowInput.Drain();
             Save(window, output, "60-empty-agents");
         }
@@ -1211,79 +1208,6 @@ internal static partial class ScreenDrawing
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
 
-        shell.Current = Destinations.Of(DestinationKind.AgentActivity);
-        var agents = Assert.IsType<AgentActivityViewModel>(shell.Content);
-        await agents.Looking;
-        WindowInput.Drain();
-        Save(window, output, "20-agents");
-
-        SetDrawnState(agents, nameof(agents.IsLooking), true);
-        Save(window, output, "20a-agents-looking");
-        SetDrawnState(agents, nameof(agents.IsLooking), false);
-
-        SetDrawnState(agents, nameof(agents.ClientsProblem), $"{System.IO.Path.Combine(KeypasteHome.AgentsDirectory(demo.Home), "4f1c2a9e7b3d5a60.toml")}: line 3: [[client]] is not a section keypaste reads here. Every agent request is refused until it is fixed; deleting it asks about every value again.");
-        Save(window, output, "20b-agents-clients-unreadable");
-        SetDrawnState(agents, nameof(agents.ClientsProblem), string.Empty);
-
-        window.Height = 1500;
-        Save(window, output, "21-agents-full");
-
-        window.Width = 1920;
-        window.Height = 1100;
-        Save(window, output, "25-agents-wide");
-        window.Width = 960;
-        Save(window, output, "29-agents-narrow");
-        window.Width = 720;
-        window.Height = 520;
-        Save(window, output, "29b-agents-720");
-        window.Height = 1100;
-        window.Width = _width;
-        window.Height = 1500;
-
-        var claudeRow = agents.Rows.Single(row => row.Key == "claude-code");
-        claudeRow.IsOpen = true;
-        Save(window, output, "27-agents-settings-open");
-        window.Width = 960;
-        Save(window, output, "27-agents-settings-narrow");
-        window.Width = _width;
-
-        // A connected tool's rules start with Vaults, naming the vaults its registration pins.
-        agents.Open(claudeRow);
-        Save(window, output, "27b-agents-tool-vaults");
-
-        // Vaults' Change…: Only these with the vaults the registration pins ticked. This home is not the machine's usual one, so All
-        // vaults says why it can't be chosen, and several vaults can't be pinned until one is unticked.
-        agents.ChangeReachCommand.Press(claudeRow);
-        await agents.Opening;
-        Save(window, output, "24d-agents-vaults-change");
-        agents.Connection!.Vaults[^1].IsChosen = false;
-        await agents.Connection.Choosing;
-        Save(window, output, "24e-agents-vaults-one");
-        agents.CloseSheetCommand.Execute(null);
-
-        claudeRow.IsOpen = false;
-        agents.ConnectCommand.Press(agents.Rows.Single(row => row.Key == "cursor"));
-        await agents.Opening;
-        Save(window, output, "24-agents-connect");
-        var connecting = agents.Connection!;
-        DrawCheckResults(window, output, connecting);
-
-        // With nothing waiting, the open pane's Connect action is the frame's one amber.
-        await zed.DisposeAsync();
-        await Assert.ThrowsAnyAsync<Exception>(() => waiting);
-        await WaitUntilAsync(() => authority.Activity.Waiting.Count == 0);
-        agents.Refresh();
-        Save(window, output, "28-agents-quiet");
-
-        // 426b: Disconnect in DESIGN's Confirmation form, the tool's own command named exactly, Cancel the default.
-        agents.CloseSheetCommand.Execute(null);
-        window.Height = _height;
-        agents.DisconnectCommand.Press(claudeRow);
-        await agents.Opening;
-        await agents.Connection!.Choosing;
-        Save(window, output, "24f-agents-disconnect");
-        agents.CloseSheetCommand.Execute(null);
-
         // App 01 with access: Claude Code's Always allow lasts until the vault locks, so the access strip names it at the window's foot.
         allowing.AlwaysAllows = true;
         await AskAsync(claude, serving, demo.Path, "claude-code", ItemPath(_apiHome), "DATABASE_URL");
@@ -1383,24 +1307,6 @@ internal static partial class ScreenDrawing
         SetDrawnState(account.SignIn, nameof(AccountSignInViewModel.IsWaiting), false);
         SetDrawnState(account, nameof(AccountViewModel.IsSignedIn), true);
         WindowInput.Drain();
-
-        // Agents: the Connect sheet, then an agent's rules with Per type… open.
-        shell.Current = Destinations.Of(DestinationKind.AgentActivity);
-        WindowInput.Drain();
-        var agentsScreen = Assert.IsType<AgentActivityViewModel>(shell.Content);
-        agentsScreen.StartConnectCommand.Execute(null);
-        WindowInput.Drain();
-        Save(window, output, "02-agents-connections-manual");
-        agentsScreen.CloseSheetCommand.Execute(null);
-
-        if (agentsScreen.Rows.FirstOrDefault(row => row.HasSettings) is { } named)
-        {
-            agentsScreen.Choose(named);
-            WindowInput.Drain();
-            named.Settings!.PerKindOpen = true;
-            WindowInput.Drain();
-            Save(window, output, "02-agents-tab");
-        }
 
         window.Close();
     }
@@ -3682,19 +3588,6 @@ internal static partial class ScreenDrawing
     // A wait or an error a frame cannot hold still by running it: drawn from the state its view reads.
     private static void SetDrawnState(object model, string property, object? value) =>
         model.GetType().GetProperty(property, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(model, value);
-
-    // The check runs silently after connecting, so a frame draws the one line it ends with.
-    private static void DrawCheckResults(Window window, string output, ConnectClientViewModel pane)
-    {
-        SetDrawnState(pane, nameof(pane.Reaches), true);
-        SetDrawnState(pane, nameof(pane.CheckMessage), "Cursor can reach keypaste.");
-        Save(window, output, "24b-agents-connect-reaches");
-
-        SetDrawnState(pane, nameof(pane.Reaches), false);
-        SetDrawnState(pane, nameof(pane.CheckMessage), "Cursor can't reach keypaste: the vault is locked. Add it again, then restart Cursor.");
-        Save(window, output, "24c-agents-connect-unreachable");
-        SetDrawnState(pane, nameof(pane.CheckMessage), string.Empty);
-    }
 
     private static string Slug(string title) => title.ToLowerInvariant().Replace(' ', '-');
 

@@ -104,15 +104,15 @@ public sealed class OneHomeJourneyTests
             AccentElements.AssertOne(main, null, "Agents");
 
             DismissToasts(shell);
-            PressRow(main, "AgentRows", row => row is AgentRow { Label: _label });
+            PressRow(main, "AgentRows", row => row is AgentListRow { Agent.Name: _label });
             await Until(
-                () => main.GetVisualDescendants().OfType<AgentSettingsView>().Any(panel => panel is { IsEffectivelyVisible: true, DataContext: AgentSettingsViewModel { Agent: _label } }),
+                () => main.GetVisualDescendants().OfType<AgentPageView>().Any(page => page is { IsEffectivelyVisible: true, DataContext: AgentPageViewModel { Agent.Name: _label } }),
                 () => "the settings did not open");
             AccentElements.AssertOne(main, null, "Agents, an agent's settings open");
             AccentElements.AssertOne(main, null, "Agents, the mode changed");
 
             // Activity holds the records and the chain's hash check.
-            Press(main, Named<Button>(main, "OpenActivity"));
+            Assert.IsType<AgentsViewModel>(shell.Content).ShowLog();
             var log = Assert.IsType<LogViewModel>(shell.Content);
             // The app reads and checks the log off the screen's thread and posts the rows back, so they arrive after the press.
             await Until(() => log.Rows.Any(row => row.Actor == _label), () => $"Activity shows {log.Rows.Count} rows, none from {_label}");
@@ -158,7 +158,7 @@ public sealed class OneHomeJourneyTests
     /// <summary>This journey's agent's row in the Agents list, once the screen lists it.</summary>
     private static ListBoxItem? AgentRowOf(Window window) =>
         window.GetVisualDescendants().OfType<ListBoxItem>()
-            .SingleOrDefault(item => item is { DataContext: AgentRow { Label: _label }, IsEffectivelyVisible: true });
+            .SingleOrDefault(item => item is { DataContext: AgentListRow { Agent.Name: _label }, IsEffectivelyVisible: true });
 
     /// <summary>A record of this journey's own, so the log has a table to check.</summary>
     private static void Record(string vault)

@@ -21,6 +21,7 @@ internal sealed partial class ShellViewModel
     private bool _looked;
     private int _looks;
     private int _looksWhenToolsTaken = -1;
+    private int _toolLooks;
     private bool _quickUnlockCanBeOffered;
     private bool _browserFound;
     private IReadOnlyList<McpToolFinding> _toolsFound = [];
@@ -76,12 +77,28 @@ internal sealed partial class ShellViewModel
     private static Task<(bool CanBeOffered, bool BrowserFound)> AskAsync(QuickUnlockCopies? copies, BrowserHosts? browsers) =>
         Task.Run(() => (copies?.CanBeOffered() == true, browsers?.Read().Any(browser => browser.Extension != ExtensionState.BrowserNotFound) == true));
 
-    /// <summary>Takes what Agents' own look found. Agents looks as it opens, so a look still running here began before it and leaves this as it is.</summary>
-    private void TakeToolsFound(IReadOnlyList<McpToolFinding> found)
+    /// <summary>The look for AI tools that Agents started as it opened or once a tool's settings changed, finished once what it found is posted.</summary>
+    internal Task LookingForTools { get; private set; } = Task.CompletedTask;
+
+    private void LookForTools(VaultAgents access, ClientConnector connector) => LookingForTools = LookForToolsAsync(access, connector, ++_toolLooks, _looking.Token);
+
+    private async Task LookForToolsAsync(VaultAgents access, ClientConnector connector, int look, CancellationToken cancellationToken)
     {
-        _looksWhenToolsTaken = _looks;
-        _toolsFound = found;
-        ListSuggestions();
+        var found = await McpToolSurvey.LookAsync(connector.Machine, cancellationToken).ConfigureAwait(false);
+
+        Post(() =>
+        {
+            if (look != _toolLooks)
+            {
+                return;
+            }
+
+            // A look for suggestions still running began before this one, so it leaves these as they are.
+            _looksWhenToolsTaken = _looks;
+            _toolsFound = found;
+            access.Tools = found;
+            ListSuggestions();
+        });
     }
 
     // Raised on any thread.
@@ -148,9 +165,8 @@ internal sealed partial class ShellViewModel
                 Strings.Connect,
                 () => Going(() =>
                 {
-                    _agentsVault = VaultForScreens;
                     Current = Destinations.Of(DestinationKind.AgentActivity);
-                    (Content as AgentActivityViewModel)?.Connect(tool);
+                    (Content as AgentsViewModel)?.OpenConnect(tool.Id);
                 }))
             : null;
 

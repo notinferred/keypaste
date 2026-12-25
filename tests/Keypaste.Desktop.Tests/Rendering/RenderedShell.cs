@@ -17,6 +17,7 @@ using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.Tests.Views.Items;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -67,6 +68,7 @@ internal sealed class RenderedShell : IDisposable
     private OpenVaults? _vaults;
     private ShellViewModel? _shell;
     private UnlockViewModel? _unlock;
+    private AgentsSample? _agents;
 
     internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null, FakeVaultFilePicker? picker = null, Func<DesktopPreferences, SiteIcons>? siteIcons = null, Action<Vault>? seedSecond = null, HttpMessageHandler? shareTransport = null, bool keepsFiles = false)
     {
@@ -110,7 +112,7 @@ internal sealed class RenderedShell : IDisposable
         system.Taken.Add(GlobalChord.Default(OperatingSystem.IsMacOS()));
         _search = new SearchShortcut(system, preferences, () => { });
 #pragma warning restore CA2000
-        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, preferences: preferences, picker: picker) { Crashes = _crashes, Vaults = _vaults, ProjectFiles = keepsFiles ? null : Files, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null), SiteIcons = siteIcons?.Invoke(preferences), ShareTransport = shareTransport };
+        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, preferences: preferences, picker: picker) { Crashes = _crashes, Vaults = _vaults, ProjectFiles = keepsFiles ? null : Files, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null), SiteIcons = siteIcons?.Invoke(preferences), ShareTransport = shareTransport, AgentsOf = _ => (_agents ??= new AgentsSample(), _agents) };
         _shortcuts = App.Bind(Window, Session, () => _unlock, () => _shell);
         Root.Content = new ShellView { DataContext = _shell, Commands = _shortcuts.Commands };
         Session.Locked += OnLocked;
@@ -366,6 +368,7 @@ internal sealed class RenderedShell : IDisposable
 
     public void Dispose()
     {
+        _agents?.Dispose();
         Session.Locked -= OnLocked;
         _shortcuts.Dispose();
         _shell?.Dispose();

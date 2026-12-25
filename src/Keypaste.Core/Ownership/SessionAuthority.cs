@@ -81,7 +81,6 @@ public sealed partial class SessionAuthority : IApproverHandler
     private readonly ConcurrentDictionary<string, Attachment> _attached = new(StringComparer.Ordinal);
     private readonly Lock _ledgerGate = new();
     private (SessionLifetime Lifetime, ReleaseLedger Ledger)? _ledger;
-    private string? _untilLockedSession;
 
     /// <summary>Builds the authority for one owned vault.</summary>
     /// <param name="vault">The vault this process holds.</param>
@@ -132,28 +131,13 @@ public sealed partial class SessionAuthority : IApproverHandler
         _lockNow = lockNow;
         _clock = clock ?? TimeProvider.System;
         Line = new WaitingToUnlock(_clock);
-        _inner.UntilLockedEnding += (_, ending) => RecordEnded(ending);
     }
 
-    /// <summary>The Always allows one agent holds until the vault locks, while a session is live.</summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <returns>Its answers, none while the vault is locked.</returns>
-    public IReadOnlyList<UntilLockedAnswer> UntilLockedOf(string agent) => Live() is null ? [] : _inner.UntilLockedOf(agent);
-
-    /// <summary>Every Always allow held until the vault locks, for every agent, while a session is live.</summary>
-    /// <returns>The answers, none while the vault is locked.</returns>
-    public IReadOnlyList<UntilLockedAnswer> UntilLockedHeld() => Live() is null ? [] : _inner.UntilLockedHeld();
-
-    /// <summary>Ends every Always allow one agent holds until the vault locks, as the person's End does, and records each; its saved rules stay.</summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <returns>How many ended.</returns>
-    public int EndUntilLocked(string agent) => _inner.EndUntilLocked(agent);
-
-    /// <summary>Raised after an Always allow that lasts until the vault locks is held or ends, on the thread that changed it.</summary>
-    public event EventHandler? UntilLockedChanged
+    /// <summary>Raised, on the thread that changed them, after the rules changed, by a card's answer as by a change made elsewhere.</summary>
+    public event EventHandler? RulesChanged
     {
-        add => _inner.UntilLockedChanged += value;
-        remove => _inner.UntilLockedChanged -= value;
+        add => _inner.RulesChanged += value;
+        remove => _inner.RulesChanged -= value;
     }
 
     /// <summary>Raised, on the thread that answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
@@ -161,30 +145,6 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         add => _inner.AlwaysAllowNotKept += value;
         remove => _inner.AlwaysAllowNotKept -= value;
-    }
-
-    /// <summary>Ends an Always allow that lasts until the vault locks, as the person's Forget on the agent's page does, and records it.</summary>
-    /// <param name="answer">The answer.</param>
-    /// <returns>Whether it was held.</returns>
-    public bool ForgetUntilLocked(UntilLockedAnswer answer) => _inner.ForgetUntilLocked(answer);
-
-    /// <summary>Records one line for each Always allow that lasted until the vault locks and ended, naming why; it must not throw, since a lock may be what ended them.</summary>
-    private void RecordEnded(UntilLockedEnding ending)
-    {
-        foreach (var end in ending.Ended)
-        {
-            var because = end.Answer.Name is { } name ? $"{ending.Because}; it answered the name {name}" : ending.Because;
-            var (field, attachment) = end.Answer.Field is { IsAttachment: true } file ? (CredentialFields.Attachment, file.Name) : (end.Answer.Field.Name, null);
-
-            try
-            {
-                _recorder.Recorded(RequestRecords.UntilLockedEnded(ending.ByPerson, end.Answer.Agent, end.Shown, field, end.Answer.Item, RequestRecords.Naming(attachment, because), _untilLockedSession, _vault.Key));
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                Unexpected?.Invoke(ex);
-            }
-        }
     }
 
     /// <summary>Told of an exception no rule expected, which the request it ended is refused for; it must not throw.</summary>
@@ -471,9 +431,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             return Answer(CredentialRefused(refusal.Method, refusal.Reason));
         }
 
-        _untilLockedSession = lifetime.Id;
-        _inner.ServeUntilLocked(lifetime);
-
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
 
         async ValueTask<CredentialReply> Judge()
@@ -754,7 +711,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(surface);
 
-        return Changed(agent, (out string problem) => _inner.TryChangeRules(change, agent, out problem), AuditActor.Person, surface, AuditMethod.RulesChanged, out said);
+        return Changed(agent, (out string problem) => _inner.TryChangeRules(change, out problem), AuditActor.Person, surface, AuditMethod.RulesChanged, out said);
     }
 
     private delegate bool RulesEdit(out string problem);

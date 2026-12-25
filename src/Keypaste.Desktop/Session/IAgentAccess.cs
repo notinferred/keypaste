@@ -14,6 +14,9 @@ internal interface IAgentAccess : IAccessReader
     /// <summary>The agents connected, in the order they are listed.</summary>
     IReadOnlyList<ConnectedAgent> Agents { get; }
 
+    /// <summary>Why what the person set isn't followed, in words for the person; empty while it is.</summary>
+    string RulesProblem { get; }
+
     /// <summary>The IDs of the tools that are set up on this computer to reach this vault and aren't connected in it, which shows them nothing.</summary>
     IReadOnlyList<string> NotConnectedHere { get; }
 

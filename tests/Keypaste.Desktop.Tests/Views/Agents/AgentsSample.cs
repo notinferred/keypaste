@@ -69,6 +69,8 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
 
     public IReadOnlyList<ConnectedAgent> Agents => _agents;
 
+    public string RulesProblem { get; set; } = string.Empty;
+
     public IReadOnlyList<string> NotConnectedHere { get; set; } = [];
 
     public VaultHoldings Holds { get; private set; }

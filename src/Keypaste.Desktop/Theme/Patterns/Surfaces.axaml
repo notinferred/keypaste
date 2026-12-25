@@ -16,10 +16,6 @@
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetFooterGap}" />
     <Setter Property="Margin" Value="{StaticResource KpSheetFootMargin}" />
   </Style>
-  <!-- Under a sheet's scrolling body rather than in it, where the body's own gap doesn't reach. -->
-  <Style Selector="Grid.sheet-foot.pinned">
-    <Setter Property="Margin" Value="{StaticResource KpSheetPinnedFootMargin}" />
-  </Style>
   <Style Selector="Grid.sheet-foot > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />

@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 # Proves this computer's agent rules hold across processes only as the vault's owner sealed them.
 #
-# The vault's agent rules say what every agent gets without asking, and any program the person runs can write it, so the
-# owner follows it only while the seal it wrote with the vault's key for this home holds. This gate drives the
+# The vault's agent rules say what each agent gets without asking, and any program the person runs can write them, so the
+# owner follows them only while the seal it wrote with the vault's key for this home holds. This gate drives the
 # processes: the app's own authority holding the vault, as tests/Keypaste.AppDriver composes it with its prompt windows
-# drawn on a headless display, a bridge asking for a value, and `keypaste agents set` turning an agent's run on, which
-# only the app can seal and only once the person allows it. Every absence of a prompt is paired with a presence: the
-# person answers exactly three prompts, Deny, Allow for phase B's change, and Deny, and nothing else, so a prompt that
-# did appear unanswered withholds its value and a release nobody should have made fails the "nothing came back" checks too.
+# drawn on a headless display, a bridge asking for a value, and an agent connected in the vault as the person does on
+# Agents. Every absence of a prompt is paired with a presence: the person answers exactly two prompts, both Deny, and
+# nothing else, so a prompt that did appear unanswered withholds its value and a release nobody should have made fails
+# the "nothing came back" checks too.
 #
-# NEGATIVE CONTROL: this script fails if an agent with no rules is released anything unasked, if a hand-edited
-# Allow in the vault's rules, sealed before the edit or not, releases anything unasked, if `keypaste agents set` cannot
-# turn run on through the app, unasked or not, or its change is left unsealed or unrecorded, if `keypaste agents set` with the
-# vault open in no app turns run on or leaves the file looking sealed, if the old policy.toml still grants, or if
-# the secret reaches the audit log. These checks must never be skipped or soft-passed.
+# NEGATIVE CONTROL: this script fails if an agent is asked about or released anything before it is connected in the vault,
+# if one with no rules is released anything unasked, if connecting it is left unsealed or unrecorded, if a hand-edited
+# Allow in the vault's rules releases anything unasked or the edit is written over, if the old policy.toml still grants, or
+# if the secret reaches the audit log. These checks must never be skipped or soft-passed.
 set -euo pipefail
 
 readonly MASTER='ci-policy-master-pw'
@@ -37,7 +36,7 @@ export KEYPASTE_HOME
 readonly VAULT="$WORK/vault.kdbx"
 # The log in the owner's home, where the bridges here write too.
 readonly AUDIT="$WORK/home/audit.jsonl"
-# The vault's rules, agents/<vault>.toml in the home, which the owner writes first in B.
+# The vault's rules, agents/<vault>.toml in the home.
 vault_rules() { local found=("$WORK/home/agents/"*.toml); [ -f "${found[0]}" ] && printf '%s' "${found[0]}"; }
 readonly RETIRED="$WORK/home/policy.toml"
 PIPE="keypaste-policy-$$-$(date +%s)"
@@ -78,7 +77,6 @@ jq -e 'any(.[]; (.says // "") | contains("no longer reads it"))' <"$WORK/doctor.
 # field phase A does not. The driver prints each prompt window as the app puts it up, so a prompt that was drawn
 # is on disk whatever happened next; `|| true` because grep -c exits 1 on zero matches.
 prompts_drawn() { grep -c '^prompt client' "$HOLD_OUT" 2>/dev/null || true; }
-changes_drawn() { grep -c '^edit-prompt command=' "$HOLD_OUT" 2>/dev/null || true; }
 
 # A bridge here is labelled ci-probe and exposed to env/**, unless the call says otherwise.
 ask() {
@@ -101,66 +99,50 @@ ask() {
 
 released() { jq -e --argjson id "$1" --arg v "$2" 'select(.id == $id) | .result.isError == false and (.result.content[0].text | fromjson | .values | to_entries[0].value) == $v' <"$3" >/dev/null; }
 
-# Whether a call's result says something, and whether it was an error. Slurped, as verify-mcp-stdio.sh
-# explains, so the status means the same thing on every jq.
-says() { jq -se --argjson id "$1" --arg text "$3" 'any(.[]; .id == $id and (.result.content[0].text | contains($text)))' <"$2" >/dev/null; }
 # A person's own no is an answer rather than an error, so a refusal is read by what it says of itself.
 refused() { jq -se --argjson id "$1" 'any(.[]; .id == $id and (.result.isError == true or .result._meta["keypaste/status"] == "denied"))' <"$2" >/dev/null; }
 
-agents_set() { "$CLI" agents set "$@" --vault "$VAULT" --approver "$PIPE"; }
+# ============================================= A: an agent not connected in the vault gets nothing, and nobody is asked
+OUT="$WORK/unconnected.json"
+ask 2 DEPLOY_KEY "$OUT"
+refused 2 "$OUT" || die "an agent not connected in the vault was not refused"
+[ "$(prompts_drawn)" -eq 0 ] || die "an agent not connected in the vault reached a person"
 
-# ================================================ A: an agent with no rules is asked about a value
+# ============================================================== B: connecting it is sealed and recorded, and it then asks
+hold_connect "$LABEL" || die "the agent could not be connected in the vault"
+RULES="$(vault_rules)" || die "the owner wrote no rules for the vault"
+grep -q '^\[\[seal\]\]' "$RULES" || die "the owner wrote the vault's rules without their seal"
+jq -se --arg name "$LABEL" 'any(.[]; .tool == "access_change" and .actor == "person" and .args.agent == $name)' <"$AUDIT" >/dev/null \
+  || die "the owner did not record the connection as the person's change"
+
 before="$(prompts_drawn)"
 OUT="$WORK/defaults.json"
 (WAIT_SECONDS=20 hold_answer '^prompt client' $((before + 1)) deny) &
-ask 2 DEPLOY_KEY "$OUT"
+ask 3 DEPLOY_KEY "$OUT"
 wait $! || die "an agent with no rules was not asked about a request"
 
 [ "$(prompts_drawn)" -eq $((before + 1)) ] || die "an agent with no rules was not asked about a request"
 grep -q "$SECRET" "$OUT" && die "the answer d still released the credential, or the old policy.toml granted it"
 
-# ================ B: `keypaste agents set` turns run on through the owner, once the person allows it, and it seals it
-ERR="$WORK/run-on.txt"
-before="$(changes_drawn)"
-(WAIT_SECONDS=20 hold_answer '^edit-prompt command=' $((before + 1)) allow) &
-agents_set "$LABEL" --run on 2>"$ERR" || die "keypaste agents set could not turn run on through the owner: $(cat "$ERR")"
-[ "$(changes_drawn)" -eq $((before + 1)) ] || die "turning an agent's run on from a terminal was not put to the person"
-wait $! || die "turning an agent's run on from a terminal was not put to the person"
-grep -q 'sealed by the keypaste app' "$ERR" || die "turning run on did not say the app sealed it"
-RULES="$(vault_rules)" || die "the owner wrote no rules for the vault"
-grep -q '^\[\[seal\]\]' "$RULES" || die "the owner wrote the vault's rules without their seal"
-jq -se --arg name "$LABEL" 'any(.[]; .tool == "access_change" and .method == "prompt" and .actor == "terminal" and .args.agent == $name)' <"$AUDIT" >/dev/null \
-  || die "the owner did not record the rules change as the person's answer"
-
 # ===================================== C: a hand-edited Allow is ignored, though the old seal stays
-# A rule naming no type and no agent allows every type for every agent, written before the seal as the app writes rules.
-awk '/^\[\[seal\]\]$/ && !done { print "[[rule]]"; print "rule = \"allow\""; print ""; done = 1 } { print }' "$RULES" >"$RULES.edited" && mv "$RULES.edited" "$RULES"
-grep -q '^rule = "allow"$' "$RULES" || die "the gate could not edit the vault's rules"
+# It allows every agent to read and use everything, written before the seal as the app writes rules.
+awk '/^\[\[seal\]\]$/ && !done { print "[[access]]"; print "id = \"edited\""; print "who = \"all\""; print "may = [\"read\", \"commands\", \"web-requests\"]"; print "answer = \"allow\""; print ""; done = 1 } { print }' "$RULES" >"$RULES.edited" && mv "$RULES.edited" "$RULES"
+grep -q '^answer = "allow"$' "$RULES" || die "the gate could not edit the vault's rules"
 grep -q '^\[\[seal\]\]' "$RULES" || die "the edit dropped the seal, so this phase would prove less"
 
 before="$(prompts_drawn)"
 OUT="$WORK/edited.json"
 (WAIT_SECONDS=20 hold_answer '^prompt client' $((before + 1)) deny) &
-ask 3 OTHER_KEY "$OUT"
+ask 4 OTHER_KEY "$OUT"
 wait $! || die "a hand-edited Allow was followed: the request did not reach a person"
 
 [ "$(prompts_drawn)" -eq $((before + 1)) ] || die "a hand-edited Allow was followed: the request did not reach a person"
 grep -q "$OTHER" "$OUT" && die "a hand-edited Allow released a value unasked"
-grep -q '^rule = "allow"$' "$RULES" || die "the owner rewrote the edited file instead of leaving it"
+grep -q '^answer = "allow"$' "$RULES" || die "the owner rewrote the edited file instead of leaving it"
 
-# ========================== D: with the vault open in no app, nothing is sealed and run stays off
 hold_stop
 
-ERR="$WORK/no-owner-on.txt"
-if agents_set "$LABEL" --run on 2>"$ERR"; then die "keypaste agents set turned run on with the vault open in no app"; fi
-grep -q 'only the app can seal' "$ERR" || die "turning run on with the vault open in no app did not say why it was refused"
-
-ERR="$WORK/no-owner-off.txt"
-agents_set "$LABEL" --run off 2>"$ERR" || die "keypaste agents set could not turn run off with the vault open in no app"
-grep -q 'written unsealed' "$ERR" || die "the change made with the vault open in no app did not say it was written unsealed"
-grep -q '^\[\[seal\]\]' "$RULES" && die "a change made with the vault open in no app left the vault's rules looking sealed"
-
-# ============================================================== E: no value reached the audit log
+# ============================================================== D: no value reached the audit log
 for sentinel in "$SECRET" "$OTHER"; do
   grep -q "$sentinel" "$AUDIT" && die "a secret reached the audit log"
 done

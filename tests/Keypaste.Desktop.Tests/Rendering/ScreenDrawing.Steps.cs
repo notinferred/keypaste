@@ -243,11 +243,6 @@ internal static partial class ScreenDrawing
         ["501-windows-main"] = new(System: DesktopSystem.Windows),
         ["503-linux-main"] = new(System: DesktopSystem.Linux),
         ["505-menus"] = new(sample => sample with { Menus = null }, Show: OpenAppMenu, System: DesktopSystem.Windows),
-        ["A50-agent-pane--looking"] = new(
-            sample => sample with { List = sample.List! with { Rows = [.. sample.List!.Rows!.Where(row => !row.Name.StartsWith("Looking for", StringComparison.Ordinal))] } },
-            Show: KeepLooking),
-        ["A50-agent-pane--per-type"] = new(Show: OpenPerType),
-        ["A50-agent-pane--rules-unreadable"] = new(Show: SpoilRules),
         ["A18-new-item-suggestions--username-suggestions"] = new(Vault: UseUsernames, Show: ListUsernames),
         ["A20-notices-after-event--access-lost"] = new(
             sample => sample with { Toast = null, Tables = [.. sample.Tables!.Select(row => row.StartsWith("Location", StringComparison.Ordinal) ? "Location | Folders › imports" : row)] },

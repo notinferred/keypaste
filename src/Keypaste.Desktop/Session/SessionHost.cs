@@ -129,8 +129,8 @@ internal sealed class SessionHost : IDisposable
     /// <summary>Raised, on whichever thread made it, once a browser's pairing is made or removed for this computer.</summary>
     internal event EventHandler? PairingsChanged;
 
-    /// <summary>Raised, on the thread that made the change, after an agent's Always allow that lasts until the vault locks is held or ends.</summary>
-    internal event EventHandler? UntilLockedChanged;
+    /// <summary>Raised, on the thread that changed them, after the rules changed, by a card's answer as by a change made elsewhere.</summary>
+    internal event EventHandler? RulesChanged;
 
     /// <summary>Raised, on whichever thread answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
     internal event EventHandler<string>? AlwaysAllowNotKept;
@@ -292,65 +292,6 @@ internal sealed class SessionHost : IDisposable
         }
 
         return hosted?.NamesNow(lines) ?? Core.Audit.AuditNames.None;
-    }
-
-    /// <summary>The Always allows one agent holds until the vault locks, none while nothing here answers agents.</summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <returns>Its answers.</returns>
-    internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedOf(string agent)
-    {
-        Hosted? hosted;
-
-        lock (_gate)
-        {
-            hosted = _hosted;
-        }
-
-        return hosted?.UntilLockedOf(agent) ?? [];
-    }
-
-    /// <summary>Every agent's Always allows held until the vault locks, none while nothing here answers agents.</summary>
-    /// <returns>The answers.</returns>
-    internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedHeld()
-    {
-        Hosted? hosted;
-
-        lock (_gate)
-        {
-            hosted = _hosted;
-        }
-
-        return hosted?.UntilLockedHeld() ?? [];
-    }
-
-    /// <summary>Ends every Always allow one agent holds until the vault locks, and records each; its saved rules stay.</summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <returns>How many ended.</returns>
-    internal int EndUntilLocked(string agent)
-    {
-        Hosted? hosted;
-
-        lock (_gate)
-        {
-            hosted = _hosted;
-        }
-
-        return hosted?.EndUntilLocked(agent) ?? 0;
-    }
-
-    /// <summary>Ends an Always allow that lasts until the vault locks, as the person's Forget does, and records it.</summary>
-    /// <param name="answer">The answer.</param>
-    /// <returns>Whether it was held.</returns>
-    internal bool ForgetUntilLocked(Core.Approval.UntilLockedAnswer answer)
-    {
-        Hosted? hosted;
-
-        lock (_gate)
-        {
-            hosted = _hosted;
-        }
-
-        return hosted?.ForgetUntilLocked(answer) ?? false;
     }
 
     /// <summary>Changes this computer's agent rules for the person at this app, sealed and recorded as keypaste app.</summary>
@@ -518,7 +459,7 @@ internal sealed class SessionHost : IDisposable
             return;
         }
 
-        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _started, _line, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty), _unanswered, _saveEnded, why => AlwaysAllowNotKept?.Invoke(this, why));
+        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _started, _line, () => RulesChanged?.Invoke(this, EventArgs.Empty), _unanswered, _saveEnded, why => AlwaysAllowNotKept?.Invoke(this, why));
         _hosted = hosted;
 
         // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
@@ -669,25 +610,15 @@ internal sealed class SessionHost : IDisposable
 
         internal bool TryRules([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Core.Agents.AgentRules? rules, out string? ignored)
         {
-            rules = null;
-            ignored = null;
-            return AnswersAgents && _server.Authority.TryRules(out rules, out ignored);
+            return _server.Authority.TryRules(out rules, out ignored);
         }
 
         internal string? ItemShown(string item) => AnswersAgents ? _server.Authority.ItemShown(item) : null;
 
         internal Core.Audit.AuditNames NamesNow(IEnumerable<Core.Audit.AuditEntry> lines) => AnswersAgents ? _server.Authority.NamesNow(lines) : Core.Audit.AuditNames.None;
 
-        internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedOf(string agent) => AnswersAgents ? _server.Authority.UntilLockedOf(agent) : [];
-
-        internal bool ForgetUntilLocked(Core.Approval.UntilLockedAnswer answer) => AnswersAgents && _server.Authority.ForgetUntilLocked(answer);
-
-        internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedHeld() => AnswersAgents ? _server.Authority.UntilLockedHeld() : [];
-
-        internal int EndUntilLocked(string agent) => AnswersAgents ? _server.Authority.EndUntilLocked(agent) : 0;
-
         internal RulesChangeReply ChangeRules(string agent, Func<Core.Agents.AgentRules, Core.Agents.AgentRules> change) =>
-            AnswersAgents ? _server.Authority.ChangeRules(agent, change, Surface, out _) : new RulesChangeReply(false, _notAnswering);
+            _server.Authority.ChangeRules(agent, change, Surface, out _);
 
         internal IReadOnlyList<ConnectedClient> Clients => AnswersAgents ? _server.Authority.Clients : [];
 
@@ -716,7 +647,7 @@ internal sealed class SessionHost : IDisposable
             Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys,
             Action<SessionAuthority>? started,
             WaitingToUnlock? line,
-            Action? untilLockedChanged = null,
+            Action? rulesChanged = null,
             UnansweredRequests? unanswered = null,
             Action<SaveEnd>? saveEnded = null,
             Action<string>? alwaysAllowNotKept = null)
@@ -767,9 +698,9 @@ internal sealed class SessionHost : IDisposable
                 started?.Invoke(server.Authority);
                 unanswered?.Follow(server.Gate, lifetime, () => OpenVaults.NameShown(session));
 
-                if (untilLockedChanged is not null)
+                if (rulesChanged is not null)
                 {
-                    server.Authority.UntilLockedChanged += (_, _) => untilLockedChanged();
+                    server.Authority.RulesChanged += (_, _) => rulesChanged();
                 }
 
                 if (alwaysAllowNotKept is not null)

@@ -44,13 +44,13 @@ public sealed class ProjectSheetsTests
     public Task Nothing_behind_a_sheet_of_the_agents_page_acts_while_it_shows() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-sheets-", ProjectTableSample.Fill);
-        var agents = shell.Show<AgentActivityViewModel>(DestinationKind.AgentActivity);
+        var agents = shell.Show<AgentsViewModel>(DestinationKind.AgentActivity);
         shell.Settle();
         Assert.False(shell.Shell.IsCovered);
 
-        agents.StartConnect();
+        agents.StartConnectCommand.Execute(null);
         shell.Settle();
-        Assert.True(agents.HasSheet);
+        Assert.NotNull(agents.Sheet);
         AssertCovered(shell);
     });
 

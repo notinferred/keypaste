@@ -47,7 +47,6 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Desktop/Platform/PlatformWebLauncher.cs"] = 1,
         ["src/Keypaste.Desktop/Session/SessionHost.cs"] = 1,
         ["src/Keypaste.Desktop/SiteIcons.cs"] = 1,
-        ["src/Keypaste.Desktop/ViewModels/Agents/ConnectClientViewModel.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Items/EntryAttachmentRow.cs"] = 1,
         ["src/Keypaste.Desktop/ViewModels/Items/EntryAttachmentsViewModel.cs"] = 9,
         ["src/Keypaste.Desktop/ViewModels/Items/EntryDetailViewModel.cs"] = 1,

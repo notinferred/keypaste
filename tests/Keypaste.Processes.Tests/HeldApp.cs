@@ -77,6 +77,9 @@ internal sealed class HeldApp : IDisposable
         return "";
     }
 
+    /// <summary>Connects an agent in the vault the app holds, as the person does on Agents; one that isn't connected is shown nothing.</summary>
+    internal void ConnectHere(string agent = "ci-probe") => Assert.Equal($"connected here {agent}", Act($"connect-here {agent}"));
+
     internal string WaitFor(string pattern, int count = 1) => _driver.WaitForOutput(pattern, count);
 
     /// <summary>Unlocks again and waits for the new session.</summary>

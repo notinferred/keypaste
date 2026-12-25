@@ -18,11 +18,11 @@
 #                  crash reports wait
 #   field          a key kept as a custom field from the item's pane                                  first-run
 #   notes-flag     a KEY=value line in notes flagged in Security's recommendations and moved to a field first-run
-#   project-run    the item tagged into a project in the app; an agent let run commands at the app's    field
-#                  card runs a child whose run is refused there and starts nothing, then one allowed
-#                  there, which receives the field
-#   edit-rerun     the value replaced in place in the item's pane, and the next run's child receives it project-run
 #   connect        Agents' Connect registers Claude Code with All vaults; that command answers        first-run
+#   project-run    the item tagged into a project in the app; the connected agent asks to run a child, connect, field
+#                  refused at the app's card and started by nothing, then allowed there, which
+#                  receives the field
+#   edit-rerun     the value replaced in place in the item's pane, and the next run's child receives it project-run
 #   approve-deny   Allow off the card's front releasing nothing, its request allowed once in front, one denied connect, field
 #   restore        a revision, an item from Trash and a backup restored                               edit-rerun
 #   change-access  the master password changed in Settings: the old one refused, the new one unlocks  first-run
@@ -48,7 +48,7 @@ export KEYPASTE_CRASH_URL=none
 readonly SELF="${BASH_SOURCE[0]}"
 ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
 readonly ROOT
-readonly ACTS=(first-run field notes-flag project-run edit-rerun connect approve-deny restore change-access lock-refused timing)
+readonly ACTS=(first-run field notes-flag connect project-run edit-rerun approve-deny restore change-access lock-refused timing)
 readonly MASTER='ActsMaster1a7'
 readonly NEW_MASTER='ActsChanged1a7'
 readonly VAULT_NAME='acts.kdbx'
@@ -62,8 +62,6 @@ readonly TOOL='Claude Code'
 # A card's title names only its kind of request, never the vault, since other programs read window titles.
 readonly PROMPT="keypaste: an agent is asking for a credential"
 readonly RUN_PROMPT="keypaste: an agent wants to run a command"
-readonly EDIT_PROMPT="keypaste: a terminal asks to change this vault"
-readonly RUN_AGENT='acts-run'
 readonly CR=$'\r'
 readonly TAB=$'\t'
 
@@ -82,11 +80,10 @@ usage() {
 needs() {
   case "$1" in
     field | notes-flag | connect | change-access | timing) echo first-run ;;
-    project-run) echo field ;;
+    project-run | approve-deny) echo connect field ;;
     edit-rerun) echo project-run ;;
     # The revision it restores is the one edit-rerun's save made, which holds the value edit-rerun replaced.
     restore) echo edit-rerun ;;
-    approve-deny) echo connect field ;;
     lock-refused) echo connect ;;
   esac
 }
@@ -960,18 +957,6 @@ press() {
   if drive --window "$1" window 0 > /dev/null 2>&1; then drive --window "$1" invoke "id:$2"; fi
 }
 
-# The acts' own agent let ask to run commands, which the app asks the person about; then its command answers.
-let_agent_run() {
-  local code=0 setting
-  "$KP" agents set "$RUN_AGENT" --run on < /dev/null > "$RUN_DIR/agent.log" 2>&1 &
-  setting=$!
-  if drive --window "$EDIT_PROMPT" window 60 && press "$EDIT_PROMPT" Allow; then wait "$setting" || code=$?
-  else kill "$setting" 2> /dev/null || true; code=1
-  fi
-  echo "keypaste agents set exited $code: $(tail -n 5 "$RUN_DIR/agent.log" | tr -d "$CR")"
-  [ "$code" = 0 ]
-}
-
 # ask_run <id>: the acts' agent asks to run the child with the project's variables, and the app shows its card.
 ask_run() {
   rm -f "$RUN_DIR/report.txt"
@@ -983,8 +968,7 @@ ask_run() {
 }
 
 run_client() {
-  REG_CMD=("$KP" mcp --client-label "$RUN_AGENT" --allow-run)
-  REG_ENV=()
+  read_registration || return 1
   mcp_start "$1"
 }
 
@@ -1182,7 +1166,6 @@ act_project_run() {
   saved tagged_ms confirm-tag drive invoke id:SaveEdit || return 1
   attempt project open_project "$PROJECT" || return 1
   attempt key-row drive find "$FIELD" || return 1
-  attempt agent let_agent_run || return 1
   refuse_run || return 1
   attempt refusal-over refusal_over || return 1
   run_child
@@ -1207,13 +1190,15 @@ act_connect() {
   CLAUDE_VERSION="$(claude --version 2> /dev/null | head -n 1 | tr -d "$CR" || true)"
   fact claude "${CLAUDE_VERSION:-not on PATH}"
   attempt agents go RailAgentActivity || return 1
+  attempt open-sheet drive invoke id:ConnectFromEmpty || return 1
   attempt offered drive wait "$TOOL" 90 || return 1
   attempt choose drive select "$TOOL" || return 1
-  attempt connect drive invoke id:ConnectTool || return 1
-  attempt plan drive read id:ConnectLines || return 1
-  attempt run-it drive invoke id:RunConnection || return 1
+  attempt next drive invoke id:Continue || return 1
+  attempt plan-ready drive wait id:PlanLines 60 || return 1
+  attempt plan drive read id:PlanLines || return 1
+  attempt connect drive invoke id:Connect || return 1
   attempt registered wait_registration 60 || return 1
-  attempt close-sheet drive invoke id:CloseSheet || return 1
+  attempt close-sheet drive invoke id:Done || return 1
   fact registration "$(registration_json)"
   attempt registration read_registration || return 1
   attempt client mcp_start connect || return 1

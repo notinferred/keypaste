@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -12,12 +13,12 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
-using Keypaste.Desktop.Tests.Views.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
+using ItemPlace = Keypaste.Desktop.ViewModels.Shell.ItemPlace;
 
 namespace Keypaste.Desktop.Tests.Views.Shell;
 
@@ -319,20 +320,25 @@ public sealed class IconRailTests
     [Fact]
     public Task The_rail_shows_a_refusal_beside_access_that_lasts_until_lock() => HeadlessSession.On(async () =>
     {
-        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync(width: 860);
-        using var shell = new ShellViewModel(agents.Authority.Session, agents.Fixture.Home, agents.Authority, clock: agents.Clock);
+        await using var app = await PromptedApp.StartAsync();
+        using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock);
         var view = new ShellView { DataContext = shell };
-        agents.Window.Content = view;
-        agents.Person.AlwaysAllows = true;
-        Assert.NotNull((await agents.RequestAsync("password"))?.Value);
-        Assert.Single(agents.Authority.UntilLockedHeld());
+        var window = new Window { Width = 860, Height = 900, Content = view };
+        window.Show();
+        Assert.True(app.Authority.ChangeRules(TempVault.Agent, rules => rules.Connecting(TempVault.Agent) with
+        {
+            Sentences = rules.Sentences with
+            {
+                Access = [.. rules.Sentences.Access, new AccessSentence(AccessStatement.NewId(), Who.Agent(TempVault.Agent), AccessActions.Read, new AccessPlace { Vault = app.Authority.Session.Identity!.Key }, null, AccessRule.Allow) { End = AccessEnd.AtLock }],
+            },
+        }).Changed);
 
-        var writeLock = KeypasteHome.AuditPath(agents.Fixture.Home) + ".lock";
+        var writeLock = KeypasteHome.AuditPath(app.Home) + ".lock";
         using (new FileStream(writeLock, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
         {
-            await SessionOwnershipTests.RefusedRequestAsync(agents.Authority, agents.Fixture.Path_);
-            agents.Clock.Advance(TimeSpan.FromSeconds(1));
-            DrawnFrame.AssertDrawn(agents.Window);
+            await SessionOwnershipTests.RefusedRequestAsync(app.Authority, app.Vault);
+            app.Clock.Advance(TimeSpan.FromSeconds(1));
+            DrawnFrame.AssertDrawn(window);
             Assert.True(shell.AgentsRefusing);
             Assert.True(shell.AccessStrip.IsShown);
             var place = shell.FootPlaces.Single(place => place.Destination.Kind == DestinationKind.AgentActivity);
@@ -356,6 +362,8 @@ public sealed class IconRailTests
             Assert.True(new Rect(row.Bounds.Size).Contains(refusal));
             Assert.False(access.Intersects(refusal), $"access at {access}, refusal at {refusal}");
         }
+
+        window.Close();
     });
 
     /// <summary>The rail hides the counts, so Security's says itself in its name and its tooltip.</summary>

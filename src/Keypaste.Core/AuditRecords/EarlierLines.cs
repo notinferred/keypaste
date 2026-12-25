@@ -1,4 +1,3 @@
-using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 
 namespace Keypaste.Core.AuditRecords;
@@ -53,13 +52,17 @@ internal static class EarlierLines
     internal static string AgentOf(string tool, string label) =>
         tool == AuditTools.AccessChange && label is not (RequestRecords.Runner or RequestRecords.AnyShellHook) ? label : string.Empty;
 
+    // An Always allow until the vault locks that the person ended, rather than keypaste at a lock or a change of rules.
+    private static bool EndedByThePerson(string because) =>
+        because.StartsWith("the person forgot it on the agent's page", StringComparison.Ordinal) || because.StartsWith("the person ended this agent's access until the vault locks", StringComparison.Ordinal);
+
     // No agent can change the rules, so the name on such a line is keypaste's own.
     private static AuditActor? Changed(AuditEntry line) => line.Name switch
     {
         RequestRecords.RulesClient => AuditActor.Terminal,
         _ when line.Name.StartsWith("keypaste clients", StringComparison.Ordinal) => AuditActor.Terminal,
         "keypaste app" => AuditActor.Person,
-        "keypaste" when Is(line.Method, AuditMethod.UntilLockedEnded) => UntilLockedAnswers.EndedByThePerson(line.Reason) ? AuditActor.Person : AuditActor.Keypaste,
+        "keypaste" when Is(line.Method, AuditMethod.UntilLockedEnded) => EndedByThePerson(line.Reason) ? AuditActor.Person : AuditActor.Keypaste,
 
         // Let it ask again names the variable it is about; writing the rules file again in a new form names nothing.
         "keypaste" => line.Entry.Length > 0 ? AuditActor.Person : AuditActor.Keypaste,

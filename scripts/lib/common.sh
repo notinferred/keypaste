@@ -216,54 +216,11 @@ hold_stop() {
   HOLD_PID=''
 }
 
-# Turns run on, or off, for agents in this computer's rules the way a person does it: the app, held by the driver with
-# a home of its own and a person allowing what it asks, a run turned on included since a change that gives an agent
-# more is put to them, takes each `keypaste agents set` and seals the change, and the
-# sealed rules and the home identity they are bound to are then put in $KEYPASTE_HOME, so the gate's own log holds
-# only what the gate itself does. Every agent sees URLs, and usernames unless Settings hides them, so a change naming
-# only what an agent may see does nothing; one naming a removed setting fails. Leaves HOLD_PID unset.
-#   agent_settings <keypaste> <vault> <master> '<agent> [--run on|off] [--see <selector>]...'...
-agent_settings() {
-  local cli=$1 vault=$2 master=$3 home pipe err change status=0 word agent run
-  local -a words run_changes=()
-  shift 3
-  for change in "$@"; do
-    read -r -a words <<<"$change"
-    agent="${words[0]}" run=""
-    set -- "${words[@]:1}"
-    while [ $# -gt 0 ]; do
-      case "$1" in
-        --see) shift ;;
-        --run) run="$2"; shift ;;
-        *) printf 'agent_settings: %s is no longer a setting\n' "$1" >&2; return 1 ;;
-      esac
-      shift
-    done
-    [ -z "$run" ] || run_changes+=("$agent --run $run")
-  done
-  [ "${#run_changes[@]}" -gt 0 ] || return 0
-  [ -n "${KEYPASTE_HOME:-}" ] || { printf 'agent_settings: set KEYPASTE_HOME to the home the rules are for\n' >&2; return 1; }
-  home=$(mktemp -d)
-  pipe="keypaste-settings-$$-${RANDOM}"
-  err="$home/agents-stderr.txt"
-  if KEYPASTE_HOME="$(native "$home")" KEYPASTE_APPROVER="$pipe" hold_start "$master" "$vault" "$home/hold.out" --approving-prompt 2>"$err"; then
-    for change in "${run_changes[@]}"; do
-      read -r -a words <<<"$change"
-      KEYPASTE_HOME="$(native "$home")" "$cli" agents set "${words[@]}" --vault "$vault" --approver "$pipe" >/dev/null 2>>"$err" \
-        || { status=1; break; }
-    done
-  else
-    status=1
-  fi
-  hold_stop
-  if [ "$status" -eq 0 ]; then
-    word="$(cygpath -u "$KEYPASTE_HOME" 2>/dev/null || printf '%s' "$KEYPASTE_HOME")"
-    # Each vault's file is named for its home, so the rules go in as the home's shared file, which the vault's owner takes as its own.
-    mkdir -p "$word" && rm -rf "$word/agents" && cp "$home/agents/"*.toml "$word/agents.toml" && cp "$home/agents.id" "$word/" || status=1
-  fi
-  [ "$status" -eq 0 ] || cat "$err" "$home/hold.out" >&2 2>/dev/null
-  rm -rf "$home" 2>/dev/null || true
-  return "$status"
+# hold_connect <agent>: connects an agent in the held vault, as the person does on Agents. One that isn't connected is
+# shown nothing there. A gate connects an agent once.
+hold_connect() {
+  hold_send "connect-here $1"
+  wait_for "^connected here $1" "$HOLD_OUT" 1
 }
 
 # A file's bytes as one hex string, so a refusal can be shown to leave it unchanged.

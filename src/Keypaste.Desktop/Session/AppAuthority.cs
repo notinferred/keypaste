@@ -171,25 +171,11 @@ internal sealed class AppAuthority : IDisposable
     /// <inheritdoc cref="SessionHost.NamesNow"/>
     internal Core.Audit.AuditNames NamesNow(IEnumerable<Core.Audit.AuditEntry> lines) => _host.NamesNow(lines);
 
-    /// <summary>The Always allows one agent holds until the vault locks, kept in memory only.</summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <returns>Its answers, none while the vault is locked.</returns>
-    internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedOf(string agent) => _host.UntilLockedOf(agent);
-
-    /// <summary>Every agent's Always allows held until the vault locks, kept in memory only.</summary>
-    /// <returns>The answers, none while the vault is locked.</returns>
-    internal IReadOnlyList<Core.Approval.UntilLockedAnswer> UntilLockedHeld() => _host.UntilLockedHeld();
-
-    /// <summary>Ends every Always allow one agent holds until the vault locks, and records each; its saved rules stay.</summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <returns>How many ended.</returns>
-    internal int EndUntilLocked(string agent) => _host.EndUntilLocked(agent);
-
-    /// <summary>Raised, on the thread that made the change, after an agent's Always allow that lasts until the vault locks is held or ends.</summary>
-    internal event EventHandler? UntilLockedChanged
+    /// <inheritdoc cref="SessionHost.RulesChanged"/>
+    internal event EventHandler? RulesChanged
     {
-        add => _host.UntilLockedChanged += value;
-        remove => _host.UntilLockedChanged -= value;
+        add => _host.RulesChanged += value;
+        remove => _host.RulesChanged -= value;
     }
 
     /// <summary>Raised, on whichever thread answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
@@ -199,29 +185,12 @@ internal sealed class AppAuthority : IDisposable
         remove => _host.AlwaysAllowNotKept -= value;
     }
 
-    /// <summary>Ends an Always allow that lasts until the vault locks, and records it.</summary>
-    /// <param name="answer">The answer.</param>
-    /// <returns>Whether it was held.</returns>
-    internal bool ForgetUntilLocked(Core.Approval.UntilLockedAnswer answer) => _host.ForgetUntilLocked(answer);
-
     /// <summary>Changes this computer's agent rules, sealed with the vault's key and recorded.</summary>
     /// <param name="agent">The agent the change is about.</param>
     /// <param name="change">The new rules from those that hold now.</param>
     /// <returns>Whether it was made, and keypaste's words.</returns>
     internal RulesChangeReply ChangeRules(string agent, Func<Core.Agents.AgentRules, Core.Agents.AgentRules> change)
-    {
-        var reply = _host.ChangeRules(agent, change);
-
-        if (reply.Changed)
-        {
-            RulesChanged?.Invoke(this, EventArgs.Empty);
-        }
-
-        return reply;
-    }
-
-    /// <summary>Raised, on the thread that made it, once this app changed the agent rules, so what depends on them is read again.</summary>
-    internal event EventHandler? RulesChanged;
+        => _host.ChangeRules(agent, change);
 
     /// <summary>The pairings this computer holds for the unlocked vaults, with when each was last proven.</summary>
     internal IReadOnlyList<Core.Ownership.PairingRow> Pairings() => _host.Pairings();

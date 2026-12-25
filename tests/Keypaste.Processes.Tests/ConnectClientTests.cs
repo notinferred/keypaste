@@ -35,17 +35,13 @@ public sealed partial class ConnectClientTests
         Assert.Equal("connect", ToolHome.State(app, _claude));
 
         var plan = ToolHome.Say(app, "^preview end", $"connect {_claude}").Preview();
-        Assert.Equal("claude mcp remove --scope user keypaste", plan[0]);
-        Assert.Equal(2, plan.Count);
-        Assert.StartsWith(_add, plan[1], StringComparison.Ordinal);
-        Assert.EndsWith(" mcp --all-vaults --client-label claude-code --allow-run", plan[1], StringComparison.Ordinal);
+        Assert.StartsWith(_add, Assert.Single(plan), StringComparison.Ordinal);
+        Assert.EndsWith(" mcp --all-vaults --client-label claude-code", plan[0], StringComparison.Ordinal);
 
         Assert.False(File.Exists(home.ClaudeConfig), "a plan shown and not run wrote the tool's configuration");
-        var connected = ToolHome.Say(app, "^check end", "confirm");
-        Assert.StartsWith("Connected Claude Code", connected.Message(), StringComparison.Ordinal);
-        Assert.Equal(plan[1], _add + home.Registered());
+        Assert.Equal("Claude Code is set up", ToolHome.Say(app, "^message ", "confirm").Message());
+        Assert.Equal(plan[0], _add + home.Registered());
         ToolHome.AssertClean(home.ClaudeConfig, session);
-        Assert.Equal("Claude Code can reach keypaste.", connected.Check());
         Assert.Equal("connected", ToolHome.State(app, _claude));
 
         var logged = Workspace.Count(home.Audit);
@@ -76,7 +72,7 @@ public sealed partial class ConnectClientTests
         }
 
         Assert.Equal(["claude mcp remove --scope user keypaste"], ToolHome.Say(app, "^preview end", $"connect-remove {_claude}").Preview());
-        Assert.StartsWith("Disconnected.", ToolHome.Say(app, "^message ", "confirm").Message(), StringComparison.Ordinal);
+        Assert.Equal("closed", ToolHome.Say(app, "^message ", "confirm").Message());
         Assert.DoesNotContain("keypaste", home.Run(Built.FakeClaude, "mcp", "list"), StringComparison.Ordinal);
         ToolHome.AssertClean(home.ClaudeConfig, session);
         Assert.Equal("connect", ToolHome.State(app, _claude));
@@ -86,12 +82,10 @@ public sealed partial class ConnectClientTests
         home.Keypaste("init", Workspace.Master, Workspace.Master, other);
         home.Keypaste("use", other);
         var pinned = ToolHome.Say(app, "^preview end", $"connect {_claude}").Preview();
-        Assert.EndsWith(" mcp --all-vaults --client-label claude-code --allow-run", pinned[1], StringComparison.Ordinal);
-        var repinned = ToolHome.Say(app, "^check end", "confirm");
-        Assert.StartsWith("Connected Claude Code", repinned.Message(), StringComparison.Ordinal);
-        Assert.Equal(pinned[1], _add + home.Registered());
+        Assert.EndsWith(" mcp --all-vaults --client-label claude-code", Assert.Single(pinned), StringComparison.Ordinal);
+        Assert.Equal("Claude Code is set up", ToolHome.Say(app, "^message ", "confirm").Message());
+        Assert.Equal(pinned[0], _add + home.Registered());
         ToolHome.AssertClean(home.ClaudeConfig, session);
-        Assert.Equal("Claude Code can reach keypaste.", repinned.Check());
         ToolHome.AssertNoSecretIn(app);
     }
 
@@ -115,18 +109,15 @@ public sealed partial class ConnectClientTests
             """);
         var seed = File.ReadAllBytes(home.CursorConfig);
 
-        var edit = Assert.Single(ToolHome.Say(app, "^preview end", "connect cursor").Preview());
-        var planned = EditRegex().Match(edit);
-        Assert.True(planned.Success, $"the Cursor plan is not the edit of keypaste's entry naming its backup: {edit}");
-        var entry = JsonElement.Parse(planned.Groups[1].Value);
+        var shown = string.Join('\n', ToolHome.Say(app, "^preview end", "connect cursor").Preview());
+        var entry = JsonElement.Parse($"{{{shown}}}").GetProperty("mcpServers").GetProperty("keypaste");
         var args = entry.GetProperty("args").EnumerateArray().Select(a => a.GetString()!).ToList();
-        Assert.Equal(["--client-label", "cursor", "--allow-run"], args[args.IndexOf("--client-label")..]);
+        Assert.Equal(["--client-label", "cursor"], args[args.IndexOf("--client-label")..]);
 
         Assert.Equal(seed, File.ReadAllBytes(home.CursorConfig));
         Assert.False(File.Exists($"{home.CursorConfig}.keypaste-backup"), "a plan shown and not run kept a backup");
 
-        var connected = ToolHome.Say(app, "^check end", "confirm");
-        Assert.Equal("Connected Cursor to all your vaults. Restart Cursor to load it.", connected.Message());
+        Assert.Equal("Cursor is set up", ToolHome.Say(app, "^message ", "confirm").Message());
         Assert.Equal(seed, File.ReadAllBytes($"{home.CursorConfig}.keypaste-backup"));
         Assert.Equal(System.Text.Encoding.UTF8.GetString(seed), WithoutKeypaste(File.ReadAllText(home.CursorConfig)));
         var written = JsonDocument.Parse(string.Join('\n', File.ReadAllLines(home.CursorConfig).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal))));
@@ -134,10 +125,8 @@ public sealed partial class ConnectClientTests
         ToolHome.AssertClean(home.CursorConfig, app.Session);
         Assert.Equal("connected", ToolHome.State(app, "cursor"));
 
-        Assert.Equal("Cursor can reach keypaste.", connected.Check());
-
-        Assert.Matches("^edit .*mcp.json: remove mcpServers.keypaste$", Assert.Single(ToolHome.Say(app, "^preview end", "connect-remove cursor").Preview()));
-        Assert.StartsWith("Disconnected.", ToolHome.Say(app, "^message ", "confirm").Message(), StringComparison.Ordinal);
+        Assert.All(ToolHome.Say(app, "^preview end", "connect-remove cursor").Preview(), line => Assert.StartsWith("-", line, StringComparison.Ordinal));
+        Assert.Equal("closed", ToolHome.Say(app, "^message ", "confirm").Message());
         Assert.Equal(seed, File.ReadAllBytes(home.CursorConfig));
         Assert.Equal(seed, File.ReadAllBytes($"{home.CursorConfig}.keypaste-backup"));
         Assert.Equal("connect", ToolHome.State(app, "cursor"));
@@ -167,9 +156,6 @@ public sealed partial class ConnectClientTests
 
     // Cursor's file without keypaste's entry, which a connection adds as one block of mcpServers.
     private static string WithoutKeypaste(string text) => KeypasteEntryRegex().Replace(text, "");
-
-    [GeneratedRegex(@"^edit .*mcp\.json: set mcpServers\.keypaste (\{.*\}); keeps the original as .*mcp\.json\.keypaste-backup$")]
-    private static partial Regex EditRegex();
 
     [GeneratedRegex(@"(?m)^    ""keypaste"": \{\r?\n(.*\r?\n)*?    \},\r?\n")]
     private static partial Regex KeypasteEntryRegex();
@@ -375,8 +361,6 @@ public sealed partial class ConnectClientTests
         }
 
         internal string Message() => app.Driver.Output.Last(line => line.StartsWith("message ", StringComparison.Ordinal))["message ".Length..];
-
-        internal string Check() => app.Driver.Output.Last(line => line.StartsWith("check ", StringComparison.Ordinal) && !line.StartsWith("check end", StringComparison.Ordinal))["check ".Length..];
 
         internal string Last(string pattern) => app.Driver.Output.Last(line => Regex.IsMatch(line, pattern));
     }

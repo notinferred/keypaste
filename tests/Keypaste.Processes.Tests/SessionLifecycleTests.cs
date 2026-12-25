@@ -26,6 +26,7 @@ public sealed partial class SessionLifecycleTests
 
         app.Send("unlock");
         var first = Serving(app, 1);
+        ConnectHere(app);
         AssertListedBy(workspace, first.Session);
 
         app.Send("lock");
@@ -59,6 +60,7 @@ public sealed partial class SessionLifecycleTests
         using (var app = Hold(workspace, "--held-prompt"))
         {
             killed = Serving(app, 1);
+            ConnectHere(app);
             using var bridge = McpBridge.Start(workspace);
             var waiting = bridge.Send("ask", Request());
             app.WaitForOutput("^asking");
@@ -144,6 +146,7 @@ public sealed partial class SessionLifecycleTests
         var chosen = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "chosen.kdbx");
         workspace.Keypaste("init", Workspace.Master, Workspace.Master, other);
         workspace.Keypaste("init", Workspace.Master, Workspace.Master, chosen);
+        workspace.ConnectHere(chosen);
         Assert.Equal(0, Open(workspace));
         using (var use = RunningProcess.Start(Built.Keypaste, workspace.Environment, "use", chosen))
         {
@@ -257,6 +260,12 @@ public sealed partial class SessionLifecycleTests
         var lines = Workspace.Lines(workspace.BridgeLog).TakeLast(2).ToList();
         Assert.All(lines, line => Assert.Equal("denied", line.GetProperty("decision").GetString()));
         Assert.All(lines, line => Assert.False(line.TryGetProperty("session", out _)));
+    }
+
+    private static void ConnectHere(RunningProcess app)
+    {
+        app.Send("connect-here ci-probe");
+        app.WaitForOutput("^connected here ci-probe$");
     }
 
     private static void AssertRefusedSaying(Workspace workspace, string vault, string text)

@@ -165,10 +165,6 @@ internal static partial class ScreenDrawing
                     {
                         DrawRemovalOverLock(id, output, width, scaling, check);
                     }
-                    else if (IsAgents(sample))
-                    {
-                        DrawAgentsSeeded(id, sample!, output, width, scaling, check);
-                    }
                     else if (IsSecurity(sample))
                     {
                         DrawSecuritySeeded(id, sample!, output, width, scaling, check);
@@ -224,7 +220,7 @@ internal static partial class ScreenDrawing
 
         if (IsAgents(sample))
         {
-            return AgentsUnseeded(sample!);
+            return "AgentScreensExport draws Agents";
         }
 
         if (IsRemovalOverLock(sample))
@@ -1433,10 +1429,10 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>
-    /// Fills a vault with the drawn rows, the open item's fields, folders and any fields the drawn requests need.
+    /// Fills a vault with the drawn rows, the open item's fields, and folders.
     /// <see cref="ShowSampleCounts"/> supplies the counts for a larger vault without filling it with extra items.
     /// </summary>
-    private static void FillFromSample(string path, DrawnSample sample, params DrawnAgentRequest?[] requests)
+    private static void FillFromSample(string path, DrawnSample sample)
     {
         var places = sample.Sidebar ?? [];
         // A sectioned place's list holds its sections, Agents' its AI tools, Security's its findings and a project's its stages, not items.
@@ -1592,14 +1588,6 @@ internal static partial class ScreenDrawing
             if (IsSecurity(sample))
             {
                 order.AddRange(AddFindings(vault, sample));
-            }
-
-            foreach (var requested in requests.OfType<DrawnAgentRequest>().GroupBy(request => request.Item, StringComparer.Ordinal))
-            {
-                var fields = requested.Select(request => request.Field).Distinct(StringComparer.Ordinal)
-                    .Select(name => new FieldWrite(name, "demo-" + name, Protect: true, Type: FieldType.Secret));
-                vault.CreateEntry(new VaultEntry { Title = requested.Key }, [.. fields], []);
-                order.Add(ItemKey(requested.Key, null));
             }
 
             vault.WriteSmartGroups(SavedSearches(sample));

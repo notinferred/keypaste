@@ -742,7 +742,6 @@
   <Thickness x:Key="KpSheetDrop">0,60,0,0</Thickness>
   <Thickness x:Key="KpBackdropPad">24</Thickness>
   <Thickness x:Key="KpSheetFootMargin">0,4,0,0</Thickness>
-  <Thickness x:Key="KpSheetPinnedFootMargin">0,16,0,0</Thickness>
   <x:Double x:Key="KpSheetFooterGap">8</x:Double>
   <x:Double x:Key="KpGeneratorWidth">340</x:Double>
   <!-- The type menu groups the choices in two columns, with a legend below the special types. -->
@@ -1116,21 +1115,9 @@
   <x:Double x:Key="KpHairlineWidth">1</x:Double>
   <Thickness x:Key="KpListEmptyMargin">0,0,0,60</Thickness>
   <Thickness x:Key="KpListRuleMargin">12,14,12,8</Thickness>
-  <!-- An entry to paste in a terminal box: its lines 16 in and 12 down, its Copy 8 in from the box's corner; lines removed 14 in, 10 down. -->
-  <Thickness x:Key="KpTerminalTextPad">16,12</Thickness>
-  <Thickness x:Key="KpTerminalCopyMargin">8</Thickness>
-  <Thickness x:Key="KpTerminalCopyUnderMargin">0,8,0,0</Thickness>
-  <Thickness x:Key="KpTerminalLinesPad">14,10</Thickness>
-  <Thickness x:Key="KpChoiceIndent">24,0,0,0</Thickness>
-  <!-- An agent's Access right now: 14 in and 12 down, each item 8 under the one before; Recent use's rows 9 apart, their parts 10. -->
-  <Thickness x:Key="KpAccessNowPad">14,12</Thickness>
-  <Thickness x:Key="KpAccessRowMargin">0,8,0,0</Thickness>
+  <!-- What an agent did lately: its rows 9 apart, their parts 10. -->
   <x:Double x:Key="KpRecentRowsGap">9</x:Double>
   <x:Double x:Key="KpRecentRowGap">10</x:Double>
-  <!-- Every agent's more specific rules, each 40 high and 14 in; an answer kept for an agent, 16 in and 8 down. -->
-  <Thickness x:Key="KpRuleRowMargin">14,0</Thickness>
-  <x:Double x:Key="KpRuleRowHeight">40</x:Double>
-  <Thickness x:Key="KpRememberedPad">16,8</Thickness>
   <!-- Findings: an item's monogram 30 square; a finding's keys 32 in;
        a stage's menu at least 200 wide, the vault's at least 140. -->
   <x:Double x:Key="KpFindingTileSize">30</x:Double>
@@ -1184,7 +1171,6 @@
   <Thickness x:Key="KpReviewNamePad">0,5,0,5</Thickness>
   <!-- A stage's items table: its head and the hairline between its rows start where a table's lines do. -->
   <Thickness x:Key="KpRowStateMargin">8,0,0,0</Thickness>
-  <Thickness x:Key="KpRowNamedMargin">6,0,0,0</Thickness>
   <Thickness x:Key="KpRowMarkMargin">10,0,0,0</Thickness>
   <x:Double x:Key="KpNoteRowGap">9</x:Double>
   <x:Double x:Key="KpStatusDotGap">7</x:Double>
@@ -1193,13 +1179,6 @@
   <!-- The Connect sheet (216, A51): a lines box's words 10 in and 8 down, at 1.6 lines, 6 under its label; a found tool's row 40 high, its tick 10 in; a table's names 110 wide. -->
   <Thickness x:Key="KpDiffPad">10,8</Thickness>
   <x:Double x:Key="KpDiffLineHeight">19.2</x:Double>
-  <Thickness x:Key="KpLinesLabelMargin">0,0,0,6</Thickness>
-  <x:Double x:Key="KpFoundRowHeight">40</x:Double>
-  <Thickness x:Key="KpFoundRowMargin">5,0,10,0</Thickness>
-  <x:Double x:Key="KpFoundRowSpacing">10</x:Double>
-  <Thickness x:Key="KpFoundCheckPad">5,0,0,0</Thickness>
-  <Thickness x:Key="KpFoundHeadingMargin">0,0,0,4</Thickness>
-  <Thickness x:Key="KpInRowMargin">14,0,12,10</Thickness>
   <Thickness x:Key="KpInSheetDisclosurePad">0</Thickness>
   <Thickness x:Key="KpHeadingDisclosureMargin">0,-6</Thickness>
   <Thickness x:Key="KpHeadingDisclosureRingMargin">0,4</Thickness>

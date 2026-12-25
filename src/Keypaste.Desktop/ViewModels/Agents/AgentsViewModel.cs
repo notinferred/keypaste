@@ -18,6 +18,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     private readonly ClipboardCountdown? _clipboard;
     private readonly TimeProvider _clock;
     private readonly Action _showLog;
+    private string _unsaved = string.Empty;
 
     /// <param name="access">What decides, and what there is to pick from.</param>
     /// <param name="tools">The tools keypaste can be added to.</param>
@@ -88,17 +89,19 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
     /// <summary>The sheet that disconnects an agent, while it shows.</summary>
     internal DisconnectSheetViewModel? Disconnecting => Sheet as DisconnectSheetViewModel;
 
-    /// <summary>Why a change wasn't saved, or empty.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProblem))]
-    internal partial string Problem { get; private set; } = string.Empty;
+    /// <summary>Why a change wasn't saved, or else why what is set isn't followed; empty for neither.</summary>
+    internal string Problem => _unsaved.Length > 0 ? _unsaved : _access.RulesProblem;
 
-    /// <summary>Whether a change wasn't saved.</summary>
+    /// <summary>Whether there is one.</summary>
     internal bool HasProblem => Problem.Length > 0;
+
+    /// <summary>Told once the screen closes, so what it reads from ends with it.</summary>
+    internal Action? Closed { get; init; }
 
     /// <inheritdoc/>
     public void Dispose()
     {
+        Closed?.Invoke();
         _access.Changed -= OnAccessChanged;
         Show(null);
     }
@@ -109,7 +112,8 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
         // Until the person says which vault this is, a sentence can't say which one it is for.
         var isUnfit = false;
         var problem = _access.Current.MayBe.Count > 0 ? Strings.SayWhichVaultFirst : await _access.SaveAsync(Fitting) ?? (isUnfit ? Page?.WhyUnfit(change) ?? Strings.AnotherSettingStandsInTheWay : null);
-        Problem = Sheet is null ? problem ?? string.Empty : string.Empty;
+        _unsaved = Sheet is null ? problem ?? string.Empty : string.Empty;
+        TellProblem();
         return problem;
 
         // The very sentences given come back where no way to change them fits.
@@ -208,6 +212,12 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
 
     private void OnAccessChanged(object? sender, EventArgs e) => Refresh();
 
+    private void TellProblem()
+    {
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Problem)));
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(HasProblem)));
+    }
+
     private void Refresh()
     {
         // One whose bridge gave no usable name can have no settings of its own, so it follows All agents and has no page.
@@ -242,6 +252,7 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
         }
 
         ShowRight();
+        TellProblem();
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsEmpty)));
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(OffersAll)));

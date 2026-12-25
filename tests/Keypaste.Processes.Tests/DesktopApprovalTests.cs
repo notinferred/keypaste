@@ -25,6 +25,7 @@ public sealed class DesktopApprovalTests
     {
         using var workspace = Seeded();
         using var app = HeldApp.Hold(workspace);
+        app.ConnectHere(_label);
         using var bridge = McpBridge.Start(workspace, label: _label);
 
         var asked = bridge.Send("ask", Request("password"));
@@ -52,6 +53,7 @@ public sealed class DesktopApprovalTests
     {
         using var workspace = Seeded();
         using var app = HeldApp.Hold(workspace);
+        app.ConnectHere(_label);
         var before = Workspace.Count(workspace.OwnerLog);
         using (var bridge = McpBridge.Start(workspace, label: _label))
         {

@@ -66,12 +66,6 @@ internal static class UseText
     /// <summary>The Connect sheet's primary action with several tools ticked: <c>Connect 2 tools</c>.</summary>
     internal static string ConnectTools(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolsValue, count);
 
-    /// <summary>The accessible name of what opens or closes one tool's lines among several: <c>Show lines for Cursor</c>.</summary>
-    internal static string LinesFor(string tool, bool shown) => string.Format(CultureInfo.CurrentCulture, shown ? Strings.HideLinesForValue : Strings.ShowLinesForValue, tool);
-
-    /// <summary>What heads the entry to paste by hand: <c>Add these lines to Cursor’s settings</c>.</summary>
-    internal static string AddTheseLinesTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AddTheseLinesToValue, tool);
-
     /// <summary>A saved rule's row before its project's name, for a rule that names a type: <c>Secrets in</c>.</summary>
     internal static string TypeIn(string type) => string.Format(CultureInfo.CurrentCulture, Strings.TypeInValue, type);
 
@@ -83,9 +77,6 @@ internal static class UseText
 
     /// <summary>The disconnect form's action, named for it: <c>Disconnect Cursor</c>.</summary>
     internal static string Disconnect(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.DisconnectValue, tool);
-
-    /// <summary>The disconnect form's boxed statement of exactly what Disconnect removes.</summary>
-    internal static string DisconnectStatement(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.DisconnectStatementValue, tool);
 
     /// <summary>The import sheet's sub line: <c>Items come into the Personal vault.</c></summary>
     internal static string ItemsComeInto(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ItemsComeIntoValue, vault);
@@ -140,9 +131,6 @@ internal static class UseText
     /// <summary>What keypaste's window choosing a login says happened: <c>github.com changed a password. Pick the login it belongs to…</c>.</summary>
     internal static string SiteChangedAPassword(string site) => string.Format(CultureInfo.CurrentCulture, Strings.SiteChangedAPasswordValue, site);
 
-    /// <summary>A value an agent asks for, by its field and the item it is in: <c>VERCEL_TOKEN from .env.release</c>.</summary>
-    internal static string FieldFrom(string field, string item) => string.Format(CultureInfo.CurrentCulture, Strings.ValueFromValue, field, item);
-
     /// <summary>Who wants what, as Agents' waiting row says it.</summary>
     internal static string Wants(string who, string what) => string.Format(CultureInfo.CurrentCulture, Strings.WantsValue, who, what);
 
@@ -155,23 +143,11 @@ internal static class UseText
     /// <summary>Seconds left, as <c>42 s</c>.</summary>
     internal static string SecondsShort(int seconds) => string.Format(CultureInfo.CurrentCulture, Strings.SecondsShortValue, seconds);
 
-    /// <summary>Where a tool's configuration file is, under the entry to paste into it.</summary>
-    internal static string GoesIn(string path) => string.Format(CultureInfo.CurrentCulture, Strings.GoesInValue, path);
-
-    /// <summary>The line under a connected tool's name, naming the file keypaste's entry is in.</summary>
-    internal static string ConnectedThrough(string path) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectedThroughValue, path);
-
     /// <summary>The Connect sheet's line over the tools it found, naming the computer as the sidebar does.</summary>
     public static string FoundTheseHere => OperatingSystem.IsMacOS() ? Strings.KeypasteFoundTheseOnThisMac : Strings.KeypasteFoundTheseOnThisPc;
 
     /// <summary>Where AI tools were found, as the sidebar names this computer: this Mac, or this PC.</summary>
     public static string FoundHere => OperatingSystem.IsMacOS() ? Strings.FoundOnThisMac : Strings.FoundOnThisPc;
-
-    /// <summary>An agent's When it asks row, naming the agent.</summary>
-    internal static string WhenAsks(string agent) => string.Format(CultureInfo.CurrentCulture, Strings.WhenValueAsks, agent);
-
-    /// <summary>The title of the sheet that changes which vaults a tool reaches, naming the tool.</summary>
-    internal static string VaultsCanReach(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.VaultsValueCanReach, tool);
 
     /// <summary>A project's own group as Group by Folder titles its section, apart from a folder of the same name.</summary>
     internal static string ProjectSection(string project) => string.Format(CultureInfo.CurrentCulture, Strings.ProjectSection, project);
@@ -705,17 +681,6 @@ internal static class UseText
 
         string Filled(string part) => string.Format(CultureInfo.CurrentCulture, part, string.Empty, field);
     }
-
-    /// <summary>A field a reference names, as its item's row labels it.</summary>
-    private static string FieldLabel(string field) => field switch
-    {
-        "title" => Strings.Title,
-        "username" => Strings.Username,
-        "password" => Strings.Password,
-        "url" => Strings.URL,
-        "notes" => Strings.Notes,
-        _ => EntryNameSanitizer.Sanitize(field).Text,
-    };
 
     /// <summary>"Postgres and Resend", or three names and how many more, so what is said of many stays one sentence.</summary>
     internal static string FirstNames(IReadOnlyList<string> names) => names.Count <= 4

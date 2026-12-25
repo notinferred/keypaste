@@ -331,9 +331,6 @@
       <Setter Property="Background" Value="{DynamicResource KpAgentTint}" />
       <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
     </Style>
-    <Style Selector="^.agent.access">
-      <Setter Property="Padding" Value="{StaticResource KpAccessNowPad}" />
-    </Style>
   </ControlTheme>
 
   <!-- An item's website's icon, else its kind's, on its tile. List rows show the same icon without a tile. -->

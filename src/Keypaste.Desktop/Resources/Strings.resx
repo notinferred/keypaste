@@ -201,10 +201,8 @@
   <data name="LogDayUndated" xml:space="preserve"><value>Undated</value></data>
   <data name="LogDayYesterday" xml:space="preserve"><value>Yesterday</value></data>
   <data name="Login" xml:space="preserve"><value>Login</value></data>
-  <data name="LookingForAIToolsOnThisComputer" xml:space="preserve"><value>Looking for AI tools on this computer…</value></data>
   <data name="MapGroupsIntoThisVault" xml:space="preserve"><value>Map groups into this vault</value></data>
   <data name="MasterPassword" xml:space="preserve"><value>Master password</value></data>
-  <data name="MayRunCommands" xml:space="preserve"><value>May run commands</value></data>
   <data name="Menu" xml:space="preserve"><value>Menu</value></data>
   <data name="Minimize" xml:space="preserve"><value>Minimize</value></data>
   <data name="Missing" xml:space="preserve"><value>missing</value></data>
@@ -306,7 +304,6 @@
   <data name="ShowLess" xml:space="preserve"><value>Show less</value></data>
   <data name="ShowSidebar" xml:space="preserve"><value>Show sidebar</value></data>
   <data name="ShowThePrompt" xml:space="preserve"><value>Show the prompt</value></data>
-  <data name="ShowThePromptFromValue" xml:space="preserve"><value>Show the prompt from {0}</value></data>
   <data name="SkipThem" xml:space="preserve"><value>Skip them</value></data>
   <data name="Slot1" xml:space="preserve"><value>Slot 1</value></data>
   <data name="Slot2" xml:space="preserve"><value>Slot 2</value></data>
@@ -407,7 +404,6 @@
   <data name="ExitFullScreen" xml:space="preserve"><value>Exit full screen</value></data>
   <data name="Maximize" xml:space="preserve"><value>Maximize</value></data>
   <data name="RestoreWindowSize" xml:space="preserve"><value>Restore window size</value></data>
-  <data name="AgentSettingsLabel" xml:space="preserve"><value>Rules…</value></data>
   <data name="Attachment" xml:space="preserve"><value>Attachment</value></data>
   <data name="CopyUrl" xml:space="preserve"><value>Copy website</value></data>
   <data name="CopyValueMenu" xml:space="preserve"><value>Copy value</value></data>
@@ -431,17 +427,6 @@
   <data name="WindowMenu" xml:space="preserve"><value>Window</value></data>
   <data name="ForgetRecentVaults" xml:space="preserve"><value>Forget recent vaults</value></data>
   <data name="RemovePairing" xml:space="preserve"><value>Remove pairing</value></data>
-  <data name="ConnectLabel" xml:space="preserve"><value>Connect…</value></data>
-  <data name="Vaults" xml:space="preserve"><value>Vaults</value></data>
-  <data name="VaultsValueCanReach" xml:space="preserve"><value>Vaults {0} can reach</value></data>
-  <data name="OnlyThese" xml:space="preserve"><value>Only these</value></data>
-  <data name="IncludingVaultsYouAddLater" xml:space="preserve"><value>Including vaults you add later.</value></data>
-  <data name="EachKindOfValueIsAskedAllowedOrBlocked" xml:space="preserve"><value>These hold for every agent on this computer. Ask puts each request to you, Allow releases without asking, and Block refuses without asking. Setup keys, private keys and passkeys stay blocked unless you allow one here, which asks you to confirm.</value></data>
-  <data name="EachReleaseIsRecordedInTheLogAndYouCanSetAskAgainHere" xml:space="preserve"><value>Each release is recorded in the log. Set Ask here to be asked again.</value></data>
-  <data name="EveryAgentsSearchesWillShowHostsAndReferences" xml:space="preserve"><value>Every agent's searches will show the host in each item's Host field and which items its fields reference. What an agent sees reaches its AI tool's provider.</value></data>
-  <data name="ShowHostsAndReferencesToAgents" xml:space="preserve"><value>Show hosts and references</value></data>
-  <data name="TurnTheSwitchOffHereToStopIt" xml:space="preserve"><value>Turn the switch off here to stop it.</value></data>
-  <data name="AlwaysAnswers" xml:space="preserve"><value>Always allows</value></data>
   <data name="TheValueToGive" xml:space="preserve"><value>The value to give</value></data>
   <data name="TheValueToSave" xml:space="preserve"><value>The value to save</value></data>
   <data name="ChangeEllipsis" xml:space="preserve"><value>Change…</value></data>
@@ -449,16 +434,7 @@
   <data name="ThisVault" xml:space="preserve"><value>This vault</value></data>
   <data name="Browser" xml:space="preserve"><value>Browser</value></data>
   <data name="FragileKeyFileWarningValue" xml:space="preserve"><value>If {0} is changed or lost, this vault can't be opened. Keep an exact copy somewhere safe, and don't open it in an editor. A KeePass key file can be re-saved safely: choose one under Settings, This vault, Unlock methods.</value></data>
-  <data name="CopyTheConfiguration" xml:space="preserve"><value>Copy the configuration</value></data>
-  <data name="ConfigurationCopied" xml:space="preserve"><value>Configuration copied.</value></data>
-  <data name="AgentsSeeHostsAndReferences" xml:space="preserve"><value>Agents see hosts and references</value></data>
-  <data name="AgentsSeeAnItemsHostFieldAndWhichItemsItReferences" xml:space="preserve"><value>A search shows agents the host in an item's Host field and which items its fields reference, and these then reach their AI tool's provider.</value></data>
-  <data name="CanSeeHostsAndReferences" xml:space="preserve"><value>Hosts in Host fields, and which items reference others.</value></data>
-  <data name="Connection" xml:space="preserve"><value>Connection</value></data>
-  <data name="CanSeeUsernames" xml:space="preserve"><value>Titles, groups, tags, URLs and usernames</value></data>
-  <data name="CanSeeUsernamesOnRequest" xml:space="preserve"><value>Titles, groups, tags and URLs; usernames when it asks</value></data>
   <data name="CanSee" xml:space="preserve"><value>Can see</value></data>
-  <data name="WhenItAsks" xml:space="preserve"><value>When it asks</value></data>
   <data name="KeypasteCantWriteItsAuditLog" xml:space="preserve"><value>keypaste is refusing agent requests because it can't write its audit log. Free some disk space or close the other keypaste, and the next request tries again. Agents says why.</value></data>
   <data name="KeypasteIsRefusingEveryAgentRequest" xml:space="preserve"><value>keypaste is refusing every agent request because its audit log won't open. Fix the log file, and the next request opens it again. Agents says why.</value></data>
   <data name="AnotherDevicesChangesWerentMerged" xml:space="preserve"><value>Another device's changes weren't merged. Review them in Security.</value></data>
@@ -555,44 +531,17 @@
   <data name="AskEveryTime" xml:space="preserve"><value>Ask every time</value></data>
   <data name="AllowWithoutAsking" xml:space="preserve"><value>Allow without asking</value></data>
   <data name="ValueDefault" xml:space="preserve"><value>{0} (default)</value></data>
-  <data name="EachTypesDefault" xml:space="preserve"><value>Each type's default</value></data>
-  <data name="VariesByType" xml:space="preserve"><value>Varies by type</value></data>
-  <data name="UseTheDefault" xml:space="preserve"><value>Use the default</value></data>
-  <data name="UseTheDefaults" xml:space="preserve"><value>Use the defaults</value></data>
-  <data name="PerType" xml:space="preserve"><value>Per type</value></data>
-  <data name="SetItUpByHand" xml:space="preserve"><value>Set it up by hand</value></data>
-  <data name="Ask" xml:space="preserve"><value>Ask</value></data>
-  <data name="Allow" xml:space="preserve"><value>Allow</value></data>
   <data name="Block" xml:space="preserve"><value>Block</value></data>
-  <data name="UnknownWhileAgentsCantReachTheVault" xml:space="preserve"><value>Unknown while agents can't reach the vault</value></data>
-  <data name="AgentsCantReachThisVaultSoItsConnectionsCantChange" xml:space="preserve"><value>Agents can't reach this vault, so its connections can't be changed here.</value></data>
-  <data name="KeypasteCantChangeAIToolsConnectionsHere" xml:space="preserve"><value>keypaste can't change AI tools' connections here.</value></data>
-  <data name="KeypasteIgnoresItsAgentSettings" xml:space="preserve"><value>keypaste ignores its agent rules, so it asks about every value and no agent runs commands.</value></data>
+  <data name="KeypasteIgnoresItsAgentSettings" xml:space="preserve"><value>keypaste ignores its agent rules, so it asks about everything you didn't set to Never.</value></data>
   <data name="KeypasteCantReadItsAgentSettings" xml:space="preserve"><value>keypaste can't read its agent rules, so it refuses every agent.</value></data>
   <data name="Connected" xml:space="preserve"><value>Connected</value></data>
   <data name="FoundOnThisMac" xml:space="preserve"><value>Found on this Mac</value></data>
   <data name="FoundOnThisPc" xml:space="preserve"><value>Found on this PC</value></data>
-  <data name="ConnectedThroughValue" xml:space="preserve"><value>Connected through {0}</value></data>
-  <data name="GoesInValue" xml:space="preserve"><value>Goes in {0}</value></data>
   <data name="ANameIsUpTo64CharactersWithNoQuoteOrSlash" xml:space="preserve"><value>A name is up to 64 characters, with no quote, backslash or slash.</value></data>
   <data name="ConnectAnAITool" xml:space="preserve"><value>Connect an AI tool</value></data>
-  <data name="AgentsWithTheSameNameShareRules" xml:space="preserve"><value>Agents with the same name share one set of rules. Without a name, it uses the defaults.</value></data>
-  <data name="RunningIn" xml:space="preserve"><value>Running in</value></data>
-  <data name="TheseRulesApplyToEachOne" xml:space="preserve"><value>These rules apply to each one.</value></data>
-  <data name="NoNameSoItUsesTheDefaults" xml:space="preserve"><value>No name, so it uses the defaults.</value></data>
-  <data name="GiveItAName" xml:space="preserve"><value>Give it a name…</value></data>
   <data name="WantsValue" xml:space="preserve"><value>{0} wants {1}</value></data>
-  <data name="ValueFromValue" xml:space="preserve"><value>{0} from {1}</value></data>
-  <data name="ShowPrompt" xml:space="preserve"><value>Show prompt</value></data>
-  <data name="DefaultFollowsEveryAgent" xml:space="preserve"><value>Default follows Every agent.</value></data>
-  <data name="ChangeForEveryAgent" xml:space="preserve"><value>Change for every agent</value></data>
   <data name="EveryAgent" xml:space="preserve"><value>Every agent</value></data>
-  <data name="EveryAgentFollowsTheseRules" xml:space="preserve"><value>The rules for agents with none of their own.</value></data>
-  <data name="LetAgentsRunCommands" xml:space="preserve"><value>Let agents run commands</value></data>
-  <data name="EachRunIsStillAskedAnAgentsPageCanChangeIt" xml:space="preserve"><value>Each run is still asked. An agent's page can turn run on or off for it alone.</value></data>
-  <data name="ChangeValue" xml:space="preserve"><value>Change {0}</value></data>
   <data name="RepairLabel" xml:space="preserve"><value>Repair…</value></data>
-  <data name="WhenValueAsks" xml:space="preserve"><value>When {0} asks</value></data>
   <data name="KeypasteCantVouchForThisRecord" xml:space="preserve"><value>keypaste can't vouch for this record.</value></data>
   <data name="Edited" xml:space="preserve"><value>Edited</value></data>
   <data name="Shared" xml:space="preserve"><value>Shared</value></data>
@@ -1076,8 +1025,6 @@
   <data name="OneResult" xml:space="preserve"><value>1 result</value></data>
   <data name="ValueResults" xml:space="preserve"><value>{0} results</value></data>
   <data name="CannotSaveEveryVaultsSearch" xml:space="preserve"><value>A saved search belongs to one vault, so a search of every vault can't be saved. Choose This vault or This folder to save it.</value></data>
-  <data name="AlwaysAllowLasts" xml:space="preserve"><value>Always allow lasts</value></data>
-  <data name="HowLongANewAlwaysAllowLasts" xml:space="preserve"><value>How long a new Always allow on a prompt lasts. Until the vault locks keeps it in memory only, and a lock, quitting or any change to that agent's rules ends it. Answers already given stay as they were given.</value></data>
   <data name="KeepThisLog" xml:space="preserve"><value>Keep this log</value></data>
   <data name="KeepThisLogTip" xml:space="preserve"><value>Records are missing only because you archived the log or started a new one: the vault's next save keeps this log as its anchor.</value></data>
   <data name="LeftOutOfChecksValue" xml:space="preserve"><value>Left {0} out of all of Security's checks, as KeePassXC's reports also read it. Put back, under Left out of checks, returns it.</value></data>
@@ -1272,10 +1219,6 @@
   <data name="X509" xml:space="preserve"><value>X.509</value></data>
   <data name="GuessedTypesAgentsGetWithoutAskingHelp" xml:space="preserve"><value>keypaste guessed these fields' types from their names and values. Their type's rule gives them to agents without asking, so confirm each type or change it on the item.</value></data>
   <data name="OpenAnItemToChangeAFieldsType" xml:space="preserve"><value>Open an item to change a field's type, such as to Secret, so agents are asked first.</value></data>
-  <data name="MoreSpecificRules" xml:space="preserve"><value>More specific rules</value></data>
-  <data name="Agent" xml:space="preserve"><value>Agent</value></data>
-  <data name="Rule" xml:space="preserve"><value>Rule</value></data>
-  <data name="SetRule" xml:space="preserve"><value>Set rule</value></data>
   <data name="Folders" xml:space="preserve"><value>Folders</value></data>
   <data name="Unlocked" xml:space="preserve"><value>Unlocked</value></data>
   <data name="AllKinds" xml:space="preserve"><value>All kinds</value></data>
@@ -1361,14 +1304,7 @@
   <data name="LinksMadeFromThisVaultOnKeypasteCom" xml:space="preserve"><value>Links made from this vault on keypaste.com</value></data>
   <data name="InSession" xml:space="preserve"><value>In session</value></data>
   <data name="RecentlySeen" xml:space="preserve"><value>Recently seen</value></data>
-  <data name="SetUp" xml:space="preserve"><value>Set up</value></data>
-  <data name="NotSetUp" xml:space="preserve"><value>Not set up</value></data>
-  <data name="CantTell" xml:space="preserve"><value>Can't tell</value></data>
-  <data name="SaidByTheAgentNotVerified" xml:space="preserve"><value>said by the agent, not verified</value></data>
-  <data name="LimitsForValue" xml:space="preserve"><value>Limits for {0}</value></data>
-  <data name="RecentUse" xml:space="preserve"><value>Recent use</value></data>
   <data name="LastAskedValue" xml:space="preserve"><value>Last asked {0}</value></data>
-  <data name="NothingAskedYet" xml:space="preserve"><value>Nothing asked yet</value></data>
   <data name="Import" xml:space="preserve"><value>Import</value></data>
   <data name="NoAIToolIsConnectedYet" xml:space="preserve"><value>No AI tool is connected yet</value></data>
   <data name="NoItemsYet" xml:space="preserve"><value>No items yet</value></data>
@@ -1428,11 +1364,6 @@
   <data name="OneSavedRule" xml:space="preserve"><value>+ 1 saved rule ·</value></data>
   <data name="Review" xml:space="preserve"><value>Review</value></data>
   <data name="End" xml:space="preserve"><value>End</value></data>
-  <data name="AccessRightNow" xml:space="preserve"><value>Access right now</value></data>
-  <data name="UntilLock" xml:space="preserve"><value>until lock</value></data>
-  <data name="UsedLower" xml:space="preserve"><value>used</value></data>
-  <data name="AllowedNotUsedYet" xml:space="preserve"><value>allowed, not used yet</value></data>
-  <data name="EndValuesAccess" xml:space="preserve"><value>End {0}'s access until lock</value></data>
   <data name="AgentAccessStrip" xml:space="preserve"><value>Who has access</value></data>
   <data name="Everyone" xml:space="preserve"><value>Everyone</value></data>
   <data name="AllEvents" xml:space="preserve"><value>All events</value></data>
@@ -1457,9 +1388,6 @@
   <data name="ChooseAProject" xml:space="preserve"><value>Choose a project</value></data>
   <data name="EnvExtensions" xml:space="preserve"><value>.env .csv</value></data>
   <data name="DisconnectAskedValue" xml:space="preserve"><value>Disconnect {0}?</value></data>
-  <data name="DisconnectStatementValue" xml:space="preserve"><value>Removes keypaste from {0}'s settings, so {0} can no longer start keypaste to ask for secrets. Its rules in keypaste stay.</value></data>
-  <data name="KeypasteRemovesTheseLines" xml:space="preserve"><value>keypaste removes these lines</value></data>
-  <data name="KeypasteRunsThisCommand" xml:space="preserve"><value>keypaste runs this command</value></data>
   <data name="UseAKey" xml:space="preserve"><value>Use a key</value></data>
   <data name="TouchYourKey" xml:space="preserve"><value>Touch your key.</value></data>
   <data name="WaitingForYourKey" xml:space="preserve"><value>Waiting for your key…</value></data>
@@ -1507,33 +1435,12 @@
   <data name="BrowsersOnThisComputer" xml:space="preserve"><value>Browsers on this computer</value></data>
   <data name="YourVaultsStayOnThisComputer" xml:space="preserve"><value>Your vaults stay on this computer.</value></data>
   <data name="AnEncryptedCopy" xml:space="preserve"><value>An encrypted copy</value></data>
-  <data name="In" xml:space="preserve"><value>In</value></data>
   <data name="TypeInValue" xml:space="preserve"><value>{0} in</value></data>
-  <data name="AlwaysAllow" xml:space="preserve"><value>Always allow</value></data>
-  <data name="SavedRule" xml:space="preserve"><value>saved rule</value></data>
-  <data name="ForgetThisRule" xml:space="preserve"><value>Forget this rule</value></data>
-  <data name="ShowHostsAndReferences" xml:space="preserve"><value>Show hosts and references</value></data>
-  <data name="WhenAnAgentAsks" xml:space="preserve"><value>When an agent asks</value></data>
-  <data name="EachRunIsStillAsked" xml:space="preserve"><value>Each run is still asked</value></data>
-  <data name="DefaultWord" xml:space="preserve"><value>default</value></data>
   <data name="ConnectToolValue" xml:space="preserve"><value>Connect {0}</value></data>
-  <data name="AddTheseLinesToValue" xml:space="preserve"><value>Add these lines to {0}’s settings</value></data>
-  <data name="KeypasteAddsTheseLines" xml:space="preserve"><value>keypaste adds these lines</value></data>
-  <data name="KeypasteAddsItsLinesTo" xml:space="preserve"><value>keypaste adds its lines to</value></data>
-  <data name="WhatKeypasteChanges" xml:space="preserve"><value>What keypaste changes</value></data>
-  <data name="ShowLines" xml:space="preserve"><value>Show lines</value></data>
-  <data name="HideLines" xml:space="preserve"><value>Hide lines</value></data>
-  <data name="ShowLinesForValue" xml:space="preserve"><value>Show lines for {0}</value></data>
-  <data name="HideLinesForValue" xml:space="preserve"><value>Hide lines for {0}</value></data>
   <data name="ConnectToolsValue" xml:space="preserve"><value>Connect {0} tools</value></data>
-  <data name="KeypasteKeptACopyOfTheFile" xml:space="preserve"><value>keypaste kept a copy of the file as it was, beside it.</value></data>
-  <data name="Reaches" xml:space="preserve"><value>Reaches</value></data>
-  <data name="Connecting" xml:space="preserve"><value>Connecting…</value></data>
   <data name="Connect" xml:space="preserve"><value>Connect</value></data>
-  <data name="ConnectAgain" xml:space="preserve"><value>Connect again</value></data>
   <data name="KeypasteFoundTheseOnThisMac" xml:space="preserve"><value>keypaste found these on this Mac.</value></data>
   <data name="KeypasteFoundTheseOnThisPc" xml:space="preserve"><value>keypaste found these on this PC.</value></data>
-  <data name="Found" xml:space="preserve"><value>Found</value></data>
   <data name="Reused" xml:space="preserve"><value>Reused</value></data>
   <data name="Weak" xml:space="preserve"><value>Weak</value></data>
   <data name="GuessedTypes" xml:space="preserve"><value>Guessed types</value></data>
@@ -2017,5 +1924,4 @@ What you set to Never stays.</value></data>
   <data name="SetUpPromptLines" xml:space="preserve"><value>Set up keypaste, my password vault, as an MCP server for you. Show me these lines and ask me before you add them to {0}. Keep everything else in that file:</value></data>
   <data name="ThenTellMeToValue" xml:space="preserve"><value>Then tell me to {0}.</value></data>
   <data name="ThenTellMeItIsDone" xml:space="preserve"><value>Then tell me it&apos;s done.</value></data>
-  <data name="ACommandAlreadyStartedCanStillFinish" xml:space="preserve"><value>A command it already started can still finish.</value></data>
 </root>

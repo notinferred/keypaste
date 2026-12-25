@@ -18,7 +18,7 @@ public sealed class CoreDumpTests
         var environment = workspace.Environment;
         environment["KEYPASTE_APPROVER"] = pipe;
         using var app = HeldApp.Hold(workspace.Vault, environment);
-        McpRunTests.TurnRunsOn(workspace, app, pipe);
+        app.ConnectHere();
 
         using var bridge = McpBridge.Initialized(RunningProcess.Start(
             "/bin/sh",

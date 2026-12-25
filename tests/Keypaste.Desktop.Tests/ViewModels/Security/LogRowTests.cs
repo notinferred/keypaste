@@ -78,7 +78,7 @@ public sealed class LogRowTests
         {
             Entry = "env/.env.newsletter",
             Field = "DATABASE_URL",
-            Reason = Keypaste.Core.Approval.UntilLockedAnswers.ApprovedUntilLocked,
+            Reason = Keypaste.Core.Approval.ApproverHandler.ApprovedUntilLocked,
         });
         var once = Row(Entry("request_credential", "granted", "prompt") with { Entry = "env/.env.newsletter", Field = "DATABASE_URL" });
 

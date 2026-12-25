@@ -2,7 +2,6 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
-using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
@@ -156,85 +155,6 @@ public sealed class DrawSeededStatesTests
     });
 
     [Fact]
-    public Task Empty_agents_draws_the_connect_action_without_an_item_or_a_request() => DrawAgents("""
-        {"sidebar":[{"place":"Agents","selected":true}],"list":{"title":"Agents","count":"0","rows":[]}}
-        """, (window, shell, agents) =>
-    {
-        Assert.True(agents.ShowsEmpty);
-        Assert.Contains("Connect an AI tool", ShownText.Runs(window));
-        Assert.Empty(shell.Authority!.UntilLockedHeld());
-        Assert.Equal(0, shell.Authority.Activity.InLine);
-    });
-
-    [Fact]
-    public Task The_connect_result_draws_without_assuming_a_login_behind_the_access_strip() => DrawAgents("""
-        {
-          "sidebar":[{"place":"Agents","selected":true}],
-          "list":{"title":"Agents","rows":[{"name":"Claude Code","sub":"In session"},{"name":"Cursor","sub":"Set up","selected":true}]},
-          "item":{"title":"Cursor"},
-          "strip":"Claude Code has access until lock",
-          "sheet":{"title":"Connect Cursor","note":"Cursor can reach keypaste.","actions":["Done"]}
-        }
-        """, (window, shell, agents) =>
-    {
-        Assert.True(Assert.IsType<ConnectClientViewModel>(agents.Connection).Reaches);
-        Assert.Contains("Cursor can reach keypaste.", ShownText.Runs(window));
-        Assert.True(shell.AccessStrip.IsShown);
-        Assert.Empty(shell.Authority!.UntilLockedHeld());
-    });
-
-    [Fact]
-    public Task A_sidebar_count_alone_cannot_supply_an_item_for_a_request() => DrawAgents("""
-        {
-          "sidebar":[{"place":"Agents","selected":true,"count":"2"}],
-          "list":{"title":"Agents","rows":[{"name":"Claude Code","sub":"In session","selected":true}]},
-          "item":{"title":"Claude Code"}
-        }
-        """, (_, shell, agents) =>
-    {
-        Assert.Equal("2", shell.FootPlaces.Single(place => place.Title == "Agents").Count);
-        Assert.Empty(agents.Waiting);
-        Assert.Empty(shell.Authority!.UntilLockedHeld());
-        Assert.Equal(0, shell.Authority.Activity.InLine);
-    });
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task The_drawn_request_waits_whether_or_not_another_field_is_allowed(bool grant)
-    {
-        List<string> words = ["Claude Code wants", "RELEASE_KEY", "from", "Deploy"];
-        if (grant)
-        {
-            words.AddRange(["Access right now", "until lock", "End", "Deploy", "used", "BUILD_KEY"]);
-        }
-
-        return DrawAgents("""
-            {
-              "sidebar":[{"place":"Agents","selected":true,"count":"1"}],
-              "list":{"title":"Agents","rows":[{"name":"Claude Code","sub":"In session","selected":true}]},
-              "item":{"title":"Claude Code"}
-            }
-            """, (window, shell, agents) =>
-        {
-            var waiting = Assert.Single(agents.Waiting);
-            Assert.Equal("Deploy", waiting.Entry);
-            Assert.Equal("RELEASE_KEY", waiting.Field);
-            Assert.Contains(waiting.Wants, ShownText.Runs(window));
-            Assert.Equal(1, shell.Authority!.Activity.InLine);
-            var allowed = shell.Authority.UntilLockedHeld();
-            if (grant)
-            {
-                Assert.Equal("BUILD_KEY", Assert.Single(allowed).Field);
-            }
-            else
-            {
-                Assert.Empty(allowed);
-            }
-        }, words);
-    }
-
-    [Fact]
     public void A_rail_uses_only_an_unambiguous_sidebar_of_the_same_page_and_sample()
     {
         using var list = JsonDocument.Parse("""
@@ -359,21 +279,5 @@ public sealed class DrawSeededStatesTests
         {
             Directory.Delete(directory, recursive: true);
         }
-    });
-
-    private static Task DrawAgents(string sample, Action<Window, ShellViewModel, AgentActivityViewModel> check, IReadOnlyList<string>? words = null) => HeadlessSession.On(() =>
-    {
-        using var list = JsonDocument.Parse($$"""{"states":[{"id":"agents","file":"agents","sample":{{sample}},"text":{{JsonSerializer.Serialize(words ?? [])}}}]}""");
-        var drawn = false;
-        var missing = ScreenDrawing.DrawSamples(DrawnSample.Read(list.RootElement), ScreenDrawing.NoExport, ScreenDrawing.DrawingWidth, 1, (window, _) =>
-        {
-            var root = window.FindControl<ContentControl>("Root")!;
-            var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
-            check(window, shell, Assert.IsType<AgentActivityViewModel>(shell.Content));
-            drawn = true;
-        });
-
-        Assert.Empty(missing);
-        Assert.True(drawn);
     });
 }

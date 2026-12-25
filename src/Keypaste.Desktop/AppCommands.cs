@@ -354,19 +354,10 @@ internal sealed class AppCommands : IShellMenus
         var renameProject = Routed(Strings.RenameProjectLabel, Project, project => project.BeginRenameCommand) with { Icon = "pencil" };
         var deleteProject = Routed(Strings.DeleteProjectLabel, Project, project => project.BeginDeleteCommand) with { Icon = "trash", IsDestructive = true };
         var importIntoProject = Routed(Strings.ImportEnvLabel, Project, project => project.ImportFileCommand) with { Icon = "file-input" };
-        var agentSettings = new AppCommand(
-            Strings.AgentSettingsLabel,
-            [],
-            () => Agents() is { } agents && Target<AgentRow>() is { HasSettings: true } row && (!agents.IsOpened || agents.Selected != row),
-            OpenAgentSettings)
-        {
-            Icon = "settings",
-        };
-        var connect = Routed(Strings.ConnectLabel, Agents, agents => agents.ConnectCommand, _ => AgentWithoutPane()) with { Icon = "plug", Says = () => AgentWithoutPane()?.ConnectLabel ?? Strings.ConnectLabel };
-        var repair = Routed(Strings.RepairLabel, Agents, agents => agents.RepairCommand, _ => AgentWithoutPane()) with { Icon = "refresh-cw", Says = () => AgentWithoutPane()?.RepairLabel ?? Strings.RepairLabel };
-        var disconnect = Routed(Strings.DisconnectLabel, Agents, agents => agents.DisconnectCommand, _ => AgentWithoutPane()) with { Icon = "log-out", IsDestructive = true };
-        var showPrompt = Routed(Strings.ShowThePrompt, () => Agents() is { HasWaiting: true } agents ? agents : null, agents => agents.ShowPromptCommand, agents => agents.Waiting[0]);
-        var openActivity = Routed(Strings.Activity, Agents, agents => agents.OpenActivityCommand);
+        var repair = OnAgent(Strings.RepairLabel, (agents, agent) => agents.Repair(agent)) with { Icon = "refresh-cw" };
+        var disconnect = OnAgent(Strings.DisconnectLabel, (agents, agent) => agents.Disconnect(agent)) with { Icon = "log-out", IsDestructive = true };
+        var showPrompt = Routed(Strings.ShowThePrompt, () => Agents()?.WaitingForYou?.Rows.FirstOrDefault(), row => row.OpenCommand);
+        var openActivity = new AppCommand(Strings.Activity, [], () => Agents() is not null, () => Agents()?.ShowLog());
         var checkLog = Routed(Strings.CheckLogIntegrity, Log, log => log.VerifyCommand);
         var refreshLog = Routed(Strings.Refresh, Log, log => log.RefreshCommand);
         var copyHash = Routed(Strings.CopyLatestHash, Log, log => log.CopyHashCommand);
@@ -421,7 +412,7 @@ internal sealed class AppCommands : IShellMenus
             _line,
             new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => ForgetIn(shell => shell.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group))) { Icon = "trash", IsDestructive = true },
         ];
-        _agentMenu = [agentSettings, connect, repair, _line, disconnect];
+        _agentMenu = [repair, _line, disconnect];
         // Copy, Reveal and Edit do what their keys do on the row, so the keys shown are the ones that work there. Copy name shows none: ⇧⌘C copies the username.
         _fieldActions =
         [
@@ -467,7 +458,7 @@ internal sealed class AppCommands : IShellMenus
         var connectAnAITool = Routed(Strings.ConnectAnAIToolEllipsis, () => Agents(), agents => agents.StartConnectCommand);
         var agents = new AppMenuGroup(Strings.Agents,
         [
-            agentSettings, connect, repair, disconnect, _line,
+            repair, disconnect, _line,
             connectAnAITool, _line,
             showPrompt, _line,
             openActivity, checkLog, copyHash, refreshLog, showWholeLog, _line,
@@ -777,7 +768,7 @@ internal sealed class AppCommands : IShellMenus
 
     /// <summary>Whether <paramref name="row"/> is a kind of row that has a context menu.</summary>
     internal static bool HasContextMenu(object? row) =>
-        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or BuiltInField { ShowsValue: true } or EntryAttachmentRow
+        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or VaultRow or FolderRow or SmartGroupRow or AgentListRow or EntryFieldRow or BuiltInField { ShowsValue: true } or EntryAttachmentRow
             or SharingRow or CrashReportRow
             or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
 
@@ -820,7 +811,7 @@ internal sealed class AppCommands : IShellMenus
                 return Bound(_folderMenu, row);
             case SmartGroupRow:
                 return Bound(_smartGroupMenu, row);
-            case AgentRow when Agents() is not null:
+            case AgentListRow when Agents() is not null:
                 return Bound(_agentMenu, row);
             case EntryFieldRow or BuiltInField { ShowsValue: true } when Items() is not null:
                 return FieldMenu((ItemField)row);
@@ -925,13 +916,26 @@ internal sealed class AppCommands : IShellMenus
 
     private UnlockViewModel? OpeningScreen() => _host.Shell() is null ? _host.Unlock() : null;
 
-    private AgentActivityViewModel? Agents() => Unmodal()?.Content as AgentActivityViewModel;
+    private AgentsViewModel? Agents() => Unmodal()?.Content as AgentsViewModel;
 
     private EntryFieldRow? Field() => Items() is not null ? Target<EntryFieldRow>() : null;
 
     private EntryAttachmentRow? Attachment() => Items() is not null ? Target<EntryAttachmentRow>() : null;
 
-    private AgentRow? AgentWithoutPane() => Agents() is { HasSheet: false } ? Target<AgentRow>() : null;
+    // The agent whose row the menu is on, or whose page shows.
+    private AppCommand OnAgent(string header, Action<AgentsViewModel, ConnectedAgent> act)
+    {
+        return new(header, [], () => Its() is not null, () =>
+        {
+            if (Its() is { } on)
+            {
+                act(on.Agents, on.Agent);
+            }
+        });
+
+        (AgentsViewModel Agents, ConnectedAgent Agent)? Its() =>
+            Agents() is { Sheet: null } agents && (Target<AgentListRow>()?.Agent ?? agents.Page?.Agent) is { } agent ? (agents, agent) : null;
+    }
 
     private SettingsViewModel? Settings() => Unmodal()?.Content as SettingsViewModel;
 
@@ -984,14 +988,6 @@ internal sealed class AppCommands : IShellMenus
         if (Unmodal() is { } shell && Target<VaultRow>() is { } vault)
         {
             shell.CloseVault(vault.Vault);
-        }
-    }
-
-    private void OpenAgentSettings()
-    {
-        if (Agents() is { } agents && Target<AgentRow>() is { } agent)
-        {
-            agents.Open(agent);
         }
     }
 
