@@ -33,6 +33,10 @@ internal sealed partial class EntriesView : UserControl
     // The row the open question before a deletion is about.
     private Control? _askedRow;
 
+    // The field Type and rules last opened for, which a question about its type gives the keyboard back to.
+    private string? _typedField;
+    private HeldKeyboard? _heldBeforeLoosening;
+
     public EntriesView()
     {
         AvaloniaXamlLoader.Load(this);
@@ -863,12 +867,44 @@ internal sealed partial class EntriesView : UserControl
 
         if (e.PropertyName == nameof(EntryDetailViewModel.TypeAndRules))
         {
+            if (_detail?.TypeAndRules is { Anchor: { } anchor })
+            {
+                _typedField = (anchor as EntryFieldRow)?.Name;
+            }
+
             OpenUnder("TypeAndRulesPopup", _detail?.TypeAndRules?.Anchor);
         }
 
         if (e.PropertyName == nameof(EntryDetailViewModel.RemovingField))
         {
             OpenUnder("DeleteFieldPopup", _detail?.RemovingField);
+        }
+    }
+
+    private void OnLooseningOpened(object? sender, EventArgs e)
+    {
+        if (sender is Popup { Child: { } question })
+        {
+            _heldBeforeLoosening = HeldKeyboard.In(this.FindControl<ContentControl>("EntryPane")!);
+            question.GetVisualDescendants().OfType<Button>().First(button => button.Name == "CancelLoosening")
+                .Focus(_heldBeforeLoosening is { IsShown: false } ? NavigationMethod.Pointer : NavigationMethod.Tab);
+        }
+    }
+
+    // At once, so the save that confirming starts holds the keyboard for the field in its turn.
+    private void OnLooseningClosed(object? sender, EventArgs e)
+    {
+        var held = _heldBeforeLoosening;
+        _heldBeforeLoosening = null;
+
+        if (_detail is null || held?.GiveTo(held.Control) == true)
+        {
+            return;
+        }
+
+        if (DrawnFields().Find(row => ((EntryFieldRow)row.DataContext!).Name == _typedField) is { } row && ActionOf(row)?.Focus(NavigationMethod.Tab) != true)
+        {
+            row.Focus(NavigationMethod.Tab);
         }
     }
 

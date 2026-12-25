@@ -1443,8 +1443,10 @@
                      PlacementTarget="{Binding #ItemFields}"
                      Placement="Center"
                      IsOpen="{Binding ShowsLoosening}"
-                     ShouldUseOverlayLayer="True">
-                <ctl:SheetBox x:Name="TypeLoosening" Width="{DynamicResource KpSheetWidth}">
+                     ShouldUseOverlayLayer="True"
+                     Opened="OnLooseningOpened"
+                     Closed="OnLooseningClosed">
+                <ctl:SheetBox x:Name="TypeLoosening" KeyboardNavigation.TabNavigation="Cycle" Width="{DynamicResource KpSheetWidth}">
                   <agents:LooseningFormView DataContext="{Binding Loosening}" />
                 </ctl:SheetBox>
               </Popup>

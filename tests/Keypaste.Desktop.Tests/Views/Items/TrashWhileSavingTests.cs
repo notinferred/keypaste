@@ -38,10 +38,13 @@ public sealed class TrashWhileSavingTests
         return trash;
     }
 
-    private static void Press(RenderedShell shell, PhysicalKey key)
+    private static Border Scrim(RenderedShell shell) =>
+        shell.Window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "TrashConfirmation");
+
+    private static void Press(RenderedShell shell, PhysicalKey key, RawInputModifiers also = RawInputModifiers.None)
     {
-        shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
-        shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        shell.Window.KeyPressQwerty(key, also);
+        shell.Window.KeyReleaseQwerty(key, also);
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -85,6 +88,16 @@ public sealed class TrashWhileSavingTests
             Assert.False(confirm.IsEffectivelyEnabled, "the delete button still works");
             Assert.False(cancel.IsEffectivelyEnabled, "Cancel still works");
             Assert.False(trash.CancelConfirmCommand.CanExecute(null));
+            Assert.Equal(["Cancel", "Deleting…"], shell.Named<StackPanel>("TrashConfirmationFoot").GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text));
+            Assert.Equal("Deleting…", shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("live")).Text);
+
+            foreach (var (key, also) in new[] { (PhysicalKey.Tab, RawInputModifiers.None), (PhysicalKey.Tab, RawInputModifiers.Shift), (PhysicalKey.ArrowDown, RawInputModifiers.None), (PhysicalKey.ArrowRight, RawInputModifiers.None), (PhysicalKey.Enter, RawInputModifiers.None), (PhysicalKey.Space, RawInputModifiers.None) })
+            {
+                Press(shell, key, also);
+                Assert.True(Scrim(shell).IsKeyboardFocusWithin, $"{also} {key} left the question for {shell.Window.FocusManager!.GetFocusedElement()}");
+                Assert.Same(trash, shell.Shell.Content);
+            }
+
             Press(shell, PhysicalKey.Escape);
             Assert.True(trash.IsConfirming, "Escape closed the question while its items were being erased");
             Assert.True(shell.Shell.SearchBar.HasSearch, "Escape cleared the search behind the question");
@@ -146,6 +159,72 @@ public sealed class TrashWhileSavingTests
         Assert.True(confirm.IsFocused, "the keyboard is not back on the delete button");
         Assert.Equal(byKeyboard, confirm.Classes.Contains(":focus-visible"));
 
+        Press(shell, PhysicalKey.Escape);
+        Assert.False(trash.IsConfirming, "Escape no longer closes the question");
+    });
+
+    /// <summary>However fast a save is refused, and however the keyboard got to the page behind meanwhile, it comes back to the button that had it.</summary>
+    [Theory]
+    [InlineData("nothing", false, 1)]
+    [InlineData("nothing", false, 3)]
+    [InlineData("nothing", true, 1)]
+    [InlineData("nothing", true, 3)]
+    [InlineData("Tab", true, 1)]
+    [InlineData("the page took it", true, 1)]
+    public Task A_save_refused_at_any_speed_gives_the_keyboard_back(string meanwhile, bool slow, int times) => HeadlessSession.On(() =>
+    {
+        using var shell = WithTrash();
+        var trash = Ask(shell, empties: false);
+        var confirm = shell.Named<Button>("ConfirmTrashConfirmation");
+        var file = new FileInfo(shell.Session.VaultPath!) { IsReadOnly = true };
+        using var release = new ManualResetEventSlim();
+        confirm.Focus(NavigationMethod.Tab);
+
+        try
+        {
+            for (var time = 0; time < times; time++)
+            {
+                release.Reset();
+                using var held = new ManualResetEventSlim();
+                var holding = slow
+                    ? shell.Session.WritingAsync(() =>
+                    {
+                        held.Set();
+                        release.Wait(_timeout, TestContext.Current.CancellationToken);
+                        return false;
+                    })
+                    : null;
+                Assert.True(!slow || held.Wait(_timeout, TestContext.Current.CancellationToken));
+
+                // A refused save waits between its attempts.
+                using var attempts = new Timer(_ => shell.SessionClock.Advance(TimeSpan.FromMilliseconds(100)), null, 0, 5);
+                shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+
+                if (meanwhile == "Tab")
+                {
+                    Press(shell, PhysicalKey.Tab);
+                }
+                else if (meanwhile == "the page took it")
+                {
+                    Assert.True(shell.Named<ListBox>("FootNav").ContainerFromIndex(0)!.Focus(NavigationMethod.Tab));
+                }
+
+                release.Set();
+                holding?.Finish();
+                shell.Settle();
+                Assert.True(trash.HasError);
+                Assert.True(confirm.IsFocused, $"time {time + 1}: the keyboard is on {shell.Window.FocusManager!.GetFocusedElement()}");
+            }
+        }
+        finally
+        {
+            release.Set();
+            file.IsReadOnly = false;
+        }
+
+        Press(shell, PhysicalKey.Tab);
+        Assert.True(shell.Named<Button>("CancelTrashConfirmation").IsFocused, "Tab left the question");
         Press(shell, PhysicalKey.Escape);
         Assert.False(trash.IsConfirming, "Escape no longer closes the question");
     });
