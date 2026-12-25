@@ -12,7 +12,13 @@ namespace Keypaste.Desktop.Controls;
 internal sealed record HeldKeyboard(Control Control, bool IsShown)
 {
     // A box drops its selection as the keyboard leaves it, and some take their whole text as it comes back.
-    private readonly (int Start, int End, int Caret)? _typing = Control is TextBox box ? (box.SelectionStart, box.SelectionEnd, box.CaretIndex) : null;
+    private readonly (int Start, int End, int Caret, int Text)? _typing = Control is TextBox box ? (box.SelectionStart, box.SelectionEnd, box.CaretIndex, HashOf(box)) : null;
+
+    /// <summary>What holds the keyboard in the window of <paramref name="part"/> now, or null while another window or nothing does.</summary>
+    internal static HeldKeyboard? InWindowOf(Visual part) =>
+        TopLevel.GetTopLevel(part)?.FocusManager?.GetFocusedElement() is Control focused && HeldKeys.WindowOf(focused) == HeldKeys.WindowOf(part)
+            ? new HeldKeyboard(focused, focused.Classes.Contains(":focus-visible"))
+            : null;
 
     /// <summary>What holds the keyboard in <paramref name="part"/> now, or null while something outside it does.</summary>
     internal static HeldKeyboard? In(Visual part)
@@ -34,7 +40,7 @@ internal sealed record HeldKeyboard(Control Control, bool IsShown)
     /// <summary>
     /// Gives the keyboard to <paramref name="control"/>, unless something else took it meanwhile or the control can't hold it. A card or menu that closes
     /// gives the keyboard back itself, without the focus drawn, so a control that has it already is given it again. A text box has its caret and
-    /// selection as they were.
+    /// selection as they were, or only the caret once its text has changed, so the next key replaces nothing the person didn't select.
     /// </summary>
     /// <returns>Whether nothing more is to be done.</returns>
     internal bool GiveTo(Control? control)
@@ -53,11 +59,16 @@ internal sealed record HeldKeyboard(Control Control, bool IsShown)
 
         if (control is TextBox { IsFocused: true } box && ReferenceEquals(control, Control) && _typing is { } typing)
         {
-            box.CaretIndex = typing.Caret;
-            box.SelectionStart = typing.Start;
-            box.SelectionEnd = typing.End;
+            var isSame = typing.Text == HashOf(box);
+            var caret = Math.Min(typing.Caret, box.Text?.Length ?? 0);
+            box.CaretIndex = caret;
+            box.SelectionStart = isSame ? typing.Start : caret;
+            box.SelectionEnd = isSame ? typing.End : caret;
         }
 
         return isHeld;
     }
+
+    // Tells whether the text changed without a second copy of it.
+    private static int HashOf(TextBox box) => string.GetHashCode(box.Text ?? string.Empty, StringComparison.Ordinal);
 }
