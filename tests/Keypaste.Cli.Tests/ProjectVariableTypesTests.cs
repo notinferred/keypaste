@@ -150,7 +150,7 @@ public sealed class ProjectVariableTypesTests
         Assert.DoesNotContain(value, harness.Out + harness.Err, StringComparison.Ordinal);
     }
 
-    /// <summary>An item the project kind was kept on, holding several variables, as releases before variables had items of their own wrote it, still runs.</summary>
+    /// <summary>An item the project kind was kept on, holding several variables, as releases before variables had items of their own wrote it, still runs, with what an unlock would give each variable.</summary>
     [Fact]
     public void Run_StillReleasesAnExistingProjectKindItemHoldingSeveralVariables()
     {
@@ -171,8 +171,8 @@ public sealed class ProjectVariableTypesTests
 
         Assert.Equal("old-shape-key", harness.ProcessLauncher.Environment["API_KEY"]);
 
-        // A lower-case variable counts only on the item titled with it, so this one is no variable here.
-        Assert.False(harness.ProcessLauncher.Environment.ContainsKey("api_url"));
+        // The home item gives a lower-case variable an item titled with it, on which it counts.
+        Assert.Equal("https://old.example", harness.ProcessLauncher.Environment["api_url"]);
 
         using var reopened = ClaimedVault.Open(harness.VaultPath, _master);
         Assert.Equal(ItemKind.Project, reopened.Find(home)!.Kind);

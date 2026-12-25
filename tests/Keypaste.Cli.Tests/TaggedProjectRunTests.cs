@@ -308,7 +308,7 @@ public sealed class TaggedProjectRunTests : IDisposable
         _harness.AssertExit(ExitCode.Success, Run("project", "show", "billing"));
 
         var listed = _harness.Out.ReplaceLineEndings("\n");
-        Assert.StartsWith("  dev\n    env/billing/.env\n      HOME_KEY\n", listed, StringComparison.Ordinal);
+        Assert.StartsWith("  dev\n    env/billing/HOME_KEY\n      HOME_KEY\n", listed, StringComparison.Ordinal);
         Assert.DoesNotContain("OLD_KEY", listed, StringComparison.Ordinal);
         Assert.DoesNotContain("warning", _harness.Err, StringComparison.Ordinal);
     }

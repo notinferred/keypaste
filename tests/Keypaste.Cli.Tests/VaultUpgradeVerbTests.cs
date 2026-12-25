@@ -85,6 +85,29 @@ public sealed class VaultUpgradeVerbTests : IDisposable
         Assert.Contains("1 change of old .env items", _harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>The same before any keypaste opened the vault to write: the command checks it in memory, says so and leaves the file.</summary>
+    [Fact]
+    public void A_command_that_only_reads_says_what_changed_in_the_old_env_item_and_writes_nothing()
+    {
+        _harness.Prompt.Enqueue(UpgradeFixture.Password);
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "set", "shop", "NEW_KEY=new-value", "--vault", _path));
+        ForeignEdit.InFile(_path, UpgradeFixture.Password, database =>
+        {
+            var home = database.RootGroup.GetEntries(true).First(entry => entry.Strings.ReadSafe(PwDefs.TitleField).StartsWith(".env", StringComparison.Ordinal) && entry.Strings.Exists("DATABASE_URL"));
+            home.CreateBackup(null);
+            home.Strings.Set("DATABASE_URL", new ProtectedString(true, "postgres://changed-since"));
+            home.LastModificationTime = new DateTime(2027, 3, 4, 5, 6, 0, DateTimeKind.Utc);
+        });
+        var before = File.ReadAllBytes(_path);
+        _harness.ResetOutput();
+        _harness.Prompt.Enqueue(UpgradeFixture.Password);
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("project", "show", "shop", "--vault", _path));
+
+        Assert.Contains("1 change of old .env items is not used", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_path));
+    }
+
     [Theory]
     [InlineData("project", "show", "shop")]
     [InlineData("project", "set", "shop", "NEW_KEY=new-value")]

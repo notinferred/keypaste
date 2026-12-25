@@ -137,7 +137,7 @@ internal static class VaultSession
     }
 
     /// <summary>
-    /// Opens the vault to read without its claim, as it is, unless it holds an earlier keypaste's shapes (<see cref="VaultUpgrade.MustConvert"/>):
+    /// Opens the vault to read without its claim, writing nothing, unless it holds an earlier keypaste's shapes (<see cref="VaultUpgrade.MustConvert"/>):
     /// then takes the claim, upgrades and saves it, prints the notice and opens it again. A read-only file's shapes are converted in memory.
     /// </summary>
     /// <returns>The vault, or null with the exit code when it needs the upgrade and can't be written, which refuses the command.</returns>
@@ -151,15 +151,17 @@ internal static class VaultSession
 #pragma warning restore CA2000
         ProjectUpkeep.Attach(read);
 
-        if (!VaultUpgrade.MustConvert(read))
-        {
-            SayWaiting(read, context);
-            return read;
-        }
+        var mustConvert = VaultUpgrade.MustConvert(read);
 
-        if (read.WriteBlock is not null)
+        if (mustConvert && read.WriteBlock is not null)
         {
             VaultUpgrade.ConvertInMemory(read);
+            mustConvert = false;
+        }
+
+        if (!mustConvert)
+        {
+            SayWaiting(read, context);
             return read;
         }
 

@@ -253,6 +253,16 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Whether a keypaste of the current format saved the vault, also where another app's merge kept a copy's older format version.</summary>
+    internal bool WasUpgraded()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.FormatVersion == VaultFormat.Current || _interop.HoldsEnvRecords();
+        }
+    }
+
     /// <summary>
     /// Converts what an earlier format or another program wrote into the current shape, in memory under the lock, as one change for the
     /// next save, and writes the current format version: retired type tokens renamed, untyped fields typed, home items split with the
@@ -1150,7 +1160,10 @@ public sealed class Vault : IDisposable
         return OpenWith(claim, claim.ReadSeenSaveCount(), path, masterPassword, keyfilePath, hardwareKey, clock);
     }
 
-    /// <summary>Opens an existing vault to read, which never saves, so it needs no claim.</summary>
+    /// <summary>
+    /// Opens an existing vault to read, which never saves, so it needs no claim. What another program brought back is checked in memory as an
+    /// open that saves would check it (<see cref="Upgrades.VaultUpgrade.CheckInMemory"/>), so both give the same values.
+    /// </summary>
     /// <param name="path">The vault file.</param>
     /// <param name="masterPassword">The master password, as <see cref="Open(VaultClaim, string, ReadOnlySpan{char}, string?, HardwareKey?)"/> takes it.</param>
     /// <param name="keyfilePath">The keyfile, or <see langword="null"/> for a vault that has none.</param>
@@ -1166,7 +1179,18 @@ public sealed class Vault : IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         var seen = home is null ? null : SeenSaveCount.Read(home, VaultIdentity.Of(home, path));
-        return OpenWith(claim: null, seen, path, masterPassword, keyfilePath, hardwareKey, TimeProvider.System);
+        var vault = OpenWith(claim: null, seen, path, masterPassword, keyfilePath, hardwareKey, TimeProvider.System);
+
+        try
+        {
+            Upgrades.VaultUpgrade.CheckInMemory(vault);
+            return vault;
+        }
+        catch
+        {
+            vault.Dispose();
+            throw;
+        }
     }
 
     private static Vault OpenWith(

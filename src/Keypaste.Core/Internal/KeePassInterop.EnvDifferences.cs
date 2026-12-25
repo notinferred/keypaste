@@ -82,7 +82,7 @@ internal sealed partial class KeePassInterop
 
         if (take)
         {
-            Take(work.Entries, findings.MinBy(finding => finding.Set)!);
+            Take(work, findings.MinBy(finding => finding.Set)!);
         }
 
         Settle(work, difference.Home, difference.Key, difference.Print, byPerson: true);
@@ -90,8 +90,10 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>Puts a home item's value in use on the variable's own item, brought back or made where there is none, or removes the variable as the home item did.</summary>
-    private void Take(Dictionary<PwUuid, PwEntry> entries, EnvFinding finding)
+    /// <remarks>With the Trash off an item stays without the variable, whose value its history keeps, as when a person removes one (<see cref="EnvStore.Remove"/>).</remarks>
+    private void Take(HomeItemWork work, EnvFinding finding)
     {
+        Dictionary<PwUuid, PwEntry> entries = work.Entries;
         string name = finding.Name;
         List<PwEntry> owners = OwnersOf(entries, finding.Home, name, finding.Tags);
 
@@ -101,22 +103,19 @@ internal sealed partial class KeePassInterop
             {
                 string held = FieldHolding(owner, name);
 
-                if (HoldsMore(owner, FieldsOf(owner).FindAll(field => string.Equals(field.Name, held, StringComparison.Ordinal))))
+                if (!RecyclesItems || HoldsMore(owner, FieldsOf(owner).FindAll(field => string.Equals(field.Name, held, StringComparison.Ordinal))))
                 {
                     KeepRevision(owner);
                     owner.Strings.Remove(held);
                     MarkEdited(owner);
                 }
-                else if (RecyclesItems)
+                else
                 {
                     _ = Recycle(owner.ParentGroup, owner);
                 }
-                else
-                {
-                    Forget(owner.ParentGroup, owner);
-                }
             }
 
+            WriteKept(work, finding.Home, name, [], Now);
             return;
         }
 
@@ -539,38 +538,111 @@ internal sealed partial class KeePassInterop
             List<PwEntry> owners = OwnersOf(work.Entries, home, name, tags);
             List<string> inUse = [.. owners.Select(owner => PrintOf(home, name, owner.Strings.Get(FieldHolding(owner, name)))).DefaultIfEmpty(_envAbsent).Distinct(StringComparer.Ordinal)];
             DateTime? deleted = Deletions(_database).TryGetValue(id, out DateTime at) ? at : null;
+            List<EnvKept> kept = known.KeptOf(name);
 
-            if (ProjectOf(tags) is null || inUse is not [var held] || (owners.Count == 0 && own is null && deleted is null)
-                || work.Findings.Exists(finding => finding.Home == home && finding.Name == name && !IsAnswered(work.Readings, finding)))
+            if (ProjectOf(tags) is null || inUse is not [var held] || (owners.Count == 0 && own is null && deleted is null && kept.Count == 0))
             {
                 continue;
             }
 
-            // An answer covers whatever was there before what it was about.
+            // Another value may wait already, which must not hide one set since.
+            List<string> waiting = [.. work.Findings.Where(finding => finding.Home == home && finding.Name == name && !IsAnswered(work.Readings, finding)).Select(finding => finding.Print)];
+            List<EnvFinding> gone = owners.Count == 0 ? KeptItemsGone(work, item, own, home, name, known, tags) : [];
+            gone.RemoveAll(finding => waiting.Contains(finding.Print));
+            gone.ForEach(finding => WriteEnvFinding(work, finding));
+            waiting.AddRange(gone.Select(finding => finding.Print));
+
+            // An answer covers whatever was there before what it was about, and so does deleting one of the variable's items.
             List<(EnvFact Fact, bool IsDecided)> facts = LatestFactsOf(item, own, deleted, home, name, known);
+            facts.AddRange(FactsOfOtherItems(work, home, name, known, isOnNone: owners.Count == 0));
             DateTime since = owners.Select(owner => OwnVersionsOf(owner, name)[^1].Since)
                 .Concat(facts.Where(fact => fact.IsDecided).Select(fact => fact.Fact.At))
+                .Concat(kept.Where(pick => owners.Count == 0 ? pick.Item is null : owners.Exists(owner => owner.Uuid.Equals(pick.Item))).Select(pick => pick.At))
                 .DefaultIfEmpty(DateTime.MinValue).Max();
             EnvFact? latest = facts.Select(fact => fact.Fact)
                 .Where(fact => Second(fact.At) > Second(since))
                 .OrderBy(fact => Second(fact.At)).ThenBy(fact => fact.Print == held)
                 .LastOrDefault();
 
-            if (latest is not null && latest.Print != held)
+            if (latest is not null && latest.Print != held && !waiting.Contains(latest.Print))
             {
                 WriteEnvFinding(work, new EnvFinding(null, home, name, latest.Print, latest.Value, latest.At, latest.At, [latest.Seen], tags));
             }
         }
     }
 
+    /// <summary>
+    /// The value of each item the person kept when deleting another of the variable's, where it is gone now too: two copies whose persons each
+    /// kept the item the other deleted leave the variable on none, which neither chose. Deleting the last one in keypaste says the person wants none.
+    /// </summary>
+    private List<EnvFinding> KeptItemsGone(HomeItemWork work, PwEntry? item, PwEntry? own, Guid home, string name, EnvReading known, List<string> tags)
+    {
+        List<EnvKept> kept = known.KeptOf(name);
+        DateTime none = kept.Where(pick => pick.Item is null).Select(pick => pick.At).DefaultIfEmpty(DateTime.MinValue).Max();
+        List<EnvFinding> gone = [];
+
+        foreach (EnvKept pick in kept.Where(pick => pick.Item is not null && pick.At > none).GroupBy(pick => pick.Item).Select(same => same.MaxBy(pick => pick.At)!))
+        {
+            PwEntry? held = work.Entries.GetValueOrDefault(pick.Item!);
+
+            // One outside the Trash lost the variable by an edit, which is a person's.
+            if (held is not null && !IsInBin(held.ParentGroup))
+            {
+                continue;
+            }
+
+            VariableVersion? version = held is not null
+                ? OwnVersionsOf(held, name).LastOrDefault()
+                : (item is null ? [] : VersionsOf(item, name)).Concat(own is null ? [] : OwnVersionsOf(own, name)).LastOrDefault(each => PrintOf(home, name, each.Value) == pick.Print);
+
+            if (version is null)
+            {
+                continue;
+            }
+
+            string print = PrintOf(home, name, version.Value);
+            string[] seen = [LaterAt(pick.At), LaterAt(version.Since)];
+
+            if (!known.IsDecided(name, print, seen[..1]) && !gone.Exists(finding => finding.Print == print))
+            {
+                gone.Add(new EnvFinding(null, home, name, print, version.Value, version.Since, version.Since, seen, tags));
+            }
+        }
+
+        return gone;
+    }
+
+    /// <summary>What the variable's other items in the Trash say of it: a value set after the item was deleted, as on another copy, or, where the variable is on none, the deletion.</summary>
+    private IEnumerable<(EnvFact Fact, bool IsDecided)> FactsOfOtherItems(HomeItemWork work, Guid home, string name, EnvReading known, bool isOnNone)
+    {
+        IEnumerable<PwUuid> others = known.Splits.Keys.Select(split => ToPwUuid(SplitVariable.IdOf(Guid.ParseExact(split, "N"), name)))
+            .Concat(known.KeptOf(name).Select(pick => pick.Item).OfType<PwUuid>())
+            .Where(id => !id.Equals(SplitId(home, name)))
+            .Distinct();
+
+        foreach (PwEntry other in others.Select(work.Entries.GetValueOrDefault).OfType<PwEntry>().Where(entry => IsInBin(entry.ParentGroup)))
+        {
+            if (OwnVersionsOf(other, name).LastOrDefault() is { } last && Second(last.Since) > Second(other.LocationChanged))
+            {
+                string print = PrintOf(home, name, last.Value);
+                yield return (new EnvFact(print, last.Value, LaterAt(last.Since), last.Since), known.IsDecided(name, print, [LaterAt(last.Since)]));
+            }
+            else if (isOnNone)
+            {
+                yield return (new EnvFact(_envAbsent, null, LaterAt(other.LocationChanged), other.LocationChanged), false);
+            }
+        }
+    }
+
+    private static string LaterAt(DateTime at) => string.Create(CultureInfo.InvariantCulture, $"{_seenLater}{Seconds(at)}");
+
     /// <summary>What the home item last held of a variable, each move of it, and what the variable's own item last held or that it is deleted, each with whether the person answered it.</summary>
     private List<(EnvFact Fact, bool IsDecided)> LatestFactsOf(PwEntry? item, PwEntry? own, DateTime? deleted, Guid home, string name, EnvReading known)
     {
-        static string Later(DateTime at) => string.Create(CultureInfo.InvariantCulture, $"{_seenLater}{Seconds(at)}");
         List<EnvFact> versions = item is null ? [] : [.. FactsOf(item, name).SkipWhile(fact => fact.Value is null && !known.HasTaken(name))];
         List<(EnvFact Fact, bool IsDecided)> facts = [];
         void Add(string print, ProtectedString? value, DateTime at, params string[] seen) =>
-            facts.Add((new EnvFact(print, value, Later(at), at), known.IsDecided(name, print, [Later(at), .. seen])));
+            facts.Add((new EnvFact(print, value, LaterAt(at), at), known.IsDecided(name, print, [LaterAt(at), .. seen])));
 
         if (versions is [.., var current])
         {
@@ -611,21 +683,43 @@ internal sealed partial class KeePassInterop
         return facts;
     }
 
-    /// <summary>Records that the person deleted a variable's own item where another item holds the variable, which picks that one, so the deletion is not listed as a change of it.</summary>
+    /// <summary>
+    /// Records which items still hold a variable of a home item when the person deletes one that did: that picks those, so the deletion is not
+    /// listed as a change, and a kept one that is gone after a merge is (<see cref="KeptItemsGone"/>).
+    /// </summary>
     private void RecordPick(PwEntry removed)
     {
         HomeItemWork work = new(EntriesByUuid(), ReadEnvReadings(), []);
         DateTime at = Deletions(_database).TryGetValue(removed.Uuid, out DateTime deleted) ? deleted : removed.LocationChanged;
 
-        foreach (var (home, known) in work.Readings.ToList())
+        foreach (var (home, known) in work.Readings.Where(read => !ToPwUuid(read.Key).Equals(removed.Uuid)).ToList())
         {
-            foreach (string name in known.Names.Where(name => SplitId(home, name).Equals(removed.Uuid) && OwnersOf(work.Entries, home, name, TagsOf(removed)).Count > 0).ToList())
+            foreach (string name in known.Names.Where(name => removed.Strings.Exists(FieldHolding(removed, name))).ToList())
             {
-                EnvRecordLines pick = new();
-                pick.Answer(name, _envAbsent, [string.Create(CultureInfo.InvariantCulture, $"{_seenLater}{Seconds(at)}")], byPerson: true);
-                WriteEnvReading(work, home, pick);
+                PwUuid id = SplitId(home, name);
+                List<string> tags = work.Entries.GetValueOrDefault(ToPwUuid(home)) is { } item ? TagsWhenStaged(item) : TagsOf(work.Entries.GetValueOrDefault(id) ?? removed);
+
+                if (removed.Uuid.Equals(id)
+                    || (ProjectOf(tags) is { } project && EnvConvention.IsVariableField(name, removed.Strings.ReadSafe(PwDefs.TitleField))
+                        && tags.Where(tag => string.Equals(ProjectTag.Read(tag).Project, project, StringComparison.Ordinal)).All(TagsOf(removed).Contains)))
+                {
+                    WriteKept(work, home, name, OwnersOf(work.Entries, home, name, tags), at);
+                }
             }
         }
+    }
+
+    /// <summary>Records the items a person kept a variable on, or that they left it on none, which says something only after an earlier pick.</summary>
+    private void WriteKept(HomeItemWork work, Guid home, string name, List<PwEntry> owners, DateTime at)
+    {
+        if (owners.Count == 0 && work.Readings.GetValueOrDefault(home)?.KeptOf(name) is not { Count: > 0 })
+        {
+            return;
+        }
+
+        EnvRecordLines pick = new();
+        pick.Kept(name, [.. owners.Select(owner => (PrintOf(home, name, owner.Strings.Get(FieldHolding(owner, name))), owner.Uuid))], at);
+        WriteEnvReading(work, home, pick);
     }
 
     /// <summary>Removes each waiting value that was answered, in this copy or another, or that the variable has by now, whose record is then no longer needed.</summary>
@@ -710,6 +804,12 @@ internal sealed partial class KeePassInterop
         internal bool IsMove => Seen.StartsWith(_seenMoved, StringComparison.Ordinal);
     }
 
+    /// <summary>An item the person kept a variable on when deleting another that held it.</summary>
+    /// <param name="Print">The fingerprint of its value then.</param>
+    /// <param name="Item">The item, or null when the person left the variable on none.</param>
+    /// <param name="At">When the other was deleted.</param>
+    private sealed record EnvKept(string Print, PwUuid? Item, DateTime At);
+
     /// <summary>One value of a home item that waits for the person, as its record holds it.</summary>
     private sealed record EnvFinding(PwEntry? Entry, Guid Home, string Name, string Print, ProtectedString? Value, DateTime Set, DateTime SetAgain, string[] Seen, List<string> Tags);
 
@@ -732,6 +832,7 @@ internal sealed partial class KeePassInterop
         private readonly HashSet<(string Name, string Print)> _answered = [];
         private readonly HashSet<(string Name, string Print)> _same = [];
         private readonly HashSet<(string Name, string Print, string Seen)> _decided = [];
+        private readonly List<(string Name, EnvKept Pick)> _kept = [];
 
         /// <summary>Each upgrade that split the item, by its record's UUID.</summary>
         internal Dictionary<string, EnvSplit> Splits { get; } = new(StringComparer.Ordinal);
@@ -757,6 +858,9 @@ internal sealed partial class KeePassInterop
 
         /// <summary>Whether the person took or left a value as one of these showed it.</summary>
         internal bool IsDecided(string name, string print, IEnumerable<string> seen) => seen.Any(at => _decided.Contains((name, print, at)));
+
+        /// <summary>The items the person kept the variable on, one for each time they deleted another.</summary>
+        internal List<EnvKept> KeptOf(string name) => [.. _kept.Where(kept => kept.Name == name).Select(kept => kept.Pick)];
 
         /// <summary>Each value the item was moved with, back or to the Trash, and when.</summary>
         internal IEnumerable<(string Print, DateTime At)> MovesOf(string name) =>
@@ -791,6 +895,10 @@ internal sealed partial class KeePassInterop
                     case ["read", var name, var print, .. var seen]:
                         _known.UnionWith(seen.Select(at => (name, print, at)));
                         break;
+                    case ["kept", var name, var print, var item, var at]:
+                        _kept.Add((name, new EnvKept(print, Guid.TryParseExact(item, "N", out Guid id) ? ToPwUuid(id) : null, TimeIn(at))));
+                        Names.Add(name);
+                        break;
                     case ["compared", var split]:
                         Asked.Add(split);
                         break;
@@ -824,7 +932,7 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>The lines of a record being written: <c>took</c>, <c>answered</c>, <c>same</c>, <c>read</c>, <c>compared</c> and <c>place</c> (docs/kdbx.md).</summary>
+    /// <summary>The lines of a record being written: <c>took</c>, <c>answered</c>, <c>same</c>, <c>read</c>, <c>kept</c>, <c>compared</c> and <c>place</c> (docs/kdbx.md).</summary>
     private sealed class EnvRecordLines
     {
         private readonly HashSet<string> _lines = new(StringComparer.Ordinal);
@@ -837,6 +945,15 @@ internal sealed partial class KeePassInterop
         {
             _lines.Add($"{(byPerson ? "answered" : "same")} {name} {print}");
             _lines.Add($"read {name} {print} {string.Join(' ', seen.Distinct(StringComparer.Ordinal))}");
+        }
+
+        /// <summary>The items a person kept a variable on when deleting another, with their values' fingerprints; none when it was the last.</summary>
+        internal void Kept(string name, List<(string Print, PwUuid Item)> items, DateTime at)
+        {
+            foreach (var (print, item) in items.Select(kept => (kept.Print, kept.Item.ToHexString())).DefaultIfEmpty((_envAbsent, _envAbsent)))
+            {
+                _lines.Add(string.Create(CultureInfo.InvariantCulture, $"kept {name} {print} {item.ToLowerInvariant()} {Seconds(at)}"));
+            }
         }
 
         internal void Ask(string split) => _lines.Add($"compared {split}");
@@ -901,6 +1018,9 @@ internal sealed partial class KeePassInterop
 
     private static DateTime TimeIn(string seconds) =>
         DateTime.UnixEpoch.AddSeconds(uint.TryParse(seconds, NumberStyles.None, CultureInfo.InvariantCulture, out uint at) ? at : 0);
+
+    /// <summary>Whether a home item was split in this vault.</summary>
+    internal bool HoldsEnvRecords() => EnvRecords().Any();
 
     private IEnumerable<(PwEntry Entry, Guid Home)> EnvRecords()
     {

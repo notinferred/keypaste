@@ -391,6 +391,197 @@ public sealed class UpgradeMergeTests : IDisposable
         Assert.Empty(Listed(B));
     }
 
+    /// <summary>Two copies hold FOO on two items, and each person deletes the item the other keeps.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Two_copies_that_each_keep_the_item_the_other_deleted_list_both_values(bool inKeePassXc)
+    {
+        OnTwoItemsInBoth();
+        Deletes(A, 6, "FOO");
+        Deletes(B, 7, "FOO (2)");
+
+        MergeAndUpgrade(A, B, 8, inKeePassXc);
+
+        Assert.Empty(InUse(A, "FOO"));
+        Assert.Equal(["FOO=foo-1", "FOO=foo-2"], Listed(A).Split(' ').Order(StringComparer.Ordinal));
+
+        InKeypaste(A, 9, vault => Assert.All(vault.EnvDifferences(), difference => Assert.True(vault.LeaveEnvDifference(difference))));
+        Assert.Empty(Listed(A));
+        Upgrade(A, 10);
+        Assert.Empty(Listed(A));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Two_copies_that_each_deleted_the_others_item_use_the_value_taken_after(bool inKeePassXc)
+    {
+        OnTwoItemsInBoth();
+        Deletes(A, 6, "FOO");
+        Deletes(B, 7, "FOO (2)");
+        MergeAndUpgrade(A, B, 8, inKeePassXc);
+
+        InKeypaste(A, 9, vault => Assert.True(vault.TakeEnvDifference(vault.EnvDifferences().Single(difference => difference.EnvValue == "foo-2"))));
+
+        Assert.Equal(["foo-2"], InUse(A, "FOO"));
+        Assert.Contains("foo-1", Values(A));
+    }
+
+    /// <summary>One person deleted both items, one after the other, which leaves the variable on none on purpose.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Deleting_both_items_of_a_variable_in_one_copy_lists_nothing(bool inKeePassXc)
+    {
+        OnTwoItemsInBoth();
+        Deletes(B, 6, "FOO");
+        Deletes(B, 7, "FOO (2)");
+        Upgrade(B, 8);
+        Assert.Empty(Listed(B));
+
+        MergeAndUpgrade(A, B, 9, inKeePassXc);
+
+        Assert.Empty(InUse(A, "FOO"));
+        Assert.Empty(Listed(A));
+    }
+
+    /// <summary>The kept item got another value after the other copy deleted it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_value_set_on_the_kept_item_after_the_other_copy_deleted_it_is_used_or_listed(bool inKeePassXc)
+    {
+        OnTwoItemsInBoth();
+        Deletes(B, 6, "FOO (2)");
+        InKeypaste(A, 7, vault => Assert.True(vault.SetFields(new EntryName("env/shop", "FOO (2)"), [new FieldWrite("FOO", "foo-7")])));
+        Deletes(A, 8, "FOO");
+
+        MergeAndUpgrade(A, B, 9, inKeePassXc);
+
+        Assert.True(InUse(A, "FOO") is ["foo-7"] || Listed(A).Contains("FOO=foo-7", StringComparison.Ordinal), $"{Run(A)}, listed {Listed(A)}, {Dump(A)}");
+    }
+
+    /// <summary>
+    /// Random runs on two copies with FOO on two items: persons delete one, or both, and set values, and the copies merge either way by either app.
+    /// What the last of them set or kept is in use or listed, FOO is on none unsaid only where the last thing anyone did was to delete its last item, and no value is lost.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PickRuns))]
+    public void Any_order_of_picks_and_values_on_two_copies_leaves_no_variable_gone_unsaid(int seed)
+    {
+#pragma warning disable CA5394
+        Random random = new(seed);
+        OnTwoItemsInBoth();
+        HashSet<string> set = ["foo-1", "foo-2"];
+        List<string> steps = [];
+        Dictionary<string, HashSet<string>> had = OwnItems(A).ToDictionary(item => item.Key, item => new HashSet<string>([item.Value], StringComparer.Ordinal), StringComparer.Ordinal);
+
+        // For the last thing done, the values one of which must be shown: what was set, or, for each item kept, what it ever had, as the other copy may have set it.
+        List<HashSet<string>> wanted = [];
+        var length = random.Next(2, 10);
+
+        for (var step = 0; step < length; step++)
+        {
+            var day = step + 6;
+            var path = random.Next(2) == 0 ? A : B;
+            var held = OwnItems(path);
+
+            switch (random.Next(8))
+            {
+                case 0 or 1 or 2 when held.Count > 0:
+                    var deleted = held.Keys.Order(StringComparer.Ordinal).ElementAt(random.Next(held.Count));
+                    steps.Add($"{day} {Path.GetFileName(path)} deletes {deleted}={held[deleted]}");
+                    Deletes(path, day, deleted);
+                    held.Remove(deleted);
+                    wanted = [.. held.Keys.Select(kept => had[kept])];
+                    break;
+                case 3 or 4 when held.Count > 0:
+                    var title = held.Keys.Order(StringComparer.Ordinal).ElementAt(random.Next(held.Count));
+                    var value = string.Create(CultureInfo.InvariantCulture, $"foo-{day}");
+                    steps.Add($"{day} {Path.GetFileName(path)} sets {title}={value}");
+                    InKeypaste(path, day, vault => Assert.True(vault.SetFields(new EntryName("env/shop", title), [new FieldWrite("FOO", value)])));
+                    set.Add(value);
+                    had[title].Add(value);
+                    wanted = [[value]];
+                    break;
+                default:
+                    Merge(path, path == A ? B : A, day, random.Next(2) == 0);
+                    break;
+            }
+        }
+
+        Merge(A, B, 40, random.Next(2) == 0);
+        Check(A);
+        Merge(B, A, 42, random.Next(2) == 0);
+        Check(B);
+
+        void Merge(string into, string from, int day, bool inKeePassXc)
+        {
+            steps.Add($"{day} {(inKeePassXc ? "KeePassXC" : "keypaste")} merges {Path.GetFileName(from)} into {Path.GetFileName(into)}");
+            MergeAndUpgrade(into, from, day, inKeePassXc);
+        }
+#pragma warning restore CA5394
+
+        void Check(string path)
+        {
+            var (inUse, listed, after) = (InUse(path, "FOO"), Listed(path).Split(' '), $"after {string.Join("; ", steps)} {Dump(path)}");
+            Assert.True(wanted.TrueForAll(values => values.Any(value => inUse.Contains(value) || listed.Contains($"FOO={value}"))), $"{string.Join(" and ", wanted.Select(values => string.Join('/', values)))} is neither in use nor listed: {string.Join(' ', inUse)}, listed {string.Join(' ', listed)}, {after}");
+            Assert.True(set.IsSubsetOf(Values(path)), $"lost {string.Join(' ', set.Except(Values(path)))}, {after}");
+        }
+    }
+
+    public static TheoryData<int> PickRuns() => [.. Enumerable.Range(1, 300)];
+
+    /// <summary>With the Trash off nothing is thrown away: the item stays without the variable, whose value its history keeps.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_removal_taken_with_the_Trash_off_keeps_the_item_and_its_history(bool all)
+    {
+        Seed(note: false, trash: false);
+        Upgrade(A, 2);
+        InKeypaste(A, 3, vault => Assert.True(vault.SetFields(new EntryName("env/shop", "FOO"), [new FieldWrite("FOO", "foo-3")])));
+        OldEdit(B, 4, "FOO", null);
+        KeePassXcModel.Merge(A, B, _password);
+        Upgrade(A, 5);
+        Assert.Equal("FOO=(removed)", Listed(A));
+
+        InKeypaste(A, 6, vault => Assert.True(all ? vault.TakeAllEnvDifferences() == 1 : vault.TakeEnvDifference(vault.EnvDifferences().Single())));
+
+        Assert.Equal("BAR=bar-1", Run(A));
+        Assert.Empty(Listed(A));
+        Assert.Superset(new HashSet<string> { "foo-1", "foo-3" }, OwnHistory(A));
+
+        Upgrade(A, 7);
+        Assert.Equal("BAR=bar-1", Run(A));
+        Assert.Empty(Listed(A));
+
+        static HashSet<string> OwnHistory(string path) => ForeignEdit.Read(path, _password, database =>
+            Shop(database).Entries.Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == "FOO").History.Select(version => version.Strings.ReadSafe("FOO")).ToHashSet(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_value_set_after_another_copy_took_a_removal_with_the_Trash_off_is_used_or_listed(bool inKeePassXc)
+    {
+        Seed(note: false, trash: false);
+        var old = Path.Combine(_directory, "old.kdbx");
+        File.Copy(A, old);
+        Upgrade(A, 2);
+        File.Copy(A, B, overwrite: true);
+        OldEdit(old, 3, "FOO", null);
+        KeePassXcModel.Merge(B, old, _password);
+        Upgrade(B, 4);
+        InKeypaste(B, 4, vault => Assert.Equal(1, vault.TakeAllEnvDifferences()));
+        InKeypaste(A, 6, vault => Assert.True(vault.SetFields(new EntryName("env/shop", "FOO"), [new FieldWrite("FOO", "foo-6")])));
+
+        MergeAndUpgrade(A, B, 7, inKeePassXc);
+
+        Assert.True(InUse(A, "FOO") is ["foo-6"] || Listed(A).Contains("FOO=foo-6", StringComparison.Ordinal), $"{Run(A)}, listed {Listed(A)}, {Dump(A)}");
+    }
+
     /// <summary>Someone made a new .env item and put the old one in the Trash, all before the upgrade.</summary>
     [Fact]
     public void An_env_item_replaced_by_another_before_the_upgrade_lists_nothing()
@@ -1467,6 +1658,39 @@ public sealed class UpgradeMergeTests : IDisposable
     private static HashSet<string> Values(string path) =>
         ForeignEdit.Read(path, _password, database => database.RootGroup.GetEntries(true)
             .SelectMany(entry => entry.History.Append(entry)).SelectMany(entry => entry.Strings).Select(field => field.Value.ReadString()).ToHashSet(StringComparer.Ordinal));
+
+    /// <summary>Both copies with FOO on two items, <c>foo-1</c> and <c>foo-2</c>, as two upgrades made apart leave it.</summary>
+    private void OnTwoItemsInBoth()
+    {
+        Seed(note: false);
+        OldEdit(A, 2, "FOO", "foo-2");
+        Upgrade(A, 3);
+        Upgrade(B, 3);
+        MergeCopy(B, A, 4);
+        Assert.Equal(["foo-1", "foo-2"], InUse(B, "FOO").Order(StringComparer.Ordinal));
+        File.Copy(B, A, overwrite: true);
+    }
+
+    /// <summary>The items outside the Trash that hold FOO, by title, each with its value.</summary>
+    private static Dictionary<string, string> OwnItems(string path) => ForeignEdit.Read(path, _password, database =>
+        Shop(database).Entries.Where(entry => entry.HasTag("env:shop") && entry.Strings.Exists("FOO")).ToDictionary(entry => entry.Strings.ReadSafe(PwDefs.TitleField), entry => entry.Strings.ReadSafe("FOO"), StringComparer.Ordinal));
+
+    private static void Deletes(string path, int day, string title) =>
+        InKeypaste(path, day, vault => Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName("env/shop", title))));
+
+    private void MergeAndUpgrade(string into, string from, int day, bool inKeePassXc)
+    {
+        if (inKeePassXc)
+        {
+            KeePassXcModel.Merge(into, from, _password);
+        }
+        else
+        {
+            MergeCopy(into, from, day);
+        }
+
+        Upgrade(into, day);
+    }
 
     private static EntryName? ItemOf(string path, string name)
     {

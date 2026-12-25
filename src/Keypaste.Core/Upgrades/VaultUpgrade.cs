@@ -46,8 +46,8 @@ public sealed record VaultUpgradeReport(int FieldsTyped, int VariablesSplit, Vau
 /// shape back: whatever it finds is converted and saved, and only the save that first writes the format version keeps a copy apart.
 /// </para>
 /// <para>
-/// A command that may not write the vault reads one whose format is current as it is, an earlier shape another program brought back
-/// read safely (an unknown token counts as Secret). One whose format is earlier and that holds a shape only an earlier keypaste wrote
+/// A command that may not write the vault checks what another program brought back in memory (<see cref="CheckInMemory"/>), so it reads what an
+/// unlock would leave. One whose format is earlier and that holds a shape only an earlier keypaste wrote
 /// must be converted first (<see cref="MustConvert"/>), in memory where the file is read-only, and is refused where another keypaste holds it.
 /// </para>
 /// </remarks>
@@ -104,6 +104,19 @@ public static class VaultUpgrade
         return changes.FormatUpgraded || changes.ConvertedEarlierShapes
             ? new VaultUpgradeReport(changes.FieldsTyped + changes.TokensRenamed, changes.VariablesSplit, changes.FormatUpgraded ? vault.LastKept : null)
             : null;
+    }
+
+    /// <summary>
+    /// Makes the check of every unlock on a vault upgraded before and opened to read, without a save. One never upgraded is read as it is, or
+    /// needs the upgrade first (<see cref="MustConvert"/>).
+    /// </summary>
+    /// <param name="vault">A vault just opened, before anything else reads it.</param>
+    internal static void CheckInMemory(Vault vault)
+    {
+        if (vault.WasUpgraded() && !MustConvert(vault) && vault.ConvertToCurrentFormat().Changed)
+        {
+            vault.KeepConversionInMemory(asksFirst: false);
+        }
     }
 
     /// <summary>
