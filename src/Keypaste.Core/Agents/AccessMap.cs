@@ -67,19 +67,22 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
             : projects.Select(project => new ItemPlace(named, KeyOf(project), KeyOf(memberships.StageIdsOf(project, named.Stage) is [var stage, ..] ? stage : null), projects.Count == 1 ? StageMembership.Member : StageMembership.Asks));
     }
 
+    /// <summary>Whether a place, or its project, was deleted.</summary>
+    internal bool IsGone(ItemPlace place) => new[] { place.Project, place.Stage }.Any(id => id is not null && memberships.Places.IsDeleted(id));
+
     /// <summary>What every ID of one project or stage leads to.</summary>
     internal string? KeyOf(string? id) => id is null ? null : memberships.Places.KeyOf(id);
 
     /// <summary>
-    /// The stages that are production, by what their IDs lead to: those kept so, one restored if the deleted one was, and any named so that
-    /// the person didn't take out. Of two joined into one, either makes it production.
+    /// The stages that are production, by what their IDs lead to: those kept so, on record or not, one restored if the deleted one was, and
+    /// any named so that the person didn't take out. Of two joined into one, either makes it production.
     /// </summary>
     private HashSet<string> Production(IReadOnlyList<KnownStage> kept)
     {
         var places = memberships.Places;
         var own = kept.ToLookup(each => places.KeyOf(each.Id), each => each.IsProduction, StringComparer.Ordinal);
         var restored = kept.Where(each => each.IsProduction).SelectMany(each => places.FollowedStages(places.KeyOf(each.Id))).ToHashSet(StringComparer.Ordinal);
-        return [.. StagesOf(places).Where(stage => own[stage.Key].Any() ? own[stage.Key].Contains(true) : restored.Contains(stage.Key) || stage.Names.Any(EnvProfileNames.IsProtected)).Select(stage => stage.Key)];
+        return [.. own.Where(each => each.Contains(true)).Select(each => each.Key), .. StagesOf(places).Where(stage => own[stage.Key].Any() ? own[stage.Key].Contains(true) : restored.Contains(stage.Key) || stage.Names.Any(EnvProfileNames.IsProtected)).Select(stage => stage.Key)];
     }
 
     /// <summary>Whether a record holds the stage an ID leads to.</summary>

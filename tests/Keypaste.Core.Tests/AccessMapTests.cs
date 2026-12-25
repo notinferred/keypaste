@@ -775,6 +775,46 @@ public sealed class AccessMapTests : IDisposable
         Assert.Equal(expected, Decide(Follow(kept), Home("shop", "live")));
     }
 
+    /// <summary>An item a deleted stage let go of stays refused as production, once another item brings the stage back as well.</summary>
+    [Fact]
+    public void AStageCountedAsProduction_StaysSoForWhatItLetGo()
+    {
+        ProjectVariables.Set(_vault, "shop", "live", "API_KEY", "x");
+        AddTagged("shared", "env:shop:live", _vault);
+        var shared = new EntryName("services", "shared");
+        var kept = Written(Never(new AccessPlace { Stages = StageKind.Production }), Yes(AccessPlace.Everywhere)) with { Stages = [new KnownStage(PlaceOf("shop", "live").Stage!, IsProduction: true)] };
+        Assert.Equal(AccessRule.Block, Decide(Follow(kept), shared));
+
+        Assert.True(ProjectDeletion.Preview(_vault, "shop").TryApply(_vault, out var problem), problem);
+        kept = Follow(kept).Sentences;
+        Assert.Equal(AccessRule.Block, Decide(Follow(kept), shared));
+
+        RestoreAll();
+        Assert.Equal((AccessRule.Block, AccessRule.Block), (Decide(Follow(kept), shared), Decide(Follow(kept), Home("shop", "live"))));
+    }
+
+    /// <summary>An item tagged again into a project made under a deleted one's name is in that one alone, whatever it is called later; what the deleted one refused still holds.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnItemPutInAProjectMadeAgain_AsksNothingOfTheDeletedOne(bool isRefusedThere)
+    {
+        AddTagged("shared", "env:shop", _vault);
+        var shared = new EntryName("services", "shared");
+        ProjectRecords.Ensure(_vault, "shop");
+        ProjectRecords.Ensure(_vault, "blog");
+        var kept = Follow(Written(Never(PlaceOf(isRefusedThere ? "shop" : "blog")), Yes(AccessPlace.Everywhere))).Sentences;
+        Assert.True(ProjectDeletion.Preview(_vault, "shop").TryApply(_vault, out var problem), problem);
+        ProjectVariables.Set(_vault, "shop", "API_KEY", "another");
+        Assert.True(_vault.AddTag(shared, "env:shop"));
+        var expected = isRefusedThere ? AccessRule.Block : AccessRule.Allow;
+        Assert.Equal(expected, Decide(Follow(kept), shared));
+
+        Rename("shop", "store");
+        Assert.Equal(expected, Decide(Follow(kept), shared));
+        Assert.Equal(AccessRule.Allow, Decide(Follow(kept), Home("store")));
+    }
+
     /// <summary>What was said of a project before it was deleted holds for it restored, until the person answers for the restored one.</summary>
     [Theory]
     [InlineData(AccessRule.Ask, null)]
