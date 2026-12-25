@@ -110,6 +110,9 @@ public sealed record RulesFileRead(AgentRules Rules, string? Seal, bool Present)
 /// <param name="homeIdPath">This home's identity, from <see cref="KeypasteHome.HomeIdPath"/>.</param>
 public sealed class AgentRulesFile(string path, string homeIdPath)
 {
+    // How long a change waits for another keypaste's change to the same rules to end.
+    private static readonly TimeSpan _lockWait = TimeSpan.FromSeconds(10);
+
     private const string _sealTable = "seal";
     private const string _macKey = "mac";
     private const string _rulesTable = "rules";
@@ -164,6 +167,51 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <summary>This home's identity, which every vault's rules in the home share.</summary>
     public string HomeIdPath { get; } = homeIdPath ?? throw new ArgumentNullException(nameof(homeIdPath));
 
+    /// <summary>The next rules, sealed and whole, beside the file until the vault has counted them and they take its place.</summary>
+    private string NextPath => Path + ".next";
+
+    /// <summary>Whether a change left its next rules beside the file, so the change is under way or stopped part-way through.</summary>
+    internal bool HasNext => File.Exists(NextPath);
+
+    /// <summary>Takes the one lock every change to these rules is read, made and written under, waiting a while for another keypaste to end its own.</summary>
+    /// <param name="problem">Why it could not be taken, otherwise empty.</param>
+    /// <returns>The held lock, which ends with its process too, or null.</returns>
+    internal IDisposable? Hold(out string problem) => Hold(Path, _lockWait, out problem);
+
+    /// <summary>Takes the lock only when nothing holds it now.</summary>
+    /// <returns>The held lock, or null.</returns>
+    internal IDisposable? HoldIfFree() => Hold(Path, TimeSpan.Zero, out _);
+
+    private static FileStream? Hold(string path, TimeSpan wait, out string problem)
+    {
+        if (FileLocking.IsDisabled)
+        {
+            problem = FileLocking.Refusal;
+            return null;
+        }
+
+        var deadline = Environment.TickCount64 + (long)wait.TotalMilliseconds;
+
+        while (true)
+        {
+            try
+            {
+                HomeFiles.CreateFolder(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path))!);
+                problem = string.Empty;
+                return HomeFiles.Hold(path + ".lock");
+            }
+            catch (IOException) when (Environment.TickCount64 < deadline)
+            {
+                Thread.Sleep(50);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problem = $"another keypaste is changing these agent rules, or {path} cannot be locked: {ex.Message}; try again";
+                return null;
+            }
+        }
+    }
+
     /// <summary>A vault's rules in a home.</summary>
     /// <param name="home"><c>KEYPASTE_HOME</c>, or null for the default home.</param>
     /// <param name="vault">The vault.</param>
@@ -191,13 +239,20 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <param name="read">What it says, when the file could be read.</param>
     /// <param name="problem">Why not, otherwise empty.</param>
     /// <returns>False when the file holds what keypaste cannot read.</returns>
-    public bool TryReadFile([NotNullWhen(true)] out RulesFileRead? read, out string problem)
+    public bool TryReadFile([NotNullWhen(true)] out RulesFileRead? read, out string problem) => TryReadFile(Path, out read, out problem);
+
+    /// <summary>What the next rules beside the file say and the seal they carry.</summary>
+    /// <param name="read">What they say, when they could be read.</param>
+    /// <returns>False when they cannot be read.</returns>
+    internal bool TryReadNext([NotNullWhen(true)] out RulesFileRead? read) => TryReadFile(NextPath, out read, out _);
+
+    private static bool TryReadFile(string path, [NotNullWhen(true)] out RulesFileRead? read, out string problem)
     {
         byte[] bytes;
 
         try
         {
-            bytes = File.ReadAllBytes(Path);
+            bytes = File.ReadAllBytes(path);
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -208,7 +263,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             read = null;
-            problem = $"{Path} could not be read: {ex.Message}";
+            problem = $"{path} could not be read: {ex.Message}";
             return false;
         }
 
@@ -217,7 +272,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             || !TryParse(document, out var rules, out var seal, out var covered, out var reset, out error))
         {
             read = null;
-            problem = $"{Path}: {error}";
+            problem = $"{path}: {error}";
             return false;
         }
 
@@ -232,13 +287,18 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     {
         try
         {
-            var id = File.ReadAllText(HomeIdPath).Trim();
-            return id.Length == 32 && id.All(char.IsAsciiHexDigitLower) ? id : null;
+            return ReadHomeId();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return null;
         }
+    }
+
+    private string? ReadHomeId()
+    {
+        var id = File.ReadAllText(HomeIdPath).Trim();
+        return id.Length == 32 && id.All(char.IsAsciiHexDigitLower) ? id : null;
     }
 
     /// <summary>This home's identity, made at random and written beside the file when there is none.</summary>
@@ -255,8 +315,24 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return true;
         }
 
+        // Owners of several vaults can start at once in a new home, and every rule is sealed over the one identity they share.
+        using var held = Hold(HomeIdPath, _lockWait, out problem);
+
+        if (held is null)
+        {
+            return false;
+        }
+
         try
         {
+            // One that is there and cannot be read now is not made again, which would end every rule sealed over it.
+            id = File.Exists(HomeIdPath) ? ReadHomeId() : null;
+
+            if (id is not null)
+            {
+                return true;
+            }
+
             var made = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
             HomeFiles.Replace(HomeIdPath, Encoding.UTF8.GetBytes(made + "\n"));
             id = made;
@@ -264,7 +340,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            problem = $"{HomeIdPath} could not be written: {ex.Message}";
+            problem = $"{HomeIdPath} could not be read or written: {ex.Message}";
             return false;
         }
     }
@@ -286,7 +362,72 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <param name="problem">Why it was not written, otherwise empty.</param>
     /// <returns>Whether the file holds them.</returns>
     /// <remarks>A file that cannot be read now is left as it is, so a hand edit part-way through is not lost.</remarks>
-    public bool TryWrite(AgentRules rules, string? seal, out string problem)
+    public bool TryWrite(AgentRules rules, string? seal, out string problem) => TryWrite(Path, rules, seal, out problem);
+
+    /// <summary>Changes the rules where no owner holds the vault: read, changed and written, unsealed, under the lock.</summary>
+    /// <param name="change">The new rules from those the file says now, or null to write nothing.</param>
+    /// <param name="problem">Why nothing was written, otherwise empty, as it is when <paramref name="change"/> declined.</param>
+    /// <returns>Whether the file holds the change.</returns>
+    /// <remarks>Next rules left beside the file are the vault's to settle, so with any there nothing is written.</remarks>
+    public bool TryChangeUnsealed(Func<AgentRules, AgentRules?> change, out string problem)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        using var held = Hold(out problem);
+
+        if (held is null || !TryRead(out var rules, out problem))
+        {
+            return false;
+        }
+
+        if (HasNext)
+        {
+            problem = "an earlier change to these rules stopped part-way through; unlock the vault in the keypaste app, which settles it, then try again";
+            return false;
+        }
+
+        return change(rules) is { } changed && TryWrite(changed, seal: null, out problem);
+    }
+
+    /// <summary>Writes the next rules beside the file, leaving the file as it is.</summary>
+    /// <param name="rules">The rules.</param>
+    /// <param name="seal">Their seal.</param>
+    /// <param name="problem">Why they were not written, otherwise empty.</param>
+    /// <returns>Whether they are there, whole.</returns>
+    internal bool TryWriteNext(AgentRules rules, string seal, out string problem) => TryWrite(NextPath, rules, seal, out problem);
+
+    /// <summary>Puts the next rules in the file's place, in one rename.</summary>
+    /// <param name="problem">Why not, otherwise empty.</param>
+    /// <returns>Whether they are there; otherwise they stay beside the file, still sealed and read from there, and the next read or change tries again.</returns>
+    internal bool TryTakeNext(out string problem)
+    {
+        try
+        {
+            HomeFiles.MoveReplacing(NextPath, Path);
+            problem = string.Empty;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            problem = $"{Path} could not be written: {ex.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>Drops next rules the vault never counted.</summary>
+    internal void DropNext()
+    {
+        try
+        {
+            HomeFiles.Delete(NextPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The vault never counted them, so nothing follows them; the next change replaces them.
+        }
+    }
+
+    private bool TryWrite(string path, AgentRules rules, string? seal, out string problem)
     {
         ArgumentNullException.ThrowIfNull(rules);
 
@@ -321,11 +462,11 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
         try
         {
-            HomeFiles.Replace(Path, Encoding.UTF8.GetBytes(writer.ToString()));
+            HomeFiles.Replace(path, Encoding.UTF8.GetBytes(writer.ToString()));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            problem = $"{Path} could not be written: {ex.Message}";
+            problem = $"{path} could not be written: {ex.Message}";
             return false;
         }
 

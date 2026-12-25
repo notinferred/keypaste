@@ -46,7 +46,7 @@ An agent may run a command with values in its environment only once run is on fo
 
 ## Where they are kept
 
-Each vault's settings are kept in `~/.keypaste/agents/` on this computer, never in the vault, so a synced or edited vault gives an agent nothing more. The app seals each change with a key the vault holds. A file edited outside keypaste, copied or restored is ignored: every type follows its default and no agent may run commands until you set the rules again.
+Each vault's settings are kept in `~/.keypaste/agents/` on this computer, never in the vault, so a synced or edited vault gives an agent nothing more. The app seals each change with a key the vault holds. A file edited outside keypaste, copied, restored or deleted is ignored: every type follows its default and no agent may run commands until you set the rules again. Until then keypaste leaves the file as it is and says the rules are ignored. The same holds when you put back an older copy of the vault: its newer rules wait, and hold again once the newer vault is back.
 
 A file keypaste 1.0.0 wrote keeps its seal and is read as the same rules: an agent whose run was on keeps its own On, and any other follows Every agent, whose run is off, so no agent gains anything. The first unlock rewrites it once in the new form, with one `rules-changed` line in the log.
 

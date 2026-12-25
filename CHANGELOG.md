@@ -56,6 +56,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **Agents' rules hold together:** Two changes to a vault's agent rules at once, in the app, on a card or in the terminal, both stay, and one waiting on another ends with a message instead of a hang. If keypaste stops in the middle of a change, the next unlock finishes it or keeps the rules you had. When keypaste ignores the rules, because the file was changed or deleted outside it or you put back an older vault, it leaves the file as it is and says so until you set a rule.
 - **References to another variable in a `.env`:** `keypaste project import` names each value holding `${NAME}`, which is stored as written.
 - **Changing how a vault opens:** The form in Settings opens under Unlock methods with one field over the other. Before it changes anything, it names everything older backups still open with and says to delete them if that may have leaked, and its button names the change. Cancel there gives the form back, ready to type in again.
 - **Reduce transparency takes the picture away:** On a Mac, Settings › General › Reduce transparency now also draws the window on a plain ground, without the picture behind it.

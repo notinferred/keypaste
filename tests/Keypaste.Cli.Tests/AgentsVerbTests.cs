@@ -140,6 +140,25 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.Equal(before, File.ReadAllText(Rules.Path));
     }
 
+    /// <summary>With nothing holding the vault, a change another keypaste is making or left part-way through is not written over.</summary>
+    [Theory]
+    [InlineData(".lock", "another keypaste is changing these agent rules")]
+    [InlineData(".next", "stopped part-way through")]
+    public void A_change_under_way_or_stopped_is_not_written_over(string suffix, string said)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Rules.Path)!);
+        Assert.True(Rules.TryWrite(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block, "claude-code"), seal: null, out var problem), problem);
+        var before = File.ReadAllText(Rules.Path);
+
+        using (new FileStream(Rules.Path + suffix, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "text=block"));
+        }
+
+        Assert.Contains(said, _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(Rules.Path));
+    }
+
     /// <summary>
     /// Every agent's run goes on only once the person at the process holding the vault allows it, asked as a terminal's edit is;
     /// a refusal changes nothing, and each answer is recorded.
