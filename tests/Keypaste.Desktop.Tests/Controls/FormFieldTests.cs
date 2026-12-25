@@ -461,18 +461,7 @@ public sealed class FormFieldTests
     public Task A_refused_save_keeps_the_setup_and_the_keyboard_in_its_sheet() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-setup-refused-");
-
-        // The first save after an unlock keeps a copy, and a file stands where the copies' folder goes.
-        var backups = VaultBackups.DirectoryFor(shell.Session.VaultPath!);
-
-        if (Directory.Exists(backups))
-        {
-            Directory.Delete(backups, recursive: true);
-        }
-
-        File.WriteAllText(backups, "not a folder");
-        Assert.Equal(ReloadOutcome.Reloaded, shell.Session.Reload().Outcome);
-        shell.Settle();
+        RefuseSaves(shell);
         var pane = shell.OpenPane();
         pane.BeginSetTotpCommand.Press();
         shell.Settle();
@@ -490,6 +479,21 @@ public sealed class FormFieldTests
         Assert.True(pane.IsSettingTotp);
         Assert.True(shell.Named<MaskedInput>("NewTotp").Editor!.IsFocused, $"the keyboard went to {shell.Window.FocusManager!.GetFocusedElement()}");
     });
+
+    // The first save after an unlock keeps a copy, and a file stands where the copies' folder goes.
+    private static void RefuseSaves(RenderedShell shell)
+    {
+        var backups = VaultBackups.DirectoryFor(shell.Session.VaultPath!);
+
+        if (Directory.Exists(backups))
+        {
+            Directory.Delete(backups, recursive: true);
+        }
+
+        File.WriteAllText(backups, "not a folder");
+        Assert.Equal(ReloadOutcome.Reloaded, shell.Session.Reload().Outcome);
+        shell.Settle();
+    }
 
     /// <summary>A key pasted once "Hide a revealed value after" has passed shows, as one typed does; one that comes in while the window is behind waits for it.</summary>
     [Theory]
@@ -534,11 +538,19 @@ public sealed class FormFieldTests
     });
 
     /// <summary>While the setup saves nothing in its sheet answers, so Cancel or Escape can't close it over a code that is saved anyway.</summary>
-    [Fact]
-    public Task The_setup_sheet_waits_for_its_save() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_setup_sheet_waits_for_its_save(bool refused) => HeadlessSession.On(() =>
     {
         const string key = "GEZDGNBVGY3TQOJQ";
         using var shell = new RenderedShell("keypaste-setup-saving-");
+
+        if (refused)
+        {
+            RefuseSaves(shell);
+        }
+
         var pane = shell.OpenPane();
         pane.BeginSetTotpCommand.Press();
         shell.Settle();
@@ -579,8 +591,17 @@ public sealed class FormFieldTests
         }
 
         shell.Settle();
-        Assert.False(pane.IsSettingTotp);
-        Assert.False(pane.CanAddTotp, "the code was not saved");
+        Assert.Equal(refused, pane.IsSettingTotp);
+        Assert.Equal(refused, pane.CanAddTotp);
+
+        if (refused)
+        {
+            Assert.Equal(key, pane.NewTotp.Compose());
+            Assert.True(field.Editor!.IsFocused, $"the keyboard went to {shell.Window.FocusManager!.GetFocusedElement()}");
+            var reason = shell.Shell.EntriesInView!.Error;
+            Assert.False(string.IsNullOrEmpty(reason), "nothing says why the code was not saved");
+            Assert.DoesNotContain(key, reason, StringComparison.Ordinal);
+        }
 
         void Press(PhysicalKey pressed)
         {
