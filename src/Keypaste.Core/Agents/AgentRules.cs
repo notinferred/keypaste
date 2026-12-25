@@ -590,6 +590,14 @@ public sealed record AgentRules
         return rules;
     }
 
+    /// <summary>These rules recording the types this computer's keypaste decided for values it wrote, each in place of the one recorded, looser or stricter.</summary>
+    /// <param name="decided">Types by <see cref="RecordKey"/>.</param>
+    /// <returns>The new rules.</returns>
+    internal AgentRules Deciding(IReadOnlyDictionary<string, FieldType> decided) =>
+        decided.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Where(pair => Records.ContainsKey(pair.Key))
+            .Aggregate(this, (rules, pair) => rules.Recording(pair.Key, pair.Value));
+
     private AgentRules Recording(string key, FieldType type)
     {
         if (!Records.ContainsKey(key) && Records.Count >= MaximumRecords)

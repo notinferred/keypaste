@@ -36,7 +36,7 @@ internal sealed partial class KeePassInterop
         var seeds = earlier ? ReadProjectIdSeeds() : null;
         var renamed = RenameRetiredTokens();
         var kinds = RenameFormerKinds();
-        var typed = GuessUntypedFields();
+        var typed = GuessUntypedFields(earlier);
         var split = SplitHomeItems();
         List<SplitVariable> followed = [.. split.Moved, .. split.Settled];
         Projects.ProjectRecords.FollowSplit(ReadProjectRecords(), followed, WriteProjectRecord);
@@ -160,10 +160,12 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// Gives every custom field without a type, on every live item outside keypaste's own records and the Trash, the type its kind fixes
-    /// or else a guess, safe-first and marked guessed, in custom data alone.
+    /// or else the one keypaste last kept for it (<see cref="DecidedOf"/>) or a guess, safe-first and marked guessed, in custom data alone but
+    /// for a project's variable the first upgrade shows, which it also leaves unprotected.
     /// </summary>
+    /// <param name="earlier">Whether this is the first upgrade, whose variables 1.0.2 protected whatever they hold.</param>
     /// <returns>How many fields were typed.</returns>
-    internal int GuessUntypedFields()
+    internal int GuessUntypedFields(bool earlier)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -173,26 +175,28 @@ internal sealed partial class KeePassInterop
         {
             List<EntryField> fields = FieldsOf(entry);
 
-            if (fields.TrueForAll(field => field.Type is not null))
+            HashSet<string> unmarked = GuessesLeftUnmarked(entry);
+
+            if (unmarked.Count == 0 && fields.TrueForAll(field => field.Type is not null))
             {
                 continue;
             }
 
             ItemKind kind = KindOf(entry);
+            var ofProject = earlier && Memberships(TagsOf(entry)).Count > 0;
             List<LayoutField> layout = [];
 
             foreach (EntryField field in fields)
             {
-                if (field.Type is not null)
+                if (field.Type is not null && !unmarked.Contains(field.Name))
                 {
                     layout.Add(LayoutOf(field));
                     continue;
                 }
 
-                ProtectedString held = entry.Strings.Get(field.Name)!;
                 layout.Add(FieldTypes.OfKindField(kind, field.Name) is { } fixedType
                     ? new LayoutField(field.Name, fixedType, false)
-                    : new LayoutField(field.Name, FieldTypeGuesser.Guess(field.Name, held.ReadString(), held.IsProtected), true));
+                    : DecidedOf(entry, field.Name, protectedByDefault: ofProject && HomeItems.IsVariable(field.Name)));
                 typed++;
             }
 

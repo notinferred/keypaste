@@ -522,7 +522,7 @@ internal sealed partial class KeePassInterop
     /// <summary>The field types this computer knows fields by, which <see cref="TypesOf"/> decides by; null decides by the stored type alone.</summary>
     internal Func<string?, string, FieldType, FieldType>? Effective { get; set; }
 
-    /// <summary>The type that decides each of an entry's custom fields, read without reading a value: never looser than what this computer recorded.</summary>
+    /// <summary>The type that decides each of an entry's custom fields, read without reading a typed field's value: never looser than what this computer recorded.</summary>
     /// <remarks>keypaste's own records, in its reserved groups, are never released, so they are decided as stored and never seen.</remarks>
     private Dictionary<string, FieldType> TypesOf(PwEntry entry, string groupPath)
     {
@@ -531,9 +531,28 @@ internal sealed partial class KeePassInterop
         return FieldsOf(entry).ToDictionary(
             field => field.Name,
             field => Effective is { } effective && !ReservedGroups.IsReserved(groupPath)
-                ? effective(item, field.Name, FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected))
-                : FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected),
+                ? effective(item, field.Name, FieldTypes.OfCustom(field.Name, kind, TypeOrShape(entry, field), field.IsProtected))
+                : FieldTypes.OfCustom(field.Name, kind, TypeOrShape(entry, field), field.IsProtected),
             StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// A field's stored type, or, for one another program added since keypaste last typed the vault's fields, the type its value alone proves
+    /// when that is one never released as stored, such as a one-time code's address: a command reads a vault without typing its fields first.
+    /// </summary>
+    private static FieldType? TypeOrShape(PwEntry entry, EntryField field) =>
+        field.Type ?? (FieldTypeGuesser.Guess(field.Name, Uncached(entry.Strings.Get(field.Name)!), isProtected: true, showsKnownValues: false) is
+            (FieldType.OneTimeCode or FieldType.PrivateKey) and var proved ? proved : null);
+
+    /// <summary>One custom field's type as <see cref="TypeOrShape"/> reads it, or null for no such entry, no such field or none.</summary>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal FieldType? ReadTypeOrShape(EntryName name, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Locate(name) is { } found && FieldsOf(found.Entry).Find(held => string.Equals(held.Name, field, StringComparison.Ordinal)) is { } held
+            ? TypeOrShape(found.Entry, held)
+            : null;
     }
 
     /// <summary>Every live field's type, seen once so this computer records it (<see cref="TypeLedger"/>).</summary>

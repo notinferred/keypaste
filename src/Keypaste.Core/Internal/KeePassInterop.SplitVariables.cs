@@ -147,7 +147,7 @@ internal sealed partial class KeePassInterop
     private PwEntry? Settle(SplitTally tally, PwEntry home, string name, string? project, PwGroup? group, bool returned)
     {
         PwUuid id = SplitId(home, name);
-        List<VariableVersion> versions = VersionsOf(home, name);
+        List<VariableVersion> versions = VersionsOf(home, name, ShowsKnownValues && (FormatVersion ?? 0) < VaultFormat.Current, ShowsKnownValues);
         VariableVersion latest = versions[^1];
         PwGroup? folder = group ?? (project is null ? null : FolderOf(project));
         PwEntry? split = tally.Entries.GetValueOrDefault(id);
@@ -232,7 +232,7 @@ internal sealed partial class KeePassInterop
     /// Every value a variable had on its home item, the earliest first and the current one last, each dated when it became the value. A version
     /// that changed only something else, such as another variable, is none; one that changed the tags or the type is another at the same date.
     /// </summary>
-    private static List<VariableVersion> VersionsOf(PwEntry home, string name)
+    private static List<VariableVersion> VersionsOf(PwEntry home, string name, bool protectedByDefault, bool showsKnownValues)
     {
         List<VariableVersion> versions = [];
 
@@ -246,15 +246,16 @@ internal sealed partial class KeePassInterop
             EntryField variable = FieldsOf(version).Single(field => string.Equals(field.Name, name, StringComparison.Ordinal));
             (FieldType type, bool guessed) = variable.Type is { } kept
                 ? (kept, variable.IsTypeGuessed)
-                : (FieldTypeGuesser.Guess(name, value.ReadString(), value.IsProtected), true);
+                : (FieldTypeGuesser.Guess(name, value.ReadString(), value.IsProtected && !protectedByDefault, showsKnownValues), true);
+            var keptProtected = value.IsProtected && (variable.Type is not null || !protectedByDefault);
 
             // A value protected since it was typed as one shown in the clear, as KeePassXC can, stays protected, as a guessed Secret.
-            if (value.IsProtected && FieldTypes.Of(type).Group == FieldMenuGroup.CanBeShown)
+            if (keptProtected && FieldTypes.Of(type).Group == FieldMenuGroup.CanBeShown)
             {
                 (type, guessed) = (FieldType.Secret, true);
             }
 
-            var protect = value.IsProtected || type == FieldType.Note || FieldTypes.Of(type).StartsHidden;
+            var protect = keptProtected || type == FieldType.Note || FieldTypes.Of(type).StartsHidden;
             VariableVersion own = new(
                 value.WithProtection(protect),
                 type,

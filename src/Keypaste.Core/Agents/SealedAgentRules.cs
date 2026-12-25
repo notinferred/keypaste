@@ -106,7 +106,7 @@ public sealed class SealedAgentRules(
             open.SeeEveryType();
         }
 
-        return rules.Seeing(open.Types.Seen);
+        return rules.Deciding(open.Types.Decided).Seeing(open.Types.Seen);
     }
 
     /// <summary>Moves the home's earlier rules here when this vault's key sealed them and this vault has none of its own yet.</summary>
@@ -184,7 +184,7 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        _vault()?.Types.Load(next.Records, next.RecordsFull);
+        _vault()?.Types.Written(next.Records, next.RecordsFull);
         _ignored = null;
         return true;
     }
@@ -195,7 +195,7 @@ public sealed class SealedAgentRules(
     public static bool HoldsSeenTypes(Vault vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
-        return vault.Types.Seen.Count > 0;
+        return vault.Types.HoldsNews;
     }
 
     /// <summary>
@@ -230,7 +230,7 @@ public sealed class SealedAgentRules(
     public bool TryRecordSeen(out string problem)
     {
         problem = string.Empty;
-        return _vault() is not { } open || open.Types.Seen.Count == 0 || TryWrite(rules => rules, out problem);
+        return _vault() is not { } open || !open.Types.HoldsNews || TryWrite(rules => rules, out problem);
     }
 
     /// <summary>

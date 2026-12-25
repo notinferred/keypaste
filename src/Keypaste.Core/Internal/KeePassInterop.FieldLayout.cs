@@ -11,8 +11,11 @@ internal sealed partial class KeePassInterop
     // An entry's custom data listing its custom fields in order with their types, as [{"name":"Region","type":"text","fingerprint":"…","guessed":true}], which KeePassXC keeps and ignores.
     private const string _fieldLayout = "keypaste.fields";
 
-    /// <summary>One field as the stored layout names it, read as written.</summary>
-    private readonly record struct StoredField(string Name, string? Type, string? Fingerprint, bool Guessed);
+    /// <summary>
+    /// One field as the stored layout names it, read as written. <c>Guessed</c> is true for a guess, false for a type shown in the clear that
+    /// the person picked, and null for any other and for one keypaste 1.0.2 wrote, which drops the word.
+    /// </summary>
+    private readonly record struct StoredField(string Name, string? Type, string? Fingerprint, bool? Guessed);
 
     /// <summary>One field's place in a layout: its name, the type it keeps or null, and whether that type is a guess.</summary>
     private readonly record struct LayoutField(string Name, FieldType? Type, bool Guessed);
@@ -51,7 +54,7 @@ internal sealed partial class KeePassInterop
             .Where(field => IsHeld(entry, field.Name))
             .Select(field => field.Type is { } token && FieldTypes.Read(token) is var (type, unknown)
                 && (!FieldTypes.Of(type).IsFingerprinted || string.Equals(field.Fingerprint, FingerprintOf(entry, field.Name), StringComparison.Ordinal))
-                    ? type == FieldType.Reference ? Referring(entry, field.Name, unknown || field.Guessed) : new LayoutField(field.Name, type, unknown || field.Guessed)
+                    ? type == FieldType.Reference ? Referring(entry, field.Name, unknown || field.Guessed == true) : new LayoutField(field.Name, type, unknown || field.Guessed == true)
                     : new LayoutField(field.Name, null, false)),
     ];
 
@@ -63,7 +66,7 @@ internal sealed partial class KeePassInterop
 
         return FieldReferences.IsReference(value)
             ? new LayoutField(name, FieldType.Reference, guessed)
-            : new LayoutField(name, FieldTypeGuesser.Guess(name, value, held.IsProtected), true);
+            : new LayoutField(name, FieldTypeGuesser.Guess(name, value, held.IsProtected, showsKnownValues: false), true);
     }
 
     /// <summary>The stored layout's fields as written, each name once, or null when there is none or it is not a list.</summary>
@@ -90,7 +93,7 @@ internal sealed partial class KeePassInterop
             {
                 if (field.ValueKind == JsonValueKind.Object && Text(field, "name") is { } name && seen.Add(name))
                 {
-                    fields.Add(new StoredField(name, Text(field, "type"), Text(field, "fingerprint"), field.TryGetProperty("guessed", out JsonElement guessed) && guessed.ValueKind == JsonValueKind.True));
+                    fields.Add(new StoredField(name, Text(field, "type"), Text(field, "fingerprint"), Flag(field, "guessed")));
                 }
             }
 
@@ -103,6 +106,9 @@ internal sealed partial class KeePassInterop
 
         static string? Text(JsonElement field, string property) =>
             field.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+        static bool? Flag(JsonElement field, string property) =>
+            field.TryGetProperty(property, out JsonElement value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.ValueKind == JsonValueKind.True : null;
     }
 
     private static bool IsHeld(PwEntry entry, string name) => !PwDefs.IsStandardField(name) && entry.Strings.Exists(name);
@@ -129,8 +135,8 @@ internal sealed partial class KeePassInterop
         }
 
         WriteStored(entry, held.Select(field => field.Type is { } type
-            ? new StoredField(field.Name, FieldTypes.Token(type), FieldTypes.Of(type).IsFingerprinted ? FingerprintOf(entry, field.Name) : null, field.Guessed)
-            : new StoredField(field.Name, null, null, false)));
+            ? new StoredField(field.Name, FieldTypes.Token(type), FieldTypes.Of(type).IsFingerprinted ? FingerprintOf(entry, field.Name) : null, field.Guessed ? true : FieldTypes.Of(type).IsFingerprinted ? false : null)
+            : new StoredField(field.Name, null, null, null)));
     }
 
     /// <summary>Drops the fields the entry no longer holds from its stored layout, keeping every other one as written, so a fingerprint is never refreshed here.</summary>
@@ -192,9 +198,9 @@ internal sealed partial class KeePassInterop
                     writer.WriteString("fingerprint", field.Fingerprint);
                 }
 
-                if (field.Guessed)
+                if (field.Guessed is { } guessed)
                 {
-                    writer.WriteBoolean("guessed", true);
+                    writer.WriteBoolean("guessed", guessed);
                 }
 
                 writer.WriteEndObject();

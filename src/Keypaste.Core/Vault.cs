@@ -54,6 +54,13 @@ public sealed class Vault : IDisposable
     /// <summary>The field types this computer knows this vault's fields by, which every path that reads a field's type decides by.</summary>
     internal TypeLedger Types { get; }
 
+    /// <summary>Whether this vault shows well-known values by themselves (<see cref="FieldTypeGuesser.ShowsKnownValues"/>), which a copy it opens to reload or merge follows.</summary>
+    internal bool ShowsKnownValues
+    {
+        get => _interop.ShowsKnownValues;
+        set => _interop.ShowsKnownValues = value;
+    }
+
     /// <summary>Looks at every live field's type once, so this computer records each it has not seen (<see cref="TypeLedger"/>).</summary>
     internal void SeeEveryType()
     {
@@ -134,6 +141,8 @@ public sealed class Vault : IDisposable
         _interop.Clock = clock;
         Types = copyOf?.Types ?? new TypeLedger();
         _interop.Effective = Types.Effective;
+        _interop.Ledger = Types;
+        _interop.ShowsKnownValues = copyOf?.ShowsKnownValues ?? _interop.ShowsKnownValues;
         _claim = claim;
         Path = path;
         _stamp = stamp;
@@ -1481,10 +1490,10 @@ public sealed class Vault : IDisposable
         return Change(() => _interop.SetNoteHidden(name, field, hidden) > 0, changed => changed ? VaultEdit.Of(name) : null);
     }
 
-    /// <summary>The type that decides one custom field of the one entry with this name, read without reading its value.</summary>
+    /// <summary>The type that decides one custom field of the one entry with this name, read without reading a typed field's value.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The custom field's name, matched exactly.</param>
-    /// <returns>Its type by <see cref="FieldTypes.OfCustom"/>: <see cref="FieldType.Secret"/> for a field with no type, and for no such field.</returns>
+    /// <returns>Its type by <see cref="FieldTypes.OfCustom"/>: <see cref="FieldType.Secret"/> for a field with no type whose value proves no stricter one, and for no such field.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     public FieldType TypeOfCustom(EntryName name, string field)
     {
@@ -1493,7 +1502,15 @@ public sealed class Vault : IDisposable
 
         var entry = Find(name);
         var held = Fields(name)?.FirstOrDefault(custom => string.Equals(custom.Name, field, StringComparison.Ordinal));
-        return Types.Effective(entry?.Uuid, field, FieldTypes.OfCustom(field, entry?.Kind ?? ItemKind.None, held?.Type, held?.IsProtected ?? true));
+        return Types.Effective(entry?.Uuid, field, FieldTypes.OfCustom(field, entry?.Kind ?? ItemKind.None, held is null ? null : ReadTypeOrShape(name, field), held?.IsProtected ?? true));
+    }
+
+    private FieldType? ReadTypeOrShape(EntryName name, string field)
+    {
+        lock (_state)
+        {
+            return _interop.ReadTypeOrShape(name, field);
+        }
     }
 
     /// <summary>Checks for an empty field without reading its value, even when it is protected.</summary>

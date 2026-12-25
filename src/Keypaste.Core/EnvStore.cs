@@ -237,7 +237,7 @@ public sealed class EnvStore(Vault vault)
     }
 
     /// <summary>Judges every variable against the vault: where it lives or goes, as what type, or why not.</summary>
-    private static Judgement Judge(
+    private Judgement Judge(
         EnvSnapshot snapshot,
         string project,
         string environment,
@@ -337,7 +337,7 @@ public sealed class EnvStore(Vault vault)
                 AlsoIn = entry is null ? [] : entryAlso,
                 IsOwnItem = onOwnItem,
                 CreatesItem = entry is null,
-                Type = given ?? FieldTypes.KeepingLines(FieldTypeGuesser.Guess(key, value, isProtected: false), value),
+                Type = given ?? FieldTypes.KeepingLines(FieldTypeGuesser.Guess(key, value, isProtected: false, _vault.ShowsKnownValues), value),
                 TypeGuessed = given is null,
             });
         }
@@ -431,7 +431,7 @@ public sealed class EnvStore(Vault vault)
                         key.Type,
                         key.TypeGuessed))],
                 }).Outcome != ItemEditOutcome.NothingMatched
-                : _vault.SetFields(writes.Key, [.. keys.Select(key => new FieldWrite(key.Field, plan.Value(key.Key), IsProtected(_vault.TypeOfCustom(writes.Key, key.Field)) ? true : null))]);
+                : _vault.SetFields(writes.Key, [.. keys.Select(key => new FieldWrite(key.Field, plan.Value(key.Key), ProtectsReplaced(writes.Key, key.Field)))]);
 
             if (!written)
             {
@@ -443,6 +443,10 @@ public sealed class EnvStore(Vault vault)
         rejection = string.Empty;
         return true;
     }
+
+    /// <summary>The protection a replaced value asks for: its type's, when a person picked that, and none when the vault decides a guess anew by the value.</summary>
+    private bool? ProtectsReplaced(EntryName item, string field) =>
+        IsProtected(_vault.TypeOfCustom(item, field)) && !(_vault.ShowsKnownValues && _vault.Fields(item)?.FirstOrDefault(held => held.Name == field) is { IsTypeGuessed: true }) ? true : null;
 
     /// <summary>Whether a field of this type is written protected: every type but those that can be shown.</summary>
     private static bool IsProtected(FieldType type) => FieldTypes.Of(type).Group != FieldMenuGroup.CanBeShown;

@@ -321,20 +321,27 @@ internal sealed partial class KeePassInterop
 
         KeepRevision(entry);
         List<EntryField> before = FieldsOf(entry);
+        Dictionary<string, (FieldType Type, bool Protect)> decided = new(StringComparer.Ordinal);
 
         foreach (FieldWrite write in writes)
         {
+            if (before.Find(field => string.Equals(field.Name, write.Name, StringComparison.Ordinal)) is { } field && Redecide(entry, field, write.Name, write.Value, write.Protect) is { } anew)
+            {
+                decided[write.Name] = anew;
+                Ledger?.Redecided(entry.Uuid.ToHexString(), write.Name, anew.Type);
+            }
+
             ProtectedString? existing = entry.Strings.Get(write.Name);
-            bool protect = write.Protect ?? existing?.IsProtected ?? FieldWrite.ProtectsNew(write.Type);
+            bool protect = decided.TryGetValue(write.Name, out var given) ? given.Protect : write.Protect ?? existing?.IsProtected ?? FieldWrite.ProtectsNew(write.Type);
             entry.Strings.Set(write.Name, new ProtectedString(protect, write.Value ?? existing!.ReadString()));
         }
 
-        // A typed field whose value keypaste writes stays the field it typed, and a new field keeps the type its write gives.
+        // A field the person typed keeps its type whatever keypaste writes, a guess is decided anew, and a new field keeps the type its write gives.
         List<LayoutField> added = [.. writes.Where(write => write.Type is not null && !before.Exists(field => string.Equals(field.Name, write.Name, StringComparison.Ordinal))).Select(LayoutOf)];
 
         if (added.Count > 0 || before.Exists(field => field.Type is not null))
         {
-            StoreLayout(entry, [.. before.Select(LayoutOf), .. added]);
+            StoreLayout(entry, [.. before.Select(field => decided.TryGetValue(field.Name, out var anew) ? new LayoutField(field.Name, anew.Type, true) : LayoutOf(field)), .. added]);
         }
 
         MarkEdited(entry);
@@ -431,6 +438,8 @@ internal sealed partial class KeePassInterop
         RefuseTakenFieldNames(entry, title, edit.Fields);
 
         List<EntryField> before = FieldsOf(entry);
+        ItemEdit asked = edit;
+        edit = WithRedecided(entry, before, edit);
         List<LayoutField> layout = LayoutAfter(entry, before, edit);
         HiddenNotes hidden = HiddenNotesAfter(entry, edit);
 
@@ -473,6 +482,7 @@ internal sealed partial class KeePassInterop
         }
 
         StoreLayout(entry, layout);
+        Follow(entry, asked, edit);
         WriteHiddenNotes(entry, hidden);
 
         foreach (string tag in edit.AddedTags)
