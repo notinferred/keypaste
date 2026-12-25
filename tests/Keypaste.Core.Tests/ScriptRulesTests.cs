@@ -150,7 +150,7 @@ public sealed class ScriptRulesTests
     }
 
     // Each tracked or new file's text, without the binary ones; git leaves out what it ignores, so build output never counts.
-    private static Dictionary<string, string> TrackedTextFiles()
+    internal static Dictionary<string, string> TrackedTextFiles()
     {
         var root = VendoredWordList.RepoRoot();
         ProcessStartInfo start = new("git", "ls-files -z --cached --others --exclude-standard")

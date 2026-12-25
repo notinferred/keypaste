@@ -132,7 +132,7 @@ public sealed class TerminalLaunch
     public string? UnsupportedReason => _platform switch
     {
         TerminalPlatform.Other => "This app opens terminals on Windows, Linux and macOS only. Copy the run command instead.",
-        TerminalPlatform.MacOS when _launcher is null => "This copy of keypaste opens Terminal only when it runs as keypaste.app. Copy the run command instead.",
+        TerminalPlatform.MacOS when _launcher is null => "This copy of keypaste opens Terminal only when it runs as the keypaste app. Copy the run command instead.",
         _ => null,
     };
 
@@ -276,7 +276,7 @@ public sealed class TerminalLaunch
 
         if (_launcher is null)
         {
-            refusal = "this copy of keypaste opens Terminal only when it runs as keypaste.app; copy the run command instead";
+            refusal = "this copy of keypaste opens Terminal only when it runs as the keypaste app; copy the run command instead";
             return false;
         }
 

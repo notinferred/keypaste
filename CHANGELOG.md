@@ -433,6 +433,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Double-clicking the title bar twice:** A second double-click on the title bar, with the pointer left where it was, puts the window back to its size on a Mac and Windows. The first had moved the search under the pointer, so the second opened the search and left the window large.
 - **New rows and a screen reader, on Linux:** A screen reader now finds the rows added to a list after it first read the list, such as a new item or project, and no longer keeps the rows that went. In keypaste 1.0.2 and earlier it kept the list as it first read it.
 - **The window on a small screen:** The first time keypaste opens, its window fits the screen it is on, taskbar or Dock left out, with its whole title bar in view. A window larger than its screen also counts the title bar Linux draws around it.
+- **A file name that could read as a web address:** On a Mac, the message that this copy can't open Terminal wrote the app's file name, `keypaste.app`, which a window or a terminal can turn into a link to a website that isn't keypaste's. It now says the keypaste app.
 
 ## 1.0.2
 
@@ -475,7 +476,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 - **The menu bar and tray icon:** keypaste 1.0.0 and 1.0.1 never showed their icon in the macOS menu bar or the Windows and Linux tray, so on Windows closing the window left keypaste running with no way back to it. The icon shows again, with Open, Search…, Lock and Quit in its menu.
 
-- **Open at login on a Mac:** After keypaste.app was moved, Open at login started nothing and Settings showed it as off. Open at login is now keypaste's own entry in System Settings › General › Login Items, which follows the app when it moves; an earlier Open at login moves there the next time you open keypaste. If macOS asks, allow keypaste there; Settings says when it is waiting.
+- **Open at login on a Mac:** After the keypaste app was moved, Open at login started nothing and Settings showed it as off. Open at login is now keypaste's own entry in System Settings › General › Login Items, which follows the app when it moves; an earlier Open at login moves there the next time you open keypaste. If macOS asks, allow keypaste there; Settings says when it is waiting.
 
 - **Agents on Windows:** An agent making several calls at once could be told no approver was running while keypaste was open. keypaste now accepts each of a bridge's parallel connections at once.
 
