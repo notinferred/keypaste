@@ -11,6 +11,9 @@ namespace Keypaste.Desktop.Controls;
 /// <param name="IsShown">Whether its focus was drawn, as it is once a key moved it there, or a key chose the menu row that is taking it away.</param>
 internal sealed record HeldKeyboard(Control Control, bool IsShown)
 {
+    // A box drops its selection as the keyboard leaves it, and some take their whole text as it comes back.
+    private readonly (int Start, int End, int Caret)? _typing = Control is TextBox box ? (box.SelectionStart, box.SelectionEnd, box.CaretIndex) : null;
+
     /// <summary>What holds the keyboard in <paramref name="part"/> now, or null while something outside it does.</summary>
     internal static HeldKeyboard? In(Visual part)
     {
@@ -30,7 +33,8 @@ internal sealed record HeldKeyboard(Control Control, bool IsShown)
 
     /// <summary>
     /// Gives the keyboard to <paramref name="control"/>, unless something else took it meanwhile or the control can't hold it. A card or menu that closes
-    /// gives the keyboard back itself, without the focus drawn, so a control that has it already is given it again.
+    /// gives the keyboard back itself, without the focus drawn, so a control that has it already is given it again. A text box has its caret and
+    /// selection as they were.
     /// </summary>
     /// <returns>Whether nothing more is to be done.</returns>
     internal bool GiveTo(Control? control)
@@ -45,6 +49,15 @@ internal sealed record HeldKeyboard(Control Control, bool IsShown)
             focus.Focus(null);
         }
 
-        return focus.GetFocusedElement() is not null || (control.IsEffectivelyVisible && control.Focus(IsShown ? NavigationMethod.Tab : NavigationMethod.Pointer));
+        var isHeld = focus.GetFocusedElement() is not null || (control.IsEffectivelyVisible && control.Focus(IsShown ? NavigationMethod.Tab : NavigationMethod.Pointer));
+
+        if (control is TextBox { IsFocused: true } box && ReferenceEquals(control, Control) && _typing is { } typing)
+        {
+            box.CaretIndex = typing.Caret;
+            box.SelectionStart = typing.Start;
+            box.SelectionEnd = typing.End;
+        }
+
+        return isHeld;
     }
 }
