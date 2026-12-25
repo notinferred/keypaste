@@ -45,12 +45,22 @@ internal static class MergeNotice
     internal static bool NamesAConflict(MergeResult merged) =>
         merged?.Report is { } report && report.Conflicts.Count + report.Combined.Count + report.Kept.Count + report.RenamedGroups.Count + report.ReplacedSmartGroups.Count > 0;
 
-    /// <summary>Why keypaste did not merge another program's save, as the banner's clause.</summary>
+    /// <summary>Why keypaste did not merge, as a clause.</summary>
     internal static string Refused(MergeResult refused)
     {
         ArgumentNullException.ThrowIfNull(refused);
 
         return VaultMergeSave.Refusal(refused.Outcome, refused.Reason);
+    }
+
+    /// <summary>The banner's sentence for another program's save keypaste did not merge: why, or what to do about it where that says it all.</summary>
+    /// <param name="refused">The merge.</param>
+    /// <param name="vault">The vault's file name.</param>
+    internal static string NotMerged(MergeResult refused, string vault)
+    {
+        ArgumentNullException.ThrowIfNull(refused);
+
+        return refused.Outcome == VaultMergeSaveOutcome.BelowKdbx4 ? Said(Strings.CouldntMergeSaveValueAsKdbx4, vault) : Said(Strings.CouldntMergeValue, Refused(refused));
     }
 
     /// <summary>

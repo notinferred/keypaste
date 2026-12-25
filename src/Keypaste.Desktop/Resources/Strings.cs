@@ -360,6 +360,8 @@ public static class Strings
     public static string CopyValueMenu => Manager.GetString("CopyValueMenu", CultureInfo.CurrentUICulture)!;
     public static string CopyWithKeysValue => Manager.GetString("CopyWithKeysValue", CultureInfo.CurrentUICulture)!;
     public static string CouldNotUndoTagsValue => Manager.GetString("CouldNotUndoTagsValue", CultureInfo.CurrentUICulture)!;
+    public static string CouldntMergeSaveValueAsKdbx4 => Manager.GetString("CouldntMergeSaveValueAsKdbx4", CultureInfo.CurrentUICulture)!;
+    public static string CouldntMergeValue => Manager.GetString("CouldntMergeValue", CultureInfo.CurrentUICulture)!;
     public static string CouldntSaveTheUpgradeCheckTheFileCanBeWritten => Manager.GetString("CouldntSaveTheUpgradeCheckTheFileCanBeWritten", CultureInfo.CurrentUICulture)!;
     public static string CrashReports => Manager.GetString("CrashReports", CultureInfo.CurrentUICulture)!;
     public static string CrashReportsWaiting => Manager.GetString("CrashReportsWaiting", CultureInfo.CurrentUICulture)!;
@@ -394,6 +396,7 @@ public static class Strings
     public static string Delete => Manager.GetString("Delete", CultureInfo.CurrentUICulture)!;
     public static string DeleteAllGeneratedQuestion => Manager.GetString("DeleteAllGeneratedQuestion", CultureInfo.CurrentUICulture)!;
     public static string DeleteAllGeneratedQuestionOne => Manager.GetString("DeleteAllGeneratedQuestionOne", CultureInfo.CurrentUICulture)!;
+    public static string DeleteField => Manager.GetString("DeleteField", CultureInfo.CurrentUICulture)!;
     public static string DeleteFieldPrompt => Manager.GetString("DeleteFieldPrompt", CultureInfo.CurrentUICulture)!;
     public static string DeleteFolder => Manager.GetString("DeleteFolder", CultureInfo.CurrentUICulture)!;
     public static string DeleteFolderLabel => Manager.GetString("DeleteFolderLabel", CultureInfo.CurrentUICulture)!;

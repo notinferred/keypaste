@@ -110,6 +110,40 @@ public sealed class UnlockFormTests
         await unlocking;
     });
 
+    /// <summary>While the upgrade runs Not now is off and drawn off, and is ready again once the upgrade has failed (A02, upgrading and failed).</summary>
+    [Fact]
+    public Task Not_now_is_drawn_off_while_the_upgrade_runs() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        var window = Show(model);
+        Set(nameof(model.UpgradeAsk), "Upgrade?");
+        var notNow = Named<Button>(window, "NotNow");
+        var ready = Ink(notNow);
+
+        var links = new[] { Named<Button>(window, "OpenAnotherVault"), Named<Button>(window, "CreateAVaultFoot") };
+        Assert.All(links, link => Assert.True(link.IsEffectivelyEnabled, link.Name));
+
+        Set(nameof(model.Busy), true);
+        Assert.False(notNow.IsEffectivelyEnabled);
+        Assert.All(links, link => Assert.False(link.IsEffectivelyEnabled, link.Name));
+        Assert.True(notNow.TryFindResource("KpDim", notNow.ActualThemeVariant, out var dim));
+        Assert.Equal(((ISolidColorBrush)dim!).Color, Ink(notNow));
+        Assert.NotEqual(ready, Ink(notNow));
+
+        Set(nameof(model.Busy), false);
+        Assert.Equal(ready, Ink(notNow));
+        Assert.All(links, link => Assert.True(link.IsEffectivelyEnabled, link.Name));
+
+        void Set(string property, object value)
+        {
+            typeof(UnlockViewModel).GetProperty(property, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(model, value);
+            WindowInput.Drain();
+        }
+    });
+
     private static Color? Ink(Button button) =>
         (button.GetVisualDescendants().OfType<ContentPresenter>().First(part => part.Name == "PART_ContentPresenter").Foreground as ISolidColorBrush)?.Color;
 

@@ -344,7 +344,7 @@ internal sealed class AppCommands : IShellMenus
         var pasteKey = Routed(Strings.PasteAPrivateKey, () => Items() is not null && Target<EntryFieldRow>() is { PasteKeyCommand: not null } key ? key : null, key => key.PasteKeyCommand!) with { Icon = "file-text" };
         var importKey = Routed(Strings.ImportAFile, () => Items() is not null && Target<EntryFieldRow>() is { ImportKeyCommand: not null } key ? key : null, key => key.ImportKeyCommand!) with { Icon = "upload" };
         var typeAndRules = Routed(Strings.TypeAndRulesMenu, () => Items() is not null && Target<ItemField>() is { TypeAndRulesCommand: not null } field ? field : null, field => field.TypeAndRulesCommand!) with { Icon = "sliders" };
-        var removeField = Routed(Strings.RemoveField, RemovableField, field => field.RemoveCommand!) with { Icon = "trash", IsDestructive = true };
+        var removeField = Routed(Strings.DeleteField, RemovableField, field => field.RemoveCommand!) with { Icon = "trash", IsDestructive = true };
         var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand) with { Icon = "download" };
         var replaceAttachment = Routed(Strings.ReplaceAttachmentLabel, Attachment, attachment => attachment.ReplaceCommand) with { Icon = "refresh-cw" };
         var removeAttachment = Routed(Strings.RemoveAttachment, Attachment, attachment => attachment.RemoveCommand) with { Icon = "trash", IsDestructive = true };

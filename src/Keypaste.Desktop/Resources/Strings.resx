@@ -96,6 +96,8 @@
   <data name="StrengthWeak" xml:space="preserve"><value>Weak</value></data>
   <data name="TrashIsEmpty" xml:space="preserve"><value>Trash is empty.</value></data>
   <data name="UpgradeNow" xml:space="preserve"><value>Upgrade now</value></data>
+  <data name="CouldntMergeSaveValueAsKdbx4" xml:space="preserve"><value>Couldn’t merge: save {0} as KDBX 4 in KeePassXC.</value></data>
+  <data name="CouldntMergeValue" xml:space="preserve"><value>Couldn’t merge: {0}.</value></data>
   <data name="ValueChangedElsewhere" xml:space="preserve"><value>Another program saved {0}; agents wait until you reload.</value></data>
   <data name="VaultLabel" xml:space="preserve"><value>Vault</value></data>
   <data name="Logins" xml:space="preserve"><value>Logins</value></data>
@@ -1444,6 +1446,7 @@
   <data name="TwoStagesReadIt" xml:space="preserve"><value>{0} and {1} read it.</value></data>
   <data name="MoreStagesReadIt" xml:space="preserve"><value>{0}, {1} and {2} more read it.</value></data>
   <data name="ItStaysInTheItemsHistory" xml:space="preserve"><value>It stays in the item's history.</value></data>
+  <data name="DeleteField" xml:space="preserve"><value>Delete field</value></data>
   <data name="DeleteFieldPrompt" xml:space="preserve"><value>Delete {0}?</value></data>
   <data name="FieldDeletedKeptInHistory" xml:space="preserve"><value>{0} deleted · kept in History</value></data>
   <data name="AddANote" xml:space="preserve"><value>Add a note</value></data>
@@ -1762,7 +1765,7 @@
   <data name="ShowInFolder" xml:space="preserve"><value>Show in folder</value></data>
   <data name="BringInYourPasswords" xml:space="preserve"><value>Bring in your passwords</value></data>
   <data name="FillLoginsInYourBrowser" xml:space="preserve"><value>Fill logins in your browser</value></data>
-  <data name="FromOtherAppsOrAFile" xml:space="preserve"><value>From 1Password, Bitwarden, Chrome or a file</value></data>
+  <data name="FromOtherAppsOrAFile" xml:space="preserve"><value>From 1Password, Bitwarden, LastPass or a file</value></data>
   <data name="InstallOrConnectTheKeypasteExtension" xml:space="preserve"><value>Install or connect the keypaste extension</value></data>
   <data name="ItAsksYouEachTimeUnlessYouAllowMore" xml:space="preserve"><value>It asks you each time, unless you allow more</value></data>
   <data name="KeysLeftInNNotes" xml:space="preserve"><value>Keys left in {0} notes</value></data>

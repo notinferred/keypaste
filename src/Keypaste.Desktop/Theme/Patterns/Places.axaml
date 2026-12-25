@@ -10,7 +10,8 @@
       Button.place-row            a row of the list's own above its sections, Every agent, chosen while its page is open
       Grid.list-row               an agent's row: its icon, its name, the name it gave and its mark, then its state at the end
       TextBlock.row-named         the name an agent gave itself, after its tool's
-      TextBlock.row-state         a row's state at its end, In session or Not set up, in the small size and the dim text
+      TextBlock.row-state         a row's state at its end, In session or Not set up, in the small size and the dim text;
+                                  beside-name puts it the row's gap from a name that needs the width
       Border.place-header         a page's header: its tile, name and line under it, and its buttons at the end
       Grid.place-head             the header's columns, the tile 14 from the name
       StackPanel.place-actions    the header's buttons, 8 apart
@@ -121,6 +122,9 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
     <Setter Property="Margin" Value="{StaticResource KpRowStateMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(TextBlock).row-state.beside-name">
+    <Setter Property="Margin" Value="0" />
   </Style>
 
   <Style Selector="Border.place-header">

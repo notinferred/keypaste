@@ -41,8 +41,8 @@
                 <TextBlock Classes="section-heading" Text="{Binding Title}" IsVisible="{Binding IsHeading}" />
                 <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsHeading}">
                   <ctl:IconTile Classes="row-kind" Icon="{Binding Icon}" />
-                  <TextBlock Grid.Column="1" Classes.mono="{Binding IsMachineName}" Classes.muted="{Binding IsMuted}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding Sub}" IsVisible="{Binding Sub, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock Grid.Column="1" Classes.mono="{Binding IsMachineName}" Classes.muted="{Binding IsMuted}" Text="{Binding Title}" ToolTip.Tip="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="row-state beside-name" Text="{Binding Sub}" IsVisible="{Binding Sub, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </Grid>
               </StackPanel>
             </DataTemplate>

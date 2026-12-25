@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
@@ -6,6 +7,7 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Settings;
@@ -24,6 +26,26 @@ namespace Keypaste.Desktop.Tests.Views.Shell;
 [Trait("Level", "UI")]
 public sealed class FloatingNoticeTests
 {
+    /// <summary>The strip that says why another program's save wasn't merged says all of it at the narrowest window, beside its links.</summary>
+    [Fact]
+    public Task A_refused_merge_is_said_whole_in_a_narrow_window() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        shell.Window.Width = shell.Window.MinWidth;
+        var refused = new MergeResult(VaultMergeSaveOutcome.ChangedAgain, string.Empty, null, [], false, AppClock.Start);
+        typeof(ShellViewModel).GetProperty(nameof(ShellViewModel.VaultChanged), BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(shell.Shell, MergeNotice.NotMerged(refused, "acme.kdbx"));
+        shell.Settle();
+        shell.Frame();
+
+        var said = shell.Named<TextBlock>("VaultChanged");
+        Assert.True(said.IsEffectivelyVisible);
+        Assert.DoesNotContain(said.TextLayout.TextLines, line => line.HasCollapsed);
+        Assert.True(said.TextLayout.TextLines.Sum(line => line.Length) >= said.Text!.Length, "words are missing");
+        Assert.True(said.TextLayout.Height <= said.Bounds.Height + 0.5, "the sentence is cut off below");
+        Assert.True(Placed(shell, "VaultChanged").Right <= Placed(shell, "Reload").Left);
+    });
+
     [Fact]
     public Task A_capture_failure_is_announced_without_replacing_another_warning_or_moving_the_pane() => HeadlessSession.On(() =>
     {

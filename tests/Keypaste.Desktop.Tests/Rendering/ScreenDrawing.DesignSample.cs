@@ -1093,11 +1093,16 @@ internal static partial class ScreenDrawing
             SetDrawnState(shell, nameof(ShellViewModel.IsWaitingForTouch), true);
         }
 
-        if (sample.Notice is not null)
+        if (sample.Notice is { } notice)
         {
-            SetDrawnState(shell, nameof(ShellViewModel.VaultChanged), Keypaste.Desktop.Resources.UseText.ChangedElsewhere(shell.VaultName));
+            SetDrawnState(shell, nameof(ShellViewModel.VaultChanged),
+                notice.StartsWith("Couldn’t merge", StringComparison.Ordinal) ? MergeRefused(shell.VaultName) : Keypaste.Desktop.Resources.UseText.ChangedElsewhere(shell.VaultName));
         }
     }
+
+    /// <summary>What the strip says when a vault can't be merged because of its format.</summary>
+    private static string MergeRefused(string vault) =>
+        MergeNotice.NotMerged(new MergeResult(VaultMergeSaveOutcome.BelowKdbx4, string.Empty, null, [], false, DateTimeOffset.MinValue), vault);
 
     /// <summary>
     /// A notice after an event, in the app's own words for it: a merge naming the open item both copies changed, an upgrade's report from the
