@@ -252,7 +252,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>The restore panel, while it is open.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRestoring), nameof(IsOpening), nameof(OffersQuickUnlock), nameof(OffersRestore), nameof(HasLooseError), nameof(ShowsWelcome))]
-    [NotifyPropertyChangedFor(nameof(LeadsWithQuickUnlock), nameof(OffersRestoreLink), nameof(CanOpenAnother))]
+    [NotifyPropertyChangedFor(nameof(LeadsWithQuickUnlock), nameof(OffersRestoreLink), nameof(CanOpenAnother), nameof(UnlockRuns))]
     [NotifyCanExecuteChangedFor(nameof(CloseRestoreCommand), nameof(BrowseCommand), nameof(StartCreateCommand), nameof(StartRestoreCommand), nameof(ResumeCommand))]
     internal partial RestoreBackupViewModel? Restore { get; private set; }
 
@@ -263,6 +263,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     /// <summary>Whether another vault can be chosen: any time but while a restore or an upgrade runs.</summary>
     internal bool CanOpenAnother => !StepRuns;
+
+    /// <summary>Whether an unlock runs, when the foot's links are off but keep their look, rather than an upgrade, when they are drawn off.</summary>
+    internal bool UnlockRuns => Busy && !StepRuns;
 
     // Whether the person can turn to another vault from here, which leaves a restore or an upgrade's question as their Cancel and Not now do.
     private bool CanMoveOn => !Busy && !StepRuns;
@@ -294,6 +297,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         if (e.PropertyName == nameof(RestoreBackupViewModel.Busy))
         {
             OnPropertyChanged(nameof(CanOpenAnother));
+            OnPropertyChanged(nameof(UnlockRuns));
+            CloseRestoreCommand.NotifyCanExecuteChanged();
             BrowseCommand.NotifyCanExecuteChanged();
             StartCreateCommand.NotifyCanExecuteChanged();
             StartRestoreCommand.NotifyCanExecuteChanged();
@@ -407,7 +412,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>What the form asks before a vault's one-time upgrade, while it asks; null otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAskingUpgrade), nameof(IsOpening), nameof(ShowsWelcome), nameof(UpgradeCopyFolder))]
-    [NotifyPropertyChangedFor(nameof(CanOpenAnother), nameof(OffersRestoreLink))]
+    [NotifyPropertyChangedFor(nameof(CanOpenAnother), nameof(UnlockRuns), nameof(OffersRestoreLink))]
     internal partial string? UpgradeAsk { get; private set; }
 
     /// <summary>Whether the form asks before a vault's one-time upgrade, in the password's place.</summary>
@@ -879,7 +884,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(CancelCreateCommand), nameof(StartRestoreCommand), nameof(ChooseKeyfileCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearKeyfileCommand), nameof(UseHardwareKeyCommand), nameof(SwitchSlotCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearHardwareKeyCommand))]
-    [NotifyPropertyChangedFor(nameof(IsUnlocking), nameof(TakesPassword), nameof(CanOpenAnother))]
+    [NotifyPropertyChangedFor(nameof(IsUnlocking), nameof(TakesPassword), nameof(CanOpenAnother), nameof(UnlockRuns))]
     internal partial bool Busy { get; private set; }
 
     /// <summary>Whether Unlock says it is working, rather than that a YubiKey waits for its touch.</summary>

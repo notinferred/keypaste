@@ -390,6 +390,10 @@
   <Style Selector="StackPanel.fw-links > Button.link /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
   </Style>
+  <!-- Off, a link here only dims: its words fill its width, so a button's ring would touch them. -->
+  <Style Selector="StackPanel.fw-links > Button.link:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
+  </Style>
   <Style Selector="StackPanel.fw-links > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />

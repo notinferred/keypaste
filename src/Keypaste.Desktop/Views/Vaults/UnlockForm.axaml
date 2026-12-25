@@ -429,7 +429,7 @@
           </StackPanel>
 
           <Grid Classes="fw-foot" ColumnDefinitions="Auto,*,Auto">
-            <Button Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[vault:UnlockForm].((vm:UnlockViewModel)DataContext).CloseRestoreCommand, FallbackValue={x:Null}}" />
+            <Button Name="CancelRestore" Content="{x:Static res:Strings.Cancel}" Command="{Binding $parent[vault:UnlockForm].((vm:UnlockViewModel)DataContext).CloseRestoreCommand, FallbackValue={x:Null}}" />
             <Button Name="CheckBackup"
                     Grid.Column="2"
                     Classes="primary"

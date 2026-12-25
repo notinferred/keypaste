@@ -110,9 +110,9 @@ public sealed class UnlockFormTests
         await unlocking;
     });
 
-    /// <summary>While the upgrade runs Not now is off and drawn off, and is ready again once the upgrade has failed (A02, upgrading and failed).</summary>
+    /// <summary>While the upgrade runs Not now and the foot's links are off and drawn off, and are ready again once the upgrade has failed (A02, upgrading and failed).</summary>
     [Fact]
-    public Task Not_now_is_drawn_off_while_the_upgrade_runs() => HeadlessSession.On(() =>
+    public Task Not_now_and_the_foots_links_are_drawn_off_while_the_upgrade_runs() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -120,22 +120,21 @@ public sealed class UnlockFormTests
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
         var window = Show(model);
         Set(nameof(model.UpgradeAsk), "Upgrade?");
-        var notNow = Named<Button>(window, "NotNow");
-        var ready = Ink(notNow);
-
-        var links = new[] { Named<Button>(window, "OpenAnotherVault"), Named<Button>(window, "CreateAVaultFoot") };
-        Assert.All(links, link => Assert.True(link.IsEffectivelyEnabled, link.Name));
+        Button[] ways = [Named<Button>(window, "NotNow"), Named<Button>(window, "OpenAnotherVault"), Named<Button>(window, "CreateAVaultFoot")];
+        Assert.All(ways, way => Assert.True(way.IsEffectivelyEnabled, way.Name));
+        var ready = ways.Select(Ink).ToList();
+        Assert.True(window.TryFindResource("KpDim", window.ActualThemeVariant, out var dim));
+        var off = ((ISolidColorBrush)dim!).Color;
+        Assert.DoesNotContain(off, ready.OfType<Color>());
 
         Set(nameof(model.Busy), true);
-        Assert.False(notNow.IsEffectivelyEnabled);
-        Assert.All(links, link => Assert.False(link.IsEffectivelyEnabled, link.Name));
-        Assert.True(notNow.TryFindResource("KpDim", notNow.ActualThemeVariant, out var dim));
-        Assert.Equal(((ISolidColorBrush)dim!).Color, Ink(notNow));
-        Assert.NotEqual(ready, Ink(notNow));
+        Assert.All(ways, way => Assert.False(way.IsEffectivelyEnabled, way.Name));
+        Assert.All(ways, way => Assert.Equal(off, Ink(way)));
+        Assert.All(ways[1..], link => Assert.Equal(default, Face(link).BoxShadow));
 
         Set(nameof(model.Busy), false);
-        Assert.Equal(ready, Ink(notNow));
-        Assert.All(links, link => Assert.True(link.IsEffectivelyEnabled, link.Name));
+        Assert.All(ways, way => Assert.True(way.IsEffectivelyEnabled, way.Name));
+        Assert.Equal(ready, ways.Select(Ink));
 
         void Set(string property, object value)
         {
@@ -144,8 +143,43 @@ public sealed class UnlockFormTests
         }
     });
 
-    private static Color? Ink(Button button) =>
-        (button.GetVisualDescendants().OfType<ContentPresenter>().First(part => part.Name == "PART_ContentPresenter").Foreground as ISolidColorBrush)?.Color;
+    /// <summary>While a backup is checked Cancel and the foot's links are off and drawn off, and are ready again once the check ends (A04, checking).</summary>
+    [Fact]
+    public Task Cancel_and_the_foots_links_are_drawn_off_while_a_backup_is_checked() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        var backups = Directory.CreateDirectory(Core.VaultBackups.DirectoryFor(fixture.Path_)).FullName;
+        File.Copy(fixture.Path_, Path.Combine(backups, $"{Path.GetFileNameWithoutExtension(fixture.Path_)}.20261216T194700Z.kdbx"));
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }, UiThread.Post);
+        var window = Show(model);
+        model.StartRestoreCommand.Press();
+        WindowInput.Drain();
+        Button[] ways = [Named<Button>(window, "CancelRestore"), Named<Button>(window, "OpenAnotherVault"), Named<Button>(window, "CreateAVaultFoot")];
+        Assert.All(ways, way => Assert.True(way.IsEffectivelyEnabled, way.Name));
+        var ready = ways.Select(Ink).ToList();
+        Assert.True(window.TryFindResource("KpDim", window.ActualThemeVariant, out var dim));
+
+        Check(true);
+        Assert.All(ways, way => Assert.False(way.IsEffectivelyEnabled, way.Name));
+        Assert.All(ways, way => Assert.Equal(((ISolidColorBrush)dim!).Color, Ink(way)));
+
+        Check(false);
+        Assert.All(ways, way => Assert.True(way.IsEffectivelyEnabled, way.Name));
+        Assert.Equal(ready, ways.Select(Ink));
+
+        void Check(bool runs)
+        {
+            typeof(RestoreBackupViewModel).GetProperty(nameof(RestoreBackupViewModel.Busy), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(model.Restore, runs);
+            WindowInput.Drain();
+        }
+    });
+
+    private static Color? Ink(Button button) => (Face(button).Foreground as ISolidColorBrush)?.Color;
+
+    private static ContentPresenter Face(Button button) =>
+        button.GetVisualDescendants().OfType<ContentPresenter>().First(part => part.Name == "PART_ContentPresenter");
 
     /// <summary>A damaged backup is listed, dim and said to be damaged, but can't be chosen, from the open list or by the arrow keys on the closed one; the form says why.</summary>
     [Fact]
