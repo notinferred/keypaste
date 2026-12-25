@@ -8,8 +8,8 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;
 
-/// <summary>One control a view declares that holds or shows a secret.</summary>
-/// <param name="View">The view that declares it.</param>
+/// <summary>One control a view declares, or its code makes, that holds or shows a secret.</summary>
+/// <param name="View">The view or class that declares it.</param>
 /// <param name="Kind">Its type.</param>
 /// <param name="Name">Its name, or empty.</param>
 /// <param name="Classes">The classes it always has, which tell two without a name apart.</param>
@@ -33,7 +33,10 @@ internal static partial class SecretControls
 
     private static readonly IReadOnlyList<Type> _types = [.. typeof(MaskedInput).Assembly.GetTypes().Where(type => IsBox(type) || IsRevealed(type))];
 
-    /// <summary>Every one the views declare. The theme's own are parts of these; a value with no source never shows.</summary>
+    // One the code makes with what it is set to written out, so its name and classes can be read.
+    private static readonly Regex _made = new($$"""\bnew\s+(?:\w+\.)*(?<type>{{string.Join('|', _types.Select(type => type.Name))}})\s*(?:\(\s*\)\s*)?\{(?<set>(?:[^{}]|\{[^{}]*\})*)\}""");
+
+    /// <summary>Every one the views declare, or make in code. The theme's own are parts of these; a value with no source never shows.</summary>
     internal static IReadOnlyList<DeclaredSecret> Declared { get; } =
     [
         .. Sources("*.axaml").Where(file => !file.Contains($"{Path.DirectorySeparatorChar}Theme{Path.DirectorySeparatorChar}", StringComparison.Ordinal)).SelectMany(file =>
@@ -41,13 +44,15 @@ internal static partial class SecretControls
                 .Where(element => _types.Any(type => type.Name == element.Groups["type"].Value))
                 .Where(element => IsBox(TypeOf(element)) || SourceAttribute().IsMatch(element.Value))
                 .Select(element => new DeclaredSecret(Path.GetFileNameWithoutExtension(file), element.Groups["type"].Value, NameAttribute().Match(element.Value).Groups[1].Value, ClassesAttribute().Match(element.Value).Groups[1].Value))),
+        .. Sources("*.cs").SelectMany(file => _made.Matches(File.ReadAllText(file)).Where(IsRead).Select(made =>
+            new DeclaredSecret(Path.GetFileNameWithoutExtension(file), made.Groups["type"].Value, NameSet().Match(made.Value).Groups[1].Value, string.Join(' ', Quoted().Matches(ClassesSet().Match(made.Value).Value).Select(name => name.Groups[1].Value))))),
     ];
 
-    /// <summary>Where the app's code, rather than a view, makes one, which no view then declares.</summary>
+    /// <summary>Where the app's code makes one in a way <see cref="Declared"/> can't read.</summary>
     internal static IReadOnlyList<string> MadeInCode { get; } =
     [
         .. Sources("*.cs").SelectMany(file => _types
-            .Where(type => Regex.IsMatch(File.ReadAllText(file), $@"\bnew\s+(\w+\.)*{type.Name}\s*[({{]|\b{type.Name}\??\s+\w+\s*(\{{[^}}]*\}}\s*)?=>?\s*new\s*\("))
+            .Where(type => Regex.IsMatch(_made.Replace(File.ReadAllText(file), made => IsRead(made) ? string.Empty : made.Value), $@"\bnew\s+(\w+\.)*{type.Name}\s*[({{]|\b{type.Name}\??\s+\w+\s*(\{{[^}}]*\}}\s*)?=>?\s*new\s*\("))
             .Select(type => $"{Path.GetFileName(file)} makes a {type.Name}")),
     ];
 
@@ -92,6 +97,9 @@ internal static partial class SecretControls
         return found!;
     }
 
+    // As in a view, a value with no source never shows.
+    private static bool IsRead(Match made) => IsBox(TypeOf(made)) || SourceSet().IsMatch(made.Value);
+
     private static Type TypeOf(Match element) => _types.First(type => type.Name == element.Groups["type"].Value);
 
     private static string[] Sources(string pattern)
@@ -121,4 +129,16 @@ internal static partial class SecretControls
 
     [GeneratedRegex("""\sSource=""")]
     private static partial Regex SourceAttribute();
+
+    [GeneratedRegex("""\bName\s*=\s*"([^"]*)["]""")]
+    private static partial Regex NameSet();
+
+    [GeneratedRegex("""\bClasses\s*=\s*\{[^}]*\}""")]
+    private static partial Regex ClassesSet();
+
+    [GeneratedRegex("""\bSource\s*=""")]
+    private static partial Regex SourceSet();
+
+    [GeneratedRegex("""["]([^"]*)["]""")]
+    private static partial Regex Quoted();
 }

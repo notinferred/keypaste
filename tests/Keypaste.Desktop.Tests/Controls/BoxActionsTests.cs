@@ -40,7 +40,7 @@ public sealed class BoxActionsTests
         Menus.Choose(menu, menu.Items.OfType<MenuItem>().Single(row => row.Header as string == words));
     }
 
-    private static List<string> ShowsFromItsMenuAlone(TopLevel window, MaskedInput input)
+    private static void ShowsFromItsMenuAlone(TopLevel window, MaskedInput input)
     {
         const string typed = "SENTINEL-TYPED-5d1e";
         var box = input.Editor!;
@@ -59,24 +59,16 @@ public sealed class BoxActionsTests
         Assert.True(input.GetVisualDescendants().OfType<RevealedValue>().Single().IsRevealed, "Reveal did not show the value");
         Assert.Same(box, Focused(window));
         Assert.DoesNotContain("Reveal", Rows(box));
-        return rows;
     }
 
     [Theory]
     [InlineData("CurrentPassword")]
     [InlineData("AccessNewPassword")]
     [InlineData("AccessConfirmPassword")]
-    [InlineData("ReplacementEnvValue")]
     public Task A_masked_box_in_the_app_shows_from_its_menu(string field) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-box-actions-");
-        var rows = ShowsFromItsMenuAlone(shell.Window, shell.OpenField(field));
-
-        if (field == "ReplacementEnvValue")
-        {
-            Assert.Contains("Generate a value", rows);
-            Assert.False(KeyboardNavigation.GetIsTabStop(shell.Named<Button>("ReplacementEnvGenerate")));
-        }
+        ShowsFromItsMenuAlone(shell.Window, shell.OpenField(field));
     });
 
     [Theory]
@@ -128,30 +120,6 @@ public sealed class BoxActionsTests
                 WindowInput.Drain();
             }
         }
-    });
-
-    [Fact]
-    public Task A_new_variable_goes_from_its_name_to_its_value_and_its_type_is_in_the_menu() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-box-variable-");
-        var value = shell.OpenNewVariable();
-        var name = shell.Named<TextBox>("NewVariableName");
-        name.Focus(NavigationMethod.Tab);
-        WindowInput.Type(shell.Window, "PORT");
-        Press(shell.Window, PhysicalKey.Tab);
-        Assert.Same(value, Focused(shell.Window));
-        Press(shell.Window, PhysicalKey.Tab);
-        Assert.False(shell.Named<FieldRow>("AddRow").IsKeyboardFocusWithin, $"Tab from the value stopped at {Focused(shell.Window).Name} in its row");
-        Press(shell.Window, PhysicalKey.Tab, RawInputModifiers.Shift);
-        Assert.Same(value, Focused(shell.Window));
-        Press(shell.Window, PhysicalKey.Tab, RawInputModifiers.Shift);
-        Assert.Same(name, Focused(shell.Window));
-        Press(shell.Window, PhysicalKey.Tab, RawInputModifiers.Shift);
-        Assert.False(shell.Named<FieldRow>("AddRow").IsKeyboardFocusWithin, "the row is a stop of its own");
-
-        value.Focus(NavigationMethod.Tab);
-        OpenMenu(value);
-        Assert.Equal("Change type…", Rows(value)[0]);
     });
 
     [Fact]

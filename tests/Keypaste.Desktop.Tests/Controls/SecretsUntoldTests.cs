@@ -19,6 +19,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Items;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Security;
@@ -76,9 +77,10 @@ public sealed class SecretsUntoldTests
         ["a share's passphrase"] = (kept => Received(kept, "correct horse battery staple now"), ["ReceiveShareView.ReceivePassphrase"]),
         ["a share received"] = (kept => Received(kept, null), ["ReceiveShareView.ReceivedSecret"]),
         ["import a vault"] = (Importing, ["KdbxImportView.ImportPassword"]),
-        ["a new variable"] = (kept => InShell(kept, shell => shell.OpenNewVariable()), ["EnvSetsView.NewVariableValue"]),
-        ["replace a variable"] = (kept => InField(kept, "ReplacementEnvValue"), ["EnvSetsView.ReplacementEnvValue"]),
-        ["a project"] = (kept => InShell(kept, shell => shell.OpenProject()), ["EnvSetsView.RevealedValue[]"]),
+        ["a new key"] = (kept => InShell(kept, shell => shell.OpenProject().Table.AddKey("NEW_SECRET")), ["TableNewKey.SecretEditor[table-input]"]),
+        ["a project's value being typed"] = (kept => InShell(kept, shell => shell.OpenEditor("CellEditor")), ["TableEditor.CellEditor"]),
+        ["a project"] = (kept => InShell(kept, shell => shell.OpenProject()), ["TableCellView.RevealedValue[]"]),
+        ["a project's changes"] = (kept => InShell(kept, Changes), ["TableValueView.RevealedValue[]"]),
         ["unlock card"] = (UnlockCard, ["UnlockCardWindow.Password"]),
         ["a value the vault lacks"] = (kept => Card(kept, new ValuePromptWindow(new ValuePromptViewModel(ValuePromptTests.AgentPrompt(), NoClipboard.Instance, new ManualClock(AppClock.Start)))), ["ValuePromptWindow.ValueInput"]),
         ["a value to save"] = (kept => Card(kept, new SaveValueWindow(new SaveValueViewModel(SavePrompt.For("Claude Code", "claude-code", "work/stripe", "STRIPE_KEY", "the new key") with { Creates = true }, NoClipboard.Instance, new ManualClock(AppClock.Start)))), ["SaveValueWindow.ValueInput"]),
@@ -184,6 +186,7 @@ public sealed class SecretsUntoldTests
     [InlineData("unlock", "UnlockForm.Password", "status")]
     [InlineData("a value the vault lacks", "ValuePromptWindow.ValueInput", "text")]
     [InlineData("import a vault", "KdbxImportView.ImportPassword", "value")]
+    [InlineData("a project's value being typed", "TableEditor.CellEditor", "name")]
     public Task A_typed_secret_put_where_assistive_technology_looks_is_found(string place, string key, string where) => HeadlessSession.On(async () =>
     {
         using var kept = new Kept();
@@ -436,6 +439,15 @@ public sealed class SecretsUntoldTests
         var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);
         trash.Selected = trash.Rows.Single();
     });
+
+    private static void Changes(RenderedShell shell)
+    {
+        var table = shell.OpenProject().Table;
+        table.Type("STRIPE_KEY", "dev", _stored);
+        table.ShowsChanges = true;
+        RenderedShell.Drain();
+        table.RevealChanges();
+    }
 
     private static async Task<TopLevel> Sharing(Kept kept, SharePassphraseChoice passphrase)
     {
