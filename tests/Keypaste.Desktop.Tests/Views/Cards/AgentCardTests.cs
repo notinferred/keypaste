@@ -128,6 +128,30 @@ public sealed class AgentCardTests
     });
 
     [Fact]
+    public Task A_slow_double_click_on_Back_allows_nothing() => Shown(on => on.Migrate(), (_, card, window, clock) =>
+    {
+        OpenStep(window, clock);
+        WindowInput.Tap(window, Named<Button>(window, "Back"));
+        Assert.True(card.IsAsking);
+        clock.Advance(TimeSpan.FromMilliseconds(900));
+        WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
+        Assert.False(card.IsAnswered);
+        Arm(clock);
+        WindowInput.Tap(window, Named<Button>(window, "AllowOnce"));
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, Answered(card));
+    });
+
+    [Fact]
+    public Task The_reason_and_a_row_that_changed_are_said() => Shown(on => on.Migrate() with { Reason = "The schema is behind" }, (_, card, window, clock) =>
+    {
+        Assert.Contains("Says, not verified: “The schema is behind”", card.Announced, StringComparison.Ordinal);
+        OpenStep(window, clock);
+        card.Rows[0].Choices[3].Command.Execute(null);
+        Assert.Contains(card.Rows[0].Spoken, card.Announced, StringComparison.Ordinal);
+        Assert.DoesNotContain("The schema is behind", card.Announced, StringComparison.Ordinal);
+    });
+
+    [Fact]
     public Task Escape_goes_back_from_the_second_step_and_denies_on_the_first() => Shown(on => on.Migrate(), (_, card, window, clock) =>
     {
         OpenStep(window, clock);
@@ -403,6 +427,18 @@ public sealed class AgentCardTests
         card.Rows[0].Choices[0].Command.Execute(null);
         Assert.Equal("Stop asking for development?", card.Question);
         Assert.Equal(StageKind.Development, card.Terms!.Sentences[0].Place.Stages);
+    });
+
+    [Fact]
+    public Task A_suggestion_from_an_agent_without_a_name_is_for_all_agents_as_it_writes() => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        var ask = on.Ask(AskedFor.Setting, "You told me to stop asking.", on.Shop, string.Empty) with { Who = Who.AllAgents, Agent = string.Empty };
+        using AgentCardViewModel card = new(AgentSuggestion.Of(ask, AccessRule.Allow, YesSize.Environment), on.Access, on.Clock);
+        var row = card.Rows.Single(one => one.Label == "For");
+        Assert.Equal("All agents", Word.Join(row.Value));
+        Assert.Empty(row.Choices);
+        Assert.All(card.Terms!.Sentences, sentence => Assert.Equal(Who.AllAgents, sentence.Who));
     });
 
     private static void OpenStep(Window window, ManualClock clock)

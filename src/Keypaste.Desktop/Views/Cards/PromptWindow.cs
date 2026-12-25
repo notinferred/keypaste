@@ -44,6 +44,9 @@ internal abstract class PromptWindow : Window
     // When the window last got focus, on the system clock, or null while it has none.
     private long? _frontSince;
 
+    // Longer after StartOver, since a slow double click's second press lands on what the first one brought.
+    private TimeSpan _frontNeeded = FrontDelay;
+
     // Arms the card again after StartOver.
     private ITimer? _rearming;
 
@@ -148,10 +151,10 @@ internal abstract class PromptWindow : Window
     }
 
     /// <summary>
-    /// Whether the window has had focus for <see cref="FrontDelay"/>, so an allow, clicked or invoked, answers. A screen reader's
+    /// Whether the window has had focus for <see cref="FrontDelay"/>, or after a change of step for as long as arming takes, so an allow, clicked or invoked, answers. A screen reader's
     /// invoke on Windows moves the focus to the button, which activates the card just before the invoke runs, so the time counts from that activation.
     /// </summary>
-    internal bool HasBeenInFront => IsActive && _frontSince is { } since && Clock.GetElapsedTime(since) >= FrontDelay;
+    internal bool HasBeenInFront => IsActive && _frontSince is { } since && Clock.GetElapsedTime(since) >= _frontNeeded;
 
     /// <summary>The clock the time in front is counted by; a test gives one it moves itself.</summary>
     internal TimeProvider Clock { get; set; } = TimeProvider.System;
@@ -256,7 +259,7 @@ internal abstract class PromptWindow : Window
 
     /// <summary>
     /// Starts the card's protections over, for a step that asks something else in the same window: nothing is focused, no press counts
-    /// until the card has been in front <see cref="FrontDelay"/> again, and it arms <see cref="PromptViewModel.ArmingDelay"/> from now.
+    /// until the card arms again, <see cref="PromptViewModel.ArmingDelay"/> from now.
     /// </summary>
     protected void StartOver()
     {
@@ -267,6 +270,7 @@ internal abstract class PromptWindow : Window
 
         prompt.Disarm();
         _frontSince = IsActive ? Clock.GetTimestamp() : null;
+        _frontNeeded = PromptViewModel.ArmingDelay;
         var arming = prompt.Arming;
         _rearming?.Dispose();
         _rearming = Clock.CreateTimer(

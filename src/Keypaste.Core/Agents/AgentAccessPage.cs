@@ -168,36 +168,42 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
 
         if (answer == AccessRule.Ask && end is null && HeldAt(reader.Read(cleared), row, answer) is { Answer: AccessRule.Ask } && target.Kind == AskerKind.AllAgents)
         {
-            return StagesKept(access, row, cleared, target);
+            return OthersKept(access, row, cleared, target);
         }
 
         // An answer with an end sets a lasting one aside, and that one holds again after, unless it says the same and the end would be none.
         var kept = end is null ? cleared : Cleared(access.Sentences, row, target, answer);
         IEnumerable<RuledType?> kinds = row.Kinds.Count == 0 ? [null] : row.Kinds.Cast<RuledType?>();
         var written = kinds.Aggregate(kept, (sentences, kind) => reader.Read(sentences).With(new AccessSentence(AccessStatement.NewId(), target, row.Actions, row.Place, kind, answer) { End = end }));
-        return StagesKept(access, row, written, target);
+        return OthersKept(access, row, written, target);
     }
 
-    // What everything else gets reaches the environments too where nothing is said of them, so their rows are written down as they were.
-    private AccessSentences StagesKept(LinkedAccess before, AccessRow row, AccessSentences after, Who target)
+    // What everything else gets reaches the environments and what has to be named too where nothing is said of them, so what their rows say is written down as it was.
+    private AccessSentences OthersKept(LinkedAccess before, AccessRow row, AccessSentences after, Who target)
     {
         if (row is not { Actions: AccessActions.Use, Place: { InSight: true }, Kinds.Count: 0 })
         {
             return after;
         }
 
-        foreach (var (stages, action) in new[] { StageKind.Development, StageKind.Production }.SelectMany(stages => new[] { (stages, AccessActions.Use), (stages, AccessActions.Make) }))
+        AccessPlace vault = new() { Vault = before.Vault };
+        after = _privateKeys.Aggregate(after, (sentences, kind) => Kept(sentences, AccessActions.Use, vault with { InSight = true }, [kind]));
+        AccessPlace[] environments =
+        [
+            vault with { Stages = StageKind.Development },
+            vault with { Stages = StageKind.Production },
+            .. reader.Places.Select(place => vault with { Project = place.ProjectId, Stage = place.EnvironmentId, Names = new ProjectNames(place.Project, place.Environment) }),
+        ];
+        return environments.Aggregate(after, (sentences, place) => Kept(Kept(sentences, AccessActions.Use, place, []), AccessActions.Make, place, []));
+
+        AccessSentences Kept(AccessSentences sentences, AccessActions action, AccessPlace place, IReadOnlyList<RuledType> kinds)
         {
-            AccessPlace place = new() { Vault = before.Vault, Stages = stages };
-            var was = HeldAt(before, action, place, [], null);
-
-            if (HeldAt(reader.Read(after), action, place, [], null).Answer != was.Answer)
-            {
-                after = reader.Read(after).With(new AccessSentence(AccessStatement.NewId(), target, action, place, null, was.Answer) { End = before.Sentences.Access.FirstOrDefault(sentence => sentence.Id == was.By)?.End });
-            }
+            var was = HeldAt(before, action, place, kinds, null);
+            var read = reader.Read(sentences);
+            var held = HeldAt(read, action, place, kinds, null);
+            return (held.Answer, held.Except) == (was.Answer, was.Except) ? sentences
+                : read.With(new AccessSentence(AccessStatement.NewId(), target, action, place, kinds.Count == 0 ? null : kinds[0], was.Answer) { End = before.Sentences.Access.FirstOrDefault(sentence => sentence.Id == was.By)?.End });
         }
-
-        return after;
     }
 
     // A yes or an ask for using keys takes making them with it, which goes by using them; a never on making stays until its own row is changed.
@@ -259,8 +265,15 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
             : said is null ? parts[0].Decided.Answer
             : LinkedAccess.Strictest(parts.Select(part => part.Decided)).Answer;
         var same = parts.Where(part => part.Decided.Answer == answer).ToList();
-        List<string> others = [.. parts.Where(part => part.Decided.Answer != answer).Select(part => part.Name), .. ruled.Where(kind => same.Exists(part => Decided(part.Tag, [kind]).Answer != answer)).Select(kind => kind.Shown)];
+        List<string> others = [.. parts.Where(part => part.Decided.Answer != answer).Select(part => part.Name), .. OtherKinds().Select(kind => kind.Shown)];
         return new Held(answer, others.Count switch { 0 => string.Empty, < 4 => $"except {string.Join(", ", others)}", _ => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"with {others.Count} exceptions") }, same[0].Decided.By);
+
+        // What has to be named never gets a yes from a row that doesn't, which needs no saying; that it is refused does.
+        IEnumerable<RuledType> OtherKinds() =>
+        [
+            .. (kinds.Count > 0 ? kinds : ruled).Where(kind => same.Exists(part => Decided(part.Tag, [kind]).Answer != answer)),
+            .. kinds.Count > 0 || actions != AccessActions.Use || answer == AccessRule.Block ? [] : _privateKeys.Where(kind => same.Exists(part => Decided(part.Tag, [kind]).Answer == AccessRule.Block)),
+        ];
 
         AccessDecision Decided(string? tag, IReadOnlyList<RuledType> held) => LinkedAccess.Strictest(
             from action in actions == AccessActions.Use ? [AccessActions.Commands, AccessActions.WebRequests] : new[] { actions }

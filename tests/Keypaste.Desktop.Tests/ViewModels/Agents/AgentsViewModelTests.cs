@@ -154,6 +154,22 @@ public sealed class AgentsViewModelTests
     }
 
     [Fact]
+    public void Never_chosen_while_adding_lasts_until_it_is_removed()
+    {
+        using AgentsSample on = new("shopfront");
+        on.WithClaude();
+        using var screen = Screen(on);
+        screen.Page!.AddPlaceCommand.Execute(null);
+        var sheet = screen.AddPlaces!;
+        sheet.Rows[1].Toggle();
+        Choose(sheet.Answer, "Never");
+        Assert.Equal(string.Empty, sheet.Answer.Until);
+        sheet.AddCommand.Execute(null);
+        Assert.All(on.Access.Current.Sentences.Access.Where(sentence => sentence.Answer == AccessRule.Block && !sentence.IsDefault), sentence => Assert.Null(sentence.End));
+        Assert.Equal(AccessRule.Block, Decide(on, "dev"));
+    }
+
+    [Fact]
     public void Connecting_is_one_page_and_what_it_can_see_is_kept_before_the_tool_gets_keypaste()
     {
         using AgentsSample on = new();

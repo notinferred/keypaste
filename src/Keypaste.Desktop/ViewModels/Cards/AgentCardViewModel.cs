@@ -211,12 +211,14 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         : "The AI tool this connection was set up for. Another program on this computer could use the same name.";
 
     /// <summary>What a screen reader is told as the card or its second step opens.</summary>
-    internal string Announced => IsChoosing && !IsSuggestion ? _stepSaid : Opening;
+    internal string Announced => IsChoosing && _stepSaid.Length > 0 ? _stepSaid : Opening;
 
     /// <inheritdoc/>
     protected override string Asks => IsSuggestion
-        ? $"{Head}: {Question} {RowsSaid}"
-        : string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText]).Where(part => part.Length > 0));
+        ? $"{Head}: {Question} {ReasonSaid} {RowsSaid}"
+        : string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid]).Where(part => part.Length > 0));
+
+    private string ReasonSaid => Words.Reason.Length == 0 ? string.Empty : $"Says, not verified: “{ShownName.Cut(Words.Reason, 200)}”";
 
     /// <inheritdoc/>
     internal override string Wants => string.Empty;

@@ -287,7 +287,7 @@ internal sealed partial class AgentPageViewModel : ObservableObject
     private AgentSettingWords Said(AccessRow row, IReadOnlyList<Word> name) => new(row.Key, name, row.AnswerWords)
     {
         Signs = row.FollowsUse ? AnswerSigns.None : AnswerSigns.Of([row.Answer]),
-        Until = row.EndWords(Now),
+        Until = string.Join(", ", ((string[])[row.Except, row.EndWords(Now)]).Where(words => words.Length > 0)),
         Choices = [.. Answers(row), .. Ends(row), .. Removes(row)],
     };
 

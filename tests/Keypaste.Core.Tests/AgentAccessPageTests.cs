@@ -229,13 +229,13 @@ public sealed class AgentAccessPageTests : IDisposable
                     _vault.Keep(start);
                     _vault.Keep(Page(isAlone: isAlone).Answer(row, answer, end)(_vault.Current));
                     var after = Decisions();
-                    wrong.AddRange(after.Where(one => one.Value != before[one.Key] && !Names(row, one.Key, withMaking: true)).Select(one => $"{Line(row)} to {answer} until {end} changed {one.Key} from {before[one.Key]} to {one.Value}"));
-                    wrong.AddRange(Rows(isAlone).SelectMany(one => Untrue(one, isAlone)).Select(one => $"after {Line(row)} to {answer} until {end}: {one}"));
+                    wrong.AddRange(after.Where(one => one.Value != before[one.Key] && !Names(row, one.Key, withMaking: true)).Select(one => $"{Line(row)} to {answer} {(end is null ? "lasting" : "until lock")} changed {one.Key} from {before[one.Key]} to {one.Value}"));
+                    wrong.AddRange(Rows(isAlone).SelectMany(one => Untrue(one, isAlone)).Select(one => $"after {Line(row)} to {answer} {(end is null ? "lasting" : "until lock")}: {one}"));
                 }
             }
         }
 
-        Assert.True(wrong.Count == 0, $"{wrong.Count}:\n{string.Join('\n', wrong.Take(25))}");
+        Assert.True(wrong.Count == 0, $"{wrong.Count}:\n{string.Join('\n', wrong.Distinct().Take(40))}");
     }
 
     [Theory]
@@ -276,7 +276,10 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal(AccessRule.Ask, Decisions()[new Probe("dev", AccessActions.Commands, FieldType.Secret)]);
     }
 
-    private sealed record Probe(string At, AccessActions Action, FieldType Kind);
+    private sealed record Probe(string At, AccessActions Action, FieldType Kind)
+    {
+        public override string ToString() => $"{At} {Action} {Kind}";
+    }
 
     private AccessPlace In(string environment, bool isWhole = false)
     {
@@ -343,7 +346,7 @@ public sealed class AgentAccessPageTests : IDisposable
         var place = row.Place;
         return ((row.Actions & probe.Action) != 0 || (withMaking && probe.Action == AccessActions.Make && row.Actions == AccessActions.Use))
             && (row.Kinds.Count == 0 || row.Kinds.Any(kind => kind.Type == probe.Kind))
-            && (place.Item is null || (place.Item == _production.Item && probe.At == "production"))
+            && (place.Item is null || (string.Equals(place.Item, _production.Item, StringComparison.OrdinalIgnoreCase) && probe.At == "production"))
             && (place.Project is null || (probe.At != "login" && place.Project == _vault.Place("keypaste-services", "dev").ProjectId))
             && (place.Stage is null || place.Stage == (probe.At == "login" ? null : _vault.Place("keypaste-services", probe.At).EnvironmentId))
             && (place.Stages is null || probe.At == (place.Stages == StageKind.Production ? "production" : "dev"))
@@ -357,7 +360,7 @@ public sealed class AgentAccessPageTests : IDisposable
         return row.FollowsUse || row.Except.Length > 0 ? [] : Decisions()
             .Where(one => Names(row, one.Key, withMaking: false) && one.Value != row.Answer)
             .Where(one => row.Kinds.Count > 0 || one.Key.Kind is not (FieldType.PrivateKey or FieldType.Passkey))
-            .Where(one => !rows.Exists(other => (other.Place != row.Place || !other.Kinds.SequenceEqual(row.Kinds)) && Names(other, one.Key, withMaking: false) && other.Answer == one.Value))
+            .Where(one => !rows.Exists(other => (other.Place != row.Place || !other.Kinds.SequenceEqual(row.Kinds)) && Names(other, one.Key, withMaking: true) && (other.Answer == one.Value || other.Except.Length > 0)))
             .Select(one => $"{Line(row)}, but {one.Key} gets {one.Value}");
     }
 }

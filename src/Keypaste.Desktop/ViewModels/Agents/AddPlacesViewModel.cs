@@ -68,7 +68,7 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
     [RelayCommand(CanExecute = nameof(CanAdd))]
     private async Task AddAsync()
     {
-        if (await TryAsync(() => _save([.. _ticked.Select(row => _places[row])], _answer, _answer == AccessRule.Ask ? null : _end)))
+        if (await TryAsync(() => _save([.. _ticked.Select(row => _places[row])], _answer, _end)))
         {
             _close();
         }
@@ -142,11 +142,11 @@ internal sealed partial class AddPlacesViewModel : AgentSheetViewModel
     private AgentSettingWords Said() => new("answer", [new Word(Strings.AnswerLabel)], SettingWords.Answer(_answer))
     {
         Signs = AnswerSigns.Of([_answer]),
-        Until = _answer == AccessRule.Ask ? string.Empty : AccessRow.EndWords(_end, _now),
+        Until = _answer == AccessRule.Allow ? AccessRow.EndWords(_end, _now) : string.Empty,
         Choices =
         [
-            .. new[] { AccessRule.Ask, AccessRule.Allow, AccessRule.Block }.Select(answer => new AgentSettingChoice(SettingWords.Answer(answer), answer == _answer, new RelayCommand(() => Say(answer, _end))) { Signs = AnswerSigns.Of([answer]) }),
-            .. _answer == AccessRule.Ask ? [] : (IEnumerable<AgentSettingChoice>)
+            .. new[] { AccessRule.Ask, AccessRule.Allow, AccessRule.Block }.Select(answer => new AgentSettingChoice(SettingWords.Answer(answer), answer == _answer, new RelayCommand(() => Say(answer, answer != AccessRule.Allow ? null : _answer == answer ? _end : AccessEnd.AtLock))) { Signs = AnswerSigns.Of([answer]) }),
+            .. _answer != AccessRule.Allow ? [] : (IEnumerable<AgentSettingChoice>)
             [
                 AgentSettingChoice.Rule,
                 .. AgentCardViewModel.Ends(_now).Select(end => new AgentSettingChoice(UseText.Until(SettingWords.Until(end, _now)), end == _end, new RelayCommand(() => Say(_answer, end)))),

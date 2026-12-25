@@ -85,7 +85,9 @@ internal sealed partial class AgentCardViewModel
     /// <summary>What gives what the rows say.</summary>
     internal string KeepLabel => IsSuggestion ? "Change" : "Always allow";
 
-    private string RowsSaid => string.Join(". ", Rows.Select(row => row.IsSwitch ? $"{row.Label}: {(row.IsOn ? "on" : "off")}" : row.Spoken));
+    private string RowsSaid => string.Join(". ", Rows.Select(SaidOf));
+
+    private static string SaidOf(AgentCardRow row) => row.IsSwitch ? $"{row.Label}: {(row.IsOn ? "on" : "off")}" : row.Spoken;
 
     // A yes starts filled in for the request, or for the key the person picked.
     private void Start(AgentAsk? ask)
@@ -137,8 +139,11 @@ internal sealed partial class AgentCardViewModel
 
         _yes = yes;
         Terms = YesTerms.Of(yes, _access, _clock.GetLocalNow());
+        List<string> before = [.. Rows.Select(SaidOf)];
         ShowRows();
+        _stepSaid = string.Join(". ", Rows.Select(SaidOf).Where(said => !before.Contains(said)));
         OnPropertyChanged(nameof(Question));
+        OnPropertyChanged(nameof(Announced));
         AskedAnew?.Invoke();
     }
 
@@ -183,6 +188,7 @@ internal sealed partial class AgentCardViewModel
                 YesPart.PrivateKeys => new AgentCardRow(row, [], isOn => Change(yes with { WithPrivateKeys = isOn })),
                 YesPart.For => new AgentCardRow(
                     row,
+                    ask.Who.Kind == AskerKind.AllAgents ? [] :
                     [
                         Choice([new Word(AskWords.AgentName(ask.Agent))], !yes.ForAllAgents, yes with { ForAllAgents = false }),
                         Choice([new Word("All agents")], yes.ForAllAgents, yes with { ForAllAgents = true }),
