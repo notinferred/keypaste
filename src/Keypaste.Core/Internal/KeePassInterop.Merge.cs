@@ -385,7 +385,7 @@ internal sealed partial class KeePassInterop
         /// in one second the group that sorts last, so every merge of two moves picks the same. A file whose move is older than the base's was
         /// put there by another copy, so it is no move since.
         /// </summary>
-        private bool MyPlaceWins(PwGroup? myParent, PwGroup? theirParent, IStructureItem mine, IStructureItem theirs, BaseRecord? held)
+        private static bool MyPlaceWins(PwGroup? myParent, PwGroup? theirParent, IStructureItem mine, IStructureItem theirs, BaseRecord? held)
         {
             BaseRecord? known = held;
             bool iMoved = known is null || Moved(mine, known);

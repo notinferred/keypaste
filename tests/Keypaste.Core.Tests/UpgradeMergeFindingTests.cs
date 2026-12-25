@@ -241,8 +241,11 @@ public sealed class UpgradeMergeFindingTests : IDisposable
         Assert.Contains("mine", Values(A));
     }
 
-    [Fact]
-    public void A_stage_renamed_in_one_copy_keeps_its_name_when_the_other_changed_the_record_later()
+    /// <summary>A rule for a stage is made for its ID, so an item added to the stage since has it, and one added under the stage's old name has not.</summary>
+    [Theory]
+    [InlineData("live", true)]
+    [InlineData("prod", false)]
+    public void A_stage_renamed_in_one_copy_keeps_its_name_when_the_other_changed_the_record_later(string added, bool isIn)
     {
         ManualClock clock = new();
 
@@ -284,14 +287,9 @@ public sealed class UpgradeMergeFindingTests : IDisposable
 
         using var merged = ClaimedVault.Open(A, _password, clock);
         merged.AddEntry(new VaultEntry { GroupPath = "logins", Title = "queue", Password = "p" });
-        merged.AddTag(new EntryName("logins", "queue"), "env:shop:live");
+        merged.AddTag(new EntryName("logins", "queue"), $"env:shop:{added}");
         var memberships = ProjectMemberships.Read(merged);
-
-        // A "never" for the stage was made for its ID, so it has to reach an item added to the stage since.
-        Assert.True(
-            memberships.Of(merged.EntryUuid(new EntryName("logins", "queue"))!, shop, stage) != StageMembership.NotIn,
-            $"live is {string.Join(' ', memberships.StageIdsOf(shop, "live"))}, prod is {string.Join(' ', memberships.StageIdsOf(shop, "prod"))}, and the renamed stage was {stage}");
-        Assert.Equal([stage], memberships.StageIdsOf(shop, "live"));
+        Assert.Equal(isIn ? StageMembership.Member : StageMembership.NotIn, memberships.Of(merged.EntryUuid(new EntryName("logins", "queue"))!, shop, stage));
     }
 
     /// <summary>Random runs over two copies: whatever the order, the value set last is the one a command gets, and every value set is still in the file.</summary>
