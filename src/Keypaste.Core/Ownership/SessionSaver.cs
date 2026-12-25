@@ -93,13 +93,16 @@ public sealed partial class SessionSaver
         }
         catch (VaultException failure)
         {
-            return Refused(AuditMethod.InvalidRequest, failure.Message);
+            return Unsavable(failure.Message);
         }
 
         if (check.Refusal is { } refusal)
         {
-            return Refused(AuditMethod.InvalidRequest, SessionEditor.Said(refusal));
+            return check.IsOfTheRequest ? Refused(AuditMethod.InvalidRequest, SessionEditor.Said(refusal)) : Unsavable(SessionEditor.Said(refusal));
         }
+
+        // Why the vault can't take it names what is there, so an agent that can't see all of that is told nothing of it (T-4).
+        SaveReply Unsavable(string why) => Refused(SeesPlace(vault, request, exposure) ? AuditMethod.InvalidRequest : AuditMethod.OutOfScope, why);
 
         // The same check a request for the value would meet, on the item that will hold it, so an agent cannot plant a value
         // where it could not see one, nor learn by asking that a place it cannot see exists.
@@ -124,6 +127,7 @@ public sealed partial class SessionSaver
             ForProject = request.ForProject,
             Creates = check.Creates,
             Replaces = check.Replaces,
+            Changed = check.Replaces ? ValueChanges.Of(vault, holder, request.Named) : string.Empty,
         };
         var said = await _gate.AskSavingAsync($"save\0{where}\0{request.Named}", prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
@@ -155,6 +159,7 @@ public sealed partial class SessionSaver
         }
 
         EditResult? result = null;
+        var isOutdated = false;
         string? unmarked = null;
         var made = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person entered a value and the vault holds it; the agent was not given it") { Where = where };
         var written = LoggedWrite.Run(
@@ -162,6 +167,11 @@ public sealed partial class SessionSaver
             lifetime,
             open =>
             {
+                if (isOutdated = ValueSaves.HasChangedSince(open, request, check, scene))
+                {
+                    return false;
+                }
+
                 if ((result = ValueSaves.Apply(open, request, check, value, scene)).Done is null)
                 {
                     return false;
@@ -181,6 +191,11 @@ public sealed partial class SessionSaver
                 }
             },
             () => record(made));
+
+        if (isOutdated)
+        {
+            return await DecideAsync(request, connectionId, lifetime, record, waiting, cancellationToken).ConfigureAwait(false);
+        }
 
         if (written.Late && result?.Refusal is { } late)
         {
@@ -207,6 +222,23 @@ public sealed partial class SessionSaver
 
         _narrate?.Invoke($"saved {prompt.Field} at {prompt.Where} for {prompt.Client}; the agent was not given it");
         return made with { Recorded = true };
+    }
+
+    /// <summary>Whether the agent can see every item a save at the request's place could concern: the ones holding the variable, or the item named.</summary>
+    private static bool SeesPlace(Vault vault, SaveRequest request, EntryExposure exposure)
+    {
+        List<EntryName> places = request.ForProject
+            ? [.. EnvResolution.SourcesOf(vault, request.Project, request.Environment).Where(source => string.Equals(source.Key, request.Key, StringComparison.OrdinalIgnoreCase)).Select(source => source.Entry)]
+            : [EntryName.Parse(request.Item)];
+
+        if (places.Count == 0)
+        {
+            places.Add(new EnvStore(vault).NewItemFor(request.Project, request.Key));
+        }
+
+        // A path several items share says no one item's tags, so only the path itself can put it within reach.
+        var shared = SessionValues.SharedNames(vault);
+        return places.TrueForAll(place => EntryExposure.Permits(exposure.Reach(place, shared.Contains(place) ? [] : vault.Tags(place) ?? []), request.Named));
     }
 
     private static SaveReply Withdrawn(SessionLifetime lifetime) =>

@@ -21,6 +21,12 @@ public sealed record SaveCheck
     /// <summary>Whether saving replaces a value the place already holds.</summary>
     public bool Replaces { get; init; }
 
+    /// <summary>When the holder last changed, where saving replaces a value; null otherwise.</summary>
+    internal DateTimeOffset? ChangedAt { get; init; }
+
+    /// <summary>Whether <see cref="Refusal"/> is about the request's own words alone, so it says nothing of the vault.</summary>
+    internal bool IsOfTheRequest { get; init; }
+
     /// <summary>Whether two checks describe the same change, so one a person saw still holds.</summary>
     internal bool Matches(SaveCheck other) =>
         Refusal is null && other.Refusal is null && Creates == other.Creates && Replaces == other.Replaces
@@ -52,7 +58,7 @@ public static class ValueSaves
         {
             if (!edit.TryValidate(out var invalid))
             {
-                return new SaveCheck { Refusal = new EditRefusal(EditRefusalKind.Invalid, invalid) };
+                return new SaveCheck { Refusal = new EditRefusal(EditRefusalKind.Invalid, invalid), IsOfTheRequest = true };
             }
         }
 
@@ -67,14 +73,19 @@ public static class ValueSaves
 
             if (check.Preview is not { Plan: { } plan, Entry: { } home })
             {
-                return new SaveCheck { Holder = check.Unchanged?.Entry, Replaces = true, HolderTags = check.Unchanged?.Entry is { } held ? vault.Tags(held) ?? [] : [] };
+                return check.Unchanged?.Entry is { } held
+                    ? new SaveCheck { Holder = held, Replaces = true, HolderTags = vault.Tags(held) ?? [], ChangedAt = vault.ModifiedAt(held) }
+                    : new SaveCheck { Replaces = true };
             }
+
+            var replacesKey = plan.Keys[0].Change != EnvWriteChange.New;
 
             return new SaveCheck
             {
                 Holder = home,
                 Creates = plan.CreatesItems,
-                Replaces = plan.Keys[0].Change != EnvWriteChange.New,
+                Replaces = replacesKey,
+                ChangedAt = replacesKey ? vault.ModifiedAt(home) : null,
                 HolderTags = plan.CreatesItems ? [plan.Tag] : vault.Tags(home) ?? [],
             };
         }
@@ -89,8 +100,18 @@ public static class ValueSaves
         var replaces = string.Equals(request.Field, SaveRequestRules.Password, StringComparison.Ordinal)
             || vault.Fields(name)?.Any(field => string.Equals(field.Name, request.Field, StringComparison.Ordinal)) == true;
 
-        return new SaveCheck { Holder = name, Replaces = replaces, HolderTags = vault.Tags(name) ?? [] };
+        return new SaveCheck { Holder = name, Replaces = replaces, ChangedAt = replaces ? vault.ModifiedAt(name) : null, HolderTags = vault.Tags(name) ?? [] };
     }
+
+    /// <summary>Whether the value a person agreed to replace has changed since they saw its card, so they are asked about the one there now.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="request">The request.</param>
+    /// <param name="shown">The check the person saw.</param>
+    /// <param name="scene">This computer's settings and the time.</param>
+    /// <returns>True only where the same save would still replace a value there.</returns>
+    /// <exception cref="VaultException">More than one item answers to the path.</exception>
+    internal static bool HasChangedSince(Vault vault, SaveRequest request, SaveCheck shown, EditScene scene) =>
+        shown.Replaces && Check(vault, request, scene) is var now && now.Matches(shown) && now.ChangedAt != shown.ChangedAt;
 
     /// <summary>Saves the value in the vault, checking first that the place is still as a person saw it. Does not save the vault.</summary>
     /// <param name="vault">The open vault.</param>

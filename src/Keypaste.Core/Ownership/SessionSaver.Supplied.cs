@@ -65,6 +65,7 @@ public sealed partial class SessionSaver
 
         var chosen = targets[index];
         string? refusal = null;
+        var isOutdated = false;
         var made = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person saved the value the agent supplied, marked as supplied by it; it was not sent back");
 
         var written = LoggedWrite.Run(
@@ -74,6 +75,18 @@ public sealed partial class SessionSaver
             {
                 try
                 {
+                    // The person chose that item because the stage held the variable nowhere.
+                    if (chosen.Member is not null && EnvResolution.SourcesOf(open, request.Project, request.Environment).Any(source => string.Equals(source.Key, request.Key, StringComparison.Ordinal)))
+                    {
+                        refusal = "it was given a value while they were asked";
+                        return false;
+                    }
+
+                    if (isOutdated = ValueSaves.HasChangedSince(open, request, check, scene))
+                    {
+                        return false;
+                    }
+
                     var result = chosen.Member is { } member
                         ? TerminalEdits.Apply(open, new EnvSetKey(request.Project, request.Environment, request.Key, TerminalEdit.PathOf(member), NewSecret.Of(value)), scene, shown: null)
                         : ValueSaves.Apply(open, request, check, value, scene);
@@ -101,6 +114,11 @@ public sealed partial class SessionSaver
                 }
             },
             () => record(made));
+
+        if (isOutdated)
+        {
+            return await DecideAsync(request, connectionId, lifetime, record, waiting, cancellationToken).ConfigureAwait(false);
+        }
 
         if (refusal is not null || written.Late)
         {

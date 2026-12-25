@@ -6,8 +6,8 @@ namespace Keypaste.Core.Approval;
 /// <remarks>
 /// It ends when the agent collects the answer, an hour after it was first asked, when the agent's connection ends, and when the vault
 /// locks or reloads, or keypaste quits. It never holds a value the agent would get: an approval only answers the agent's next identical
-/// request, which is decided, logged and released as any other. A value the agent sent to be saved is held until the person answers or
-/// the question ends, and no longer.
+/// request, which is decided, logged and released as any other. A value the agent sent to be saved, or one the person typed for a run, is
+/// held until the person refuses, the request is completed or the question ends, and no longer.
 /// </remarks>
 public sealed class OpenQuestion
 {
@@ -18,6 +18,7 @@ public sealed class OpenQuestion
     private readonly ExecutionContext? _flow;
     private TaskCompletionSource? _showing;
     private object _shown;
+    private IReadOnlyList<EnvVariable> _typed;
     private Func<CancellationToken, ValueTask<ApprovalAnswer>> _ask;
 
     internal OpenQuestion(ApprovalGate gate, object prompt, LateAsk late, string asker, string? same, IReadOnlyList<string> cooldownKeys, Func<CancellationToken, ValueTask<ApprovalAnswer>> ask, bool always, OpenQuestion? earlier, TimeProvider clock)
@@ -27,6 +28,8 @@ public sealed class OpenQuestion
         ConnectionId = late.ConnectionId;
         Finishes = late.Finishes;
         Request = late.Request;
+        Reason = late.Reason;
+        _typed = late.Typed;
         Asker = asker;
         Same = same;
         CooldownKeys = cooldownKeys;
@@ -59,6 +62,12 @@ public sealed class OpenQuestion
 
     internal string Request { get; }
 
+    /// <summary>The agent's reason as it sent it, which the card shows and the log records.</summary>
+    internal string Reason { get; }
+
+    /// <summary>What the person typed with Use once for the run this asks about; once let go, the names alone.</summary>
+    internal IReadOnlyList<EnvVariable> Typed => Volatile.Read(ref _typed);
+
     internal string Asker { get; }
 
     internal string? Same { get; }
@@ -73,8 +82,8 @@ public sealed class OpenQuestion
 
     internal TaskCompletionSource<ApprovalAnswer> Answered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>Whether its first card is still up or in the line, asked for an agent that didn't wait, so it isn't one nobody answered.</summary>
-    internal bool IsFirstAsked { get; set; }
+    /// <summary>Whether a card its agent asked for is up or in the line, so it isn't one nobody answered.</summary>
+    internal bool IsAskedForAgent { get; set; }
 
     /// <summary>Completes when the card that is up or in the line for it now has gone; null when there is none.</summary>
     internal Task? Showing => Volatile.Read(ref _showing)?.Task;
@@ -86,10 +95,12 @@ public sealed class OpenQuestion
 
     internal void End() => _ended.Cancel();
 
-    /// <summary>Lets go of a value the agent sent to be saved, since a question can outlast its answer until the agent is told.</summary>
+    /// <summary>Lets go of the values it holds, since a question can outlast its answer until the agent is told.</summary>
     internal void Forget()
     {
         Volatile.Write(ref _ask, static _ => ValueTask.FromResult(ApprovalAnswer.Cancelled));
+
+        Volatile.Write(ref _typed, [.. Typed.Select(typed => new EnvVariable(typed.Key, string.Empty))]);
 
         if (Prompt is SuppliedValuePrompt supplied)
         {
@@ -97,8 +108,8 @@ public sealed class OpenQuestion
         }
     }
 
-    /// <summary>Runs <paramref name="act"/> in the flow the question was first asked in, telling nobody its place, since the call that listened is over.</summary>
-    internal T InItsFlow<T>(Func<T> act)
+    /// <summary>Runs <paramref name="act"/> in the flow the question was first asked in, telling its place to the call that waits now, if any.</summary>
+    internal T InItsFlow<T>(Func<T> act, Action<int>? told)
     {
         if (_flow is null)
         {
@@ -111,7 +122,7 @@ public sealed class OpenQuestion
             _flow.CreateCopy(),
             _ =>
             {
-                LinePlaces.Told = null;
+                LinePlaces.Told = told;
                 LateAsk.Current = null;
                 result = act();
             },

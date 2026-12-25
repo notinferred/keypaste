@@ -39,16 +39,16 @@ public sealed partial class SessionAuthority
         var client = AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel);
         var asked = AuditRequest.CurrentOrNew;
 
-        AuditRecord LineOf(ValueReply reply, string? origin) =>
+        AuditRecord LineOf(ValueReply reply, string? origin, string? seen = null) =>
             NamingItem(
-                RequestRecords.Value(client, request.Where, request.Named, request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, request.Exposure, request.Session, VaultNamed(request.Vault)),
+                RequestRecords.Value(client, request.Where, request.Named, seen ?? request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, request.Exposure, request.Session, VaultNamed(request.Vault)),
                 reply.Item) with
             {
                 Request = asked,
                 Decided = reply.Decided,
             };
 
-        ValueReply Answer(ValueReply reply) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply, null));
+        ValueReply Answer(ValueReply reply, string? seen = null) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply, null, seen));
 
         ValueReply Refused(AuditMethod method, string reason) => new(AuditDecision.Denied, method, reason);
 
@@ -68,9 +68,10 @@ public sealed partial class SessionAuthority
         return await FinishedLaterAsync(
             connectionId,
             ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+            request.Reason,
             request.Waits,
             DecidedAsync,
-            reason => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }),
+            (reason, seen) => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }, seen),
             cancellationToken).ConfigureAwait(false);
 
         async ValueTask<ValueReply> DecidedAsync(CancellationToken stopped)
@@ -159,7 +160,10 @@ public sealed partial class SessionAuthority
         }
         catch (VaultException failure)
         {
-            return Refused(AuditMethod.InvalidRequest, failure.Message);
+            // Only the item the agent named itself, where it can see that path, may be told more than one answers to it (T-4).
+            return !request.ForProject && EntryExposure.Permits(exposure.Reach(EntryName.Parse(request.Item), []), request.Field)
+                ? Refused(AuditMethod.InvalidRequest, failure.Message)
+                : Refused(AuditMethod.OutOfScope, failure.Message);
         }
         catch (ObjectDisposedException)
         {
@@ -192,7 +196,7 @@ public sealed partial class SessionAuthority
                 return Refused(AuditMethod.VaultChanged, "it was given a value meanwhile; ask for it again");
             }
 
-            LateAsk.Current = new LateAsk(AskedBy(connectionId), finishes: false, Hashed(ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty })))
+            LateAsk.Current = new LateAsk(AskedBy(connectionId), finishes: false, Hashed(ApproverProtocol.Encode(held with { Session = string.Empty, Reason = string.Empty })), request.Reason)
             {
                 AgentWaits = request.Waits,
             };
