@@ -8,6 +8,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
@@ -481,7 +482,164 @@ public sealed class FormFieldTests
         shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         shell.Settle();
         Assert.True(pane.IsSettingTotp && pane.NewTotp.HasValue);
-        Assert.True(shell.Named<Border>("TotpSetupSheet").IsKeyboardFocusWithin, $"the keyboard went to {shell.Window.FocusManager!.GetFocusedElement()}");
+        Assert.True(shell.Named<Button>("SaveTotp").IsFocused, $"the keyboard went to {shell.Window.FocusManager!.GetFocusedElement()}");
+        shell.Named<MaskedInput>("NewTotp").Editor!.Focus(NavigationMethod.Tab);
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Settle();
+        Assert.True(pane.IsSettingTotp);
+        Assert.True(shell.Named<MaskedInput>("NewTotp").Editor!.IsFocused, $"the keyboard went to {shell.Window.FocusManager!.GetFocusedElement()}");
+    });
+
+    /// <summary>A key pasted once "Hide a revealed value after" has passed shows, as one typed does; one that comes in while the window is behind waits for it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_setup_key_pasted_after_the_time_has_passed_shows(bool inFront) => HeadlessSession.On(() =>
+    {
+        const string key = "GEZDGNBVGY3TQOJQ";
+        using var shell = new RenderedShell("keypaste-setup-pasted-");
+        var pane = shell.OpenPane();
+        pane.BeginSetTotpCommand.Press();
+        shell.Settle();
+        var editor = shell.Named<MaskedInput>("NewTotp").Editor!;
+        shell.Clock.Advance(Mask.HideRevealedAfter);
+        shell.Settle();
+        Assert.True(pane.IsSetupMasked);
+        shell.Clipboard.ReplaceExternally(key);
+
+        if (inFront)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.V, RawInputModifiers.Control);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.V, RawInputModifiers.Control);
+        }
+        else
+        {
+            WindowInput.Deactivate(shell.Window);
+            editor.Paste();
+        }
+
+        editor.PasteCompleted.Finish();
+        shell.Settle();
+        Assert.Equal(key, pane.NewTotp.Compose());
+        Assert.Equal(inFront, editor.ShowsValue);
+        AutomationSurface.AssertNothingExposes(shell.Window, key);
+
+        shell.Window.Activate();
+        shell.Settle();
+        Assert.True(editor.ShowsValue, "the pasted key stayed hidden with the window in front");
+        shell.Clock.Advance(Mask.HideRevealedAfter);
+        shell.Settle();
+        Assert.False(editor.ShowsValue, "the pasted key no longer hides in time");
+    });
+
+    /// <summary>While the setup saves nothing in its sheet answers, so Cancel or Escape can't close it over a code that is saved anyway.</summary>
+    [Fact]
+    public Task The_setup_sheet_waits_for_its_save() => HeadlessSession.On(() =>
+    {
+        const string key = "GEZDGNBVGY3TQOJQ";
+        using var shell = new RenderedShell("keypaste-setup-saving-");
+        var pane = shell.OpenPane();
+        pane.BeginSetTotpCommand.Press();
+        shell.Settle();
+        var field = shell.Named<MaskedInput>("NewTotp");
+        var cancel = shell.Named<Button>("CancelTotp");
+        WindowInput.Type(shell.Window, key);
+        shell.Settle();
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var timeout = TimeSpan.FromSeconds(5);
+        var holding = shell.Session.WritingAsync(() =>
+        {
+            held.Set();
+            release.Wait(timeout, TestContext.Current.CancellationToken);
+            return false;
+        });
+        Assert.True(held.Wait(timeout, TestContext.Current.CancellationToken));
+
+        try
+        {
+            Press(PhysicalKey.Enter);
+            Assert.True(pane.IsSaving);
+            Assert.False(release.IsSet);
+            Assert.All([field, cancel, shell.Named<Button>("SaveTotp")], (Control part) => Assert.False(part.IsEffectivelyEnabled, $"{part.Name} answers while the save runs"));
+            Assert.False(pane.CancelSetTotpCommand.CanExecute(null));
+            Assert.False(pane.ConfirmSetTotpCommand.CanExecute(null));
+            Press(PhysicalKey.Escape);
+            shell.Window.KeyTextInput("A");
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(pane.IsSettingTotp, "Escape closed the sheet while its save ran");
+            Assert.False(shell.Shell.HasDiscardPrompt);
+            Assert.Equal(key, pane.NewTotp.Compose());
+        }
+        finally
+        {
+            release.Set();
+            holding.Finish();
+        }
+
+        shell.Settle();
+        Assert.False(pane.IsSettingTotp);
+        Assert.False(pane.CanAddTotp, "the code was not saved");
+
+        void Press(PhysicalKey pressed)
+        {
+            shell.Window.KeyPressQwerty(pressed, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(pressed, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+        }
+    });
+
+    /// <summary>The app's commands leave the item behind the sheet as it is, with the keyboard on the key or a button.</summary>
+    [Theory]
+    [InlineData(PhysicalKey.Delete)]
+    [InlineData(PhysicalKey.D)]
+    [InlineData(PhysicalKey.N)]
+    public Task The_setup_sheet_keeps_the_app_s_commands_off_the_item_behind_it(PhysicalKey command) => HeadlessSession.On(() =>
+    {
+        const string key = "GEZDGNBVGY3TQOJQ";
+        using var shell = new RenderedShell("keypaste-setup-covers-");
+        var pane = shell.OpenPane();
+        var entries = shell.Shell.EntriesInView!;
+        var items = entries.Rows.Count;
+        var newMenus = 0;
+        shell.Shell.NewMenuRequested += (_, _) => newMenus++;
+        pane.BeginSetTotpCommand.Press();
+        shell.Settle();
+        WindowInput.Type(shell.Window, key);
+        shell.Named<Button>("CancelTotp").Focus(NavigationMethod.Tab);
+        Press();
+        shell.Settle();
+        Assert.Same(pane, entries.Detail);
+        Assert.Equal(items, entries.Rows.Count);
+        Assert.Equal(0, newMenus);
+        Assert.True(pane.IsSettingTotp);
+        Assert.Equal(key, pane.NewTotp.Compose());
+
+        // Without the sheet the same key does act, so the test would see it.
+        pane.CancelSetTotpCommand.Press();
+        shell.Settle();
+        Press();
+        shell.Settle();
+        Assert.True(newMenus > 0 || entries.Rows.Count != items || !ReferenceEquals(entries.Detail, pane), "the key does nothing here at all");
+
+        void Press()
+        {
+            // Move to Trash is ⌘⌫ on a Mac and Delete alone elsewhere.
+            if (command != PhysicalKey.Delete)
+            {
+                shell.PressCommand(command);
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                shell.PressCommand(PhysicalKey.Backspace);
+            }
+            else
+            {
+                shell.Window.KeyPressQwerty(command, RawInputModifiers.None);
+                shell.Window.KeyReleaseQwerty(command, RawInputModifiers.None);
+            }
+        }
     });
 
     /// <summary>A lock while the key shows drops the draft and wipes it.</summary>

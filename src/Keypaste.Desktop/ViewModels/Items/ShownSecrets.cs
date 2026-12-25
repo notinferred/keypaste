@@ -68,6 +68,16 @@ internal sealed class ShownSecrets(TimeProvider clock, Action<Action> post, Acti
         }
     }
 
+    /// <summary>The person's paste came in: it shows as a key typed does, or once the window is in front again.</summary>
+    internal void Pasted()
+    {
+        if (IsOpen)
+        {
+            Set(_maskedBy & EditMasks.Window);
+            _shows?.Change(Mask.HideRevealedAfter, Timeout.InfiniteTimeSpan);
+        }
+    }
+
     public void Dispose() => Stop();
 
     private void Set(EditMasks masks)

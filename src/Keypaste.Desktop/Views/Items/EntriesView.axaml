@@ -1548,7 +1548,7 @@
        Core keeps the setup as KeePassXC 2.8 keeps a TOTP, and refuses one it cannot compute, naming no value. -->
   <ctl:WindowSheet Name="TotpSetupSheet" TakesKeyboard="True" Foot="{Binding #TotpSetupFoot}" IsOpen="{Binding Detail.IsSettingTotp, FallbackValue=False}">
     <ctl:SheetBox x:Name="TotpSetupBox" Classes="sheet">
-      <StackPanel DataContext="{Binding Detail}" x:DataType="itemsvm:EntryDetailViewModel"
+      <StackPanel DataContext="{Binding Detail}" x:DataType="itemsvm:EntryDetailViewModel" IsEnabled="{Binding !IsSaving, FallbackValue=True}"
                   ctl:FormKeys.Confirm="{Binding ConfirmSetTotpCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding CancelSetTotpCommand, FallbackValue={x:Null}}"
                   ctl:FormKeys.Draft="{Binding SetTotpDraft, FallbackValue={x:Null}}">
         <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SetUpAOneTimeCode}" />

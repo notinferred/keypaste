@@ -151,6 +151,7 @@ internal sealed partial class EntryDetailViewModel
     {
         var secrets = new ShownSecrets(Clock, _post, NewTotp.CancelPaste);
         secrets.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsSetupMasked));
+        NewTotp.Pasted += (_, _) => secrets.Pasted();
         return secrets;
     }
 

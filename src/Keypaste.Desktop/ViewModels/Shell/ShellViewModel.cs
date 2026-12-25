@@ -1701,10 +1701,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal bool HasGeneratorPopover => GeneratorPopover is not null;
 
-    /// <summary>Whether New item, Edit or a form's generator covers the window as a sheet, which the menus wait behind as they do behind a dialog.</summary>
+    /// <summary>Whether New item, Edit, a one-time code's setup or a form's generator covers the window as a sheet, which the menus wait behind as they do behind a dialog.</summary>
     internal bool HasSheet =>
         EntriesInView is { IsAdding: true }
-        || EntriesInView?.Detail is { IsEditing: true }
+        || EntriesInView?.Detail is { IsEditing: true } or { IsSettingTotp: true }
         || EntriesInView?.NewItem?.GeneratorPopover is not null
         || EntriesInView?.Detail?.GeneratorPopover is not null
         || ProjectsInView?.OpenProject?.GeneratorPopover is not null;
