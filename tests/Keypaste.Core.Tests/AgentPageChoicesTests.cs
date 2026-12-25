@@ -152,6 +152,7 @@ public sealed class AgentPageChoicesTests : IDisposable
     [InlineData(AskedFor.Rename)]
     [InlineData(AskedFor.Edit)]
     [InlineData(AskedFor.MoveIn)]
+    [InlineData(AskedFor.Expire)]
     public void TheRowForTrash_CoversWhatItNames(AskedFor asked)
     {
         var row = Page().Doing(AccessActions.Edit)[0];

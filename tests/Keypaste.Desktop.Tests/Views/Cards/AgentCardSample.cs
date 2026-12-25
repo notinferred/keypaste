@@ -14,6 +14,7 @@ internal sealed class AgentCardSample : IDisposable
     internal static readonly TimeSpan Time = TimeSpan.FromSeconds(45);
 
     private readonly List<AgentCardViewModel> _cards = [];
+    private readonly Dictionary<(string Project, string Environment, string Name), AskedKey> _added = [];
     private AskedKey? _long;
 
     internal AgentCardSample()
@@ -88,6 +89,41 @@ internal sealed class AgentCardSample : IDisposable
 
     internal AgentAsk Trash() => Ask(AskedFor.Trash, "Nothing uses it any more.", Dev, string.Empty, Old);
 
+    internal AgentAsk DeleteForever() => Trash() with { For = AskedFor.DeleteForever, In = null };
+
+    internal AgentAsk Expire() => Ask(AskedFor.Expire, "It was replaced this morning.", Shop, string.Empty, In("shopfront", "dev", "PAYMENTS_KEY"));
+
+    internal AgentAsk ExpireOn() => Expire() with { Expires = new DateOnly(2026, 3, 14) };
+
+    internal AgentAsk UseFile() => Ask(AskedFor.Command, "Release the shop.", Shop, "npm run deploy", In("shopfront", "dev", "DEPLOY_ACCOUNT") with { Field = RequestSubject.OfAttachment("deploy-account.json") });
+
+    internal AgentAsk ReadFile() => UseFile() with { For = AskedFor.Read, What = string.Empty, Reason = "I need to see which account it is." };
+
+    internal AgentAsk ReadThree() => Ask(AskedFor.Read, "I need them to write the test.", Shop, string.Empty, In("shopfront", "dev", "SITE_URL"), In("shopfront", "dev", "MAIL_FROM"), In("shopfront", "dev", "PAYMENTS_ID"));
+
+    /// <summary>A command with keys from the same environment of two projects.</summary>
+    internal AgentAsk Digest() => Ask(AskedFor.Command, "Send the weekly digest.", null, "npm run digest", In("shopfront", "dev", "PAYMENTS_KEY"), In("newsletter", "dev", "MAIL_TOKEN"));
+
+    /// <summary>A command with keys from two projects, each from another environment.</summary>
+    internal AgentAsk DigestBoth() => Digest() with { Keys = [In("shopfront", "dev", "PAYMENTS_KEY"), In("newsletter", "production", "MAIL_TOKEN")] };
+
+    /// <summary>A command with keys from two projects whose long names differ only in their end.</summary>
+    internal AgentAsk DigestLong() => Digest() with { Keys = [In(LongProject + "-east", LongEnvironment, "PAYMENTS_KEY"), In(LongProject + "-west", LongEnvironment, "MAIL_TOKEN")] };
+
+    internal AgentAsk Report() => Ask(AskedFor.Command, "Write the monthly report.", null, "npm run report", In("shopfront", "dev", "PAYMENTS_KEY"), In("newsletter", "production", "MAIL_TOKEN"), In("helpdesk", "dev", "CHAT_KEY")) with { Folder = "~/code/report" };
+
+    /// <summary>A command that gets a variable that changes how programs start.</summary>
+    internal AgentAsk Build() => Ask(AskedFor.Command, "Build the shop.", Shop, "npm run build", In("shopfront", "dev", "NODE_OPTIONS")) with { Folder = "~/code/shopfront" };
+
+    /// <summary>One key found with two values.</summary>
+    internal AgentAsk PickOne() => Ask(
+        AskedFor.Pick,
+        "Update the DNS record.",
+        null,
+        string.Empty,
+        Cloudflare with { Name = "CLOUDFLARE_TOKEN", Where = "Cloudflare", LastUsed = Clock.GetLocalNow().AddDays(-3) },
+        CloudflareLogin with { Name = "CLOUDFLARE_TOKEN", Where = "Archive" });
+
     internal AgentAsk Send() => Ask(AskedFor.WebCall, "Send one test email.", Dev, "POST api.resend.com/emails", Resend);
 
     internal AgentAsk AddWebhook() => Ask(AskedFor.Add, "Needed to verify webhooks from Resend.", Dev, string.Empty, Unsaved("RESEND_WEBHOOK_SECRET"));
@@ -132,6 +168,17 @@ internal sealed class AgentCardSample : IDisposable
         string.Empty,
         Password with { LastUsed = Clock.GetLocalNow().AddMinutes(-3) },
         Password with { LastUsed = Clock.GetLocalNow().AddMinutes(-1) });
+
+    // Each request is asked for more than once, and an environment has one item of a name.
+    private AskedKey In(string project, string environment, string name)
+    {
+        if (!_added.TryGetValue((project, environment, name), out var key))
+        {
+            _added[(project, environment, name)] = key = Access.Key(project, environment, name);
+        }
+
+        return key with { In = Access.Place(project, environment) };
+    }
 
     /// <summary>A card for a setting the agent suggests, with its time started.</summary>
     internal AgentCardViewModel Suggest(string reason, AccessRule answer, YesSize size, AskedPlace? place) =>

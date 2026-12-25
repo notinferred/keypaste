@@ -107,7 +107,7 @@ public sealed class AgentsViewTests
     });
 
     [Fact]
-    public Task A_long_project_name_ends_before_the_answer_and_the_chevron() => HeadlessSession.On(() =>
+    public Task A_long_project_name_wraps_before_the_answer_and_the_chevron() => HeadlessSession.On(() =>
     {
         const string project = "customer-notifications-gateway";
         const string environment = "integration-testing-europe-west";
@@ -125,7 +125,9 @@ public sealed class AgentsViewTests
         var end = name.TranslatePoint(default, button)!.Value.X + name.Bounds.Width;
         Assert.NotEmpty(others);
         Assert.All(others, control => Assert.True(control.TranslatePoint(default, button)!.Value.X >= end));
-        Assert.Contains(name.TextLayout.TextLines, line => line.HasCollapsed);
+        Assert.True(name.TextLayout.TextLines.Count > 1);
+        Assert.DoesNotContain(name.TextLayout.TextLines, line => line.HasCollapsed);
+        Assert.True(name.TranslatePoint(default, button)!.Value.Y + name.Bounds.Height <= button.Bounds.Height);
         Assert.StartsWith($"{project} {environment}", AutomationProperties.GetName(button), StringComparison.Ordinal);
     });
 

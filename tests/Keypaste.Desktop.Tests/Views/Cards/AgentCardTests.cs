@@ -192,21 +192,23 @@ public sealed class AgentCardTests
     });
 
     [Fact]
-    public Task The_second_step_works_from_the_keyboard_and_a_switch_keeps_it() => Shown(on => on.Trash(), (_, card, window, clock) =>
+    public Task The_second_step_works_from_the_keyboard_and_a_switch_keeps_it() => Shown(on => on.Migrate(), (_, card, window, clock) =>
     {
         clock.Advance(PromptWindow.FrontDelay);
         card.Arm();
         Named<Button>(window, "Always").Focus(NavigationMethod.Tab);
         Tap(window, PhysicalKey.Enter);
         Assert.True(card.IsChoosing);
-        Assert.StartsWith("Move to Trash: ", AutomationProperties.GetName(Focused(window)), StringComparison.Ordinal);
+        Assert.StartsWith("Use: ", AutomationProperties.GetName(Focused(window)), StringComparison.Ordinal);
+        card.Rows[0].Choices[4].Command.Execute(null);
+        WindowInput.Drain();
 
         Tap(window, PhysicalKey.Tab);
-        var delete = Assert.IsType<ToggleSwitch>(Focused(window));
-        Assert.Equal("Delete forever", ControlAutomationPeer.CreatePeerForElement(delete).GetName());
+        var privateKeys = Assert.IsType<ToggleSwitch>(Focused(window));
+        Assert.Equal("Private keys and passkeys", ControlAutomationPeer.CreatePeerForElement(privateKeys).GetName());
         Tap(window, PhysicalKey.Space);
-        Assert.True(card.Terms!.Yes.With.HasFlag(AccessActions.DeleteForever));
-        Assert.Same(delete, Focused(window));
+        Assert.True(card.Terms!.Yes.WithPrivateKeys);
+        Assert.Same(privateKeys, Focused(window));
 
         List<string> stops = [];
         for (var stop = 0; stop < 4; stop++)
@@ -328,7 +330,7 @@ public sealed class AgentCardTests
         Shown(card, (window, clock) =>
         {
             Assert.Equal("Asked 12 minutes ago", Text(window, "AskedAgo"));
-            Assert.Equal("Runs when Claude Code asks again", window.GetVisualDescendants().OfType<TextBlock>().Single(line => line.Name == "AfterwardsText").Text);
+            Assert.Equal("Runs when Claude Code asks again", window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "AfterwardsText").Text);
             Assert.EndsWith("Asked 12 minutes ago. Runs when Claude Code asks again.", card.Opening, StringComparison.Ordinal);
             Assert.False(card.IsAnswered);
             clock.Advance(PromptWindow.FrontDelay);
@@ -397,11 +399,11 @@ public sealed class AgentCardTests
         Assert.False(card.OffersChoosing);
     });
 
-    /// <summary>A name as long as a line shows is cut before the chevron with the environment still in sight, whatever the yes covers, and read out whole.</summary>
+    /// <summary>A long name wraps before the chevron and is whole, whatever the yes covers, so two that start alike are told apart.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task Long_names_end_before_the_chevron(bool isSuggestion) => HeadlessSession.On(() =>
+    public Task Long_names_are_whole_before_the_chevron(bool isSuggestion) => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
         var card = isSuggestion ? on.Suggest("You told me to stop asking.", AccessRule.Allow, YesSize.Environment, on.LongNames().In) : on.Card(on.LongNames());
@@ -412,39 +414,84 @@ public sealed class AgentCardTests
                 OpenStep(window, clock);
             }
 
-            var isCut = false;
-
             foreach (var size in Enumerable.Range(0, card.Rows[0].Choices.Count))
             {
                 card.Rows[0].Choices[size].Command.Execute(null);
                 WindowInput.Drain();
-                isCut |= IsCutBeforeChevron(window, card.Rows[0]);
+                AssertWhole(window, "may-row", card.Rows[0]);
             }
 
-            Assert.True(isCut);
+            Assert.Contains(card.Rows[0].Choices, choice => choice.Label.Contains(AgentCardSample.LongProject, StringComparison.Ordinal));
         });
     });
 
-    private static bool IsCutBeforeChevron(Window window, AgentCardRow shown)
+    [Fact]
+    public Task Two_projects_have_one_row_that_names_both_and_no_menu() => HeadlessSession.On(() =>
     {
-        var row = window.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("may-row") && button.DataContext == shown);
+        using AgentCardSample on = new();
+        (AgentAsk Ask, string Covers)[] all =
+        [
+            (on.Digest(), "shopfront dev and newsletter dev keys"),
+            (on.DigestLong(), $"{AgentCardSample.LongProject}-east {AgentCardSample.LongEnvironment} and {AgentCardSample.LongProject}-west {AgentCardSample.LongEnvironment} keys"),
+        ];
+
+        foreach (var (ask, covers) in all)
+        {
+            var card = on.Card(ask);
+            Shown(card, (window, clock) =>
+            {
+                OpenStep(window, clock);
+                Assert.True(card.Rows[0].IsFact);
+                Assert.Equal(covers, Word.Join(card.Rows[0].Value));
+                AssertWhole(window, "may-fact", card.Rows[0]);
+            });
+        }
+    });
+
+    private static void AssertWhole(Window window, string kind, AgentCardRow shown)
+    {
+        var row = window.GetVisualDescendants().OfType<Control>().First(control => control.Classes.Contains(kind) && control.DataContext == shown && control.IsEffectivelyVisible);
         var texts = row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).ToList();
         var label = PlaceOf(texts.Single(text => text.Classes.Contains("may-name")));
-        var end = PlaceOf(row.GetVisualDescendants().OfType<KpIcon>().Single()).X;
+        var end = row.GetVisualDescendants().OfType<KpIcon>().SingleOrDefault() is { } chevron ? PlaceOf(chevron).X : row.Bounds.Width;
 
         foreach (var text in texts.Where(text => !text.Classes.Contains("may-name")))
         {
             var place = PlaceOf(text);
-            Assert.True(place.X >= label.Right && place.Right <= end && place.Bottom <= row.Bounds.Height, $"{Word.Join(shown.Value)}: {place} between {label.Right} and {end}, {row.Bounds.Height} high");
+            Assert.True(place.X >= label.Right && place.Right <= end + 0.5 && place.Bottom <= row.Bounds.Height + 0.5, $"{Word.Join(shown.Value)}: {place} between {label.Right} and {end}, {row.Bounds.Height} high");
+            Assert.DoesNotContain(text.TextLayout.TextLines, line => line.HasCollapsed || line.WidthIncludingTrailingWhitespace > place.Width + 8);
         }
 
         Assert.Contains(Word.Join(shown.Value), AutomationProperties.GetName(row), StringComparison.Ordinal);
-        Assert.DoesNotContain(texts, text => text.TextLayout.TextLines.Any(line => line.HasCollapsed));
-        Assert.Equal(shown.Value.Skip(1), shown.Shown.Skip(1));
-        return shown.Shown[0].Text.EndsWith('…');
 
         Rect PlaceOf(Control control) => new(control.TranslatePoint(default, row)!.Value, control.Bounds.Size);
     }
+
+    [Fact]
+    public Task Keys_from_three_projects_open_Details_with_each_ones_place_and_offer_no_Always_allow() => Shown(on => on.Report(), (_, card, window, _) =>
+    {
+        Assert.True(card.ShowsDetails);
+        Assert.False(card.OffersChoosing);
+        var shown = ShownText.Runs(window);
+        Assert.All(new[] { "PAYMENTS_KEY", "shopfront", "MAIL_TOKEN", "newsletter", "CHAT_KEY", "helpdesk", "Folder", "~/code/report" }, text => Assert.Contains(text, shown));
+    });
+
+    [Fact]
+    public Task A_key_that_changes_how_programs_start_is_said_on_the_closed_card() => Shown(on => on.Build(), (_, card, window, _) =>
+    {
+        Assert.False(card.ShowsDetails);
+        Assert.True(card.HasDetails);
+        Assert.True(Named<Control>(window, "Warning").IsEffectivelyVisible);
+        Assert.Equal("NODE_OPTIONS changes how programs start", AutomationProperties.GetName(Named<Control>(window, "WarningText")));
+        Assert.Contains("NODE_OPTIONS changes how programs start.", card.Opening, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task One_key_found_twice_is_picked_by_its_place_and_last_use() => Shown(on => on.PickOne(), (_, card, _, _) =>
+    {
+        Assert.Equal(["Cloudflare · Used 21 Dec", "Archive · Never used"], card.Options.Select(option => option.Where));
+        Assert.Equal(["CLOUDFLARE_TOKEN: Cloudflare DNS token in Cloudflare", "CLOUDFLARE_TOKEN: Cloudflare login in Archive"], card.Words.Facts.Where(fact => fact.IsKey).Select(fact => $"{fact.Label}: {Word.Join(fact.Text)}"));
+    });
 
     [Fact]
     public Task A_line_that_leaves_something_out_opens_Details_with_all_of_it() => Shown(on => on.Migrate() with { What = "npm run " + new string('x', 200) }, (on, card, window, _) =>
@@ -457,7 +504,7 @@ public sealed class AgentCardTests
     public Task Every_control_has_a_name_and_every_kind_of_card_says_itself_once() => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
-        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Trash(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.SaveOver(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch()];
+        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Trash(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.SaveOver(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch(), on.UseFile(), on.ReadFile(), on.ReadThree(), on.Digest(), on.DigestBoth(), on.Report(), on.Build(), on.Expire(), on.ExpireOn(), on.DeleteForever(), on.PickOne()];
 
         foreach (var ask in asks)
         {

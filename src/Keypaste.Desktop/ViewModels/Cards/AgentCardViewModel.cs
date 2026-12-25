@@ -46,7 +46,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         IsChoosing = suggestion is not null;
         Words = AskWords.Of(ask);
         DetailsOpen = Words.IsCut;
-        Options = ask.For == AskedFor.Pick ? [.. ask.Keys.Select(key => new AgentCardOption(key))] : [];
+        Options = ask.For == AskedFor.Pick ? [.. ask.Keys.Select(key => new AgentCardOption(key, IsOneKey(ask) ? LastUsed(key) : string.Empty))] : [];
         Versions = ask.For == AskedFor.Replace && ask.Keys is [var current, var next]
             ? [new AgentCardVersion("Current", LastUsed(current)), new AgentCardVersion("New", LastUsed(next))]
             : [];
@@ -109,6 +109,9 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <summary>The service's mark before that line.</summary>
     internal string? HintMark => Words.Hint == AskHint.IssuedBy ? Marks.OfService(Ask.IssuedBy) : null;
+
+    /// <summary>What a command's keys change besides being used, or nothing.</summary>
+    internal bool HasWarning => Words.Warning.Count > 0;
 
     /// <summary>Whether anything says who sees the value.</summary>
     internal bool HasHint => Words.Hint != AskHint.None;
@@ -216,7 +219,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <inheritdoc/>
     protected override string Asks => IsSuggestion
         ? $"{Head}: {Question} {ReasonSaid} {RowsSaid}"
-        : string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty]).Where(part => part.Length > 0));
+        : string.Join(' ', ((string[])[$"{Agent}:", Words.Question, Word.Join(FirstLine), Word.Join(SecondLine), Words.HintText, ReasonSaid, HasWarning ? $"{Word.Join(Words.Warning)}." : string.Empty, HasExpiry ? $"{Word.Join(ExpiryWords)}." : string.Empty]).Where(part => part.Length > 0));
 
     private string ReasonSaid => Words.Reason.Length == 0 ? string.Empty : $"Says, not verified: “{ShownName.Cut(Words.Reason, 200)}”";
 
@@ -225,6 +228,9 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
 
     /// <inheritdoc/>
     internal override bool HasDetails => (IsAsking || IsSuggestion) && Words.Facts.Count > 0;
+
+    /// <summary>Whether the line about an expiry stands under Details or under the warning, and so needs room above it.</summary>
+    internal bool HasNoteAbove => ShowsDetails || HasWarning;
 
     /// <summary>Whether Details shows: open, and not on the second step.</summary>
     internal bool ShowsDetails => HasDetails && DetailsOpen;
@@ -238,6 +244,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         {
             case nameof(DetailsOpen):
                 OnPropertyChanged(nameof(ShowsDetails));
+                OnPropertyChanged(nameof(HasNoteAbove));
                 break;
             case nameof(Opening):
                 OnPropertyChanged(nameof(Announced));
@@ -271,6 +278,9 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
             Value?.Replace(value);
         }
     }
+
+    // One key found with several values, which their names can't tell apart.
+    private static bool IsOneKey(AgentAsk ask) => ask.Keys.Count > 1 && ask.Keys.All(key => string.Equals(key.Name, ask.Keys[0].Name, StringComparison.Ordinal));
 
     private string LastUsed(AskedKey key) => key.LastUsed is { } used ? $"Used {SettingWords.Ago(used, _clock.GetLocalNow(), isShort: true)}" : "Never used";
 }

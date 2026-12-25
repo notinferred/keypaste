@@ -79,6 +79,13 @@
     <Setter Property="MinHeight" Value="{StaticResource KpAgentCardOptionHeight}" />
     <Setter Property="Height" Value="{StaticResource KpAgentCardOptionHeight}" />
   </Style>
+  <!-- Room for a folder and when the value was last used. -->
+  <Style Selector="ListBox.agent-card-options DockPanel.claim-option > TextBlock.claim-option-small">
+    <Setter Property="MaxWidth" Value="{StaticResource KpAgentCardOptionSmallMostWidth}" />
+  </Style>
+  <Style Selector="StackPanel.claim-note.below">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardTableMargin}" />
+  </Style>
   <Style Selector="ctl|BoxedTable.agent-card-table">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardTableMargin}" />
   </Style>
@@ -107,23 +114,6 @@
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
     <Setter Property="MaxHeight" Value="{StaticResource KpAgentCardDetailsMostHeight}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
-  </Style>
-  <Style Selector="Grid.agent-card-fact">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpCardFactGap}" />
-    <Setter Property="Margin" Value="{StaticResource KpAgentCardFactPad}" />
-  </Style>
-  <Style Selector="Grid.agent-card-fact > TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-  <Style Selector="Grid.agent-card-fact > TextBlock.fact">
-    <Setter Property="Width" Value="{StaticResource KpCardFactLabelWidth}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="Grid.agent-card-fact > SelectableTextBlock.name">
-    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
   </Style>
   <Style Selector="UniformGrid.agent-card-answers">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardAnswersMargin}" />

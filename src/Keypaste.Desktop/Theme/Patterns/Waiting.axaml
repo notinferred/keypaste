@@ -8,7 +8,6 @@
       Button.waiting-row         one request, on two lines: what is asked, then who asks and when (waiting-line)
       Grid.save-end              how a save ended: its icon, then a title (save-end-title) over where it is or why it isn't (save-end-detail);
                                  save-end-answers the buttons under one that failed
-      StackPanel.claim-note.expiry   when a key on a card expires, 8 under what the agent says
   -->
   <Style Selector="StackPanel.waiting-list">
     <Setter Property="Margin" Value="{StaticResource KpWaitingListMargin}" />
@@ -70,9 +69,5 @@
     <Setter Property="Margin" Value="{StaticResource KpSaveEndAnswersMargin}" />
   </Style>
 
-  <Style Selector="StackPanel.claim-note.expiry">
-    <Setter Property="Spacing" Value="{StaticResource KpExpiryGap}" />
-    <Setter Property="Margin" Value="{StaticResource KpExpiryMargin}" />
-  </Style>
 
 </Styles>

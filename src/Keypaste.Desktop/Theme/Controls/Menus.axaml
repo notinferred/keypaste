@@ -180,7 +180,7 @@
             <Panel Width="{DynamicResource KpMenuIconSize}" VerticalAlignment="Center">
               <ctl:KpIcon Name="PART_Check" Classes="choice-check" IsVisible="{Binding $parent[MenuItem].IsChecked}" />
             </Panel>
-            <ctl:WordsText Grid.Column="1" Words="{ReflectionBinding}" VerticalAlignment="Center" />
+            <ctl:WordsText Grid.Column="1" Words="{ReflectionBinding}" MaxWidth="{DynamicResource KpAgentCardMenuTextMostWidth}" TextWrapping="Wrap" VerticalAlignment="Center" />
           </Grid>
         </DataTemplate>
       </Setter>

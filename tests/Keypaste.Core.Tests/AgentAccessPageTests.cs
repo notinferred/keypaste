@@ -17,6 +17,7 @@ public sealed class AgentAccessPageTests : IDisposable
     private readonly AskedKey _production;
     private readonly AskedKey _login;
     private readonly AskedKey _shopfront;
+    private readonly AskedKey _card;
 
     public AgentAccessPageTests()
     {
@@ -24,6 +25,11 @@ public sealed class AgentAccessPageTests : IDisposable
         _production = _vault.Key("keypaste-services", "production", "DATABASE_URL");
         _shopfront = _vault.Key("shopfront", "dev", "PORT");
         _login = _vault.Login("Work", "Northwind");
+        _card = _vault.Login("Work", "Contoso card");
+        Assert.True(_vault.Vault.SetKind(new EntryName("Work", "Contoso card"), ItemKind.Card));
+        Assert.True(_vault.Vault.AddField(new EntryName("Work", "Contoso card"), new FieldWrite("Number", "made up")));
+        Assert.True(_vault.Vault.AddField(new EntryName("Work", "Northwind"), new FieldWrite("Recovery", "made up")));
+        _vault.Keep(_vault.Current.Sentences);
     }
 
     public void Dispose() => _vault.Dispose();
@@ -47,8 +53,8 @@ public sealed class AgentAccessPageTests : IDisposable
     public void A_never_from_an_earlier_block_is_a_row_and_only_its_own_row_ends_it()
     {
         Convert(new EarlierRule(null, EarlierCategory.Variable, AccessRule.Block), new EarlierRule(null, EarlierCategory.Password, AccessRule.Block));
-        Assert.Equal(["Keys in projects: Never", "Passwords: Never"], Page().CanUse().Where(row => row.Place.Fields is not null).Select(Line));
-        Assert.Equal(["Keys in projects: Never", "Passwords: Never"], Page().Doing(AccessActions.Read).Where(row => row.Place.Fields is not null).Select(Line));
+        Assert.Equal(["Project keys: Never", "Passwords: Never"], Page().CanUse().Where(row => row.Place.Fields is not null).Select(Line));
+        Assert.Equal(["Project keys: Never", "Passwords: Never"], Page().Doing(AccessActions.Read).Where(row => row.Place.Fields is not null).Select(Line));
 
         var reading = Page().Doing(AccessActions.Read);
         _vault.Keep(Page().Answer(reading[0], AccessRule.Ask, null)(_vault.Current));
@@ -59,18 +65,20 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal(AccessRule.Block, new AgentAsk(_claude, "Claude Code", AskedFor.Command, [_database]) { In = _vault.Place("keypaste-services", "dev"), What = "npm run x" }.Decide(_vault.Current, _now).Answer);
     }
 
-    /// <summary>A yes beside a never for a kind of field names the fields it leaves out, for an item and for all of an environment.</summary>
+    /// <summary>A yes beside a never for a kind of field names the fields it leaves out for an item, and has them in a row of their own for all of an environment.</summary>
     [Fact]
     public void A_yes_names_the_fields_a_never_from_an_earlier_block_keeps()
     {
         Convert(new EarlierRule(null, EarlierCategory.Variable, AccessRule.Block));
         _vault.Keep(Page().Add(new AccessPlace { Vault = _vault.Current.Vault, Item = _production.Item }, AccessRule.Allow, null)(_vault.Current));
-        Assert.Equal("except Northwind, custom fields", Page().CanUse().Single(row => row.Place.Item is not null).Except);
+        Assert.Contains("project keys", Page().CanUse().Single(row => row.Place.Item is not null).Except, StringComparison.Ordinal);
 
         var development = Page().CanUse().Single(row => row is { IsGeneral: true, Place.Stages: StageKind.Development });
         _vault.Keep(Page().Answer(development, AccessRule.Allow, null)(_vault.Current));
         development = Page().CanUse().Single(row => row is { IsGeneral: true, Place.Stages: StageKind.Development });
-        Assert.Equal((AccessRule.Allow, "except keys in projects"), (development.Answer, development.Except));
+        Assert.Equal(AccessRule.Allow, development.Answer);
+        Assert.Empty(development.Except);
+        Assert.Equal(["Project keys: Never"], Page().CanUse().Where(row => row.Place.Fields is not null).Select(Line));
     }
 
     [Fact]
@@ -237,7 +245,7 @@ public sealed class AgentAccessPageTests : IDisposable
         foreach (var name in new[]
         {
             "nothing", "never on use and reading", "never on edit and delete", "never on secrets", "never on everything", "never on private keys", "private keys held back", "project yes with production never",
-            "without asking", "one item", "yes for an environment", "yes for one key", "yes for all agents", "one field", "no commands", "web requests only", "no new secrets", "converted rules", "converted agent",
+            "without asking", "one item", "yes for an environment", "yes for one key", "yes for all agents", "one field", "no commands", "web requests only", "no new secrets", "converted rules", "converted agent", "converted passwords", "converted custom fields", "converted cards", "converted everything",
         })
         {
             all.Add(name, true);
@@ -374,6 +382,41 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.All(Spots, at => Assert.Equal(AccessRule.Block, Decisions()[new Probe(at.Name, AccessActions.Commands, FieldType.PrivateKey)]));
     }
 
+    /// <summary>Each Block keypaste 1.0.2 had is a row in its own words, and each can be lifted there, for using and for reading apart.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Every_never_carried_over_has_a_row_and_is_lifted_there(bool isAlone)
+    {
+        _vault.Keep(Page(isAlone: isAlone).See(SeenChoice.Everything)(_vault.Current));
+        Convert([.. Enum.GetValues<EarlierCategory>().Select(category => new EarlierRule(isAlone ? null : _claude.Name, category, AccessRule.Block))]);
+        string[] groups = ["Passwords", "Custom fields", "Project keys", "Card fields", "Identity fields"];
+        Assert.Equal(groups.Select(name => $"{name}: Never"), Given(AccessActions.Use).Take(5).Select(Line));
+        Assert.Equal("Development: Asks once", Line(Page(isAlone: isAlone).CanUse().Single(row => Word.Join(row.Name) == "Development")));
+
+        foreach (var action in new[] { AccessActions.Use, AccessActions.Read })
+        {
+            while (Given(action) is [var row, ..])
+            {
+                _vault.Keep(Page(isAlone: isAlone).Answer(row, AccessRule.Ask, null)(_vault.Current));
+                Assert.DoesNotContain(Given(action), one => one.Key == row.Key);
+                Assert.Empty(Untrue(Rows(isAlone)));
+            }
+        }
+
+        Assert.All(Decisions().Where(one => one.Key.Action is AccessActions.Commands or AccessActions.WebRequests), one => Assert.Equal(AccessRule.Ask, one.Value));
+
+        List<AccessRow> Given(AccessActions action) => [.. (action == AccessActions.Use ? Page(isAlone: isAlone).CanUse() : Page(isAlone: isAlone).Doing(action)).Where(row => row.IsOwn && row.Answer == AccessRule.Block)];
+    }
+
+    [Fact]
+    public void An_agents_own_never_for_a_group_of_fields_is_named_on_its_page()
+    {
+        Convert(new EarlierRule(_claude.Name, EarlierCategory.Password, AccessRule.Block));
+        Assert.Equal(["Passwords: Never", "Run commands: Never", "Read values into the conversation for passwords: Never"], Page(isAlone: false).Overrides().Select(Line).Take(3));
+        Assert.Equal(WhenItAsks.PerProject, Page(isAlone: false).When());
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -414,6 +457,9 @@ public sealed class AgentAccessPageTests : IDisposable
         new("username", _login, null, null) { Field = "username" },
         new("added", null, "keypaste-services", "added-later"),
         new("loose", null, null, null),
+        new("added key", null, "keypaste-services", "added-later") { Field = "PORT" },
+        new("login's own field", _login, null, null) { Field = "Recovery" },
+        new("card number", _card, null, null) { Field = "Number" },
     ];
 
     private sealed record Change(string Name, Func<AgentAccessPage, Func<LinkedAccess, AccessSentences>> Make, Func<Probe, bool> Names, Func<Probe, bool> NamesForOthers, AccessRule Answer, string? Key)
@@ -559,6 +605,18 @@ public sealed class AgentAccessPageTests : IDisposable
             case "converted rules":
                 Convert(new(null, EarlierCategory.Variable, AccessRule.Block), new(_claude.Name, EarlierCategory.Variable, AccessRule.Ask));
                 break;
+            case "converted passwords":
+                Convert(new(null, EarlierCategory.Password, AccessRule.Block), new(_claude.Name, EarlierCategory.Variable, AccessRule.Block));
+                break;
+            case "converted custom fields":
+                Convert(new EarlierRule(_claude.Name, EarlierCategory.Custom, AccessRule.Block));
+                break;
+            case "converted cards":
+                Convert(new(null, EarlierCategory.Card, AccessRule.Block), new(_claude.Name, EarlierCategory.Identity, AccessRule.Block));
+                break;
+            case "converted everything":
+                Convert([.. Enum.GetValues<EarlierCategory>().Select(category => new EarlierRule(null, category, AccessRule.Block))]);
+                break;
             case "converted agent":
                 Convert(new EarlierRule(_claude.Name, EarlierCategory.Variable, AccessRule.Block));
                 break;
@@ -612,19 +670,26 @@ public sealed class AgentAccessPageTests : IDisposable
             && (row.Kinds.Count == 0 || row.Kinds.Any(kind => kind.Type == probe.Kind && !kind.SetupKey))
             && (place.Item is null || string.Equals(place.Item, at.Key?.Item, StringComparison.OrdinalIgnoreCase))
             && (place.Field is null || place.Field.Name == at.FieldName)
-            && (place.Fields is not { } fields || (fields == FieldGroup.Passwords ? at.FieldName == "password" : fields == FieldGroup.ProjectKeys && at.Project is not null && RequestSubject.OfField(at.FieldName).IsCustom))
+            && (place.Fields is not { } group || PartsOf(at).Contains(SettingWords.Fields(group)))
             && ((place.Project is null && place.Names is null) || (at.Project is { } project && (place.Project == _vault.Place(project, "dev").ProjectId || place.Names?.Project == project)))
             && (place.Stage is null || (at is { Key: not null, Project: { } its } && place.Stage == _vault.Place(its, at.Environment!).EnvironmentId))
             && place.Stages switch { null => true, StageKind.None => at.Project is null, StageKind.Any => at.Project is not null, StageKind.Production => IsProduction(at), _ => at.Project is not null && !IsProduction(at) };
     }
 
-    private static int Rank(AccessPlace place) => place switch { { Field: not null } => 5, { Item: not null } => 4, { Stage: not null } => 3, { Project: not null } or { Names: not null } or { Fields: not null } => 2, { Stages: not null } => 1, _ => 0 };
+    // The groups of fields keypaste 1.0.2 had a rule for that a probe's field is in.
+    private string[] PartsOf(Spot at) => RequestSubject.OfField(at.FieldName).IsCustom
+        ? at.Project is not null ? ["Project keys"] : at.Key == _card ? ["Custom fields", "Card fields"] : ["Custom fields"]
+        : at.FieldName == "password" ? ["Passwords"] : [];
+
+    private static int Rank(AccessPlace place) => place switch { { Field: not null } => 6, { Item: not null } => 5, { Stage: not null } => 4, { Project: not null } or { Names: not null } => 3, { Fields: not null } => 2, { Stages: not null } => 1, _ => 0 };
 
     // Whether a place lies within another. A project and a kind of environment don't hold each other, so the stricter of the two answers.
+    // A group of fields holds only a field, and lies only in everything.
     private static bool IsInside(AccessPlace place, AccessPlace other) => Rank(other) switch
     {
         0 => Rank(place) > 0,
-        1 or 2 => Rank(place) >= 3,
+        2 => place.Field is not null,
+        1 or 3 => Rank(place) >= 4,
         _ => Rank(place) > Rank(other),
     };
 
@@ -636,7 +701,7 @@ public sealed class AgentAccessPageTests : IDisposable
     private static bool IsMoreExact(AccessRow row, AccessRow other)
     {
         var isPlace = IsInside(row.Place, other.Place);
-        var isSame = Rank(row.Place) == Rank(other.Place);
+        var isSame = Rank(row.Place) == Rank(other.Place) && row.Place.Fields == other.Place.Fields;
         var isKind = other.Kinds.Count == 0 && row.Kinds.Count > 0;
         return row.Key != other.Key && (row.IsOwn || !other.IsOwn) && (isPlace || isSame) && (other.Kinds.Count == 0 || row.Kinds.Count > 0)
             && (isPlace || isKind || (row.Actions != other.Actions && other.Actions.HasFlag(row.Actions)));
@@ -644,7 +709,7 @@ public sealed class AgentAccessPageTests : IDisposable
 
     // Whether another row says what a probe gets, one for a narrower place or for the kind of value.
     private bool IsSaid(List<AccessRow> rows, AccessRow? row, Probe probe, AccessRule answer) => rows.Exists(other =>
-        other.Key != row?.Key && Covers(other, probe) && (other.Answer == answer || Tells(other, probe)) && (row is null || IsMoreExact(other, row) || Rank(other.Place) > Rank(row.Place)));
+        other.Key != row?.Key && Covers(other, probe) && (other.Answer == answer || Tells(other, probe)) && (row is null || IsMoreExact(other, row) || Rank(other.Place) > Rank(row.Place) || (row.Place.Fields is not null && (other.Place.Stages is not null || other.Place.Fields is not null))));
 
     // Whether what a row leaves out has something a probe is about in it.
     private bool Tells(AccessRow row, Probe probe)
@@ -653,9 +718,10 @@ public sealed class AgentAccessPageTests : IDisposable
         string[] words =
         [
             new RuledType(probe.Kind).Shown,
+            .. _vault.Current.Sentences.Access.All(sentence => sentence.Kind?.Type != probe.Kind) ? ["other kinds of value"] : (string[])[],
             .. probe.Action == AccessActions.Commands ? ["commands"] : probe.Action == AccessActions.WebRequests ? ["web requests"] : (string[])[],
             .. at.Key?.Item == _login.Item ? ["Northwind"] : (string[])[],
-            .. at.FieldName == "password" ? ["passwords"] : !RequestSubject.OfField(at.FieldName).IsCustom ? (string[])[] : at.Key is null ? ["keys in projects"] : ["custom fields", "keys in projects"],
+            .. PartsOf(at) is { Length: > 0 } parts ? parts.Select(part => part.ToLowerInvariant()) : ["other fields"],
             .. at.Project is null ? ["what is in no project"] : new[] { at.Project, at.Environment!, IsProduction(at) ? "production" : "development" },
             .. at.Key is null || at.Project == "shopfront" ? ["added later", "other projects"] : (string[])[],
         ];

@@ -261,8 +261,14 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
             {
                 // An answer with an end sets a lasting one aside, and that one holds again after, unless it says the same and the end would be none.
                 var cleared = Writers.Where(each => end is null ? each == by || by == Who.AllAgents : each == by).Aggregate(kept, (sentences, each) => Cleared(sentences, row, each, end is null ? null : answer));
-                var written = (row.Kinds.Count == 0 ? [null] : row.Kinds.Cast<RuledType?>())
-                    .Aggregate(cleared, (sentences, kind) => reader.Read(sentences).With(new AccessSentence(AccessStatement.NewId(), by, row.Actions, row.Place, kind, answer) { End = end }));
+
+                // An ask says nothing of private keys, so beside an all agents' never that it lifts, that one would still refuse them.
+                if (answer == AccessRule.Ask && end is null && !isAdded && by == who)
+                {
+                    yield return Say(by, Writers.Aggregate(kept, (sentences, each) => Cleared(sentences, row, each)));
+                }
+
+                var written = Say(by, cleared);
                 yield return written;
 
                 if (by == who && isAlone && who != Who.AllAgents)
@@ -271,6 +277,9 @@ public sealed class AgentAccessPage(IAccessReader reader, Who who, bool isAlone,
                 }
             }
         }
+
+        AccessSentences Say(Who by, AccessSentences cleared) => (row.Kinds.Count == 0 ? [null] : row.Kinds.Cast<RuledType?>())
+            .Aggregate(cleared, (sentences, kind) => reader.Read(sentences).With(new AccessSentence(AccessStatement.NewId(), by, row.Actions, row.Place, kind, answer) { End = end }));
 
         // An agent's own answer beats all agents' for anything inside it, so what each more exact row says there is given to it as well.
         AccessSentences Kept(AccessSentences written)

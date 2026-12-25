@@ -7,7 +7,6 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Integration")]
 public sealed class AgentYesTests : IDisposable
 {
-    private const AccessActions _none = AccessActions.None;
     private static readonly DateTimeOffset _now = new(2026, 12, 24, 14, 5, 0, TimeSpan.FromHours(-6));
     private static readonly DateTimeOffset _six = new(2026, 12, 24, 18, 0, 0, TimeSpan.FromHours(-6));
     private static readonly Who _claude = Who.Agent("claude-code");
@@ -34,21 +33,17 @@ public sealed class AgentYesTests : IDisposable
 
     public void Dispose() => _vault.Dispose();
 
-    public static TheoryData<AskedFor, YesSize, bool, bool, bool, string> Yeses()
+    public static TheoryData<AskedFor, YesSize, bool, bool, string> Yeses()
     {
-        TheoryData<AskedFor, YesSize, bool, bool, bool, string> all = [];
+        TheoryData<AskedFor, YesSize, bool, bool, string> all = [];
 
-        foreach (var asked in new[] { AskedFor.Command, AskedFor.WebCall, AskedFor.Read, AskedFor.Save, AskedFor.Trash, AskedFor.DeleteForever, AskedFor.Pick })
+        foreach (var asked in new[] { AskedFor.Command, AskedFor.WebCall, AskedFor.Read, AskedFor.Save, AskedFor.Pick })
         {
             foreach (var size in new[] { YesSize.Key, YesSize.Environment, YesSize.Project, YesSize.Projects, YesSize.Sight })
             {
-                foreach (var isOn in new[] { true, false })
-                {
-                    all.Add(asked, size, isOn, false, false, "keypaste locks");
-                    all.Add(asked, size, isOn, true, true, "18:00 today");
-                }
-
-                all.Add(asked, size, true, false, true, "I remove it");
+                all.Add(asked, size, false, false, "keypaste locks");
+                all.Add(asked, size, true, true, "18:00 today");
+                all.Add(asked, size, false, true, "I remove it");
             }
         }
 
@@ -58,7 +53,7 @@ public sealed class AgentYesTests : IDisposable
     /// <summary>Every yes a card can give, held against the engine: the rows are read as a person reads them, and each request in the vault is answered as they say.</summary>
     [Theory]
     [MemberData(nameof(Yeses))]
-    public void TheEngineAnswersAsTheRowsSay(AskedFor asked, YesSize size, bool switches, bool privateKeys, bool forAll, string until)
+    public void TheEngineAnswersAsTheRowsSay(AskedFor asked, YesSize size, bool privateKeys, bool forAll, string until)
     {
         var ask = Ask(asked);
 
@@ -72,7 +67,6 @@ public sealed class AgentYesTests : IDisposable
         var yes = AgentYes.First(ask, _vault, _now)! with
         {
             Size = size,
-            With = switches ? AccessActions.DeleteForever : _none,
             WithPrivateKeys = privateKeys,
             ForAllAgents = forAll,
             Until = until switch { "keypaste locks" => AccessEnd.AtLock, "18:00 today" => AccessEnd.At(_six), _ => null },
@@ -191,7 +185,6 @@ public sealed class AgentYesTests : IDisposable
         var terms = YesTerms.Of(AgentYes.First(Ask(AskedFor.Command), _vault, _now)!, _vault, _now);
         _vault.Keep(terms);
 
-        Assert.Empty(terms.Switches);
         Assert.Equal(AccessRule.Block, Ask(AskedFor.Make).Decide(_vault.Current, _now).Answer);
         Assert.Equal(AccessRule.Allow, Ask(AskedFor.Command).Decide(_vault.Current, _now).Answer);
     }
@@ -225,13 +218,14 @@ public sealed class AgentYesTests : IDisposable
     [InlineData(AskedFor.Replace)]
     [InlineData(AskedFor.Rename)]
     [InlineData(AskedFor.Edit)]
+    [InlineData(AskedFor.Trash)]
+    [InlineData(AskedFor.DeleteForever)]
+    [InlineData(AskedFor.Expire)]
     public void AYesForOneTime_IsOfferedNoLastingYes(AskedFor asked) => Assert.Null(AgentYes.First(Ask(asked), _vault, _now));
 
     [Theory]
     [InlineData(AskedFor.Command, YesSize.Environment)]
     [InlineData(AskedFor.Read, YesSize.Key)]
-    [InlineData(AskedFor.Trash, YesSize.Project)]
-    [InlineData(AskedFor.DeleteForever, YesSize.Key)]
     [InlineData(AskedFor.Pick, YesSize.Key)]
     public void ACardStartsWith(AskedFor asked, YesSize size) => Assert.Equal(size, AgentYes.First(Ask(asked), _vault, _now)!.Size);
 
@@ -242,7 +236,6 @@ public sealed class AgentYesTests : IDisposable
         AccessPlace place = new() { Vault = _vault.Current.Vault, Project = dev.ProjectId, Stage = dev.EnvironmentId, Names = new ProjectNames(dev.Project, dev.Environment) };
         _vault.Keep(_vault.Current.With(new AccessSentence(AccessStatement.NewId(), _claude, AccessActions.Make, place, null, AccessRule.Block)));
         var terms = YesTerms.Of(AgentYes.First(Ask(AskedFor.Command), _vault, _now)! with { Size = YesSize.Project }, _vault, _now);
-        Assert.Empty(terms.Switches);
         _vault.Keep(terms);
         _vault.Key("shopfront", "later", "PORT");
 
@@ -251,6 +244,47 @@ public sealed class AgentYesTests : IDisposable
         Assert.Equal(AccessRule.Ask, Making("later"));
 
         AccessRule Making(string environment) => (Ask(AskedFor.Make) with { In = _vault.Place("shopfront", environment) }).Decide(_vault.Current, _now).Answer;
+    }
+
+    /// <summary>A yes for keys from two environments covers both and no third, and its card says both.</summary>
+    [Theory]
+    [InlineData("blog", "dev", "shopfront dev and blog dev keys")]
+    [InlineData("shopfront", "production", "shopfront dev and production keys")]
+    public void AYesForTwoEnvironments_CoversBoth(string project, string environment, string covers)
+    {
+        var (other, left) = project == "blog" ? (_blog, _production) : (_production, _blog);
+        var ask = Ask(AskedFor.Command) with { In = null, Keys = [_database with { In = _vault.Place("shopfront", "dev") }, other with { In = _vault.Place(project, environment) }] };
+
+        Assert.Equal([YesSize.Environment], AgentYes.Sizes(ask, _vault, _now));
+        var terms = YesTerms.Of(AgentYes.First(ask, _vault, _now)!, _vault, _now);
+        Assert.Equal(covers, Text(YesWords.Rows(terms, _now), YesPart.Covers));
+        _vault.Keep(terms);
+
+        Assert.Equal(AccessRule.Allow, ask.Decide(_vault.Current, _now).Answer);
+        Assert.Equal((AccessRule.Allow, AccessRule.Allow, AccessRule.Ask), (Of(_resend), Of(other), Of(left)));
+
+        AccessRule Of(AskedKey key) => _vault.Current.Request(_claude, AccessActions.Commands, key.Item!, key.Field, key.Kind)!.Decide(_now).Answer;
+    }
+
+    /// <summary>The strictest environment holds for all of the keys, and one that is never used offers no Always allow.</summary>
+    [Fact]
+    public void ANeverInOneOfTwoEnvironments_HoldsForBoth()
+    {
+        var blog = _vault.Place("blog", "dev");
+        var ask = Ask(AskedFor.Command) with { In = null, Keys = [_database with { In = _vault.Place("shopfront", "dev") }, _blog with { In = blog }] };
+        _vault.Keep(_vault.Current.With(new AccessSentence("never", _claude, AccessActions.Use, new AccessPlace { Vault = _vault.Current.Vault, Project = blog.ProjectId, Stage = blog.EnvironmentId }, null, AccessRule.Block)));
+
+        Assert.Equal(AccessRule.Block, ask.Decide(_vault.Current, _now).Answer);
+        Assert.Equal(AccessRule.Block, (ask with { Keys = [.. ask.Keys.Reverse()] }).Decide(_vault.Current, _now).Answer);
+    }
+
+    [Fact]
+    public void KeysFromThreeEnvironments_AndSeveralValues_AreOfferedNoLastingYes()
+    {
+        AskedKey[] keys = [_database with { In = _vault.Place("shopfront", "dev") }, _production with { In = _vault.Place("shopfront", "production") }, _blog with { In = _vault.Place("blog", "dev") }];
+
+        Assert.Null(AgentYes.First(Ask(AskedFor.Command) with { In = null, Keys = keys }, _vault, _now));
+        Assert.Null(AgentYes.First(Ask(AskedFor.Command) with { For = AskedFor.Read }, _vault, _now));
     }
 
     private AgentAsk Ask(AskedFor asked) => new(_claude, "Claude Code", asked, asked switch
