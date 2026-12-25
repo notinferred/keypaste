@@ -234,10 +234,10 @@ public sealed class EnvProfilesTests : IDisposable
         using var entries = new EntriesViewModel(_session, _countdown);
 
         entries.Selected = entries.Rows.Single(row => row.GroupPath == "env/acme-api" && row.Title == "variables prod");
-        Assert.Equal("kp:///env/acme-api/variables%20prod", entries.Detail!.Reference);
+        Assert.Matches("^kp:///env/acme-api/variables%20prod[?]id=[0-9A-F]{32}$", entries.Detail!.Reference);
 
         entries.Selected = entries.Rows.Single(row => row.Title == "example");
-        Assert.Equal("kp:///example", entries.Detail!.Reference);
+        Assert.Matches("^kp:///example[?]id=[0-9A-F]{32}$", entries.Detail!.Reference);
     }
 
     [Fact]

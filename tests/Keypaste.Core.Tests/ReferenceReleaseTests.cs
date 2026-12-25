@@ -2,6 +2,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AutoType;
+using Keypaste.Core.Editing;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
@@ -285,6 +286,24 @@ public sealed class ReferenceReleaseTests : IDisposable
         }
 
         Assert.Equal(0, _channel.Asked);
+    }
+
+    /// <summary>What Copy reference puts on the clipboard works wherever a person may paste a reference: a field, a project's variable, a share and a run.</summary>
+    [Fact]
+    public void A_copied_reference_works_in_a_field_a_variable_a_share_and_a_run()
+    {
+        var copied = KpReferences.ForEntry(_stripe with { Uuid = _vault.EntryUuid(_stripe) })!;
+        SetFields field = new(_demo, [new FieldWrite("PASTED", copied)]);
+
+        Assert.True(field.TryValidate(out var reason), reason);
+        Assert.True(_vault.SetFields(_demo, field.Fields));
+        Assert.Null(new EnvStore(_vault).Set("pasted", "dev", "API_KEY", copied).Refusal);
+        _vault.Save();
+
+        Assert.Equal(_password, _vault.FollowReference(_demo, "PASTED")!.Value);
+        Assert.Equal(_password, Assert.Single(EnvResolution.Resolve(_vault, "pasted", "dev", _clock).Variables).Value);
+        Assert.Equal(_stripe, ShareTarget.Resolve(_vault, copied, out _));
+        Assert.Equal(_password, Assert.Single(Resolve($"KEY={copied}\n").Variables).Value);
     }
 
     [Theory]

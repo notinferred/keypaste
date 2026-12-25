@@ -6,7 +6,7 @@ namespace Keypaste.Core.Internal;
 
 internal sealed partial class KeePassInterop
 {
-    private const string _referenceRefused = "is a reference keypaste doesn't follow; only one that holds its item's ID is followed, so choose the item again in keypaste";
+    private const string _referenceRefused = "is a reference keypaste doesn't follow; only one that holds its item's ID is followed, so link it again or type its value in keypaste";
 
     /// <summary>
     /// Follows a field whose whole value is a reference, through every reference its source holds, to the first field that holds a value,
