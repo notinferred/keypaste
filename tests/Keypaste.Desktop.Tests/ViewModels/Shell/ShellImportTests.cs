@@ -362,6 +362,7 @@ public sealed class ShellImportTests : IDisposable
         Assert.Null(shell.ImportSheet);
         var beta = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
         Assert.Equal("beta", beta.Name);
+        Eventually.Holds(() => beta.IsImporting, TimeSpan.FromSeconds(10), "the import never opened");
         Assert.True(beta.Import!.Lines.Single(line => line.Name == "SHARED").IsReplacing);
         Assert.Equal(("alpha-kept", "beta-kept"), (Kept("alpha"), Kept("beta")));
     }
@@ -410,7 +411,7 @@ public sealed class ShellImportTests : IDisposable
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
         Assert.Equal("first", project.Name);
-        Assert.True(project.IsImporting);
+        Eventually.Holds(() => project.IsImporting, TimeSpan.FromSeconds(10), "the import never opened");
         Assert.Empty(ProjectCatalog.Read(_session.Unlocked!).Projects);
     }
 

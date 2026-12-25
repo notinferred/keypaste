@@ -49,6 +49,7 @@ internal sealed class TableCellView : Border
 
         Cell?.Changed -= OnCellChanged;
         Cell = cell;
+        DataContext = cell;
         Opened?.Hide();
 
         if (cell is not null)

@@ -381,7 +381,9 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
     private string? Filled(TableCell cell)
     {
-        var value = cell.Read();
+        // A reference no one can follow has no value, and what is stored says why.
+        var read = cell.Read();
+        var value = read ?? (cell is { Draft: null, Saved.Source: { } stored } ? _session.Read(vault => vault.ReadField(stored.HeldBy, stored.Field), null) : null);
 
         // What is typed here and in no item yet has no item's fields to fill it in from.
         if (value is null || (cell.Login?.Item ?? (cell.Draft is null ? cell.Saved.Source?.HeldBy : null)) is not { } item)
@@ -393,8 +395,8 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
         try
         {
-            using var read = _session.Read();
-            fill = read.Vault?.FillPlaceholders(item, value);
+            using var open = _session.Read();
+            fill = open.Vault?.FillPlaceholders(item, value);
         }
         catch (VaultException e)
         {
@@ -408,7 +410,7 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             return null;
         }
 
-        return fill?.Value ?? Unread();
+        return read is null ? Unread() : fill?.Value ?? Unread();
 
         string? Unread()
         {

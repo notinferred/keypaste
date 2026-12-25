@@ -3,6 +3,8 @@
              xmlns:res="using:Keypaste.Desktop.Resources"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+             xmlns:shellvm="using:Keypaste.Desktop.ViewModels.Shell"
              xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
              x:Class="Keypaste.Desktop.Views.Projects.ProjectView"
              x:DataType="vm:EnvProjectViewModel">
@@ -12,8 +14,9 @@
   <DockPanel Classes="project">
     <Grid x:Name="ProjectHead" DockPanel.Dock="Top" Classes="project-head" ColumnDefinitions="*,Auto">
       <Panel HorizontalAlignment="Left">
-        <TextBlock x:Name="ProjectTitle" Classes="project-title mono" Text="{Binding DisplayName}" IsVisible="{Binding !IsNarrow}" />
-        <Panel IsVisible="{Binding IsNarrow}">
+        <TextBlock x:Name="ProjectTitle" Classes="project-title mono" Text="{Binding DisplayName}" IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsSidebar, FallbackValue=True}" />
+        <!-- Over the rail, which lists no projects, the name opens their menu. -->
+        <Panel IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsRail, FallbackValue=False}">
           <projects:ProjectSwitcher x:Name="Switcher" Classes="in-pane" DataContext="{Binding $parent[projects:EnvSetsView].DataContext}" />
         </Panel>
       </Panel>
@@ -81,44 +84,48 @@
           </StackPanel>
         </Panel>
 
-        <Grid x:Name="TableTools" DockPanel.Dock="Top" Classes="table-tools" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" IsVisible="{Binding ShowsTable}">
-          <ctl:SearchField x:Name="FindKey" Classes="find-key" Text="{Binding Query}" PlaceholderText="{x:Static res:Strings.FindAKey}" AutomationProperties.Name="{x:Static res:Strings.FindAKey}" />
-          <Border Grid.Column="1" Classes="table-filter" AutomationProperties.Name="{x:Static res:Strings.WhichKeysShow}">
-            <StackPanel Orientation="Horizontal">
-              <ToggleButton x:Name="ShowAll" Classes="table-tab" Content="{x:Static res:Strings.AllKeys}" IsChecked="{Binding ShowsAll, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.All}" />
-              <ToggleButton x:Name="ShowMissing" Classes="table-tab" IsChecked="{Binding ShowsMissing, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.Missing}" AutomationProperties.Name="{Binding MissingLabel}">
-                <StackPanel Classes="tab-count">
-                  <TextBlock Text="{x:Static res:Strings.ValueMissing}" />
-                  <TextBlock Classes="missing-count" Text="{Binding MissingCount}" IsVisible="{Binding HasMissing}" />
-                </StackPanel>
-              </ToggleButton>
-              <ToggleButton x:Name="ShowSame" Classes="table-tab" Content="{x:Static res:Strings.SameSecret}" IsVisible="{Binding HasSeveral}" IsChecked="{Binding ShowsSame, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.SameSecret}" />
-            </StackPanel>
-          </Border>
-          <Button x:Name="ChooseEnvironments" Grid.Column="2" Classes="ghost" IsVisible="{Binding !IsNarrow}">
-            <StackPanel Classes="icon-words">
-              <TextBlock Text="{Binding EnvironmentsLabel}" />
-              <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
-            </StackPanel>
-            <Button.Flyout>
-              <ctl:Popover Placement="BottomEdgeAlignedLeft" VerticalOffset="{StaticResource KpTablePopoverGap}">
-                <projects:EnvironmentsMenu />
-              </ctl:Popover>
-            </Button.Flyout>
-          </Button>
-          <Button x:Name="ImportEnv" Grid.Column="4" Classes="ghost" Command="{Binding $parent[projects:ProjectView].((vm:EnvProjectViewModel)DataContext).ImportFileCommand, FallbackValue={x:Null}}">
-            <StackPanel Classes="icon-words">
-              <ctl:KpIcon Icon="upload" />
-              <TextBlock Text="{x:Static res:Strings.ImportEnv}" />
-            </StackPanel>
-          </Button>
-          <Button x:Name="NewKey" Grid.Column="5" Classes.primary="{Binding AsksForAKey}" Command="{Binding AddKeyCommand}">
-            <StackPanel Classes="icon-words">
-              <ctl:KpIcon Icon="plus" />
-              <TextBlock Text="{x:Static res:Strings.NewKeyLabel}" />
-            </StackPanel>
-          </Button>
-        </Grid>
+        <ctl:TwoEnds x:Name="TableTools" DockPanel.Dock="Top" Classes="table-tools" IsVisible="{Binding ShowsTable}">
+          <StackPanel Classes="tools">
+            <ctl:SearchField x:Name="FindKey" Classes="find-key" Text="{Binding Query}" PlaceholderText="{x:Static res:Strings.FindAKey}" AutomationProperties.Name="{x:Static res:Strings.FindAKey}" />
+            <Border Classes="table-filter" AutomationProperties.Name="{x:Static res:Strings.WhichKeysShow}">
+              <StackPanel Orientation="Horizontal">
+                <ToggleButton x:Name="ShowAll" Classes="table-tab" Content="{x:Static res:Strings.AllKeys}" IsChecked="{Binding ShowsAll, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.All}" />
+                <ToggleButton x:Name="ShowMissing" Classes="table-tab" IsChecked="{Binding ShowsMissing, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.Missing}" AutomationProperties.Name="{Binding MissingLabel}">
+                  <StackPanel Classes="tab-count">
+                    <TextBlock Text="{x:Static res:Strings.ValueMissing}" />
+                    <TextBlock Classes="missing-count" Text="{Binding MissingCount}" IsVisible="{Binding HasMissing}" />
+                  </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="ShowSame" Classes="table-tab" Content="{x:Static res:Strings.SameSecret}" IsVisible="{Binding HasSeveral}" IsChecked="{Binding ShowsSame, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.SameSecret}" />
+              </StackPanel>
+            </Border>
+            <Button x:Name="ChooseEnvironments" Classes="ghost" IsVisible="{Binding !IsNarrow}">
+              <StackPanel Classes="icon-words">
+                <TextBlock Text="{Binding EnvironmentsLabel}" />
+                <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+              </StackPanel>
+              <Button.Flyout>
+                <ctl:Popover Placement="BottomEdgeAlignedLeft" VerticalOffset="{StaticResource KpTablePopoverGap}">
+                  <projects:EnvironmentsMenu />
+                </ctl:Popover>
+              </Button.Flyout>
+            </Button>
+          </StackPanel>
+          <StackPanel Classes="tools">
+            <Button x:Name="ImportEnv" Classes="ghost" Command="{Binding $parent[projects:ProjectView].((vm:EnvProjectViewModel)DataContext).ImportFileCommand, FallbackValue={x:Null}}">
+              <StackPanel Classes="icon-words">
+                <ctl:KpIcon Icon="upload" />
+                <TextBlock Text="{x:Static res:Strings.ImportEnv}" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="NewKey" Classes.primary="{Binding AsksForAKey}" Command="{Binding AddKeyCommand}">
+              <StackPanel Classes="icon-words">
+                <ctl:KpIcon Icon="plus" />
+                <TextBlock Text="{x:Static res:Strings.NewKeyLabel}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </ctl:TwoEnds>
 
         <Grid Classes="table-area" RowDefinitions="Auto,*" IsVisible="{Binding ShowsTable}">
           <projects:TableGrid x:Name="Table" Grid.RowSpan="2" VerticalAlignment="Top" />

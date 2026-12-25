@@ -516,7 +516,7 @@ public sealed class EnvStore(Vault vault)
             return new EnvRemoval(EnvRemoveOutcome.Refused, source, $"{unwritable} ({EntryName.Shown(source.Entry)})");
         }
 
-        if (HoldsOnly(holding[0].Entry, key) && KeepsEveryStage(snapshot, holding[0].Entry) && _vault.RecyclesItems)
+        if (LeavesNothing(snapshot, holding[0].Entry, key))
         {
             return _vault.RemoveEntry(source.Entry) == DeletionOutcome.Recycled
                 ? new EnvRemoval(EnvRemoveOutcome.ItemTrashed, source, string.Empty)
@@ -527,6 +527,10 @@ public sealed class EnvStore(Vault vault)
             ? new EnvRemoval(EnvRemoveOutcome.FieldRemoved, source, string.Empty)
             : new EnvRemoval(EnvRemoveOutcome.NothingMatched, null, string.Empty);
     }
+
+    /// <summary>Whether an item goes to Trash with its one variable: it holds nothing else, and no stage is lost with it.</summary>
+    internal bool LeavesNothing(EnvSnapshot snapshot, EnvEntry holder, string key) =>
+        _vault.RecyclesItems && HoldsOnly(holder, key) && KeepsEveryStage(snapshot, holder);
 
     /// <summary>Whether an item holds nothing but the one field: no standard value, no other custom field and no attachment.</summary>
     private bool HoldsOnly(EnvEntry holder, string key) =>

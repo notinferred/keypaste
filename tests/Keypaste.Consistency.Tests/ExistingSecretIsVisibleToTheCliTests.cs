@@ -166,9 +166,9 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         screen.Model.OpenCommand.Execute("billing");
         var project = screen.Model.OpenProject!;
 
-        project.Table.BeginEdit(project.Table.Find("STRIPE_KEY")!["dev"]);
-        project.Table.EditText!.Clear();
-        await project.Table.EditText.Paste();
+        project.Table.AddKey("STRIPE_KEY");
+        await project.Table.NewKey!.ValueFor("dev").Paste();
+        Assert.True(project.Table.FinishNewKey());
         await project.Table.SaveAllAsync();
 
         Assert.Null(screen.Model.Error);

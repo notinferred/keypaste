@@ -206,6 +206,9 @@ public static class ProjectTableEdit
     {
         foreach (var member in HoldersOf(vault.ReadEnvSnapshot(), project, key, environment))
         {
+            // Read again, as each one that went may have been another's company in its environment.
+            var snapshot = vault.ReadEnvSnapshot();
+
             if (member.IsFile)
             {
                 throw new VaultException($"{key} in {environment} is a file. Remove it from its item.");
@@ -217,7 +220,7 @@ public static class ProjectTableEdit
             {
                 Detach(vault, member, project, environment);
             }
-            else if (member.Entry.VariableFields(project).Count() == 1 && member.Entry.Files.Count == 0 && member.Entry.FieldNames.Count == 1 && vault.RecyclesItems)
+            else if (new EnvStore(vault).LeavesNothing(snapshot, member.Entry, member.Field))
             {
                 vault.RemoveEntry(item);
             }

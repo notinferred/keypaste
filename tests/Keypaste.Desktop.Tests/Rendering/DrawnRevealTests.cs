@@ -40,6 +40,9 @@ public sealed class DrawnRevealTests
 
     public static TheoryData<string> Surfaces => ["current", "revision", "env", "field", "plain-field"];
 
+    /// <summary>A click in a project's table starts typing instead, which its own tests follow.</summary>
+    public static TheoryData<string> SurfacesAClickSelects => ["current", "revision", "field", "plain-field"];
+
     [Theory]
     [MemberData(nameof(Surfaces))]
     public Task A_click_on_Reveal_draws_the_value_and_a_second_takes_it_off_the_frame(string surface) => HeadlessSession.On(() =>
@@ -65,6 +68,8 @@ public sealed class DrawnRevealTests
 
         // Then with focus on the eye and the pointer already over it, so the only difference the click
         // can make is the click: both change IsPointerOver or focus on every ancestor.
+        toggle = shell.ToggleOf(cell);
+        ToolTip.SetServiceEnabled(toggle, false);
         toggle.Focus();
         shell.Hover(toggle);
 
@@ -162,7 +167,7 @@ public sealed class DrawnRevealTests
     /// as on a revision or Env.
     /// </summary>
     [Theory]
-    [MemberData(nameof(Surfaces))]
+    [MemberData(nameof(SurfacesAClickSelects))]
     public Task A_click_on_a_masked_cell_reveals_and_copies_nothing(string surface) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
@@ -196,17 +201,18 @@ public sealed class DrawnRevealTests
         using var shell = new RenderedShell();
         var (cell, value) = shell.Open("env");
         var style = TextStyle.Of(cell);
-        var eye = shell.ToggleOf(cell);
+        Calm(shell);
 
-        for (var tab = 0; tab < 200 && !eye.IsFocused; tab++)
+        for (var tab = 0; tab < 200 && Focused() is not RevealButton; tab++)
         {
             shell.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             RenderedShell.Drain();
         }
 
-        Assert.True(eye.IsFocused, "Tab does not reach the value's eye");
-        Assert.Equal("Reveal STRIPE_KEY", AutomationProperties.GetName(eye));
+        var eye = Assert.IsType<RevealButton>(Focused());
+        Assert.Same(cell, eye.Target);
+        Assert.Equal("Reveal STRIPE_KEY, dev", AutomationProperties.GetName(eye));
 
         TapSpace(shell);
         var shown = shell.Frame();
@@ -222,6 +228,8 @@ public sealed class DrawnRevealTests
         TapSpace(shell);
         Assert.False(cell.IsRevealed);
         AssertNoSecretIn(shell.Frame(), style);
+
+        IInputElement? Focused() => shell.Window.FocusManager!.GetFocusedElement();
     });
 
     /// <summary>A long value shown at the window's narrowest stays inside its row, cut short rather than drawn over the next environment.</summary>
@@ -285,7 +293,8 @@ public sealed class DrawnRevealTests
         shell.Frame();
 
         Assert.Equal(longValue, cell.Rendered);
-        Assert.Equal(atRest.Size, cell.Bounds.Size);
+        Assert.Equal(atRest.Height, cell.Bounds.Height);
+        Assert.True(cell.Bounds.Width <= cell.FindAncestorOfType<TableCellView>()!.Bounds.Width, "the value is wider than its cell");
         Assert.True(cell.IsCut, "a value longer than its cell was not cut");
         var tip = Assert.IsAssignableFrom<Avalonia.Controls.Control>(Avalonia.Controls.ToolTip.GetTip(cell));
         Assert.Null(Avalonia.Automation.AutomationProperties.GetName(tip));

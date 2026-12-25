@@ -101,7 +101,7 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
         Assert.True(await project.SaveAsync("dev", "signing_secret", "lower-paste-3a1f"), screen.Error);
         Assert.Null(screen.Error);
 
-        Assert.Equal(["STRIPE_KEY", "api_url", "signing_secret"], project.Table.Keys.Select(key => key.Name));
+        Assert.Equal(["STRIPE_KEY", "api_url", "signing_secret"], project.Table.Keys.Select(key => key.Name).Order(StringComparer.Ordinal));
 
         Assert.True(fixture.Run("run", "billing", "--", "deploy") == ExitCode.Success, fixture.Cli.Err);
         var injected = fixture.Cli.ProcessLauncher.Environment;

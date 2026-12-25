@@ -11,7 +11,6 @@
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
   <data name="ActualSize" xml:space="preserve"><value>Actual size</value></data>
   <data name="AddField" xml:space="preserve"><value>Add field</value></data>
-  <data name="AddItem" xml:space="preserve"><value>Add item…</value></data>
   <data name="AddTag" xml:space="preserve"><value>Add tag</value></data>
   <data name="AgentAccess" xml:space="preserve"><value>Agents</value></data>
   <data name="Agents" xml:space="preserve"><value>Agents</value></data>
@@ -143,7 +142,6 @@
   <data name="Empty" xml:space="preserve"><value>(empty)</value></data>
   <data name="EmptyTrash" xml:space="preserve"><value>Empty Trash</value></data>
   <data name="EnterFullScreen" xml:space="preserve"><value>Enter full screen</value></data>
-  <data name="StageName" xml:space="preserve"><value>Stage name</value></data>
   <data name="Projects" xml:space="preserve"><value>Projects</value></data>
   <data name="ProjectsMenu" xml:space="preserve"><value>Projects menu</value></data>
   <data name="Expires" xml:space="preserve"><value>Expires</value></data>
@@ -504,7 +502,6 @@
   <data name="ShowEachKey" xml:space="preserve"><value>Show each key</value></data>
   <data name="ShowEachKeyInValue" xml:space="preserve"><value>Show each key in {0}</value></data>
   <data name="StageLabel" xml:space="preserve"><value>Stage</value></data>
-  <data name="ApprovalRequired" xml:space="preserve"><value>Approval required</value></data>
   <data name="ValuesTagValueIsntAStageName" xml:space="preserve"><value>{0}'s tag {1} isn't an environment's name, so no environment reads it</value></data>
   <data name="ChangeToValue" xml:space="preserve"><value>Change to {0}</value></data>
   <data name="NoneWord" xml:space="preserve"><value>None</value></data>
@@ -1794,7 +1791,6 @@
   <data name="AlreadyTheSameValue" xml:space="preserve"><value>{0} keys already the same</value></data>
   <data name="LinesLeftOutValueOne" xml:space="preserve"><value>{0} line couldn’t be read and is left out.</value></data>
   <data name="LinesLeftOutValue" xml:space="preserve"><value>{0} lines couldn’t be read and are left out.</value></data>
-  <data name="CountMissingValueOne" xml:space="preserve"><value>{0} missing</value></data>
   <data name="CountMissingValue" xml:space="preserve"><value>{0} missing</value></data>
   <data name="EnvFilesUpdatedValueOne" xml:space="preserve"><value>{0} .env file updated. Restart the app that uses it.</value></data>
   <data name="EnvFilesUpdatedValue" xml:space="preserve"><value>{0} .env files updated. Restart the apps that use them.</value></data>

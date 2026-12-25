@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
 using Xunit;
 
@@ -236,7 +237,17 @@ public sealed class DrawnMaskTests
         var typed = WithoutCaret(shell, editor);
         Assert.True(typed.Shows(value, style, typed.Of(editor, shell.Window)), "the value is not drawn before the lock");
 
-        shell.PressLock();
+        // A person's lock asks about a project's unsaved value first, so what meets one half typed is the idle lock.
+        if (name == "CellEditor")
+        {
+            shell.Session.Lock(VaultLockReason.Idle);
+            shell.UntilLocked();
+        }
+        else
+        {
+            shell.PressLock();
+        }
+
         Assert.True(shell.IsLocked);
 
         var locked = shell.Frame();

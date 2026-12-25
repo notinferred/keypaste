@@ -1276,6 +1276,7 @@ internal sealed partial class App : Application, IDisposable
         }
         else if (shell.LockAtPersonsAct(Lock))
         {
+            OpenWindow();
             ComeForwardForPerson();
         }
     }

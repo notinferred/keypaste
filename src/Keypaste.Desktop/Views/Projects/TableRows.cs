@@ -174,7 +174,7 @@ internal sealed class TableRows(TableGrid grid) : Panel
 
     /// <summary>A cell without the lines that part it from the row above and the one before it, which stay in view while it is typed in.</summary>
     private Rect? InsideOf(string key, string environment) => PlaceOf(key, environment) is { } place
-        ? place.Deflate(new Thickness(place.Left > Columns.Name ? 1 : 0, 1, 0, 0))
+        ? place.Deflate(Token.Of<Thickness>(place.Left > Columns.Name ? "KpTableCellLine" : "KpTableRowLine"))
         : null;
 
     internal void MarkSpot()

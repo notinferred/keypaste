@@ -23,6 +23,7 @@ using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Projects;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
 using Xunit;
@@ -315,6 +316,13 @@ internal sealed class RenderedShell : IDisposable
     /// <summary>What shows and hides <paramref name="cell"/> on purpose, which every cell has: its eye. Failing here means a value cannot be reached.</summary>
     internal RevealButton ToggleOf(RevealedValue cell)
     {
+        // A project's cell builds its eye for the pointer or the keyboard in it.
+        if (cell.FindAncestorOfType<TableCellView>() is { } inTable)
+        {
+            inTable.Focus();
+            Drain();
+        }
+
         var toggles = Window.GetVisualDescendants().OfType<RevealButton>()
             .Where(toggle => toggle.IsEffectivelyVisible && (ReferenceEquals(toggle.Target, cell) || (toggle.Target is null && ReferenceEquals(toggle.TargetSource, cell.Source))));
         return Assert.Single(toggles);

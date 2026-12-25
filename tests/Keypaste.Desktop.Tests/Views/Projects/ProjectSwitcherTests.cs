@@ -12,6 +12,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Projects;
@@ -324,7 +325,7 @@ public sealed class ProjectSwitcherTests
 
         shell.Frame();
         Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).IsEmpty);
-        Assert.False(shell.Named<Border>("EnvironmentsColumn").IsVisible);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<ProjectView>(), project => project.IsEffectivelyVisible);
         Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Button>(), button => button.Name == "ProjectMenu" && button.IsEffectivelyVisible);
         Assert.Contains(shell.Window.GetVisualDescendants().OfType<EmptyState>(), empty => empty.IsEffectivelyVisible);
     });

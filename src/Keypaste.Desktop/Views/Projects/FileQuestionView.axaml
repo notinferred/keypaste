@@ -60,53 +60,59 @@
       </DataTemplate>
 
       <DataTemplate DataType="vm:HandEditsViewModel">
-        <StackPanel Classes="sheet-body" ctl:FormKeys.Cancel="{Binding Cancel}">
-          <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{x:Static res:Strings.SomeoneChangedEnv}" ctl:MachineRuns.Words=".env" ctl:Announcer.Says="{x:Static res:Strings.SomeoneChangedEnv}" />
-          <TextBlock Classes="caption mono hand-file" TextWrapping="Wrap" Text="{Binding File}" />
-          <ctl:BoxedTable>
-            <ScrollViewer Classes="import-lines" HorizontalScrollBarVisibility="Disabled">
-              <StackPanel>
-                <Border Classes="hand-head">
-                  <Grid ColumnDefinitions="*,*">
-                    <TextBlock Classes="caption" Text="{x:Static res:Strings.InKeypaste}" />
-                    <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.InTheFile}" />
-                  </Grid>
-                </Border>
-                <ItemsControl x:Name="HandRows" ItemsSource="{Binding Rows}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:HandEditRow">
-                      <Border Classes="import-line two">
-                        <Grid ColumnDefinitions="Auto,*,*" RowDefinitions="Auto,Auto">
-                          <ctl:KpIcon Icon="{Binding Icon}" />
-                          <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                          <projects:TableValueView Grid.Row="1" Grid.Column="1" DataContext="{Binding Ours}" />
-                          <projects:TableValueView Grid.Row="1" Grid.Column="2" DataContext="{Binding Theirs}" />
-                        </Grid>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </ScrollViewer>
-          </ctl:BoxedTable>
-          <Button x:Name="RevealHand" Classes="ghost sm" HorizontalAlignment="Left" Command="{Binding RevealCommand}" IsVisible="{Binding HoldsSecrets}">
-            <StackPanel Classes="icon-words">
-              <ctl:KpIcon Classes="small" Icon="eye" />
-              <TextBlock Text="{Binding RevealLabel}" />
-            </StackPanel>
-          </Button>
-          <StackPanel Classes="icon-words then" IsVisible="{Binding HasThen}">
-            <ctl:KpIcon Icon="refresh-cw" />
-            <TextBlock Text="{Binding Then}" ctl:MachineRuns.Words="{Binding MachineWords}" />
+        <Grid Classes="sheet-scrolls" RowDefinitions="Auto,*,Auto" ctl:FormKeys.Cancel="{Binding Cancel}">
+          <StackPanel Classes="hand-title">
+            <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{x:Static res:Strings.SomeoneChangedEnv}" ctl:MachineRuns.Words=".env" ctl:Announcer.Says="{x:Static res:Strings.SomeoneChangedEnv}" />
+            <TextBlock Classes="caption mono" TextWrapping="Wrap" Text="{Binding File}" />
           </StackPanel>
-          <Grid Classes="sheet-foot" ColumnDefinitions="Auto,*,Auto">
+          <ScrollViewer Grid.Row="1" Classes="sheets-scroll">
+            <StackPanel Classes="sheet-body">
+              <ctl:BoxedTable>
+                <ScrollViewer Classes="import-lines" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <Border Classes="hand-head">
+                      <Grid ColumnDefinitions="*,*">
+                        <TextBlock Classes="caption" Text="{x:Static res:Strings.InKeypaste}" />
+                        <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.InTheFile}" />
+                      </Grid>
+                    </Border>
+                    <ItemsControl x:Name="HandRows" ItemsSource="{Binding Rows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HandEditRow">
+                          <Border Classes="import-line two">
+                            <Grid ColumnDefinitions="Auto,*,*" RowDefinitions="Auto,Auto">
+                              <ctl:KpIcon Icon="{Binding Icon}" />
+                              <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                              <projects:TableValueView Grid.Row="1" Grid.Column="1" DataContext="{Binding Ours}" />
+                              <projects:TableValueView Grid.Row="1" Grid.Column="2" DataContext="{Binding Theirs}" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </ScrollViewer>
+              </ctl:BoxedTable>
+              <Button x:Name="RevealHand" Classes="ghost sm" HorizontalAlignment="Left" Command="{Binding RevealCommand}" IsVisible="{Binding HoldsSecrets}">
+                <StackPanel Classes="icon-words">
+                  <ctl:KpIcon Classes="small" Icon="eye" />
+                  <TextBlock Text="{Binding RevealLabel}" />
+                </StackPanel>
+              </Button>
+              <StackPanel Classes="icon-words then" IsVisible="{Binding HasThen}">
+                <ctl:KpIcon Icon="refresh-cw" />
+                <TextBlock Text="{Binding Then}" ctl:MachineRuns.Words="{Binding MachineWords}" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+          <Grid Grid.Row="2" Classes="sheet-foot" ColumnDefinitions="Auto,*,Auto">
             <Button Content="{x:Static res:Strings.NotNow}" Command="{Binding Cancel}" />
             <StackPanel Grid.Column="2">
               <Button x:Name="PutOursBack" Content="{x:Static res:Strings.PutKeypastesBack}" Command="{Binding PutBack}" />
               <Button x:Name="TakeTheirs" Classes="primary" Content="{x:Static res:Strings.TakeIntoKeypaste}" Command="{Binding Take}" />
             </StackPanel>
           </Grid>
-        </StackPanel>
+        </Grid>
       </DataTemplate>
     </ContentControl.DataTemplates>
   </ContentControl>

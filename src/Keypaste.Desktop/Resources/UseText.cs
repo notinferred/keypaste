@@ -1335,7 +1335,7 @@ internal static class UseText
 
     internal static string LinesLeftOut(int count) => Plural(count, Strings.LinesLeftOutValueOne, Strings.LinesLeftOutValue);
 
-    internal static string CountMissing(int count) => Plural(count, Strings.CountMissingValueOne, Strings.CountMissingValue);
+    internal static string CountMissing(int count) => string.Format(CultureInfo.CurrentCulture, Strings.CountMissingValue, Count(count));
 
     internal static string EnvFilesUpdated(int count) => Plural(count, Strings.EnvFilesUpdatedValueOne, Strings.EnvFilesUpdatedValue);
     internal static string From(string place) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromValue, place);

@@ -45,7 +45,6 @@ public static class Strings
     public static string AddEnvToGitignoreFirst => Manager.GetString("AddEnvToGitignoreFirst", CultureInfo.CurrentUICulture)!;
     public static string AddField => Manager.GetString("AddField", CultureInfo.CurrentUICulture)!;
     public static string AddFieldLabel => Manager.GetString("AddFieldLabel", CultureInfo.CurrentUICulture)!;
-    public static string AddItem => Manager.GetString("AddItem", CultureInfo.CurrentUICulture)!;
     public static string AddKey => Manager.GetString("AddKey", CultureInfo.CurrentUICulture)!;
     public static string AddKeyFile => Manager.GetString("AddKeyFile", CultureInfo.CurrentUICulture)!;
     public static string AddKeyNamedValue => Manager.GetString("AddKeyNamedValue", CultureInfo.CurrentUICulture)!;
@@ -134,7 +133,6 @@ public static class Strings
     public static string Any => Manager.GetString("Any", CultureInfo.CurrentUICulture)!;
     public static string ApiKeys => Manager.GetString("ApiKeys", CultureInfo.CurrentUICulture)!;
     public static string Apply => Manager.GetString("Apply", CultureInfo.CurrentUICulture)!;
-    public static string ApprovalRequired => Manager.GetString("ApprovalRequired", CultureInfo.CurrentUICulture)!;
     public static string AsXAgentsDontGetY => Manager.GetString("AsXAgentsDontGetY", CultureInfo.CurrentUICulture)!;
     public static string AsXYGetsZWithoutAsking => Manager.GetString("AsXYGetsZWithoutAsking", CultureInfo.CurrentUICulture)!;
     public static string AsXYIsAskedForZ => Manager.GetString("AsXYIsAskedForZ", CultureInfo.CurrentUICulture)!;
@@ -337,7 +335,6 @@ public static class Strings
     public static string CouldntReadFileValue => Manager.GetString("CouldntReadFileValue", CultureInfo.CurrentUICulture)!;
     public static string CouldntSaveTheUpgradeCheckTheFileCanBeWritten => Manager.GetString("CouldntSaveTheUpgradeCheckTheFileCanBeWritten", CultureInfo.CurrentUICulture)!;
     public static string CountMissingValue => Manager.GetString("CountMissingValue", CultureInfo.CurrentUICulture)!;
-    public static string CountMissingValueOne => Manager.GetString("CountMissingValueOne", CultureInfo.CurrentUICulture)!;
     public static string CrashReports => Manager.GetString("CrashReports", CultureInfo.CurrentUICulture)!;
     public static string CrashReportsWaiting => Manager.GetString("CrashReportsWaiting", CultureInfo.CurrentUICulture)!;
     public static string CrashReportsWaitingOne => Manager.GetString("CrashReportsWaitingOne", CultureInfo.CurrentUICulture)!;
@@ -1424,7 +1421,6 @@ public static class Strings
     public static string Stage => Manager.GetString("Stage", CultureInfo.CurrentUICulture)!;
     public static string StageIsntProtected => Manager.GetString("StageIsntProtected", CultureInfo.CurrentUICulture)!;
     public static string StageLabel => Manager.GetString("StageLabel", CultureInfo.CurrentUICulture)!;
-    public static string StageName => Manager.GetString("StageName", CultureInfo.CurrentUICulture)!;
     public static string Stages => Manager.GetString("Stages", CultureInfo.CurrentUICulture)!;
     public static string StagesInProjectValue => Manager.GetString("StagesInProjectValue", CultureInfo.CurrentUICulture)!;
     public static string StagesInProjectsValue => Manager.GetString("StagesInProjectsValue", CultureInfo.CurrentUICulture)!;

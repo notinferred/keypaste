@@ -10,6 +10,9 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <summary>What a .env brings, before any of it is saved: which environments get its values, which only its names, and what it replaces. It holds the file's values until it is closed.</summary>
 internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposable
 {
+    /// <summary>The file's own name, the same in every language.</summary>
+    internal const string EnvFile = ".env";
+
     private readonly ProjectTableViewModel _table;
     private readonly List<(string Key, SecretField Value, string Mark, bool IsHidden)> _read = [];
 

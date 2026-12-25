@@ -489,7 +489,7 @@ public sealed class IconRailTests
     [Theory]
     [InlineData(100)]
     [InlineData(200)]
-    public Task A_projects_note_keeps_the_name_it_points_to_beside_the_rail(int percent) => HeadlessSession.On(() =>
+    public Task A_projects_table_draws_its_keys_whole_and_over_nothing_beside_the_rail(int percent) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(percent);
         using var shell = new RenderedShell("keypaste-rail-env-note-", vault =>
@@ -501,8 +501,12 @@ public sealed class IconRailTests
         shell.Shell.SelectedSidebarRow = shell.Shell.ProjectRowNamed("billing");
         shell.Frame();
 
-        var note = shell.Window.GetVisualDescendants().OfType<TextBlock>().First(block => block.IsEffectivelyVisible && block.Text == "set in staging");
-        Assert.All(note.TextLayout.TextLines, line => Assert.False(line.HasCollapsed, "the note is cut"));
+        foreach (var key in new[] { "SHARED", "OTHER" })
+        {
+            var name = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.IsEffectivelyVisible && block.Text == key);
+            Assert.All(name.TextLayout.TextLines, line => Assert.False(line.HasCollapsed, $"{key} is cut"));
+        }
+
         var overprints = ReachableControls.Problems(shell.Window).Where(problem => problem.Contains("overprints", StringComparison.Ordinal)).ToList();
         Assert.True(overprints.Count == 0, string.Join(Environment.NewLine, overprints));
     });

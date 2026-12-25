@@ -57,7 +57,7 @@ public sealed class DeleteProjectTests
 
         screen.OpenProject.BeginDeleteCommand.Press();
 
-        Assert.Equal("2 stages, 2 variables", screen.OpenProject.Removal!.Rows[0].Amount);
+        Assert.Equal("2 environments, 2 keys", screen.OpenProject.Removal!.Rows[0].Amount);
     });
 
     /// <summary>A vault that keeps no Trash loses the typed values for good, so the sheet says so.</summary>
