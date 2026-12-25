@@ -445,8 +445,8 @@ public sealed class RelayTests
 
         // The app has answered two more of the relay's asks of where its request stands since the owner listened, each still waiting.
         var since = answered.Timers;
-        Eventually.Holds(() => answered.Timers >= since + 2, _wait, "the relay stopped asking where its request stands");
-        Assert.False(asking.IsCompleted, "the relay finished a request on an unlock that was not done for it");
+        Eventually.Holds(() => answered.Timers >= since + 2, _wait, () => $"the relay stopped asking where its request stands; {EndOf(asking)}");
+        Assert.False(asking.IsCompleted, $"the relay finished a request on an unlock that was not done for it; {EndOf(asking)}");
         unlocks.Refused();
         var answer = await asking.WaitAsync(_wait, Token);
 
@@ -466,7 +466,7 @@ public sealed class RelayTests
         rig.Owner.ListReply = new BrowserListReply(BrowserOutcome.Done, string.Empty) { Site = "github.com", Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada")] };
 
         var asking = await app.HoldAsync();
-        Eventually.Holds(() => app.Left == 0 || asking.IsCompleted, _wait, "the relay stopped asking where its request stands");
+        Eventually.Holds(() => app.Left == 0 || asking.IsCompleted, _wait, () => $"the relay stopped asking where its request stands; {EndOf(asking)}");
         rig.Owner.Listen();
         app.Unlocks.Waiting.Unlocked(rig.VaultPath);
         var list = await asking.WaitAsync(_wait, Token);
@@ -484,7 +484,7 @@ public sealed class RelayTests
 
         var asking = await app.HoldAsync();
         rig.Owner.Listen();
-        Eventually.Holds(() => app.Left == 0, _wait, "the relay never asked where its request stands");
+        Eventually.Holds(() => app.Left == 0, _wait, () => $"the relay never asked where its request stands; {EndOf(asking)}");
         app.Unlocks.Refused();
         var answer = await asking.WaitAsync(_wait, Token);
 
@@ -516,7 +516,7 @@ public sealed class RelayTests
 
         var asking = await app.HoldAsync();
         rig.Owner.Listen();
-        Eventually.Holds(() => app.Left == 0, _wait, "the relay never asked where its request stands");
+        Eventually.Holds(() => app.Left == 0, _wait, () => $"the relay never asked where its request stands; {EndOf(asking)}");
         app.Dispose();
         var answer = await asking.WaitAsync(_wait, Token);
 
@@ -1326,6 +1326,14 @@ public sealed class RelayTests
 
     private static JsonObject Request(string action, string message, string nonce) =>
         new() { ["action"] = action, ["message"] = message, ["nonce"] = nonce, ["clientID"] = ExtensionClient.NewNonce() };
+
+    /// <summary>Whether a request has ended, and with which error, for a failure's message.</summary>
+    private static string EndOf(Task<Answer> asking) => asking switch
+    {
+        { IsCompletedSuccessfully: true } => $"the request had ended with error {asking.Result.ErrorCode ?? "none"}",
+        { IsCompleted: true } => $"the request had ended with {asking.Exception?.InnerException?.GetType().Name ?? "a cancellation"}",
+        _ => "the request had not ended",
+    };
 
     private static string Key() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(NaclBox.KeyLength));
 
