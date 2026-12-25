@@ -47,14 +47,13 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        Dictionary<PwUuid, PwEntry> entries = EntriesByUuid();
-        Dictionary<Guid, EnvReading> readings = ReadEnvReadings();
+        HomeItemWork work = StartWork(ReadEnvFindings());
 
         return
         [
-            .. ReadEnvFindings().Where(finding => !IsAnswered(readings, finding))
+            .. work.Findings.Where(finding => !IsAnswered(work.Readings, finding))
                 .GroupBy(finding => (finding.Home, finding.Name, finding.Print))
-                .Select(same => DifferenceOf(entries, same.MinBy(finding => finding.Set)!))
+                .Select(same => DifferenceOf(work, same.MinBy(finding => finding.Set)!))
                 .OfType<EnvDifference>()
                 .OrderBy(difference => difference.Project, StringComparer.Ordinal)
                 .ThenBy(difference => string.Join(' ', difference.Environments), StringComparer.Ordinal)
@@ -63,31 +62,49 @@ internal sealed partial class KeePassInterop
         ];
     }
 
-    /// <summary>Uses a listed value of a home item, or leaves the variable as it is, and records the answer for that value.</summary>
+    /// <summary>The value a listed difference has on the home item.</summary>
     /// <param name="difference">The difference, as <see cref="ReadEnvDifferences"/> gave it.</param>
-    /// <param name="take">Whether to use what the home item holds.</param>
-    /// <returns>Whether it still waited for an answer.</returns>
-    internal bool AnswerEnvDifference(EnvDifference difference, bool take)
+    /// <returns>The value, or null when the home item lost the variable or the difference no longer waits.</returns>
+    internal string? ReadEnvDifferenceValue(EnvDifference difference)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        HomeItemWork work = new(EntriesByUuid(), ReadEnvReadings(), ReadEnvFindings());
-        List<EnvFinding> findings = work.Findings.FindAll(finding =>
-            finding.Home == difference.Home && finding.Name == difference.Key && finding.Print == difference.Print && !IsAnswered(work.Readings, finding));
+        return WaitingFor(StartWork(ReadEnvFindings()), difference).FirstOrDefault()?.Value?.ReadString();
+    }
 
-        if (findings.Count == 0)
+    /// <summary>Records the answer for every listed value of one variable, putting one of them in use or none.</summary>
+    /// <param name="listed">The variable's differences, as <see cref="ReadEnvDifferences"/> gave them.</param>
+    /// <param name="taken">The one to use, or null to leave the variable as it is.</param>
+    /// <returns>Whether each still waited for an answer. Nothing changes otherwise.</returns>
+    internal bool AnswerEnvDifferences(IReadOnlyList<EnvDifference> listed, EnvDifference? taken)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        HomeItemWork work = StartWork(ReadEnvFindings());
+
+        if (listed.Count == 0 || listed.Any(difference => WaitingFor(work, difference).Count == 0))
         {
             return false;
         }
 
-        if (take)
+        if (taken is not null)
         {
-            Take(work, findings.MinBy(finding => finding.Set)!);
+            Take(work, WaitingFor(work, taken).MinBy(finding => finding.Set)!);
         }
 
-        Settle(work, difference.Home, difference.Key, difference.Print, byPerson: true);
+        foreach (EnvDifference difference in listed)
+        {
+            Settle(work, difference.Home, difference.Key, difference.Print, byPerson: true);
+        }
+
         return true;
     }
+
+    private HomeItemWork StartWork(List<EnvFinding> findings) =>
+        new(EntriesByUuid(), ReadEnvReadings(), findings, new(() => new ProjectPlaces(ProjectRecords.Parse(ReadProjectRecords()))));
+
+    private static List<EnvFinding> WaitingFor(HomeItemWork work, EnvDifference difference) => work.Findings.FindAll(finding =>
+        finding.Home == difference.Home && finding.Name == difference.Key && finding.Print == difference.Print && !IsAnswered(work.Readings, finding));
 
     /// <summary>Puts a home item's value in use on the variable's own item, brought back or made where there is none, or removes the variable as the home item did.</summary>
     /// <remarks>With the Trash off an item stays without the variable, whose value its history keeps, as when a person removes one (<see cref="EnvStore.Remove"/>).</remarks>
@@ -95,7 +112,8 @@ internal sealed partial class KeePassInterop
     {
         Dictionary<PwUuid, PwEntry> entries = work.Entries;
         string name = finding.Name;
-        List<PwEntry> owners = OwnersOf(entries, finding.Home, name, finding.Tags);
+        List<string> tags = TagsNow(work, finding.Home, name, finding.Tags);
+        List<PwEntry> owners = OwnersOf(work, finding.Home, name, tags);
 
         if (finding.Value is not { } value)
         {
@@ -120,11 +138,11 @@ internal sealed partial class KeePassInterop
         }
 
         PwUuid id = SplitId(finding.Home, name);
-        VariableVersion version = VersionFor(entries, finding, value);
+        VariableVersion version = VersionFor(entries, finding, value) with { Tags = tags };
 
         if ((owners.Count > 0 ? owners[0] : entries.GetValueOrDefault(id)) is not { } own)
         {
-            PwGroup group = ProjectOf(finding.Tags) is { } project ? FolderOf(project) ?? EnsureGroup(EnvConvention.GroupPath(project)) : _database.RootGroup;
+            PwGroup group = ProjectOf(tags) is { } project ? FolderOf(project) ?? EnsureGroup(EnvConvention.GroupPath(project)) : _database.RootGroup;
             PwEntry made = MakeOwnItem(group, id, name, [version], finding.Set, Now);
             StampAfter(made, [.. Deletions(_database).Where(deleted => deleted.Key.Equals(id)).Select(deleted => deleted.Value), Now]);
             Untombstone(id);
@@ -133,12 +151,21 @@ internal sealed partial class KeePassInterop
 
         if (IsInBin(own.ParentGroup))
         {
-            PwGroup back = ProjectOf(finding.Tags) is { } project ? FolderOf(project) ?? EnsureGroup(EnvConvention.GroupPath(project)) : _database.RootGroup;
+            PwGroup back = ProjectOf(tags) is { } project ? FolderOf(project) ?? EnsureGroup(EnvConvention.GroupPath(project)) : _database.RootGroup;
             own.ParentGroup.Entries.Remove(own);
             MoveInto(back, own);
+            Rejoin(own);
         }
 
         KeepRevision(own);
+
+        if (TagsOf(own) is var had && TagsNow(work, finding.Home, name, had) is var now && !now.SequenceEqual(had, StringComparer.Ordinal))
+        {
+            IdentifiedItem before = Identify(own);
+            Retag(own, now);
+            FollowTags(own, before);
+        }
+
         SetVariable(own, FieldHolding(own, name), name, version);
         MarkEdited(own);
     }
@@ -149,15 +176,15 @@ internal sealed partial class KeePassInterop
         VariableVersion? held = entries.GetValueOrDefault(ToPwUuid(finding.Home)) is { } home
             ? VersionsOf(home, finding.Name).FindLast(version => SameValue(version.Value, value))
             : null;
-        held ??= new VariableVersion(value, FieldTypeGuesser.Guess(finding.Name, value.ReadString(), true), true, new HiddenNotes([], null), finding.Tags, finding.Set);
-        return held with { Tags = finding.Tags };
+        return held ?? new VariableVersion(value, FieldTypeGuesser.Guess(finding.Name, value.ReadString(), true), true, new HiddenNotes([], null), finding.Tags, finding.Set);
     }
 
-    private EnvDifference? DifferenceOf(Dictionary<PwUuid, PwEntry> entries, EnvFinding finding)
+    private EnvDifference? DifferenceOf(HomeItemWork work, EnvFinding finding)
     {
-        List<PwEntry> owners = OwnersOf(entries, finding.Home, finding.Name, finding.Tags);
+        List<string> tags = TagsNow(work, finding.Home, finding.Name, finding.Tags);
+        List<PwEntry> owners = OwnersOf(work, finding.Home, finding.Name, tags);
 
-        if (ProjectOf(finding.Tags) is not { } project || IsInUse(owners, finding))
+        if (ProjectOf(tags) is not { } project || IsInUse(owners, finding))
         {
             return null;
         }
@@ -165,21 +192,43 @@ internal sealed partial class KeePassInterop
         PwEntry? own = owners.FirstOrDefault();
         string held = own is null ? finding.Name : FieldHolding(own, finding.Name);
 
+        // A person can put the variable's own item in another project or stage, and it is listed where it is.
+        if (own is not null && ProjectOf(TagsOf(own)) is { } elsewhere)
+        {
+            tags = TagsOf(own);
+            project = tags.Exists(tag => string.Equals(ProjectTag.Read(tag).Project, project, StringComparison.Ordinal)) ? project : elsewhere;
+        }
+
         return new EnvDifference(
             project,
-            [.. (own is null ? finding.Tags : TagsOf(own)).Select(ProjectTag.Read).Where(tag => string.Equals(tag.Project, project, StringComparison.Ordinal)).Select(tag => tag.Environment!).Distinct(StringComparer.Ordinal)],
+            [.. tags.Select(ProjectTag.Read).Where(tag => string.Equals(tag.Project, project, StringComparison.Ordinal)).Select(tag => tag.Environment!).Distinct(StringComparer.Ordinal)],
             finding.Name,
             finding.Value is null ? EnvDifferenceKind.Removed : own is null ? EnvDifferenceKind.Added : EnvDifferenceKind.Changed)
         {
             Item = own is null ? null : new EntryName(PathOf(own.ParentGroup) ?? string.Empty, own.Strings.ReadSafe(PwDefs.TitleField)) { Uuid = own.Uuid.ToHexString() },
-            Value = own?.Strings.Get(held)?.ReadString(),
+            Field = own is null ? null : held,
             Changed = own is null ? null : new DateTimeOffset(Dated(own, version => version.Strings.Get(held) ?? version.Strings.Get(finding.Name)).Last().Since),
-            EnvValue = finding.Value?.ReadString(),
             EnvChanged = new DateTimeOffset(finding.Set),
             EnvChangedAgain = finding.SetAgain > finding.Set ? new DateTimeOffset(finding.SetAgain) : null,
             Home = finding.Home,
             Print = finding.Print,
         };
+    }
+
+    /// <summary>A home item's tags with the names its project and stages have now: a rename changes the tags of a person's items, not of a <c>.env</c> item set aside or a record.</summary>
+    /// <param name="work">The pass.</param>
+    /// <param name="home">The home item.</param>
+    /// <param name="name">The variable, whose own item's links tell too, or null.</param>
+    /// <param name="tags">The tags as they were.</param>
+    private static List<string> TagsNow(HomeItemWork work, Guid home, string? name, List<string> tags)
+    {
+        List<ItemLink> links =
+        [
+            .. new[] { ToPwUuid(home), name is null ? null : SplitId(home, name) }
+                .Select(id => id is null ? null : work.Entries.GetValueOrDefault(id)).OfType<PwEntry>()
+                .SelectMany(entry => ReadIdentity(entry)?.Links ?? []),
+        ];
+        return [.. tags.Select(tag => work.Places.Value.TagNow(tag, links)).Distinct(StringComparer.Ordinal)];
     }
 
     /// <summary>Whether the variable already is what the home item says: it has the value, or is on no item where the home item lost it.</summary>
@@ -189,11 +238,12 @@ internal sealed partial class KeePassInterop
         value is null ? owners.Count == 0 : owners.Exists(owner => SameValue(owner.Strings.Get(FieldHolding(owner, name)), value));
 
     /// <summary>The items outside the Trash that hold a variable of a home item: its own, wherever it is, then any in the project's folder that is in the home item's stages.</summary>
-    private List<PwEntry> OwnersOf(Dictionary<PwUuid, PwEntry> entries, Guid home, string name, List<string> tags)
+    private List<PwEntry> OwnersOf(HomeItemWork work, Guid home, string name, List<string> tagged)
     {
+        List<string> tags = TagsNow(work, home, name, tagged);
         List<PwEntry> owners = [];
 
-        if (entries.TryGetValue(SplitId(home, name), out PwEntry? own) && !IsInBin(own.ParentGroup) && own.Strings.Exists(FieldHolding(own, name)))
+        if (work.Entries.TryGetValue(SplitId(home, name), out PwEntry? own) && !IsInBin(own.ParentGroup) && own.Strings.Exists(FieldHolding(own, name)))
         {
             owners.Add(own);
         }
@@ -222,7 +272,7 @@ internal sealed partial class KeePassInterop
         EnvReading known = work.Readings[id];
         List<string> tags = TagsWhenStaged(home);
 
-        if (ProjectOf(tags) is not { } project)
+        if (ProjectOf(tags) is null)
         {
             return;
         }
@@ -230,7 +280,7 @@ internal sealed partial class KeePassInterop
         var wasHome = WasHomeItem(home);
         var recycled = IsInBin(home.ParentGroup) || string.Equals(home.ParentGroup.Name, RecycleBinName, StringComparison.Ordinal);
         var moved = Seconds(home.LocationChanged) > known.Place;
-        var back = moved && !recycled && ReferenceEquals(home.ParentGroup, FolderOf(project));
+        var back = moved && !recycled && ProjectOf(TagsNow(work, id, null, tags)) is { } current && ReferenceEquals(home.ParentGroup, FolderOf(current));
         HashSet<string> staying = recycled ? [] : [.. VariablesOf(home).Select(field => field.Name).Except(LeavingVariables(home).Select(field => field.Name), StringComparer.Ordinal)];
 
         foreach (string name in (wasHome ? VariablesEverIn(home).Union(known.Names, StringComparer.Ordinal) : known.Names).Order(StringComparer.Ordinal).ToList())
@@ -240,7 +290,7 @@ internal sealed partial class KeePassInterop
                 continue;
             }
 
-            List<PwEntry> owners = OwnersOf(work.Entries, id, name, tags);
+            List<PwEntry> owners = OwnersOf(work, id, name, tags);
 
             // A variable first set after the split is not one removed before that.
             List<EnvFact> facts = [.. FactsOf(home, name).SkipWhile(fact => fact.Value is null && !known.HasTaken(name))];
@@ -345,7 +395,7 @@ internal sealed partial class KeePassInterop
 
         foreach (string name in work.Readings[IdOf(home)].Names.Union(WasHomeItem(home) ? VariablesEverIn(home) : [], StringComparer.Ordinal).Where(name => !work.Moved.Exists(moved => moved.Field == name && moved.Home.Uuid == home.Uuid.ToHexString())).ToList())
         {
-            if (OwnersOf(work.Entries, IdOf(home), name, tags) is [var own, ..])
+            if (OwnersOf(work, IdOf(home), name, tags) is [var own, ..])
             {
                 work.Settled.Add(SplitOf(home, name, own, FieldHolding(own, name), ProjectOf(tags)));
             }
@@ -375,7 +425,7 @@ internal sealed partial class KeePassInterop
                 : work.Entries.GetValueOrDefault(SplitId(home, name)) is { } split ? TagsOf(split) : [];
             List<KeyValuePair<string, EnvSplit>> took = [.. known.Splits.Where(split => split.Value.Taken.ContainsKey(name)).OrderBy(split => split.Key, StringComparer.Ordinal)];
             List<string> prints = [.. took.Select(split => split.Value.Taken[name]).Distinct(StringComparer.Ordinal)];
-            List<PwEntry> owners = OwnersOf(work.Entries, home, name, tags);
+            List<PwEntry> owners = OwnersOf(work, home, name, tags);
             PwEntry? own = owners.FirstOrDefault();
             List<VariableVersion> versions = [.. item is null ? [] : VersionsOf(item, name), .. own is null ? [] : OwnVersionsOf(own, name)];
             HashSet<string> read = [.. known.Splits.Values.SelectMany(split => split.PrintsRead(name))];
@@ -513,7 +563,7 @@ internal sealed partial class KeePassInterop
 
             foreach (string name in known.Names.Order(StringComparer.Ordinal).ToList())
             {
-                if (known.Splits.Values.All(split => split.Taken.GetValueOrDefault(name) == _envAbsent) && OwnersOf(work.Entries, home, name, TagsWhenStaged(item)).Count > 0)
+                if (known.Splits.Values.All(split => split.Taken.GetValueOrDefault(name) == _envAbsent) && OwnersOf(work, home, name, TagsWhenStaged(item)).Count > 0)
                 {
                     Settle(work, home, name, _envAbsent, byPerson: true, [.. known.MovesOf(name).Select(move => string.Create(CultureInfo.InvariantCulture, $"{_seenMoved}{Seconds(move.At)}"))]);
                 }
@@ -535,7 +585,7 @@ internal sealed partial class KeePassInterop
             PwUuid id = SplitId(home, name);
             PwEntry? own = work.Entries.GetValueOrDefault(id);
             List<string> tags = item is not null ? TagsWhenStaged(item) : own is not null ? TagsOf(own) : [];
-            List<PwEntry> owners = OwnersOf(work.Entries, home, name, tags);
+            List<PwEntry> owners = OwnersOf(work, home, name, tags);
             List<string> inUse = [.. owners.Select(owner => PrintOf(home, name, owner.Strings.Get(FieldHolding(owner, name)))).DefaultIfEmpty(_envAbsent).Distinct(StringComparer.Ordinal)];
             DateTime? deleted = Deletions(_database).TryGetValue(id, out DateTime at) ? at : null;
             List<EnvKept> kept = known.KeptOf(name);
@@ -689,7 +739,7 @@ internal sealed partial class KeePassInterop
     /// </summary>
     private void RecordPick(PwEntry removed)
     {
-        HomeItemWork work = new(EntriesByUuid(), ReadEnvReadings(), []);
+        HomeItemWork work = StartWork([]);
         DateTime at = Deletions(_database).TryGetValue(removed.Uuid, out DateTime deleted) ? deleted : removed.LocationChanged;
 
         foreach (var (home, known) in work.Readings.Where(read => !ToPwUuid(read.Key).Equals(removed.Uuid)).ToList())
@@ -697,13 +747,13 @@ internal sealed partial class KeePassInterop
             foreach (string name in known.Names.Where(name => removed.Strings.Exists(FieldHolding(removed, name))).ToList())
             {
                 PwUuid id = SplitId(home, name);
-                List<string> tags = work.Entries.GetValueOrDefault(ToPwUuid(home)) is { } item ? TagsWhenStaged(item) : TagsOf(work.Entries.GetValueOrDefault(id) ?? removed);
+                List<string> tags = TagsNow(work, home, name, work.Entries.GetValueOrDefault(ToPwUuid(home)) is { } item ? TagsWhenStaged(item) : TagsOf(work.Entries.GetValueOrDefault(id) ?? removed));
 
                 if (removed.Uuid.Equals(id)
                     || (ProjectOf(tags) is { } project && EnvConvention.IsVariableField(name, removed.Strings.ReadSafe(PwDefs.TitleField))
                         && tags.Where(tag => string.Equals(ProjectTag.Read(tag).Project, project, StringComparison.Ordinal)).All(TagsOf(removed).Contains)))
                 {
-                    WriteKept(work, home, name, OwnersOf(work.Entries, home, name, tags), at);
+                    WriteKept(work, home, name, OwnersOf(work, home, name, tags), at);
                 }
             }
         }
@@ -731,7 +781,7 @@ internal sealed partial class KeePassInterop
             {
                 Drop(work, finding);
             }
-            else if (IsInUse(OwnersOf(work.Entries, finding.Home, finding.Name, finding.Tags), finding))
+            else if (IsInUse(OwnersOf(work, finding.Home, finding.Name, finding.Tags), finding))
             {
                 Settle(work, finding.Home, finding.Name, finding.Print, byPerson: false);
             }

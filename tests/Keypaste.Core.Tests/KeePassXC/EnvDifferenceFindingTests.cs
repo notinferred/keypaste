@@ -317,24 +317,25 @@ public sealed class EnvDifferenceFindingTests : IDisposable
             foreach (var difference in vault.EnvDifferences())
             {
                 var takes = random.Next(2) == 0;
+                var value = vault.ReadEnvDifferenceValue(difference);
 
                 // Only an answer about the last thing this copy saw of the old one's, for a variable no copy lost, says what must be in use.
-                if (removed.Contains(difference.Key) || difference.EnvValue != seen[path][difference.Key].Value)
+                if (removed.Contains(difference.Key) || value != seen[path][difference.Key].Value)
                 {
                     continue;
                 }
 
-                steps.Add($"{day} {Path.GetFileName(path)} {(takes ? "takes" : "leaves")} {difference.Key}={difference.EnvValue ?? "(removed)"}");
+                steps.Add($"{day} {Path.GetFileName(path)} {(takes ? "takes" : "leaves")} {difference.Key}={value ?? "(removed)"}");
                 Assert.True(takes ? vault.TakeEnvDifference(difference) : vault.LeaveEnvDifference(difference));
                 answered[difference.Key] = Math.Max(answered[difference.Key], seen[path][difference.Key].Change);
 
-                if (takes && difference.EnvValue is null)
+                if (takes && value is null)
                 {
                     removed.Add(difference.Key);
                 }
                 else if (takes)
                 {
-                    inUse[difference.Key] = difference.EnvValue;
+                    inUse[difference.Key] = value;
                 }
             }
 
@@ -433,7 +434,7 @@ public sealed class EnvDifferenceFindingTests : IDisposable
     private static string Listed(string path)
     {
         using var vault = Open(path, 50);
-        return string.Join(' ', vault.EnvDifferences().Select(difference => $"{difference.Key}={difference.EnvValue ?? "(removed)"}"));
+        return string.Join(' ', vault.EnvDifferences().Select(difference => $"{difference.Key}={vault.ReadEnvDifferenceValue(difference) ?? "(removed)"}"));
     }
 
     /// <summary>Every value the file holds anywhere, its histories and Trash included.</summary>

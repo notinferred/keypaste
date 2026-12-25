@@ -422,7 +422,7 @@ public sealed class UpgradeMergeTests : IDisposable
         Deletes(B, 7, "FOO (2)");
         MergeAndUpgrade(A, B, 8, inKeePassXc);
 
-        InKeypaste(A, 9, vault => Assert.True(vault.TakeEnvDifference(vault.EnvDifferences().Single(difference => difference.EnvValue == "foo-2"))));
+        InKeypaste(A, 9, vault => Assert.True(vault.TakeEnvDifference(vault.EnvDifferences().Single(difference => vault.ReadEnvDifferenceValue(difference) == "foo-2"))));
 
         Assert.Equal(["foo-2"], InUse(A, "FOO"));
         Assert.Contains("foo-1", Values(A));
@@ -736,7 +736,7 @@ public sealed class UpgradeMergeTests : IDisposable
         {
             var differences = vault.EnvDifferences();
             Assert.Equal(["BAR bar-1@1 bar-5@5", "FOO foo-3@3 foo-1@1 or 5"], differences.Select(each =>
-                $"{each.Key} {each.Value}@{On(each.Changed!.Value)} {each.EnvValue}@{On(each.EnvChanged)}{(each.EnvChangedAgain is { } again ? $" or {On(again)}" : string.Empty)}"));
+                $"{each.Key} {vault.ReadField(each.Item!, each.Field!)}@{On(each.Changed!.Value)} {vault.ReadEnvDifferenceValue(each)}@{On(each.EnvChanged)}{(each.EnvChangedAgain is { } again ? $" or {On(again)}" : string.Empty)}"));
             Assert.All(differences, each => Assert.Equal(("shop", "dev", EnvDifferenceKind.Changed), (each.Project, Assert.Single(each.Environments), each.Kind)));
             Assert.All(differences, each => Assert.True(take ? vault.TakeEnvDifference(each) : vault.LeaveEnvDifference(each)));
             Assert.All(differences, each => Assert.False(vault.TakeEnvDifference(each)));
@@ -1501,7 +1501,9 @@ public sealed class UpgradeMergeTests : IDisposable
 
             var answered = differences[random.Next(differences.Count)];
             var takes = random.Next(2) == 0;
-            Say($"{day} {Path.GetFileName(path)} {(takes ? "takes" : "leaves")} {answered.Key}={answered.EnvValue ?? "(removed)"}");
+            var other = vault.ReadEnvDifferenceValue(answered);
+            var held = answered.Item is { } item ? vault.ReadField(item, answered.Field!) : null;
+            Say($"{day} {Path.GetFileName(path)} {(takes ? "takes" : "leaves")} {answered.Key}={other ?? "(removed)"}");
             Assert.True(takes ? vault.TakeEnvDifference(answered) : vault.LeaveEnvDifference(answered));
             vault.Save();
             dropped.UnionWith(limit < 0 ? [] : before.Except(Values(path)));
@@ -1510,16 +1512,16 @@ public sealed class UpgradeMergeTests : IDisposable
 
             if (takes)
             {
-                last[answered.Key] = answered.EnvValue;
+                last[answered.Key] = other;
                 kept[answered.Key].Clear();
             }
-            else if (last[answered.Key] == answered.EnvValue)
+            else if (last[answered.Key] == other)
             {
-                last[answered.Key] = answered.Value;
+                last[answered.Key] = held;
             }
             else
             {
-                kept[answered.Key].Add(answered.Value);
+                kept[answered.Key].Add(held);
             }
         }
 #pragma warning restore CA5394
@@ -1675,7 +1677,7 @@ public sealed class UpgradeMergeTests : IDisposable
     private static string Listed(string path)
     {
         using var vault = Open(path, 50);
-        return string.Join(' ', vault.EnvDifferences().Select(difference => $"{difference.Key}={difference.EnvValue ?? "(removed)"}"));
+        return string.Join(' ', vault.EnvDifferences().Select(difference => $"{difference.Key}={vault.ReadEnvDifferenceValue(difference) ?? "(removed)"}"));
     }
 
     private static void TakeAll(string path, int day)

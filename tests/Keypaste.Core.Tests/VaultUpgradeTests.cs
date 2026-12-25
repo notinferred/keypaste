@@ -246,7 +246,7 @@ public sealed class VaultUpgradeTests : IDisposable
         {
             VaultUpgrade.Run(vault);
             Assert.Equal("sk-live-1", vault.ReadField(new EntryName("env/shop", "API_KEY"), "API_KEY"));
-            Assert.Equal("sk-live-2", Assert.Single(vault.EnvDifferences()).EnvValue);
+            Assert.Equal("sk-live-2", vault.ReadEnvDifferenceValue(Assert.Single(vault.EnvDifferences())));
             Assert.Equal(1, vault.TakeAllEnvDifferences());
             vault.Save();
         }

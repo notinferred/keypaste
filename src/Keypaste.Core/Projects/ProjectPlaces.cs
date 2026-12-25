@@ -118,6 +118,43 @@ internal sealed class ProjectPlaces
     /// </summary>
     internal IReadOnlyList<ProjectPlace> LiveMeant(string name) => [.. Projects.Where(project => project.IsLive && (project.IsNamed(name) || project.WasNamed(name)))];
 
+    /// <summary>A tag written before its project or stage was renamed, as it is spelled now, or as it was where no one project is meant.</summary>
+    /// <param name="tag">The tag.</param>
+    /// <param name="links">The links that say which project had the name then, where another has it now.</param>
+    internal string TagNow(string tag, IReadOnlyCollection<ItemLink> links)
+    {
+        if (ProjectTag.Read(tag) is not { Kind: ProjectTagKind.Member, Project: { } name, Environment: { } environment }
+            || Meant(Projects.Where(each => each.IsNamed(name) || each.WasNamed(name)), each => links.Any(link => KeyOf(link.Project) == each.Key), each => each.IsLive, each => each.IsNamed(name)) is not { } project)
+        {
+            return tag;
+        }
+
+        var stage = Meant(
+            project.Stages.Where(each => each.Names.Concat(each.Formerly).Contains(environment, StringComparer.Ordinal)),
+            each => links.Any(link => KeyOf(link.Stage) == each.Key),
+            each => each.IsLive,
+            each => each.Names.Contains(environment, StringComparer.Ordinal));
+        var isSpelled = project.IsNamed(name) && (stage is null || stage.Names.Contains(environment, StringComparer.Ordinal));
+
+        return !isSpelled && ProjectTag.TryFor(project.IsNamed(name) ? name : project.Names[0], stage is null || stage.Names.Contains(environment, StringComparer.Ordinal) ? environment : stage.Names[0], out var now, out _)
+            ? now
+            : tag;
+    }
+
+    /// <summary>The one candidate left once each sign, the strongest first, has ruled out those without it, or null.</summary>
+    private static T? Meant<T>(IEnumerable<T> candidates, params ReadOnlySpan<Predicate<T>> signs)
+        where T : class
+    {
+        List<T> left = [.. candidates];
+
+        foreach (var sign in signs)
+        {
+            left = left.FindAll(sign) is { Count: > 0 } matching ? matching : left;
+        }
+
+        return left is [var one] ? one : null;
+    }
+
     /// <summary>
     /// The projects and stages an earlier ID stands for now, which refusals and references follow and nothing else: a stage's own, or its
     /// project's whole when only the project's ID was followed.

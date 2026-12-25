@@ -620,7 +620,7 @@ public sealed class VaultSplitTests : IDisposable
     private static string Listed(string path)
     {
         using var vault = Open(path, 30);
-        return string.Join(' ', vault.EnvDifferences().Select(difference => $"{difference.Key}={difference.EnvValue ?? "(removed)"}"));
+        return string.Join(' ', vault.EnvDifferences().Select(difference => $"{difference.Key}={vault.ReadEnvDifferenceValue(difference) ?? "(removed)"}"));
     }
 
     private static void TakeAll(string path, int day)

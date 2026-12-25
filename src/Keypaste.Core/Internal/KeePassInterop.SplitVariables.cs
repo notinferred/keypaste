@@ -31,7 +31,7 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var earlier = (FormatVersion ?? 0) < VaultFormat.Current;
-        HomeItemWork work = new(EntriesByUuid(), ReadEnvReadings(), ReadEnvFindings());
+        HomeItemWork work = StartWork(ReadEnvFindings());
 
         foreach (var (group, home, project) in FindHomeItems())
         {
@@ -71,7 +71,8 @@ internal sealed partial class KeePassInterop
     /// <param name="Entries">Every entry in the vault, the Trash's included, by UUID.</param>
     /// <param name="Readings">What was read, taken and answered of each home item, by its UUID.</param>
     /// <param name="Findings">Each value of a home item that waits for the person.</param>
-    private sealed record HomeItemWork(Dictionary<PwUuid, PwEntry> Entries, Dictionary<Guid, EnvReading> Readings, List<EnvFinding> Findings)
+    /// <param name="Places">Every project by its IDs and names, read when first needed.</param>
+    private sealed record HomeItemWork(Dictionary<PwUuid, PwEntry> Entries, Dictionary<Guid, EnvReading> Readings, List<EnvFinding> Findings, Lazy<ProjectPlaces> Places)
     {
         internal List<SplitVariable> Moved { get; } = [];
 

@@ -58,7 +58,7 @@ public sealed class UpgradedCopiesMergeTests
         Upgrade(target, 6);
         using var vault = ClaimedVault.Open(target, KeePassXcCli.Password, new ManualClock(Day(7)));
         var resolved = EnvResolution.Resolve(vault, "shop", "dev", TimeProvider.System);
-        var listed = string.Concat(vault.EnvDifferences().Select(difference => $", listed {difference.Key}={difference.EnvValue ?? "(removed)"}"));
+        var listed = string.Concat(vault.EnvDifferences().Select(difference => $", listed {difference.Key}={vault.ReadEnvDifferenceValue(difference) ?? "(removed)"}"));
         return resolved.Outcome == EnvOutcome.Resolved
             ? string.Join(' ', resolved.Variables.Select(variable => $"{variable.Key}={variable.Value}").Order(StringComparer.Ordinal)) + listed
             : $"{resolved.Outcome}: {string.Join(' ', resolved.Problems)}";

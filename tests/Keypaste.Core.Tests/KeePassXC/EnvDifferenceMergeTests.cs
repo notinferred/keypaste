@@ -288,7 +288,7 @@ public sealed class EnvDifferenceMergeTests : IDisposable
     private static string Listed(string path)
     {
         using var vault = Open(path, 50);
-        return string.Join(' ', vault.EnvDifferences().Select(difference => $"{difference.Key}={difference.EnvValue ?? "(removed)"}"));
+        return string.Join(' ', vault.EnvDifferences().Select(difference => $"{difference.Key}={vault.ReadEnvDifferenceValue(difference) ?? "(removed)"}"));
     }
 
     /// <summary>Every value the file holds anywhere, its histories and Trash included.</summary>

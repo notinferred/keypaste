@@ -178,27 +178,16 @@ public static class UpgradeNotice
         return string.Join('\n', lines);
     }
 
-    /// <summary>What a terminal says while changes of old <c>.env</c> items wait for the person: each variable with both dates, never a value.</summary>
+    /// <summary>What a terminal says while other values wait for the person: how many variables have one, and where to choose.</summary>
     /// <param name="differences">The vault's differences (<see cref="Vault.EnvDifferences"/>), at least one.</param>
-    /// <returns>The lines.</returns>
+    /// <returns>The line.</returns>
     public static string Waiting(IReadOnlyList<EnvDifference> differences)
     {
         ArgumentNullException.ThrowIfNull(differences);
 
-        List<string> lines = [$"{Count(differences.Count, "change")} of old .env items {(differences.Count == 1 ? "is" : "are")} not used; keypaste keeps its own values."];
-        lines.AddRange(differences.Select(difference => string.Create(CultureInfo.InvariantCulture, $"  {difference.Project}/{string.Join(',', difference.Environments)} {difference.Key}: ") + difference switch
-        {
-            { Kind: EnvDifferenceKind.Removed } => $"set {Date(difference.Changed)} in keypaste, removed from .env {Date(difference.EnvChanged)}",
-            { Kind: EnvDifferenceKind.Added } => $"not in keypaste, set {EnvDates(difference)} in .env",
-            _ => $"set {Date(difference.Changed)} in keypaste, set to another value {EnvDates(difference)} in .env",
-        }));
-        return string.Join('\n', lines);
+        var keys = differences.DistinctBy(difference => (difference.Project, difference.Key)).Count();
+        return $"{Count(keys, "key")} {(keys == 1 ? "has" : "have")} another value in another copy of this vault; open the keypaste app to choose.";
     }
-
-    private static string EnvDates(EnvDifference difference) =>
-        Date(difference.EnvChanged) + (difference.EnvChangedAgain is { } again ? $", or again {Date(again)}," : string.Empty);
-
-    private static string Date(DateTimeOffset? at) => at?.ToString("yyyy-MM-dd HH:mm'Z'", CultureInfo.InvariantCulture) ?? string.Empty;
 
     private static string Count(int count, string noun) => string.Create(CultureInfo.InvariantCulture, $"{count} {noun}{(count == 1 ? string.Empty : "s")}");
 }
