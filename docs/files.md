@@ -22,6 +22,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 | `browser-hosts.toml` | The browsers keypaste set up for its extension and those you turned off, which it never sets up on its own. Deleting it lets keypaste set up every browser its extension is in. |
 | `browser-hosts.toml.lock` | Empty. Held while the app, Settings or `keypaste browser` changes the browsers, so none writes over another's change. |
 | `folders/` | Each vault's folders this computer allowed to use a project, the automatic loading setting for each link, and the copy of each folder's `.env.keypaste` last verified here, sealed with a key the vault holds. |
+| `env-files/` | For each vault, what keypaste needs to see that a `.env` it keeps up to date was changed by hand: the folder, the variables' names, and a mark of each value made with a key only the vault holds. It holds no value, and a file's part goes when the file does. |
 | `projects.json`, `projects.json.1.0.0` | Left by an earlier version: 1.0.0's list of project folders, with each one's vault, project, stage and command, under its second name once 1.0.1 or 1.0.2 moved it. keypaste no longer reads either file, and only an uninstall takes them. Delete them unless you mean to go back to 1.0.0, which reads `projects.json` and can't read a sealed `.env.keypaste`: 1.0.1 and 1.0.2 kept each folder's original beside it as `.env.keypaste.1.0.0`. If they were stopped partway, a folder can hold your original as `.env.keypaste.<random>.migrating` and an unused sealed copy as `.env.keypaste.<random>.sealing`: rename the first to `.env.keypaste`, replacing a sealed one the move had already put there, and delete the second. |
 | `recommendations.json` | Security findings you dismissed on this computer. A weak password you dismiss is kept in the vault instead, as the item left out of Security's checks. |
 | `save-counts/` | Each vault's last seen save count, so an older copy is noticed. |
@@ -44,6 +45,7 @@ Item names and agents' reasons are in the audit log, so treat the folder as sens
 | File | Holds |
 |---|---|
 | `.env.keypaste` | [`kp://` references](references.md), safe to commit. |
+| `.env`, or a name you chose such as `.env.local` | Your project's values, unencrypted, only where you turned that on for the folder ([a normal .env](env-file.md)). Never commit it. |
 | `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json` | An AI tool's project configuration, which can start the bridge ([keypaste setup](cli/setup.md#each-tool)). |
 
 `keypaste setup` and the app's Connect keep the first original of a file they edit as `<file>.keypaste-backup`.

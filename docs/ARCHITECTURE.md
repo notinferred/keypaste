@@ -200,6 +200,7 @@ Paths are in `src/Keypaste.Core/`.
 | Starting a program with a stage's variables, a File variable served from memory (`ServedFiles.cs`: `MemoryFile.cs` on Linux, `FifoFile.cs` on macOS, `PipeFile.cs` on Windows) | `Launch/` |
 | The shell hook: each shell's script and install line, quoting a value for each shell, refused names, and the names-only state a shell keeps | `Shell/ShellScripts.cs`, `Shell/ShellExport.cs`, `Shell/HookState.cs` |
 | A project's folder file and this computer's allows (see above), its `.env` against the stage (`FolderEnvScan.cs`), Move into keypaste (`FolderAdoption.cs`), the originals 1.0.1 and 1.0.2 kept in the vault, which only expire (`ImportRecords.cs`), `.gitignore` (`GitIgnore.cs`), and each project's IDs, kept through renames and matched back at unlock (`ProjectRecord.cs`, `Internal/KeePassInterop.ProjectRecords.cs`) | `Projects/` |
+| A folder's `.env` kept up to date from the open vault: what the screens call (`KeptEnvFiles.cs`, `KeptEnvState.cs`), the text with every untouched line kept (`KeptEnvText.cs`), the form a value is written in (`KeptEnvForm.cs`), which values go in (`KeptEnvValues.cs`), the folders turned on, in the vault (`KeptEnvChoices.cs`), the marks that tell a change by hand (`KeptEnvMarks.cs`), replacing the file in one step (`KeptEnvDisk.cs`). The app runs it (`Keypaste.Desktop/Session/EnvFileKeeper.cs`) | `Projects/` |
 | Password and passphrase generation | `PasswordGenerator.cs`, `PassphraseRecipe.cs`, `WordList.cs` |
 | Secret input and display | `SecretBuffer.cs`, `SecretInput.cs`, `DisplayTextSanitizer.cs`, `EntryNameSanitizer.cs`, `Clipboard/` |
 | What an agent may name | `EntryExposure.cs` |
@@ -324,6 +325,7 @@ The desktop app's look is built in layers, each depending only on the ones below
 | The headless desktop | The `UI` classes of `Keypaste.Desktop.Tests` |
 | Shipped processes end to end | `verify-mcp-stdio.sh`, `verify-approval-e2e.sh`, `verify-policy-e2e.sh`, `verify-log-chain.sh`, `verify-run-injection.sh`, `verify-run-signals.sh`, `verify-shell-hook.sh` and `.ps1`, which `verify.sh aot` runs on the NativeAOT binary |
 | Real AI tools | `verify-real-tools.sh`, ci's `tools` jobs only |
+| Programs that read a `.env` | `verify-env-readers.sh`, ci's `tools` jobs only |
 | Published transcripts | `verify-demo.sh` |
 | Extension and browser fill | `verify-extension-load.sh`, `verify-browser-fill.sh` |
 | Gate helpers | `scripts/lib/common.sh`, `scripts/lib/kpxc.sh` |
