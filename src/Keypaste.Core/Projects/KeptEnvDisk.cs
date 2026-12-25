@@ -53,6 +53,7 @@ internal static class KeptEnvDisk
     private const string _before = "before";
     private const int _exchanges = 20;
 
+    private static readonly TimeSpan _writersTime = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan _leftoverAge = TimeSpan.FromMinutes(1);
 
     /// <summary>Finds the file itself, following a link that stays in the folder.</summary>
@@ -176,7 +177,7 @@ internal static class KeptEnvDisk
 
             File.Replace(staged, path, before, ignoreMetadataErrors: true);
 
-            if (Holds(before, expected))
+            if (StaysAs(before, expected))
             {
                 File.Delete(before);
                 return KeptEnvDiskProblem.None;
@@ -204,7 +205,7 @@ internal static class KeptEnvDisk
     [UnsupportedOSPlatform("windows")]
     private static KeptEnvDiskProblem Settle(string staged, string path, byte[] expected, byte[] contents)
     {
-        if (Holds(staged, expected))
+        if (StaysAs(staged, expected))
         {
             return KeptEnvDiskProblem.None;
         }
@@ -386,6 +387,18 @@ internal static class KeptEnvDisk
         {
             // ClearLeftovers takes it at a later pass.
         }
+    }
+
+    /// <summary>Whether the file that came out still holds <paramref name="expected"/> once a program that had it open to save in place has had time to write.</summary>
+    private static bool StaysAs(string path, byte[] expected)
+    {
+        if (!Holds(path, expected))
+        {
+            return false;
+        }
+
+        Thread.Sleep(_writersTime);
+        return Holds(path, expected);
     }
 
     private static bool Holds(string path, byte[]? expected) =>

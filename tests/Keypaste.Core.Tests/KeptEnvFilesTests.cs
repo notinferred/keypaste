@@ -278,6 +278,37 @@ public sealed class KeptEnvFilesTests : IDisposable
     }
 
     [Fact]
+    public void A_save_in_place_that_began_before_the_write_and_ends_after_it_is_kept()
+    {
+        TurnOn();
+        Save("dev", ("PORT", "9090"));
+        var took = new System.Diagnostics.Stopwatch();
+        Thread? saving = null;
+        _meanwhile = () =>
+        {
+            var editor = new FileStream(EnvPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
+            saving = new Thread(() =>
+            {
+                using (editor)
+                {
+                    SpinWait.SpinUntil(() => KeptEnvDisk.Read(EnvPath, out var now) == KeptEnvDiskProblem.None && now is not null && now.AsSpan().IndexOf("9090"u8) >= 0, TimeSpan.FromSeconds(5));
+                    took.Start();
+                    editor.SetLength(0);
+                    editor.Write("API_KEY=mine\n"u8);
+                    took.Stop();
+                }
+            });
+            saving.Start();
+        };
+
+        _files.Refresh();
+        saving!.Join();
+
+        Assert.SkipWhen(took.Elapsed > TimeSpan.FromMilliseconds(50), "this computer was too busy to save in the time an editor takes");
+        Assert.Equal("API_KEY=mine\n", File.ReadAllText(EnvPath));
+    }
+
+    [Fact]
     public void A_file_made_at_the_very_moment_of_the_first_write_is_kept()
     {
         _meanwhile = () => File.WriteAllText(EnvPath, "API_KEY=mine\n");
