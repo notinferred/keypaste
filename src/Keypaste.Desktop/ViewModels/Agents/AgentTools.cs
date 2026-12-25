@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 

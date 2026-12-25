@@ -1,8 +1,8 @@
+using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Requests;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.Tests.Rendering;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
