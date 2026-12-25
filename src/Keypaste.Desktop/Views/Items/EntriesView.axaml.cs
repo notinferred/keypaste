@@ -31,7 +31,7 @@ internal sealed partial class EntriesView : UserControl
     private (HeldKeyboard Keyboard, int Row, string? Field)? _held;
 
     // The row the open question before a deletion is about.
-    private Control? _askedRow;
+    private readonly KeyboardTurn _turn;
 
     // The field Type and rules last opened for, which a question about its type gives the keyboard back to.
     private string? _typedField;
@@ -42,6 +42,7 @@ internal sealed partial class EntriesView : UserControl
     {
         AvaloniaXamlLoader.Load(this);
 
+        _turn = new KeyboardTurn(this);
         _looseningTurn = new KeyboardTurn(this);
         _split = this.FindControl<ListDetail>("Split")!;
         _split.HidKeyboardPane += OnKeyboardPaneHid;
@@ -864,7 +865,7 @@ internal sealed partial class EntriesView : UserControl
 
         if (e.PropertyName is nameof(EntryDetailViewModel.IsSaving) or nameof(EntryDetailViewModel.Fields) && _detail is { IsSaving: false } && _held is not null)
         {
-            Dispatcher.UIThread.Post(ReturnKeyboard, DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => _turn.Take(ReturnKeyboard), DispatcherPriority.Loaded);
         }
 
         if (e.PropertyName == nameof(EntryDetailViewModel.TypeAndRules))
@@ -880,6 +881,11 @@ internal sealed partial class EntriesView : UserControl
         if (e.PropertyName == nameof(EntryDetailViewModel.RemovingField))
         {
             OpenUnder("DeleteFieldPopup", _detail?.RemovingField);
+        }
+
+        if (e.PropertyName == nameof(EntryDetailViewModel.IsDeletingField))
+        {
+            WaitForDeletion();
         }
     }
 
@@ -951,7 +957,8 @@ internal sealed partial class EntriesView : UserControl
     /// <summary>Gives the keyboard back to the control that had it, else to its field drawn again, else to the field now in that place, else to Edit.</summary>
     private void ReturnKeyboard()
     {
-        if (_held is not { } held)
+        // A question still open keeps the keyboard until it closes.
+        if (_held is not { } held || _question is not null)
         {
             return;
         }
@@ -980,51 +987,6 @@ internal sealed partial class EntriesView : UserControl
     private static Control? ActionOf(FieldRow row) =>
         row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault()?.CopyButton
             ?? (Control?)row.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault();
-
-    // Cancel holds the keyboard, so a second press of Return deletes nothing.
-    private void OnDeleteFieldOpened(object? sender, EventArgs e)
-    {
-        if (sender is Popup { Child: { } ask, PlacementTarget: { } row } popup)
-        {
-            _askedRow = row;
-            row.Classes.Add("asked");
-            Popover.FollowResize(popup, this);
-            RowKeys.WaitForHeld(ask);
-            var drawn = row.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Pointer;
-
-            // The keyboard's move would otherwise scroll the pane, and its row away from the question.
-            ask.AddHandler(RequestBringIntoViewEvent, StayInPlace);
-
-            // Its command turns on only after the popup opened.
-            Dispatcher.UIThread.Post(() => ask.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "KeepField")?.Focus(drawn), DispatcherPriority.Loaded);
-        }
-    }
-
-    private static void StayInPlace(object? sender, RequestBringIntoViewEventArgs e) => e.Handled = true;
-
-    private void OnDeleteFieldClosed(object? sender, EventArgs e)
-    {
-        if (sender is not Popup popup || _askedRow is not { } row)
-        {
-            return;
-        }
-
-        _askedRow = null;
-        row.Classes.Remove("asked");
-        popup.Child?.RemoveHandler(RequestBringIntoViewEvent, StayInPlace);
-
-        if (_detail is not { } detail)
-        {
-            return;
-        }
-
-        detail.CancelRemoveFieldCommand.Execute(null);
-
-        if (row.DataContext is { } field)
-        {
-            ReturnToField(row, field, detail);
-        }
-    }
 
     /// <summary>Type and rules dismissed by a click outside it or Esc closes in the pane too, so it opens again from the field's menu.</summary>
     private void OnTypeAndRulesClosed(object? sender, EventArgs e)
