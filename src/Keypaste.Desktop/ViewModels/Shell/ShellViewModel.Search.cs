@@ -1,8 +1,10 @@
 using Keypaste.Core;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
+using Keypaste.Desktop.ViewModels.Vaults;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
@@ -222,9 +224,11 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     {
         var searching = query.Length > 0;
 
-        if (Content is EntriesViewModel shown && !shown.Vaults.ToHashSet().SetEquals([VaultForItems.Session, .. OthersListed(VaultForItems)]))
+        if ((Content is EntriesViewModel shown && !shown.Vaults.ToHashSet().SetEquals([VaultForItems.Session, .. OthersListed(VaultForItems)]))
+            || (_current.Kind == DestinationKind.Entries && ShowsLockedForm != Content is LockedVaultViewModel))
         {
-            // The list holds the vaults it was built over, so a search of others, or of one that opened since, builds it again.
+            // The list holds the vaults it was built over, so a search of others, or of one that opened since, builds it again, and clearing
+            // one over a locked vault in view brings that vault's form back.
             _search = query;
             Show(_current);
             OnPropertyChanged(nameof(Search));

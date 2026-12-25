@@ -383,12 +383,12 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>Lists every item of a vault, or shows its unlock form while it is locked.</summary>
+    /// <summary>Lists every item of a vault, or shows its unlock form while it is locked, which ends a search whose results would stand in the form's place.</summary>
     private void ShowVault(VaultSection vault)
     {
         Count();
 
-        ShowPlace(vault, ItemPlace.All);
+        ShowPlace(vault, ItemPlace.All, clearSearch: vault.IsLocked && SearchBar.IsSearching);
     }
 
     /// <summary>
@@ -670,9 +670,9 @@ internal sealed partial class ShellViewModel
         : SearchBar.Scope == SearchScope.AllVaults ? Strings.SearchAllVaults
         : UseText.SearchVault(SearchBar.Scope == SearchScope.ThisFolder ? PlaceName() : _itemsVault.Title);
 
-    /// <summary>What the list's header says under its title: the vault in view, or All vaults while the list spans several.</summary>
+    /// <summary>What the list's header says under its title: the vault in view, or All vaults while the list spans several or searches the open ones beside a locked vault in view.</summary>
     private string ListSubtitle() =>
-        _allAccounts || (SearchBar.IsSearching && SearchBar.Scope == SearchScope.AllVaults && UnlockedSections.Count > 1) ? Strings.AllVaults : _itemsVault.Title;
+        _allAccounts || (SearchBar.IsSearching && SearchBar.Scope == SearchScope.AllVaults && (UnlockedSections.Count > 1 || _itemsVault.IsLocked)) ? Strings.AllVaults : _itemsVault.Title;
 
     private PlaceRow? PlaceRowOf(VaultSection vault, ItemPlace place) =>
         SidebarRows.OfType<PlaceRow>().FirstOrDefault(row => row.Vault == vault && row.Place == place);
@@ -995,8 +995,7 @@ internal sealed partial class ShellViewModel
 
         // Nothing read from a vault outlives its lock, a screen of several vaults reads them again, and a locked vault's place shows its form.
         var stale = contentLocked || (EntriesInView is null ? _contentSpansVaults : ListsEveryVault)
-            || (ShowsItemsPlace && _itemsVault.IsLocked && Content is not LockedVaultViewModel && !_allAccounts)
-            || Content is LockedVaultViewModel { Vault.IsLocked: false };
+            || (ShowsItemsPlace && ShowsLockedForm != Content is LockedVaultViewModel);
 
         if (stale && ShowsItemsPlace && _itemsVault.IsLocked && !_allAccounts && _current.Kind != DestinationKind.Entries)
         {

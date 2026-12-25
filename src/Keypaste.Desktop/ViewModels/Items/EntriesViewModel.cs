@@ -195,6 +195,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Whether the list holds the items of several vaults, as Favorites, Shared with me and a search of All vaults do, each row naming its vault.</summary>
     internal bool ListsSeveralVaults => _alsoListed.Count > 0;
 
+    private bool NamesVaults => ListsSeveralVaults || _namesVault;
+
     /// <summary>The vault the list is of, whose items come first and which New item adds to.</summary>
     internal AppVaultSession Home => _session;
 
@@ -977,7 +979,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         var tells = SameNameTells.Of(entries);
         var titleTells = SameNameTells.OfTitles(entries);
         HashSet<string> heldTwice = [.. entries.GroupBy(entry => entry.Uuid!, StringComparer.Ordinal).Where(holders => holders.Count() > 1).Select(holders => holders.Key)];
-        var vaultName = ListsSeveralVaults || _namesVault ? _titleOf(session) : string.Empty;
+        var vaultName = NamesVaults ? _titleOf(session) : string.Empty;
 
         return [.. entries
             .Select(entry => new EntryRow(entry.Title, entry.GroupPath)
@@ -1165,7 +1167,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
-        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { GeneratorPreferences = GeneratorPreferences, Clock = Clock, VaultName = ListsSeveralVaults ? _titleOf(session) : null, CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays };
+        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { GeneratorPreferences = GeneratorPreferences, Clock = Clock, VaultName = NamesVaults ? _titleOf(session) : null, CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays };
         Connect(detail, session);
         TellPaneAboutItsName(detail);
         return detail;
