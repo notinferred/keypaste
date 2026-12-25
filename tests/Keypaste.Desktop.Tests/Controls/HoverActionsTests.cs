@@ -13,7 +13,6 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
-using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;
@@ -271,28 +270,6 @@ public sealed class HoverActionsTests
         Assert.True(copy.IsFocused);
         Assert.Equal(1, shell.Clipboard.SetCount);
         Assert.Equal("me", shell.Clipboard.Content);
-    });
-
-    [Fact]
-    public Task The_add_row_keeps_its_type_whole_beside_the_value_in_the_smallest_window() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-hover-picker-", vault => ProjectVariables.Set(vault, "billing", "prod", "EXAMPLE_KEY", "demo"));
-        shell.Window.Width = WindowChrome.MinimumWidth;
-        shell.Window.Height = WindowChrome.MinimumHeight;
-        var project = shell.OpenProject();
-        project.Paste.FocusCommand.Press();
-        project.Paste.NewName = "API_TOKEN";
-        shell.Settle();
-        var row = shell.Named<FieldRow>("AddRow");
-        var value = shell.Named<SecretEditor>("NewVariableValue");
-        var chip = shell.Named<ContentControl>("NewVariableType").GetVisualDescendants().OfType<Button>().Single();
-        Rect At(Visual visual) => new(visual.TranslatePoint(default, row)!.Value, visual.Bounds.Size);
-        Assert.True(At(chip).Right <= row.Bounds.Width + 0.5, $"the type {At(chip)} passes the row's end {row.Bounds.Width}");
-        Assert.True(At(value).Right <= At(chip).Left + 0.5, $"the value {At(value)} runs under the type {At(chip)}");
-        Assert.True(value.Bounds.Width >= 100, $"the value has {value.Bounds.Width} left");
-        Assert.All(chip.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible), text => Assert.False(text.TextLayout.TextLines.Any(line => line.HasCollapsed), $"{text.Text} is cut"));
-        Assert.Equal("Type of API_TOKEN: guessed Secret", AutomationProperties.GetName(chip));
-        Assert.True(chip.Focus(NavigationMethod.Tab));
     });
 
     private static TextBlock Word(Control part, string text) =>

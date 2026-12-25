@@ -4,11 +4,10 @@ using System.Text.RegularExpressions;
 
 namespace Keypaste.Core;
 
-/// <summary>Where a field's whole-value reference leads: an item, by its UUID or its name, and one of its fields.</summary>
-/// <param name="Item">The item's UUID as upper-case hex, or null for a reference by name.</param>
-/// <param name="Name">The item's name, for a reference by name; null for one by UUID.</param>
+/// <summary>Where a field's whole-value reference leads: an item, by its UUID, and one of its fields.</summary>
+/// <param name="Item">The item's UUID as upper-case hex.</param>
 /// <param name="Field">The field as a request names it: <c>title</c>, <c>username</c>, <c>password</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
-public sealed record ReferenceTarget(string? Item, EntryName? Name, string Field);
+public sealed record ReferenceTarget(string Item, string Field);
 
 /// <summary>
 /// A field whose whole value is a reference: KeePass's <c>{REF:&lt;field&gt;@I:&lt;UUID&gt;}</c> to a standard field, or keypaste's
@@ -16,7 +15,7 @@ public sealed record ReferenceTarget(string? Item, EntryName? Name, string Field
 /// </summary>
 /// <remarks>
 /// keypaste writes a reference by UUID, KeePassXC's form, which both KeePass apps match exactly. A reference by title or text names no one
-/// item in both apps alike, so it is read as a reference keypaste does not follow. KeePass's <c>O</c> only searches, so it is never a wanted field.
+/// item in both apps alike, and anyone can write a <c>kp:///</c> without a UUID by guessing a name, so each is read as a reference keypaste does not follow. KeePass's <c>O</c> only searches, so it is never a wanted field.
 /// </remarks>
 public static partial class FieldReferences
 {
@@ -45,8 +44,8 @@ public static partial class FieldReferences
     /// <param name="value">The value as stored.</param>
     /// <param name="target">The target, when this returns true.</param>
     /// <returns>
-    /// True for a <c>{REF:&lt;T|U|P|A|N&gt;@I:&lt;UUID&gt;}</c> and for a <c>kp:///</c> item reference; false for any other value, a
-    /// reference that searches by title or text and a reference to a project's variable included.
+    /// True for a <c>{REF:&lt;T|U|P|A|N&gt;@I:&lt;UUID&gt;}</c> and for a <c>kp:///</c> item reference with its item's UUID; false for any other
+    /// value, a reference that names its item by title, text or path and a reference to a project's variable included.
     /// </returns>
     public static bool TryTarget(string value, [NotNullWhen(true)] out ReferenceTarget? target)
     {
@@ -65,18 +64,25 @@ public static partial class FieldReferences
                 _ => "notes",
             };
 
-            target = new ReferenceTarget(UpperHex(match.Groups[2].Value), null, field);
+            target = new ReferenceTarget(UpperHex(match.Groups[2].Value), field);
             return true;
         }
 
-        if (value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal) && KpReferences.TryParseAny(value, anyField: true, out var parsed, out _) && parsed is EntryReference entry)
+        if (value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal) && KpReferences.TryParseAny(value, anyField: true, out var parsed, out _) && parsed is EntryReference { Item: { } item } entry)
         {
-            target = new ReferenceTarget(entry.Item, entry.Item is null ? entry.Entry : null, entry.Field);
+            target = new ReferenceTarget(item, entry.Field);
             return true;
         }
 
         return false;
     }
+
+    /// <summary>Why a value a person sets can't be kept, completing a sentence about its field, or null: a <c>kp://</c> reference without its item's UUID, which nothing follows.</summary>
+    /// <param name="value">The value.</param>
+    internal static string? Unkept(string value) =>
+        Internal.KeePassInterop.AsSaved(value) is var kept && kept.StartsWith(KpReferences.Scheme, StringComparison.Ordinal) && IsReference(kept) && !TryTarget(kept, out _)
+            ? "is given a kp:// reference without its item's ID, which keypaste doesn't follow; link the field in the app, or write kp:///<group>/<title>?id=<UUID>#<field>"
+            : null;
 
     /// <summary>
     /// The value a Reference field keeps to name another item's field: KeePass's <c>{REF:…@I:…}</c> for a standard field, and a

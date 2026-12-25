@@ -186,10 +186,6 @@ internal sealed class PromptScreen : IDisposable
 
         Console.Out.WriteLine(window switch
         {
-            EnvApprovalWindow { DataContext: EnvApprovalViewModel env } =>
-                $"env-prompt project={Text(window, "ProjectText")} command={Text(window, "CommandText")} " +
-                $"directory={Text(window, "DirectoryText")} keys={string.Join(',', Classed(window, "key"))} " +
-                $"entries={string.Join(',', env.Keys.Select(key => key.Entry))}",
             RunApprovalWindow =>
                 $"run-prompt title={Text(window, "TitleText")} program={Text(window, "ProgramText")} " +
                 $"command={Text(window, "CommandText")} directory={Text(window, "DirectoryText")} " +
@@ -252,10 +248,6 @@ internal sealed class PromptScreen : IDisposable
     private static IEnumerable<string?> Changes(Window window) =>
         window.FindControl<ItemsControl>("ChangesList")?.GetVisualDescendants().OfType<TextBlock>()
             .Where(block => block.Classes.Contains("change")).Select(block => block.Text) ?? [];
-
-    private static IEnumerable<string?> Classed(Window window, string className) =>
-        window.FindControl<ItemsControl>("KeysList")?.GetVisualDescendants().OfType<TextBlock>()
-            .Where(block => block.Classes.Contains(className)).Select(block => block.Text) ?? [];
 
     private static Button Button(Window window, string name) =>
         window.FindControl<Button>(name) ?? throw new DriverException($"the prompt has no {name} button");

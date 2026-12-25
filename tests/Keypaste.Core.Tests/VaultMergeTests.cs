@@ -795,6 +795,30 @@ public sealed class VaultMergeTests : IDisposable
     }
 
     [Fact]
+    public void AFieldTheNewerChangedAndPutBack_IsTheNewers()
+    {
+        Seed("stripe");
+        var seeded = string.Empty;
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        Update(open, "stripe", "mine");
+        InFile(FilePath, database =>
+        {
+            seeded = Password(Entry(database, "stripe"));
+            Edit(database, "stripe", _later.AddMinutes(-1), entry => entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, "theirs")));
+            Edit(database, "stripe", _later, entry => entry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, seeded)));
+        });
+
+        _ = Merge(open);
+
+        Read(FilePath, database =>
+        {
+            var entry = Entry(database, "stripe");
+            Assert.Equal(seeded, Password(entry));
+            Assert.Contains(entry.History, version => Password(version) == "mine");
+        });
+    }
+
+    [Fact]
     public void WithNoVersionBothKeep_TheNewerWinsAndTheOlderIsInHistory()
     {
         Seed("stripe");

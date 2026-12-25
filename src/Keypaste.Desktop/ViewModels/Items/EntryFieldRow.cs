@@ -2,7 +2,6 @@ using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
-using Keypaste.Desktop.ViewModels.Projects;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
@@ -14,7 +13,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <remarks>
 /// <para>
 /// <b>A hidden value is not a property of this object.</b> <see cref="Reveal"/> reads it out of the open vault at the moment it is revealed,
-/// as <see cref="EnvVariableRow"/> does, and the mask is a fixed width so nothing is read to draw it. Only a field whose type shows it in the
+/// as <see cref="Projects.TableCell"/> does, and the mask is a fixed width so nothing is read to draw it. Only a field whose type shows it in the
 /// clear holds its value in <see cref="Value"/>. A private key or a certificate is read once, to say what identifies it, and only that is kept.
 /// </para>
 /// <para>

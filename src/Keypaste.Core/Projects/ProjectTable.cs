@@ -1,0 +1,200 @@
+namespace Keypaste.Core.Projects;
+
+/// <summary>The login a project's value comes from.</summary>
+/// <param name="Item">The login.</param>
+/// <param name="Field">Its field, as a request names it.</param>
+public sealed record ProjectLogin(EntryName Item, string Field)
+{
+    /// <summary>Whether another names the same field of the same item.</summary>
+    /// <param name="other">The other login.</param>
+    /// <returns><see langword="true"/> for the same field.</returns>
+    public bool IsSameField(ProjectLogin? other) =>
+        other is not null && string.Equals(Item.Uuid, other.Item.Uuid, StringComparison.OrdinalIgnoreCase) && string.Equals(Field, other.Field, StringComparison.Ordinal);
+}
+
+/// <summary>What one environment holds of a key.</summary>
+/// <param name="Environment">The environment.</param>
+public sealed record ProjectTableCell(string Environment)
+{
+    /// <summary>Where the value is kept, or null when the environment has none.</summary>
+    public EnvSource? Source { get; init; }
+
+    /// <summary>Whether the environment has a value.</summary>
+    public bool HasValue => Source is not null;
+
+    /// <summary>The value of a setting, whole; null for a hidden key's.</summary>
+    public string? Plain { get; init; }
+
+    /// <summary>How many lines the value has after its first.</summary>
+    public int MoreLines { get; init; }
+
+    /// <summary>The value's <see cref="ValueMarks"/> mark, or null with no readable value.</summary>
+    public string? Mark { get; init; }
+
+    /// <summary>The login the value comes from, or null when it is the environment's own.</summary>
+    public ProjectLogin? Login { get; init; }
+
+    /// <summary>Whether the value is a file, which is changed on its item.</summary>
+    public bool IsFile { get; init; }
+
+    /// <summary>Why nothing is given this value, or empty.</summary>
+    public IReadOnlyList<EnvProblem> Problems { get; init; } = [];
+
+    /// <summary>Whether several items hold the key here with different values and none was picked, so nothing is given and the cell reads as no value.</summary>
+    public bool IsOnSeveralItems => Problems.Any(problem => problem.Kind == EnvProblemKind.OnSeveralItems);
+
+    /// <summary>The items that hold the key here, when several do.</summary>
+    public IReadOnlyList<EnvHolder> Holders { get; init; } = [];
+
+    /// <summary>The environment and whether it has a value, never the value.</summary>
+    /// <returns>The cell in words.</returns>
+    public override string ToString() => $"{Environment}: {(HasValue ? "a value" : "missing")}";
+}
+
+/// <summary>One key of a project, with a cell for each environment in the table's order.</summary>
+/// <param name="Name">The key.</param>
+/// <param name="IsHidden">Whether its values are secrets: they all are when one is.</param>
+/// <param name="Cells">What each environment holds.</param>
+public sealed record ProjectTableKey(string Name, bool IsHidden, IReadOnlyList<ProjectTableCell> Cells);
+
+/// <summary>A project as one table: its keys down and its environments across.</summary>
+/// <param name="Project">The project.</param>
+/// <param name="Environments">Its environments, <c>dev</c> first and protected ones last.</param>
+/// <param name="Keys">Its keys by name, among them any kept without a value.</param>
+public sealed record ProjectTable(string Project, IReadOnlyList<string> Environments, IReadOnlyList<ProjectTableKey> Keys)
+{
+    /// <summary>Reads a project's table.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="marks">What marks each value, so two can be told the same.</param>
+    /// <param name="clock">What an expiry is judged by.</param>
+    /// <returns>The table, empty for a project the vault doesn't have.</returns>
+    public static ProjectTable Read(Vault vault, string project, ValueMarks marks, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(marks);
+        ArgumentNullException.ThrowIfNull(clock);
+
+        var snapshot = vault.ReadEnvSnapshot();
+        var matrix = EnvMatrix.Build(snapshot, project, clock.GetUtcNow());
+        List<string> environments = [.. matrix.Profiles.Select(profile => profile.Name)];
+        var judged = matrix.Rows.ToDictionary(row => row.Key, StringComparer.Ordinal);
+        var held = environments
+            .SelectMany((environment, at) => EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], [])
+                .Select(member => (At: at, Member: member)))
+            .ToLookup(found => found.Member.Key, StringComparer.Ordinal);
+        var kept = snapshot.Entries.Where(entry => entry.IsTaggedInto(project)).Select(entry => KeptName(entry, project)).OfType<string>();
+
+        return new ProjectTable(
+            project,
+            environments,
+            [.. held.Select(key => key.Key).Concat(kept).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(Key)]);
+
+        ProjectTableKey Key(string name)
+        {
+            var members = new EnvMember?[environments.Count];
+
+            foreach (var (at, member) in held[name])
+            {
+                members[at] ??= member;
+            }
+
+            var hidden = held[name].Any(found => IsSecret(found.Member));
+            var row = judged.GetValueOrDefault(name);
+            return new ProjectTableKey(name, hidden, [.. environments.Select((environment, at) => Cell(environment, members[at], hidden, row?.Cells[at]))]);
+        }
+
+        ProjectTableCell Cell(string environment, EnvMember? member, bool hidden, EnvCell? judgement)
+        {
+            if (member is null)
+            {
+                return new ProjectTableCell(environment);
+            }
+
+            var isSplit = judgement?.Problems.Any(problem => problem.Kind == EnvProblemKind.OnSeveralItems) == true;
+            var value = member.IsFile || isSplit ? null : ValueOf(member);
+            return new ProjectTableCell(environment)
+            {
+                Source = member.Source,
+                Plain = hidden ? null : value,
+                MoreLines = value is null ? 0 : value.AsSpan().TrimEnd("\r\n").Count('\n'),
+                Mark = value is null ? null : marks.Of(value),
+                Login = isSplit ? null : LoginOf(member, project),
+                IsFile = member.IsFile,
+                Problems = judgement?.Problems ?? [],
+                Holders = judgement?.Holders ?? [],
+            };
+        }
+    }
+
+    /// <summary>The value one environment holds of a key, as it is typed and shown, followed to its login.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="environment">The environment.</param>
+    /// <returns>The value, or null when there is none to read as text.</returns>
+    public static string? ReadValue(Vault vault, string project, string key, string environment)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        var snapshot = vault.ReadEnvSnapshot();
+        return EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], [])
+            .FindAll(found => string.Equals(found.Key, key, StringComparison.Ordinal)) is [{ IsFile: false } only] ? ValueOf(only) : null;
+    }
+
+    /// <summary>What each item says of a key where several hold it in one environment.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="environment">The environment.</param>
+    /// <returns>Each item whose value reads as text, in the vault's order.</returns>
+    public static IReadOnlyList<ProjectHolding> ReadHoldings(Vault vault, string project, string key, string environment)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        return
+        [
+            .. from member in EnvResolution.Members(vault.ReadEnvSnapshot(), project, environment, out _)
+               where string.Equals(member.Key, key, StringComparison.Ordinal)
+               let value = ValueOf(member)
+               where value is not null
+               select new ProjectHolding(member.Source.HeldBy, value, LoginOf(member, project)),
+        ];
+    }
+
+    /// <summary>Whether a value typed under a name is a secret, by the type it would be saved with.</summary>
+    /// <param name="key">The key.</param>
+    /// <param name="value">The value.</param>
+    /// <returns><see langword="true"/> for a secret.</returns>
+    public static bool IsSecret(string key, string value) => IsHiddenType(FieldTypeGuesser.Guess(key, value, isProtected: false));
+
+    /// <summary>The key an item of the project's own keeps with no value, or null when the item holds anything.</summary>
+    internal static string? KeptName(EnvEntry entry, string project) => IsEmptyOwn(entry, project) ? EnvConvention.TitledVariable(entry.Name.Title) : null;
+
+    internal static bool IsEmptyOwn(EnvEntry entry, string project) =>
+        EnvConvention.IsHomeGroup(entry.GroupNames, project) && entry.FieldNames.Count == 0 && entry.Files.Count == 0
+        && entry.StandardValue("username").Length + entry.StandardValue("password").Length + entry.StandardValue("url").Length + entry.StandardValue("notes").Length == 0;
+
+    internal static ProjectLogin? LoginOf(EnvMember member, string project) =>
+        member.Entry.References.GetValueOrDefault(member.Field) is { } followed
+            ? followed.Source is { } source ? new ProjectLogin(source, followed.Field) : null
+            : EnvConvention.IsHomeGroup(member.Entry.GroupNames, project) ? null
+            : new ProjectLogin(member.Source.HeldBy, member.Field);
+
+    private static bool IsSecret(EnvMember member) =>
+        member.IsFile || IsHiddenType(member.Entry.References.GetValueOrDefault(member.Field) is { } followed ? followed.Type : member.Entry.TypeOf(member.Field));
+
+    internal static bool IsHiddenType(FieldType type) => FieldTypes.Of(type).Group != FieldMenuGroup.CanBeShown;
+
+    private static string? ValueOf(EnvMember member) =>
+        member.Entry.References.GetValueOrDefault(member.Field) is not { } followed ? member.Value
+        : followed.Refusal is null ? followed.Value
+        : null;
+}

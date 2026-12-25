@@ -29,9 +29,8 @@ backend        Locked restore, Release build and backend tests, and Core's again
 integration    Prepare the backend and exercise real CLI/MCP processes and the demo pages.
 desktop        Prepare the desktop solution and the consistency project, and run their tests.
 desktop-gates  Prepare as desktop does, and drive the app, the CLI and an agent as real processes: Processes.Tests, and
-               the gates that need the app's own authority to answer, held by the app driver: approval, policy and,
-               but on Windows, the shell hook. On Linux and macOS,
-               on a GitHub runner or with KEYPASTE_CLIPBOARD_MARKERS=1, also read the markers the platform clipboard
+               the gates that need the app's own authority to answer, held by the app driver: approval and policy.
+               On Linux and macOS, on a GitHub runner or with KEYPASTE_CLIPBOARD_MARKERS=1, also read the markers the platform clipboard
                offers after the app copies a secret: on Linux in an Xvfb of its own with xclip, which a runner installs
                here, and on macOS on the person's own pasteboard.
 compat         Prepare the backend and the app driver, and verify what the built CLI and app write against installed
@@ -61,12 +60,12 @@ test           Build the projects of the fully qualified test classes named, a c
 tools          Prepare the backend, and connect keypaste to the real AI tools installed on this machine, read each
                registration back with the tool's own command where it has one, else at the file level, and remove
                it again. It writes those tools' own configuration, so it runs only on a GitHub runner, after
-               scripts/install-real-tools.sh. Never run without being named.
+               scripts/install-real-tools.sh. Then install the programs that read a .env and have each read files
+               keypaste wrote. Never run without being named.
 aot            Publish the CLI with NativeAOT for this machine, after the libargon2 and libsodium it carries and links,
                hold the publish to the trim baseline, prove the binary is native, and run the shipped binary's own
-               gates: run injection and signals, MCP over stdio, the log chain, the demo pages, what KeePassXC reads of
-               what it writes, and, with the app driver it builds holding the vault, approval, policy and the shell hook
-               (PowerShell's on Windows).
+               gates: MCP over stdio, the log chain, the demo pages, what KeePassXC reads of
+               what it writes, and, with the app driver it builds holding the vault, approval and policy.
                KEYPASTE_RELEASE_VERSION, which release.yml sets, publishes that version and requires the binary to report it; KEYPASTE_RID, when set, must name this
                machine. --prepare-only publishes and runs every gate but KeePassXC's; --test-only runs KeePassXC's
                on the binary a prepare left in artifacts/release/<rid>, so Linux builds on Ubuntu 22.04 and is read
@@ -454,13 +453,8 @@ check_desktop_gates() {
 }
 
 # The gates that need the app to answer agents, run against the Release CLI in desktop-gates and the shipped binary in aot,
-# with the app driver holding the vault as the app does; shell hooks load in a POSIX shell, so Windows has PowerShell's
-# hook gate in aot and ci's test job.
+# with the app driver holding the vault as the app does.
 check_app_gates() {
-  case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*) ;;
-    *) limited_script 300 scripts/verify-shell-hook.sh ;;
-  esac
   limited_script 300 scripts/verify-approval-e2e.sh
   limited_script 600 scripts/verify-policy-e2e.sh
 }
@@ -515,7 +509,7 @@ on_own_display() {
 }
 
 # Every shell script in the repository, found rather than listed so a new one cannot miss shellcheck or its selftest.
-shell_scripts=(scripts/*.sh scripts/*/*.sh packaging/linux/AppRun packaging/macos/keypaste-launch.command)
+shell_scripts=(scripts/*.sh scripts/*/*.sh packaging/linux/AppRun)
 # Each test of a release script that is a whole script, run with no arguments, so it has no flag to find it by.
 selftests=(
   scripts/verify-release-destination.sh scripts/verify-release-preflight.sh scripts/verify-green-gates.sh
@@ -1002,6 +996,7 @@ profile_compat() {
 profile_tools() {
   prepare_backend
   integration_script scripts/verify-real-tools.sh
+  integration_script scripts/verify-env-readers.sh
 }
 
 # The AOT binary, which Windows names keypaste.exe.
@@ -1099,14 +1094,6 @@ publish_and_check_aot() {
   # The NaCl box gives its known answers with the libsodium linked into it.
   timed 'keypaste --selftest' run "$(aot_binary)" --selftest
 
-  timed verify-run-injection run bash scripts/verify-run-injection.sh
-  case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*)
-      # Windows loads PowerShell's hook, and has no POSIX signals to forward.
-      timed verify-shell-hook.ps1 run powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Unrestricted -File scripts/verify-shell-hook.ps1
-      ;;
-    *) timed verify-run-signals run bash scripts/verify-run-signals.sh ;;
-  esac
   timed verify-mcp-stdio run bash scripts/verify-mcp-stdio.sh
   timed verify-log-chain run bash scripts/verify-log-chain.sh
   limited_script 480 scripts/verify-demo.sh

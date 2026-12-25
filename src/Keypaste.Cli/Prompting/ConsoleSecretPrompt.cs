@@ -29,10 +29,8 @@ namespace Keypaste.Cli.Prompting;
 /// <para>
 /// <b>The redirected path reads one byte at a time and buffers nothing.</b> A
 /// <see cref="StreamReader"/> would be the obvious way to read a line, and it reads ahead — up to
-/// a bufferful of stdin disappears into managed memory that nothing else can reach. For every
-/// verb that is invisible, because nothing downstream wants stdin. For <c>keypaste run</c>, whose
-/// child inherits it, <c>printf 'pw\nhello\n' | keypaste run p -- cat</c> would print nothing at
-/// all. Byte-wise reads cost nothing at the length of a password.
+/// a bufferful of stdin disappears into managed memory that nothing else can reach. Byte-wise reads
+/// cost nothing at the length of a password.
 /// </para>
 /// </remarks>
 internal sealed class ConsoleSecretPrompt : ISecretPrompt
@@ -275,8 +273,7 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
     /// buffer so no other copy of a secret is left behind.
     /// </summary>
     /// <remarks>
-    /// Everything after the newline is left in the pipe for whoever reads next — which for
-    /// <c>keypaste run</c> is the child process. One decoder reads every byte, so a multi-byte character split across the
+    /// Everything after the newline is left in the pipe for whoever reads next. One decoder reads every byte, so a multi-byte character split across the
     /// loop still arrives intact.
     /// </remarks>
     /// <param name="encoding">UTF-8, replacing what isn't, as a vault's password always was read, or throwing for it.</param>

@@ -79,14 +79,16 @@ public sealed partial class AccessibleDriveTests
         Select(shell, "Projects");
         Select(shell, "billing");
 
-        // Add variable opens the add row by name; its Name takes its value by name; its Value publishes none, so it takes keystrokes as a screen reader's user types them, and Return saves the row.
-        Named<IInvokeProvider>(shell, "Add variable", AutomationControlType.Button).Invoke();
+        // New key opens its row by name; its Name takes its value by name; a value publishes none, so it takes keystrokes as a screen reader's user types them, and Return adds the key.
+        Named<IInvokeProvider>(shell, "New key", AutomationControlType.Button).Invoke();
         shell.Settle();
-        Named<IValueProvider>(shell, "Name of the new variable", AutomationControlType.Edit).SetValue("app added");
-        Find(shell, "Value of the new variable", AutomationControlType.Custom).SetFocus();
+        Named<IValueProvider>(shell, "Name of the new key", AutomationControlType.Edit).SetValue("APP_ADDED");
+        Find(shell, "APP_ADDED in dev", AutomationControlType.Custom).SetFocus();
         RenderedShell.Drain();
         WindowInput.Type(shell.Window, "added-by-keys");
         Press(shell, PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Settle();
+        Named<IInvokeProvider>(shell, "Save", AutomationControlType.Button).Invoke();
         shell.Settle();
 
         Assert.Contains(EnvResolution.List(shell.Session.Unlocked!, "billing", "dev").Variables, variable => variable.Key == "APP_ADDED");
@@ -121,8 +123,13 @@ public sealed partial class AccessibleDriveTests
         AssertNamedByText(shell, "a project");
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
-        project.Environments[0].AddEntry.Press();
-        AssertNamedByText(shell, "a project's add-item search");
+        project.Table.AddKey(null);
+        AssertNamedByText(shell, "a project's new key");
+        project.Table.CancelNewKey();
+        project.ShowPage(ProjectPage.Here);
+        AssertNamedByText(shell, "a project on this computer");
+        project.ShowPage(ProjectPage.Agents);
+        AssertNamedByText(shell, "what agents can read of a project");
 
         shell.PressLock();
         AssertNamedByText(shell, "the lock screen");

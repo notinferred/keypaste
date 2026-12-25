@@ -44,14 +44,12 @@ Your secrets stay in a file you own, readable by any KeePass app.
 - **[Logins in your browser](docs/browser-fill.md)**: keypaste's extension for [Chrome](https://chromewebstore.google.com/detail/keypaste/kabnajpeogcbndlfgibmhiichfkgpdla), [Edge](https://microsoftedge.microsoft.com/addons/detail/fnecgepocmpbfaplbgmoolfkaphlbfpc) and [Firefox](https://addons.mozilla.org/firefox/addon/keypaste/) fills the login you pick.
 - **Set up for you**: the app connects browser fill in each browser where the extension is installed.
 
-### Projects without `.env` files
+### Projects
 
-A project's variables are fields on items tagged for that project, so a value lives once in your vault and no plaintext `.env` is written.
+A project's variables are fields on items tagged for that project, so a value lives once in your vault.
 
-- **[Run a command](docs/cli/run.md)**: `keypaste run -- npm start` gives a project's values to that one command.
-- **[Load as you `cd`](docs/cli/hook.md)**: the shell hook loads a project's values when you enter its folder.
-- **[A sealed link per folder](docs/references.md)**: `.env.keypaste` names the folder's project and holds no value; it is safe to commit, and nothing in it is used unless its seal holds.
 - **Stages**: dev, staging and production values for each variable, with the stage chosen per command.
+- **[Write a `.env`](docs/cli/project.md)**: `keypaste project export demo --reveal` writes a stage's values to the `.env` your program loads.
 - **[Import a `.env`](docs/cli/project.md)**: move an existing file into keypaste, and undo it within 7 days.
 
 ### AI agents ask, you answer
@@ -78,11 +76,11 @@ What an agent is given goes to that AI tool and its model's provider. A run hand
 
 1. Open keypaste and create a vault, or open a KeePass file you already use.
 2. Put the `keypaste` command on your `PATH` from Settings › General › keypaste in a terminal.
-3. Keep a value for a project, then run a command with it. While the app has the vault open, it asks you before the run gets anything:
+3. Keep a value for a project, then write the project's `.env`:
 
    ```sh
    keypaste project set demo STRIPE_KEY
-   keypaste run demo -- npm start
+   keypaste project export demo --reveal
    ```
 
 4. In **Agents**, click **+** (Connect an AI tool…), or run `keypaste setup`. Leave the app open with the vault unlocked: it answers your agents.

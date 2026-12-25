@@ -8,7 +8,7 @@ namespace Keypaste.Core.Clients;
 /// <param name="Version">What version it claimed, or null.</param>
 /// <param name="Label">The bridge's <c>--client-label</c>, or null.</param>
 /// <param name="AttachedAt">When it attached.</param>
-/// <param name="LastRequestAt">When it last asked for anything.</param>
+/// <param name="LastRequestAt">When it last asked for anything, or attached when <see cref="HasAsked"/> is false.</param>
 public sealed record ConnectedClient(
     string ConnectionId,
     string? Name,
@@ -19,6 +19,9 @@ public sealed record ConnectedClient(
 {
     /// <summary>The folder it said it runs in, or null; display only (T-3).</summary>
     public string? Folder { get; init; }
+
+    /// <summary>Whether it has asked for anything in this session; without, the AI tool only has keypaste loaded.</summary>
+    public bool HasAsked { get; init; }
 
     /// <summary>The globs it said it answers with when it attached, or empty when it said none.</summary>
     public IReadOnlyList<string> Exposure { get; init; } = [];

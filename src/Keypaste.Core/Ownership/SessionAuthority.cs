@@ -8,7 +8,6 @@ using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Launch;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Ownership;
@@ -36,18 +35,8 @@ namespace Keypaste.Core.Ownership;
 /// start against the reloaded vault (THREATS.md T-11).
 /// </para>
 /// <para>
-/// An env set for <c>keypaste run --session</c> is admitted the same way and resolved under the
-/// lifetime the runner attached to, never a later one, with the person asked through the owner's
-/// own gate and nothing else answers it
-/// (THREATS.md T-34). A request carrying the launch pass the app's own Run confirmation issued is
-/// that person's answer: it is released unasked only when it is exactly the request the confirmation
-/// named and the set still has the names, items and protection it showed. The app's launch
-/// endpoint hands this authority nothing else, and a request it reads without a pass is refused
-/// unasked.
-/// </para>
-/// <para>
 /// An agent's <c>run</c> is refused unasked unless this computer's rules turn run on for the agent, and is
-/// otherwise resolved the same way, against what the agent can see, refused when a field of its set is in a
+/// otherwise resolved under the lifetime its bridge attached to, against what the agent can see, refused when a field of its set is in a
 /// Blocked category, and asked about every time as the exact program, command line, directory and variable
 /// names, Allow once only, whatever any rule says (T-35). The owner runs nothing: the bridge starts the command.
 /// </para>
@@ -74,20 +63,8 @@ namespace Keypaste.Core.Ownership;
 /// </remarks>
 public sealed partial class SessionAuthority : IApproverHandler
 {
-    /// <summary>Who a set released to <c>keypaste run --session</c> is listed as given to.</summary>
-    public const string RunnerClient = "keypaste run";
-
-    // Every `keypaste run` is one requester for a value: an agent's shell can start as many as it likes, with any command and folder.
-    private const string _runRequester = "run";
-
-    // What each terminal's key as a requester for a value starts with, before its shell's process and start time.
-    private const string _hookRequester = "hook\0";
-
     private const string _lockedReason = "the vault is locked";
     private const string _unrecordedNarration = "the audit log could not be written, so nothing was sent";
-    private const string _launchSpent = "the run you started in the app expired or was already used";
-    private const string _protectedPressed = "a protected stage's run is asked live, so a press of Run alone does not start it";
-    private const string _launchOnly = "this connection is only for a run started in the keypaste app";
 
     private readonly VaultIdentity _vault;
     private readonly Func<SessionLifetime?> _lifetime;
@@ -218,7 +195,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             : _inner.Activity() with
             {
                 WaitingRuns = _environments?.Gate.WaitingRun is { } run ? [run] : [],
-                WaitingEnvs = _environments?.Gate.WaitingEnv is { } env ? [env] : [],
             };
 
     /// <summary>The bridges attached to the live session that said who their client is, the most recently active first.</summary>
@@ -242,7 +218,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                         pair.Value.Client.Version,
                         pair.Value.Client.Label,
                         pair.Value.AttachedAt,
-                        pair.Value.LastRequestAt) { Exposure = pair.Value.Exposure, Folder = pair.Value.Client.Folder })
+                        pair.Value.LastRequestAt) { Exposure = pair.Value.Exposure, Folder = pair.Value.Client.Folder, HasAsked = pair.Value.HasAsked })
                     .OrderByDescending(client => client.LastRequestAt)
                     .ThenBy(client => client.ConnectionId, StringComparer.Ordinal),
             ];
@@ -261,78 +237,6 @@ public sealed partial class SessionAuthority : IApproverHandler
                     : [];
             }
         }
-    }
-
-    /// <summary>Issues the pass that lets exactly one <c>keypaste run --session</c> request through as the person started it in the app: pressed, or confirmed on its card.</summary>
-    /// <param name="claim">The request the app named, and the set it resolved.</param>
-    /// <param name="lifetimeId">The session the run was started in.</param>
-    /// <returns>The pass, or null when that session is no longer the live one or this owner takes no passes.</returns>
-    /// <exception cref="ArgumentException">The claim is one <see cref="TerminalLaunch.ClaimProblem"/> refuses, or a press alone for a protected set.</exception>
-    public string? IssueLaunch(LaunchClaim claim, string lifetimeId)
-    {
-        ArgumentNullException.ThrowIfNull(claim);
-        ArgumentNullException.ThrowIfNull(lifetimeId);
-
-        if (TerminalLaunch.ClaimProblem(claim) is { } problem)
-        {
-            throw new ArgumentException(problem, nameof(claim));
-        }
-
-        if (claim.Pressed && claim.Preview.RequiresLiveApproval)
-        {
-            throw new ArgumentException(_protectedPressed, nameof(claim));
-        }
-
-        return Live() is { } lifetime && string.Equals(lifetime.Id, lifetimeId, StringComparison.Ordinal)
-            ? _environments?.Launches?.Issue(claim, lifetime.Id)
-            : null;
-    }
-
-    /// <summary>
-    /// Records a Run the app starts itself, on Windows and Linux, before its terminal starts, in the line a macOS
-    /// Run's pass is recorded with when its window asks: the set's items, and <c>pressed</c> with the reason
-    /// <c>&lt;N&gt; variable(s), pressed in the app</c>, or for a run confirmed on its card <c>prompt</c> with
-    /// <c>&lt;N&gt; variable(s), confirmed in the app</c>.
-    /// </summary>
-    /// <param name="set">The set the app released, read again after the person pressed Run or answered its card.</param>
-    /// <param name="lifetimeId">The session the run was started in.</param>
-    /// <param name="pressed">Whether the press of Run was the answer, with no card shown.</param>
-    /// <param name="opensTerminal">Whether the press was Open terminal, a terminal at a prompt, rather than Run.</param>
-    /// <returns><see langword="true"/> once the line is written; a Run whose line is not written, from a session that has ended, or pressed for a protected set, which is asked live, starts nothing (T-6).</returns>
-    public bool RecordAppRun(EnvResolved set, string lifetimeId, bool pressed, bool opensTerminal = false)
-    {
-        ArgumentNullException.ThrowIfNull(set);
-        ArgumentNullException.ThrowIfNull(lifetimeId);
-
-        if (set.Outcome != EnvOutcome.Resolved
-            || (pressed && set.RequiresLiveApproval)
-            || Live() is not { } lifetime
-            || !string.Equals(lifetime.Id, lifetimeId, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        var released = new EnvReply(set, set.Refusal);
-        var recorded = _recorder.Recorded(
-            released,
-            RequestRecords.EnvRun(set.Project, set.Profile, pressed ? AuditMethod.Pressed : AuditMethod.Prompt, released, lifetimeId, _vault.Key, confirmedInApp: true, opensTerminal));
-
-        if (!ReferenceEquals(recorded, released))
-        {
-            return false;
-        }
-
-        Record(lifetime, EntriesOf(set), RunnerClient, "run --session");
-        return true;
-    }
-
-    /// <summary>Forgets a pass the app could not hand to Terminal, so nothing can present it.</summary>
-    /// <param name="pass">The pass <see cref="IssueLaunch"/> returned.</param>
-    public void WithdrawLaunch(string pass)
-    {
-        ArgumentNullException.ThrowIfNull(pass);
-
-        _environments?.Launches?.Withdraw(pass);
     }
 
     /// <inheritdoc/>
@@ -363,10 +267,15 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         var now = _clock.GetUtcNow();
-        var attachment = new Attachment(request.Vault, lifetime.Id, request.Client, now)
+
+        // A bridge attaches again before each request and to say it is still there, neither of which is a request.
+        var before = browser is null && earlier is { Browser: null } && earlier.Session == lifetime.Id ? earlier : null;
+        var attachment = new Attachment(request.Vault, lifetime.Id, request.Client, before?.AttachedAt ?? now)
         {
-            LastRequestAt = now,
+            LastRequestAt = before?.LastRequestAt ?? now,
+            HasAsked = before?.HasAsked ?? false,
             Exposure = request.Exposure ?? [],
+            Bridge = request.Bridge,
             Browser = browser,
         };
 
@@ -582,7 +491,11 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         var judged = waits
-            ? await JudgedAsync(new Requester(UnlockWaitKind.Agent, client), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken).ConfigureAwait(false)
+            ? await AnsweredLaterAsync(
+                connectionId,
+                ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+                request.Waits,
+                () => JudgedAsync(new Requester(UnlockWaitKind.Agent, client), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken)).ConfigureAwait(false)
             : await Judge().ConfigureAwait(false);
         var delivered = Deliverable(judged with { Session = request.Session });
         var answered = Answer(delivered);
@@ -645,13 +558,17 @@ public sealed partial class SessionAuthority : IApproverHandler
             return judged;
         }
 
-        var reply = await JudgedAsync(
-            Requester.Agent(request.ClientLabel, request.ClientName),
-            lifetime,
-            (method, reason) => SetRefused(method, reason, []),
-            judged => judged.Method == AuditMethod.VaultChanged,
-            Judge,
-            cancellationToken).ConfigureAwait(false);
+        var reply = await AnsweredLaterAsync(
+            connectionId,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+            request.Waits,
+            () => JudgedAsync(
+                Requester.Agent(request.ClientLabel, request.ClientName),
+                lifetime,
+                (method, reason) => SetRefused(method, reason, []),
+                judged => judged.Method == AuditMethod.VaultChanged,
+                Judge,
+                cancellationToken)).ConfigureAwait(false);
 
         reply = reply with { Session = request.Session };
 
@@ -927,41 +844,11 @@ public sealed partial class SessionAuthority : IApproverHandler
             return Answer(new EditReply(AuditDecision.Denied, AuditMethod.NoSession, IApproverHandler.TakesNoTerminalEdits));
         }
 
-        var asked = request;
-
         async ValueTask<EditReply> Judge()
         {
             var waiting = lifetime.Waiting;
             using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
             Withdrawals.AddOwner(waiting);
-            string? folderProject = null;
-
-            var request = asked;
-
-            // A folder's file chooses the project only once its seal and the folder's Yes hold, as for a run, and only in the vault the edit asked.
-            if (request is { Folder: { } folder, SealedFile: { } sealedBytes })
-            {
-                var fileProject = Projects.SealedEnvFile.TryRead(sealedBytes, out var frame, out _) == Projects.SealedEnvFileRead.Read ? frame!.ProjectId : string.Empty;
-                var admission = await AdmitFolderAsync(
-                    lifetime, folder, sealedBytes, fileProject, request.Edit.StageNamed ?? EnvProfileNames.Default, RequesterIdentity.Current($"keypaste {request.Edit.Verb}"), withdrawn.Token).ConfigureAwait(false);
-
-                if (admission.File is null)
-                {
-                    return new EditReply(AuditDecision.Denied, admission.Method, admission.Refusal);
-                }
-
-                if (admission.ReleasedFrom is { } other)
-                {
-                    return new EditReply(
-                        AuditDecision.Denied,
-                        AuditMethod.OutOfScope,
-                        $"this folder's project is in {ShownLine(other.Name)}, not in the vault this change was asked of; name that vault with --vault");
-                }
-
-                folderProject = admission.Project;
-                request = request with { Edit = request.Edit.ForProject(admission.Project) };
-            }
-
             var decided = await Decided(
                 token => request.Edit is RevokeShare or CreateShare
                     ? Shares is { } shares
@@ -973,7 +860,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 waiting,
                 withdrawn.Token).ConfigureAwait(false);
 
-            return folderProject is not null && decided.Done is { } done ? decided with { Done = done with { Project = folderProject } } : decided;
+            return decided;
         }
 
         var answered = Answer(await JudgedAsync(
@@ -1045,29 +932,40 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         static SaveReply Refused(AuditMethod method, string reason) => new(AuditDecision.Denied, method, reason);
 
-        async ValueTask<SaveReply> Judge()
-        {
-            var waiting = lifetime.Waiting;
-            using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
-            Withdrawals.AddOwner(waiting);
-
-            return await Decided(
-                token => _saver.DecideAsync(request, connectionId, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
-                lifetime,
-                Refused,
-                waiting,
-                withdrawn.Token).ConfigureAwait(false);
-        }
-
-        var decided = await JudgedAsync(
-            Requester.Agent(request.ClientLabel, request.ClientName),
-            lifetime,
-            Refused,
-            reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },
-            Judge,
+        return await FinishedLaterAsync(
+            connectionId,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+            request.Waits,
+            DecidedAsync,
+            reason => Answer(Refused(AuditMethod.TimedOut, reason) with { Session = lifetime.Id }),
             cancellationToken).ConfigureAwait(false);
 
-        return Answer(decided with { Session = lifetime.Id });
+        async ValueTask<SaveReply> DecidedAsync(CancellationToken stopped)
+        {
+            async ValueTask<SaveReply> Judge()
+            {
+                var waiting = lifetime.Waiting;
+                using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(stopped, waiting);
+                Withdrawals.AddOwner(waiting);
+
+                return await Decided(
+                    token => _saver.DecideAsync(request, connectionId, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                    lifetime,
+                    Refused,
+                    waiting,
+                    withdrawn.Token).ConfigureAwait(false);
+            }
+
+            var decided = await JudgedAsync(
+                Requester.Agent(request.ClientLabel, request.ClientName),
+                lifetime,
+                Refused,
+                reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },
+                Judge,
+                stopped).ConfigureAwait(false);
+
+            return Answer(decided with { Session = lifetime.Id });
+        }
     }
 
     /// <inheritdoc/>
@@ -1105,29 +1003,40 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         static SessionItemChanger.Decided Refused(AuditMethod method, string reason) => new(new ItemChangeReply(AuditDecision.Denied, method, reason));
 
-        async ValueTask<SessionItemChanger.Decided> Judge()
-        {
-            var waiting = lifetime.Waiting;
-            using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
-            Withdrawals.AddOwner(waiting);
-
-            return await Decided(
-                token => _changer.DecideAsync(request, connectionId, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
-                lifetime,
-                Refused,
-                waiting,
-                withdrawn.Token).ConfigureAwait(false);
-        }
-
-        var decided = await JudgedAsync(
-            Requester.Agent(request.ClientLabel, request.ClientName),
-            lifetime,
-            Refused,
-            judged => judged is { Reply.Method: AuditMethod.VaultChanged, Recorded: false },
-            Judge,
+        return await FinishedLaterAsync(
+            connectionId,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+            request.Waits,
+            DecidedAsync,
+            reason => Answer(Refused(AuditMethod.TimedOut, reason) with { Reply = Refused(AuditMethod.TimedOut, reason).Reply with { Session = lifetime.Id } }),
             cancellationToken).ConfigureAwait(false);
 
-        return Answer(decided with { Reply = decided.Reply with { Session = lifetime.Id } });
+        async ValueTask<ItemChangeReply> DecidedAsync(CancellationToken stopped)
+        {
+            async ValueTask<SessionItemChanger.Decided> Judge()
+            {
+                var waiting = lifetime.Waiting;
+                using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(stopped, waiting);
+                Withdrawals.AddOwner(waiting);
+
+                return await Decided(
+                    token => _changer.DecideAsync(request, connectionId, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                    lifetime,
+                    Refused,
+                    waiting,
+                    withdrawn.Token).ConfigureAwait(false);
+            }
+
+            var decided = await JudgedAsync(
+                Requester.Agent(request.ClientLabel, request.ClientName),
+                lifetime,
+                Refused,
+                judged => judged is { Reply.Method: AuditMethod.VaultChanged, Recorded: false },
+                Judge,
+                stopped).ConfigureAwait(false);
+
+            return Answer(decided with { Reply = decided.Reply with { Session = lifetime.Id } });
+        }
     }
 
     /// <summary>
@@ -1198,301 +1107,6 @@ public sealed partial class SessionAuthority : IApproverHandler
     }
 
     /// <inheritdoc/>
-    public ValueTask<EnvReply> ReleaseEnvAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken) =>
-        ReleaseSetAsync(request, connectionId, launchOnly: false, cancellationToken);
-
-    /// <summary>Decides one env request read on the app's launch endpoint, which only a run carrying a launch pass uses.</summary>
-    /// <param name="request">The project, and the command and directory the runner will start it in.</param>
-    /// <param name="connectionId">Who is asking.</param>
-    /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
-    /// <returns>For a request carrying a pass, what <see cref="ReleaseEnvAsync"/> answers it; for one without, a refusal given unasked and recorded.</returns>
-    public ValueTask<EnvReply> ReleaseLaunchAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken) =>
-        ReleaseSetAsync(request, connectionId, launchOnly: true, cancellationToken);
-
-    private async ValueTask<EnvReply> ReleaseSetAsync(EnvRequest request, string connectionId, bool launchOnly, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (!TryAdmit(request.Vault, request.Session, connectionId, out var admitted, out var refusal))
-        {
-            var unadmitted = Refused(request.Project, request.Profile, refusal);
-            return _recorder.Recorded(
-                unadmitted,
-                RequestRecords.EnvRun(request.Project, request.Profile, refusal.Method, unadmitted, session: null, VaultNamed(request.Vault)));
-        }
-
-        string? releasedFrom = null;
-        (AuditMethod, EnvReply, LaunchClaim?) Unanswered(AuditMethod how, string reason) =>
-            (how, Refused(request.Project, request.Profile, OutcomeOf(how), reason), null);
-
-        // A vault named by a judgement before a reload released nothing, so the line names only the last one's.
-        ValueTask<(AuditMethod, EnvReply, LaunchClaim?)> Judge()
-        {
-            releasedFrom = null;
-            return Decided(
-                token => DecideEnvAsync(request, admitted, launchOnly, key => releasedFrom = key, token),
-                admitted,
-                Unanswered,
-                CancellationToken.None,
-                cancellationToken);
-        }
-
-        // A launch pass is spent once the run is judged, so a run that carried one is judged once.
-        var (method, decided, launch) = await JudgedAsync(
-            Requester.Terminal,
-            admitted,
-            Unanswered,
-            judged => judged is (AuditMethod.VaultChanged, _, null),
-            Judge,
-            cancellationToken,
-            SourceOf(request.SealedFile, admitted)).ConfigureAwait(false);
-
-        // As the shell's load says it, so the terminal tells a person's Deny from a failure.
-        if (decided.Set.Outcome != EnvOutcome.Resolved)
-        {
-            decided = decided with { Refusal = method };
-        }
-
-        var reply = _recorder.Recorded(
-            decided,
-            RequestRecords.EnvRun(request.Project, request.Profile, method, decided, request.Session, _vault.Key, confirmedInApp: launch is not null, opensTerminal: launch?.OpensTerminal == true, releasedFrom));
-
-        if (reply.Set.Outcome == EnvOutcome.Resolved)
-        {
-            Record(admitted, EntriesOf(reply.Set), RunnerClient, "run --session");
-        }
-
-        return reply;
-    }
-
-    private async ValueTask<(AuditMethod Method, EnvReply Reply, LaunchClaim? Launch)> DecideEnvAsync(
-        EnvRequest request,
-        SessionLifetime admitted,
-        bool launchOnly,
-        Action<string> releasedFrom,
-        CancellationToken cancellationToken)
-    {
-        if (launchOnly && request.Launch is null)
-        {
-            return (AuditMethod.InvalidRequest, Refused(request.Project, request.Profile, EnvOutcome.Unauthorized, _launchOnly), null);
-        }
-
-        if (_environments is not { } environments)
-        {
-            return (
-                AuditMethod.NoSession,
-                Refused(request.Project, request.Profile, EnvOutcome.NoSession, "the keypaste app with this vault open does not release a project's variables"),
-                null);
-        }
-
-        LaunchClaim? launch = null;
-
-        // Spent on its first admitted presentation, before anything else is checked, so no pass is tried twice.
-        if (request.Launch is { } pass && environments.Launches?.TryTake(pass, admitted.Id, out launch) != true)
-        {
-            return (AuditMethod.InvalidRequest, Refused(request.Project, request.Profile, EnvOutcome.Unauthorized, _launchSpent), null);
-        }
-
-        // A request carrying a pass is never shown on a prompt, and Claims holds its command to the one IssueLaunch bounded.
-        if (EnvRequestRules.Problem(request.Project, request.Command, request.Directory, boundCommandLine: launch is null) is { } problem)
-        {
-            return (AuditMethod.InvalidRequest, Refused(request.Project, request.Profile, EnvOutcome.Invalid, problem), launch);
-        }
-
-        if (!EnvProfileNames.IsValid(request.Profile, out var invalid))
-        {
-            return (AuditMethod.InvalidRequest, Refused(request.Project, request.Profile, EnvOutcome.Invalid, invalid), launch);
-        }
-
-        foreach (var key in request.Keys ?? [])
-        {
-            if (!EnvConvention.IsValidKey(key, out invalid))
-            {
-                return (AuditMethod.InvalidRequest, Refused(request.Project, request.Profile, EnvOutcome.Invalid, invalid), launch);
-            }
-        }
-
-        if (launch is not null && !Claims(launch, request))
-        {
-            return (AuditMethod.InvalidRequest, Refused(request.Project, request.Profile, EnvOutcome.Unauthorized, _launchSpent), launch);
-        }
-
-        // A folder's file is verified and its folder allowed before the set is read; it carries nothing else that chooses a set.
-        Projects.VerifiedEnvFile? folderFile = null;
-        ReleasingVault? releasingVault = null;
-        Func<SessionLifetime, Vault?> source = environments.VaultFor;
-
-        if (request.SealedFile is { } sealedBytes)
-        {
-            if (launch is not null || request.Keys is not null || request.FileLines is not null || request.Folder is not { } folder)
-            {
-                return (AuditMethod.InvalidRequest, Refused(request.Project, request.Profile, EnvOutcome.Invalid, "a folder's file is sent with nothing else that names a set"), launch);
-            }
-
-            var admission = await AdmitFolderAsync(admitted, folder, sealedBytes, request.Project, request.Profile, RequesterIdentity.Current(EnvReleasePrompt.RunnerName), cancellationToken).ConfigureAwait(false);
-
-            if (admission is not { File: { } admittedFile, Source: { } admittedSource })
-            {
-                return (admission.Method, Refused(request.Project, request.Profile, admission.Outcome, admission.Refusal), launch);
-            }
-
-            folderFile = admittedFile;
-            source = admittedSource;
-            releasingVault = admission.ReleasedFrom;
-
-            if (releasingVault is not null)
-            {
-                releasedFrom(releasingVault.Key);
-            }
-        }
-
-        var requestLines = request.FileLines ?? folderFile?.ShownLines;
-        var typedCount = 0;
-
-        // Every run is a new connection, so the cooldown names the request and not the connection:
-        // a loop that asks again after a refusal is refused without a second prompt (T-11).
-        var cooldownKey = string.Join('\0', [
-            "env", request.Project, request.Profile, request.Directory, .. request.Command,
-            "\u0001", .. (request.Keys ?? []).Order(StringComparer.Ordinal),
-            "\u0002", .. requestLines ?? [],
-            "\u0003", .. (request.Ids ?? []).Select(id => id ?? string.Empty),
-            "\u0004", request.Folder ?? string.Empty]);
-        var answer = ApprovalAnswer.NoChannel;
-        string? refused = null;
-        var refusedOutcome = EnvOutcome.Invalid;
-
-        var resolver = new SessionEnvResolver(
-            () => ReferenceEquals(Live(), admitted) ? admitted : null,
-            source,
-            environments.Clock);
-
-        async ValueTask<bool> Confirm(EnvPreview preview, CancellationToken withdrawn)
-        {
-            // Checked before anybody is asked, so a person never approves a set its audit line cannot record.
-            if (Unrecordable(preview) is { } unrecordable)
-            {
-                refused = unrecordable;
-                return false;
-            }
-
-            // Nothing left to ask about: the person typed every value this run gets, for it alone, in the prompt just answered.
-            if (preview.Keys.Count == 0 && typedCount > 0)
-            {
-                return true;
-            }
-
-            // The person pressed Run on, or answered the app's card about, exactly these names, items and protection, and nothing else.
-            if (launch is not null)
-            {
-                if (preview.SameAs(launch.Preview))
-                {
-                    return true;
-                }
-
-                (refused, refusedOutcome) = (ChangedSince(launch), EnvOutcome.ChangedWhileAsked);
-                return false;
-            }
-
-            var prompt = EnvReleasePrompt.For(preview, request.Command, request.Directory) with
-            {
-                FileLines = ShownLines(requestLines ?? [], preview),
-                ReleasedFrom = releasingVault?.Name,
-            };
-
-            answer = await environments.Gate.AskAsync(cooldownKey, prompt, withdrawn).ConfigureAwait(false);
-
-            // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up.
-            withdrawn.ThrowIfCancellationRequested();
-
-            return answer.Releases();
-        }
-
-        // A runner that sends its keys' IDs has them resolved as its own vault would, ID first within the project.
-        async ValueTask<EnvResolved> ResolveWithout(IReadOnlySet<string> typedNames) =>
-            folderFile is not null
-                ? await resolver.ResolveSealedAsync(folderFile, request.Profile, typedNames, Confirm, cancellationToken).ConfigureAwait(false)
-                : References(request) is { } document
-                    ? await resolver.ResolveReferencesAsync(document with { Lines = [.. document.Lines.Where(line => !typedNames.Contains(line.Name))] }, Confirm, cancellationToken).ConfigureAwait(false)
-                    : await resolver.ResolveAsync(
-                        request.Project,
-                        request.Profile,
-                        request.Keys is { } keys ? [.. keys.Where(key => !typedNames.Contains(key))] : null,
-                        Confirm,
-                        cancellationToken).ConfigureAwait(false);
-
-        var resolved = await ResolveWithout(new HashSet<string>(StringComparer.Ordinal)).ConfigureAwait(false);
-
-        // A variable on two items with different values is the person's to pick, in keypaste's prompt; the set is then read again.
-        if (resolved.LacksOnlyPicks && launch is null && source(admitted) is { } clashing)
-        {
-            if (await AskClashesAsync(
-                resolved.Clashes,
-                ValueRequester.Run,
-                RequesterIdentity.Current(EnvReleasePrompt.RunnerName),
-                string.Empty,
-                EnvRequestRules.CommandLine(request.Command),
-                $"pick\0{_runRequester}",
-                null,
-                AuditClient.Of(AuditActor.Terminal, RunnerClient, CoreInfo.Version, null),
-                admitted,
-                clashing,
-                writes: releasingVault is null,
-                cancellationToken).ConfigureAwait(false) is { } pickRefused)
-            {
-                return (pickRefused.Method, Refused(request.Project, request.Profile, EnvOutcome.Declined, pickRefused.Reason), launch);
-            }
-
-            resolved = await ResolveWithout(new HashSet<string>(StringComparer.Ordinal)).ConfigureAwait(false);
-        }
-
-        // A variable the set names and its stage lacks is asked for in keypaste's prompt where this owner asks for values; a run started
-        // in the app is not asked again, and one an owner cannot ask about is told what the stage lacks.
-        if (resolved.LacksOnlyMissing && launch is null && _values is not null && source(admitted) is { } holding)
-        {
-            var asked = await AskMissingAsync(
-                resolved.Missing,
-                ValueRequester.Run,
-                RequesterIdentity.Current(EnvReleasePrompt.RunnerName),
-                EnvRequestRules.CommandLine(request.Command),
-                request.Directory,
-                _runRequester,
-                AuditClient.Of(AuditActor.Terminal, RunnerClient, CoreInfo.Version, null),
-                admitted,
-                holding,
-                writes: releasingVault is null,
-                cancellationToken).ConfigureAwait(false);
-
-            if (asked.Refusal is { } valueRefused)
-            {
-                return (valueRefused.Method, Refused(request.Project, request.Profile, EnvOutcome.Declined, valueRefused.Reason), launch);
-            }
-
-            typedCount = asked.Typed.Count;
-            resolved = (await ResolveWithout(new HashSet<string>(asked.Typed.Select(value => value.Key), StringComparer.Ordinal)).ConfigureAwait(false)).Including(asked.Typed);
-        }
-
-        var reason = resolved.Outcome switch
-        {
-            EnvOutcome.Declined => Declined(answer),
-            EnvOutcome.ChangedWhileAsked when launch is not null => ChangedSince(launch),
-            _ => resolved.Refusal,
-        };
-        var delivered = refused is not null
-            ? Refused(request.Project, request.Profile, refusedOutcome, refused)
-            : Deliverable(new EnvReply(resolved, reason));
-
-        // As the run path records them; an approval the runner hung up on before it was used is a cancellation.
-        var method = delivered.Set.Outcome switch
-        {
-            EnvOutcome.Resolved => launch is { Pressed: true } ? AuditMethod.Pressed : AuditMethod.Prompt,
-            EnvOutcome.Declined => answer.Releases() ? AuditMethod.Cancelled : answer.ToAuditMethod(),
-            _ => MethodOf(delivered.Set.Outcome),
-        };
-
-        return (method, delivered, launch);
-    }
-
-    /// <inheritdoc/>
     /// <remarks>
     /// <para>
     /// The order is the security property. Admitted, then the request's rules, then the exposure and
@@ -1554,18 +1168,22 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         // A value typed for this agent's next run is gone once a run is judged with it, so that run is judged once.
         var tookTyped = false;
-        var decided = await JudgedAsync(
-            new Requester(UnlockWaitKind.Agent, client),
-            admitted,
-            Unanswered,
-            reply => reply.Method == AuditMethod.VaultChanged && !tookTyped,
-            () => Decided(
-                token => DecideRunAsync(request, asked, connectionId, admitted, () => tookTyped = true, token),
+        var decided = await AnsweredLaterAsync(
+            connectionId,
+            ApproverProtocol.Encode(request with { Session = string.Empty, Reason = string.Empty, Waits = true }),
+            request.Waits,
+            () => JudgedAsync(
+                new Requester(UnlockWaitKind.Agent, client),
                 admitted,
                 Unanswered,
-                CancellationToken.None,
-                cancellationToken),
-            cancellationToken).ConfigureAwait(false);
+                reply => reply.Method == AuditMethod.VaultChanged && !tookTyped,
+                () => Decided(
+                    token => DecideRunAsync(request, asked, connectionId, admitted, () => tookTyped = true, token),
+                    admitted,
+                    Unanswered,
+                    CancellationToken.None,
+                    cancellationToken),
+                cancellationToken)).ConfigureAwait(false);
 
         var delivered = Deliverable(asked, decided with { Session = request.Session });
         var answered = Answer(delivered);
@@ -1632,17 +1250,17 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             List<ReferenceLine> lines = [];
 
-            foreach (var (reference, index) in references.Select((reference, index) => (reference, index)))
+            foreach (var reference in references)
             {
                 if (reference.Parsed is EntryReference { Entry: var named } && ReservedGroups.IsReserved(named.GroupPath))
                 {
                     return Refuse(EnvOutcome.Unauthorized, AuditMethod.OutOfScope, "a reference names a group keypaste keeps for itself");
                 }
 
-                lines.Add(new ReferenceLine(reference.Name, reference.Parsed, null, index + 1));
+                lines.Add(new ReferenceLine(reference.Name, reference.Parsed, null));
             }
 
-            document = new EnvReferenceDocument(lines, []);
+            document = new EnvReferenceDocument(lines);
         }
 
         var answer = ApprovalAnswer.NoChannel;
@@ -1666,6 +1284,11 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             tookTyped();
         }
+
+        // A whole environment goes without the variables agents may not use, which the agent and the person are told by name; a variable
+        // the agent names itself is refused instead.
+        var wanted = request.Keys;
+        IReadOnlyList<string> leftOut = [];
 
         async ValueTask<bool> Confirm(EnvPreview preview, CancellationToken withdrawn)
         {
@@ -1765,9 +1388,13 @@ public sealed partial class SessionAuthority : IApproverHandler
                 preview.Project,
                 preview.Profile,
                 [
-                    .. preview.Keys.Select((name, i) => new RunPromptVariable(name, perKey[i], entries[i].Field) { Source = referred[i] }),
+                    .. preview.Keys.Select((name, i) => new RunPromptVariable(name, perKey[i], entries[i].Field) { Source = referred[i], Expired = preview.Sources.FirstOrDefault(source => string.Equals(source.Key, name, StringComparison.Ordinal))?.Expired }),
                     .. typed.Where(value => !preview.Keys.Contains(value.Key, StringComparer.Ordinal)).Select(value => new RunPromptVariable(value.Key, RunPromptVariable.TypedForThisRun, value.Key)),
-                ]);
+                ]) with
+            {
+                LeftOut = leftOut,
+                Items = [.. preview.Keys.Select((name, i) => (HeldBy(preview, name) ?? entries[i].Name).Uuid ?? string.Empty)],
+            };
 
             answer = await environments.Gate.AskAsync(cooldownKeys, prompt, withdrawn, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
@@ -1780,7 +1407,51 @@ public sealed partial class SessionAuthority : IApproverHandler
         var resolver = new SessionEnvResolver(
             () => ReferenceEquals(Live(), admitted) ? admitted : null,
             environments.VaultFor,
-            environments.Clock);
+            environments.Clock)
+        {
+            UsesExpired = true,
+        };
+
+        if (document is null && request.Keys is null && environments.VaultFor(admitted) is { } holding)
+        {
+            var held = EnvResolution.SourcesOf(holding, request.Project!, request.Profile);
+            leftOut = [.. held.Where(IsWithheld).Select(source => source.Key).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+            // With every one of them blocked, the run is refused as one that named them.
+            if (leftOut.Count > 0 && held.Select(source => source.Key).Except(leftOut, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } rest)
+            {
+                wanted = rest;
+            }
+            else
+            {
+                leftOut = [];
+            }
+        }
+
+        bool IsInView(EnvSource variable) =>
+            EntryExposure.Permits(exposure.Reach(variable.Entry, _inner.Tags(variable.Entry)), RequestSubject.Parse(variable.Field).Name);
+
+        // A variable the bridge doesn't reach is left in, so the run is refused as out of scope and names nothing to the agent (T-4).
+        bool IsWithheld(EnvSource variable)
+        {
+            if (!IsInView(variable))
+            {
+                return false;
+            }
+
+            var subject = RequestSubject.Parse(variable.Field);
+
+            if (subject.IsAttachment)
+            {
+                return _inner.Decide(rules, request.ClientLabel, variable.Entry, subject).Rule == AccessRule.Block;
+            }
+
+            _inner.Follow(variable.Entry, variable.Field, out var source, out var broken);
+
+            return broken is null && (source is null
+                ? _inner.DecideVariable(rules, request.ClientLabel, variable.Entry, variable.Field)
+                : _inner.Decide(rules, request.ClientLabel, source.Item, source.Field)).Rule == AccessRule.Block;
+        }
 
         EnvResolved resolved;
 
@@ -1801,7 +1472,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             var stage = await resolver.ResolveAsync(
                 request.Project!,
                 request.Profile,
-                request.Keys is { } named ? [.. named.Where(key => !typedNames.Contains(key))] : null,
+                wanted is { } named ? [.. named.Where(key => request.Keys is null || !typedNames.Contains(key))] : null,
                 Confirm,
                 cancellationToken).ConfigureAwait(false);
 
@@ -1815,10 +1486,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             if (await AskClashesAsync(
                 resolved.Clashes,
-                ValueRequester.Agent,
                 RequesterIdentity.Current(ApprovalPrompt.For(request.ClientName, EntryName.Parse("run"), "run", string.Empty, request.ClientLabel).Client),
                 request.Reason,
-                EnvRequestRules.CommandLine(request.Command),
                 "run\0" + connectionId,
                 ApprovalGate.Asker(request.ClientLabel, connectionId),
                 AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel),
@@ -1835,7 +1504,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 : await resolver.ResolveAsync(
                     request.Project!,
                     request.Profile,
-                    request.Keys is { } again ? [.. again.Where(key => !typedNames.Contains(key))] : null,
+                    wanted is { } again ? [.. again.Where(key => request.Keys is null || !typedNames.Contains(key))] : null,
                     Confirm,
                     cancellationToken).ConfigureAwait(false);
         }
@@ -1844,10 +1513,14 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         if (resolved.Outcome == EnvOutcome.Resolved)
         {
-            return new RunReply(resolved, AuditMethod.Prompt, typed.Count == 0
+            var without = leftOut.Count == 0 ? string.Empty : $", without {string.Join(", ", leftOut)}, which agents may not use";
+
+            return new RunReply(resolved, AuditMethod.Prompt, (typed.Count == 0
                 ? "a person approved this one run"
-                : $"a person approved this one run, with {string.Join(", ", typed.Select(value => value.Key))} typed by the person for it")
+                : $"a person approved this one run, with {string.Join(", ", typed.Select(value => value.Key))} typed by the person for it") + without)
             {
+                LeftOut = leftOut,
+                Expired = [.. resolved.Preview.Sources.Where(source => source.Expired is not null).Select(source => source.Key)],
                 Entries = shown,
                 Items = items,
                 Typed = typedLine,
@@ -1857,6 +1530,24 @@ public sealed partial class SessionAuthority : IApproverHandler
         if (refused is not null)
         {
             return Refuse(EnvOutcome.Declined, refusedMethod, refused, shown) with { Items = items, Typed = typedLine, Decided = decider };
+        }
+
+        // Refused before anybody could be asked, such as for a type no run takes: the reason names only what this agent can see (T-4).
+        if (resolved.Outcome == EnvOutcome.Unusable && document is null && environments.VaultFor(admitted) is { } open)
+        {
+            var sources = EnvResolution.SourcesOf(open, request.Project!, request.Profile)
+                .Where(source => request.Keys is not { } chosen || chosen.Contains(source.Key, StringComparer.Ordinal))
+                .ToList();
+
+            if (!sources.All(IsInView))
+            {
+                return Refuse(EnvOutcome.Declined, AuditMethod.OutOfScope, "a variable's item or field is outside what this agent can see through this bridge");
+            }
+
+            if (sources.Any(IsWithheld))
+            {
+                return Refuse(EnvOutcome.Declined, AuditMethod.Blocked, "a variable of the run is blocked for this agent");
+            }
         }
 
         var reason = resolved.Outcome == EnvOutcome.Declined ? Declined(answer) : resolved.Refusal;
@@ -1996,57 +1687,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         _ => EnvOutcome.Unreadable,
     };
 
-    /// <summary>A request's keys as references named by its project and profile, each line under its key's name, or null when it sent no IDs.</summary>
-    private static EnvReferenceDocument? References(EnvRequest request) =>
-        request is { Keys: { } keys, Ids: { } ids }
-            ? new EnvReferenceDocument(
-                [.. keys.Zip(ids).Select((pair, index) => new ReferenceLine(pair.First, new EnvReference(request.Project, request.Profile, pair.First, pair.Second), null, index + 1))],
-                [])
-            : null;
-
-    /// <summary>Whether a request asks for exactly what a Run confirmation named: no other project, environment, directory, command or subset.</summary>
-    private static bool Claims(LaunchClaim claim, EnvRequest request) =>
-        string.Equals(claim.Project, request.Project, StringComparison.Ordinal)
-        && string.Equals(claim.Profile, request.Profile, StringComparison.Ordinal)
-        && claim.Command.SequenceEqual(request.Command, StringComparer.Ordinal)
-        && request.Keys is null
-        && request.FileLines is null
-        && PathIdentity.SameFile(claim.Directory, request.Directory);
-
-    private static string ChangedSince(LaunchClaim claim) =>
-        $"{claim.Project}'s variables changed after you started the run in the app";
-
-    /// <summary>Each source entry of a released set, once, as every prompt and audit line writes it.</summary>
-    private static List<string> EntriesOf(EnvResolved set) =>
-        [.. set.Entries.Select(EntryName.Shown)];
-
-    /// <summary>The most bytes a <c>keypaste run --session</c> line's <c>entries</c> may take: the record cap less the 2 KiB the rest of the line keeps, so the line fits after the person has answered.</summary>
-    public const int MaximumAuditedEntriesBytes = AuditLog.MaximumRecordBytes - 2048;
-
     /// <summary>The most bytes an agent's run line's <c>entries</c> may take, because its reply carries them back to the bridge in one ordinary frame.</summary>
     public const int MaximumAgentRunEntriesBytes = 2048;
-
-    /// <summary>Why a run of this set is refused before anyone is asked, because one audit line could not name its entries; null when it could.</summary>
-    /// <param name="preview">The set's names and the entries they come from, as a confirmation shows them.</param>
-    /// <returns>The refusal, or null.</returns>
-    public static string? Unrecordable(EnvPreview preview)
-    {
-        ArgumentNullException.ThrowIfNull(preview);
-
-        return AuditedLength([.. EntriesOf(preview).Select(entry => EntryName.Shown(entry.Name)).Distinct(StringComparer.Ordinal)]) > MaximumAuditedEntriesBytes
-            ? "the run names more items than one audit line can record"
-            : null;
-    }
-
-    /// <summary>Whether a released set fits the one reply that carries it to a run; a set that does not is refused whole.</summary>
-    /// <param name="set">The set, as this owner would release it.</param>
-    /// <returns><see langword="true"/> when it fits.</returns>
-    public static bool Sendable(EnvResolved set)
-    {
-        ArgumentNullException.ThrowIfNull(set);
-
-        return ApproverProtocol.Fits(new EnvReply(set, set.Refusal));
-    }
 
     /// <summary>The entry and field behind each name a run would inject, in the preview's order.</summary>
     private static List<(EntryName Name, string Field)> EntriesOf(EnvPreview preview) =>
@@ -2460,7 +2102,18 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         ArgumentNullException.ThrowIfNull(connectionId);
 
-        _attached.TryRemove(connectionId, out _);
+        _attached.TryRemove(connectionId, out var gone);
+
+        // A bridge's questions end with the last of its connections.
+        if (gone?.Bridge is not { } bridge)
+        {
+            _environments?.Gate.EndOpen(connectionId);
+        }
+        else if (!_attached.Values.Any(attached => attached.Bridge == bridge))
+        {
+            _environments?.Gate.EndOpen(OfBridge(bridge));
+        }
+
         DiscardStaged(connectionId);
 
         // A terminal that went before its receipt never had the link, as far as anyone can tell, so the link is ended now.
@@ -2488,67 +2141,14 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
     }
 
-    /// <summary>
-    /// A runner's file lines as a prompt shows them, each as <see cref="ShownLine"/> writes it, and each <c>NAME ← KEY</c> naming
-    /// the variable the vault released for its key, as <see cref="EnvReleasePrompt.Moved"/> writes it.
-    /// </summary>
-    private static List<string> ShownLines(IReadOnlyList<string> lines, EnvPreview preview)
-    {
-        var released = new Dictionary<string, string>(StringComparer.Ordinal);
-
-        foreach (var source in preview.Sources)
-        {
-            released.TryAdd(source.Key, source.Field);
-        }
-
-        return [.. lines.Select(line =>
-        {
-            var arrow = line.IndexOf(_fileLineArrow, StringComparison.Ordinal);
-
-            // A literal is NAME=value, and a name holds no '=', so only a reference line has the arrow before any '='.
-            if (arrow > 0 && !line.AsSpan(0, arrow).Contains('=')
-                && line[(arrow + _fileLineArrow.Length)..] is var key && released.TryGetValue(key, out var variable))
-            {
-                line = $"{line[..arrow]}{_fileLineArrow}{EnvReleasePrompt.Moved(key, variable)}";
-            }
-
-            return ShownLine(line);
-        })];
-    }
-
-    /// <summary>A runner's file line as a prompt shows it: one line, nothing that draws anything else.</summary>
-    private static string ShownLine(string line) =>
-        DisplayTextSanitizer.Sanitize(line.Replace('\n', '\0').Replace('\r', '\0').Replace('\t', '\0')).Text;
-
-    /// <summary>What separates a runner's file line's name from the key it reads, as <c>keypaste run</c> writes it.</summary>
-    private const string _fileLineArrow = " ← ";
-
-    /// <summary>The reply as it will leave: a set too large for one frame is refused whole before anything records it as released.</summary>
-    private static EnvReply Deliverable(EnvReply reply) =>
-        reply.Set.Outcome == EnvOutcome.Resolved && !ApproverProtocol.Fits(reply)
-            ? Refused(reply.Set.Project, reply.Set.Profile, EnvOutcome.TooLarge)
-            : reply;
-
-    private static EnvReply Refused(string project, string profile, EnvOutcome outcome, string reason) =>
-        new(EnvResolved.Refused(project, outcome, profile: profile), reason);
-
-    /// <summary>A run refused at admission, saying whether the vault is locked or the request belongs to no session.</summary>
-    private static EnvReply Refused(string project, string profile, (AuditMethod Method, string Reason) refusal) =>
-        Refused(project, profile, refusal.Method == AuditMethod.VaultLocked ? EnvOutcome.Locked : EnvOutcome.NoSession, refusal.Reason);
-
     /// <summary>The vault a request refused at admission is recorded against: this one, only when the request named it.</summary>
     private string? VaultNamed(string vault) => _vault.Names(vault) ? _vault.Key : null;
-
-    private static EnvReply Refused(string project, string profile, EnvOutcome outcome)
-    {
-        var refused = EnvResolved.Refused(project, outcome, profile: profile);
-        return new(refused, refused.Refusal);
-    }
 
     private static string Declined(ApprovalAnswer answer) => answer switch
     {
         ApprovalAnswer.Denied => "the person asked said no",
         ApprovalAnswer.TimedOut => "nobody answered the prompt in time",
+        ApprovalAnswer.AskedOnly => NotAnsweredYet,
         ApprovalAnswer.Busy => "another request is waiting for an answer; ask again once it has one",
         ApprovalAnswer.Cooldown => "the same request was refused a moment ago; wait a minute before asking again",
         ApprovalAnswer.Cancelled => "the request was withdrawn before anybody answered",
@@ -2598,6 +2198,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         else
         {
             attachment.LastRequestAt = _clock.GetUtcNow();
+            attachment.HasAsked = true;
             return true;
         }
 
@@ -2609,6 +2210,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     private sealed class Attachment(string vault, string session, AttachClient? client, DateTimeOffset attachedAt)
     {
         private long _lastRequestTicks;
+        private bool _hasAsked;
         private string? _pairing;
 
         internal string Vault { get; } = vault;
@@ -2621,6 +2223,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         internal IReadOnlyList<string> Exposure { get; init; } = [];
 
+        /// <summary>What the connections of its bridge have in common, or null when it said nothing.</summary>
+        internal string? Bridge { get; init; }
+
         /// <summary>The KeePassXC-Browser build a browser's attachment named, or null for any other attachment.</summary>
         internal BrowserIdentity? Browser { get; init; }
 
@@ -2629,6 +2234,12 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             get => Volatile.Read(ref _pairing);
             set => Volatile.Write(ref _pairing, value);
+        }
+
+        internal bool HasAsked
+        {
+            get => Volatile.Read(ref _hasAsked);
+            set => Volatile.Write(ref _hasAsked, value);
         }
 
         internal DateTimeOffset LastRequestAt

@@ -565,7 +565,6 @@ public sealed class DroppedEditTests
     [InlineData("vault", "Changes to {0} weren’t saved: the vault locked.")]
     [InlineData("merge", "The merge of vault (conflicted copy).kdbx wasn’t saved: the vault locked.")]
     [InlineData("rules", "Changes to agent rules weren’t saved: the vault locked.")]
-    [InlineData("folders", "Changes to allowed folders weren’t saved: the vault locked.")]
     [InlineData("nothing", null)]
     [InlineData("none", null)]
     public Task A_change_waiting_at_the_lock_is_named_after_the_unlock_and_the_one_being_saved_is_not(string waiting, string? said) =>
@@ -611,11 +610,6 @@ public sealed class DroppedEditTests
             else if (waiting == "rules")
             {
                 await QueuedAsync(() => shell.Authority!.ChangeRules("claude", rules => rules.WithRun("claude", run: false)));
-            }
-            else if (waiting == "folders")
-            {
-                var folders = session.FoldersFor(session.Lifetime!)!;
-                await QueuedAsync(() => folders.TryAllow(fixture.Home, "5f0c3d6e", string.Empty, DateTimeOffset.UnixEpoch, out _));
             }
             else if (waiting != "none")
             {

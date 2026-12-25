@@ -191,7 +191,7 @@ public sealed class PaneWidthsTests
         var project = nav.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == _project);
         var folder = nav.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == _folder);
         var row = project.FindAncestorOfType<ListBoxItem>()!;
-        var count = row.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("place-count"));
+        var count = folder.FindAncestorOfType<ListBoxItem>()!.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Classes.Contains("place-count"));
         var icon = row.GetVisualDescendants().OfType<KpIcon>().Single();
         var originalSize = project.FontSize;
 
@@ -206,9 +206,9 @@ public sealed class PaneWidthsTests
             Assert.Equal(inset, Bounds(shell, row).Left);
             Assert.Equal(padding, Bounds(shell, icon).Left - Bounds(shell, row).Left);
             Assert.Equal(gap, Bounds(shell, project).Left - Bounds(shell, icon).Right);
-            Assert.Equal(gap, Bounds(shell, count).Left - Bounds(shell, project).Right);
+            Assert.Equal(gap, Bounds(shell, count).Left - Bounds(shell, folder).Right);
             Assert.Equal(originalSize, project.FontSize);
-            Assert.Equal("3", count.Text);
+            Assert.Equal("1", count.Text);
             foreach (var label in new[] { project, count, folder })
             {
                 Assert.True(label.IsEffectivelyVisible && Bounds(shell, sidebar).Contains(Bounds(shell, label)));
@@ -235,7 +235,7 @@ public sealed class PaneWidthsTests
         foreach (var kind in new[]
         {
             DestinationKind.Settings, DestinationKind.Diagnostics, DestinationKind.Log, DestinationKind.Recommendations,
-            DestinationKind.Sharing, DestinationKind.AgentActivity, DestinationKind.EnvSets, DestinationKind.Trash, DestinationKind.Entries,
+            DestinationKind.Sharing, DestinationKind.AgentActivity, DestinationKind.Trash, DestinationKind.Entries,
         })
         {
             shell.Shell.Current = Destinations.Of(kind);

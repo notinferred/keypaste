@@ -21,14 +21,11 @@ public enum ReferenceProblem
     /// <summary>The item it names doesn't have the field.</summary>
     FieldGone = 3,
 
-    /// <summary>More than one item has the name it gives.</summary>
-    SeveralItems = 4,
-
     /// <summary>It leads back to itself.</summary>
-    Loop = 5,
+    Loop = 4,
 
     /// <summary>It passes through more references than keypaste follows.</summary>
-    TooLong = 6,
+    TooLong = 5,
 }
 
 /// <summary>One field a reference was followed through.</summary>
@@ -50,6 +47,9 @@ public sealed class FollowedReference
         Fields = fields;
         Steps = steps;
     }
+
+    /// <summary>The same with its source's field as another type, for a caller that gives what its own type would not.</summary>
+    internal FollowedReference As(FieldType type) => new(Source, Field, Refusal, Value, type, Fields, Steps);
 
     /// <summary>The item the chain of references ends at, with its UUID; null when <see cref="Refusal"/> says why it ends nowhere.</summary>
     public EntryName? Source { get; }

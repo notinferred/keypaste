@@ -33,7 +33,7 @@
   <UserControl.Resources>
     <DataTemplate x:Key="Report" x:DataType="shellvm:Toast">
       <ctl:ToastBox Classes.success="{Binding IsSuccess}" Classes.info="{Binding IsInformation}" Classes.warn="{Binding IsWarning}"
-                    Message="{Binding Message}" ActionText="{Binding OfferLabel}" ActionCommand="{Binding ActCommand}"
+                    Message="{Binding Message}" Details="{Binding Details}" ActionText="{Binding OfferLabel}" ActionCommand="{Binding ActCommand}"
                     DismissCommand="{Binding CloseCommand}"
                     PointerEntered="HoldToast" PointerExited="ReleaseToast" GotFocus="HoldToast" LostFocus="ReleaseToast" />
     </DataTemplate>
@@ -142,7 +142,7 @@
 
 
   <!-- The host covers the whole window so sheets can block input to every pane. -->
-  <Panel ctl:WindowSheet.HostsSheets="True">
+  <Panel ctl:WindowSheet.HostsSheets="True" ctl:WindowSheet.HasOpenSheet="{Binding HasOpenSheet, Mode=OneWayToSource}">
 
     <Grid RowDefinitions="Auto,*,Auto">
 
@@ -302,12 +302,11 @@
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:ProjectRow">
                   <Panel>
-                    <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsRenaming}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
+                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding !IsRenaming}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
                       <ctl:KpIcon Classes="place-icon" Icon="box" />
                       <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding CountText}" />
                     </Grid>
-                    <projects:ProjectNameEdit DataContext="{Binding Renaming}" Count="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).CountText, FallbackValue={x:Null}}" IsVisible="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).IsRenaming, FallbackValue=False}" />
+                    <projects:ProjectNameEdit DataContext="{Binding Renaming}" IsVisible="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).IsRenaming, FallbackValue=False}" />
                   </Panel>
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:FolderRow">
@@ -528,24 +527,9 @@
                 </ContentControl.IsVisible>
                 <ContentControl.DataTemplates>
                   <DataTemplate DataType="projectsvm:EnvProjectViewModel">
-                    <StackPanel Classes="toast-list">
-                      <!-- A plain .env in the folder with names the stage lacks: offered once per opening, asked before anything moves. -->
-                      <ctl:ToastBox Name="MoveBanner" Icon="file" MessageWords=".env" Message="{Binding Folder.BannerText}" MessageTip="{Binding Folder.FolderTip}"
-                                    ActionText="{x:Static res:Strings.MoveIntoKeypasteLabel}" ActionCommand="{Binding Folder.BeginMoveCommand}"
-                                    DismissCommand="{Binding Folder.DismissCommand}">
-                        <ctl:ToastBox.IsVisible>
-                          <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="Folder.OffersMove" />
-                            <Binding Path="!Folder.IsReviewingMove" />
-                            <Binding Path="!Paste.IsPreviewing" />
-                          </MultiBinding>
-                        </ctl:ToastBox.IsVisible>
-                      </ctl:ToastBox>
-
-                      <!-- What the open project's record could not match back after an edit in another app. -->
-                      <ctl:ToastBox Name="RecordNotice" Classes="info" IsVisible="{Binding HasRecordNotice}"
-                                    Message="{Binding RecordNotice}" DismissCommand="{Binding DismissRecordNoticeCommand}" />
-                    </StackPanel>
+                    <!-- What the open project's record could not match back after an edit in another app. -->
+                    <ctl:ToastBox Name="RecordNotice" Classes="info" IsVisible="{Binding HasRecordNotice}"
+                                  Message="{Binding RecordNotice}" DismissCommand="{Binding DismissRecordNoticeCommand}" />
                   </DataTemplate>
                 </ContentControl.DataTemplates>
               </ContentControl>
@@ -591,15 +575,14 @@
       </ctl:SheetBackdrop.View>
     </ctl:SheetBackdrop>
 
-    <!-- The one generator's popover: on its own from Generate ▾, or at a field of New item, the open item or a project. -->
-    <!-- Its DataContext is its own choice of the four, so each reads the shell's. -->
+    <!-- The one generator's popover: on its own from Generate ▾, or at a field of New item or the open item. -->
+    <!-- Its DataContext is its own choice of the three, so each reads the shell's. -->
     <gen:GeneratorPopover>
       <gen:GeneratorPopover.DataContext>
         <MultiBinding Converter="{x:Static shell:FirstOpen.Generator}">
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).GeneratorPopover" />
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).EntriesInView.NewItem.GeneratorPopover" />
           <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).EntriesInView.Detail.GeneratorPopover" />
-          <Binding Path="$parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ProjectsInView.OpenProject.GeneratorPopover" />
         </MultiBinding>
       </gen:GeneratorPopover.DataContext>
     </gen:GeneratorPopover>
@@ -665,13 +648,20 @@
               KeyboardNavigation.TabNavigation="Cycle">
         <StackPanel Classes="sheet-body">
           <TextBlock Name="DiscardPrompt" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding DiscardPrompt}" />
-          <ctl:Note>
+          <ctl:Note IsVisible="{Binding OnlyDiscards}">
             <TextBlock Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{x:Static res:Strings.WhatYouTypedHasNotBeenSaved}" />
           </ctl:Note>
-          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding OnlyDiscards}">
             <StackPanel Grid.Column="1">
               <Button Name="KeepDraft" Content="{x:Static res:Strings.Cancel}" Command="{Binding KeepDraftCommand}" />
               <Button Name="ConfirmDiscard" Classes="danger" Content="{x:Static res:Strings.Discard}" Command="{Binding ConfirmDiscardCommand}" />
+            </StackPanel>
+          </Grid>
+          <Grid Classes="sheet-foot" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding OffersSave}">
+            <Button Name="LeaveWithout" Classes="danger" Content="{x:Static res:Strings.Discard}" Command="{Binding ConfirmDiscardCommand}" />
+            <StackPanel Grid.Column="2">
+              <Button Name="KeepEditing" Content="{x:Static res:Strings.KeepEditing}" Command="{Binding KeepDraftCommand}" />
+              <Button Name="SaveDraft" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding SaveDraftCommand}" />
             </StackPanel>
           </Grid>
         </StackPanel>

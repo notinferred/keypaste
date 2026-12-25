@@ -16,7 +16,6 @@
 #   mac_bundles                 how many keypaste bundles /Applications holds
 #   mac_quarantined <path>      how many files under <path> carry com.apple.quarantine
 #   mac_gatekeeper <app>        opens it through LaunchServices, records what Gatekeeper shows and cancels it
-#   mac_launcher <app>          opens its Terminal launcher on a planted request; says whether Terminal ran it
 #   mac_start <app> <log>       starts it through LaunchServices, which gives it this environment; prints its pid
 #   mac_quit                    quits every keypaste-app and waits for it to go
 
@@ -144,30 +143,6 @@ mac_gatekeeper() {
     echo 'the dialog took no Cancel or Done'
     return 1
   fi
-}
-
-# A request the launcher claims is consumed whether or not it is usable, so its absence means Terminal ran it.
-mac_launcher() {
-  local temporary folder request opener said
-  temporary="$(getconf DARWIN_USER_TEMP_DIR)"
-  folder="${temporary%/}/keypaste-launch"
-  mkdir -p "$folder" && chmod 700 "$folder"
-  request="$folder/exercise-$$.request"
-  printf 'exercise\n' > "$request"
-  /usr/bin/open -b com.apple.Terminal "$1/Contents/Resources/keypaste-launch.command" > /dev/null 2>&1 &
-  opener=$!
-  for _ in $(seq 1 40); do [ -e "$request" ] || break; sleep 0.5; done
-  if [ -e "$request" ]; then
-    said="Terminal did not run the launcher; CoreServicesUIAgent showed $(mac_dialog CoreServicesUIAgent | jq -r '[.[].texts[]] | join(" ")')"
-    mac_decline CoreServicesUIAgent || true
-  else
-    said='Terminal ran the launcher'
-  fi
-  pkill -x Terminal || true
-  kill "$opener" 2>/dev/null || true
-  wait "$opener" 2>/dev/null || true
-  rm -f "$folder"/exercise-*
-  echo "$said"
 }
 
 mac_start() {

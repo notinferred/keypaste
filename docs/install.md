@@ -128,10 +128,6 @@ if ((Get-FileHash $a -Algorithm SHA256).Hash -eq $want) { Expand-Archive $a -Des
 
 Put the extracted files in a directory on your `PATH`, keeping `argon2.dll` beside `keypaste.exe`. To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#by-hand), which ends with deleting both files.
 
-## Loading a folder's variables into your terminal
-
-keypaste has a shell hook for zsh, bash, fish and PowerShell. `keypaste hook zsh` (or `bash`, `fish`, `pwsh`) prints the one line to add to your shell's startup file; keypaste never edits it. [The hook's page](cli/hook.md) has the lines and what they do.
-
 ## Checking the download
 
 On Windows, `keypaste.exe` is signed with keypaste's Authenticode identity. On macOS, `keypaste` is signed with keypaste's Developer ID and notarized, and Gatekeeper looks its ticket up online. The Linux binaries are unsigned. The checksum catches a damaged download; it cannot prove who published it. Homebrew and Scoop check each download against the SHA-256 their entry names, which each release writes from the checksums it publishes, so the same limit applies. apt and dnf check the repository's signature, and through it each package's SHA-256, so they refuse a package keypaste's repository key did not vouch for. Each asset carries a build attestation: [SECURITY](../SECURITY.md#verifying-a-release) shows how to check it, and [THREATS](../THREATS.md) T-21 explains the trust boundary. If you run `v0.1.0` or `v0.2.0`, replace it; [SECURITY](../SECURITY.md) lists their defects.

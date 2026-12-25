@@ -195,7 +195,7 @@ public sealed class FloatingNoticeTests
         shell.Frame();
         var before = Placed(shell, "ContentArea");
 
-        await project.Paste.PasteCommand.PressAsync();
+        await project.CheckAsync("nothing here", null);
         shell.Frame();
 
         var notice = Assert.Single(shell.Shell.Toasts.Shown);

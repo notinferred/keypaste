@@ -263,7 +263,6 @@ public sealed class ClosedAppTests : IDisposable
         var outcome = await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", _clock, null, closed, Token);
 
         Assert.Equal((UnlockHoldOutcome.NoApp, UninstalledMark.Reason), outcome);
-        Assert.Equal((ClosedAppOutcome.NotStarted, UninstalledMark.Reason), closed.App.StartWithoutWaiting("terminal:" + _name, _vault.Path));
         Assert.Equal(0, app.Starts);
 
         UninstalledMark.Clear(_home);

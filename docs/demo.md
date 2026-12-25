@@ -86,7 +86,7 @@ The script never names keypaste. Claude has to decide how to get the key.
 
 ## 6. Review the request
 
-Claude calls `request_credential`, and the app puts a prompt in front of you. It names the agent, `claude-code`, the item `env/demo/STRIPE_KEY` and the field `STRIPE_KEY`, and quotes the reason Claude gave, such as "deploy the billing service to staging".
+Claude calls `ask`, and the app puts a prompt in front of you. It names the agent, `claude-code`, the item `env/demo/STRIPE_KEY` and the field `STRIPE_KEY`, and quotes the reason Claude gave, such as "deploy the billing service to staging".
 
 - The agent's name is the one the AI tool gave itself. Nothing checks it; the log records `--client-label`.
 - The item and field are what the request resolved to.
@@ -132,11 +132,7 @@ Ask again and it asks again: Allow once keeps nothing.
 Click **Deny**. Claude reads:
 
 ```
-keypaste: DENIED. A person read this request and said no.
-
-Do not retry: asking again immediately is refused without troubling them, and asking
-repeatedly is treated as pressure rather than as a question. Ask them directly what they want
-you to do instead. This call was recorded in the audit log as denied.
+The person denied this request by clicking Deny in keypaste. Nothing was given, and this isn't an error. Don't ask again or look for another way unless they tell you to. Go on without it, or ask them here.
 ```
 
 For a minute, the same request is refused without asking you.
@@ -145,9 +141,9 @@ For a minute, the same request is refused without asking you.
 
 | What you see | What to do |
 |---|---|
-| `DENIED. Nobody can approve this right now` | Open keypaste and unlock the same vault, then ask again. |
+| `keypaste isn't open with this vault` | Open keypaste and unlock the same vault, then ask again. |
 | Claude asks you to paste the key | Say `use the keypaste MCP server to read STRIPE_KEY from env/demo/STRIPE_KEY`. |
-| `DENIED. That item is outside what this agent can see` | The request named another item, or the key was not stored with `project set`. |
+| `No visible match, so nobody was asked` | The request named another item, or the key was not stored with `project set`. |
 | No prompt appears | Check the app has this vault unlocked, not another one. |
 | The server fails to start | Check the absolute path to `keypaste` and that `~/.keypaste` is writable. |
 

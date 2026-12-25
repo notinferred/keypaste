@@ -101,15 +101,6 @@ internal sealed class RequestRecorder(Func<AuditLog?> audit, Func<Vault?>? vault
             Session = reply.Session,
         };
 
-    /// <summary>A run's env reply once its line is written; a release whose line cannot be written becomes a refusal.</summary>
-    /// <param name="reply">The reply as it will leave.</param>
-    /// <param name="record">Its line.</param>
-    /// <returns>The reply to send.</returns>
-    internal EnvReply Recorded(EnvReply reply, AuditRecord record) =>
-        TryAppend(record) || reply.Set.Outcome != EnvOutcome.Resolved
-            ? reply
-            : new EnvReply(EnvResolved.Refused(reply.Set.Project, EnvOutcome.Unreadable, profile: reply.Set.Profile), _unrecorded);
-
     /// <summary>A terminal's edit once its line is written, saying whether it was.</summary>
     /// <param name="reply">The reply as it will leave.</param>
     /// <param name="record">Its line.</param>

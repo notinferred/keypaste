@@ -354,6 +354,133 @@ public sealed class KeePassPlaceholdersTests
         Assert.Equal((true, true), (identity.IsPlain("Company"), identity.IsPlain("Host")));
     }
 
+    [Theory]
+    [InlineData("{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}")]
+    [InlineData("{ref:p@t:Stripe}")]
+    [InlineData("postgres://u:{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}@db")]
+    [InlineData("{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}\n")]
+    [InlineData(" {password} ")]
+    [InlineData("{S:API_KEY}")]
+    [InlineData("{TOTP}")]
+    [InlineData("kp:///work/Stripe#password")]
+    [InlineData("kp:///work/Stripe?id=46C9B1FFBD4ABC4BBB260C6190BAD20C#STRIPE_KEY")]
+    [InlineData("kp://acme-api/dev/STRIPE_KEY")]
+    [InlineData(@"\{REF:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C\}")]
+    [InlineData(@"\{PASSWORD\}")]
+    [InlineData(@"{\{PASSWORD\}}")]
+    [InlineData("{PASS\u0001WORD}")]
+    [InlineData("\\\u0001{PASSWORD\\\uFFFE}")]
+    [InlineData("{S:\U0001F511}")]
+    [InlineData("a\u0001{b}")]
+    [InlineData("sk-live\uFFFE-1")]
+    public void A_reference_a_placeholder_or_a_text_the_vault_cant_hold_whole_is_no_value_of_its_own(string value) =>
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(value));
+
+    /// <summary>Half an emoji, written here because an attribute can't carry one, is a character the vault can't hold.</summary>
+    [Fact]
+    public void Half_an_emoji_is_refused_where_a_whole_one_is_taken()
+    {
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue("key-" + '\uD83D'));
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue('\uDD11' + "-key"));
+        Assert.False(KeePassPlaceholders.StandsForAnotherValue("key-\U0001F511"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("sk-live-1")]
+    [InlineData("p{a}ss}w{rd")]
+    [InlineData("{}{x}")]
+    [InlineData("${HOME}/bin")]
+    [InlineData("{\"type\":\"service_account\",\"key\":{\"id\":\"1\"}}")]
+    [InlineData(@"\{x\}")]
+    [InlineData(@"\{\}")]
+    [InlineData(@"\{}")]
+    [InlineData("kp:///x?id=abc")]
+    [InlineData("see kp:///work/Stripe#password")]
+    [InlineData("pass \U0001F511 word")]
+    public void A_text_whose_braces_name_nothing_is_its_own_value(string value) =>
+        Assert.False(KeePassPlaceholders.StandsForAnotherValue(value));
+
+    /// <summary>What KeePass 2 carries out, or fills in with what was last copied, as its source finds it: in any case, with no closing brace, inside other braces or an escape, and split by a comment it takes out first.</summary>
+    [Theory]
+    [InlineData("{CMD:/tool/}")]
+    [InlineData("pre{cmd:!tool --flag!W=0!}post")]
+    [InlineData("{CMD:/tool/")]
+    [InlineData("{x{CMD:/tool/}}")]
+    [InlineData("{C{C:note}MD:/tool/}")]
+    [InlineData("{CLIPBOARD-SET:/text/}")]
+    [InlineData("{NEWPASSWORD}")]
+    [InlineData("{NewPassword:/Profile/}")]
+    [InlineData("{HMACOTP}")]
+    [InlineData("{PICKCHARS}")]
+    [InlineData("{PICKCHARS:Password:C=3}")]
+    [InlineData("{PICKPASSWORDCHARS3}")]
+    [InlineData("{PICKFIELD}")]
+    [InlineData("a{Clipboard}b")]
+    public void A_text_another_KeePass_app_would_act_on_is_no_value_of_its_own(string value)
+    {
+        Assert.True(KeePassPlaceholders.Acts(value));
+        Assert.True(KeePassPlaceholders.LeadsElsewhere(value));
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(@"\" + value + @"\}"));
+        Assert.Equal(value, KeePassPlaceholders.Fill(value, () => _stripe).Value);
+    }
+
+    /// <summary>What KeePass 2 fills in from around the item is refused to an agent or a page, and is an ordinary setting in a file.</summary>
+    [Theory]
+    [InlineData("{BASE}")]
+    [InlineData("{BASE:HOST}")]
+    [InlineData("{PASSWORD_ENC}")]
+    [InlineData("{GROUP}")]
+    [InlineData("{GROUP_PATH}")]
+    [InlineData("{GROUPPATH}")]
+    [InlineData("{GROUP_NOTES}")]
+    [InlineData("{GROUP_SEL}")]
+    [InlineData("{GROUP_SEL_PATH}")]
+    [InlineData("{GROUP_SELPATH}")]
+    [InlineData("{GROUP_SEL_NOTES}")]
+    [InlineData("{DB_PATH}")]
+    [InlineData("{DB_NAME}")]
+    [InlineData("{DB_BASENAME}")]
+    [InlineData("{DB_EXT}")]
+    [InlineData("{DOCDIR}")]
+    [InlineData("{APPDIR}")]
+    [InlineData("{ENV_DIRSEP}")]
+    [InlineData("{ENV_PROGRAMFILES_X86}")]
+    [InlineData("{INTERNETEXPLORER}")]
+    [InlineData("{FIREFOX}")]
+    [InlineData("{OPERA}")]
+    [InlineData("{GOOGLECHROME}")]
+    [InlineData("{SAFARI}")]
+    [InlineData("{EDGE}")]
+    [InlineData("%PATH%")]
+    [InlineData("x%username%y")]
+    [InlineData("50%off%Api_Key%")]
+    public void A_text_KeePass_fills_in_from_around_the_item_is_no_value_of_an_agents_or_a_pages(string value)
+    {
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue(value));
+        Assert.False(KeePassPlaceholders.LeadsElsewhere(value));
+        Assert.Equal(value, KeePassPlaceholders.Fill(value, () => _stripe).Value);
+    }
+
+    [Theory]
+    [InlineData("{\"cmd\":\"npm start\",\"c\":1}")]
+    [InlineData("{CMD}")]
+    [InlineData("cmd://tool")]
+    [InlineData("CMD:/tool/")]
+    [InlineData("{ CMD:/tool/}")]
+    [InlineData("${CMD}{c}{newpasswords}")]
+    [InlineData("{group_id}/{clipboards}/{\"base\":1}")]
+    [InlineData("%Y%m%d-%H%M%S")]
+    [InlineData("caf%C3%A9t%C3%A9%20au%20lait")]
+    [InlineData("%{MESSAGE}%n %d%s")]
+    [InlineData("x%Kq7vT%9%aB%")]
+    [InlineData("100%")]
+    public void A_secret_that_only_looks_like_a_command_is_its_own_value(string value)
+    {
+        Assert.False(KeePassPlaceholders.Acts(value));
+        Assert.False(KeePassPlaceholders.StandsForAnotherValue(value));
+    }
+
     private static PlaceholderFields Fields(VaultEntry entry, params (string Name, string Value)[] custom) =>
         PlaceholderFields.Of(entry, custom.Select(field => KeyValuePair.Create(field.Name, field.Value)), custom.Select(field => field.Name), new Dictionary<string, FieldType>(StringComparer.Ordinal));
 

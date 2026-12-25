@@ -70,11 +70,8 @@ internal static partial class ScreenDrawing
         ItemEdit,
         Supplied,
         Missing,
-        Shell,
         TerminalEdit,
-        Folder,
         Stage,
-        Values,
         Fill,
     }
 
@@ -102,11 +99,8 @@ internal static partial class ScreenDrawing
             "to change an item" => CardKind.ItemEdit,
             "to save a value" => CardKind.Supplied,
             "a value keypaste lacks" => CardKind.Missing,
-            "to load variables into this shell" => CardKind.Shell,
             "to change a value" => CardKind.TerminalEdit,
-            "to use a project in this folder" => CardKind.Folder,
             "a value for a stage" => CardKind.Stage,
-            "a project's values" => CardKind.Values,
             "to fill a login" => CardKind.Fill,
             _ => CardKind.None,
         };
@@ -366,7 +360,7 @@ internal static partial class ScreenDrawing
                     var options = card.Options!.Select((option, index) => (option.Small ?? string.Empty).Split(" \u00b7 ", 2) is [var ends, var changed] && ends.StartsWith("ends ", StringComparison.Ordinal)
                         ? new ClashOption(option.Text, string.Empty, changed, string.Empty, new RevealableValue("postgres://db.example.com" + ends[5..]), DateTimeOffset.UnixEpoch.AddDays(index))
                         : new ClashOption(option.Text, string.Empty, option.Small ?? string.Empty, string.Empty, new RevealableValue("drawn-" + index), DateTimeOffset.UnixEpoch.AddDays(index))).ToArray();
-                    var prompt = ClashPrompt.For(ValueRequester.Agent, identity, project, "dev", card.What!, options, reason, string.Empty) with
+                    var prompt = ClashPrompt.For(identity, project, "dev", card.What!, options, reason) with
                     {
                         Preselected = Math.Max(0, card.Options!.ToList().FindIndex(option => option.Selected)),
                     };
@@ -404,49 +398,18 @@ internal static partial class ScreenDrawing
                     return (new RunApprovalWindow(model), model);
                 }
 
-            case CardKind.Shell:
-                {
-                    var named = Variables(card);
-                    var preview = new EnvPreview(project, named) { Sources = [.. named.Select(name => new EnvSource(name, new EntryName("env/" + project, ".env"), name))] };
-                    var model = new ShellApprovalViewModel(ShellLoadPrompt.For(preview with { Profile = card.What?.Split(" · ") is [_, var stage] ? stage : "dev" }, Fact(card, "Folder") ?? "~/code/" + project, "zsh", "Terminal"));
-                    return (new ShellApprovalWindow(model), model);
-                }
-
             case CardKind.TerminalEdit:
                 {
                     var model = new TerminalEditViewModel(new TerminalEditPrompt { Command = Fact(card, "Command") ?? "keypaste set", Item = card.What!, Changes = card.Diff?.Select(line => line.Text).ToList() ?? [] });
                     return (new TerminalEditWindow(model), model);
                 }
 
-            case CardKind.Folder:
-                {
-                    var prompt = FolderAllowPrompt.For(card.What!, project, "k7f3amnb", "dev", null, null) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") };
-                    var model = new FolderAllowViewModel(prompt);
-                    return (new FolderAllowWindow(model), model);
-                }
-
             case CardKind.Stage:
                 {
-                    // A terminal's run asks for a stage the variable has no value in; the drawn command is the run's, after its "--".
-                    var command = (Fact(card, "Command") ?? "npm start").Replace("placeholder shape", string.Empty, StringComparison.Ordinal).Split(" -- ")[^1];
                     var stage = NameAfter(card, "for ") ?? throw new UnseededException("its card names no stage");
-                    var asked = ValuePrompt.ForTerminal(ValueRequester.Run, new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal"), project, stage, card.What!, command, "~/code/" + project);
+                    var asked = ValuePrompt.ForAgent(Client(card), Client(card), project, stage, card.What!, string.Empty, reason) with { Identity = identity };
                     var model = new StageReuseViewModel(StageReuseOffer.For(asked, "dev", project));
                     return (new StageReuseWindow(model), model);
-                }
-
-            case CardKind.Values:
-                {
-                    // Its lines are the command, a heading, the variables it can read, and its folder and stage.
-                    if (card.Diff is not [_, _, var read, var place] || place.Text.Split(" \u00b7 ") is not [var folder, var stage])
-                    {
-                        throw new UnseededException("its card doesn't list the variables, the folder and the stage");
-                    }
-
-                    var named = read.Text.Split(' ');
-                    var preview = new EnvPreview(project, named) { Profile = stage, Sources = [.. named.Select(name => new EnvSource(name, new EntryName("env/" + project, ".env"), name))] };
-                    var model = new EnvApprovalViewModel(EnvReleasePrompt.For(preview, card.What!.Split(' '), folder) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") });
-                    return (new EnvApprovalWindow(model), model);
                 }
 
             case CardKind.Supplied:

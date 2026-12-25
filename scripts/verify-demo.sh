@@ -138,7 +138,7 @@ ask() {
     done
 
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-    printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":$id,\"method\":\"tools/call\",\"params\":{\"name\":\"request_credential\",\"arguments\":{\"entry\":\"$ENTRY\",\"field\":\"$KEY\",\"reason\":\"$REASON\"}}}"
+    printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":$id,\"method\":\"tools/call\",\"params\":{\"name\":\"ask\",\"arguments\":{\"ids\":[\"$ENTRY#$KEY\"],\"reason\":\"$REASON\"}}}"
     await_replies 8 "$out" "$id" || true
   } | "$CLI" mcp --vault "$VAULT" --audit-log "$AUDIT" --approver "$PIPE" --client-label "$LABEL" \
         >"$out" 2>"$err" || die "keypaste mcp exited non-zero"
@@ -155,15 +155,15 @@ ask 2 "$OUT" "$ERR"
 jq -e 'select(.id == 2) | .result.isError == true' <"$OUT" >/dev/null \
   || die "a request with the vault open in no app was not refused"
 grep -q "$SECRET" "$OUT" && die "a request with the vault open in no app returned the credential"
-jq -e 'select(.id == 2) | .result.content[0].text | startswith("keypaste: DENIED. Nobody can approve this right now")' <"$OUT" >/dev/null \
+jq -e 'select(.id == 2) | .result.content[0].text | startswith("keypaste isn'"'"'t open with this vault")' <"$OUT" >/dev/null \
   || die "the refusal no longer starts as $DOC quotes it"
-grep -q 'open keypaste to answer' "$OUT" || die "the refusal does not say to open keypaste"
+grep -q 'open keypaste and unlock it' "$OUT" || die "the refusal does not say to open keypaste"
 
 [ -f "$AUDIT" ] || die "no audit log was written"
 grep -q '"decision":"denied"' "$AUDIT" || die "the refusal was not recorded as denied"
 grep -q "$SECRET" "$AUDIT" && die "the audit log contains the credential"
 
-grep -qF 'keypaste: DENIED. A person read this request and said no.' "$DOC" \
+grep -qF 'The person denied this request by clicking Deny in keypaste.' "$DOC" \
   || die "$DOC does not show what the agent is told when a person says no"
 
 # ------------------------------------------------------------------------------ E. the payoff table

@@ -10,7 +10,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels.Projects;
 
 /// <summary>
-/// Storing a secret somebody already has, on both screens that take one.
+/// Storing a secret somebody already has, on an item and in a project.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -295,139 +295,94 @@ public sealed class ExistingSecretTests : IDisposable
     }
 
     [Fact]
-    public async Task A_typed_variable_value_is_what_the_vault_holds_afterwards()
+    public async Task A_typed_value_in_a_project_is_what_the_vault_holds_afterwards()
     {
         using (var context = New())
         {
-            var project = Billing(context);
-
-            await EnvPasting.SaveAsync(project, "DATABASE_URL=" + _typed);
-
-            Assert.Null(context.EnvSets.Error);
+            var table = Billing(context).Table;
+            table.AddKey("DATABASE_URL");
+            Enter(table.NewKey!.ValueFor("dev"), _typed);
+            Assert.True(table.FinishNewKey());
+            Assert.True(await table.SaveAllAsync());
         }
 
         Assert.Equal(_typed, RereadHomeField("DATABASE_URL"));
     }
 
     [Fact]
-    public async Task A_pasted_variable_value_is_what_the_vault_holds_afterwards()
+    public async Task A_pasted_value_in_a_project_is_what_the_vault_holds_afterwards()
     {
         using (var context = New())
         {
             context.Clipboard.Plant(_pasted);
-            var project = Billing(context);
-
-            // Set value puts the name in the add row; a paste into its Value is the value, which replaces the stage's.
-            project.Paste.BeginSet("DATABASE_URL");
-            await project.Paste.NewValue.Paste();
-            project.Paste.SaveNewCommand.Press();
-
-            if (project.Paste.CanSave)
-            {
-                project.Paste.ConfirmCommand.Press();
-            }
-
-            Assert.Null(context.EnvSets.Error);
+            var table = Billing(context).Table;
+            table.AddKey("DATABASE_URL");
+            await table.NewKey!.ValueFor("dev").Paste();
+            Assert.True(table.FinishNewKey());
+            Assert.True(await table.SaveAllAsync());
         }
 
         Assert.Equal(_pasted, RereadHomeField("DATABASE_URL"));
     }
 
     [Fact]
-    public void A_replacement_variable_value_is_what_the_vault_holds_afterwards()
+    public async Task A_value_typed_over_one_in_a_project_is_what_the_vault_holds_afterwards()
     {
         using (var context = New())
         {
-            var project = Billing(context);
-
-            project.BeginReplace(project.Variables.Single(row => row.Key == "STRIPE_KEY"));
-            Enter(project.ReplacementValue, _typed);
-            project.ConfirmReplaceCommand.Press();
-
-            Assert.Null(context.EnvSets.Error);
-            Assert.False(project.IsReplacing);
+            var table = Billing(context).Table;
+            Assert.True(Replace(table, _typed));
+            Assert.True(await table.SaveAllAsync());
         }
 
         Assert.Equal(_typed, RereadHomeField("STRIPE_KEY"));
     }
 
-    /// <summary>
-    /// The mask on the row is redrawn from the value that was just written, rather than staying at
-    /// the old length until something reloads the project.
-    /// </summary>
-    [Fact]
-    public void A_replaced_row_shows_the_new_length()
+    /// <summary>A change waits in the table's memory until it is saved, so each way it stops waiting clears it.</summary>
+    [Theory]
+    [InlineData("save")]
+    [InlineData("discard")]
+    [InlineData("lock")]
+    public async Task What_was_typed_in_a_project_is_cleared(string end)
     {
         using var context = New();
         var project = Billing(context);
-        var row = project.Variables.Single(variable => variable.Key == "STRIPE_KEY");
+        var table = project.Table;
+        table.BeginEdit(table.Find("STRIPE_KEY")!["dev"]);
+        var typing = table.EditText!;
+        typing.Clear();
+        Enter(typing, _typed);
+        table.EndEdit();
+        Assert.True(typing.IsZeroed, "the box kept what was typed in it");
+        var waiting = table.Find("STRIPE_KEY")!["dev"].Draft!.Value!;
+        Assert.True(waiting.Holds(_typed));
 
-        Assert.Equal("the-old-value".Length, row.MaskedLength);
+        switch (end)
+        {
+            case "save":
+                Assert.True(await table.SaveAllAsync());
+                project.Dispose();
+                break;
+            case "discard":
+                table.DiscardCommand.Execute(null);
+                project.Dispose();
+                break;
+            default:
+                context.Session.Lock(VaultLockReason.Idle);
+                context.EnvSets.Reload();
+                break;
+        }
 
-        project.BeginReplace(row);
-        Enter(project.ReplacementValue, _typed);
-        project.ConfirmReplaceCommand.Press();
-
-        Assert.Equal(_typed.Length, row.MaskedLength);
+        Assert.True(waiting.IsZeroed, $"{end} kept what was typed");
     }
 
-    [Fact]
-    public async Task The_variable_buffers_are_empty_after_a_save_a_cancel_and_a_lock()
+    private static bool Replace(ProjectTableViewModel table, string value)
     {
-        using var context = New();
-        var project = Billing(context);
-
-        project.BeginReplace(project.Variables.Single(row => row.Key == "STRIPE_KEY"));
-        Enter(project.ReplacementValue, _typed);
-        project.ConfirmReplaceCommand.Press();
-
-        Assert.Null(context.EnvSets.Error);
-        Assert.True(project.ReplacementValue.IsZeroed);
-
-        EnvPasting.Fill(project, "NEW_KEY=" + _typed);
-        project.Paste.CloseAddRowCommand.Execute(null);
-        Assert.True(project.Paste.IsZeroed);
-
-        // Cancel comes back to the row, which holds what was typed until it closes.
-        await EnvPasting.PreviewAsync(project, "STRIPE_KEY=" + _typed);
-        project.Paste.CancelCommand.Execute(null);
-        project.Paste.CloseAddRowCommand.Execute(null);
-        Assert.True(project.Paste.IsZeroed);
-
-        EnvPasting.Fill(project, "NEW_KEY=" + _typed);
-
-        project.BeginReplace(project.Variables.Single(row => row.Key == "STRIPE_KEY"));
-        Enter(project.ReplacementValue, _pasted);
-
-        context.Session.Lock(VaultLockReason.Manual);
-        context.EnvSets.Reload();
-
-        Assert.True(project.ReplacementValue.IsZeroed);
-        Assert.True(project.Paste.IsZeroed);
-    }
-
-    /// <summary>
-    /// The row a replace form was opened on can be gone by the time Replace is pressed, and a
-    /// created variable is not the replacement that was asked for.
-    /// </summary>
-    [Fact]
-    public void Replacing_a_variable_something_else_removed_says_so()
-    {
-        using var context = New();
-        var project = Billing(context);
-        var row = project.Variables.Single(variable => variable.Key == "STRIPE_KEY");
-
-        project.BeginRemove(row);
-        project.ConfirmRemoveCommand.Press();
-
-        project.BeginReplace(row);
-        Enter(project.ReplacementValue, _typed);
-        project.ConfirmReplaceCommand.Press();
-
-        Assert.Equal("STRIPE_KEY is no longer on env/billing/variables, so nothing was written. Check the list, then try again.", context.EnvSets.Error);
-        Assert.False(project.IsReplacing);
-        Assert.DoesNotContain(project.Variables, variable => variable.Key == "STRIPE_KEY");
-        Assert.Null(RereadHomeField("STRIPE_KEY"));
+        table.BeginEdit(table.Find("STRIPE_KEY")!["dev"]);
+        table.EditText!.Clear();
+        Enter(table.EditText, value);
+        table.EndEdit();
+        return table.HasChanges;
     }
 
     private static void Enter(SecretField field, string value)

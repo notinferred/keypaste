@@ -10,14 +10,14 @@ using Keypaste.Desktop.ViewModels.Shell;
 namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>
-/// The Environments place: the project the sidebar chose, its stages and its variables masked.
+/// Projects: the one the sidebar chose, or the page that makes a new one.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A project is the entries whose own tags name it, and a variable is an env-named field of one of
 /// them, read through <see cref="ProjectCatalog"/> and <see cref="EnvResolution"/> and
 /// written through <see cref="EnvStore"/>. Nothing about where a variable lives is decided here,
-/// which is what lets <c>keypaste project ls</c> and <c>keypaste run</c> see what this screen writes the
+/// which is what lets <c>keypaste project ls</c> and an agent's run see what this screen writes the
 /// moment it is written.
 /// </para>
 /// <para>
@@ -114,7 +114,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
                 OnPropertyChanged(nameof(HasOpenProject));
                 OnPropertyChanged(nameof(RenamingProject));
                 OnPropertyChanged(nameof(IsEmpty));
-                OnPropertyChanged(nameof(ShowsStages));
+                OnPropertyChanged(nameof(ShowsProject));
                 // Disposed on the way out: it holds a reveal slot and a table read from an open
                 // vault, and leaving it alive would keep both after the card was closed.
                 previous?.Dispose();
@@ -164,7 +164,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Whether the New project screen is open: its name typed in place, and the starts under it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StartsReady), nameof(ShowsStages), nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(StartsReady), nameof(ShowsProject), nameof(IsEmpty))]
     [NotifyCanExecuteChangedFor(nameof(BeginAddCommand), nameof(CancelAddCommand), nameof(ConfirmAddCommand), nameof(BeginImportCommand))]
     internal partial bool IsAdding { get; private set; }
 
@@ -214,10 +214,10 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     internal bool IsReadingFolder => ReadingFolder is not null;
 
     /// <summary>The folder start's line: what it does, or the folder it is reading.</summary>
-    internal string FolderLine => ReadingFolder is { } folder ? UseText.ReadingFolder(ProjectFolderViewModel.ShownPath(folder)) : Strings.StartFolderLine;
+    internal string FolderLine => ReadingFolder is { } folder ? UseText.ReadingFolder(ShownPath.Of(folder)) : Strings.StartFolderLine;
 
-    /// <summary>The open project's stages show unless one is being made, which shows its own first stage.</summary>
-    internal bool ShowsStages => HasOpenProject && !IsAdding;
+    /// <summary>The open project shows unless one is being made.</summary>
+    internal bool ShowsProject => HasOpenProject && !IsAdding;
 
     private string? NameProblem(string project) =>
         string.IsNullOrWhiteSpace(project) ? null
@@ -326,6 +326,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         }
         else
         {
+            OpenProject?.Table.Reload();
             RefreshProjects();
         }
     }
@@ -413,18 +414,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             },
             Announce,
             _picker,
-            Reload,
             RefreshProjects,
-            _connections.FolderGit)
+            _connections)
         {
-            GeneratorPreferences = _connections.GeneratorPreferences,
-            RunCommandCopied = _connections.RunCommandCopied,
-            ShellHookNeedsLink = _connections.ShellHookNeedsLink,
-            TerminalGrantsOf = _connections.TerminalGrantsOf,
-            AskDiscard = _connections.AskDiscard,
-            OpenItem = _openItem,
-            OfferUndo = _connections.OfferUndo,
-            ChangedElsewhere = _connections.ChangedElsewhere,
             Renamed = renamed =>
             {
                 if (IsInView())
@@ -549,9 +541,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         return lifetime.IsLive && string.Equals(OpenProject?.Name, project, StringComparison.Ordinal) ? OpenProject : null;
     }
 
-    private void StartBlank() => ConfirmAdd()?.Setup.Show();
+    private void StartBlank() => ConfirmAdd();
 
-    private void StartDotEnv() => ConfirmAdd()?.Paste.PasteCommand.Press();
+    private void StartDotEnv() => ConfirmAdd()?.Table.PasteCommand.Execute(null);
 
     /// <summary>A dropped file belongs to this name and this draft, even when the next one has the same name.</summary>
     internal FileDrop? OfferDotEnv(string path, string file)
@@ -569,7 +561,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         {
             if (ReferenceEquals(draft, _draft) && StartsReady)
             {
-                ConfirmAdd()?.Folder.ReviewFile(path);
+                _ = ConfirmAdd()?.CheckFileAsync(path);
             }
         }
     }
@@ -608,7 +600,15 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
         if (ReferenceEquals(draft, _draft) && StartsReady)
         {
-            ConfirmAdd()?.Folder.ReviewFolder(folder, found);
+            await StartInAsync(folder, found).ConfigureAwait(true);
+        }
+    }
+
+    private async Task StartInAsync(string folder, IReadOnlyList<string> found)
+    {
+        if (ConfirmAdd() is { } project && await project.Files.LinkAsync(folder).ConfigureAwait(true) && found is [var file, ..])
+        {
+            await project.CheckFileAsync(file).ConfigureAwait(true);
         }
     }
 

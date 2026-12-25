@@ -224,6 +224,10 @@ public enum AuditMethod
     /// </summary>
     /// <remarks>The continuation is the extension's word, as the pick was, so it is never written as <see cref="Prompt"/>.</remarks>
     Continued = 50,
+
+    /// <summary>A project folder's <c>.env</c> written, removed, turned on or off, or taken into the vault, under the choice the person made in the app for that folder.</summary>
+    /// <remarks>keypaste writes the file again by itself after each change, with nobody shown it, so it is never written as <see cref="Prompt"/>.</remarks>
+    EnvFile = 51,
 }
 
 /// <summary>How many lookups of one tool with one decision a summary line folds.</summary>
@@ -563,7 +567,7 @@ public sealed record AuditRecord
     /// <summary>
     /// On a released run, the vault that released it when that is not <see cref="Vault"/>, as <c>VaultIdentity.Key</c>; otherwise null.
     /// </summary>
-    /// <remarks>A folder's <c>.env.keypaste</c> finds its project's vault by ID among those unlocked in the app, which may be another than the one asked.</remarks>
+    /// <remarks>Through keypaste 1.0 a folder's <c>.env.keypaste</c> found its project's vault by ID among those unlocked in the app, which could be another than the one asked.</remarks>
     public string? ReleasedFrom { get; init; }
 
     /// <summary>Where a value a line saved or used came from, such as <c>typed by the person</c>; null on every other line.</summary>

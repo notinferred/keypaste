@@ -23,7 +23,6 @@ using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
-using Keypaste.Desktop.Views.Projects;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -80,7 +79,7 @@ public sealed class FinishThePolishTests
         menu.Hide();
 
         var drawn = shell.Window.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? string.Empty);
-        Assert.DoesNotContain(drawn, text => text.Contains("Environment", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(drawn, text => text.Equals("Environments", StringComparison.OrdinalIgnoreCase));
     });
 
     [Fact]
@@ -355,7 +354,7 @@ public sealed class FinishThePolishTests
     [InlineData(840, 100, false)]
     [InlineData(1000, 100, false)]
     [InlineData(840, 200, false)]
-    public Task An_environments_note_stays_whole_between_840_and_1000(int width, int percent, bool barsHide) => HeadlessSession.On(() =>
+    public Task A_projects_tools_and_names_stay_whole_between_840_and_1000(int width, int percent, bool barsHide) => HeadlessSession.On(() =>
     {
         using var bars = new ScrollBarsSetting(barsHide);
         InterfaceZoom.Set(percent);
@@ -369,23 +368,17 @@ public sealed class FinishThePolishTests
         shell.Shell.SelectedSidebarRow = shell.Shell.ProjectRowNamed("billing");
         shell.Frame();
 
-        var note = shell.Window.GetVisualDescendants().OfType<TextBlock>().First(block => block.IsEffectivelyVisible && block.Text == "set in staging");
-        Assert.All(note.TextLayout.TextLines, line => Assert.False(line.HasCollapsed, $"the note is cut at {width}"));
         var overprints = ReachableControls.Problems(shell.Window).Where(problem => problem.Contains("overprints", StringComparison.Ordinal)).ToList();
         Assert.True(overprints.Count == 0, string.Join(Environment.NewLine, overprints));
 
         var root = (Visual)ShellViewOf(shell);
-        // The stage's name and project in its header keep clear of its actions.
-        var heading = BoundsIn(root, shell.Named<TextBlock>("StageTitle")).Union(BoundsIn(root, shell.Named<TextBlock>("StageSubtitle")));
-        foreach (var action in new[] { Named("More actions"), Named("Copy as .env") })
-        {
-            var actionBounds = BoundsIn(root, action);
-            Assert.False(heading.Intersects(actionBounds), $"The stage's heading at {heading} overlaps {AutomationProperties.GetName(action)} at {actionBounds} at {width}");
-        }
-
-        // The toolbar over Projects has its own More actions, so look only inside the screen's stage header.
-        Button Named(string name) => shell.Window.GetVisualDescendants().OfType<EnvSetsView>().Single().GetVisualDescendants().OfType<Button>()
-            .Single(button => button.IsEffectivelyVisible && AutomationProperties.GetName(button) == name);
+        var table = BoundsIn(root, shell.Named<TwoEnds>("TableTools"));
+        var find = BoundsIn(root, shell.Named<Control>("FindKey"));
+        var add = BoundsIn(root, shell.Named<Button>("NewKey"));
+        Assert.False(find.Intersects(add), $"New key at {add} overlaps the search at {find} at {width}");
+        Assert.True(table.Contains(add), $"New key at {add} leaves the tools at {table} at {width}");
+        var name = shell.Window.GetVisualDescendants().OfType<TextBlock>().First(block => block.IsEffectivelyVisible && block.Text == "SHARED");
+        Assert.All(name.TextLayout.TextLines, line => Assert.False(line.HasCollapsed, $"a key's name is cut at {width}"));
     });
 
     [Fact]

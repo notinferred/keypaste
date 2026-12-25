@@ -3,6 +3,7 @@ using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
@@ -83,8 +84,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
 
     private static Dictionary<string, object?> Ask() => new()
     {
-        ["entry"] = "env/dev/STRIPE_KEY",
-        ["field"] = "password",
+        ["ids"] = new[] { "env/dev/STRIPE_KEY#password" },
         ["reason"] = "deploy the billing service to staging",
     };
 
@@ -99,8 +99,8 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
         await using var harness = new McpHarness(Pipe, VaultPath);
         var client = await harness.StartAsync("--expose", "env/**");
 
-        var listing = await client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token);
-        var released = await client.CallToolAsync(ToolText.CredentialToolName, Ask(), cancellationToken: Token);
+        var listing = await client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token);
+        var released = await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token);
 
         Assert.NotEqual(true, listing.IsError);
         Assert.Contains(_sentinel, TextOf(released), StringComparison.Ordinal);
@@ -129,7 +129,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
     {
         _person.Hold = true;
         await using var harness = new McpHarness(Pipe, VaultPath);
-        await GiveUpWhileAskedAsync(harness, ToolText.CredentialToolName, Ask());
+        await GiveUpWhileAskedAsync(harness, ToolText.AskToolName, Ask());
 
         var line = Assert.Single(_log!.Lines());
         Assert.Equal("request_credential", line.GetProperty("tool").GetString());
@@ -146,7 +146,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
     /// </summary>
     [Theory]
     [InlineData(ToolText.SaveToolName)]
-    [InlineData(ToolText.ItemChangeToolName)]
+    [InlineData(ToolText.ChangeToolName)]
     public async Task AClientThatGivesUpOnAChangeWhileAsked_IsOneCancelledLine_TheOwners(string tool)
     {
         _person.Hold = true;
@@ -154,7 +154,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
         await GiveUpWhileAskedAsync(harness, tool, ChangeAsked(tool));
 
         var line = Assert.Single(_log!.Lines());
-        Assert.Equal(tool, line.GetProperty("tool").GetString());
+        Assert.Equal(tool == ToolText.SaveToolName ? AuditTools.Save : AuditTools.ItemChange, line.GetProperty("tool").GetString());
         Assert.Equal("cancelled", line.GetProperty("method").GetString());
         Assert.Equal(_lifetime.Id, line.GetProperty("session").GetString());
         Assert.True(_person.Withdrawn);
@@ -171,7 +171,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
     {
         _person.Hold = true;
         await using var harness = new McpHarness(Pipe, VaultPath);
-        await GiveUpWhileAskedAsync(harness, ToolText.CredentialToolName, Ask(), whileAsked: () => _unwritable = true);
+        await GiveUpWhileAskedAsync(harness, ToolText.AskToolName, Ask(), whileAsked: () => _unwritable = true);
 
         var line = Assert.Single(harness.AuditLines());
         Assert.Equal("request_credential", Field(line, "tool"));
@@ -194,7 +194,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
         await using var harness = new McpHarness(Pipe, VaultPath);
         var client = await harness.StartAsync("--expose", "env/**");
 
-        var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(), cancellationToken: Token);
+        var result = await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token);
 
         Assert.True(result.IsError);
         Assert.Equal(ToolText.AuditUnavailable, TextOf(result));
@@ -207,7 +207,7 @@ public sealed class OneLinePerRequestTests : IAsyncLifetime
     /// <summary>A save of the credential's password, or a change that marks its item expired: each one the person is asked about.</summary>
     private static Dictionary<string, object?> ChangeAsked(string tool) => tool == ToolText.SaveToolName
         ? new() { ["item"] = "env/dev/STRIPE_KEY", ["field"] = "password", ["reason"] = "store the rotated billing key" }
-        : new() { ["entry"] = "env/dev/STRIPE_KEY", ["change"] = "mark_expired", ["reason"] = "the billing key was rotated" };
+        : new() { ["id"] = "env/dev/STRIPE_KEY", ["do"] = "expire", ["reason"] = "the billing key was rotated" };
 
     /// <summary>Calls <paramref name="tool"/> through the shipped bridge, withdraws the call once the person is being asked, and waits for the bridge to finish it.</summary>
     /// <remarks>

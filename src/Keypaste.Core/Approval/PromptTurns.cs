@@ -14,8 +14,7 @@ namespace Keypaste.Core.Approval;
 /// longer than one window. After an answer the line shows its front again.
 /// </para>
 /// <para>
-/// A request with no asker never waits: it takes the turn when the line is empty and is refused as busy otherwise, as the
-/// shell hook is, since it asks again at the next prompt. A browser's request goes to the front of the requests that have
+/// A request with no asker never waits: it takes the turn when the line is empty and is refused as busy otherwise. A browser's request goes to the front of the requests that have
 /// not had their turn, behind the browser requests already there, since a page is waiting on it.
 /// </para>
 /// <para>

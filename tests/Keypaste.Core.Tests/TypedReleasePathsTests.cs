@@ -84,9 +84,9 @@ public sealed class TypedReleasePathsTests : IDisposable
     [Fact]
     public void A_reference_follows_its_fields_type()
     {
-        Assert.True(EnvReferenceFile.TryParse("A=kp:///deploy#GITHUB_2FA\nB=kp:///deploy#DEPLOY_KEY\n"u8, out var document));
+        var document = ReferenceDocuments.Of("A=kp:///deploy#GITHUB_2FA\nB=kp:///deploy#DEPLOY_KEY\n");
         var both = EnvReferenceResolution.Resolve(_vault, document, _clock);
-        Assert.True(EnvReferenceFile.TryParse("A=kp:///deploy#GITHUB_2FA\n"u8, out var codeOnly));
+        var codeOnly = ReferenceDocuments.Of("A=kp:///deploy#GITHUB_2FA\n");
         var code = EnvReferenceResolution.Resolve(_vault, codeOnly, _clock);
         var resolved = both;
 

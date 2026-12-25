@@ -28,6 +28,8 @@ public static partial class FieldTypeGuesser
 
     private static readonly string[] _totpSettingFields = ["TimeOtp-Length", "TimeOtp-Period", "TimeOtp-Algorithm"];
 
+    private const int _generatedLength = 12;
+
     private const string _keePass2TotpSeedPrefix = "TimeOtp-Secret";
     private const string _keePassXcLegacySeed = "TOTP Seed";
     private const string _keePassXcPasskeyPrefix = "KPEX_PASSKEY_";
@@ -52,6 +54,15 @@ public static partial class FieldTypeGuesser
 
         return isProtected ? FieldType.Secret : Plain(name, trimmed);
     }
+
+    /// <summary>Whether a name or value shows it is a secret, where <see cref="Guess"/> also takes one for a secret that nothing shows to be plain.</summary>
+    /// <param name="name">The field's name.</param>
+    /// <param name="value">Its value.</param>
+    /// <returns>Whether something does: a word in the name, the value's shape, or a value as mixed and long as a generated one.</returns>
+    internal static bool ShowsSecret(string name, string value) =>
+        HoldsAny(name, _secretWords)
+        || ByShape(name, value.Trim()) is FieldType.Secret or FieldType.OneTimeCode or FieldType.PrivateKey
+        || (value.Length >= _generatedLength && !value.Any(char.IsWhiteSpace) && value.Any(char.IsAsciiLetter) && value.Any(char.IsAsciiDigit));
 
     /// <summary>The type the name alone decides: the fields KeePassXC and KeePass 2 keep one-time codes and passkeys in.</summary>
     private static FieldType? ByName(string name)

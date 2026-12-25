@@ -13,7 +13,6 @@ Using the keypaste app, one task per page. These pages are also published at [ke
 
 ## Projects
 
-- [Load your project in the terminal automatically](load-your-environment-in-the-terminal-automatically.md): have your terminal pick up a project's variables when you go into its folder.
 
 ## Browser fill
 

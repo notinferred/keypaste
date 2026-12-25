@@ -12,7 +12,7 @@ public enum UnlockWaitKind
     /// <summary>An agent, through its bridge, or a browser whose pairing nothing proved, which wakes nothing either.</summary>
     Agent = 0,
 
-    /// <summary>A terminal: <c>keypaste run</c> or the shell hook.</summary>
+    /// <summary>A command a person typed in a terminal.</summary>
     Terminal = 1,
 
     /// <summary>A paired browser, at the person's own click in it (THREATS.md T-69).</summary>
@@ -144,7 +144,7 @@ public sealed class WaitingToUnlock
     public const int LongestAsked = 128;
 
     // Each try holds the log only for its write, so an owed line delays no other.
-    private static readonly TimeSpan _writeAgain = TimeSpan.FromMilliseconds(100);
+    internal static readonly TimeSpan WriteAgain = TimeSpan.FromMilliseconds(100);
 
     // Half of what a bridge waits for a write: a failure found later may reach a bridge that stopped asking.
     private static readonly TimeSpan _handedBack = TimeSpan.FromSeconds(1);
@@ -182,6 +182,12 @@ public sealed class WaitingToUnlock
 
         /// <summary>When its writer claimed it, which a bridge's wait for the result never starts long before.</summary>
         internal long ClaimedAt { get; set; }
+
+        /// <summary>A thread is trying its line now, so no other writes the same one.</summary>
+        internal bool Trying { get; set; }
+
+        /// <summary>Its first try failed, so it is tried again.</summary>
+        internal bool Owed { get; set; }
 
         /// <summary>Its requester was told it is gone, and only its line is still owed.</summary>
         internal bool LetGo { get; set; }
@@ -437,7 +443,20 @@ public sealed class WaitingToUnlock
             SayWritten();
         }
 
-        AgentReceipts.Drain(_written.Task);
+        AgentReceipts.Drain(_written.Task, WriteUnwritten);
+    }
+
+    /// <summary>Tries every line still unwritten on the quit's own thread, since on a busy computer no other may come free within its second.</summary>
+    private void WriteUnwritten()
+    {
+        List<UnlockWait> unwritten;
+        lock (_gate)
+        {
+            unwritten = [.. _waiting.Where(request => _ending.ContainsKey(request.Token))];
+            unwritten.ForEach(request => Claim(request));
+        }
+
+        Notify([.. unwritten.Select(Publish).OfType<UnlockWaitEnded>()]);
     }
 
     // Under the gate.
@@ -546,26 +565,39 @@ public sealed class WaitingToUnlock
     }
 
     /// <summary>Records a claimed request's end and lets it go, trying the log once.</summary>
-    /// <returns>What to tell of it, or null while an agent's line is still owed, which tells it once written.</returns>
+    /// <returns>What to tell of it, or null when it was told already, another thread has it, or an agent's line is still owed, which tells it once written.</returns>
     private UnlockWaitEnded? Publish(UnlockWait request)
     {
-        Ending ending;
+        Ending? ending;
         lock (_gate)
         {
-            ending = _ending[request.Token];
+            if (!_ending.TryGetValue(request.Token, out ending) || ending.Trying)
+            {
+                return null;
+            }
+
+            ending.Trying = true;
         }
 
         var busy = false;
-        bool? recorded = NeedsRecord(request, ending.Outcome) ? Record(request, ending.Outcome, again: false, out busy) : null;
+        bool? recorded = NeedsRecord(request, ending.Outcome) ? Record(request, ending.Outcome, ending.Owed, out busy) : null;
         lock (_gate)
         {
+            ending.Trying = false;
             if (recorded is not false || GivesUp(request, ending, busy))
             {
-                return Finish(request, ending.Outcome, recorded);
+                var ended = Finish(request, ending.Outcome, recorded);
+                return ending.LetGo ? null : ended;
             }
 
+            if (ending.Owed)
+            {
+                return null;
+            }
+
+            ending.Owed = true;
             ending.LetGo = request.Kind != UnlockWaitKind.Agent;
-            _ = Task.Run(() => KeepWritingAsync(request, ending));
+            _ = Task.Run(() => KeepWritingAsync(request));
             if (ending.LetGo)
             {
                 return new UnlockWaitEnded(request, ending.Outcome);
@@ -580,24 +612,24 @@ public sealed class WaitingToUnlock
     }
 
     /// <summary>Tries an owed line again until it is written or is given up.</summary>
-    private async Task KeepWritingAsync(UnlockWait request, Ending ending)
+    private async Task KeepWritingAsync(UnlockWait request)
     {
-        bool recorded;
-        bool busy;
+        bool owed;
 
         do
         {
-            await Task.Delay(_writeAgain).ConfigureAwait(false);
-            recorded = Record(request, ending.Outcome, again: true, out busy);
-        }
-        while (!recorded && !GivesUp(request, ending, busy));
+            await Task.Delay(WriteAgain).ConfigureAwait(false);
+            if (Publish(request) is { } ended)
+            {
+                Notify([ended]);
+            }
 
-        var ended = Finish(request, ending.Outcome, recorded);
-
-        if (!ending.LetGo)
-        {
-            Notify([ended]);
+            lock (_gate)
+            {
+                owed = _ending.ContainsKey(request.Token);
+            }
         }
+        while (owed);
     }
 
     /// <summary>Whether a line that could not be written now is left: to an agent's bridge while it still asks, or to nobody once a quit's grace is over.</summary>

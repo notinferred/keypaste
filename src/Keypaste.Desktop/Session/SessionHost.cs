@@ -20,7 +20,7 @@ namespace Keypaste.Desktop.Session;
 /// <remarks>
 /// <para>
 /// Listing is answered under the bridge's own exposure and the agent's settings, and a credential
-/// request, or a <c>keypaste run --session</c> request for an env set, is put to the person through the
+/// request is put to the person through the
 /// channel the app composes, which launch makes ask in a prompt window of its own,
 /// unless the person set the agent to Automatic for what it asked. A change to an agent's settings
 /// that the person confirms, or one that gives it nothing more, is saved through the session's own save.
@@ -35,16 +35,9 @@ namespace Keypaste.Desktop.Session;
 /// which is opt-in; the failure is reported instead of the endpoint.
 /// </para>
 /// <para>
-/// Where the app's Runs go through Terminal, each unlock is also served on a <see cref="LaunchEndpoint"/>,
-/// under a name this host picks once, which only the run Terminal starts asks, so a Run starts whatever
-/// agents meet: its authority is built before either endpoint is bound, and each failure to bind is
-/// reported apart.
-/// </para>
-/// <para>
 /// Every request answered is recorded in the home's audit log before its reply leaves. A log that
 /// cannot be opened does not stop the unlock either: each request is refused before anybody is asked,
-/// and the next one tries the log again, so mending the file needs no new unlock. A Run, which writes a
-/// line on every platform, tries it the same way before its card.
+/// and the next one tries the log again, so mending the file needs no new unlock.
 /// </para>
 /// </remarks>
 internal sealed class SessionHost : IDisposable
@@ -58,13 +51,11 @@ internal sealed class SessionHost : IDisposable
     private readonly string? _approverOverride;
     private readonly Func<IApprovalChannel> _approvals;
     private readonly Action? _requestLock;
-    private readonly string? _launchName;
     private readonly OwnerPairings _pairings;
     private readonly Action<Exception>? _unexpected;
     private readonly PromptTurns? _turns;
     private readonly IPromptScreen? _screen;
     private readonly Func<IReadOnlyList<AuditCheckpointKey>>? _otherKeys;
-    private readonly Func<IReadOnlyList<UnlockedVault>>? _otherVaults;
     private readonly Action<SessionAuthority>? _started;
     private readonly WaitingToUnlock? _line;
     private readonly Lock _gate = new();
@@ -79,13 +70,11 @@ internal sealed class SessionHost : IDisposable
     /// <param name="approverOverride">The value of <c>KEYPASTE_APPROVER</c>, or null.</param>
     /// <param name="approvals">Where a person is asked, per unlock.</param>
     /// <param name="requestLock">What <c>keypaste lock</c> runs, or null to refuse it.</param>
-    /// <param name="servesLaunches">Whether each unlock is also served on a launch endpoint for the run Terminal starts.</param>
     /// <param name="unexpected">Told of an exception the owner refused a request for as one it could not complete, or null.</param>
     /// <param name="turns">The prompt queue every vault open in this app shares, or null for one of this vault's own.</param>
     /// <param name="screen">The prompt on screen every vault open in this app shares, which <see cref="ShowPrompt"/> and <see cref="IsAsking"/> read, or null for none.</param>
     /// <param name="otherKeys">The checkpoint keys of the other vaults open in this app, which write to the same log, or null for none.</param>
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
-    /// <param name="otherVaults">The other vaults unlocked in this app, where a folder's project ID may be found, or null for none.</param>
     /// <param name="started">What a test does to each unlock's authority as it starts; nothing unless a test gives one.</param>
     /// <param name="line">The line this app's requests to a locked vault wait in, where a request waits for a reload too, or null for one of this vault's own.</param>
     internal SessionHost(
@@ -93,13 +82,11 @@ internal sealed class SessionHost : IDisposable
         string? approverOverride,
         Func<IApprovalChannel> approvals,
         Action? requestLock = null,
-        bool servesLaunches = false,
         Action<Exception>? unexpected = null,
         PromptTurns? turns = null,
         IPromptScreen? screen = null,
         Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys = null,
         OwnerPairings? pairings = null,
-        Func<IReadOnlyList<UnlockedVault>>? otherVaults = null,
         Action<SessionAuthority>? started = null,
         WaitingToUnlock? line = null)
     {
@@ -114,12 +101,10 @@ internal sealed class SessionHost : IDisposable
         _turns = turns;
         _screen = screen;
         _otherKeys = otherKeys;
-        _otherVaults = otherVaults;
         _started = started;
         _line = line;
         _pairings = pairings ?? new OwnerPairings(BrowserPairings.In(session.Home));
         _pairings.Changed += OnPairingsChanged;
-        _launchName = servesLaunches ? LaunchEndpoint.NewName() : null;
 
         _session.Opened += OnOpened;
         _session.EndpointEnds += OnEndpointEnds;
@@ -144,9 +129,6 @@ internal sealed class SessionHost : IDisposable
 
     /// <summary>Why nothing is being served for an unlocked vault, or null.</summary>
     internal string? Failure { get; private set; }
-
-    /// <summary>Why no launch endpoint is served for an unlocked vault that should have one, or null.</summary>
-    internal string? LaunchFailure { get; private set; }
 
     /// <summary>Why the audit log every request answered here is recorded in does not open now, tried as a request tries it, or null when it opens or nothing is served.</summary>
     internal string? AuditFailure
@@ -243,30 +225,10 @@ internal sealed class SessionHost : IDisposable
         }
     }
 
-    /// <summary>
-    /// The session the run Terminal starts would be answered under on the launch endpoint, read from the
-    /// authority answering it, or null when nothing here answers it.
-    /// </summary>
-    /// <remarks>Null once the launch endpoint's accept loop has ended, whatever the vault's endpoint does.</remarks>
-    internal string? Launching
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _hosted?.Launching;
-            }
-        }
-    }
-
     /// <summary>Ends the denial an Activity line names, as Let it ask again does; false while locked or when it named none.</summary>
     /// <returns>Whether a denial ended.</returns>
     internal bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable) =>
         Current()?.LetAskAgain(session, requester, requesterLabel, where, variable) == true;
-
-    /// <summary>Ends every shell's Allow in this terminal for a stage that was renamed; none while locked.</summary>
-    /// <returns>How many ended.</returns>
-    internal int EndShellGrants(ShellGrantScope gone) => Current()?.EndShellGrants(gone) ?? 0;
 
     private Hosted? Current()
     {
@@ -526,42 +488,6 @@ internal sealed class SessionHost : IDisposable
         return browsers?.RemoveFrameTrust(trust) ?? new PairingRemoval(false, _notAnswering);
     }
 
-    /// <summary>Issues the pass a Run started in the app hands the <c>keypaste run --session</c> Terminal starts on macOS.</summary>
-    /// <param name="claim">The request the app named, and the set it resolved.</param>
-    /// <param name="lifetimeId">The session the Run was started in.</param>
-    /// <returns>The pass and the launch endpoint that run must ask, read together, or null when no launch endpoint listens or that session has ended.</returns>
-    internal (string Pass, string Endpoint)? IssueLaunch(LaunchClaim claim, string lifetimeId)
-    {
-        lock (_gate)
-        {
-            return _hosted?.IssueLaunch(claim, lifetimeId);
-        }
-    }
-
-    /// <summary>Forgets a pass Terminal was never handed.</summary>
-    /// <param name="pass">The pass <see cref="IssueLaunch"/> returned.</param>
-    internal void WithdrawLaunch(string pass)
-    {
-        lock (_gate)
-        {
-            _hosted?.WithdrawLaunch(pass);
-        }
-    }
-
-    /// <summary>Records a Run the app starts itself on Windows and Linux in the authority's log, before the terminal starts.</summary>
-    /// <param name="set">The set released.</param>
-    /// <param name="lifetimeId">The session the Run was started in.</param>
-    /// <param name="pressed">Whether the press of Run was the answer, with no card shown.</param>
-    /// <param name="opensTerminal">Whether the press was Open terminal rather than Run.</param>
-    /// <returns>Whether the line was written; false when nothing is hosted for that session.</returns>
-    internal bool RecordRun(Core.EnvResolved set, string lifetimeId, bool pressed, bool opensTerminal)
-    {
-        lock (_gate)
-        {
-            return _hosted?.RecordRun(set, lifetimeId, pressed, opensTerminal) == true;
-        }
-    }
-
     private void OnOpened(object? sender, EventArgs e) => Start();
 
     private void OnEndpointEnds(object? sender, EventArgs e) => Stop(onlyEnded: true);
@@ -586,14 +512,13 @@ internal sealed class SessionHost : IDisposable
             return;
         }
 
-        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults, _started, _line, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty));
+        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _started, _line, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty));
         _hosted = hosted;
 
         // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
         _session.MergeThrough(lifetime, hosted.Merge);
         Endpoint = hosted.Endpoint;
         Failure = hosted.Failure;
-        LaunchFailure = hosted.LaunchFailure;
     }
 
     /// <summary>Stops the owner of an unlock and waits for its connections to end.</summary>
@@ -616,7 +541,6 @@ internal sealed class SessionHost : IDisposable
                 _hosted = null;
                 Endpoint = null;
                 Failure = null;
-                LaunchFailure = null;
             }
 
             if (hosted is not null)
@@ -691,23 +615,18 @@ internal sealed class SessionHost : IDisposable
         private readonly SessionServer _server;
         private readonly AppVaultSession _session;
         private readonly AuditOpener _audit;
-        private readonly LaunchEndpoint? _launches;
         private readonly CancellationTokenSource _stop = new();
         private readonly Task? _agents;
-        private readonly Task? _launching;
 
-        private Hosted(SessionServer server, AppVaultSession session, SessionLifetime lifetime, AuditOpener audit, string? endpoint, string? failure, LaunchEndpoint? launches, string? launchFailure)
+        private Hosted(SessionServer server, AppVaultSession session, SessionLifetime lifetime, AuditOpener audit, string? endpoint, string? failure)
         {
             _server = server;
             _session = session;
             Lifetime = lifetime;
             _audit = audit;
-            _launches = launches;
             Endpoint = endpoint;
             Failure = failure;
-            LaunchFailure = launchFailure;
             _agents = endpoint is null ? null : server.RunAsync(_stop.Token);
-            _launching = launches?.RunAsync(_stop.Token);
         }
 
         /// <summary>The unlock this answers for.</summary>
@@ -717,8 +636,6 @@ internal sealed class SessionHost : IDisposable
         internal string? Endpoint { get; }
 
         internal string? Failure { get; }
-
-        internal string? LaunchFailure { get; }
 
         internal string? AuditFailure => _audit.Failure;
 
@@ -739,13 +656,8 @@ internal sealed class SessionHost : IDisposable
         /// <summary>The session the authority answers agents under while the vault's endpoint still accepts, or null.</summary>
         internal string? Serving => AnswersAgents ? _server.Authority.Serving : null;
 
-        /// <summary>The session the authority answers the run Terminal starts under while the launch endpoint still accepts, or null.</summary>
-        internal string? Launching => _launching is { IsCompleted: false } ? _server.Authority.Serving : null;
-
         internal bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable) =>
             _server.Authority.LetAskAgain(session, requester, requesterLabel, where, variable);
-
-        internal int EndShellGrants(ShellGrantScope gone) => _server.Authority.EndShellGrants(gone);
 
         internal ApproverActivity Activity => AnswersAgents ? _server.Authority.Activity : ApproverActivity.None;
 
@@ -780,18 +692,9 @@ internal sealed class SessionHost : IDisposable
 
         private bool AnswersAgents => _agents is { IsCompleted: false };
 
-        internal (string Pass, string Endpoint)? IssueLaunch(LaunchClaim claim, string lifetimeId) =>
-            _launches is { } launches && _launching is { IsCompleted: false } && _server.Authority.IssueLaunch(claim, lifetimeId) is { } pass
-                ? (pass, launches.Name)
-                : null;
-
-        internal void WithdrawLaunch(string pass) => _server.Authority.WithdrawLaunch(pass);
-
-        internal bool RecordRun(Core.EnvResolved set, string lifetimeId, bool pressed, bool opensTerminal) => _server.Authority.RecordAppRun(set, lifetimeId, pressed, opensTerminal);
-
         internal Core.VaultMergeSave Merge(Core.Vault open, Func<Core.Vault, bool> swap) => _server.Authority.Merge(open, swap, Surface);
 
-        /// <summary>Builds the unlock's authority, then binds its launch endpoint when it has one and the vault's endpoint, each reporting why it could not be bound.</summary>
+        /// <summary>Builds the unlock's authority, then binds the vault's endpoint, reporting why it could not be bound.</summary>
         internal static Hosted Start(
             VaultIdentity vault,
             AppVaultSession session,
@@ -800,13 +703,11 @@ internal sealed class SessionHost : IDisposable
             Action? requestLock,
             OwnerPairings pairings,
             string? approverOverride,
-            string? launchName,
             Action<EditDone> edited,
             Action auditWritten,
             Action<Exception>? unexpected,
             PromptTurns? turns,
             Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys,
-            Func<IReadOnlyList<UnlockedVault>>? otherVaults,
             Action<SessionAuthority>? started,
             WaitingToUnlock? line,
             Action? untilLockedChanged = null)
@@ -814,7 +715,6 @@ internal sealed class SessionHost : IDisposable
             var auditPath = KeypasteHome.AuditPath(session.Home);
             AuditOpener? audit = new(auditPath, auditWritten);
             SessionServer? server = null;
-            LaunchEndpoint? launches = null;
 
             try
             {
@@ -834,14 +734,6 @@ internal sealed class SessionHost : IDisposable
                         edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
                         AgentRulesFile.Shared(session.Home),
                         () => session.SayNotSaved(lifetime, DroppedEdit.Of(vault, Resources.Strings.AgentRules))),
-                    Folders = Core.Projects.FolderAllowances.For(
-                        session.Home,
-                        vault,
-                        () => session.UnlockedFor(lifetime),
-                        edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
-                        session.FoldersNotKept(lifetime, vault)),
-                    SaveVault = edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
-                    OtherVaults = otherVaults,
                     Audit = audit.Open,
                     AuditPath = auditPath,
                     KeepLogDays = () => Core.Settings.LogRetention.KeptDays(session.Home),
@@ -869,30 +761,14 @@ internal sealed class SessionHost : IDisposable
                     server.Authority.UntilLockedChanged += (_, _) => untilLockedChanged();
                 }
 
-                string? launchFailure = null;
-
-                if (launchName is not null)
-                {
-                    try
-                    {
-                        launches = LaunchEndpoint.Listen(launchName, server.Authority);
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SocketException)
-                    {
-                        launchFailure = $"keypaste could not open a private connection for Terminal: {ex.Message}";
-                    }
-                }
-
                 var (endpoint, failure) = BindForAgents(server, approverOverride, vault);
-                var hosted = new Hosted(server, session, lifetime, audit, endpoint, failure, launches, launchFailure);
+                var hosted = new Hosted(server, session, lifetime, audit, endpoint, failure);
                 audit = null;
                 server = null;
-                launches = null;
                 return hosted;
             }
             finally
             {
-                launches?.Dispose();
                 server?.Dispose();
                 audit?.Dispose();
             }
@@ -935,10 +811,8 @@ internal sealed class SessionHost : IDisposable
 
             // No time limit: reads end on the stop token, each delivery ends a second after it, and every handler must finish once withdrawn or stopped.
             Stopped(_agents);
-            Stopped(_launching);
 
             _server.Dispose();
-            _launches?.Dispose();
             _stop.Dispose();
 
             var finished = _session.LockFinished;

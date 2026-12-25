@@ -24,6 +24,8 @@ public sealed record RequesterIdentity(string Agent, string? App)
         "sh", "bash", "zsh", "fish", "dash", "ksh", "tcsh", "csh", "nu", "login", "su", "sudo", "doas", "env",
         "cmd", "powershell", "pwsh", "conhost", "openconsole", "wsl", "wslhost", "tmux", "screen", "node", "bun", "deno",
         "python", "python3", "npx", "npm", "ptyxis-agent",
+        "make", "gmake", "just", "task", "mise", "turbo", "pnpm", "yarn", "uv", "poetry", "ruby", "rake", "cargo", "go", "dotnet", "java", "nodemon",
+        "time", "timeout", "nohup", "nice", "stdbuf", "xargs", "script", "watch",
     };
 
     private static readonly HashSet<string> _roots = new(StringComparer.OrdinalIgnoreCase)

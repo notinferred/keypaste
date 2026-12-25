@@ -20,10 +20,16 @@ internal sealed class McpBridge : IDisposable
     internal static McpBridge Start(Workspace workspace, string? exposure = "env/**", string label = "ci-probe", string? vault = null, params string[] options)
     {
         string[] expose = exposure is null ? [] : ["--expose", exposure];
-        var bridge = new McpBridge(RunningProcess.Start(
+        return Initialized(RunningProcess.Start(
             Built.Keypaste,
             workspace.Environment,
             ["mcp", "--vault", vault ?? workspace.Vault, .. expose, "--audit-log", workspace.BridgeLog, "--client-label", label, .. options]));
+    }
+
+    /// <summary>Initializes a bridge started some other way than <see cref="Start"/> does.</summary>
+    internal static McpBridge Initialized(RunningProcess started)
+    {
+        var bridge = new McpBridge(started);
         bridge.Ask("initialize", new JsonObject
         {
             ["protocolVersion"] = "2025-11-25",
@@ -85,6 +91,9 @@ internal sealed class McpBridge : IDisposable
         }.ToJsonString());
 
     /// <summary>Whether a tool call's reply is an error, which no released value is part of.</summary>
+    /// <summary>The words an answer gives the agent, which are its only content.</summary>
+    internal static string Text(JsonElement reply) => reply.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString()!;
+
     internal static bool IsError(JsonElement reply) => reply.GetProperty("result").GetProperty("isError").GetBoolean();
 
     /// <summary>Closes the client's side and waits for the bridge to exit.</summary>

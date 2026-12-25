@@ -29,9 +29,6 @@ internal sealed class StageReuseViewModel : PromptViewModel
         Truncation = offer.Asked.ReasonWasTruncated ? "Cut short: the full text is hashed in the audit log." : string.Empty;
     }
 
-    /// <inheritdoc/>
-    internal override bool AsksFromTerminal => _offer.Asked.Requester != ValueRequester.Agent;
-
     /// <summary>Uses the other stage's value for this stage; a click only, never Return.</summary>
     internal RelayCommand ReuseCommand { get; }
 
@@ -56,25 +53,10 @@ internal sealed class StageReuseViewModel : PromptViewModel
     /// <summary>The reuse button's label.</summary>
     internal string ReuseLabel => $"Use for {Stage}";
 
-    /// <summary>A run's command or the folder the hook is entering, as a fact; empty for an agent.</summary>
-    internal string Box => _offer.Asked.Command.Length > 0 ? _offer.Asked.Command
-        : _offer.Asked.Requester == ValueRequester.Hook ? _offer.Asked.Directory
-        : string.Empty;
-
-    /// <summary>The fact's label: the run's command, or the folder the hook is entering.</summary>
-    internal string BoxLabel => _offer.Asked.Command.Length > 0 ? "Command" : "Folder";
-
-    internal bool HasBox => Box.Length > 0;
-
-    internal bool HasReason => _offer.Asked.Requester == ValueRequester.Agent;
-
     /// <summary>The requester's words as the card shows them, sanitized, in its fixed box.</summary>
     internal string Said => _offer.Asked.Reason;
 
     internal string SaysLabel => ApprovalViewModel.Says(Agent, Scrubbed, Truncation);
-
-
-    /// <inheritdoc/>
 
     /// <inheritdoc/>
     internal override string SaysUnnamed => ApprovalViewModel.UnnamedSays(Scrubbed, Truncation);

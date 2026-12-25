@@ -11,7 +11,6 @@
       quiet                 a value and chevron at the edge of a table row, with no side padding
       link                  an inline action, in accent text or danger for a destructive action, sm in a table and label beside a label
       icon                  a square target for an icon alone, with ghost for no fill and sm or xs for a smaller target
-      inline-icon           an icon following text on the same line
       more                  the ⋯ button that opens a menu
       capsule               a header or toolbar button, with no fill for an icon or ⋯
       disclosure            an expander's header toggle
@@ -173,14 +172,6 @@
         <Setter Property="MinWidth" Value="{StaticResource KpButtonExtraSmallSize}" />
         <Setter Property="MinHeight" Value="{StaticResource KpButtonExtraSmallSize}" />
         <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-      </Style>
-      <Style Selector="^.inline-icon">
-        <Setter Property="Height" Value="{StaticResource KpButtonInlineHeight}" />
-        <Setter Property="MinHeight" Value="0" />
-        <Setter Property="MinWidth" Value="0" />
-        <Setter Property="Padding" Value="{StaticResource KpButtonInlinePadding}" />
-        <Setter Property="Margin" Value="{StaticResource KpButtonInlineMargin}" />
         <Setter Property="VerticalAlignment" Value="Center" />
       </Style>
       <Style Selector="^.capsule">

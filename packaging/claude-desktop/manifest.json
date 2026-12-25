@@ -3,8 +3,8 @@
   "name": "keypaste",
   "display_name": "keypaste",
   "version": "{version}",
-  "description": "Lets Claude ask for one credential from your KeePass database, with your approval and a full audit trail.",
-  "long_description": "This extension starts the keypaste installed on this computer as Claude's MCP server and carries no copy of its own, so install keypaste first. The server never opens your database: it asks the keypaste app, with the database unlocked, which answers under the settings you gave this agent and records each request.",
+  "description": "Lets Claude find keys and logins in keypaste, ask you for them and run commands with them, with your approval and a full audit trail.",
+  "long_description": "This extension starts the keypaste installed on this computer as Claude's MCP server and carries no copy of its own, so install keypaste first. The server never opens your vault: it asks the keypaste app, with the vault unlocked, which answers under the settings you gave this agent and records each request. If you connected Claude Desktop with keypaste setup before, disconnect it there, or Claude gets every tool twice.",
   "author": {
     "name": "keypaste",
     "email": "contact@keypaste.com",

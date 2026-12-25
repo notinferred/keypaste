@@ -48,6 +48,13 @@ public static class ReservedGroups
     /// <remarks>An entry per project, since KeePassXC's merge keeps both sides' entries where it keeps only one side's database custom data.</remarks>
     public const string Projects = Root + "/projects";
 
+    /// <summary>
+    /// What keypaste read, took and was answered of each <c>.env</c> item it split into an item per variable, and each value of one that waits
+    /// for the person (<see cref="Keypaste.Core.Upgrades.EnvDifference"/>).
+    /// </summary>
+    /// <remarks>Each entry is written once and never changed, so a merge of two copies, KeePassXC's included, keeps both copies' entries.</remarks>
+    public const string EnvItems = Root + "/env-items";
+
     /// <summary>The title of the record in <see cref="Keys"/> holding the key that seals each computer's agent rules; that computer's records beside it add a dash and more.</summary>
     internal const string AgentRulesKey = "agent-rules";
 

@@ -5,7 +5,6 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
-using Keypaste.Desktop.Views.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Rendering;
@@ -27,14 +26,6 @@ public sealed class SameRowsTests
             var link = Holding(window, "SharedLink").Single();
             LabelStarts(link);
             ValueStarts(link, 132);
-        },
-        ["41g-env-move-review"] = window =>
-        {
-            Assert.All(BoxedRows(window, 1, "ReviewStage"), ChoiceEnds);
-            var chips = Shown<Button>(window).Where(button => button.Classes.Contains("type-chip")).ToList();
-            Assert.NotEmpty(chips);
-            Assert.All(chips, chip => Assert.NotNull(chip.FindAncestorOfType<FieldTypeChip>()));
-            MenuLeavesInView(window, chips[^1], "ConfirmMove");
         },
         ["9a-export-preview"] = window => Assert.All(Shown<ItemsControl>(window).Single(list => list.Name == "ExportKinds").GetVisualDescendants().OfType<FieldRow>().Concat(BoxedRows(window, 1, "ExportHeld")), BoxedRow),
         ["95-import-blocked"] = window =>
@@ -91,7 +82,6 @@ public sealed class SameRowsTests
 
     [Theory]
     [InlineData("shell", "12-items-share", "12-items-share-made", "03-security-shared-links")]
-    [InlineData("env", "41g-env-move-review")]
     [InlineData("secrets", "14a-secrets-history-list", "13-secrets-new", "13h-secrets-new-username-suggestions", "18d-search-typing")]
     [InlineData("lock-and-import", "9a-export-preview", "95-import-blocked")]
     [InlineData("trash", "94-trash-confirm")]

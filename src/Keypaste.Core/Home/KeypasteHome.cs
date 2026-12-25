@@ -147,12 +147,15 @@ public static class KeypasteHome
     /// <summary>The folder of each vault's allowed project folders, one file per vault.</summary>
     public const string FoldersDirectoryName = "folders";
 
-    /// <summary>Resolves which folders this home allowed to use which of a vault's projects, with each folder's last verified file. The file is not created.</summary>
-    public static string FoldersPath(string? fromEnvironment, VaultIdentity vault)
+    /// <summary>The folder of each vault's marks of the <c>.env</c> files it keeps up to date, one file per vault.</summary>
+    public const string EnvFilesDirectoryName = "env-files";
+
+    /// <summary>Resolves the marks that tell a change by hand to a <c>.env</c> this home keeps from a vault, which hold no value. The file is not created.</summary>
+    public static string EnvFilesPath(string? fromEnvironment, VaultIdentity vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        return Path.Combine(Resolve(fromEnvironment), FoldersDirectoryName, vault.Key + ".json");
+        return Path.Combine(Resolve(fromEnvironment), EnvFilesDirectoryName, vault.Key + ".json");
     }
 
     /// <summary>The keypaste account this computer is signed in to, which makes links on keypaste.com.</summary>

@@ -604,7 +604,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
     }
 
     /// <summary>
-    /// An owner whose log will not open refuses a credential, a listing, a run and a <c>run --session</c>
+    /// An owner whose log will not open refuses a credential, a listing and a run
     /// at once, before anybody is asked, each reply saying it was not recorded (T-6).
     /// </summary>
     [Fact]
@@ -617,7 +617,6 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         var credential = await client.RequestAsync(Credential(), Token);
         var listing = await client.ListAsync(Listing(), Token);
         var run = await client.ReleaseRunAsync(Run(), Token);
-        var env = await client.ReleaseEnvAsync(new EnvRequest("acme-api", ["npm", "run", "migrate"], _directory) { Vault = VaultPath, Session = "session-one" }, Token);
         var search = await client.FindAsync(Search(), Token);
 
         Assert.Equal(0, _fixture.Channel.Asked);
@@ -639,11 +638,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal((EnvOutcome.Unreadable, AuditMethod.Failed, false), (run.Set.Outcome, run.Method, run.Recorded));
         Assert.Empty(run.Set.Variables);
 
-        Assert.NotNull(env);
-        Assert.Equal(EnvOutcome.Unreadable, env.Set.Outcome);
-        Assert.Empty(env.Set.Variables);
-
-        Assert.All([credential.Reason, listing.Reason, run.Reason, env.Reason], reason => Assert.Equal("the audit log could not be opened", reason));
+        Assert.All([credential.Reason, listing.Reason, run.Reason], reason => Assert.Equal("the audit log could not be opened", reason));
         Assert.Empty(owner.Authority.Released);
     }
 

@@ -49,10 +49,20 @@ public static class EnvImport
             return EnvWritePlan.Refused(project, profile, invalid);
         }
 
-        if (document.Variables.FirstOrDefault(v => v.Value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal)) is { } reference)
+        if (document.Variables.Select(v => Unstorable(v.Key, v.Value)).FirstOrDefault(refusal => refusal is not null) is { } unstorable)
         {
-            return EnvWritePlan.Refused(project, profile,
-                $"{reference.Key} holds a {KpReferences.Scheme} reference: this is a reference file ({EnvReferenceFile.FileName}); use it with `run --env-file`, not import");
+            return EnvWritePlan.Refused(project, profile, unstorable);
+        }
+
+        if (document.Variables.Select(v => KpReference(v.Key, v.Value)).FirstOrDefault(refusal => refusal is not null) is { } reference)
+        {
+            return EnvWritePlan.Refused(project, profile, reference);
+        }
+
+        // The terminal's card names what a placeholder fills in from the variable's own item, so those are the person's to approve there.
+        if (document.Variables.FirstOrDefault(v => FieldReferences.TryTarget(v.Value, out _) || KeePassPlaceholders.Acts(v.Value)) is { } linked)
+        {
+            return EnvWritePlan.Refused(project, profile, LinkRefusal(linked.Key, linked.Value)!);
         }
 
         if (Collision(document.Variables) is { } collision)
@@ -155,6 +165,33 @@ public static class EnvImport
         || name.EndsWith(".env", StringComparison.OrdinalIgnoreCase)
         || name.StartsWith(".env.", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Why a value read from a file or a paste isn't taken, or null when it is: the vault can't store its text as it is, or stored, it
+    /// would make another KeePass app do something or give another field's value, and only the person links a variable to a field, in keypaste.
+    /// </summary>
+    internal static string? LinkRefusal(string key, string value) => Unstorable(key, value) ?? KpReference(key, value)
+        ?? (KeePassPlaceholders.Acts(value) ? $"{key} {Requests.SaveRequestRules.Acts}"
+        : KeePassPlaceholders.LeadsElsewhere(value) ? $"{key} holds text that names another field rather than a value; link {key} to that field in keypaste instead" : null);
+
+    /// <summary>The variables of a file or a paste that aren't taken, by name, each with its lines and why.</summary>
+    /// <param name="document">What was read.</param>
+    /// <returns>One for each variable whose value isn't taken as it was read, or wouldn't be with the text cut from it as a comment.</returns>
+    public static IReadOnlyDictionary<string, DotEnvProblem> Refused(DotEnvDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        return document.Variables.Zip(document.Spans)
+            .Select(read => (read.First.Key, read.Second, Why: LinkRefusal(read.First.Key, read.First.Value) ?? (read.First.Whole is { } whole ? LinkRefusal(read.First.Key, whole) : null)))
+            .Where(read => read.Why is not null)
+            .ToDictionary(read => read.Key, read => new DotEnvProblem(read.Second.Line, read.Why!) { LastLine = read.Second.LastLine }, StringComparer.Ordinal);
+    }
+
+    private static string? KpReference(string key, string value) => value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal)
+        ? $"{key} holds a {KpReferences.Scheme} reference, which names where a value lives rather than a value" : null;
+
+    private static string? Unstorable(string key, string value) =>
+        Internal.KeePassInterop.CanHold(value) ? null : $"{key} {Requests.SaveRequestRules.Unstorable}";
+
     /// <summary>The variables with each linked one's value replaced by its reference.</summary>
     private static List<KeyValuePair<string, string>> Linked(IEnumerable<KeyValuePair<string, string>> variables, IReadOnlyDictionary<string, EntryReference> links) =>
         [.. variables.Select(variable => links.TryGetValue(variable.Key, out var reference) ? KeyValuePair.Create(variable.Key, FieldReferences.To(reference.Entry, reference.Field)) : variable)];
@@ -229,9 +266,20 @@ public static class EnvImport
             }
         }
 
-        foreach (var variable in document.Variables.Where(variable => variable.Value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal)))
+        foreach (var variable in document.Variables)
         {
-            refusals.TryAdd(variable.Key, $"{variable.Key} holds a {KpReferences.Scheme} reference, which names where a value lives rather than a value");
+            if (Unstorable(variable.Key, variable.Value) is { } refusal)
+            {
+                refusals[variable.Key] = refusal;
+            }
+        }
+
+        foreach (var variable in document.Variables)
+        {
+            if (LinkRefusal(variable.Key, variable.Value) is { } refusal)
+            {
+                refusals.TryAdd(variable.Key, refusal);
+            }
         }
 
         List<KeyValuePair<string, string>> kept = [.. document.Variables.Where(variable => !refusals.ContainsKey(variable.Key)).Select(variable => KeyValuePair.Create(variable.Key, variable.Value))];

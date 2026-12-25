@@ -1,6 +1,5 @@
 using System.Globalization;
 using Keypaste.Core.Approval;
-using Keypaste.Core.Ownership;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Agents;
@@ -93,19 +92,6 @@ internal sealed partial class ActivityRow : ObservableObject
             waiting.Prompt.Label ?? "none configured",
             $"{waiting.Prompt.Command} · {string.Join(", ", waiting.Prompt.VariableNames)}",
             "run",
-            "answered for you in " + Seconds(waiting.Remaining))
-        {
-            LeftText = Humanized(waiting.Remaining),
-        };
-
-    /// <summary>A <c>keypaste run --session</c> request a person is being asked about.</summary>
-    internal static ActivityRow WaitingEnv(int number, WaitingEnv waiting) =>
-        new(
-            number,
-            waiting.Prompt.Requester ?? SessionAuthority.RunnerClient,
-            "none configured",
-            $"{waiting.Prompt.Project} · {waiting.Prompt.Profile} · {waiting.Prompt.Command}",
-            "set",
             "answered for you in " + Seconds(waiting.Remaining))
         {
             LeftText = Humanized(waiting.Remaining),

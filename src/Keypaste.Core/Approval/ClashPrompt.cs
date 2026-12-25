@@ -1,6 +1,4 @@
 
-using Keypaste.Core.Requests;
-
 namespace Keypaste.Core.Approval;
 
 /// <summary>A value a prompt may show the person when they press Reveal, which no log, debugger or string of the prompt prints.</summary>
@@ -41,13 +39,10 @@ public sealed record ClashOption(string Title, string Place, string Changed, str
 /// </remarks>
 public sealed record ClashPrompt
 {
-    /// <summary>Who asks: an agent's run, <c>keypaste run</c> or the shell hook.</summary>
-    public required ValueRequester Requester { get; init; }
-
     /// <summary>Who the requester line names.</summary>
     public required RequesterIdentity Identity { get; init; }
 
-    /// <summary>The client's asserted name for an agent, sanitized; the runner's or hook's name otherwise.</summary>
+    /// <summary>The client's asserted name , sanitized.</summary>
     public required string Client { get; init; }
 
     /// <summary>The project, sanitized.</summary>
@@ -62,11 +57,8 @@ public sealed record ClashPrompt
     /// <summary>The items holding it, in the vault's order; at least two.</summary>
     public required IReadOnlyList<ClashOption> Options { get; init; }
 
-    /// <summary>The agent's words for its run, sanitized and capped, untrusted; empty for a run or the hook.</summary>
+    /// <summary>The agent's words for its run, sanitized and capped, untrusted.</summary>
     public string Reason { get; init; } = string.Empty;
-
-    /// <summary>The command the run starts, sanitized; empty for the hook.</summary>
-    public string Command { get; init; } = string.Empty;
 
     /// <summary>The item the picker opens with chosen, from <see cref="ChosenToStart"/>; null opens with none.</summary>
     public int? Preselected { get; init; }
@@ -92,25 +84,21 @@ public sealed record ClashPrompt
     }
 
     /// <summary>Builds a prompt, sanitizing what it is given.</summary>
-    /// <param name="requester">Who asks.</param>
     /// <param name="identity">Who the requester line names.</param>
     /// <param name="project">The project.</param>
     /// <param name="stage">The stage.</param>
     /// <param name="variable">The variable.</param>
     /// <param name="options">The items, already sanitized.</param>
     /// <param name="reason">The agent's words, verbatim, or empty.</param>
-    /// <param name="command">The command line, or empty.</param>
     /// <returns>The prompt.</returns>
-    public static ClashPrompt For(ValueRequester requester, RequesterIdentity identity, string project, string stage, string variable, IReadOnlyList<ClashOption> options, string reason, string command)
+    public static ClashPrompt For(RequesterIdentity identity, string project, string stage, string variable, IReadOnlyList<ClashOption> options, string reason)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(reason);
-        ArgumentNullException.ThrowIfNull(command);
 
         return new ClashPrompt
         {
-            Requester = requester,
             Identity = identity,
             Client = identity.Agent,
             Project = EntryNameSanitizer.Sanitize(project).Text,
@@ -118,7 +106,6 @@ public sealed record ClashPrompt
             Variable = EntryNameSanitizer.Sanitize(variable, CredentialFields.MaximumFieldLength).Text,
             Options = options,
             Reason = reason.Length == 0 ? string.Empty : EntryNameSanitizer.SanitizeProse(reason, ApprovalPrompt.MaximumReasonLength).Text,
-            Command = DisplayTextSanitizer.Sanitize(command, EnvRequestRules.MaximumCommandLength).Text,
         };
     }
 }

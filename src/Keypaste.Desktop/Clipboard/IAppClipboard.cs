@@ -43,8 +43,7 @@ internal interface IAppClipboard
     /// <returns>Whether it landed.</returns>
     /// <remarks>
     /// Separate from <see cref="TrySetSecretAsync"/> so the secret markers are not applied to a
-    /// command line somebody wants in their clipboard history. Asking Windows to keep
-    /// <c>keypaste run billing --</c> out of clipboard history would be a small hostility.
+    /// line with no secret in it, which somebody may want in their clipboard history.
     /// </remarks>
     Task<bool> TrySetPlainAsync(string text);
 

@@ -51,8 +51,9 @@ public sealed record McpClientCard(
 
 /// <summary>One bridge of a client attached now.</summary>
 /// <param name="Folder">The folder it says it runs in, or null; display only (T-3).</param>
-/// <param name="LastRequestAt">When it last asked for anything.</param>
-public sealed record McpClientSession(string? Folder, DateTimeOffset LastRequestAt);
+/// <param name="LastRequestAt">When it last asked for anything, or attached when <paramref name="HasAsked"/> is false.</param>
+/// <param name="HasAsked">Whether it has asked for anything; without, the AI tool only has keypaste loaded.</param>
+public sealed record McpClientSession(string? Folder, DateTimeOffset LastRequestAt, bool HasAsked);
 
 /// <summary>
 /// The agents and AI tools of one vault: the agents attached now, those its audit lines name and those
@@ -122,7 +123,8 @@ public static class McpClientCards
             draft.Connections++;
             draft.Sessions.Add(new McpClientSession(
                 client.Folder is { Length: > 0 } folder ? EntryNameSanitizer.SanitizePath(folder, maximumLength: AttachClient.MaximumLength).Text : null,
-                client.LastRequestAt));
+                client.LastRequestAt,
+                client.HasAsked));
 
             draft.Seen(client.LastRequestAt);
         }

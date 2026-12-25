@@ -172,23 +172,6 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(new string('0', 32)));
     }
 
-    /// <summary>A wait can end while another request is answered, or outside any, and its line still carries the ID of the one that began it.</summary>
-    [Fact]
-    public void The_line_of_a_wait_carries_the_request_that_began_it()
-    {
-        using var log = new OwnerLog(_home);
-        var waiting = new WaitingToUnlock(_clock, () => log.Log);
-        AuditRequest.Begin();
-        var began = AuditRequest.Current;
-        Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "run npm test", out _));
-
-        AuditRequest.Begin();
-        Assert.NotEqual(began, AuditRequest.Current);
-        _clock.Advance(WaitingToUnlock.Expiry);
-
-        Assert.Equal(began, Assert.Single(log.Lines()).GetProperty("request").GetString());
-    }
-
     [Fact]
     public void A_request_left_to_expire_is_recorded_before_it_reads_as_gone_even_with_nobody_asking_law_3()
     {
@@ -408,24 +391,82 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
     }
 
-    /// <summary>A quit gives a line it owes the rest of its one second, whoever asked.</summary>
+    /// <summary>The quit writes a line it owes itself once the log is free, since on a busy computer no other thread may come free within its one second.</summary>
     [Fact]
-    public async Task Closing_writes_a_terminals_owed_line_once_the_log_is_free()
+    public void Closing_writes_a_terminals_owed_line_once_the_log_is_free()
     {
         using var log = new OwnerLog(_home);
-        var waiting = new WaitingToUnlock(_clock, () => log.Log);
-        var held = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _)!;
-        Task closing;
+        using var busy = AuditLog.AcquireWriteLock(log.Path);
+        Assert.NotNull(busy);
+        var quit = Environment.CurrentManagedThreadId;
+        WaitingToUnlock? waiting = null;
 
-        using (AuditLog.AcquireWriteLock(log.Path))
+        // Every other thread's try finds the log busy: only the quit's own frees it.
+        waiting = new WaitingToUnlock(_clock, () =>
+        {
+            if (waiting!.IsClosing && Environment.CurrentManagedThreadId == quit)
+            {
+                busy.Dispose();
+            }
+
+            return log.Log;
+        });
+        var held = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _)!;
+
+        waiting.Refuse(held.Token);
+        Assert.Empty(log.Lines());
+
+        waiting.Close();
+
+        Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
+    }
+
+    /// <summary>A line another thread is writing as the quit begins is left to it, so it is in the log once.</summary>
+    [Fact]
+    public async Task Closing_leaves_a_line_another_thread_is_writing_to_it()
+    {
+        using var log = new OwnerLog(_home);
+        using var writing = new ManualResetEventSlim();
+        using var resume = new ManualResetEventSlim();
+        var quit = Environment.CurrentManagedThreadId;
+        var refused = false;
+        var twice = false;
+        var waiting = new WaitingToUnlock(_clock, () =>
+        {
+            if (!refused)
+            {
+                refused = true;
+                return null;
+            }
+
+            if (Environment.CurrentManagedThreadId == quit)
+            {
+                twice = true;
+                return log.Log;
+            }
+
+            writing.Set();
+            Assert.True(resume.Wait(TimeSpan.FromSeconds(60)), "the write was never let go");
+            return log.Log;
+        });
+        var held = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _)!;
+
+        try
         {
             waiting.Refuse(held.Token);
-            closing = Task.Run(waiting.Close, TestContext.Current.CancellationToken);
-            await Eventually.HoldsAsync(() => waiting.IsClosing, TimeSpan.FromSeconds(30), "the quit never began");
+            Assert.True(writing.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), "the line was never tried again");
+
+            waiting.Close();
+
+            Assert.False(twice, "the quit wrote a line another thread was writing");
+        }
+        finally
+        {
+            resume.Set();
         }
 
-        await closing.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-        Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
+        await Eventually.HoldsAsync(() => log.Lines().Count > 0, TimeSpan.FromSeconds(30), "the line was never written");
+        Assert.Single(log.Lines());
     }
 
     /// <summary>A quit waits no longer for a busy log than before: the line goes back to the bridge, which is told the app wrote none.</summary>

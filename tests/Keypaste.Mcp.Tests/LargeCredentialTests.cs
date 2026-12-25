@@ -97,16 +97,14 @@ public sealed class LargeCredentialTests : IAsyncLifetime
     private static Dictionary<string, object?> AskForTheNote() =>
         new()
         {
-            ["entry"] = "env/dev/DEPLOY_CERT",
-            ["field"] = "notes",
+            ["ids"] = new[] { "env/dev/DEPLOY_CERT#notes" },
             ["reason"] = "read the deployment certificate for the staging rollout",
         };
 
     private static Dictionary<string, object?> AskForThePassword() =>
         new()
         {
-            ["entry"] = "env/dev/STRIPE_KEY",
-            ["field"] = "password",
+            ["ids"] = new[] { "env/dev/STRIPE_KEY#password" },
             ["reason"] = "deploy the billing service to staging",
         };
 
@@ -144,7 +142,7 @@ public sealed class LargeCredentialTests : IAsyncLifetime
         _human.Answer = ApprovalAnswer.ApprovedOnce;
 
         var result = await client.CallToolAsync(
-            ToolText.CredentialToolName, AskForTheNote(), cancellationToken: Token);
+            ToolText.AskToolName, AskForTheNote(), cancellationToken: Token);
 
         var text = TextOf(result);
 
@@ -181,7 +179,7 @@ public sealed class LargeCredentialTests : IAsyncLifetime
         _human.Answer = ApprovalAnswer.ApprovedOnce;
 
         var result = await client.CallToolAsync(
-            ToolText.CredentialToolName, AskForTheNote(), cancellationToken: Token);
+            ToolText.AskToolName, AskForTheNote(), cancellationToken: Token);
 
         Assert.DoesNotContain(_noteSentinel, TextOf(result), StringComparison.Ordinal);
         Assert.DoesNotContain(_noteSentinel, harness.Transcript, StringComparison.Ordinal);
@@ -205,10 +203,10 @@ public sealed class LargeCredentialTests : IAsyncLifetime
 
         _human.Answer = ApprovalAnswer.ApprovedOnce;
 
-        await client.CallToolAsync(ToolText.CredentialToolName, AskForTheNote(), cancellationToken: Token);
+        await client.CallToolAsync(ToolText.AskToolName, AskForTheNote(), cancellationToken: Token);
 
         var next = await client.CallToolAsync(
-            ToolText.CredentialToolName, AskForThePassword(), cancellationToken: Token);
+            ToolText.AskToolName, AskForThePassword(), cancellationToken: Token);
 
         Assert.False(next.IsError);
         Assert.Contains(_passwordSentinel, TextOf(next), StringComparison.Ordinal);

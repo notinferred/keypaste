@@ -12,7 +12,14 @@
   <Color x:Key="KpNight33A92">#EB04070D</Color>
   <Color x:Key="KpNight43A38">#61050911</Color>
   <Color x:Key="KpNight47A80">#CC060A12</Color>
+  <Color x:Key="KpNight55">#070C15</Color>
+  <Color x:Key="KpNight73">#0A101B</Color>
   <Color x:Key="KpNight76">#0B111C</Color>
+  <Color x:Key="KpNight82">#0A1220</Color>
+  <Color x:Key="KpNight92">#0B1424</Color>
+  <Color x:Key="KpNight96">#0E1523</Color>
+  <Color x:Key="KpNight108">#101827</Color>
+  <Color x:Key="KpNight145">#122038</Color>
 
   <Color x:Key="KpSlate53">#788495</Color>
   <Color x:Key="KpSlate60">#8A96A8</Color>
@@ -37,7 +44,6 @@
   <Color x:Key="KpWhiteA4">#09FFFFFF</Color>
   <Color x:Key="KpWhiteA2">#06FFFFFF</Color>
 
-  <Color x:Key="KpBlackA35">#59000000</Color>
 
   <Color x:Key="KpPaper95">#F2F2F0</Color>
 

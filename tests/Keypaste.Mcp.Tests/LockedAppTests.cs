@@ -32,8 +32,7 @@ public sealed class LockedAppTests
 
     private static Dictionary<string, object?> Credential => new()
     {
-        ["entry"] = "env/dev/STRIPE_KEY",
-        ["field"] = "password",
+        ["ids"] = new[] { "env/dev/STRIPE_KEY#password" },
         ["reason"] = "deploy the billing service to staging",
     };
 
@@ -70,9 +69,9 @@ public sealed class LockedAppTests
     {
         List<CallToolResult> results = [];
 
-        results.Add(await client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token));
+        results.Add(await client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token));
         results.Add(await client.CallToolAsync(ToolText.RunToolName, Run(harness), cancellationToken: Token));
-        results.Add(await client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token));
+        results.Add(await client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token));
 
         return results;
     }
@@ -113,7 +112,7 @@ public sealed class LockedAppTests
         using var log = new OwnerLog(Path.Combine(Path.GetDirectoryName(harness.AuditPath)!, "app"));
         var waiting = new WaitingToUnlock(TimeProvider.System, () => transition == "write-failed" ? null : log.Log);
         using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1 && bridge.PendingTimers >= 2, _wait, "the bridge never waited");
         var held = Assert.Single(waiting.Waiting);
         approver.StartApproving();
@@ -182,8 +181,8 @@ public sealed class LockedAppTests
         var results = await asking.WaitAsync(_wait, Token);
 
         Assert.All(results, result => Assert.True(result.IsError));
-        Assert.Equal([ToolText.AppLocked, ToolText.AppLocked, ToolText.AppLockedForListing], results.Select(TextOf));
-        Assert.Contains("ask again", ToolText.AppLocked, StringComparison.Ordinal);
+        Assert.Equal([ToolText.AppLocked, ToolText.AppLocked, ToolText.AppLocked], results.Select(TextOf));
+        Assert.Contains("Ask again", ToolText.AppLocked, StringComparison.Ordinal);
         // What a row says is capped as a title is, so a long program path is cut short.
         Assert.Equal(["a value", Core.EntryNameSanitizer.SanitizeAskedForPerson("run " + Reporter.Path, WaitingToUnlock.LongestAsked).Text, "item names"], rows.Select(row => row.Asked));
         Assert.All(rows, row => Assert.Equal((UnlockWaitKind.Agent, McpHarness.ClientLabel), (row.Kind, row.Requester)));
@@ -210,7 +209,7 @@ public sealed class LockedAppTests
         var waiting = new WaitingToUnlock(clock, () => log);
         using var app = new LockedAppDroppingOneReply(harness.LockedAppName!, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), waiting, "wait-state");
 
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
 
         // The check after the dropped one is answered while the call still waits, so the drop alone ended nothing.
         await Eventually.HoldsAsync(() => app.AnsweredAfterTheDrop > 0, _wait, "no status check was answered after the dropped one");
@@ -297,7 +296,7 @@ public sealed class LockedAppTests
             Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, McpHarness.ClientLabel, VaultIdentity.Of(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath), "a value", out _));
         }
 
-        var result = await client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token);
+        var result = await client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token);
 
         Assert.Equal(ToolText.AppLocked, TextOf(result));
         var line = Line(Assert.Single(harness.AuditLines()));
@@ -316,14 +315,14 @@ public sealed class LockedAppTests
 
         harness.OwnerOf("Personal").Names = new NamesReply(true, [new ListedEntry(new EntryName("env/dev", "STRIPE_KEY"), ["password"], [])], string.Empty, true);
         harness.OwnerOf("Personal").StartApproving();
-        var answered = await client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token).AsTask().WaitAsync(_wait, Token);
+        var answered = await client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token).AsTask().WaitAsync(_wait, Token);
 
         Assert.False(answered.IsError, TextOf(answered));
         Assert.Equal(["item names"], waiting.Waiting.Select(row => row.Asked));
         waiting.Lock();
 
         await harness.OwnerOf("Personal").DisposeAsync();
-        var asking = client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token).AsTask();
         await Eventually.HoldsAsync(() => waiting.Waiting.Count == 2, _wait, "the locked vaults never both waited on their unlock screens");
         Assert.False(asking.IsCompleted, "the listing ended while every vault it reaches waited");
         clock.Advance(WaitingToUnlock.Expiry);
@@ -344,11 +343,11 @@ public sealed class LockedAppTests
         personal.StartApproving();
         acme.StartApproving();
 
-        Assert.False((await client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token).AsTask().WaitAsync(_wait, Token)).IsError);
+        Assert.False((await client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token).AsTask().WaitAsync(_wait, Token)).IsError);
         Assert.Equal([false], acme.ListingsReceived.Select(listing => listing.Waits));
 
         personal.Names = acme.Names;
-        Assert.True((await client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token).AsTask().WaitAsync(_wait, Token)).IsError);
+        Assert.True((await client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token).AsTask().WaitAsync(_wait, Token)).IsError);
         Assert.Equal([false, false, true], acme.ListingsReceived.Select(listing => listing.Waits));
         Assert.Equal([false, false, true], personal.ListingsReceived.Select(listing => listing.Waits));
     }
@@ -362,7 +361,7 @@ public sealed class LockedAppTests
         var waiting = new WaitingToUnlock(TimeProvider.System);
         using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
 
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "the request never waited on the unlock screen");
         Assert.Empty(approver.Received);
 
@@ -385,7 +384,7 @@ public sealed class LockedAppTests
         harness.ClosedApp = new ClosedApp(app, Path.GetDirectoryName(harness.AuditPath)!, TimeProvider.System);
         var client = await harness.StartAsync("--allow-run");
 
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "the request never waited on the started app's unlock screen");
         Assert.Equal(1, app.Starts);
         Assert.Empty(approver.Received);
@@ -410,7 +409,7 @@ public sealed class LockedAppTests
         harness.ClosedApp = new ClosedApp(app, Path.GetDirectoryName(harness.AuditPath)!, TimeProvider.System);
         var client = await harness.StartAsync();
 
-        var result = await client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token);
+        var result = await client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token);
 
         Assert.True(result.IsError);
         Assert.Equal(ToolText.AppNotStarted, TextOf(result));
@@ -429,7 +428,7 @@ public sealed class LockedAppTests
         UninstalledMark.Leave(home, new DateTimeOffset(2026, 7, 26, 14, 3, 11, TimeSpan.Zero));
         var client = await harness.StartAsync();
 
-        var result = await client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token);
+        var result = await client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token);
 
         Assert.True(result.IsError);
         Assert.Equal(ToolText.NoApprover, TextOf(result));
@@ -446,7 +445,7 @@ public sealed class LockedAppTests
         using var claim = held;
         var waiting = new WaitingToUnlock(TimeProvider.System);
 
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         await Task.Delay(ApproverConnection.ConnectTimeout * 1.5, Token);
         Assert.False(asking.IsCompleted, "the request was refused before the app listened");
         using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
@@ -477,10 +476,10 @@ public sealed class LockedAppTests
         using var claim = held;
         List<CallToolResult> results = [];
 
-        foreach (var tool in new[] { ToolText.CredentialToolName, ToolText.RunToolName, ToolText.SaveToolName, ToolText.ItemChangeToolName, ToolText.ListToolName })
+        foreach (var tool in new[] { AuditTools.Credential, AuditTools.Run, AuditTools.Save, AuditTools.ItemChange, AuditTools.List })
         {
-            var arguments = tool == ToolText.ListToolName ? null : tool == ToolText.RunToolName ? Run(harness) : Arguments(tool, harness);
-            results.Add(await client.CallToolAsync(tool, arguments, cancellationToken: Token));
+            var arguments = tool == AuditTools.List ? null : tool == AuditTools.Run ? Run(harness) : Arguments(tool, harness);
+            results.Add(await client.CallToolAsync(ToolFor(tool), arguments, cancellationToken: Token));
         }
 
         Assert.All(results, result =>
@@ -501,20 +500,33 @@ public sealed class LockedAppTests
         Assert.Equal(0, starter.Starts);
     }
 
+    /// <summary>A request for an attachment, which the log writes as one for a value.</summary>
+    private const string _attachment = "attachment";
+
+    /// <summary>The tool that makes a kind of request, named by the log's word for it.</summary>
+    private static string ToolFor(string kind) => kind switch
+    {
+        AuditTools.List or AuditTools.Find => ToolText.FindToolName,
+        AuditTools.Run => ToolText.RunToolName,
+        AuditTools.Save => ToolText.SaveToolName,
+        AuditTools.ItemChange => ToolText.ChangeToolName,
+        _ => ToolText.AskToolName,
+    };
+
     private static Dictionary<string, object?> Arguments(string tool, McpHarness harness)
     {
         const string entry = "env/dev/STRIPE_KEY";
         const string reason = "deploy the billing service to staging";
         return tool switch
         {
-            ToolText.AttachmentToolName => new() { ["entry"] = entry, ["name"] = "certificate.pem", ["reason"] = reason },
-            ToolText.RunToolName => Run(harness),
-            ToolText.SetToolName => new() { ["items"] = new[] { new { entry, field = "password" }, new { entry = "env/dev/STRIPE_WEBHOOK", field = "password" } }, ["reason"] = reason },
-            ToolText.SaveToolName => new() { ["item"] = entry, ["field"] = "password", ["reason"] = reason },
-            ToolText.ValueToolName => new() { ["project"] = "acme", ["stage"] = "dev", ["variable"] = "STRIPE_KEY", ["reason"] = reason },
-            ToolText.ItemChangeToolName => new() { ["entry"] = entry, ["change"] = "mark_expired", ["reason"] = reason },
-            ToolText.ListToolName => [],
-            ToolText.FindToolName => new() { ["text"] = "stripe" },
+            _attachment => new() { ["ids"] = new[] { entry + "#attachment/certificate.pem" }, ["reason"] = reason },
+            AuditTools.Run => Run(harness),
+            AuditTools.Set => new() { ["ids"] = new[] { entry, "env/dev/STRIPE_WEBHOOK" }, ["reason"] = reason },
+            AuditTools.Save => new() { ["item"] = entry, ["field"] = "password", ["reason"] = reason },
+            AuditTools.Value => new() { ["ids"] = new[] { "kp://acme/dev/STRIPE_KEY" }, ["reason"] = reason },
+            AuditTools.ItemChange => new() { ["id"] = entry, ["do"] = "expire", ["reason"] = reason },
+            AuditTools.List => [],
+            AuditTools.Find => new() { ["text"] = "stripe" },
             _ => Credential,
         };
     }
@@ -536,19 +548,19 @@ public sealed class LockedAppTests
 
     /// <remarks>The SDK's client never tells a server it gave up, so the notification a real client sends is written by hand, as <c>OneLinePerRequestTests</c> writes it.</remarks>
     [Theory]
-    [InlineData(ToolText.CredentialToolName, false)]
-    [InlineData(ToolText.SaveToolName, false)]
-    [InlineData(ToolText.ValueToolName, false)]
-    [InlineData(ToolText.ItemChangeToolName, false)]
-    [InlineData(ToolText.CredentialToolName, true)]
-    [InlineData(ToolText.AttachmentToolName, true)]
-    [InlineData(ToolText.RunToolName, true)]
-    [InlineData(ToolText.SetToolName, true)]
-    [InlineData(ToolText.SaveToolName, true)]
-    [InlineData(ToolText.ValueToolName, true)]
-    [InlineData(ToolText.ItemChangeToolName, true)]
-    [InlineData(ToolText.ListToolName, true)]
-    [InlineData(ToolText.FindToolName, true)]
+    [InlineData(AuditTools.Credential, false)]
+    [InlineData(AuditTools.Save, false)]
+    [InlineData(AuditTools.Value, false)]
+    [InlineData(AuditTools.ItemChange, false)]
+    [InlineData(AuditTools.Credential, true)]
+    [InlineData(_attachment, true)]
+    [InlineData(AuditTools.Run, true)]
+    [InlineData(AuditTools.Set, true)]
+    [InlineData(AuditTools.Save, true)]
+    [InlineData(AuditTools.Value, true)]
+    [InlineData(AuditTools.ItemChange, true)]
+    [InlineData(AuditTools.List, true)]
+    [InlineData(AuditTools.Find, true)]
     public async Task ACallCancelledWhileItWaits_EndsAtOnce_WithOneRecord(string tool, bool reachable)
     {
         await using var harness = WithNobodyHoldingTheVault();
@@ -567,7 +579,7 @@ public sealed class LockedAppTests
 
         await InitializeAsync(channels);
         var arguments = Arguments(tool, harness);
-        await SendAsync(channels, new { jsonrpc = "2.0", id = 9, method = "tools/call", @params = new { name = tool, arguments } });
+        await SendAsync(channels, new { jsonrpc = "2.0", id = 9, method = "tools/call", @params = new { name = ToolFor(tool), arguments } });
 
         if (reachable)
         {
@@ -623,7 +635,7 @@ public sealed class LockedAppTests
         };
         waiting.Ended += (_, result) => ended.TrySetResult(result.End);
         using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, _ => { }, _ => { }, clock);
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         try
         {
             await holding.Task.WaitAsync(_wait, Token);
@@ -665,7 +677,7 @@ public sealed class LockedAppTests
         var clock = new ManualClock();
         var waiting = new WaitingToUnlock(clock, () => log.Log);
         using var app = new LockedAppDroppingOneReply(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, "cancel-wait", dropProgress);
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "the call was never held");
 
         await harness.EndInputAsync();
@@ -701,7 +713,7 @@ public sealed class LockedAppTests
         var waiting = new WaitingToUnlock(clock, () => log.Log);
         var delivered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, _ => delivered.SetResult(), _ => { });
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         await delivered.Task.WaitAsync(_wait, Token);
 
         using var blocked = transition switch
@@ -793,7 +805,7 @@ public sealed class LockedAppTests
             AddTerminal();
         }
 
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         var row = await delivered.Task.WaitAsync(_wait, Token);
         if (!terminalFirst)
         {
@@ -870,7 +882,7 @@ public sealed class LockedAppTests
         });
         var delivered = new TaskCompletionSource<UnlockWait>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, held => delivered.TrySetResult(held), _ => { });
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         var row = await delivered.Task.WaitAsync(_wait, Token);
         var refusing = Task.Run(() => waiting.Refuse(row.Token), Token);
         try
@@ -916,7 +928,7 @@ public sealed class LockedAppTests
         for (var call = 1; call <= WaitingToUnlock.MostPerRequester; call++)
         {
             var id = 10 + call;
-            await SendAsync(channels, new { jsonrpc = "2.0", id, method = "tools/call", @params = new { name = ToolText.CredentialToolName, arguments = args } });
+            await SendAsync(channels, new { jsonrpc = "2.0", id, method = "tools/call", @params = new { name = ToolText.AskToolName, arguments = args } });
             await Eventually.HoldsAsync(() => waiting.Waiting.Any(row => row.Asked == "a value"), _wait, "the request never waited");
             await SendAsync(channels, new { jsonrpc = "2.0", method = "notifications/cancelled", @params = new { requestId = id, reason = "the client gave up" } });
             await Eventually.HoldsAsync(() => harness.CallsEnded == call, _wait, "the cancelled request never ended");
@@ -930,11 +942,11 @@ public sealed class LockedAppTests
     }
 
     [Theory]
-    [InlineData(ToolText.ListToolName, true, false)]
-    [InlineData(ToolText.ListToolName, false, false)]
-    [InlineData(ToolText.FindToolName, true, false)]
-    [InlineData(ToolText.FindToolName, false, false)]
-    [InlineData(ToolText.FindToolName, false, true)]
+    [InlineData(AuditTools.List, true, false)]
+    [InlineData(AuditTools.List, false, false)]
+    [InlineData(AuditTools.Find, true, false)]
+    [InlineData(AuditTools.Find, false, false)]
+    [InlineData(AuditTools.Find, false, true)]
     public async Task ACancellationDuringAMixedLookup_WithdrawsTheNoticeAndKeepsOneRecordPerVault(string tool, bool resumeEarly, bool writeFails)
     {
         await using var harness = McpHarness.OfVaults("Personal", "Acme");
@@ -960,8 +972,8 @@ public sealed class LockedAppTests
         };
 
         await InitializeAsync(channels);
-        object arguments = tool == ToolText.ListToolName ? new { } : new { text = "acme" };
-        await SendAsync(channels, new { jsonrpc = "2.0", id = 9, method = "tools/call", @params = new { name = tool, arguments } });
+        object arguments = tool == AuditTools.List ? new { } : new { text = "acme" };
+        await SendAsync(channels, new { jsonrpc = "2.0", id = 9, method = "tools/call", @params = new { name = ToolFor(tool), arguments } });
         string token;
         try
         {
@@ -1011,8 +1023,8 @@ public sealed class LockedAppTests
     }
 
     [Theory]
-    [InlineData(ToolText.ListToolName)]
-    [InlineData(ToolText.FindToolName)]
+    [InlineData(AuditTools.List)]
+    [InlineData(AuditTools.Find)]
     public async Task ClosingInputDuringDelivery_WithdrawsEveryLockedNoticeAndWithholdsTheOpenVaultsNames(string tool)
     {
         await using var harness = McpHarness.OfVaults("Personal", "Acme", "Shared");
@@ -1040,7 +1052,7 @@ public sealed class LockedAppTests
             }
         };
 
-        var lookup = client.CallToolAsync(tool, Arguments(tool, harness), cancellationToken: Token).AsTask();
+        var lookup = client.CallToolAsync(ToolFor(tool), Arguments(tool, harness), cancellationToken: Token).AsTask();
         try
         {
             await both.Task.WaitAsync(_wait, Token);
@@ -1065,12 +1077,12 @@ public sealed class LockedAppTests
     }
 
     [Theory]
-    [InlineData(ToolText.ListToolName, true, true)]
-    [InlineData(ToolText.ListToolName, true, false)]
-    [InlineData(ToolText.ListToolName, false, true)]
-    [InlineData(ToolText.FindToolName, true, true)]
-    [InlineData(ToolText.FindToolName, true, false)]
-    [InlineData(ToolText.FindToolName, false, true)]
+    [InlineData(AuditTools.List, true, true)]
+    [InlineData(AuditTools.List, true, false)]
+    [InlineData(AuditTools.List, false, true)]
+    [InlineData(AuditTools.Find, true, true)]
+    [InlineData(AuditTools.Find, true, false)]
+    [InlineData(AuditTools.Find, false, true)]
     public async Task AfterOneVaultAnswers_AWithdrawnLookupReturnsNoNames(string tool, bool cancel, bool canWrite)
     {
         await using var harness = McpHarness.OfVaults("North", "South");
@@ -1083,7 +1095,7 @@ public sealed class LockedAppTests
         using var south = ListenFor(harness, "South", waiting, TimeProvider.System);
         var owner = harness.OwnerOf("North");
         AnswerLookup(owner);
-        var lookup = client.CallToolAsync(tool, Arguments(tool, harness), cancellationToken: Token).AsTask();
+        var lookup = client.CallToolAsync(ToolFor(tool), Arguments(tool, harness), cancellationToken: Token).AsTask();
         await Eventually.HoldsAsync(() => waiting.Waiting.Count == 2, _wait, "both waits missing");
         owner.StartApproving();
         waiting.Unlocked(harness.VaultPath);
@@ -1119,15 +1131,14 @@ public sealed class LockedAppTests
         {
             Assert.False(result.IsError, TextOf(result));
             Assert.Contains(_lookupTitle, TextOf(result), StringComparison.Ordinal);
-            Assert.NotNull(result.StructuredContent);
         }
     }
 
     [Theory]
-    [InlineData(ToolText.ListToolName, true)]
-    [InlineData(ToolText.ListToolName, false)]
-    [InlineData(ToolText.FindToolName, true)]
-    [InlineData(ToolText.FindToolName, false)]
+    [InlineData(AuditTools.List, true)]
+    [InlineData(AuditTools.List, false)]
+    [InlineData(AuditTools.Find, true)]
+    [InlineData(AuditTools.Find, false)]
     public async Task ACompletedMixedLookup_LeavesANoticeWithoutAnotherAuditLine(string tool, bool expires)
     {
         await using var harness = McpHarness.OfVaults("Personal", "Acme");
@@ -1140,10 +1151,9 @@ public sealed class LockedAppTests
         var waiting = new WaitingToUnlock(clock, () => app.Log);
         using var acme = ListenFor(harness, "Acme", waiting, TimeProvider.System);
 
-        var result = await client.CallToolAsync(tool, Arguments(tool, harness), cancellationToken: Token).AsTask().WaitAsync(_wait, Token);
+        var result = await client.CallToolAsync(ToolFor(tool), Arguments(tool, harness), cancellationToken: Token).AsTask().WaitAsync(_wait, Token);
         Assert.False(result.IsError, TextOf(result));
         Assert.Contains(_lookupTitle, TextOf(result), StringComparison.Ordinal);
-        Assert.NotNull(result.StructuredContent);
         Assert.Equal(1, personal.ListingsReceived.Count + personal.SearchesReceived.Count);
         var row = Assert.Single(waiting.Waiting);
         Assert.Equal("item names", row.Asked);
@@ -1184,7 +1194,7 @@ public sealed class LockedAppTests
         var waiting = new WaitingToUnlock(clock, () => app.Log);
         using var acme = ListenFor(harness, "Acme", waiting, TimeProvider.System);
 
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         try
         {
             await reached.Task.WaitAsync(_wait, Token);
@@ -1221,7 +1231,7 @@ public sealed class LockedAppTests
             args["vault"] = "Personal";
         }
 
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, args, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, args, cancellationToken: Token).AsTask();
         await Eventually.HoldsAsync(() => waiting.Waiting.Any(row => row.Asked == "a value"), _wait, "never held the request");
 
         await harness.EndInputAsync();
@@ -1258,7 +1268,7 @@ public sealed class LockedAppTests
             }
         };
         using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, held => delivered.TrySetResult(held), _ => { });
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         await delivered.Task.WaitAsync(_wait, Token);
         await harness.EndInputAsync();
         try
@@ -1295,7 +1305,7 @@ public sealed class LockedAppTests
         var waiting = new WaitingToUnlock(clock, () => log.Log);
         var delivered = new TaskCompletionSource<UnlockWait>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, held => delivered.TrySetResult(held), _ => { });
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         var row = await delivered.Task.WaitAsync(_wait, Token);
         waiting.Refuse(row.Token);
         clock.Advance(TimeSpan.FromSeconds(secondsPaused));
@@ -1307,15 +1317,15 @@ public sealed class LockedAppTests
     }
 
     [Theory]
-    [InlineData(ToolText.CredentialToolName)]
-    [InlineData(ToolText.AttachmentToolName)]
-    [InlineData(ToolText.ListToolName)]
-    [InlineData(ToolText.FindToolName)]
-    [InlineData(ToolText.SetToolName)]
-    [InlineData(ToolText.ValueToolName)]
-    [InlineData(ToolText.SaveToolName)]
-    [InlineData(ToolText.RunToolName)]
-    [InlineData(ToolText.ItemChangeToolName)]
+    [InlineData(AuditTools.Credential)]
+    [InlineData(_attachment)]
+    [InlineData(AuditTools.List)]
+    [InlineData(AuditTools.Find)]
+    [InlineData(AuditTools.Set)]
+    [InlineData(AuditTools.Value)]
+    [InlineData(AuditTools.Save)]
+    [InlineData(AuditTools.Run)]
+    [InlineData(AuditTools.ItemChange)]
     public async Task ACancelledWaitTheAppCannotWrite_IsRecordedOnceByTheBridge(string tool)
     {
         await using var harness = WithNobodyHoldingTheVault();
@@ -1327,12 +1337,12 @@ public sealed class LockedAppTests
         using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, _ => delivered.TrySetResult(), _ => { });
         const string sentinel = "SYNTHETIC-VALUE-456";
         var args = Arguments(tool, harness);
-        if (tool == ToolText.SaveToolName)
+        if (tool == AuditTools.Save)
         {
             args["value"] = sentinel;
         }
 
-        var asking = client.CallToolAsync(tool, args, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolFor(tool), args, cancellationToken: Token).AsTask();
         await delivered.Task.WaitAsync(_wait, Token);
         await harness.EndInputAsync();
         var result = await asking.WaitAsync(_wait, Token);
@@ -1399,7 +1409,7 @@ public sealed class LockedAppTests
         KnockListener Listener(string name) => new(name, (pipe, stop) => EndpointLines.AnswerAsync(pipe, Answer, TimeSpan.FromSeconds(1), TimeProvider.System, stop), _ => { });
         using var app = Listener(harness.LockedAppName!);
         using var endpoint = Listener(receipts);
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "request never held");
         var expiring = Task.Run(() => clock.Advance(WaitingToUnlock.Expiry), Token);
         CallToolResult result;
@@ -1437,7 +1447,7 @@ public sealed class LockedAppTests
         var waiting = new WaitingToUnlock(clock, () => log.Log);
         var delivered = new TaskCompletionSource<UnlockWait>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var app = LockedAppEndpoint.Listen(harness.LockedAppName!, VaultIdentity.Of(home, harness.VaultPath), waiting, held => delivered.TrySetResult(held), _ => { });
-        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        var asking = client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask();
         await delivered.Task.WaitAsync(_wait, Token);
         clock.Advance(WaitingToUnlock.Expiry);
         clock.Advance(TimeSpan.FromSeconds(secondsAfterTimeout));
@@ -1484,7 +1494,7 @@ public sealed class LockedAppTests
         var results = await AskEveryWayAsync(client, harness);
 
         Assert.NotEqual(harness.LockedAppName, another);
-        Assert.Equal([ToolText.NoApprover, ToolText.NoApprover, ToolText.NoApproverForListing], results.Select(TextOf));
+        Assert.Equal([ToolText.NoApprover, ToolText.NoApprover, ToolText.NoApprover], results.Select(TextOf));
 
         Assert.Equal(0, await RowsBeforeOursAsync(another, waiting));
     }
@@ -1492,11 +1502,11 @@ public sealed class LockedAppTests
     private static async Task SendWaitsAsync(McpHarness harness, HarnessChannels channels, int count, Func<int> delivered)
     {
         await InitializeAsync(channels);
-        string[] tools = [ToolText.CredentialToolName, ToolText.SaveToolName, ToolText.ItemChangeToolName];
+        string[] tools = [AuditTools.Credential, AuditTools.Save, AuditTools.ItemChange];
         for (var i = 0; i < count; i++)
         {
             var name = tools[i];
-            await SendAsync(channels, new { jsonrpc = "2.0", id = 11 + i, method = "tools/call", @params = new { name, arguments = Arguments(name, harness) } });
+            await SendAsync(channels, new { jsonrpc = "2.0", id = 11 + i, method = "tools/call", @params = new { name = ToolFor(name), arguments = Arguments(name, harness) } });
             var expected = i + 1;
             await Eventually.HoldsAsync(() => delivered() == expected, _wait, "the request did not reach the app");
         }
@@ -1574,8 +1584,8 @@ public sealed class LockedAppTests
     }
 
     [Theory]
-    [InlineData(ToolText.ListToolName, false)]
-    [InlineData(ToolText.FindToolName, true)]
+    [InlineData(AuditTools.List, false)]
+    [InlineData(AuditTools.Find, true)]
     public async Task ACancelledLookupAcrossLockedVaults_HasOneRecordPerVault(string tool, bool failWrite)
     {
         await using var harness = McpHarness.OfVaults("North", "East", "West");
@@ -1589,7 +1599,7 @@ public sealed class LockedAppTests
         using var east = ListenFor(harness, "East", other, TimeProvider.System);
         using var west = ListenFor(harness, "West", waiting, TimeProvider.System);
         await InitializeAsync(channels);
-        await SendAsync(channels, new { jsonrpc = "2.0", id = 32, method = "tools/call", @params = new { name = tool, arguments = Arguments(tool, harness) } });
+        await SendAsync(channels, new { jsonrpc = "2.0", id = 32, method = "tools/call", @params = new { name = ToolFor(tool), arguments = Arguments(tool, harness) } });
         await Eventually.HoldsAsync(() => waiting.Waiting.Count == 2 && other.Waiting.Count == 1, _wait, "did not admit all three waits");
         var expected = waiting.Waiting.Concat(other.Waiting).Select(row => row.VaultKey).Order().ToList();
         await SendAsync(channels, new { jsonrpc = "2.0", method = "notifications/cancelled", @params = new { requestId = 32 } });
@@ -1631,7 +1641,7 @@ public sealed class LockedAppTests
             {
                 bridges.Add(new McpHarness(noOwner, vaultPath) { SharedHome = home, Label = $"agent {i / WaitingToUnlock.MostPerRequester}" });
                 var client = await bridges[i].StartAsync();
-                asking.Add(client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask());
+                asking.Add(client.CallToolAsync(ToolText.AskToolName, Credential, cancellationToken: Token).AsTask());
                 await Eventually.HoldsAsync(() => waiting.Waiting.Count == i + 1, _wait, $"request {i} was never held");
             }
 

@@ -2299,33 +2299,6 @@ internal static partial class ScreenDrawing
     private static void DrawPrompts(string output)
     {
         var directory = OperatingSystem.IsWindows() ? @"C:\Users\maya\acme\api" : "~/acme/api";
-        string[] keys = ["DATABASE_URL", "STRIPE_SECRET_KEY", "STRIPE_RESTRICTED_KEY_FOR_WEBHOOK_SIGNING_IN_PRODUCTION"];
-        var preview = new EnvPreview("acme-api", keys) { Sources = [.. keys.Select(key => new EnvSource(key, new EntryName("env/acme-api", ".env"), key))] };
-        var env = EnvReleasePrompt.For(preview, ["npm", "run", "migrate"], directory) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") };
-        DrawWindow(new EnvApprovalWindow(new EnvApprovalViewModel(env)), output, "91b-env-approval");
-        var shell = ShellLoadPrompt.For(preview with { Profile = "dev" }, directory, "zsh (pid 4242)", "Cursor");
-        DrawWindow(new ShellApprovalWindow(new ShellApprovalViewModel(shell)), output, "91b2-shell-approval");
-        var allow = FolderAllowPrompt.For("~/code/myapp", "myapp", "k7f3amnb", "dev", null, null) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") };
-        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow) { Vault = "Personal" }), output, "91b3-folder-allow");
-        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow with { Folder = "~/Downloads/myapp-copy", AllowedElsewhere = "~/code/myapp" }) { Vault = "Personal" }), output, "91b4-folder-allow-copied");
-        var seal = FileSealPrompt.For(
-            "~/code/myapp",
-            "myapp",
-            "[myapp id=p4qz9kab]\nDATABASE_URL=postgres://user:secret@db/app\nSENTRY_DSN=kp://myapp/SENTRY_DSN?id=vr44ldab",
-            "# keypaste-seal: 1 k7f3amnb 9c1eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAb20d",
-            "[myapp id=p4qz9kab]\nDATABASE_URL=kp://myapp/DATABASE_URL?id=vr91akab",
-            new DateTimeOffset(2026, 12, 3, 10, 14, 0, TimeSpan.Zero),
-            null) with
-        {
-            Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal"),
-        };
-        DrawWindow(new FileSealWindow(new FileSealViewModel(seal)), output, "91b5-file-seal");
-        var unsealed = FileSealPrompt.For("~/code/api", "api", "[api id=p2wn8lrq]\nREDIS_URL=kp://api/REDIS_URL?id=vr0tq3ab\nLOG_LEVEL=debug", null, null, null, null) with
-        {
-            Identity = new RequesterIdentity(ShellLoadPrompt.HookName, "Terminal"),
-        };
-        DrawWindow(new FileSealWindow(new FileSealViewModel(unsealed)), output, "91b5b-file-seal-unsealed");
-
         var run = new RunPrompt
         {
             Client = "claude-code",
@@ -2453,14 +2426,6 @@ internal static partial class ScreenDrawing
             })),
             output,
             "304-edit");
-        string[] keys = ["DATABASE_URL", "STRIPE_SECRET_KEY"];
-        var preview = new EnvPreview("keypaste-services", keys) { Sources = [.. keys.Select(key => new EnvSource(key, new EntryName("env/keypaste-services", ".env"), key))] };
-        var shell = ShellLoadPrompt.For(preview with { Profile = "dev" }, "~/code/keypaste-services", "zsh (pid 4242)", "Terminal");
-        DrawWindow(new ShellApprovalWindow(new ShellApprovalViewModel(shell)), output, "304-shell");
-
-        var allow = FolderAllowPrompt.For("~/code/keypaste-services", "keypaste-services", "k7f3amnb", "dev", null, null) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") };
-        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow) { Vault = "Personal" }), output, "305");
-
         var first = new ApprovalViewModel(newsletter) { Vault = "Personal" };
         first.InLine(1, 3);
         DrawWindow(new ApprovalWindow(first), output, "306-1-of-3");
@@ -2483,7 +2448,7 @@ internal static partial class ScreenDrawing
         DrawWindow(new SetApprovalWindow(new SetApprovalViewModel(set)), output, "420");
     }
 
-    /// <summary>S-0001's picked screens: 4B an agent's ask for a missing value and its Save as a field… step, 5A the same prompt from a run, 7B the stage offer, its protected variant, 6A an agent's value and 10A the clash picker, unpicked and picked.</summary>
+    /// <summary>S-0001's picked screens: 4B an agent's ask for a missing value and its Save as a field… step, 7B the stage offer, its protected variant, 6A an agent's value and 10A the clash picker, unpicked and picked.</summary>
     private static void DrawValuePrompts(string output)
     {
         var clock = new ManualClock(AppClock.Start);
@@ -2503,10 +2468,8 @@ internal static partial class ScreenDrawing
 
         Draw(ValuePromptTests.AgentPrompt(), "91n-value-agent");
         Draw(ValuePromptTests.AgentPrompt(), "91o-value-save-step", model => model.SaveStepCommand.Execute(null));
-        Draw(ValuePromptTests.RunPrompt(), "91p-value-run");
         DrawWindow(new StageReuseWindow(new StageReuseViewModel(ValuePromptTests.Offer()) { Vault = "Personal" }), output, "91q-stage-reuse");
         Draw(ValuePromptTests.AgentPrompt("prod") with { Reason = "Deploying the billing worker; it needs the live Stripe key." }, "91r-value-protected");
-        Draw(ValuePromptTests.HookPrompt(), "91s-value-hook");
         Draw(ValuePromptTests.SuggestingPrompt(), "91t-value-suggestions");
         DrawWindow(new SuppliedValueWindow(new SuppliedValueViewModel(SuppliedValuePromptTests.Prompt()) { Vault = "Personal" }), output, "91u-supplied-value");
         DrawWindow(new ClashPickerWindow(new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" }), output, "91v-clash-picker");
@@ -3031,7 +2994,7 @@ internal static partial class ScreenDrawing
                 foreach (var method in new[] { AuditMethod.Prompt, AuditMethod.NameDenied })
                 {
                     Assert.True(refusals.TryAppend(
-                        RequestRecords.Value(AuditClient.Of(AuditActor.Agent, "Claude Code", "2.1.0", "claude-code"), "myapp/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ValueRequester.Agent, ["**"], "session-one", "0123456789abcdef"),
+                        RequestRecords.Value(AuditClient.Of(AuditActor.Agent, "Claude Code", "2.1.0", "claude-code"), "myapp/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ["**"], "session-one", "0123456789abcdef"),
                         out var failure), failure);
                 }
             }
@@ -3073,51 +3036,20 @@ internal static partial class ScreenDrawing
 
         shell.Current = Destinations.Of(DestinationKind.EnvSets);
         var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
-        var project = screen.OpenProject!;
-        Save(window, output, "40b-env-dev");
-        project.SelectedProfile = "staging";
-        Save(window, output, "40-env-staging");
-
-        Revealing(window, "REDIS_URL", () => Save(window, output, "42-env-revealed"));
-
-        // A click on a value copies it: Copied where it was clicked, as Passwords does, and the clipboard's countdown toast; the row stays as it was.
-        PressValue(window, "CopyVariable:DATABASE_URL");
-        Save(window, output, "42b-env-copied");
-        shell.Clipboard.ClearNowCommand.Execute(null);
+        var table = screen.OpenProject!.Table;
+        Save(window, output, "40b-env-table");
+        table.BeginEdit(table.Find("DATABASE_URL")!["staging"]);
         WindowInput.Drain();
+        Save(window, output, "41-env-typing");
+        table.EditText!.Clear();
+        table.EndEdit();
+        WindowInput.Drain();
+        Save(window, output, "41b-env-unsaved");
+        table.DropChanges();
 
-        window.Width = 960;
+        // Where the sidebar is a rail, the project's name opens the menu of projects.
+        window.Width = 720 * InterfaceZoom.Factor;
         Save(window, output, "44-env-narrow");
-        Revealing(window, "DATABASE_URL", () => Save(window, output, "45-env-narrow-revealed"));
-        window.Width = _width;
-
-        // The add row while a variable is typed: the name in capitals as typed, a dot for each character of the value.
-        project.Paste.NewName = "stripe webhook-secret";
-        foreach (var c in "whsec_demo_render")
-        {
-            project.Paste.NewValue.Type(c);
-        }
-
-        Save(window, output, "41-env-add-row");
-        project.Paste.Forget();
-
-        // A whole .env pasted: new, replaced, unchanged and refused lines, by name only.
-        clipboard.Plant("STRIPE_WEBHOOK_SECRET=whsec_demo\nSENTRY_DSN=https://demo@sentry.example/1\nDATABASE_URL=postgres://replaced\nREDIS_URL=redis://localhost:6379\nkpxc_note=refused\n");
-        project.Paste.PasteCommand.Execute(null);
-        WindowInput.Drain();
-        Save(window, output, "41b-env-paste-preview");
-        window.Width = 720 * InterfaceZoom.Factor;
-        Save(window, output, "41c-env-paste-preview-720");
-        window.Width = _width;
-        project.Paste.CancelCommand.Press();
-
-        SaveMenu(window, "ProjectMore", output, "41k-env-more-menu");
-        SaveMenu(window, "NewButton", output, "41l-env-new-menu");
-
-        // Where the sidebar is a rail, the project's name opens the menu of projects: beside the item pane, then over it.
-        window.Width = 1000 * InterfaceZoom.Factor;
-        SaveMenu(window, "ProjectMenu", output, "41m-env-projects-menu-1000");
-        window.Width = 720 * InterfaceZoom.Factor;
         SaveMenu(window, "ProjectMenu", output, "41m-env-projects-menu-720");
         window.Width = _width;
 
@@ -3125,8 +3057,7 @@ internal static partial class ScreenDrawing
         screen.OpenCommand.Execute("acme-web");
         Save(window, output, "40c-env-list-switched");
         screen.OpenCommand.Execute("acme-api");
-        project = screen.OpenProject!;
-        project.SelectedProfile = "staging";
+        var project = screen.OpenProject!;
 
         // Rename… and Delete…, each saying what it changes before anything is written.
         project.BeginRenameCommand.Execute(null);
@@ -3137,58 +3068,19 @@ internal static partial class ScreenDrawing
         Save(window, output, "49b-env-delete");
         project.CancelRemovalCommand.Execute(null);
 
-        // A .env from anywhere, with its two choices.
-        var downloads = Directory.CreateDirectory(Path.Combine(demo.Home, "downloads")).FullName;
-        var chosen = Path.Combine(downloads, "staging.env");
-        File.WriteAllText(chosen, "SENTRY_DSN=https://demo@sentry.example/1\nFEATURE_FLAGS=beta\n");
-        project.Folder.ReviewFile(chosen);
-        Save(window, output, "49c-env-import-choices");
-        SaveDropDown(window, "ReviewStage", output, "49d-env-import-stage-menu");
-        project.Folder.ReviewStage = Resources.Strings.NewStageLabel;
-        project.Folder.NewReviewStage = "Preview EU";
-        Save(window, output, "49e-env-import-new-stage");
-        project.Folder.CancelMoveCommand.Execute(null);
+        // An environment renamed so that it stops being protected, and to a name another has.
+        project.BeginRenameEnvironment("prod");
+        project.EnvironmentRenameTo = "release";
+        Save(window, output, "49h-env-environment-rename-unprotected");
+        project.EnvironmentRenameTo = "staging";
+        Save(window, output, "49g-env-environment-rename-taken");
+        project.CancelRenameEnvironmentCommand.Execute(null);
 
-        // A stage renamed in its row: prod to release stops it being protected, which its sheet asks about first.
-        project.Columns.Single(column => column.Name == "prod").Rename!.Execute(null);
-        project.StageRenameTo = "release";
-        Save(window, output, "49f-env-stage-rename");
-        project.ConfirmRenameStageCommand.Execute(null);
-        Save(window, output, "49h-env-stage-rename-unprotected");
-        project.CancelLooseningCommand.Execute(null);
-        project.StageRenameTo = "staging";
-        Save(window, output, "49g-env-stage-rename-taken");
-        project.CancelRenameStageCommand.Execute(null);
-
-        project.SelectedProfile = "prod";
-        project.Copy.CopyDotEnvCommand.Execute(null);
+        project.Copy.CopyAsync("prod").GetAwaiter().GetResult();
         WindowInput.Drain();
         Save(window, output, "41e-env-copy-protected");
         project.Copy.CancelCopyCommand.Press();
-        project.SelectedProfile = "staging";
 
-        // The folder this computer allowed, holding a plain .env with names the stage lacks: the notice, then the move's review.
-        var folder = Directory.CreateDirectory(Path.Combine(demo.Home, "acme-api")).FullName;
-        File.WriteAllText(Path.Combine(folder, ".env"), "SENTRY_DSN=https://demo@sentry.example/1\nFEATURE_FLAGS=beta\nDATABASE_URL=postgres://local\n");
-        session.Write(vault => Core.Projects.ProjectSealKey.Ensure(vault, "acme-api").Changed, changed => changed);
-        session.Read(vault => session.FoldersOf(vault)!.TryAllow(folder, Core.Projects.ProjectRecords.Find(vault, "acme-api")!.Id, string.Empty, DateTimeOffset.UnixEpoch, out _), false);
-        project.Folder.Refresh(project.Folder.Stages);
-        Save(window, output, "41f-env-folder-banner");
-        project.Folder.BeginMoveCommand.Press();
-        Save(window, output, "41g-env-move-review");
-        project.Folder.CancelMoveCommand.Press();
-
-        project.Environments[0].AddEntry.Press();
-        Save(window, output, "46-env-add-entry");
-        project.CancelAddEntryCommand.Press();
-
-        project.BeginReplace(project.Variables.First(row => row.Key == "DATABASE_URL"));
-        Save(window, output, "46b-env-replace");
-        project.CancelReplaceCommand.Press();
-
-        // A stage with no variable yet, and a new project with none at all: the paste row is the next step.
-        project.SelectedProfile = "qa";
-        Save(window, output, "41h-env-empty-stage");
         screen.BeginAddCommand.Press();
         screen.NewProject = "fresh-api";
         screen.ConfirmAddCommand.Press();
@@ -3196,20 +3088,11 @@ internal static partial class ScreenDrawing
         screen.OpenCommand.Press("acme-api");
 
         // A tag KeePassXC or a phone app wrote with a capital, left unsaved.
-        project = screen.OpenProject!;
-        session.Unlocked!.AddTag(project.Environments[0].Members[0].Entry, "env:acme-api:Prod");
+        session.Unlocked!.AddTag(_apiHome, "env:acme-api:Prod");
         screen.Reload();
         Save(window, output, "48-env-ignored-tag");
 
         window.Close();
-
-        static void Revealing(Window window, string key, Action draw)
-        {
-            var cell = window.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.DataContext is EnvVariableRow row && row.Key == key);
-            cell.BeginReveal();
-            draw();
-            cell.EndReveal();
-        }
     }
 
     /// <summary>Environments in a vault that holds none yet: the empty state, with New environment and Import .env.</summary>

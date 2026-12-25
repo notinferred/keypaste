@@ -14,7 +14,8 @@ internal static class ReservedNames
 
     /// <summary>
     /// Every removed spelling, refused with the one that replaced it and running nothing. A command's name is a permanent ID:
-    /// a removed one redirects here for good and is never given to another command.
+    /// a removed one redirects here for good and is never given to another command. <c>run</c>, <c>hook</c>, <c>stage</c> and
+    /// <c>project use</c>, removed in 1.1.0, are the exception: they redirect nowhere and stay unknown.
     /// </summary>
     /// <remarks>A subcommand comes before its bare noun, so the noun's line catches only what none of them names.</remarks>
     internal static ReservedName[] All { get; } =
@@ -51,8 +52,6 @@ internal static class ReservedNames
         ReservedName.Renamed("keypaste env untag", "keypaste project untag"),
         ReservedName.Renamed("keypaste env", "keypaste project"),
         new(["token"], $"keypaste token: removed in 1.0.1; {_ciInstead}"),
-        new(["run"], $"keypaste run: --token was removed in 1.0.1; {_ciInstead}") { Flag = "--token" },
-        new(["run"], $"keypaste run: --bundle was removed in 1.0.1; {_ciInstead}") { Flag = "--bundle" },
         ReservedName.Removed("keypaste account delete", "to delete your account, email contact@keypaste.com from its address"),
 
         // Held rather than removed: no release had it, and moving items may take it later.

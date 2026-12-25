@@ -407,8 +407,8 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>The items an entry's <c>kp:///</c> fields name, by UUID or by name; only a value that is such a reference is kept as text.</summary>
-    private List<string> ItemReferencesOf(PwEntry entry)
+    /// <summary>The items an entry's <c>kp:///</c> fields name, by UUID; only a value that is such a reference is kept as text.</summary>
+    private static List<string> ItemReferencesOf(PwEntry entry)
     {
         List<string> uuids = [];
 
@@ -419,10 +419,9 @@ internal sealed partial class KeePassInterop
             try
             {
                 if (chars.AsSpan().StartsWith($"{KpReferences.Scheme}/", StringComparison.Ordinal)
-                    && FieldReferences.TryTarget(new string(chars), out var target)
-                    && (target.Item ?? (target.Name is { } name && Matches(name) is [var only] ? only.Entry.Uuid.ToHexString() : null)) is { } item)
+                    && FieldReferences.TryTarget(new string(chars), out var target))
                 {
-                    uuids.Add(item);
+                    uuids.Add(target.Item);
                 }
             }
             finally
@@ -578,6 +577,7 @@ internal sealed partial class KeePassInterop
         {
             Types = types,
             WithoutValue = [.. Custom(isEmpty: true)],
+            Expires = entry.Expires ? new DateTimeOffset(TimeUtil.ToUtc(entry.ExpiryTime, true)) : null,
             Item = entry.Uuid.ToHexString(),
         };
     }

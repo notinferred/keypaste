@@ -1,6 +1,6 @@
 # Run in CI
 
-Your CI job will start its command with a project's variables from a vault that holds only what the pipeline needs.
+Your CI job will get a project's variables from a vault that holds only what the pipeline needs.
 
 ## Prerequisites
 
@@ -31,7 +31,7 @@ Give it a long random master password. A vault committed to a public repository 
 
 Add the master password to your CI's secret store, for example as `KEYPASTE_MASTER`.
 
-## 3. Pipe it to `keypaste run`
+## 3. Write the values for the job
 
 In GitHub Actions:
 
@@ -39,23 +39,25 @@ In GitHub Actions:
 env:
   KEYPASTE_VAULT: ci.kdbx
 steps:
-  - run: printf '%s\n' "$KEYPASTE_MASTER" | keypaste run --no-session ci -- npm test
+  - run: printf '%s\n' "$KEYPASTE_MASTER" | keypaste project export ci --reveal
     env:
       KEYPASTE_MASTER: ${{ secrets.KEYPASTE_MASTER }}
+  - run: npm test
+  - run: rm -f .env
+    if: always()
 ```
 
-`keypaste run` reads one line of standard input as the master password and leaves the rest to your command. The job's log shows only your command's output, and its exit code is the step's.
+`keypaste project export` reads one line of standard input as the master password and writes the `dev` stage's values to `./.env`, which your command or its framework loads. `--stage` names another stage. The last step deletes the file, whatever the tests did.
 
-Without a terminal, commands that ask before acting, such as `project import` and `project rm`, need `--yes`.
+`.env` holds the values in plain text until that step runs, so anything in the job can read them. Keep it out of artifacts, caches and images, and on a runner you host yourself never leave it behind. Rotate a value that reached a log.
+
+Without a terminal, commands that ask before acting, such as `project import` and `project rm`, need `--yes`, and so does `project export` when the file is already there.
 
 ## Scoped tokens were removed
 
-keypaste 1.0.1 removed scoped tokens and bundles: `keypaste token`, `run --token` and `run --bundle` now say they were removed and run nothing. Nothing replaces them yet; a pipeline vault and its master password, as above, give a job only what that vault holds. A token or bundle made with 1.0.0 still works wherever 1.0.0 runs until it expires, so rotate the values it covered once your job has moved.
-
-The values are in your command's environment, so it, its child processes and its logs can read them. Rotate a value that reached a log.
+keypaste 1.0.1 removed scoped tokens and bundles, and `keypaste token` says so. Nothing replaces them yet; a pipeline vault and its master password, as above, give a job only what that vault holds. A token or bundle made with 1.0.0 still works wherever 1.0.0 runs until it expires, so rotate the values it covered once your job has moved.
 
 ## Next steps
 
-- [keypaste run](cli/run.md): every option
-- [kp:// references](references.md)
+- [keypaste project](cli/project.md): every option, and stages
 - [Use your vault's env in a project](replace-dotenv.md)

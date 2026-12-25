@@ -122,6 +122,9 @@ public sealed record EnvSource(string Key, EntryName Entry, string Field)
     /// <remarks>Two sources read alike whatever their items, as two <see cref="EntryName"/>s do; <see cref="EnvPreview.SameAs"/> compares this.</remarks>
     internal string? Item { get; init; }
 
+    /// <summary>When the entry expired, or null when it has not.</summary>
+    public DateTimeOffset? Expired { get; init; }
+
     /// <summary><see cref="Entry"/> with its UUID, for a person's screen, which reaches that item alone when another shares its name.</summary>
     public EntryName HeldBy => Entry with { Uuid = Item };
 
@@ -236,9 +239,6 @@ public sealed class EnvResolved
     /// <summary>Every text what a run prints is scrubbed of: each value of <see cref="Variables"/>, then each of <see cref="Fills"/>.</summary>
     public IReadOnlyList<EnvVariable> ScrubbedFromOutput => [.. Variables, .. Fills];
 
-    /// <summary>Each reference of a file that resolved by its ID to a name it no longer spells, whose ID named nothing, or that reached what its project's record could not match back; empty for any other set.</summary>
-    public IReadOnlyList<EnvReferenceWarning> Warnings { get; private init; } = [];
-
     /// <summary>Each variable the set names that its stage does not hold; empty for a released set, and for one refused for any other reason alone.</summary>
     public IReadOnlyList<EnvMissing> Missing { get; private init; } = [];
 
@@ -246,13 +246,6 @@ public sealed class EnvResolved
     /// <param name="key">The variable's name.</param>
     /// <returns><see langword="true"/> when the set's stage does not hold it.</returns>
     public bool IsMissing(string key) => Missing.Any(gap => string.Equals(gap.Key, key, StringComparison.Ordinal));
-
-    /// <summary>Whether nothing but missing variables refused the set, so typing them is all it lacks.</summary>
-    public bool LacksOnlyMissing =>
-        Missing.Count > 0
-        && Clashes.Count == 0
-        && (Outcome is EnvOutcome.NoProfile
-            || (Outcome == EnvOutcome.Unusable && Problems.All(problem => Missing.Any(gap => string.Equals(gap.Name, problem.Key, StringComparison.Ordinal)))));
 
     /// <summary>Each variable on two or more items with different values that nobody picked between; empty for a released set.</summary>
     public IReadOnlyList<EnvClash> Clashes { get; private init; } = [];
@@ -275,21 +268,13 @@ public sealed class EnvResolved
     /// <summary>Whether nothing but clashes refused the set, so the person's picks are all it lacks, with nothing to type.</summary>
     public bool LacksPicksAlone => LacksOnlyPicks && Missing.Count == 0;
 
-    /// <summary>This set, with the warnings its file's references gave.</summary>
-    internal EnvResolved WithWarnings(IReadOnlyList<EnvReferenceWarning> warnings) =>
-        warnings.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = warnings, Missing = Missing, Clashes = Clashes, Settled = Settled };
-
     /// <summary>This refused set, naming the variables its stage lacks.</summary>
     internal EnvResolved WithMissing(IReadOnlyList<EnvMissing> missing) =>
-        missing.Count == 0 || Outcome == EnvOutcome.Resolved ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = missing, Clashes = Clashes, Settled = Settled };
+        missing.Count == 0 || Outcome == EnvOutcome.Resolved ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Missing = missing, Clashes = Clashes, Settled = Settled };
 
     /// <summary>This set, with what settling its variables on more than one item found.</summary>
     internal EnvResolved WithSettling(IReadOnlyList<EnvClash> clashes, IReadOnlyList<EnvSettled> settled) =>
-        clashes.Count == 0 && settled.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing, Clashes = clashes, Settled = settled };
-
-    /// <summary>This set under another project and stage name, as a sealed file's set is named by its project's record and the chosen stage.</summary>
-    internal EnvResolved Labelled(string project, string profile) =>
-        new(project, profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing, Clashes = Clashes, Settled = Settled };
+        clashes.Count == 0 && settled.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Missing = Missing, Clashes = clashes, Settled = settled };
 
     /// <summary>This released set with values the person typed for this one command added after its own, which no item holds.</summary>
     /// <param name="typed">Each typed value under the name the set gives it.</param>
@@ -300,7 +285,7 @@ public sealed class EnvResolved
 
         return typed.Count == 0 || Outcome != EnvOutcome.Resolved
             ? this
-            : new(Project, Profile, Outcome, [.. Variables, .. typed], Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings };
+            : new(Project, Profile, Outcome, [.. Variables, .. typed], Problems, Sources, RequiresLiveApproval, Fills, _refusal);
     }
 
     /// <summary>The source entries, each once, in the order their first variable comes out.</summary>
@@ -390,7 +375,14 @@ public sealed class EnvResolved
 /// <param name="Outcome"><see cref="EnvOutcome.Resolved"/>, or <see cref="EnvOutcome.NoProject"/> or <see cref="EnvOutcome.NoProfile"/> when it is not there.</param>
 /// <param name="Variables">Its variables, ordinal by key; a key two entries hold is listed twice.</param>
 /// <param name="Sources">Where each lives, in <see cref="Variables"/> order.</param>
-public sealed record EnvListing(EnvOutcome Outcome, IReadOnlyList<EnvVariable> Variables, IReadOnlyList<EnvSource> Sources);
+public sealed record EnvListing(EnvOutcome Outcome, IReadOnlyList<EnvVariable> Variables, IReadOnlyList<EnvSource> Sources)
+{
+    /// <summary>Which name is on more than one item, and the items, so a file with one line for each name cannot be written; null when none is.</summary>
+    public string? RepeatedKey =>
+        Sources.GroupBy(source => source.Key, StringComparer.Ordinal).FirstOrDefault(key => key.Count() > 1) is { } repeated
+            ? $"{EntryNameSanitizer.Sanitize(repeated.Key).Text} is on more than one item ({string.Join(", ", repeated.Select(source => EntryName.Shown(source.Entry)))})"
+            : null;
+}
 
 /// <summary>One variable an environment holds before anything is judged, with the entry it came from.</summary>
 /// <param name="Key">The variable's name, which is its field's.</param>
@@ -464,8 +456,9 @@ public static class EnvResolution
     /// <param name="profile">The profile name.</param>
     /// <param name="keys">The keys to release, in the order they come out, or null for the whole set.</param>
     /// <param name="clock">What expiry is judged against.</param>
+    /// <param name="usesExpired">Whether an expired variable is released, its source saying since when, for a caller that shows a person that date first.</param>
     /// <returns>The set, or why it cannot be released.</returns>
-    public static EnvResolved Resolve(Vault vault, string project, string profile, IReadOnlyList<string>? keys, TimeProvider clock)
+    public static EnvResolved Resolve(Vault vault, string project, string profile, IReadOnlyList<string>? keys, TimeProvider clock, bool usesExpired = false)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(project);
@@ -476,7 +469,7 @@ public static class EnvResolution
 
         return state switch
         {
-            SavedRead.Current => Resolve(snapshot!, project, profile, keys, clock.GetUtcNow()),
+            SavedRead.Current => Resolve(snapshot!, project, profile, keys, clock.GetUtcNow(), usesExpired),
             SavedRead.Unsaved => EnvResolved.Refused(project, EnvOutcome.Unsaved, profile: profile),
             SavedRead.ChangedOnDisk => EnvResolved.Refused(project, EnvOutcome.ChangedOnDisk, profile: profile),
             _ => EnvResolved.Refused(project, EnvOutcome.Unreadable, profile: profile),
@@ -489,12 +482,13 @@ public static class EnvResolution
     /// <param name="profile">The profile name.</param>
     /// <param name="keys">The keys to release, in the order they come out, or null for the whole set.</param>
     /// <param name="now">What expiry is judged against.</param>
+    /// <param name="usesExpired">Whether an expired variable is released, its source saying since when.</param>
     /// <returns>The set, or why it cannot be released.</returns>
     /// <remarks>A key subset is taken before any entry is judged, so an unusable key nobody asked for refuses nothing.</remarks>
-    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now) =>
-        Resolve(snapshot, project, profile, keys, now, out _);
+    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, bool usesExpired = false) =>
+        Resolve(snapshot, project, profile, keys, now, out _, usesExpired);
 
-    /// <summary><see cref="Resolve(EnvSnapshot, string, string, IReadOnlyList{string}?, DateTimeOffset)"/>, handing back the members it judged.</summary>
+    /// <summary><see cref="Resolve(EnvSnapshot, string, string, IReadOnlyList{string}?, DateTimeOffset, bool)"/>, handing back the members it judged.</summary>
     /// <param name="snapshot">The vault's entries, tags and group paths, read together.</param>
     /// <param name="project">The project name.</param>
     /// <param name="profile">The profile name.</param>
@@ -504,8 +498,9 @@ public static class EnvResolution
     /// Each member of the profile, or of the key subset, in the vault's order, its value filled in where its
     /// placeholders could be and as stored where they could not; a key two entries hold is there twice.
     /// </param>
+    /// <param name="usesExpired">Whether an expired variable is released, its source saying since when.</param>
     /// <returns>The set, or why it cannot be released.</returns>
-    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, out IReadOnlyList<EnvMember> filled)
+    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, out IReadOnlyList<EnvMember> filled, bool usesExpired = false)
     {
         var members = Members(snapshot, project, profile, out var exists, files: true);
         filled = members;
@@ -561,7 +556,7 @@ public static class EnvResolution
             }
         }
 
-        foreach (var problem in Judge(members, now))
+        foreach (var problem in Judge(members, now).Where(problem => !usesExpired || problem.Kind != EnvProblemKind.Expired))
         {
             problems.Add(problem);
         }
@@ -586,7 +581,7 @@ public static class EnvResolution
             project,
             [.. members.Select(member => new EnvVariable(member.Key, member.Value) { IsFile = member.IsFile })],
             profile,
-            [.. members.Select(member => member.Source)],
+            [.. members.Select(member => member.Source with { Expired = member.Entry.ExpiredAt(now) })],
             EnvProfileNames.IsProtected(profile) || members.Any(member => member.Entry.RequiresLiveApproval),
             [.. members.SelectMany(member => parts[member.Key].Select(part => new EnvVariable(member.Key, part)))]).WithSettling([], settled);
     }
@@ -622,6 +617,17 @@ public static class EnvResolution
         var members = Settle(snapshot, project, profile, Members(snapshot, project, profile, out _, files: true), clashes, []);
 
         return [.. members.Where(member => !member.IsFile && !clashes.Any(clash => string.Equals(clash.Key, member.Key, StringComparison.Ordinal))).Select(member => member.Source)];
+    }
+
+    /// <summary>Every place a run could take a stage's variables from, files included: a variable several items hold with different values is there once for each.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project name.</param>
+    /// <param name="profile">The environment's name.</param>
+    /// <returns>The sources, in the vault's order, unjudged.</returns>
+    internal static IReadOnlyList<EnvSource> SourcesOf(Vault vault, string project, string profile)
+    {
+        var snapshot = vault.ReadEnvSnapshot();
+        return [.. Settle(snapshot, project, profile, Members(snapshot, project, profile, out _, files: true), [], []).Select(member => member.Source)];
     }
 
     /// <summary>

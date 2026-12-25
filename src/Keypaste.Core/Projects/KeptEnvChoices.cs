@@ -1,0 +1,123 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Keypaste.Core.Agents;
+
+namespace Keypaste.Core.Projects;
+
+/// <summary>The project and stage a folder's <c>.env</c> holds, by their IDs, so a rename of either changes nothing.</summary>
+/// <param name="ProjectId">The project's ID.</param>
+/// <param name="StageId">The stage's ID.</param>
+internal sealed record KeptEnvPlace(string ProjectId, string StageId)
+{
+    /// <summary>The place a project and stage are at, each given an ID where it has none. The caller saves.</summary>
+    internal static KeptEnvPlace Ensure(Vault vault, string project, string stage)
+    {
+        ProjectRecords.EnsurePlace(vault, project, stage);
+        return Find(vault.ReadEnvSnapshot(), project, stage)!;
+    }
+
+    /// <summary>The place a project and stage are at, or null when either has no ID yet.</summary>
+    internal static KeptEnvPlace? Find(EnvSnapshot snapshot, string project, string stage) =>
+        new ProjectPlaces(ProjectRecords.Parse(snapshot.Records)).LiveNamed(project)
+            .SelectMany(place => place.LiveStages(stage).Select(found => new KeptEnvPlace(place.Id, found.Id)))
+            .FirstOrDefault();
+
+    /// <summary>The names the place goes by now, or null once it was deleted, here or in a copy merged since, whatever goes by its name now.</summary>
+    internal (string Project, string Stage)? Names(EnvSnapshot snapshot)
+    {
+        var places = new ProjectPlaces(ProjectRecords.Parse(snapshot.Records));
+        return places.Find(places.KeyOf(ProjectId)) is { } project
+            && project.Stages.FirstOrDefault(each => string.Equals(each.Key, places.KeyOf(StageId), StringComparison.Ordinal)) is { IsLive: true } stage
+            && snapshot.Entries.Any(entry => !entry.IsInReservedGroup && entry.IsTaggedInto(project.Names[0], stage.Names[0]))
+            ? (project.Names[0], stage.Names[0]) : null;
+    }
+
+    /// <summary>The project's name now, whether or not the stage is still there, or null once it was deleted or has no items.</summary>
+    internal string? ProjectName(EnvSnapshot snapshot)
+    {
+        var places = new ProjectPlaces(ProjectRecords.Parse(snapshot.Records));
+        return places.Find(places.KeyOf(ProjectId)) is { IsLive: true } project && EnvResolution.ProjectExists(snapshot, project.Names[0]) ? project.Names[0] : null;
+    }
+
+    /// <summary>The vault's entries without those of another project that goes by the same name, as two made on two computers do.</summary>
+    internal EnvSnapshot Own(EnvSnapshot snapshot, Func<ProjectMemberships> memberships)
+    {
+        if (Names(snapshot) is not var (project, _) || new ProjectPlaces(ProjectRecords.Parse(snapshot.Records)).LiveNamed(project).Count < 2)
+        {
+            return snapshot;
+        }
+
+        var read = memberships();
+        return snapshot with
+        {
+            Entries = [.. snapshot.Entries.Where(entry => !entry.IsTaggedInto(project) || (entry.Uuid is { } item && read.Of(item, ProjectId) == StageMembership.Member))],
+        };
+    }
+}
+
+/// <summary>One folder's file the person turned on.</summary>
+/// <param name="Folder">The folder, by its canonical path.</param>
+/// <param name="Name">The file's name, such as <c>.env</c>.</param>
+/// <param name="Place">What it holds.</param>
+/// <param name="Reader">What reads it.</param>
+/// <param name="GitTold">The most Git exposure the person was told of and went on with.</param>
+internal sealed record KeptEnvChoice(string Folder, string Name, KeptEnvPlace Place, KeptEnvReader Reader, KeptEnvGit GitTold)
+{
+    /// <summary>Whether this is the file of that name in that folder.</summary>
+    internal bool IsAt(string folder, string name) => string.Equals(Folder, folder, PathIdentity.Comparison) && string.Equals(Name, name, PathIdentity.Comparison);
+}
+
+/// <summary>
+/// This computer's kept files, in the vault: only a program holding the open vault can turn one on, switch it or name a folder, so no
+/// agent and no file on the disk can. The record is the home's own, since a folder's path means nothing on another computer.
+/// </summary>
+internal static class KeptEnvChoices
+{
+    internal const string FilesField = "files";
+
+    private const string _keyField = "key";
+
+    /// <summary>The title of a home's record.</summary>
+    internal static string Title(string home) => $"env-files-{home}";
+
+    /// <summary>The choices a home made, or none.</summary>
+    internal static IReadOnlyList<KeptEnvChoice> Read(Vault vault, string home)
+    {
+        if (Field(vault, home, FilesField) is not { Length: > 0 } text)
+        {
+            return [];
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize(text, KeptEnvJson.Default.ListKeptEnvChoice) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Replaces a home's choices. The caller saves.</summary>
+    internal static bool Write(Vault vault, string home, IReadOnlyList<KeptEnvChoice> choices) =>
+        Set(vault, home, FilesField, JsonSerializer.Serialize([.. choices], KeptEnvJson.Default.ListKeptEnvChoice))
+        | (Key(vault, home) is null && Set(vault, home, _keyField, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))));
+
+    /// <summary>The key a home's marks are made with, which is nowhere but in the vault, or null before its first choice.</summary>
+    internal static byte[]? Key(Vault vault, string home)
+    {
+        var key = new byte[32];
+        return Field(vault, home, _keyField) is { } text && Convert.TryFromBase64String(text, key, out var length) && length == key.Length ? key : null;
+    }
+
+    private static string? Field(Vault vault, string home, string field) =>
+        vault.ReadRecords(ReservedGroups.Keys, field).FirstOrDefault(record => string.Equals(record.Title, Title(home), StringComparison.Ordinal))?.Value;
+
+    private static bool Set(Vault vault, string home, string field, string value) =>
+        vault.WriteRecord(new EntryName(ReservedGroups.Keys, Title(home)), AcafIds.Agent, field, value);
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(List<KeptEnvChoice>))]
+[JsonSerializable(typeof(List<KeptEnvMark>))]
+internal sealed partial class KeptEnvJson : JsonSerializerContext;

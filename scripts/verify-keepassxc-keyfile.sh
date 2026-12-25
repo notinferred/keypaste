@@ -53,9 +53,8 @@
 #     password, a missing keyfile and the vault offered as its own keyfile — and the vault is
 #     compared byte for byte across all of them.
 #
-#   * The hashed-any-file WARNING going to stdout. `keypaste get` gets piped and `keypaste run`
-#     hands stdout to a child, so a sentence about key material on stdout is somebody's script
-#     breaking. It is asserted present on stderr and absent from stdout.
+#   * The hashed-any-file WARNING going to stdout. `keypaste get` gets piped, so a
+#     sentence about key material on stdout is somebody's script breaking. It is asserted present on stderr and absent from stdout.
 #
 # Usage:  scripts/verify-keepassxc-keyfile.sh <keyfile.kdbx> [--cli-only]
 #         --cli-only leaves out the keyfiles the desktop makes, for a job that builds no app driver

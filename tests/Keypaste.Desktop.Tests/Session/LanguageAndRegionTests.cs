@@ -78,6 +78,9 @@ public sealed partial class LanguageAndRegionTests
         Assert.Equal("5 Nov 2026", PersonTime.DayMonthYear(_at), StringComparer.Ordinal);
         Assert.Equal("5 Nov 2026", Under("en-GB", () => PersonTime.DayMonthYear(_at)), StringComparer.Ordinal);
         Assert.Equal("Nov 5, 2026", Under("en-US", () => PersonTime.DayMonthYear(_at)), StringComparer.Ordinal);
+        Assert.Equal("5 November", Under("en-GB", () => PersonTime.DayOrClock(_at, _at.AddDays(3))), StringComparer.Ordinal);
+        Assert.Equal("5 Nov 2026", Under("en-GB", () => PersonTime.DayOrClock(_at, _at.AddYears(1))), StringComparer.Ordinal);
+        Assert.StartsWith("Today, ", Under("en-GB", () => PersonTime.DayOrClock(_at, _at)), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -190,7 +193,7 @@ public sealed partial class LanguageAndRegionTests
         {
             "keypaste", "API_KEY", "Work/github", "~/code/acme-api", "db.example.com:5432", "env:billing:prod", "https://", "OPENAI_API_KEY", "STRIPE_SECRET_KEY", "billing-api", "npm start", "staging", "STRIPE_KEY", "FIELD_NAME",
         };
-        var prompts = new[] { "PromptHead", "PromptFoot", "ApprovalWindow", "ItemPickWindow", "EnvApprovalWindow", "ShellApprovalWindow", "RunApprovalWindow", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow", "SaveValueWindow", "SetApprovalWindow", "ItemChangeWindow", "FolderAllowWindow", "FileSealWindow", "ValuePromptWindow", "StageReuseWindow", "SuppliedValueWindow", "ClashPickerWindow", "AgentCardWindow" };
+        var prompts = new[] { "PromptHead", "AgentCardWindow", "PromptFoot", "ApprovalWindow", "ItemPickWindow", "RunApprovalWindow", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow", "SaveValueWindow", "SetApprovalWindow", "ItemChangeWindow", "ValuePromptWindow", "StageReuseWindow", "SuppliedValueWindow", "ClashPickerWindow" };
         var app = Path.Combine(RepoRoot(), "src", "Keypaste.Desktop");
 
         var literals = Directory.EnumerateFiles(app, "*.axaml", SearchOption.AllDirectories)
@@ -229,7 +232,7 @@ public sealed partial class LanguageAndRegionTests
     {
         var views = Path.Combine(RepoRoot(), "src", "Keypaste.Desktop", "Views");
 
-        foreach (var prompt in new[] { "ApprovalWindow", "EnvApprovalWindow", "ShellApprovalWindow", "RunApprovalWindow", "SetApprovalWindow", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow", "ItemChangeWindow", "FolderAllowWindow", "FileSealWindow" })
+        foreach (var prompt in new[] { "ApprovalWindow", "RunApprovalWindow", "SetApprovalWindow", "PairingWindow", "FrameTrustWindow", "TerminalEditWindow", "ItemChangeWindow" })
         {
             Assert.DoesNotContain("res:Strings", File.ReadAllText(Directory.EnumerateFiles(views, prompt + ".axaml", SearchOption.AllDirectories).Single()), StringComparison.Ordinal);
         }

@@ -1,7 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Presentation;
-using Keypaste.Desktop.ViewModels.Projects;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
@@ -12,7 +11,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <remarks>
 /// <para>
 /// <b>The password is not a property of this object</b>, for the reason
-/// <see cref="EnvVariableRow"/> gives: a row that carried its value would put every superseded
+/// <see cref="Projects.TableCell"/> gives: a row that carried its value would put every superseded
 /// password of the selected entry in a view model for as long as the list is open, which is what
 /// <c>SecretHygieneTests</c> exists to catch. <see cref="Reveal"/> reads it out of the open vault at
 /// the moment of the press.

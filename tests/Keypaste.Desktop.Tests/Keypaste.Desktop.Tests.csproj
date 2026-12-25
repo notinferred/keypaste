@@ -30,6 +30,8 @@
     <Compile Include="../Keypaste.Core.Tests/CheapKeyDerivation.cs" Link="CheapKeyDerivation.cs" />
     <!-- A project's variables written as env set writes them, for fixtures. -->
     <Compile Include="../Keypaste.Core.Tests/ProjectVariables.cs" Link="ProjectVariables.cs" />
+    <!-- A copied reference read back as an agent's run reads it. -->
+    <Compile Include="../Keypaste.Core.Tests/ReferenceDocuments.cs" Link="ReferenceDocuments.cs" />
     <!-- The same software YubiKey the core's hardware-key tests prove against KeePassXC's vectors. -->
     <Compile Include="../Keypaste.Core.Tests/HardwareKeys/SoftwareYubiKey.cs" Link="HardwareKeys/SoftwareYubiKey.cs" />
     <!-- The core's hand-moved clock and /v1/share fake, so the app is tested against the same ones. -->

@@ -41,7 +41,7 @@ public enum ValueStep
 public sealed record ValuePlan(ValueStep Step, UseOnceOffer UseOnce, AuditMethod Method, string? Refusal);
 
 /// <summary>
-/// The rules for a value an agent, a run or the shell hook asks for: the request's shape, and what keypaste does before anybody is
+/// The rules for a value an agent asks for: the request's shape, and what keypaste does before anybody is
 /// asked. One place, so the bridge, the owner and every front end decide alike.
 /// </summary>
 /// <remarks>
@@ -135,15 +135,14 @@ public static class ValueRequestRules
     }
 
     /// <summary>What happens to a request before anybody is asked.</summary>
-    /// <param name="requester">Who asks.</param>
     /// <param name="forField">Whether it names an item's field rather than a project's variable.</param>
     /// <param name="stage">The stage asked for; empty for a field.</param>
     /// <param name="holding">What holds the value.</param>
     /// <param name="rule">The rule for the value's category for this requester: a project variable's, or a custom field's.</param>
-    /// <param name="runs">Whether this agent may run commands, which Use once needs; true for a run or the hook.</param>
+    /// <param name="runs">Whether this agent may run commands, which Use once needs.</param>
     /// <param name="deniedAt">When the person denied this name for this requester in this unlock, or null.</param>
     /// <returns>The plan.</returns>
-    public static ValuePlan Plan(ValueRequester requester, bool forField, string stage, ValueHolding holding, AccessRule rule, bool runs, DateTimeOffset? deniedAt)
+    public static ValuePlan Plan(bool forField, string stage, ValueHolding holding, AccessRule rule, bool runs, DateTimeOffset? deniedAt)
     {
         ArgumentNullException.ThrowIfNull(stage);
 
@@ -163,7 +162,7 @@ public static class ValueRequestRules
         }
 
         var useOnce = forField ? UseOnceOffer.ForField
-            : requester == ValueRequester.Agent && !runs ? UseOnceOffer.RunOff
+            : !runs ? UseOnceOffer.RunOff
             : UseOnceOffer.Offered;
 
         // Offered, never assumed, and never for a protected stage, whose value must be its own.
@@ -173,7 +172,7 @@ public static class ValueRequestRules
     }
 
     /// <summary>Who asked and for what, as a denial is held under until the vault locks.</summary>
-    /// <param name="requester">The requester's key: an agent's label, or a terminal's.</param>
+    /// <param name="requester">The requester's key: an agent's label.</param>
     /// <param name="where">The project and stage, or the item.</param>
     /// <param name="variable">The variable or field.</param>
     /// <returns>The key.</returns>

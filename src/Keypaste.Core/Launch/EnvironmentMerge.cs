@@ -87,21 +87,4 @@ public static class EnvironmentMerge
 
         return result;
     }
-
-    /// <summary>Whether the project sets <c>PATH</c>, which is worth saying out loud.</summary>
-    /// <param name="variables">The project's variables.</param>
-    /// <returns><see langword="true"/> when one of them is <c>PATH</c> in any case.</returns>
-    /// <remarks>
-    /// <see cref="System.Diagnostics.ProcessStartInfo.FileName"/> is resolved against the launching
-    /// process's own <c>PATH</c>, not the one handed to the child: <c>CreateProcess</c> searches in
-    /// the caller's context on Windows, and .NET's Unix path resolution reads the current process's
-    /// variable. So the command is found one way and then runs with another — legitimate if you
-    /// are pinning a per-project toolchain, and surprising if you are not.
-    /// </remarks>
-    public static bool OverridesPath(IReadOnlyList<EnvVariable> variables)
-    {
-        ArgumentNullException.ThrowIfNull(variables);
-
-        return variables.Any(variable => string.Equals(variable.Key, "PATH", StringComparison.OrdinalIgnoreCase));
-    }
 }

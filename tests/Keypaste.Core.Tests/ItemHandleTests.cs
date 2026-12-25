@@ -108,7 +108,7 @@ public sealed class ItemHandleTests : IDisposable
         Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (set.Decision, set.Method));
         Assert.All([asked.Reason, set.Reason], reason =>
         {
-            Assert.Contains("search again with find_access", reason, StringComparison.Ordinal);
+            Assert.Contains("search again with find", reason, StringComparison.Ordinal);
             Assert.Contains("ask the user to restart the AI tool", reason, StringComparison.Ordinal);
         });
         Assert.Empty(related.Found);
@@ -229,7 +229,7 @@ public sealed class ItemHandleTests : IDisposable
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (both.Decision, both.Method));
         Assert.Equal(["alice-password", "bob-password"], both.Fields.Select(field => field.Value));
         Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (shared.Decision, shared.Method));
-        Assert.Contains("search with find_access", shared.Reason, StringComparison.Ordinal);
+        Assert.Contains("search with find", shared.Reason, StringComparison.Ordinal);
         Assert.Equal(1, _fixture.Channel.SetsAsked);
     }
 

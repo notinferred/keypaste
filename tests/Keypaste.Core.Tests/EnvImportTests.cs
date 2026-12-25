@@ -1,3 +1,4 @@
+using Keypaste.Core.Requests;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -124,7 +125,7 @@ public sealed class EnvImportTests : IDisposable
         var plan = EnvImport.Plan(store, "dev", Parsed(exported));
 
         Assert.NotNull(plan.Refusal);
-        Assert.Contains(EnvReferenceFile.FileName, plan.Refusal, StringComparison.Ordinal);
+        Assert.Contains("names where a value lives", plan.Refusal, StringComparison.Ordinal);
         Assert.False(plan.WritesAnything);
         Assert.False(store.TryApply(plan, out _));
         Assert.Equal(
@@ -245,6 +246,62 @@ public sealed class EnvImportTests : IDisposable
         Assert.Equal([2, 3], plan.Rows.Select(row => row.Line));
         Assert.DoesNotContain("hunter2", plan.Refusal, StringComparison.Ordinal);
         Assert.DoesNotContain("never-closed-secret", plan.Refusal, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("{REF:P@I:0123456789ABCDEF0123456789ABCDEF}", true)]
+    [InlineData("kp:///services/Mail#password", true)]
+    [InlineData("{REF:P@I:0123456789ABCDEF\u00010123456789ABCDEF}", true)]
+    [InlineData("sk-live\uFFFE-1", true)]
+    [InlineData("{CMD:/tool/}", true)]
+    [InlineData("{CLIPBOARD}", true)]
+    [InlineData("postgres://u:{PASSWORD}@db", false)]
+    [InlineData("{S:\U0001F511}", false)]
+    public void Text_from_a_file_or_a_paste_never_links_a_variable_or_acts_in_another_app(string value, bool refusedInATerminal)
+    {
+        using var vault = Opened(_ => { });
+        var store = new EnvStore(vault);
+
+        var pasted = EnvImport.PlanText(store, "dev", "dev", $"LINKED={value}\nFRESH=1\n");
+        var imported = EnvImport.Plan(store, "dev", Parsed($"LINKED={value}\n"));
+
+        Assert.Equal([EnvPasteChange.Refused, EnvPasteChange.New], pasted.Rows.Select(row => row.Change));
+        Assert.Contains("LINKED", pasted.Rows[0].Reason, StringComparison.Ordinal);
+        Assert.Null(pasted.Write.For("LINKED"));
+        Assert.Equal(value.Any(letter => letter is '\u0001' or '\uFFFE'), pasted.Rows[0].Reason == "LINKED holds a character keypaste can't store");
+        Assert.Equal(value.StartsWith("{C", StringComparison.Ordinal), pasted.Rows[0].Reason == "LINKED " + SaveRequestRules.Acts);
+        Assert.Equal(refusedInATerminal, imported.Refusal is not null);
+    }
+
+    /// <summary>What another KeePass app would fill in from around the item is an ordinary setting here, so it is saved and resolved as the file has it.</summary>
+    [Fact]
+    public void A_setting_with_a_percent_name_or_a_group_in_braces_is_taken_as_written_from_a_file_and_a_paste()
+    {
+        const string text = "DATA='%USERPROFILE%\\data'\nTEAM_URL=https://git.example/{GROUP}/repo\n";
+        (string, string)[] written = [("DATA", @"%USERPROFILE%\data"), ("TEAM_URL", "https://git.example/{GROUP}/repo")];
+
+        foreach (var pasted in new[] { false, true })
+        {
+            using var vault = Opened(_ => { });
+            var store = new EnvStore(vault);
+            var plan = pasted ? EnvImport.PlanText(store, "dev", "dev", text).Write : EnvImport.Plan(store, "dev", Parsed(text));
+
+            Assert.Null(plan.Refusal);
+            Assert.True(store.TryApply(plan, out var rejection), rejection);
+            vault.Save();
+            Assert.Equal(written, EnvResolution.Resolve(vault, "dev", "dev", TimeProvider.System).Variables.Select(each => (each.Key, each.Value)));
+        }
+    }
+
+    [Fact]
+    public void A_value_with_an_emoji_is_taken_from_a_file_and_a_paste()
+    {
+        using var vault = Opened(_ => { });
+        var store = new EnvStore(vault);
+        const string text = "GREETING=pass \U0001F511 word\n";
+
+        Assert.Equal(EnvPasteChange.New, Assert.Single(EnvImport.PlanText(store, "dev", "dev", text).Rows).Change);
+        Assert.Null(EnvImport.Plan(store, "dev", Parsed(text)).Refusal);
     }
 
     [Theory]

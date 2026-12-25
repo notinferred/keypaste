@@ -44,8 +44,7 @@ internal sealed class PromptedApp : IAsyncDisposable
                 return around is null ? channel : around(channel);
             },
             turns: Turns,
-            screen: Screen,
-            started: authority => authority.Peer = () => ShellPeer());
+            screen: Screen);
 #pragma warning restore CA2000
     }
 
@@ -60,9 +59,6 @@ internal sealed class PromptedApp : IAsyncDisposable
 
     /// <summary>The prompt on screen this app's vault shares with any other app given it, as every vault open in the app shares one.</summary>
     internal SharedPromptScreen Screen { get; }
-
-    /// <summary>The process a connection comes from, as each unlock's authority reads the shell above it; the pipe's own caller unless a test gives another.</summary>
-    internal Func<Core.Ipc.PeerLineage?> ShellPeer { get; set; } = () => Core.Ipc.PipeCaller.Lineage;
 
     internal string Vault { get; }
 
@@ -195,13 +191,6 @@ internal sealed class PromptedApp : IAsyncDisposable
         await WithdrawnAsync(window);
     }
 
-    /// <summary>A <c>keypaste run --session</c> request for the <c>ci</c> project on this bridge's connection.</summary>
-    internal Task<EnvReply?> AskEnv(CancellationToken? cancellationToken = null) =>
-        _client!.ReleaseEnvAsync(Env(), cancellationToken ?? Token).AsTask();
-
-    internal EnvRequest Env() =>
-        new("ci", ["deploy", "--to", "staging area"], Path.Combine(_fixture.Home, "work")) { Vault = Vault, Session = SessionId };
-
     /// <summary>An agent's run of the <c>ci</c> set on this bridge's connection.</summary>
     internal Task<RunReply?> AskRun(CancellationToken? cancellationToken = null) =>
         _client!.ReleaseRunAsync(Run(), cancellationToken ?? Token).AsTask();
@@ -220,19 +209,17 @@ internal sealed class PromptedApp : IAsyncDisposable
         Session = SessionId,
     };
 
-    /// <summary>The frame a bridge sends for one kind of prompted request: <c>credential</c>, <c>env</c> or <c>run</c>.</summary>
+    /// <summary>The frame a bridge sends for one kind of prompted request: <c>credential</c> or <c>run</c>.</summary>
     internal byte[] Frame(string kind) => kind switch
     {
         "credential" => ApproverProtocol.Encode(Credential()),
-        "env" => ApproverProtocol.Encode(Env()),
         _ => ApproverProtocol.Encode(Run()),
     };
 
-    /// <summary>Asks for one kind of prompted request on the attached bridge: a <see cref="CredentialReply"/>, <see cref="EnvReply"/> or <see cref="RunReply"/>.</summary>
+    /// <summary>Asks for one kind of prompted request on the attached bridge: a <see cref="CredentialReply"/> or <see cref="RunReply"/>.</summary>
     internal async Task<object?> AskAsync(string kind) => kind switch
     {
         "credential" => (object?)await Ask(),
-        "env" => await AskEnv(),
         _ => await AskRun(),
     };
 
@@ -240,7 +227,6 @@ internal sealed class PromptedApp : IAsyncDisposable
     internal async Task<bool> ReleasedAsync(string kind) => kind switch
     {
         "credential" => (await Ask())?.Value is not null,
-        "env" => (await AskEnv())?.Set.Outcome == EnvOutcome.Resolved,
         _ => (await AskRun())?.Set.Outcome == EnvOutcome.Resolved,
     };
 

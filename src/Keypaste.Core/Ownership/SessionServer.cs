@@ -15,7 +15,7 @@ public sealed record SessionServerOptions
     /// <summary>The vault served.</summary>
     public required VaultIdentity Vault { get; init; }
 
-    /// <summary>The unlock this serves, which owns the launch passes and forgets them when it ends.</summary>
+    /// <summary>The unlock this serves.</summary>
     public required SessionLifetime Lifetime { get; init; }
 
     /// <summary>The owner's live lifetime now, which a request must belong to.</summary>
@@ -44,15 +44,6 @@ public sealed record SessionServerOptions
 
     /// <summary>The rules every agent's request is decided by, this vault's file under the keypaste home.</summary>
     public required IAgentRules Rules { get; init; }
-
-    /// <summary>The folders this computer allowed to use the vault's projects, or null to refuse every folder's file.</summary>
-    public Projects.FolderAllowances? Folders { get; init; }
-
-    /// <summary>Saves an edit to the vault under this owner's claim, as a seal key the person's Seal makes needs, taking back what it does not save as <see cref="WriteEdit"/> does, or null.</summary>
-    public Func<Func<Vault, bool>, Agents.AgentSave>? SaveVault { get; init; }
-
-    /// <summary>The other vaults this process holds unlocked, read now, where a folder's project ID may be found instead; null for none.</summary>
-    public Func<IReadOnlyList<UnlockedVault>>? OtherVaults { get; init; }
 
     /// <summary>Opens the audit log the owner records each request it answers in, or returns null when it cannot, which refuses the request before anybody is asked.</summary>
     public required Func<AuditLog?> Audit { get; init; }
@@ -132,6 +123,9 @@ public sealed class SessionServer : IDisposable
     /// <summary>What answers each request.</summary>
     public SessionAuthority Authority { get; }
 
+    /// <summary>Where the person is asked, which also keeps the questions nobody answered (<see cref="ApprovalGate.Open"/>).</summary>
+    public ApprovalGate Gate => _gate;
+
     /// <summary>What the check of the audit log at unlock against the line the vault saw at its last save found, or null while it runs.</summary>
     public AuditAnchorCheck? AuditAnchorCheck => _signing.AnchorCheck;
 
@@ -153,10 +147,6 @@ public sealed class SessionServer : IDisposable
         ArgumentNullException.ThrowIfNull(options);
 
         var lifetime = options.Lifetime;
-
-#pragma warning disable CA2000 // The lifetime owns them and zeroes them when it ends.
-        var launches = lifetime.Own(new LaunchPasses(options.Clock));
-#pragma warning restore CA2000
 
         var gate = new ApprovalGate(options.Channel, options.Clock, options.Limits, options.Turns);
 
@@ -208,13 +198,7 @@ public sealed class SessionServer : IDisposable
                 options.CurrentLifetime,
                 handler,
                 signing.Watched,
-                new SessionEnvironments(gate, options.UnlockedFor, options.Clock, options.Narrate, launches)
-                {
-                    Folders = options.Folders,
-                    Save = options.SaveVault,
-                    Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                    OtherVaults = options.OtherVaults,
-                },
+                new SessionEnvironments(gate, options.UnlockedFor, options.Clock, options.Narrate),
                 options.LockNow,
                 options.Clock,
                 editor,

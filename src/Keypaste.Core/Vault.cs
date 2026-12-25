@@ -253,6 +253,16 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Whether a keypaste of the current format saved the vault, also where another app's merge kept a copy's older format version.</summary>
+    internal bool WasUpgraded()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.FormatVersion == VaultFormat.Current || _interop.HoldsEnvRecords();
+        }
+    }
+
     /// <summary>
     /// Converts what an earlier format or another program wrote into the current shape, in memory under the lock, as one change for the
     /// next save, and writes the current format version: retired type tokens renamed, untyped fields typed, home items split with the
@@ -280,12 +290,52 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>Converts a copy nothing saves, as the vault it merges into was, so both hold the same items and IDs; what it held then is still what it had when it was opened.</summary>
-    private void ConvertUnsaved()
+    /// <summary>
+    /// Every change of an old <c>.env</c> item since the upgrade that waits for the person: the value in use, the <c>.env</c> item's, and when
+    /// each was set. keypaste never uses one by itself.
+    /// </summary>
+    /// <returns>The differences, by project, stage and variable.</returns>
+    public IReadOnlyList<EnvDifference> EnvDifferences()
     {
         lock (_state)
         {
-            _interop.ConvertShapes();
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.ReadEnvDifferences();
+        }
+    }
+
+    /// <summary>How many changes of old <c>.env</c> items wait for the person (<see cref="EnvDifferences"/>).</summary>
+    public int EnvDifferenceCount => EnvDifferences().Count;
+
+    /// <summary>Uses what the old <c>.env</c> item holds: its value goes on the variable's own item, or a variable it lost goes to the Trash. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="difference">One of <see cref="EnvDifferences"/>.</param>
+    /// <returns>Whether it still waited for an answer.</returns>
+    public bool TakeEnvDifference(EnvDifference difference) => Answer(difference, take: true);
+
+    /// <summary>Keeps the variable as it is, and doesn't list that value of the <c>.env</c> item again. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="difference">One of <see cref="EnvDifferences"/>.</param>
+    /// <returns>Whether it still waited for an answer.</returns>
+    public bool LeaveEnvDifference(EnvDifference difference) => Answer(difference, take: false);
+
+    /// <summary>Takes every difference (<see cref="TakeEnvDifference"/>) but those of a variable listed more than once, which the person picks between.</summary>
+    /// <returns>How many it took.</returns>
+    public int TakeAllEnvDifferences() =>
+        EnvDifferences().GroupBy(difference => (difference.Home, difference.Key)).Where(same => same.Count() == 1).Count(same => TakeEnvDifference(same.Single()));
+
+    private bool Answer(EnvDifference difference, bool take)
+    {
+        ArgumentNullException.ThrowIfNull(difference);
+
+        return Change(() => _interop.AnswerEnvDifference(difference, take), answered => answered ? VaultEdit.Of(difference.Item) : null);
+    }
+
+    /// <summary>Converts a copy nothing saves, as the vault it merges into was, so both hold the same items and IDs, but for the <c>.env</c> items both have, which are read once merged; what it held then is still what it had when it was opened.</summary>
+    /// <param name="into">The vault it merges into.</param>
+    private void ConvertUnsaved(Vault into)
+    {
+        lock (_state)
+        {
+            _interop.ConvertShapes(into._interop);
             _base = _interop.TakeBase(_baseKey) with { OfAnotherCopy = true };
         }
     }
@@ -665,9 +715,9 @@ public sealed class Vault : IDisposable
         {
             using var copy = Reread(copyPath, key, claim: null, copyOf: this);
             using var copyOpen = Merging(copy);
-            copy.ConvertUnsaved();
             using var file = Reread(Path, key, _claim, copyOf: this);
             using var fileOpen = Merging(file);
+            copy.ConvertUnsaved(file);
 
             // A test holds this save as it holds the open copy's.
             file._interop.WhileWriting = _interop.WhileWriting;
@@ -1110,7 +1160,10 @@ public sealed class Vault : IDisposable
         return OpenWith(claim, claim.ReadSeenSaveCount(), path, masterPassword, keyfilePath, hardwareKey, clock);
     }
 
-    /// <summary>Opens an existing vault to read, which never saves, so it needs no claim.</summary>
+    /// <summary>
+    /// Opens an existing vault to read, which never saves, so it needs no claim. What another program brought back is checked in memory as an
+    /// open that saves would check it (<see cref="Upgrades.VaultUpgrade.CheckInMemory"/>), so both give the same values.
+    /// </summary>
     /// <param name="path">The vault file.</param>
     /// <param name="masterPassword">The master password, as <see cref="Open(VaultClaim, string, ReadOnlySpan{char}, string?, HardwareKey?)"/> takes it.</param>
     /// <param name="keyfilePath">The keyfile, or <see langword="null"/> for a vault that has none.</param>
@@ -1126,7 +1179,18 @@ public sealed class Vault : IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         var seen = home is null ? null : SeenSaveCount.Read(home, VaultIdentity.Of(home, path));
-        return OpenWith(claim: null, seen, path, masterPassword, keyfilePath, hardwareKey, TimeProvider.System);
+        var vault = OpenWith(claim: null, seen, path, masterPassword, keyfilePath, hardwareKey, TimeProvider.System);
+
+        try
+        {
+            Upgrades.VaultUpgrade.CheckInMemory(vault);
+            return vault;
+        }
+        catch
+        {
+            vault.Dispose();
+            throw;
+        }
     }
 
     private static Vault OpenWith(
@@ -1337,6 +1401,22 @@ public sealed class Vault : IDisposable
         CheckNew([field], [tag]);
         Change(
             () => _interop.CreateEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title }, [field], [tag], createGroup: true),
+            VaultEdit.Of(name));
+    }
+
+    /// <summary>Creates an empty item of a project's own, which keeps its title's name, or its stage, with no value. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="name">The item's name.</param>
+    /// <param name="tag">The stage's member tag.</param>
+    /// <exception cref="VaultException">The tag is refused, or the item's name is taken. Nothing is changed.</exception>
+    internal void CreateVariableItem(EntryName name, string tag)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(tag);
+
+        CheckNew([], [tag]);
+        Change(
+            () => _interop.CreateEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title }, [], [tag], createGroup: true),
             VaultEdit.Of(name));
     }
 
@@ -2502,6 +2582,25 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>What a custom field held in one of an entry's revisions.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="index">The revision, in <see cref="ReadHistory"/>'s order.</param>
+    /// <param name="field">The field.</param>
+    /// <returns>The value, or null when there is no such entry, revision or field.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public string? ReadRevisionField(EntryName name, int index, string field)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadRevisionField(name, index, field);
+        }
+    }
+
     /// <summary>Makes the revision at <paramref name="index"/> in <see cref="ReadHistory"/>'s order
     /// the entry's current values. Call <see cref="Save"/> to persist it.</summary>
     /// <remarks>
@@ -3178,22 +3277,6 @@ public sealed class Vault : IDisposable
     /// <returns>Whether the item carried any of the tags.</returns>
     internal bool RenameTags(EntryName name, IReadOnlyList<(string From, string To)> renames) =>
         Change(() => _interop.RenameTags(name, renames) > 0, renamed => renamed ? VaultEdit.Of(name) : null);
-
-    /// <summary>The seal key a project record holds, or null (<see cref="Projects.ProjectSealKey"/>).</summary>
-    internal (string KeyId, byte[] Key)? ReadProjectSealKey(Guid entry)
-    {
-        lock (_state)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-
-            return _interop.ReadProjectSealKey(entry);
-        }
-    }
-
-    /// <summary>Writes a project record's seal key. Call <see cref="Save"/> to persist it.</summary>
-    /// <returns>Whether the record was there to hold it.</returns>
-    internal bool WriteProjectSealKey(Guid entry, string keyId, byte[] key) =>
-        Change(() => _interop.WriteProjectSealKey(entry, keyId, key), changed => changed ? VaultEdit.Of() : null);
 
     /// <summary>
     /// Sets one unprotected string field of the record with this name in one of keypaste's own groups:

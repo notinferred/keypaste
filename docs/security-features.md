@@ -12,7 +12,7 @@ A request waits for your answer in keypaste's own window, which opens with nothi
 
 New in 1.0.1: opening with nothing focused, and an Always allow that ends at the lock.
 
-Unreleased: every request that asks you waits in one line of at most twelve, three per asker, one card at a time, and each card's time starts when it first shows; the shell hook never waits.
+Unreleased: every request that asks you waits in one line of at most twelve, three per asker, one card at a time, and each card's time starts when it first shows.
 
 **Limits →** A sanitized reason can still persuade, and twelve items can mean twelve cards in a row: [T-2](../THREATS.md#t-2--prompt-injection-through-the-agents-stated-reason), [T-11](../THREATS.md#t-11--prompt-fatigue-and-clicking-yes-to-make-it-stop), [T-14](../THREATS.md#t-14--an-allow-is-a-standing-grant-to-anything-that-can-reach-the-owner), [T-43](../THREATS.md#t-43--a-terminal-asks-the-owner-to-change-the-vault), [T-57](../THREATS.md#t-57--an-agent-changes-an-item), [T-73](../THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock).
 
@@ -48,29 +48,21 @@ New in 1.0.1.
 
 ### Protected stages
 
-A stage named `prod`, `production`, `prod-…` or `production-…` is asked every time, whatever the rules say, never load into a shell, and never share values with another stage.
+A stage named `prod`, `production`, `prod-…` or `production-…` is asked every time, whatever the rules say, and never share values with another stage.
 
 **Limits →** A stage is protected only by its name: [T-38](../THREATS.md#t-38--one-secret-shared-by-two-stages), [T-66](../THREATS.md#t-66--copy-as-env-puts-a-whole-stage-on-the-clipboard), [T-78](../THREATS.md#t-78--a-value-reused-across-stages).
 
 ### References, not values
 
-`.env.keypaste` holds `kp://` references, so it can be committed, and moving a `.env` into keypaste is checked first.
+A `kp://` reference names a value and never holds it, and importing a `.env` is checked first.
 
 **Limits →** Deleting `.env` doesn't remove it from git history or backups: [T-64](../THREATS.md#t-64--moving-a-folders-env-into-keypaste-could-lose-or-leave-its-values).
 
-### Sealed project files
-
-A folder's `.env.keypaste` is used only while your vault's seal holds and only once you chose Allow this folder on this computer, and a changed file is shown to you before you seal it again.
-
-New in 1.0.1.
-
-**Limits →** Anyone who ever held the vault can seal a file until you rotate the seal key: [T-31](../THREATS.md#t-31--a-committed-reference-file-chooses-what-a-run-injects), [T-75](../THREATS.md#t-75--a-former-holder-of-the-vault-keeps-the-seal-key), [T-76](../THREATS.md#t-76--a-sealed-file-copied-to-another-folder).
-
 ### Runs asked every time
 
-`keypaste run` and an agent's run put values into one command's environment after you allow it and scrub them from its output, and the shell hook loads a stage only into a terminal you allowed, until the vault locks.
+An agent's run puts values into one command's environment after you allow it and scrubs them from its output.
 
-**Limits →** An approved command can still leak a value its scrubber misses: [T-30](../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-stages-values), [T-34](../THREATS.md#t-34--a-runs-request-is-the-runners-claim), [T-35](../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach), [T-42](../THREATS.md#t-42--a-launch-pass-is-a-bearer-for-one-run), [T-65](../THREATS.md#t-65--a-terminal-allowed-to-load-a-stage-keeps-loading-it).
+**Limits →** An approved command can still leak a value its scrubber misses: [T-30](../THREATS.md#t-30--a-run-asks-the-session-for-a-whole-stages-values), [T-34](../THREATS.md#t-34--a-runs-request-is-the-runners-claim), [T-35](../THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach).
 
 ## Your vault
 

@@ -1,6 +1,6 @@
 # Use your vault's env in a project
 
-Your project's variables move from `.env` into the vault. The repository keeps only references, and `keypaste run` fills them in when your program starts.
+Your project's variables live in the vault, and `keypaste project export` writes them to the `.env` your program loads.
 
 ## Prerequisites
 
@@ -28,36 +28,12 @@ Imported 3 variables into shop/dev.
 Deleting removes the file from the directory. It does not overwrite the blocks it
 used: on an SSD, on a copy-on-write filesystem, or on any volume with snapshots or
 backups, the old contents can outlive the file. If these values may have leaked, rotate them.
-Delete '/repo/shop/.env'? [y/N] y
+Delete '/repo/shop/.env'? [y/N] n
 ```
 
-`shop` names the project, the vault's set of this codebase's variables, and `dev` is its stage. keypaste lists names, never values, and writes nothing if a line is malformed. Each variable becomes an item of its own, titled with its name, with the type keypaste guesses from its name and value; `keypaste project set --type` changes it. Deleting doesn't remove the file from git history either: if `git log -- .env` prints anything, treat those values as leaked.
+`shop` names the project, the vault's set of this codebase's variables, and `dev` is its stage. keypaste lists names, never values, and writes nothing if a line is malformed. Each variable becomes an item of its own, titled with its name, with the type keypaste guesses from its name and value; `keypaste project set --type` changes it. Keep the file, since your program loads it, and keep `.env` in `.gitignore`: if `git log -- .env` prints anything, treat those values as leaked.
 
-## 2. Link the folder
-
-```sh
-keypaste project use shop
-```
-
-```
-  ✓ sealed .env.keypaste for shop · this folder allowed on this computer
-```
-
-`.env.keypaste` holds two lines and no value: the project, `[shop id=…]`, and a seal keypaste checks before it uses the file. Commit it or leave it ignored, as you like, and keep `.env` in `.gitignore`. A teammate's clone asks once on their computer whether that folder uses `shop` ([kp:// references](references.md#envkeypaste)).
-
-## 3. Run
-
-```sh
-keypaste run -- npm start
-```
-
-```
-keypaste run: resolving .env.keypaste in /repo/shop → project shop stage dev
-```
-
-Everything after `--` is your command. It gets the variables in its environment, and no file holds them. While the desktop app has the vault open, it asks there instead of for your master password, every time.
-
-## 4. Add a variable
+## 2. Add a variable
 
 ```sh
 keypaste project set shop SENTRY_DSN
@@ -68,21 +44,23 @@ Value for SENTRY_DSN:
 Set SENTRY_DSN on env/shop/SENTRY_DSN, created and tagged env:shop
 ```
 
-It asks for the value, so it stays out of your shell history. Export the reference file again to add it there.
+It asks for the value, so it stays out of your shell history.
 
-In the app, the stage's last row adds one: a Name and a Value. The Name turns into capitals as you type, so `sentry dsn` becomes `SENTRY_DSN`. In the app, a lower-case name such as `api_url` comes in by pasting `NAME=value` lines or importing a `.env`.
+In the app, New key adds one, with a value for each environment.
+
+## 3. Write the `.env`
+
+```sh
+keypaste project export shop --reveal
+```
+
+It writes the `dev` stage to `./.env`, asking first when the file is there; `--stage` names another stage. The file holds the values in plain text, readable only by you on Linux and macOS, so never commit it.
 
 ## From the desktop app
 
-Projects does steps 1 and 2 in one. New › Project… brings a `.env` from the clipboard or a folder into the project you name, and File › Import .env… into the project you choose, with a Stage menu. Then **Import and keep the file** saves the values and leaves the file as it is, or **Import and convert to references** saves them, writes `.env.keypaste`, adds `.env` to `.gitignore` and removes `.env` if it hasn't changed since keypaste read it. Converting can't be undone ([desktop guide](desktop.md#the-projects-folder)).
-
-## Load them in every terminal
-
-Instead of `keypaste run` for each command, the shell hook loads the stage into your terminal when you `cd` into the folder and unloads it when you leave. In the folder you linked in step 2, add the line `keypaste hook zsh` (or `bash`, `fish`, `pwsh`) prints to your shell's startup file, and allow each terminal once ([keypaste hook](cli/hook.md)).
+New › Project… brings a `.env` from the clipboard or a folder into the project you name, and Import, or a drop on the window, brings one into an open project. A check shows its keys and which environments get the values before anything is saved ([desktop guide](desktop.md#projects)). Copy as .env, in an environment's ⋯, puts its values on the clipboard.
 
 ## Next steps
 
 - [Run in CI](run-in-ci.md)
-- [keypaste hook](cli/hook.md): every shell, what it never loads, and switching stages
 - [keypaste project](cli/project.md): stages, comparing them, exporting a plain `.env`, and how keypaste reads one
-- [keypaste run](cli/run.md) and [kp:// references](references.md)

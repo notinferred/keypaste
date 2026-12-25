@@ -20,11 +20,8 @@ public static class ApproverWire
     internal const string NamesKind = "names";
     internal const string CredentialKind = "credential";
     internal const string AttachKind = "attach";
-    internal const string EnvKind = "env";
     internal const string LockKind = "lock";
     internal const string RulesKind = "rules-change";
-    internal const string EnvProfileKind = "env-profile";
-    internal const string TokenEnvKind = "token-env";
     internal const string RunKind = "run";
     internal const string WithdrawKind = "withdraw";
     internal const string WaitingKind = "waiting";
@@ -38,8 +35,6 @@ public static class ApproverWire
     internal const string ItemChangeKind = "item_change";
     internal const string AttachmentPartKind = "attachment-part";
     internal const string ShareReceivedKind = "share-received";
-    internal const string ShellLoadKind = "shell-load";
-    internal const string ShellAliveKind = "shell-alive";
     internal const string BrowserPairKind = "browser-pair";
     internal const string BrowserCheckKind = "browser-check";
     internal const string BrowserListKind = "browser-list";
@@ -65,33 +60,6 @@ public static class ApproverWire
     /// <see cref="EntryAttachment.MaximumSize"/> bytes as base64, which adds a third, with room for the rest of the reply.
     /// </remarks>
     public const int MaximumAttachmentReplyFrameBytes = 8 * 1024 * 1024;
-
-    /// <summary>The largest frame carrying a set to <c>keypaste run --session</c>, the one reply over <see cref="MessageFramer.MaximumFrameBytes"/>.</summary>
-    /// <remarks>
-    /// <para>
-    /// Only the runner reads one, and every frame the owner reads stays at
-    /// <see cref="MessageFramer.MaximumFrameBytes"/>, so what this costs the owner is the set it chose to
-    /// release, never a peer's bytes.
-    /// </para>
-    /// <para>
-    /// The smallest round bound that carries any set macOS can start a program with: <c>execve</c>
-    /// takes at most 1 MiB of arguments and environment together, and the encoder writes no byte of a
-    /// value in more than six (<c>\uXXXX</c>).
-    /// </para>
-    /// </remarks>
-    public const int MaximumEnvReplyFrameBytes = 8 * 1024 * 1024;
-
-    /// <summary>The largest payload an env reply's frame carries, once the delimiter is paid for.</summary>
-    public const int MaximumEnvReplyPayloadBytes = MaximumEnvReplyFrameBytes - 1;
-
-    /// <summary>The most keys or file lines one env request names.</summary>
-    public const int MaximumEnvListLength = 1024;
-
-    /// <summary>The longest file line one env request carries.</summary>
-    public const int MaximumFileLineLength = 512;
-
-    /// <summary>The largest folder's <c>.env.keypaste</c> a run or the hook sends the owner, so its request fits one ordinary frame.</summary>
-    public const int MaximumSealedFileBytes = 32 * 1024;
 
     /// <summary>The most globs a run request carries.</summary>
     public const int MaximumExposureGlobs = 64;

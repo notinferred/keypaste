@@ -13,10 +13,8 @@ public sealed partial class SessionAuthority
     /// at a time, each pick kept in the project's record and its line written first. Only the person picks: the requester waits.
     /// </summary>
     /// <param name="clashes">What the set has on more than one item.</param>
-    /// <param name="requester">An agent's run, a run, or the hook.</param>
     /// <param name="identity">Who the requester line names.</param>
     /// <param name="reason">The agent's words for its run, or empty.</param>
-    /// <param name="command">The run's command, or empty.</param>
     /// <param name="cooldownKey">What a refusal holds back for a minute.</param>
     /// <param name="asker">The agent whose run waits its turn, or null.</param>
     /// <param name="client">Who a line names as asking.</param>
@@ -27,10 +25,8 @@ public sealed partial class SessionAuthority
     /// <returns>Null once every pick is kept; otherwise how and why the set is refused.</returns>
     private async ValueTask<(AuditMethod Method, string Reason)?> AskClashesAsync(
         IReadOnlyList<EnvClash> clashes,
-        ValueRequester requester,
         RequesterIdentity identity,
         string reason,
-        string command,
         string cooldownKey,
         string? asker,
         AuditClient client,
@@ -72,7 +68,7 @@ public sealed partial class SessionAuthority
                 return (AuditMethod.VaultChanged, $"{clash.Key}: the items holding it changed while keypaste read them");
             }
 
-            var prompt = ClashPrompt.For(requester, identity, clash.Project, clash.Stage, clash.Key, options, reason, command) with
+            var prompt = ClashPrompt.For(identity, clash.Project, clash.Stage, clash.Key, options, reason) with
             {
                 Preselected = ClashPrompt.ChosenToStart(options, _clock.GetUtcNow()),
             };

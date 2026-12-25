@@ -15,7 +15,7 @@ public static class ApprovalAnswers
     public static AuditMethod ToAuditMethod(this ApprovalAnswer answer) => answer switch
     {
         ApprovalAnswer.Denied => AuditMethod.Prompt,
-        ApprovalAnswer.TimedOut => AuditMethod.TimedOut,
+        ApprovalAnswer.TimedOut or ApprovalAnswer.AskedOnly => AuditMethod.TimedOut,
         ApprovalAnswer.Cancelled => AuditMethod.Cancelled,
         ApprovalAnswer.Busy => AuditMethod.Busy,
         ApprovalAnswer.Cooldown => AuditMethod.Cooldown,

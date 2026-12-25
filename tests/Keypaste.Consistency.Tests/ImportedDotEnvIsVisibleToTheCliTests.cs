@@ -8,8 +8,8 @@ using Xunit;
 namespace Keypaste.Consistency.Tests;
 
 /// <summary>
-/// A <c>.env</c> imported on the app's Env Sets screen is exactly what the next <c>keypaste run</c>
-/// injects.
+/// A <c>.env</c> imported on the app's Env Sets screen is exactly what the next <c>keypaste project export</c>
+/// gives.
 /// </summary>
 /// <remarks>
 /// The CLI is asked rather than the file, because the claim is that both front ends read the import
@@ -27,7 +27,7 @@ public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Fact]
-    public async Task A_dotenv_imported_in_the_app_is_what_keypaste_run_injects()
+    public async Task A_dotenv_imported_in_the_app_is_what_the_cli_exports()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         Assert.Equal(ExitCode.Success, fixture.RunAnswering(["the-old-value"], "project", "set", "billing", "STRIPE_KEY"));
@@ -39,19 +39,19 @@ public sealed class ImportedDotEnvIsVisibleToTheCliTests : IDisposable
         using var countdown = new ClipboardCountdown(new FakeClipboard(), TimeProvider.System);
         using var screen = new EnvSetsViewModel(fixture.Session, countdown);
         screen.OpenCommand.Execute("billing");
-        var folder = screen.OpenProject!.Folder;
+        var project = screen.OpenProject!;
 
-        folder.ReviewFile(file);
-        Assert.True(folder.IsReviewingMove, screen.Error);
-        await folder.ImportKeepCommand.ExecuteAsync(null);
+        await project.CheckFileAsync(file);
+        Assert.True(project.IsImporting, screen.Error);
+        await project.Import!.ImportCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);
         Assert.True(File.Exists(file));
 
         Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing"));
         Assert.Equal(["dev", "env/billing/DATABASE_URL", "DATABASE_URL", "env/billing/STRIPE_KEY", "STRIPE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
-        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
-        Assert.Equal(_first, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);
-        Assert.Equal(_second, fixture.Cli.ProcessLauncher.Environment["DATABASE_URL"]);
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--reveal", "--stdout"));
+        Assert.Equal(_first, fixture.Cli.Exported()["STRIPE_KEY"]);
+        Assert.Equal(_second, fixture.Cli.Exported()["DATABASE_URL"]);
     }
 }

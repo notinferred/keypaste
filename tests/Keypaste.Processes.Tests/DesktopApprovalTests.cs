@@ -27,7 +27,7 @@ public sealed class DesktopApprovalTests
         using var app = HeldApp.Hold(workspace);
         using var bridge = McpBridge.Start(workspace, label: _label);
 
-        var asked = bridge.Send("request_credential", Request("password"));
+        var asked = bridge.Send("ask", Request("password"));
         Assert.Contains($"label={_label} entry={_entry} field=password for=once always=none", app.WaitFor("^prompt client"), StringComparison.Ordinal);
         app.Send("once");
         var reply = bridge.Reply(asked);
@@ -55,7 +55,7 @@ public sealed class DesktopApprovalTests
         var before = Workspace.Count(workspace.OwnerLog);
         using (var bridge = McpBridge.Start(workspace, label: _label))
         {
-            var asked = bridge.Send("request_credential", Request("password"));
+            var asked = bridge.Send("ask", Request("password"));
             app.WaitFor("^prompt client");
             switch (how)
             {
@@ -143,5 +143,5 @@ public sealed class DesktopApprovalTests
         return Workspace.Lines(workspace.OwnerLog, before);
     }
 
-    private static JsonObject Request(string field) => new() { ["entry"] = _entry, ["field"] = field, ["reason"] = "ci desktop approval probe" };
+    private static JsonObject Request(string field) => new() { ["ids"] = new JsonArray($"{_entry}#{field}"), ["reason"] = "ci desktop approval probe" };
 }

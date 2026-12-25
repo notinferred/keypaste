@@ -1,20 +1,5 @@
 
-using Keypaste.Core.Requests;
-
 namespace Keypaste.Core.Approval;
-
-/// <summary>Who asks the person to type a value keypaste does not hold.</summary>
-public enum ValueRequester
-{
-    /// <summary>An agent, through its bridge's <c>request_value</c>.</summary>
-    Agent = 0,
-
-    /// <summary><c>keypaste run</c>, whose command is shown in its box.</summary>
-    Run = 1,
-
-    /// <summary>The shell hook, loading a folder into a terminal.</summary>
-    Hook = 2,
-}
 
 /// <summary>Whether a value prompt offers Use once, and why not when it does not.</summary>
 public enum UseOnceOffer
@@ -67,7 +52,7 @@ public sealed record ValueSaveTarget(string Path, string Title, string Place)
 public sealed record ValueLinkTarget(string Path, string Title, string Place, IReadOnlyList<string> AlsoBrings);
 
 /// <summary>
-/// What a person is shown when an agent, a run or the shell hook needs a value keypaste does not hold: who asks, the project,
+/// What a person is shown when an agent needs a value keypaste does not hold: who asks, the project,
 /// the stage and the variable first, the agent's words apart, and what each answer does. Never a value: only the person types one.
 /// </summary>
 /// <remarks>
@@ -76,16 +61,10 @@ public sealed record ValueLinkTarget(string Path, string Title, string Place, IR
 /// </remarks>
 public sealed record ValuePrompt
 {
-    /// <summary>The longest command line a run's box shows, the same bound a run's own prompt has.</summary>
-    public const int MaximumCommandLength = EnvRequestRules.MaximumCommandLength;
-
-    /// <summary>Who asks.</summary>
-    public required ValueRequester Requester { get; init; }
-
     /// <summary>Who the requester line names and the app it runs in.</summary>
     public required RequesterIdentity Identity { get; init; }
 
-    /// <summary>The client's asserted name for an agent, sanitized; the runner's or hook's name otherwise.</summary>
+    /// <summary>The client's asserted name , sanitized.</summary>
     public required string Client { get; init; }
 
     /// <summary>The bridge's label, sanitized, or null.</summary>
@@ -106,7 +85,7 @@ public sealed record ValuePrompt
     /// <summary>Whether the stage is protected, which the prompt says, and why no other stage's value is offered for it.</summary>
     public bool Protected { get; init; }
 
-    /// <summary>The agent's reason, sanitized and capped, untrusted; empty for a run or the hook.</summary>
+    /// <summary>The agent's reason, sanitized and capped, untrusted.</summary>
     public string Reason { get; init; } = string.Empty;
 
     /// <summary>Whether the reason was cut short.</summary>
@@ -114,12 +93,6 @@ public sealed record ValuePrompt
 
     /// <summary>Whether anything the requester sent had to be scrubbed.</summary>
     public bool WasAltered { get; init; }
-
-    /// <summary>A run's command line, sanitized, which its box shows; empty for an agent or the hook.</summary>
-    public string Command { get; init; } = string.Empty;
-
-    /// <summary>The folder a run starts in or the hook loads, sanitized; empty for an agent.</summary>
-    public string Directory { get; init; } = string.Empty;
 
     /// <summary>Whether Use once is offered, and why not.</summary>
     public UseOnceOffer UseOnce { get; init; }
@@ -160,7 +133,6 @@ public sealed record ValuePrompt
 
         return new ValuePrompt
         {
-            Requester = ValueRequester.Agent,
             Identity = asked.Identity,
             Client = asked.Client,
             Label = asked.Label,
@@ -174,41 +146,6 @@ public sealed record ValuePrompt
             WasAltered = asked.ReasonWasAltered || (item.Length > 0 && asked.EntryWasAltered) || shownProject.WasAltered || shownStage.WasAltered || shownVariable.WasAltered,
         };
     }
-
-    /// <summary>A prompt for a run's or the shell hook's missing variable.</summary>
-    /// <param name="requester"><see cref="ValueRequester.Run"/> or <see cref="ValueRequester.Hook"/>.</param>
-    /// <param name="identity">Who the requester line names.</param>
-    /// <param name="project">The project.</param>
-    /// <param name="stage">The stage.</param>
-    /// <param name="variable">The variable.</param>
-    /// <param name="command">A run's command, or empty for the hook.</param>
-    /// <param name="directory">The folder it runs in or loads.</param>
-    /// <returns>The prompt, with nothing offered yet.</returns>
-    public static ValuePrompt ForTerminal(ValueRequester requester, RequesterIdentity identity, string project, string stage, string variable, string command, string directory)
-    {
-        ArgumentNullException.ThrowIfNull(identity);
-        ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(stage);
-        ArgumentNullException.ThrowIfNull(variable);
-        ArgumentNullException.ThrowIfNull(command);
-        ArgumentNullException.ThrowIfNull(directory);
-
-        var shownCommand = DisplayTextSanitizer.Sanitize(command, MaximumCommandLength);
-
-        return new ValuePrompt
-        {
-            Requester = requester,
-            Identity = identity,
-            Client = identity.Agent,
-            Project = EntryNameSanitizer.Sanitize(project).Text,
-            Stage = EntryNameSanitizer.Sanitize(stage).Text,
-            Variable = EntryNameSanitizer.Sanitize(variable, CredentialFields.MaximumFieldLength).Text,
-            Protected = EnvProfileNames.IsProtected(stage),
-            Command = shownCommand.Text,
-            Directory = DisplayTextSanitizer.Sanitize(directory, EnvRequestRules.MaximumDirectoryLength).Text,
-            WasAltered = shownCommand.WasAltered,
-        };
-    }
 }
 
 /// <summary>The person's answer to a value prompt: what to do, the value they typed for Use once or a save, and the item they chose.</summary>
@@ -218,7 +155,6 @@ public sealed record ValuePrompt
 /// <param name="Target">The index of the save or link target, or of the suggestion, they chose, or null.</param>
 public readonly record struct ValueAnswer(ApprovalAnswer Answer, ValueAction Action, string? Value, int? Target)
 {
-
     /// <summary>A value prompt nobody could be shown.</summary>
     public static ValueAnswer NoChannel { get; } = new(ApprovalAnswer.NoChannel, ValueAction.None, null, null);
 

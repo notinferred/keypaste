@@ -612,7 +612,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
         await model.ConfirmCommand.PressAsync();
 
-        Assert.EndsWith(trusted, model.Message, StringComparison.Ordinal);
+        Assert.EndsWith(trusted + " Enter /mcp reload in Gemini CLI to load it.", model.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -707,7 +707,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
         Assert.Equal("""{"mcpServers": {"other": {"command": "other"}}}""", File.ReadAllText(file));
         Assert.Equal(seed, File.ReadAllText(backup));
         Assert.Equal(
-            "Disconnected. Cursor can no longer start keypaste for this vault. Restart Cursor to load it.",
+            "Disconnected. Cursor can no longer start keypaste for this vault. Restart Cursor to finish.",
             model.Message);
     }
 
@@ -1059,32 +1059,19 @@ public sealed class ConnectClientViewModelTests : IDisposable
                 }
 
                 var tool = (string?)message["params"]?["name"];
-                if (tool == "request_credential")
+                if (tool == "ask")
                 {
-                    AskedFor = (string?)message["params"]!["arguments"]!["entry"];
+                    AskedFor = (string?)message["params"]!["arguments"]!["ids"]![0];
                 }
 
                 JsonObject result = tool switch
                 {
-                    "list_entry_names" => new JsonObject
+                    "find" => Said(new JsonObject
                     {
-                        ["structuredContent"] = new JsonObject
-                        {
-                            ["entries"] = new JsonArray([.. _listed.Select((name, i) => (JsonNode)new JsonObject
-                            {
-                                ["handle"] = $"k1_{i}",
-                                ["group"] = name[..name.LastIndexOf('/')],
-                                ["name"] = name[(name.LastIndexOf('/') + 1)..],
-                                ["fields"] = new JsonArray(new JsonObject { ["name"] = "password", ["type"] = "secret", ["release"] = "value" }),
-                                ["tags"] = new JsonArray(),
-                            })]),
-                        },
-                    },
-                    "request_credential" => new JsonObject
-                    {
-                        ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = _secret }),
-                        ["structuredContent"] = new JsonObject { ["value"] = _secret },
-                    },
+                        ["projects"] = new JsonArray(),
+                        ["items"] = new JsonArray([.. _listed.Select((name, i) => (JsonNode)new JsonObject { ["id"] = $"k2_{i}", ["name"] = name, ["fields"] = new JsonArray("password") })]),
+                    }.ToJsonString()),
+                    "ask" => Allowed(),
                     _ => new JsonObject(),
                 };
 
@@ -1092,6 +1079,15 @@ public sealed class ConnectClientViewModelTests : IDisposable
             }
 
             Ended = true;
+        }
+
+        private static JsonObject Said(string text) => new() { ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }) };
+
+        private static JsonObject Allowed()
+        {
+            var answer = Said(_secret);
+            answer["_meta"] = new JsonObject { [McpCheckStatus.Key] = McpCheckStatus.Allowed };
+            return answer;
         }
 
         public void Dispose()

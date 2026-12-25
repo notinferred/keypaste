@@ -253,6 +253,11 @@ public sealed partial class SessionValues
             return ValueSurvey.Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see through this bridge");
         }
 
+        if (entry is null && SaveRequestRules.NameRefusal(name) is { } named)
+        {
+            return ValueSurvey.Refused(AuditMethod.InvalidRequest, named);
+        }
+
         var survey = new ValueSurvey(ValueHolding.Missing) { Item = TerminalEdit.PathOf(name), Variable = field };
         var holds = entry is not null && (string.Equals(field, SaveRequestRules.Password, StringComparison.Ordinal)
             ? entry.Password.Length > 0
@@ -424,6 +429,13 @@ public sealed partial class SessionValues
             lifetime,
             open =>
             {
+                // The question may have stayed open for a while, and the person was told that nothing held it.
+                if (Holder(open, survey.Project, survey.Stage, survey.Variable) is not null)
+                {
+                    refusal = "it was given a value while you were asked";
+                    return false;
+                }
+
                 if (edit(open) is not { } change)
                 {
                     refusal = "the other stage no longer holds the value";

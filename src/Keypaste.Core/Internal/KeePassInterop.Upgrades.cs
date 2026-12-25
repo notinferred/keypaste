@@ -27,19 +27,26 @@ internal sealed partial class KeePassInterop
     /// Converts, in memory, every shape an earlier format or another program wrote into the current one and writes the current format
     /// version: retired type tokens and kind names, untyped fields, variables leaving home items with the records and references naming them, and an ID for each project, stage and tagged item.
     /// </summary>
+    /// <param name="into">The vault this copy is to be merged into, or null (<see cref="SplitHomeItems"/>).</param>
     /// <returns>What changed.</returns>
-    internal VaultShapeChanges ConvertShapes()
+    /// <remarks>
+    /// Nothing here is a person's edit, so nothing here is dated now, which would make an old copy's names, notes and records the later ones
+    /// in a merge: every group keeps its times, the vault's own only a second later so the version reaches another copy.
+    /// </remarks>
+    internal VaultShapeChanges ConvertShapes(KeePassInterop? into = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        List<(PwGroup Group, DateTime Changed, DateTime Used)> times = GroupsOf(_database).ConvertAll(group => (group, group.LastModificationTime, group.LastAccessTime));
         var earlier = (FormatVersion ?? 0) < VaultFormat.Current;
+        var adopted = AdoptUpgradeBin();
         var seeds = earlier ? ReadProjectIdSeeds() : null;
         var renamed = RenameRetiredTokens();
         var kinds = RenameFormerKinds();
         var typed = GuessUntypedFields();
-        var split = SplitHomeItems();
+        var split = SplitHomeItems(into);
         List<SplitVariable> followed = [.. split.Moved, .. split.Settled];
-        Projects.ProjectRecords.FollowSplit(ReadProjectRecords(), followed, WriteProjectRecord);
+        Projects.ProjectRecords.FollowSplit(ReadProjectRecords(), followed, WriteConvertedRecord);
         var references = FollowSplitReferences(followed);
 
         if (seeds is not null)
@@ -49,7 +56,38 @@ internal sealed partial class KeePassInterop
 
         WriteFormatVersion();
 
-        return new VaultShapeChanges(earlier, renamed, typed, split.Moved.Count, split.Retired, references) { KindsRenamed = kinds, Moved = split.Moved, InTrash = split.InTrash };
+        foreach (var (group, changed, used) in times)
+        {
+            group.LastModificationTime = changed;
+            group.LastAccessTime = used;
+        }
+
+        if (earlier)
+        {
+            _database.RootGroup.LastModificationTime = After([_database.RootGroup.LastModificationTime]);
+        }
+
+        return new VaultShapeChanges(earlier, renamed, typed, split.Moved.Count, split.Retired, references) { KindsRenamed = kinds, Moved = split.Moved, EnvRecorded = split.Recorded, TrashAdopted = adopted };
+    }
+
+    /// <summary>Writes a project's record as the upgrade does (<see cref="WriteProjectRecord"/>), one it changes dated a second after the version before.</summary>
+    private bool WriteConvertedRecord(Guid? entry, string title, IReadOnlyDictionary<string, string> fields)
+    {
+        PwEntry? kept = entry is { } id ? _database.RootGroup.FindEntry(ToPwUuid(id), true) : null;
+        DateTime? before = kept?.LastModificationTime;
+
+        if (!WriteProjectRecord(entry, title, fields))
+        {
+            return false;
+        }
+
+        if (kept is not null && before is { } changed)
+        {
+            kept.LastModificationTime = changed;
+            MarkConverted(kept);
+        }
+
+        return true;
     }
 
     /// <summary>Whether the vault holds a shape only an earlier format wrote: a retired field-type token, in any entry or revision, or a home item holding a variable.</summary>
@@ -336,9 +374,9 @@ internal sealed partial class KeePassInterop
         return title;
     }
 
-    /// <summary>The item in the group, other than the home item, that already holds the variable as its own and is in every one of the home item's stages, or null.</summary>
-    private static PwEntry? OwnItemOf(PwGroup group, PwEntry home, string name, HashSet<string> stages) =>
-        group.Entries.FirstOrDefault(entry => !ReferenceEquals(entry, home)
+    /// <summary>Each item in the group, other than the home item, that holds the variable as its own and is in every one of the home item's stages.</summary>
+    private static IEnumerable<PwEntry> OwnItemsOf(PwGroup group, PwUuid home, string name, HashSet<string> stages) =>
+        group.Entries.Where(entry => !entry.Uuid.Equals(home)
             && entry.Strings.Exists(name)
             && EnvConvention.IsVariableField(name, entry.Strings.ReadSafe(PwDefs.TitleField))
             && !HomeItems.IsHomeTitle(entry.Strings.ReadSafe(PwDefs.TitleField))
@@ -352,7 +390,8 @@ internal sealed partial class KeePassInterop
     /// <summary>Every live item outside keypaste's own records and the Trash.</summary>
     private IEnumerable<PwEntry> LiveEntries()
     {
+        PwGroup? bin = Bin();
         return _database.RootGroup.GetEntries(true).Where(entry =>
-            entry.ParentGroup is { } group && !IsInBin(group) && !ReservedGroups.IsReserved(PathOf(group) ?? string.Empty));
+            entry.ParentGroup is { } group && !IsRecycled(entry, bin) && !ReservedGroups.IsReserved(PathOf(group) ?? string.Empty));
     }
 }

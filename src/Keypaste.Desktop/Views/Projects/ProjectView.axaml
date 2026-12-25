@@ -1,0 +1,150 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:shell="using:Keypaste.Desktop.Views.Shell"
+             xmlns:shellvm="using:Keypaste.Desktop.ViewModels.Shell"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.ProjectView"
+             x:DataType="vm:EnvProjectViewModel">
+
+  <!-- One project: its name over its three pages, Values first, which is the table; and, while anything waits to be saved,
+       the bar that saves it. -->
+  <DockPanel Classes="project">
+    <Grid x:Name="ProjectHead" DockPanel.Dock="Top" Classes="project-head" ColumnDefinitions="*,Auto">
+      <Panel HorizontalAlignment="Left">
+        <TextBlock x:Name="ProjectTitle" Classes="project-title mono" Text="{Binding DisplayName}" IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsSidebar, FallbackValue=True}" />
+        <!-- Over the rail, which lists no projects, the name opens their menu. -->
+        <Panel IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsRail, FallbackValue=False}">
+          <projects:ProjectSwitcher x:Name="Switcher" DataContext="{Binding $parent[projects:EnvSetsView].DataContext}" />
+        </Panel>
+      </Panel>
+      <StackPanel Grid.Column="1" Classes="project-tabs">
+        <ToggleButton x:Name="ValuesTab" Classes="project-tab" IsChecked="{Binding ShowsValues, Mode=OneWay}" Command="{Binding ShowPageCommand}" CommandParameter="{x:Static vm:ProjectPage.Values}">
+          <StackPanel Classes="icon-words">
+            <ctl:KpIcon Icon="braces" />
+            <TextBlock Text="{x:Static res:Strings.Values}" />
+          </StackPanel>
+        </ToggleButton>
+        <ToggleButton x:Name="HereTab" Classes="project-tab" IsChecked="{Binding ShowsHere, Mode=OneWay}" Command="{Binding ShowPageCommand}" CommandParameter="{x:Static vm:ProjectPage.Here}" AutomationProperties.Name="{Binding Files.PageLabel}">
+          <StackPanel Classes="icon-words">
+            <ctl:KpIcon Icon="laptop" />
+            <TextBlock Text="{x:Static res:Strings.OnThisComputer}" />
+            <Border Classes="needs-dot" IsVisible="{Binding Files.NeedsYou}" ToolTip.Tip="{x:Static res:Strings.NeedsYou}" />
+          </StackPanel>
+        </ToggleButton>
+        <ToggleButton x:Name="AgentsTab" Classes="project-tab" IsChecked="{Binding ShowsAgents, Mode=OneWay}" Command="{Binding ShowPageCommand}" CommandParameter="{x:Static vm:ProjectPage.Agents}">
+          <StackPanel Classes="icon-words">
+            <ctl:KpIcon Icon="shield" />
+            <TextBlock Text="{x:Static res:Strings.Agents}" />
+          </StackPanel>
+        </ToggleButton>
+      </StackPanel>
+    </Grid>
+
+    <!-- What waits to be saved: how many changes, which they are on a press, and the two answers. -->
+    <Border x:Name="ChangesBar" DockPanel.Dock="Bottom" Classes="changes-bar" DataContext="{Binding Table}" x:DataType="vm:ProjectTableViewModel" IsVisible="{Binding HasChanges}"
+            AutomationProperties.Name="{x:Static res:Strings.UnsavedChanges}">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+        <ToggleButton x:Name="ChangesCount" Classes="ghost changes-count" IsChecked="{Binding ShowsChanges, Mode=TwoWay}" ToolTip.Tip="{x:Static res:Strings.ShowTheChanges}">
+          <StackPanel Classes="icon-words">
+            <Border Classes="changes-dot" />
+            <TextBlock Text="{Binding ChangesLabel}" />
+            <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+          </StackPanel>
+        </ToggleButton>
+        <Button x:Name="DiscardChanges" Grid.Column="2" Classes="ghost" Content="{x:Static res:Strings.Discard}" Command="{Binding DiscardCommand}" />
+        <Button x:Name="SaveChanges" Grid.Column="3" Classes="primary" Classes.busy="{Binding IsSaving}" Content="{x:Static res:Strings.Save}" Command="{Binding SaveCommand}" />
+        <Popup x:Name="ChangesList" PlacementTarget="{Binding #ChangesCount}" Placement="TopEdgeAlignedLeft" VerticalOffset="{StaticResource KpChangesListRise}" IsLightDismissEnabled="True"
+               OverlayDismissEventPassThrough="False" IsOpen="{Binding ShowsChanges, Mode=TwoWay}">
+          <Border Classes="popover changes-list" ctl:FormKeys.Cancel="{Binding CloseChangesCommand}">
+            <projects:TableChangesView />
+          </Border>
+        </Popup>
+      </Grid>
+    </Border>
+    <ctl:Note x:Name="ChangesLoosening" DockPanel.Dock="Bottom" Classes="warn changes-note" DataContext="{Binding Table}" x:DataType="vm:ProjectTableViewModel" IsVisible="{Binding HasLoosening}">
+      <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+        <TextBlock Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{Binding Loosening}" ctl:Announcer.Says="{Binding Loosening}" />
+      </Grid>
+    </ctl:Note>
+
+    <Panel>
+      <DockPanel x:Name="ValuesPage" DataContext="{Binding Table}" x:DataType="vm:ProjectTableViewModel" IsVisible="{Binding $parent[projects:ProjectView].((vm:EnvProjectViewModel)DataContext).ShowsValues, FallbackValue=False}"
+                 ctl:PasteAnywhere.Command="{Binding PasteCommand}">
+        <!-- An empty project asks for its .env before anything else. -->
+        <Panel DockPanel.Dock="Top" IsVisible="{Binding IsEmpty}" Classes="project-empty">
+          <Rectangle Classes="drop-env" />
+          <StackPanel Classes="drop-env-words">
+            <Border Classes="file-tile large">
+              <ctl:KpIcon Icon="file" />
+            </Border>
+            <TextBlock Classes="drop-env-title" ctl:MachineRuns.InText="True" Text="{x:Static res:Strings.DropYourEnvHere}" />
+            <TextBlock Classes="drop-env-line" Text="{x:Static res:Strings.OrPasteIt}" />
+            <StackPanel Classes="drop-env-choices">
+              <Button x:Name="ChooseEnvFile" Classes="primary" Content="{x:Static res:Strings.ChooseAFile}" Command="{Binding $parent[projects:ProjectView].((vm:EnvProjectViewModel)DataContext).ImportFileCommand, FallbackValue={x:Null}}" />
+              <Button x:Name="TypeAKey" Classes="ghost" Content="{x:Static res:Strings.TypeAKey}" Command="{Binding AddKeyCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Panel>
+
+        <ctl:TwoEnds x:Name="TableTools" DockPanel.Dock="Top" Classes="table-tools" IsVisible="{Binding ShowsTable}">
+          <StackPanel Classes="tools">
+            <ctl:SearchField x:Name="FindKey" Classes="find-key" Classes.narrow="{Binding IsNarrow}" Text="{Binding Query}" PlaceholderText="{x:Static res:Strings.FindAKey}" AutomationProperties.Name="{x:Static res:Strings.FindAKey}" />
+            <Border Classes="table-filter" AutomationProperties.Name="{x:Static res:Strings.WhichKeysShow}">
+              <StackPanel Orientation="Horizontal">
+                <ToggleButton x:Name="ShowAll" Classes="table-tab" Content="{x:Static res:Strings.AllKeys}" IsChecked="{Binding ShowsAll, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.All}" />
+                <ToggleButton x:Name="ShowMissing" Classes="table-tab" IsChecked="{Binding ShowsMissing, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.Missing}" AutomationProperties.Name="{Binding MissingLabel}">
+                  <StackPanel Classes="tab-count">
+                    <TextBlock Text="{x:Static res:Strings.ValueMissing}" />
+                    <TextBlock Classes="missing-count" Text="{Binding MissingCount}" IsVisible="{Binding HasMissing}" />
+                  </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="ShowSame" Classes="table-tab" Content="{x:Static res:Strings.SameSecret}" IsVisible="{Binding HasSeveral}" IsChecked="{Binding ShowsSame, Mode=OneWay}" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:TableFilter.SameSecret}" />
+              </StackPanel>
+            </Border>
+            <Button x:Name="ChooseEnvironments" Classes="ghost" IsVisible="{Binding !IsNarrow}">
+              <StackPanel Classes="icon-words">
+                <TextBlock Text="{Binding EnvironmentsLabel}" />
+                <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+              </StackPanel>
+              <Button.Flyout>
+                <ctl:Popover Placement="BottomEdgeAlignedLeft" VerticalOffset="{StaticResource KpTablePopoverGap}">
+                  <projects:EnvironmentsMenu />
+                </ctl:Popover>
+              </Button.Flyout>
+            </Button>
+          </StackPanel>
+          <StackPanel Classes="tools">
+            <Button x:Name="ImportEnv" Classes="ghost" Command="{Binding $parent[projects:ProjectView].((vm:EnvProjectViewModel)DataContext).ImportFileCommand, FallbackValue={x:Null}}">
+              <StackPanel Classes="icon-words">
+                <ctl:KpIcon Icon="upload" />
+                <TextBlock Text="{x:Static res:Strings.ImportEnv}" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="NewKey" Classes.primary="{Binding AsksForAKey}" Command="{Binding AddKeyCommand}">
+              <StackPanel Classes="icon-words">
+                <ctl:KpIcon Icon="plus" />
+                <TextBlock Text="{x:Static res:Strings.NewKeyLabel}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </ctl:TwoEnds>
+
+        <Grid Classes="table-area" RowDefinitions="Auto,*" IsVisible="{Binding ShowsTable}">
+          <projects:TableGrid x:Name="Table" Grid.RowSpan="2" VerticalAlignment="Top" />
+          <StackPanel x:Name="NothingShows" Grid.Row="1" Classes="table-nothing" IsVisible="{Binding HasNothing}">
+            <ctl:KpIcon Classes="success" Icon="check" IsVisible="{Binding NothingIsGood}" />
+            <TextBlock Text="{Binding Nothing}" ctl:Announcer.Says="{Binding Nothing}" />
+            <Button x:Name="AddNamed" Content="{Binding OfferedNameLabel}" Command="{Binding AddKeyCommand}" CommandParameter="{Binding OfferedName}" IsVisible="{Binding OffersName}" />
+            <Button x:Name="ShowAllKeys" Content="{x:Static res:Strings.ShowAllKeys}" Command="{Binding ShowAllKeysCommand}" IsVisible="{Binding OffersAllKeys}" />
+          </StackPanel>
+        </Grid>
+      </DockPanel>
+      <projects:OnThisComputerView x:Name="HerePage" DataContext="{Binding Files}" IsVisible="{Binding $parent[projects:ProjectView].((vm:EnvProjectViewModel)DataContext).ShowsHere, FallbackValue=False}" />
+      <projects:ProjectAgentsView x:Name="AgentsPage" DataContext="{Binding Agents}" IsVisible="{Binding $parent[projects:ProjectView].((vm:EnvProjectViewModel)DataContext).ShowsAgents, FallbackValue=False}" />
+    </Panel>
+  </DockPanel>
+</UserControl>

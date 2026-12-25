@@ -53,20 +53,6 @@ public sealed class ValuePromptTests
             ],
         };
 
-    internal static ValuePrompt RunPrompt() =>
-        ValuePrompt.ForTerminal(ValueRequester.Run, new RequesterIdentity("keypaste run", "Terminal") { Pid = 4182 }, "myapp", "dev", "STRIPE_KEY", "npm run seed", "~/code/myapp") with
-        {
-            SaveTargets = [new ValueSaveTarget(string.Empty, ".env.dev", "env › myapp")],
-            LinkTargets = [new ValueLinkTarget("Personal/Work/Payments", "Payments", "Personal › Work", [])],
-        };
-
-    internal static ValuePrompt HookPrompt() =>
-        ValuePrompt.ForTerminal(ValueRequester.Hook, new RequesterIdentity("keypaste hook", "Terminal"), "myapp", "dev", "STRIPE_KEY", string.Empty, "~/code/myapp") with
-        {
-            SaveTargets = [new ValueSaveTarget(string.Empty, ".env.dev", "env › myapp")],
-            LinkTargets = [new ValueLinkTarget("Personal/Work/Payments", "Payments", "Personal › Work", [])],
-        };
-
     internal static StageReuseOffer Offer() =>
         StageReuseOffer.For(AgentPrompt("staging") with { Reason = "Running the staging smoke tests; they call Stripe's test API." }, "dev", "Stripe (test)");
 
@@ -241,51 +227,6 @@ public sealed class ValuePromptTests
             Assert.Contains("may not run commands", Text(window, "NoUseOnceText"), StringComparison.Ordinal);
             Assert.Equal("claude-code never receives what you type here.", Text(window, "NeverText"));
             Click(window, "Deny");
-        });
-
-    [Fact]
-    public Task A_run_s_prompt_shows_its_command_in_a_box_where_an_agent_s_words_would_be() =>
-        HeadlessSession.On(async () =>
-        {
-            var (channel, shown) = Channel();
-
-            var asking = channel.AskForValueAsync(RunPrompt(), Token).AsTask();
-            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
-            var window = shown[0];
-
-            Assert.Equal("Run this command with a value for STRIPE_KEY?", Text(window, "QuestionText"));
-            Assert.Equal("Use once: this command gets it this time and keypaste keeps nothing.", Text(window, "ConsequenceText"));
-            Assert.StartsWith("Run npm run seed with a value for STRIPE_KEY?", Assert.IsType<ValuePromptViewModel>(window.DataContext).Opening, StringComparison.Ordinal);
-            Assert.Equal("$ npm run seed", Text(window, "BoxText"));
-            Assert.Equal("in ~/code/myapp", Text(window, "BoxFolderText"));
-            var requester = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "HeadText");
-            Assert.Equal("keypaste run wants a value \u00b7 Terminal \u00b7 pid 4182", string.Concat(requester.TextLayout.TextLines.SelectMany(drawn => drawn.TextRuns).Select(run => run.Text.ToString())));
-            Assert.True(window.FindControl<Button>("LinkStep")!.IsVisible);
-            Assert.False(window.FindControl<StackPanel>("Says")!.IsVisible);
-            Assert.Equal("Only this command gets it.", Text(window, "NeverText"));
-            AssertNothingFocused(window, "the prompt opened with a control focused");
-            Click(window, "Deny");
-
-            Assert.Equal(ApprovalAnswer.Denied, (await asking.WaitAsync(_wait, Token)).Answer);
-        });
-
-    [Fact]
-    public Task The_hook_s_prompt_calls_its_primary_use_in_this_terminal() =>
-        HeadlessSession.On(async () =>
-        {
-            var (channel, shown) = Channel();
-
-            var asking = channel.AskForValueAsync(HookPrompt(), Token).AsTask();
-            await PromptedApp.InFrontAsync(_clock, () => shown.Count == 1 && IsInFront(shown[0]));
-            var window = shown[0];
-
-            Assert.Equal("Load STRIPE_KEY into this terminal?", Text(window, "QuestionText"));
-            Assert.Equal("Use in this terminal", window.FindControl<Button>("AllowOnce")!.Content);
-            Assert.Equal("Only this terminal gets it.", Text(window, "NeverText"));
-            Assert.StartsWith("Use in this terminal: it stays until the terminal leaves the folder", Text(window, "ConsequenceText"), StringComparison.Ordinal);
-            Click(window, "Deny");
-
-            Assert.Equal(ApprovalAnswer.Denied, (await asking.WaitAsync(_wait, Token)).Answer);
         });
 
     [Fact]

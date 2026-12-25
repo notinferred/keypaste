@@ -23,7 +23,18 @@ public enum DotEnvNoteKind
 /// <param name="Key">The variable name.</param>
 /// <param name="Value">The value, after quote and escape processing.</param>
 /// <param name="Line">The 1-based line the assignment started on.</param>
-public sealed record DotEnvVariable(string Key, string Value, int Line);
+public sealed record DotEnvVariable(string Key, string Value, int Line)
+{
+    /// <summary>The value with the text that was read as a comment after it, or null when nothing was cut.</summary>
+    public string? Whole { get; init; }
+}
+
+/// <summary>Where one variable stands in a <c>.env</c> file, in its text with CRLF collapsed to LF.</summary>
+/// <param name="Line">The 1-based line the assignment starts on.</param>
+/// <param name="LastLine">The line its value ends on.</param>
+/// <param name="ValueStart">Where its value starts, any opening quote included.</param>
+/// <param name="ValueEnd">Just past its value, any closing quote included.</param>
+internal readonly record struct DotEnvSpan(int Line, int LastLine, int ValueStart, int ValueEnd);
 
 /// <summary>A reason a <c>.env</c> file could not be imported.</summary>
 /// <param name="Line">The 1-based line the problem is on.</param>
@@ -31,7 +42,11 @@ public sealed record DotEnvVariable(string Key, string Value, int Line);
 /// What is wrong, in the shape <c>line 7: ...</c>. Never contains the value or the raw line — see
 /// <see cref="DotEnv"/>.
 /// </param>
-public sealed record DotEnvProblem(int Line, string Message);
+public sealed record DotEnvProblem(int Line, string Message)
+{
+    /// <summary>The last line that isn't read for it: the file's last when a quote is never closed.</summary>
+    public int LastLine { get; init; } = Line;
+}
 
 /// <summary>Something worth telling the user about a variable that was read successfully.</summary>
 /// <param name="Line">The 1-based line the variable is on.</param>
@@ -60,6 +75,9 @@ public sealed class DotEnvDocument
     /// import <b>nothing</b> in that case — see <see cref="DotEnv"/>.
     /// </remarks>
     public IReadOnlyList<DotEnvVariable> Variables { get; }
+
+    /// <summary>Where each of <see cref="Variables"/> stands, in the same order.</summary>
+    internal IReadOnlyList<DotEnvSpan> Spans { get; init; } = [];
 
     /// <summary>Everything wrong with the file, not only the first thing.</summary>
     public IReadOnlyList<DotEnvProblem> Problems { get; }
@@ -243,7 +261,7 @@ public static class DotEnv
     /// matters for callers that decoded the text themselves: otherwise the first key becomes
     /// <c>\uFEFFDATABASE_URL</c> and is rejected for a reason nobody can see.
     /// </remarks>
-    private static string Normalize(string text)
+    internal static string Normalize(string text)
     {
         if (text.StartsWith(ByteOrderMark, StringComparison.Ordinal))
         {
@@ -262,6 +280,7 @@ public static class DotEnv
     private sealed class Scanner(string text)
     {
         private readonly List<DotEnvVariable> _variables = [];
+        private readonly List<DotEnvSpan> _spans = [];
         private readonly List<DotEnvProblem> _problems = [];
         private readonly List<DotEnvNote> _notes = [];
         private readonly Dictionary<string, int> _seen = new(StringComparer.Ordinal);
@@ -269,6 +288,10 @@ public static class DotEnv
         private int _index;
         private int _line = 1;
         private int _commentLines;
+        private int _valueStart;
+        private int _valueEnd;
+        private int _valueLine;
+        private string? _whole;
 
         internal DotEnvDocument Run()
         {
@@ -277,19 +300,18 @@ public static class DotEnv
                 ReadAssignment();
             }
 
-            return new DotEnvDocument(_variables, _problems, _notes, _commentLines);
+            return new DotEnvDocument(_variables, _problems, _notes, _commentLines) { Spans = _spans };
         }
 
         private void ReadAssignment()
         {
-            int startLine = _line;
-
             SkipBlanks();
             if (_index >= text.Length)
             {
                 return;
             }
 
+            int startLine = _line;
             int keyStart = _index;
             SkipToEndOfLine();
             string statement = text[keyStart.._index];
@@ -338,7 +360,8 @@ public static class DotEnv
             }
 
             _seen[key] = startLine;
-            _variables.Add(new DotEnvVariable(key, value, startLine));
+            _variables.Add(new DotEnvVariable(key, value, startLine) { Whole = _whole });
+            _spans.Add(new DotEnvSpan(startLine, _valueLine, _valueStart, _valueEnd));
 
             if (LooksInterpolated(value))
             {
@@ -350,8 +373,10 @@ public static class DotEnv
         private bool TryReadValue(string key, int startLine, out string value)
         {
             value = string.Empty;
+            _whole = null;
 
             SkipSpaces();
+            _valueStart = _index;
 
             char quote = _index < text.Length ? text[_index] : '\n';
             if (quote is '\'' or '"' or '`')
@@ -361,6 +386,7 @@ public static class DotEnv
             }
 
             value = ReadUnquoted(key, startLine);
+            _valueLine = startLine;
             SkipNewLine();
             return true;
         }
@@ -417,6 +443,8 @@ public static class DotEnv
         private bool TryFinishQuoted(string key, StringBuilder builder, int startLine, out string value)
         {
             value = string.Empty;
+            _valueEnd = _index;
+            _valueLine = _line;
 
             SkipSpaces();
 
@@ -473,8 +501,10 @@ public static class DotEnv
             {
                 _notes.Add(new DotEnvNote(startLine, key, DotEnvNoteKind.InlineCommentRemoved));
                 SkipToEndOfLine();
+                _whole = text[start.._index].Trim();
             }
 
+            _valueEnd = start + raw.TrimEnd().Length;
             return raw.Trim();
         }
 
@@ -532,7 +562,10 @@ public static class DotEnv
         }
 
         private void Fail(int line, string message) =>
-            _problems.Add(new DotEnvProblem(line, Invariant($"line {line}: {message}")));
+            _problems.Add(new DotEnvProblem(line, Invariant($"line {line}: {message}"))
+            {
+                LastLine = _index > 0 && text[_index - 1] == '\n' ? _line - 1 : _line,
+            });
 
         /// <summary>Strips a leading <c>export</c> keyword, which must be followed by whitespace.</summary>
         /// <remarks>

@@ -495,27 +495,24 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
-    /// <summary>The folders this computer allowed to use the open vault's projects, read and written through this session, or null while locked.</summary>
-    /// <param name="vault">The vault borrowed for the read the caller is in.</param>
-    /// <returns>The allows.</returns>
-    internal Core.Projects.FolderAllowances? FoldersOf(Vault vault) =>
-        Identity is { } identity && LifetimeNow() is { } lifetime
-            ? Core.Projects.FolderAllowances.For(_home, identity, () => vault, SavesFolders(lifetime), FoldersNotKept(lifetime, identity))
+    /// <summary>The project folders whose <c>.env</c> this unlock's vault keeps up to date, or null while locked. The answer ends with the unlock.</summary>
+    internal Core.Projects.KeptEnvFiles? EnvFiles()
+    {
+        return Identity is { } identity && LifetimeNow() is { } lifetime
+            ? new Core.Projects.KeptEnvFiles(
+                _home, identity, () => UnlockedFor(lifetime), SavesFolders(lifetime), Append, new Core.Processes.SystemProcessRunner(), _clock,
+                Core.Audit.AuditClient.Of(Core.Audit.AuditActor.Person, SessionHost.Surface, CoreInfo.Version, null), lifetime.Id)
             : null;
 
-    /// <summary>A change to a folder choice belongs only to the unlock where the person chose it.</summary>
-    internal Core.Projects.FolderAllowances? FoldersFor(SessionLifetime lifetime) =>
-        Identity is { } identity && UnlockedFor(lifetime) is not null
-            ? Core.Projects.FolderAllowances.For(_home, identity, () => UnlockedFor(lifetime), SavesFolders(lifetime), FoldersNotKept(lifetime, identity))
-            : null;
+        bool Append(Core.Audit.AuditRecord record)
+        {
+            using var log = Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(_home), _clock, out var opened, out _) ? opened : null;
+            return log is not null && log.TryAppend(record, out _);
+        }
+    }
 
-    // The allows say what a lock loses once for a change, which can take two saves.
     private Func<Func<Vault, bool>, Core.Agents.AgentSave> SavesFolders(SessionLifetime lifetime) =>
         edit => SessionHost.Saved(WriteFor(lifetime, edit, changed => changed, lockApart: false, DroppedEdit.Nothing));
-
-    /// <summary>Names the allowed folders in the notice after a lock that lost a change to them.</summary>
-    internal Action FoldersNotKept(SessionLifetime lifetime, VaultIdentity identity) =>
-        () => SayNotSaved(lifetime, DroppedEdit.Of(identity, Resources.Strings.AllowedFolders));
 
     /// <summary>The open vault's identity, or <see langword="null"/> when locked.</summary>
     internal VaultIdentity? Identity

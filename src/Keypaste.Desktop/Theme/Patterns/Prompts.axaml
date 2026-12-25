@@ -166,10 +166,6 @@
   <Style Selector="StackPanel.claim-title-line > TextBlock.facts">
     <Setter Property="MaxWidth" Value="{StaticResource KpCardTitleFactsMaxWidth}" />
   </Style>
-  <!-- A seal that holds, said in the success colour. -->
-  <Style Selector="Run.claim-sealed">
-    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
-  </Style>
   <!-- A name the meta line gives, such as a project or a stage, in the mono as the design sets names. -->
   <Style Selector="Run.claim-meta-name">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
@@ -286,10 +282,6 @@
   <Style Selector="ctl|KpIcon.claim-muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <Style Selector="TextBlock.claim-agent">
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-    <Setter Property="FontWeight" Value="{StaticResource KpWeightStrong}" />
-  </Style>
   <!-- A warning the card gives in its own words, on a line of its own after the ⚠. -->
   <Style Selector="ctl|KpIcon.claim-warn">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
@@ -297,11 +289,6 @@
     <Setter Property="Margin" Value="{StaticResource KpCardMarkMargin}" />
   </Style>
 
-  <!-- A field, item or folder name in a card's line, in the mono. -->
-  <Style Selector="Run.claim-name">
-    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontWeight" Value="{StaticResource KpWeightStrong}" />
-  </Style>
 
   <!-- The agent's words alone: a box exactly two lines tall whatever it says, scrolling past them, so no reason moves the buttons
        (THREATS T-2); the quote's rule at its start is exactly as tall as the words. What keypaste altered is said on the label. -->
@@ -324,23 +311,17 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="TextWrapping" Value="NoWrap" />
   </Style>
-  <!-- The agent's words wrap inside their fixed box and scroll past it; the scroll bar stays in view while they run past the box,
-       so words beyond its two lines never pass unseen (THREATS T-2). -->
-  <Style Selector="ScrollViewer.claim-command">
-    <Setter Property="Height" Value="{StaticResource KpCardCommandHeight}" />
-  </Style>
-  <Style Selector="ScrollViewer.claim-command > StackPanel > TextBlock">
-    <Setter Property="LineHeight" Value="{StaticResource KpCardFactLineHeight}" />
-  </Style>
-  <Style Selector="Border.claim-quote > ScrollViewer, ScrollViewer.claim-command">
+  <Style Selector="Border.claim-quote > ScrollViewer">
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
     <Setter Property="AllowAutoHide" Value="False" />
   </Style>
   <!-- The app's scroll bars hide or stay as the system says, set on each bar (Lists.axaml), which outranks what its scroll viewer says;
        a card's boxes that run past their height keep their own bars in view, so these set the bars themselves. -->
-  <Style Selector="ScrollViewer.claim-command /template/ ScrollBar, Border.claim-quote > ScrollViewer /template/ ScrollBar, Border.claim-facts-box > ScrollViewer /template/ ScrollBar,
-                   ctl|BoxedTable.claim-changes > ScrollViewer /template/ ScrollBar, ctl|BoxedTable.claim-table > ScrollViewer /template/ ScrollBar">
+  <Style Selector="Border.claim-quote > ScrollViewer /template/ ScrollBar,
+                   Border.claim-facts-box > ScrollViewer /template/ ScrollBar,
+                   ctl|BoxedTable.claim-changes > ScrollViewer /template/ ScrollBar,
+                   ctl|BoxedTable.claim-table > ScrollViewer /template/ ScrollBar">
     <Setter Property="AllowAutoHide" Value="False" />
   </Style>
   <Style Selector="TextBlock.claim-reason">
@@ -357,36 +338,14 @@
     <Setter Property="CornerRadius" Value="{StaticResource KpCardBlockRadius}" />
     <Setter Property="Padding" Value="{StaticResource KpCardBlockPad}" />
   </Style>
-  <Style Selector="ctl|TagChip.request-key, ctl|TagChip.supplied-value">
+  <Style Selector="ctl|TagChip.supplied-value">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />
-  </Style>
-  <!-- Keep the full key in the accessible name and tooltip when it does not fit. -->
-  <Style Selector="ctl|TagChip.request-key > TextBlock">
-    <Setter Property="TextWrapping" Value="NoWrap" />
-    <Setter Property="TextTrimming" Value="PrefixCharacterEllipsis" />
-    <Setter Property="MaxWidth" Value="{StaticResource KpCardWidth}" />
   </Style>
   <!-- A supplied value keeps the full line and its reveal control, including while masked. -->
   <Style Selector="ctl|TagChip.supplied-value">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Padding" Value="{StaticResource KpCardTablePad}" />
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
-  </Style>
-  <!-- A file's line against the copy last verified: its sign in a narrow column, removed or added by its ground and its sign's colour. -->
-  <Style Selector="Border.diff-line">
-    <Setter Property="Padding" Value="{StaticResource KpDiffLinePad}" />
-  </Style>
-  <Style Selector="Border.diff-line.removed">
-    <Setter Property="Background" Value="{DynamicResource KpDangerTint}" />
-  </Style>
-  <Style Selector="Border.diff-line.added">
-    <Setter Property="Background" Value="{DynamicResource KpSuccessTint}" />
-  </Style>
-  <Style Selector="Border.diff-line.added > Grid > TextBlock.sign">
-    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
-  </Style>
-  <Style Selector="Border.diff-line.removed > Grid > TextBlock.sign">
-    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
   </Style>
   <Style Selector="ctl|TagChip.diff">
     <Setter Property="Margin" Value="{StaticResource KpDiffTagMargin}" />

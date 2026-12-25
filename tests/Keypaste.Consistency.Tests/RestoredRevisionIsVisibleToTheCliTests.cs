@@ -89,9 +89,8 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
         Assert.Equal(ExitCode.Success, fixture.Run("get", "env/billing/ROTATED", "--field", "ROTATED", "--reveal"));
         Assert.Equal("v1-first", fixture.Cli.Out.Trim());
 
-        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
-        Assert.NotEmpty(fixture.Cli.ProcessLauncher.Started);
-        Assert.Equal("v1-first", fixture.Cli.ProcessLauncher.Environment["ROTATED"]);
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--reveal", "--stdout"));
+        Assert.Equal("v1-first", fixture.Cli.Exported()["ROTATED"]);
     }
 
     private static EntryDetailViewModel Select(Screen screen, string title)

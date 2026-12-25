@@ -23,14 +23,14 @@ public sealed class FieldReferencesTests
     {
         Assert.Equal(written, FieldReferences.To(_stripe, field));
         Assert.True(FieldReferences.TryTarget(written, out var target));
-        Assert.Equal(new ReferenceTarget(_uuid, null, field), target);
+        Assert.Equal(new ReferenceTarget(_uuid, field), target);
     }
 
     [Fact]
     public void A_lower_case_reference_reads_as_the_same_target()
     {
         Assert.True(FieldReferences.TryTarget("{ref:p@i:" + "46c9b1ffbd4abc4bbb260c6190bad20c" + "}", out var target));
-        Assert.Equal(new ReferenceTarget(_uuid, null, "password"), target);
+        Assert.Equal(new ReferenceTarget(_uuid, "password"), target);
     }
 
     [Theory]
@@ -41,7 +41,7 @@ public sealed class FieldReferencesTests
         Assert.Equal(written, FieldReferences.To(_stripe, field));
         Assert.True(FieldReferences.IsReference(written));
         Assert.True(FieldReferences.TryTarget(written, out var target));
-        Assert.Equal(new ReferenceTarget(_uuid, null, field), target);
+        Assert.Equal(new ReferenceTarget(_uuid, field), target);
     }
 
     [Fact]
@@ -59,6 +59,8 @@ public sealed class FieldReferencesTests
     [InlineData("{REF:A@O:needle}")]
     [InlineData("{REF:I@I:" + _uuid + "}")]
     [InlineData("kp://acme-api/dev/STRIPE_KEY")]
+    [InlineData("kp:///work/Stripe")]
+    [InlineData("kp:///work/Stripe#STRIPE_KEY")]
     public void A_reference_that_names_no_one_item_is_a_reference_keypaste_does_not_follow(string value)
     {
         Assert.True(FieldReferences.IsReference(value));
@@ -69,6 +71,7 @@ public sealed class FieldReferencesTests
     [InlineData("{REF:O@I:" + _uuid + "}")]
     [InlineData("see {REF:P@I:" + _uuid + "}")]
     [InlineData("{REF:P@I:" + _uuid + "} ")]
+    [InlineData("kp:///work/Stripe?id=abc#STRIPE_KEY")]
     [InlineData("sk-live-1")]
     public void A_value_that_is_not_a_whole_reference_is_not_one(string value)
     {

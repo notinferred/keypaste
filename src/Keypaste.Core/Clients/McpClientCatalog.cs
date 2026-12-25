@@ -100,8 +100,14 @@ public sealed record McpClient(
     /// <summary>Whether the client starts MCP servers only in folders the person has trusted.</summary>
     public bool StartsOnlyInTrustedFolders { get; init; }
 
-    /// <summary>Whether the client reads its configuration only when it starts.</summary>
-    public bool ReadsAtLaunch { get; init; }
+    /// <summary>How the client can be told not to ask its own question before <c>find</c> and <c>ask</c>; null when it can't be limited to those two.</summary>
+    public McpOwnQuestionFormat? OwnQuestion { get; init; }
+
+    /// <summary>The file <see cref="OwnQuestion"/> is kept in on a machine, or null when the machine doesn't say where.</summary>
+    public Func<McpClientMachine, string?>? OwnQuestionFile { get; init; }
+
+    /// <summary>What makes a client that is already open notice that keypaste was added or removed; null where its documentation names nothing.</summary>
+    public string? LoadStep { get; init; }
 
     /// <summary>The link the client opens to add keypaste itself, which <see cref="McpInstallLink"/> composes.</summary>
     public McpInstallLinkFormat InstallLink { get; init; }
@@ -143,6 +149,8 @@ public sealed record McpClient(
 
     /// <summary>Claude Code's ID.</summary>
     public const string ClaudeCodeId = "claude-code";
+
+    internal const string ClaudeDesktopId = "claude-desktop";
 
     private static McpClientPlatforms Flag(McpClientPlatform platform) => platform switch
     {
@@ -376,6 +384,9 @@ public static class McpClientCatalog
             // The native installer, then the Homebrew cask (code.claude.com/docs/en/setup).
             InstallFolders = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"],
             Configuration = McpConfigLocation.ClaudeCode,
+            LoadStep = "start a new Claude Code session",
+            OwnQuestion = McpOwnQuestionFormat.AllowedTools,
+            OwnQuestionFile = McpConfigLocation.ClaudeCodeSettings,
             Scope = ["--scope", "user"],
             AddOptions = ["--transport", "stdio"],
             Expands = ["${"],
@@ -385,12 +396,18 @@ public static class McpClientCatalog
             // The standalone installer, then the Homebrew cask and npm under Homebrew's or nodejs.org's Node (github.com/openai/codex).
             InstallFolders = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"],
             Configuration = McpConfigLocation.Codex,
+            LoadStep = "start a new Codex session",
+            OwnQuestion = McpOwnQuestionFormat.ToolTables,
+            OwnQuestionFile = McpConfigLocation.Codex.PathOn,
         },
         new("gemini-cli", "Gemini CLI", McpWiring.OwnCli, "gemini")
         {
             // npm under Homebrew's or nodejs.org's Node and Homebrew, then MacPorts (github.com/google-gemini/gemini-cli).
             InstallFolders = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"],
             Configuration = McpConfigLocation.GeminiCli,
+            LoadStep = "enter /mcp reload in Gemini CLI",
+            OwnQuestion = McpOwnQuestionFormat.PolicyFile,
+            OwnQuestionFile = McpConfigLocation.GeminiPolicy,
             Scope = ["--scope", "user"],
             ProgramBeforeSeparator = true,
             Expands = ["$"],
@@ -402,6 +419,9 @@ public static class McpClientCatalog
             // Its install script, then the Homebrew cask devin-cli (docs.devin.ai).
             InstallFolders = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"],
             Configuration = McpConfigLocation.Devin,
+            LoadStep = "start a new Devin session",
+            OwnQuestion = McpOwnQuestionFormat.AllowedTools,
+            OwnQuestionFile = McpConfigLocation.DevinSettings,
             Scope = ["-s", "user"],
             Expands = ["${"],
         },
@@ -417,18 +437,18 @@ public static class McpClientCatalog
         new("cursor", "Cursor", McpWiring.ConfigFile, Executable: null)
         {
             Configuration = McpConfigLocation.Cursor,
+            LoadStep = "restart Cursor",
             Launcher = "cursor",
             MacApp = "Cursor.app",
             Expands = ["${"],
-            ReadsAtLaunch = true,
             InstallLink = McpInstallLinkFormat.Cursor,
         },
-        new("claude-desktop", "Claude Desktop", McpWiring.ConfigFile, Executable: null)
+        new(McpClient.ClaudeDesktopId, "Claude Desktop", McpWiring.ConfigFile, Executable: null)
         {
             Platforms = McpClientPlatforms.Windows | McpClientPlatforms.MacOS,
             Configuration = McpConfigLocation.ClaudeDesktop,
+            LoadStep = "restart Claude Desktop",
             MacApp = "Claude.app",
-            ReadsAtLaunch = true,
         },
     ];
 

@@ -9,7 +9,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// Splitting a <c>.env</c> item of keypaste 1.0.2 into one item per variable, on copies of one vault upgraded apart and merged, or edited by
-/// an older keypaste after the split: every copy makes the same items, the later value is the one in use and the other stays in history.
+/// an older keypaste after the split: every copy makes the same items, whose values stay in use, and what differs is listed or, between two upgraded copies, on two items.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class VaultSplitTests : IDisposable
@@ -119,9 +119,9 @@ public sealed class VaultSplitTests : IDisposable
         Assert.Equal(("foo-1", Day(4)), Current(A, "FOO"));
     }
 
-    /// <summary>B's unchanged BAR once carried the day B changed FOO, so A's newer BAR lost to the old one.</summary>
+    /// <summary>Both copies' upgrades took one BAR, so the value set since stays; they took two values of FOO, so a run asks for one of them.</summary>
     [Fact]
-    public void A_value_changed_on_an_upgraded_copy_beats_the_old_one_on_a_copy_whose_other_variable_changed_later()
+    public void Two_values_two_upgrades_took_are_both_live_and_a_value_set_since_beats_the_one_both_took()
     {
         Upgrade(A, 2);
         Set(A, 2, _bar, "bar-2");
@@ -130,10 +130,15 @@ public sealed class VaultSplitTests : IDisposable
 
         InEitherOrder((path, report) =>
         {
-            Assert.Equal(("bar-2", "foo-3"), (Current(path, "BAR").Value, Current(path, "FOO").Value));
+            Assert.Equal("bar-2", Current(path, "BAR").Value);
+            Assert.Equal(["foo-1", "foo-3"], Live(path).Where(item => item.Field == "FOO").Select(item => item.Value).Order(StringComparer.Ordinal));
+            Assert.Equal(["env:shop", "env:shop"], Live(path).Where(item => item.Field == "FOO").Select(item => item.Tags));
             Assert.Contains("bar-1@1", History(path, "BAR"));
             Assert.Empty(report.Conflicts);
-            AssertRunGets(path, ("BAR", "bar-2"), ("FOO", "foo-3"));
+            Assert.Empty(Listed(path));
+
+            using var vault = Open(path, 30);
+            Assert.Contains("is on more than one item", string.Join(' ', EnvResolution.Resolve(vault, "shop", "dev", TimeProvider.System).Problems), StringComparison.Ordinal);
         });
     }
 
@@ -193,23 +198,23 @@ public sealed class VaultSplitTests : IDisposable
         Assert.Equal(settled, File.ReadAllBytes(A));
     }
 
-    /// <summary>A <c>.env</c> item back in its folder replaces a split value only when its own was set later; the other stays in history either way.</summary>
+    /// <summary>A <c>.env</c> item back in its folder with another value goes to the Trash again, and the value is listed whatever its date.</summary>
     [Theory]
-    [InlineData(2, "foo-old", "foo-own", "foo-old")]
-    [InlineData(4, "foo-old", "foo-own", "foo-old")]
-    [InlineData(6, "foo-new", "foo-new", "foo-own")]
-    public void A_home_item_that_comes_back_replaces_a_split_value_only_when_later(int day, string returned, string current, string kept)
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(6)]
+    public void A_home_item_that_comes_back_never_replaces_a_value(int day)
     {
         Upgrade(A, 2);
         Set(A, 4, _foo, "foo-own");
-        BringBack(A, day, "FOO", returned);
+        BringBack(A, day, "FOO", "foo-old");
 
         Upgrade(A, 8);
 
-        Assert.Equal(current, Current(A, "FOO").Value);
-        Assert.Contains(History(A, "FOO"), version => version.StartsWith(kept + "@", StringComparison.Ordinal));
+        Assert.Equal("foo-own", Current(A, "FOO").Value);
         Assert.Equal(("bar-1", Day(1)), Current(A, "BAR"));
         Assert.Equal(2, Live(A).Count);
+        Assert.Equal("FOO=foo-old", Listed(A));
 
         var settled = File.ReadAllBytes(A);
         Upgrade(A, 9);
@@ -220,7 +225,7 @@ public sealed class VaultSplitTests : IDisposable
     [InlineData("renamed")]
     [InlineData("moved")]
     [InlineData("field renamed")]
-    public void A_split_item_found_elsewhere_or_under_another_name_takes_the_later_value_and_no_second_one_is_made(string change)
+    public void A_split_item_found_elsewhere_or_under_another_name_takes_the_listed_value_and_no_second_one_is_made(string change)
     {
         Upgrade(A, 2);
         var before = Ids(A);
@@ -245,6 +250,8 @@ public sealed class VaultSplitTests : IDisposable
 
         BringBack(A, 6, "FOO", "foo-6");
         Upgrade(A, 8);
+        Assert.Equal("FOO=foo-6", Listed(A));
+        TakeAll(A, 8);
 
         Assert.Equal(before, Ids(A));
         var field = change == "field renamed" ? "BAZ" : "FOO";
@@ -255,7 +262,7 @@ public sealed class VaultSplitTests : IDisposable
 
     /// <summary>The split sets the <c>.env</c> item aside in the Trash, where a merge then puts an older keypaste's edit of it.</summary>
     [Fact]
-    public void An_older_keypastes_edit_that_a_merge_puts_in_the_trash_reaches_the_split_items()
+    public void An_older_keypastes_edit_that_a_merge_puts_in_the_trash_is_listed()
     {
         Upgrade(A, 2);
         OldEdit(B, 3, "FOO", "foo-3");
@@ -263,27 +270,36 @@ public sealed class VaultSplitTests : IDisposable
 
         InEitherOrder((path, _) =>
         {
-            Assert.Equal(("foo-3", Day(3)), Current(path, "FOO"));
-            Assert.Equal(("bar-1", Day(1)), Current(path, "BAR"));
-            Assert.Equal(("qux-4", Day(4)), Current(path, "QUX"));
+            Assert.Equal("FOO=foo-3 QUX=qux-4", Listed(path));
+            AssertRunGets(path, ("BAR", "bar-1"), ("FOO", "foo-1"));
+        });
+
+        TakeAll(A, B, 6);
+        InEitherOrder((path, _) =>
+        {
+            Assert.Empty(Listed(path));
             Assert.Contains("foo-1@1", History(path, "FOO"));
             AssertRunGets(path, ("BAR", "bar-1"), ("FOO", "foo-3"), ("QUX", "qux-4"));
         });
     }
 
-    /// <summary>An edit made before the other computer upgraded, and merged after, is no older for it.</summary>
+    /// <summary>An edit made before the other computer upgraded, and merged after, is listed all the same.</summary>
     [Fact]
-    public void An_older_keypastes_edit_made_before_the_upgrade_and_merged_after_it_reaches_the_split_items()
+    public void An_older_keypastes_edit_made_before_the_upgrade_and_merged_after_it_is_listed()
     {
         OldEdit(B, 2, "FOO", "foo-2");
         OldEdit(B, 3, "QUX", "qux-3");
         Upgrade(A, 5);
 
-        InEitherOrder((path, _) => AssertRunGets(path, ("BAR", "bar-1"), ("FOO", "foo-2"), ("QUX", "qux-3")));
+        InEitherOrder((path, _) =>
+        {
+            Assert.Equal("FOO=foo-2 QUX=qux-3", Listed(path));
+            AssertRunGets(path, ("BAR", "bar-1"), ("FOO", "foo-1"));
+        });
     }
 
     [Fact]
-    public void With_the_trash_off_an_older_keypastes_edit_of_the_item_kept_in_place_reaches_the_split_items()
+    public void With_the_trash_off_an_older_keypastes_edit_of_the_item_kept_in_place_is_listed()
     {
         foreach (var path in (string[])[A, B])
         {
@@ -294,11 +310,15 @@ public sealed class VaultSplitTests : IDisposable
         OldEdit(B, 3, "FOO", "foo-3");
         OldEdit(B, 4, "QUX", "qux-4");
 
-        InEitherOrder((path, _) => AssertRunGets(path, ("BAR", "bar-1"), ("FOO", "foo-3"), ("QUX", "qux-4")));
+        InEitherOrder((path, _) =>
+        {
+            Assert.Equal("FOO=foo-3 QUX=qux-4", Listed(path));
+            AssertRunGets(path, ("BAR", "bar-1"), ("FOO", "foo-1"));
+        });
     }
 
     [Fact]
-    public void A_split_item_in_the_trash_takes_a_later_value_there_and_stays_there()
+    public void A_split_item_in_the_trash_stays_there_as_it_was_and_a_new_value_is_listed()
     {
         Upgrade(A, 2);
         Remove(A, 3, _foo, forGood: false);
@@ -307,13 +327,10 @@ public sealed class VaultSplitTests : IDisposable
         InEitherOrder((path, _) =>
         {
             Assert.Equal(["BAR"], Live(path).Select(item => item.Field));
-            Assert.Equal("foo-4", InTrash(path, "FOO"));
+            Assert.Equal("foo-1", InTrash(path, "FOO"));
+            Assert.Equal("FOO=foo-4", Listed(path));
             AssertRunGets(path, ("BAR", "bar-1"));
         });
-
-        ForeignEdit.InFile(A, _password, database => Edit(Home(database), 5, "FOO", "foo-5"));
-        using var vault = Open(A, 6);
-        Assert.Equal("FOO", Assert.Single(vault.ConvertToCurrentFormat().InTrash).Title);
     }
 
     /// <summary>The upgrade of one copy makes the item again where the <c>.env</c> item was, which is no move, so the person's stays.</summary>
@@ -385,10 +402,10 @@ public sealed class VaultSplitTests : IDisposable
     }
 
     [Theory]
-    [InlineData(2, false)]
-    [InlineData(3, false)]
-    [InlineData(4, true)]
-    public void A_split_item_deleted_for_good_comes_back_only_for_a_value_set_after_that(int day, bool back)
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void A_split_item_deleted_for_good_comes_back_only_when_a_listed_value_is_taken(int day)
     {
         Upgrade(A, 2);
         Remove(A, 3, _foo, forGood: true);
@@ -400,9 +417,13 @@ public sealed class VaultSplitTests : IDisposable
 
         InEitherOrder((path, _) =>
         {
-            Assert.Equal(back ? ["BAR", "FOO"] : ["BAR"], Live(path).Select(item => item.Field));
-            Assert.Equal(back, !ForeignEdit.Read(path, _password, database => database.DeletedObjects.Any(deleted => deleted.Uuid.Equals(SplitId(database, "FOO")))));
+            Assert.Equal(["BAR"], Live(path).Select(item => item.Field));
+            Assert.Equal("FOO=foo-late", Listed(path));
         });
+
+        TakeAll(A, B, 5);
+        Assert.Equal(["BAR", "FOO"], Live(A).Select(item => item.Field));
+        Assert.False(ForeignEdit.Read(A, _password, database => database.DeletedObjects.Any(deleted => deleted.Uuid.Equals(SplitId(database, "FOO")))));
     }
 
     [Fact]
@@ -416,20 +437,33 @@ public sealed class VaultSplitTests : IDisposable
         Assert.Empty(Live(A));
     }
 
-    /// <summary>A variable that joined an item the stage had already isn't made again once the person deletes that item.</summary>
+    /// <summary>A variable the stage had already on another item with the same value stays there, and isn't made again once the person deletes that item.</summary>
     [Fact]
     public void A_variable_that_joined_another_item_stays_deleted_with_it()
     {
         ForeignEdit.InFile(A, _password, database =>
-            AddHome(Home(database).ParentGroup, "FOO", "env:shop", ("FOO", "foo-mine")).LastModificationTime = Day(2).UtcDateTime);
+            AddHome(Home(database).ParentGroup, "FOO", "env:shop", ("FOO", "foo-1")).LastModificationTime = Day(2).UtcDateTime);
         Upgrade(A, 3);
-        Assert.Equal(("foo-mine", Day(2)), Current(A, "FOO"));
-        Assert.Contains("foo-1@1", History(A, "FOO"));
+        Assert.Equal(("foo-1", Day(2)), Current(A, "FOO"));
 
         Remove(A, 4, _foo, forGood: true);
         Upgrade(A, 5);
 
         Assert.Equal(["BAR"], Live(A).Select(item => item.Field));
+    }
+
+    /// <summary>With another value there the two stay beside each other, as they did on two items before.</summary>
+    [Fact]
+    public void A_variable_another_item_has_with_another_value_is_on_both()
+    {
+        ForeignEdit.InFile(A, _password, database =>
+            AddHome(Home(database).ParentGroup, "FOO", "env:shop", ("FOO", "foo-mine")).LastModificationTime = Day(2).UtcDateTime);
+
+        Upgrade(A, 3);
+        Upgrade(A, 4);
+
+        Assert.Equal(["foo-1", "foo-mine"], Live(A).Where(item => item.Field == "FOO").Select(item => item.Value).Order(StringComparer.Ordinal));
+        Assert.Empty(Listed(A));
     }
 
     [Fact]
@@ -439,28 +473,34 @@ public sealed class VaultSplitTests : IDisposable
         Set(A, 3, _bar, "bar-3");
         OldEdit(B, 4, "BAR", null);
 
-        InEitherOrder((path, _) => AssertRunGets(path, ("BAR", "bar-3"), ("FOO", "foo-1")));
+        InEitherOrder(IsListed);
 
         Upgrade(B, 5);
-        InEitherOrder((path, _) => AssertRunGets(path, ("BAR", "bar-3"), ("FOO", "foo-1")));
+        InEitherOrder(IsListed);
+
+        static void IsListed(string path, VaultMergeReport report)
+        {
+            Assert.Equal("BAR=(removed)", Listed(path));
+            AssertRunGets(path, ("BAR", "bar-3"), ("FOO", "foo-1"));
+        }
     }
 
-    /// <summary>A computer whose clock is behind stamps its change earlier than the value it replaced; the history says which came after.</summary>
+    /// <summary>A computer whose clock is behind stamps its change earlier than the value it replaced; it is listed as any other.</summary>
     [Fact]
-    public void A_value_set_by_a_clock_that_was_behind_is_later_than_the_one_it_replaced()
+    public void A_value_set_by_a_clock_that_was_behind_is_listed()
     {
         OldEdit(A, 5, "FOO", "foo-5");
         File.Copy(A, B, overwrite: true);
         Upgrade(A, 6);
         OldEdit(B, 2, "FOO", "foo-behind");
 
-        InEitherOrder((path, _) => Assert.Equal(("foo-behind", Day(5).AddSeconds(1)), Current(path, "FOO")));
-        Upgrade(B, 7);
-        InEitherOrder((path, report) =>
+        InEitherOrder((path, _) =>
         {
-            Assert.Equal("foo-behind", Current(path, "FOO").Value);
-            Assert.Empty(report.Conflicts);
+            Assert.Equal(("foo-5", Day(5)), Current(path, "FOO"));
+            Assert.Equal("FOO=foo-behind", Listed(path));
         });
+        Upgrade(B, 7);
+        InEitherOrder((path, _) => Assert.Equal(["foo-5", "foo-behind"], Live(path).Where(item => item.Field == "FOO").Select(item => item.Value).Order(StringComparer.Ordinal)));
     }
 
     /// <summary>The <c>.env</c> item set aside keeps its value, which never replaces one the person set since, whatever the clock said.</summary>
@@ -477,9 +517,9 @@ public sealed class VaultSplitTests : IDisposable
         Assert.Equal("foo-mine", Current(A, "FOO").Value);
     }
 
-    /// <summary>keypaste dates each edit after every version it keeps, 1.0.0 to 1.0.2 included, so edits after a date far ahead are later still.</summary>
+    /// <summary>keypaste dates each edit after every version it keeps, 1.0.0 to 1.0.2 included, so an edit after a date far ahead is later still.</summary>
     [Fact]
-    public void Values_set_after_a_clock_ran_ahead_keep_the_order_they_were_set_in()
+    public void A_value_set_after_a_clock_ran_ahead_stays_and_each_older_keypastes_value_is_listed()
     {
         OldEdit(A, 5000, "FOO", "foo-ahead");
         Upgrade(A, 3);
@@ -492,12 +532,15 @@ public sealed class VaultSplitTests : IDisposable
         Upgrade(B, 8);
 
         Assert.Equal("foo-4", Current(A, "FOO").Value);
-        Assert.Equal(("foo-7", Day(5002)), Current(B, "FOO"));
         Assert.Contains(History(A, "FOO"), version => version.StartsWith("foo-ahead@", StringComparison.Ordinal));
+        Assert.Equal(("foo-ahead", Day(5000)), Current(B, "FOO"));
+        Assert.Equal("FOO=foo-6 FOO=foo-7", Listed(B));
+        TakeAll(B, 9);
+        Assert.Equal("FOO=foo-6 FOO=foo-7", Listed(B));
     }
 
     [Fact]
-    public void A_later_value_keeps_its_protection_and_a_note_the_person_hid_stays_hidden()
+    public void A_value_taken_keeps_its_protection_and_a_note_the_person_hid_stays_hidden()
     {
         ForeignEdit.InFile(A, _password, database =>
         {
@@ -511,6 +554,7 @@ public sealed class VaultSplitTests : IDisposable
         BringBack(A, 5, "FOO", "foo-5");
 
         Upgrade(A, 6);
+        TakeAll(A, 6);
 
         using var vault = Open(A, 7);
         var memo = vault.Fields(new EntryName("env/shop", "MEMO"))!.Single();
@@ -570,6 +614,33 @@ public sealed class VaultSplitTests : IDisposable
     {
         using var vault = Open(path, day);
         VaultUpgrade.Run(vault);
+    }
+
+    /// <summary>What waits for the person: each variable with what the old <c>.env</c> item has for it.</summary>
+    private static string Listed(string path)
+    {
+        using var vault = Open(path, 30);
+        return string.Join(' ', vault.EnvDifferences().Select(difference => $"{difference.Key}={difference.EnvValue ?? "(removed)"}"));
+    }
+
+    private static void TakeAll(string path, int day)
+    {
+        using var vault = Open(path, day);
+        vault.TakeAllEnvDifferences();
+        vault.Save();
+    }
+
+    /// <summary>Merges a copy into the file and takes every difference it brought.</summary>
+    private static void TakeAll(string path, string copy, int day)
+    {
+        using (var opened = Open(copy, day))
+        using (var file = Open(path, day))
+        {
+            Assert.Equal(VaultMergeOutcome.Merged, opened.MergeInto(file, out _));
+            file.Save();
+        }
+
+        TakeAll(path, day);
     }
 
     private static void Set(string path, int day, EntryName item, string value)

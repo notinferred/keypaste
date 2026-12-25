@@ -226,36 +226,39 @@ exercise() {
   [ -s "$KEYPASTE_VAULT" ] || die "$OS: init reported success and left no vault file"
   echo "  vault created: $(wc -c < "$KEYPASTE_VAULT") bytes"
 
-  # 2. A value in, and out again through env injection - the workflow the install page leads to. The
-  #    child prints the variable it was given, so this fails if injection silently does nothing,
-  #    which a check that only looked at keypaste's own exit code would not catch.
-  printf '%s\n' "$pw" | "$bin" project set proj TOKEN=injected-ok >/dev/null 2>&1 \
+  # 2. A value in, and out again as it went in - this fails if the vault saved nothing, which a check
+  #    that only looked at keypaste's own exit code would not catch.
+  printf '%s\n' "$pw" | "$bin" project set proj TOKEN=saved-ok >/dev/null 2>&1 \
     || die "$OS: could not set an environment variable in the new vault"
+  out="$(printf '%s\n' "$pw" | "$bin" get env/proj/TOKEN --field TOKEN --reveal 2>/dev/null | tr -d '\r')"
+  [ "$out" = saved-ok ] || die "$OS: 'keypaste get' did not give back the saved value (it printed '$out')"
+  echo "  value read back: keypaste get printed what keypaste project set saved"
 
-  # pwsh rather than cmd: MSYS rewrites a leading /flag into a Windows path, so `cmd /c` arrives at
-  # the child as `cmd C:/...`, which starts an interactive shell that prints a banner and no value.
-  if [ "$OS" = "windows" ]; then
-    # shellcheck disable=SC2016 # the child shell expands its own variable
-    out="$(printf '%s\n' "$pw" | "$bin" run proj -- pwsh -NoProfile -NonInteractive -Command '[Console]::Out.Write($env:TOKEN)' 2>/dev/null | tr -d '\r')"
-  else
-    # shellcheck disable=SC2016 # the child shell expands its own variable
-    out="$(printf '%s\n' "$pw" | "$bin" run proj -- sh -c 'printf %s "$TOKEN"' 2>/dev/null)"
+  # 3. An agent needs a person's approval - with no app open there is nobody to ask, so its request is
+  #    refused, and the value is nowhere in what the bridge said.
+  if [ "$bridge" = "keypaste mcp" ]; then
+    # shellcheck disable=SC2094 # the feeder reads the bridge's reply to know when to stop, by design
+    {
+      printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"install-check","version":"1.0.0"}}}'
+      printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+      printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ask","arguments":{"ids":["env/proj/TOKEN#TOKEN"],"reason":"install check with nobody to ask"}}}'
+      for _ in $(seq 1 60); do grep -q '"id":2' "$work/agent.jsonl" 2>/dev/null && break; sleep 0.5; done
+    } | "$bin" mcp --vault "$KEYPASTE_VAULT" --expose 'env/**' --approver "install-check-$$" >"$work/agent.jsonl" 2>"$work/agent.err" \
+      || die "$OS: keypaste mcp failed: $(cat "$work/agent.err")"
+    grep -q '"isError":true' <<<"$(grep '"id":2' "$work/agent.jsonl")" \
+      || die "$OS: an agent's request with nobody to approve it was not refused: $(cat "$work/agent.jsonl")"
+    if grep -q saved-ok "$work/agent.jsonl" "$work/agent.err"; then die "$OS: a refused agent was given the value"; fi
+    echo "  agent refused: nobody approved, and nothing was released"
   fi
-  case "$out" in
-    *injected-ok*) echo "  run injection: the child saw the value" ;;
-    *) die "$OS: 'keypaste run' did not put the value in the child's environment (child printed '$out')" ;;
-  esac
 
-  # 3. Nothing was written outside the scratch home. The page's promise is that injection touches
-  #    no file; this is the cheap version of scripts/verify-run-injection.sh, run against the
-  #    PUBLISHED binary rather than a build.
-  [ ! -e "$work/.env" ] || die "$OS: run left a .env behind"
+  # 4. Nothing was written outside the scratch home: no command here was asked for a file.
+  [ ! -e "$work/.env" ] || die "$OS: a .env was left behind"
 }
 
 exercise "$found" "$SCRATCH/home"
 
 echo "the $OS install block works: keypaste $printed and its bridge ($bridge), from a clean machine,"
-echo "and the installed binary creates a vault and injects into a child process."
+echo "and the installed binary creates a vault, reads back what it saved and refuses an agent nobody approved."
 
 [ "$NEGATIVE" = "--negative" ] || exit 0
 

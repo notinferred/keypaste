@@ -83,7 +83,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Null(reply.Value);
         Assert.DoesNotContain(_typed, Encoding.UTF8.GetString(ApproverProtocol.Encode(reply)), StringComparison.Ordinal);
         var prompt = Assert.Single(_channel.ValuePrompts);
-        Assert.Equal((ValueRequester.Agent, "acme", "dev", "STRIPE_KEY", UseOnceOffer.Offered), (prompt.Requester, prompt.Project, prompt.Stage, prompt.Variable, prompt.UseOnce));
+        Assert.Equal(("acme", "dev", "STRIPE_KEY", UseOnceOffer.Offered), (prompt.Project, prompt.Stage, prompt.Variable, prompt.UseOnce));
 
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
         var run = await RunAsync(["STRIPE_KEY"]);
@@ -400,7 +400,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     [Fact]
     public void A_TOTP_seed_a_passkey_s_field_and_the_request_words_are_never_offered()
     {
-        // Every path, an agent's, a run's, the hook's and the terminal's, finds suggestions through ExistingValues.Matching, which offers
+        // An agent's request and the terminal's find suggestions through ExistingValues.Matching, which offers
         // only what this allows; keypaste itself can't write these fields, which KeePassXC keeps, so a vault from KeePassXC holds them.
         Assert.All(
             new[] { "otp", "TOTP Seed", "TOTP Settings", "TimeOtp-Secret-Base32", "HmacOtp-Secret", "KPEX_PASSKEY_PRIVATE_KEY_PEM", "KPEX_PASSKEY_USERNAME", CredentialFields.Totp, CredentialFields.Attachment },
@@ -419,26 +419,6 @@ public sealed class ApproverValueProtocolTests : IDisposable
         await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "e", exposure: ["env/**"]);
 
         Assert.All(_channel.ValuePrompts, prompt => Assert.Empty(prompt.Suggestions));
-    }
-
-    [Fact]
-    public async Task A_run_s_Use_this_goes_into_that_run_alone_and_copies_nothing()
-    {
-        var gitHub = new EntryName("work", "GitHub");
-        _vault.AddEntry(new VaultEntry { GroupPath = gitHub.GroupPath, Title = gitHub.Title, Url = "https://github.com" });
-        Assert.True(_vault.SetFields(gitHub, [new FieldWrite("api key", _gitHubToken)]));
-        _vault.Save();
-        _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _channel.AnswerValue = prompt => (ValueAction.UseExisting, null, 0);
-
-        var reply = await ReleaseEnvAsync(["npm", "run", "seed"], _directory, "GITHUB_KEY");
-
-        var suggestion = Assert.Single(Assert.Single(_channel.ValuePrompts).Suggestions);
-        Assert.Equal("api key", suggestion.Field);
-        Assert.Equal(_gitHubToken, Assert.Single(reply.Set.Variables, variable => variable.Key == "GITHUB_KEY").Value);
-        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "GITHUB_KEY"), "GITHUB_KEY")));
-        Assert.Equal(_vault.EntryUuid(gitHub), Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Value).GetProperty("args").GetProperty("item").GetString());
-        LogHoldsNo(_gitHubToken);
     }
 
     [Fact]
@@ -465,49 +445,6 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Equal("person", cleared.GetProperty("actor").GetString());
         Assert.Equal(_agent, cleared.GetProperty("args").GetProperty("agent").GetString());
         Assert.False(cleared.GetProperty("client").TryGetProperty("label", out _));
-    }
-
-    [Fact]
-    public async Task A_run_s_denial_holds_for_every_run_until_the_vault_locks_whatever_its_command_and_folder()
-    {
-        _channel.Answer = ApprovalAnswer.Denied;
-
-        var first = await ReleaseEnvAsync(["npm", "run", "seed"], _directory);
-        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
-        var second = await ReleaseEnvAsync(["sh", "-c", "env"], Path.GetTempPath());
-
-        Assert.NotEqual(EnvOutcome.Resolved, first.Set.Outcome);
-        Assert.NotEqual(EnvOutcome.Resolved, second.Set.Outcome);
-        Assert.Single(_channel.ValuePrompts);
-        Assert.Contains(_log.Lines(), line => line.GetProperty("method").GetString() == "name-denied");
-        Assert.True(_authority.LetAskAgain(_lifetime.Id, "run", string.Empty, "acme/dev", "STRIPE_KEY"));
-    }
-
-    [Fact]
-    public async Task Let_it_ask_again_follows_the_requester_the_line_records_never_the_name_a_client_gives_itself()
-    {
-        // An agent with no name, calling itself what a run is called, on one connection.
-        var unnamed = $"conn-{Guid.NewGuid():N}";
-        _channel.Answer = ApprovalAnswer.Denied;
-        await AskAsync("acme", "dev", "STRIPE_KEY", label: null, client: SessionAuthority.RunnerClient, connection: unnamed);
-        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
-        await ReleaseEnvAsync(["npm", "run", "seed"], _directory);
-        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
-        await AskAsync("acme", "dev", "STRIPE_KEY", label: null, client: SessionAuthority.RunnerClient, connection: unnamed);
-
-        var line = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "name-denied");
-        Assert.Equal("agent", line.GetProperty("requester").GetString());
-        Assert.False(line.TryGetProperty("requester_label", out _));
-        Assert.True(_authority.LetAskAgain(_lifetime.Id, line.GetProperty("requester").GetString()!, string.Empty, "acme/dev", "STRIPE_KEY"));
-
-        var run = await ReleaseEnvAsync(["npm", "run", "seed"], _directory);
-        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
-        var agent = await AskAsync("acme", "dev", "STRIPE_KEY", label: null, client: SessionAuthority.RunnerClient, connection: unnamed);
-
-        Assert.NotEqual(EnvOutcome.Resolved, run.Set.Outcome);
-        Assert.Equal(AuditMethod.Prompt, agent.Method);
-        Assert.Equal(3, _channel.ValuePrompts.Count);
-        Assert.Contains("let an agent without a name ask again", Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed").GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -593,20 +530,6 @@ public sealed class ApproverValueProtocolTests : IDisposable
     }
 
     [Fact]
-    public async Task A_run_s_refusal_holds_the_next_run_s_question_back_a_minute_whatever_its_command_folder_and_name()
-    {
-        _channel.Answer = ApprovalAnswer.Denied;
-
-        await ReleaseEnvAsync(["npm", "run", "seed"], _directory);
-        var again = await ReleaseEnvAsync(["sh", "-c", "env"], Path.GetTempPath(), "OTHER_KEY");
-        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
-        await ReleaseEnvAsync(["sh", "-c", "env"], Path.GetTempPath(), "OTHER_KEY");
-
-        Assert.NotEqual(EnvOutcome.Resolved, again.Set.Outcome);
-        Assert.Equal(["STRIPE_KEY", "OTHER_KEY"], _channel.ValuePrompts.Select(prompt => prompt.Variable));
-    }
-
-    [Fact]
     public async Task A_denied_name_is_refused_unasked_until_the_vault_locks_and_the_refusal_is_recorded()
     {
         _channel.Answer = ApprovalAnswer.Denied;
@@ -647,27 +570,6 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Empty(_channel.ValuePrompts);
         Assert.NotNull(_channel.LastPrompt);
         Assert.Equal(AuditTools.Credential, Assert.Single(_log.Lines()).GetProperty("tool").GetString());
-    }
-
-    [Fact]
-    public async Task A_run_missing_a_variable_opens_the_same_prompt_and_use_once_goes_into_that_run_alone()
-    {
-        Typing(ValueAction.UseOnce);
-
-        var connection = $"conn-{Guid.NewGuid():N}";
-        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath), connection, Token);
-        var reply = await _authority.ReleaseEnvAsync(
-            new EnvRequest("acme", ["npm", "run", "seed"], _directory) { Vault = VaultPath, Session = attached.Session!, Keys = ["DATABASE_URL", "STRIPE_KEY"] },
-            connection,
-            Token);
-
-        var prompt = Assert.Single(_channel.ValuePrompts);
-        Assert.Equal((ValueRequester.Run, "npm run seed"), (prompt.Requester, prompt.Command));
-        Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
-        Assert.Equal(_typed, reply.Set.Variables.Single(variable => variable.Key == "STRIPE_KEY").Value);
-        Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "STRIPE_KEY"), "STRIPE_KEY")));
-        Assert.Equal("terminal", Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Value).GetProperty("actor").GetString());
-        LogHoldsNo(_typed);
     }
 
     [Fact]
@@ -764,17 +666,6 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.True(attached.Attached, attached.Reason);
 
         return await _authority.SaveAsync(request with { ClientName = "Claude Code", ClientLabel = _agent, Vault = VaultPath, Session = attached.Session! }, connection, Token);
-    }
-
-    private async Task<EnvReply> ReleaseEnvAsync(IReadOnlyList<string> command, string directory, string key = "STRIPE_KEY")
-    {
-        var connection = $"conn-{Guid.NewGuid():N}";
-        var attached = await _authority.AttachAsync(new AttachRequest(VaultPath), connection, Token);
-
-        return await _authority.ReleaseEnvAsync(
-            new EnvRequest("acme", command, directory) { Vault = VaultPath, Session = attached.Session!, Keys = [key] },
-            connection,
-            Token);
     }
 
     private async Task<RunReply> RunAsync(IReadOnlyList<string> keys, string label = _agent)

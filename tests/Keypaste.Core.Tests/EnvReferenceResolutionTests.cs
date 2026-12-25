@@ -1,5 +1,3 @@
-using System.Text;
-using Keypaste.Core.Approval;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -122,16 +120,13 @@ public sealed class EnvReferenceResolutionTests : IDisposable
     }
 
     [Fact]
-    public void An_unusable_key_the_file_never_names_refuses_nothing_as_on_the_session_path()
+    public void An_unusable_key_the_run_never_names_refuses_nothing()
     {
         AddExpiredStagingKey();
-        var document = Document("S=kp://acme-api/staging/STRIPE_KEY\n");
 
-        var direct = EnvReferenceResolution.Resolve(_vault, document, _clock);
-        var session = EnvReferenceResolution.Apply(document, EnvResolution.Resolve(_vault, "acme-api", "staging", ["STRIPE_KEY"], _clock));
+        var resolved = Resolve("S=kp://acme-api/staging/STRIPE_KEY\n");
 
-        Assert.Equal([new EnvVariable("S", "sk_staging_sentinel")], direct.Variables);
-        Assert.Equal(direct.Variables, session.Variables);
+        Assert.Equal([new EnvVariable("S", "sk_staging_sentinel")], resolved.Variables);
     }
 
     [Fact]
@@ -146,21 +141,6 @@ public sealed class EnvReferenceResolutionTests : IDisposable
         Assert.Equal("OLD", problem.Key);
         Assert.Contains("'acme-api/staging' cannot be used: OLD_KEY expired", problem.Reason, StringComparison.Ordinal);
         AssertNoValue(resolved);
-    }
-
-    [Fact]
-    public void Apply_maps_a_released_subset_onto_the_files_names_and_literals()
-    {
-        var document = Document("DB=kp://acme-api/staging/DATABASE_URL\nPROXY=http://proxy:3128\n");
-        var released = EnvResolution.Resolve(_vault, "acme-api", "staging", ["DATABASE_URL"], _clock);
-
-        var applied = EnvReferenceResolution.Apply(document, released);
-
-        Assert.Equal([new EnvVariable("DB", _stagingDb), new EnvVariable("PROXY", "http://proxy:3128")], applied.Variables);
-        Assert.Equal("staging", applied.Profile);
-
-        var otherProfile = EnvResolution.Resolve(_vault, "acme-api", "dev", ["DATABASE_URL"], _clock);
-        Assert.Equal(EnvOutcome.Unusable, EnvReferenceResolution.Apply(document, otherProfile).Outcome);
     }
 
     [Fact]
@@ -183,13 +163,6 @@ public sealed class EnvReferenceResolutionTests : IDisposable
         Assert.Equal(
             [new EnvVariable("URL", "sk_staging_sentinel"), new EnvVariable("DB", "db-user"), new EnvVariable("DB", "db-password-sentinel")],
             resolved.Fills);
-
-        var applied = EnvReferenceResolution.Apply(
-            Document("URL=kp://acme-api/staging/API_URL\n"),
-            EnvResolution.Resolve(_vault, "acme-api", "staging", ["API_URL"], _clock));
-
-        Assert.Equal([new EnvVariable("URL", "https://sk_staging_sentinel@api")], applied.Variables);
-        Assert.Equal([new EnvVariable("URL", "sk_staging_sentinel")], applied.Fills);
     }
 
     [Fact]
@@ -222,7 +195,7 @@ public sealed class EnvReferenceResolutionTests : IDisposable
     }
 
     [Fact]
-    public void A_reference_with_an_id_resolves_by_it_with_no_warning_while_its_name_still_matches()
+    public void A_reference_with_an_id_resolves_by_it_while_its_name_still_matches()
     {
         var id = StripeId();
 
@@ -230,11 +203,10 @@ public sealed class EnvReferenceResolutionTests : IDisposable
 
         Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
         Assert.Equal("sk_staging_sentinel", Assert.Single(resolved.Variables).Value);
-        Assert.Empty(resolved.Warnings);
     }
 
     [Fact]
-    public void A_reference_whose_variable_was_renamed_resolves_by_its_id_and_offers_the_reference_as_it_reads_now()
+    public void A_reference_whose_variable_was_renamed_resolves_by_its_id()
     {
         var id = StripeId();
         _vault.EditItem(ProjectVariables.Home("acme-api", "staging"), new ItemEdit { Fields = [new FieldEdit("STRIPE_KEY", "STRIPE_SECRET")] });
@@ -244,11 +216,6 @@ public sealed class EnvReferenceResolutionTests : IDisposable
 
         Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
         Assert.Equal(new EnvVariable("STRIPE", "sk_staging_sentinel"), Assert.Single(resolved.Variables));
-        var warning = Assert.Single(resolved.Warnings);
-        Assert.Equal("STRIPE", warning.Name);
-        Assert.Equal($"kp://acme-api/staging/STRIPE_KEY?id={id}", warning.Reference);
-        Assert.Equal($"kp://acme-api/staging/STRIPE_SECRET?id={id}", warning.Rewrite);
-        Assert.DoesNotContain("sk_staging_sentinel", warning.Reason + warning.Rewrite, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -258,35 +225,30 @@ public sealed class EnvReferenceResolutionTests : IDisposable
         _vault.EditItem(ProjectVariables.Home("acme-api", "staging"), new ItemEdit { Fields = [new FieldEdit("STRIPE_KEY", "STRIPE_SECRET")] });
         _vault.Save();
 
-        var document = EnvReferenceFile.WithStage(Document($"STRIPE=kp://acme-api/STRIPE_KEY?id={id}\n"), "acme-api", "staging");
+        var document = ReferenceDocuments.Of($"STRIPE=kp://acme-api/STRIPE_KEY?id={id}\n", "staging");
         var resolved = EnvReferenceResolution.Resolve(_vault, document, _clock);
 
         Assert.Equal("sk_staging_sentinel", Assert.Single(resolved.Variables).Value);
-        Assert.Equal($"kp://acme-api/staging/STRIPE_SECRET?id={id}", Assert.Single(resolved.Warnings).Rewrite);
     }
 
     [Fact]
-    public void A_reference_whose_id_names_nothing_resolves_by_name_and_offers_the_id_its_record_gives_now()
+    public void A_reference_whose_id_names_nothing_resolves_by_name()
     {
-        var id = StripeId();
+        StripeId();
 
         var resolved = Resolve("STRIPE=kp://acme-api/staging/STRIPE_KEY?id=zzzzzzzz\n");
 
         Assert.Equal("sk_staging_sentinel", Assert.Single(resolved.Variables).Value);
-        var warning = Assert.Single(resolved.Warnings);
-        Assert.Contains("zzzzzzzz", warning.Reason, StringComparison.Ordinal);
-        Assert.Equal($"kp://acme-api/staging/STRIPE_KEY?id={id}", warning.Rewrite);
     }
 
     [Fact]
-    public void A_reference_without_an_id_resolves_by_name_with_no_warning()
+    public void A_reference_without_an_id_resolves_by_name()
     {
         StripeId();
 
         var resolved = Resolve("STRIPE=kp://acme-api/staging/STRIPE_KEY\n");
 
         Assert.Equal("sk_staging_sentinel", Assert.Single(resolved.Variables).Value);
-        Assert.Empty(resolved.Warnings);
     }
 
     [Fact]
@@ -370,7 +332,6 @@ public sealed class EnvReferenceResolutionTests : IDisposable
         Assert.Equal("sk_staging_sentinel", Assert.Single(resolved.Variables).Value);
         Assert.Equal("acme-web", resolved.Project);
         Assert.Equal("acme-web", resolved.Preview.Project);
-        Assert.Equal($"kp://acme-web/staging/STRIPE_KEY?id={id}", Assert.Single(resolved.Warnings).Rewrite);
     }
 
     [Fact]
@@ -417,7 +378,6 @@ public sealed class EnvReferenceResolutionTests : IDisposable
         Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
         var source = Assert.Single(resolved.Preview.Sources);
         Assert.Equal(("STRIPE_KEY", "STRIPE_SECRET"), (source.Key, source.Field));
-        Assert.Equal(["STRIPE_SECRET (file says STRIPE_KEY)"], EnvReleasePrompt.For(resolved.Preview, ["deploy"], "/work").Keys);
     }
 
     /// <summary>Gives the project its record, saved, and answers the ID it gives the staging STRIPE_KEY.</summary>
@@ -430,11 +390,7 @@ public sealed class EnvReferenceResolutionTests : IDisposable
 
     private EnvResolved Resolve(string text) => EnvReferenceResolution.Resolve(_vault, Document(text), _clock);
 
-    private static EnvReferenceDocument Document(string text)
-    {
-        Assert.True(EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes(text), out var document));
-        return document;
-    }
+    private static EnvReferenceDocument Document(string text) => ReferenceDocuments.Of(text);
 
     private static void AssertNoValue(EnvResolved resolved)
     {

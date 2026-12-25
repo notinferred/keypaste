@@ -1135,8 +1135,8 @@ public sealed class TrashTests : IDisposable
         context.EnvSets.OpenCommand.Press(project);
 
         var open = context.EnvSets.OpenProject!;
-        open.Variables.Single(row => row.Key == key).RemoveCommand.Press();
-        open.ConfirmRemoveCommand.Press();
+        open.Table.RemoveKey(open.Table.Find(key));
+        open.Table.SaveCommand.Press();
     }
 
     private static List<string> Record(TrashViewModel trash)

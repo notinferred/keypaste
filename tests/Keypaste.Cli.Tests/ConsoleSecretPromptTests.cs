@@ -162,21 +162,21 @@ public sealed class ConsoleSecretPromptTests
 
     /// <summary>
     /// The read must consume the line and nothing beyond it. A <see cref="StreamReader"/> would
-    /// buffer ahead and swallow the rest, which is invisible until <c>keypaste run</c> hands stdin
-    /// to a child that then receives nothing.
+    /// buffer ahead and swallow the rest, which is invisible until a second value is read
+    /// from the same pipe and is empty.
     /// </summary>
     [Fact]
     public void Redirected_LeavesEverythingAfterTheLine_ForWhoeverReadsNext()
     {
         using var prompts = new StringWriter(CultureInfo.InvariantCulture);
-        using var input = Piped("master-password\nthis belongs to the child\nand this\n");
+        using var input = Piped("master-password\nthis belongs to the next reader\nand this\n");
         var prompt = new ConsoleSecretPrompt(prompts, ThrowingKeySource, () => true, input);
 
         using var secret = prompt.ReadSecret(CliHarness.MasterPasswordPrompt);
         Assert.Equal("master-password", new string(secret!.Value));
 
         using var rest = new StreamReader(input, Encoding.UTF8);
-        Assert.Equal("this belongs to the child\nand this\n", rest.ReadToEnd());
+        Assert.Equal("this belongs to the next reader\nand this\n", rest.ReadToEnd());
     }
 
     /// <summary>A pipe written on Windows carries CRLF, and the CR is not part of the password.</summary>

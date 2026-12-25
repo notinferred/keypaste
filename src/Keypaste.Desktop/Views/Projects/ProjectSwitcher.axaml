@@ -8,9 +8,9 @@
              x:DataType="vm:EnvSetsViewModel">
 
   <!-- The open project's name with ⌄, whose menu opens another project where the sidebar lists none. -->
-  <StackPanel Classes="list-head title-menu">
+  <StackPanel>
     <projects:ProjectNameEdit Classes="in-title" DataContext="{Binding RenamingProject}" IsVisible="{Binding $parent[projects:ProjectSwitcher].((vm:EnvSetsViewModel)DataContext).RenamingProject, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
-    <Panel IsVisible="{Binding RenamingProject, Converter={x:Static ObjectConverters.IsNull}}" Height="{DynamicResource KpBarHeight}">
+    <Panel IsVisible="{Binding RenamingProject, Converter={x:Static ObjectConverters.IsNull}}">
       <Button Name="ProjectMenu" Classes="ghost title-menu" ToolTip.Tip="{Binding OpenProject.DisplayName, FallbackValue={x:Null}}">
         <AutomationProperties.Name>
           <MultiBinding StringFormat="{}{0}, {1}">
@@ -19,7 +19,7 @@
           </MultiBinding>
         </AutomationProperties.Name>
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Classes="list-title mono" Text="{Binding OpenProject.DisplayName, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <TextBlock Classes="project-title mono" Text="{Binding OpenProject.DisplayName, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
           <ctl:KpIcon Grid.Column="1" Icon="chevron-down" VerticalAlignment="Center" />
         </Grid>
         <Button.Flyout>

@@ -208,8 +208,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
         string field = "password") =>
         new()
         {
-            ["entry"] = entry,
-            ["field"] = field,
+            ["ids"] = new[] { entry + "#" + field },
             ["reason"] = "deploy the billing service to staging",
         };
 
@@ -261,7 +260,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (harness)
         {
-            var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(), cancellationToken: Token);
+            var result = await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token);
             var text = TextOf(result);
 
             Assert.False(result.IsError);
@@ -300,14 +299,13 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (harness)
         {
-            var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(field: CredentialFields.Totp), cancellationToken: Token);
+            var result = await client.CallToolAsync(ToolText.AskToolName, Ask(field: CredentialFields.Totp), cancellationToken: Token);
 
             Assert.False(result.IsError);
-            var released = Assert.IsType<System.Text.Json.JsonElement>(result.StructuredContent);
-            var code = released.GetProperty("value").GetString()!;
+            var released = Answers.JsonOf(result);
+            var code = released.GetProperty("values").GetProperty(CredentialFields.Totp).GetString()!;
             Assert.Equal(spec.Code(_clock).Value, code);
-            Assert.Equal(CredentialFields.Totp, released.GetProperty("field").GetString());
-            Assert.InRange(released.GetProperty("expires_in_seconds").GetInt32(), 1, 30);
+            Assert.InRange(released.GetProperty("code_expires_in").GetInt32(), 1, 30);
             Assert.Equal(1, _human.Asked);
 
             var line = Assert.Single(_log!.Lines());
@@ -336,12 +334,12 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (harness)
         {
-            var first = await client.CallToolAsync(ToolText.CredentialToolName, Ask(field: CredentialFields.Totp), cancellationToken: Token);
+            var first = await client.CallToolAsync(ToolText.AskToolName, Ask(field: CredentialFields.Totp), cancellationToken: Token);
             _human.Answer = ApprovalAnswer.Denied;
-            var second = await client.CallToolAsync(ToolText.CredentialToolName, Ask(field: CredentialFields.Totp), cancellationToken: Token);
+            var second = await client.CallToolAsync(ToolText.AskToolName, Ask(field: CredentialFields.Totp), cancellationToken: Token);
 
             Assert.False(first.IsError);
-            Assert.True(second.IsError);
+            Assert.Equal(ToolText.DeniedByHuman, TextOf(second));
             Assert.Equal(2, _human.Asked);
             Assert.Equal(["granted", "denied"], _log!.Lines().Select(line => line.GetProperty("decision").GetString()));
 
@@ -370,7 +368,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (harness)
         {
-            var text = TextOf(await client.CallToolAsync(ToolText.CredentialToolName, Ask(field: field), cancellationToken: Token));
+            var text = TextOf(await client.CallToolAsync(ToolText.AskToolName, Ask(field: field), cancellationToken: Token));
 
             Assert.Contains(expected, text, StringComparison.Ordinal);
 
@@ -397,7 +395,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (harness)
         {
-            var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(field: "DATABASE_URL"), cancellationToken: Token);
+            var result = await client.CallToolAsync(ToolText.AskToolName, Ask(field: "DATABASE_URL"), cancellationToken: Token);
             var text = TextOf(result);
 
             Assert.False(result.IsError, text);
@@ -434,8 +432,8 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (harness)
         {
-            var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(field: "DATABASE_URL"), cancellationToken: Token);
-            var again = await client.CallToolAsync(ToolText.CredentialToolName, Ask(field: "DATABASE_URL"), cancellationToken: Token);
+            var result = await client.CallToolAsync(ToolText.AskToolName, Ask(field: "DATABASE_URL"), cancellationToken: Token);
+            var again = await client.CallToolAsync(ToolText.AskToolName, Ask(field: "DATABASE_URL"), cancellationToken: Token);
 
             Assert.True(result.IsError);
             Assert.Equal(ToolText.Unfillable, TextOf(result));
@@ -472,12 +470,10 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (harness)
         {
-            var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(field: field), cancellationToken: Token);
+            var result = await client.CallToolAsync(ToolText.AskToolName, Ask(field: field), cancellationToken: Token);
 
             Assert.True(result.IsError);
-            Assert.Equal(
-                "keypaste: DENIED. The \"field\" argument must be password, username, url, notes, totp or the name of one of the item's custom fields. This call was recorded in the audit log.",
-                TextOf(result));
+            Assert.Contains("ids must", TextOf(result), StringComparison.Ordinal);
             Assert.Equal(0, _human.Asked);
 
             using var line = System.Text.Json.JsonDocument.Parse(Assert.Single(harness.AuditLines()));
@@ -510,9 +506,10 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (harness)
         {
-            var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(), cancellationToken: Token);
+            var result = await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token);
 
-            Assert.True(result.IsError);
+            // A person's own no is an answer and their silence may still become one; everything else is an error a client can show as one.
+            Assert.Equal(answer is not (ApprovalAnswer.Denied or ApprovalAnswer.TimedOut), result.IsError);
 
             foreach (var sentinel in _everySentinel)
             {
@@ -535,7 +532,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (harness)
         {
-            var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(), cancellationToken: Token);
+            var result = await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token);
 
             Assert.True(result.IsError);
 
@@ -561,10 +558,10 @@ public sealed class SecretHygieneTests : IAsyncLifetime
         await using (harness)
         {
             var byPath = await client.CallToolAsync(
-                ToolText.CredentialToolName, Ask(entry: "personal/bank"), cancellationToken: Token);
+                ToolText.AskToolName, Ask(entry: "personal/bank"), cancellationToken: Token);
 
             var byHandle = await client.CallToolAsync(
-                ToolText.CredentialToolName,
+                ToolText.AskToolName,
                 Ask(entry: TestItems.HandleIn(_vault!, new EntryName("personal", "bank"))),
                 cancellationToken: Token);
 
@@ -591,7 +588,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (harness)
         {
-            var result = await client.CallToolAsync(ToolText.CredentialToolName, Ask(), cancellationToken: Token);
+            var result = await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token);
             var text = TextOf(result);
 
             Assert.False(result.IsError, text);
@@ -626,7 +623,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
         await using (harness)
         {
             var result = await client.CallToolAsync(
-                ToolText.CredentialToolName, Ask(field: field), cancellationToken: Token);
+                ToolText.AskToolName, Ask(field: field), cancellationToken: Token);
             var text = TextOf(result);
 
             Assert.False(result.IsError, text);
@@ -652,10 +649,10 @@ public sealed class SecretHygieneTests : IAsyncLifetime
         await using (harness)
         {
             var byPath = await client.CallToolAsync(
-                ToolText.CredentialToolName, Ask(entry: "personal/bank"), cancellationToken: Token);
+                ToolText.AskToolName, Ask(entry: "personal/bank"), cancellationToken: Token);
 
             var byHandle = await client.CallToolAsync(
-                ToolText.CredentialToolName,
+                ToolText.AskToolName,
                 Ask(entry: TestItems.HandleIn(_vault!, new EntryName("personal", "bank"))),
                 cancellationToken: Token);
 
@@ -681,7 +678,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
         await using (harness)
         {
-            var result = await client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token);
+            var result = await client.CallToolAsync(ToolText.FindToolName, cancellationToken: Token);
             var text = TextOf(result);
 
             // First, that the listing actually listed something. Without this the sweep below would
@@ -753,7 +750,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
                 },
                 cancellationToken: Token);
 
-            Assert.Equal(!answer.Releases(), run.IsError);
+            Assert.Equal(!answer.Releases() && answer is not (ApprovalAnswer.Denied or ApprovalAnswer.TimedOut), run.IsError);
             Assert.True(outside.IsError);
 
             foreach (var sentinel in _everySentinel)

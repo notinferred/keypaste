@@ -81,6 +81,7 @@ for rid in linux-x64 linux-arm64 osx-arm64; do
 done
 echo 'archive win-x64' > "$DIST/keypaste-${VERSION}-win-x64.zip"
 echo 'source' > "$DIST/keypaste-${VERSION}-source.tar.gz"
+echo 'extension' > "$DIST/keypaste-${VERSION}.mcpb"
 # The desktop packages ride in the same directory and the same upload, because they publish to the
 # same version prefix. Their names come from the definition rather than being written out
 # here, so a renamed package changes this fixture with it.

@@ -31,9 +31,9 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        ProjectRecords.Repair(ReadProjectRecords(), () => ReadEnvEntries(), WriteProjectRecord);
+        ProjectRecords.Repair(ReadProjectRecords(), () => ReadEnvEntries(), WriteConvertedRecord);
         var plan = ProjectIdUpgrade.Plan(ProjectRecords.Parse(ReadProjectRecords()), seeds, ReadIdentifiedItems());
-        ProjectRecords.Write(plan.Records, WriteProjectRecord);
+        ProjectRecords.Write(plan.Records, WriteConvertedRecord);
 
         foreach (var entry in ItemEntries())
         {

@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
-using Keypaste.Core.Ownership;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -160,7 +159,6 @@ internal sealed partial class ShellViewModel
         static object? Uncounted(object? row) => row switch
         {
             PlaceRow place => place with { Count = string.Empty },
-            ProjectRow project => project with { Count = 0 },
             FolderRow folder => folder with { Items = 0 },
             _ => row,
         };
@@ -169,7 +167,7 @@ internal sealed partial class ShellViewModel
     /// <summary>The rows the rail draws: each place, and each group's label standing for the projects or folders under it.</summary>
     internal IReadOnlyList<object> RailRows => [.. SidebarRows.Where(row => row is PlaceRow or SectionRow)];
 
-    /// <summary>The vault's projects, by name, with how many entries each holds.</summary>
+    /// <summary>The vault's projects, by name.</summary>
     internal IReadOnlyList<ProjectRow> Projects
     {
         get => _projects;
@@ -289,14 +287,43 @@ internal sealed partial class ShellViewModel
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        return OpenOf(vault.Session) is { } open
+        return vault == _itemsVault && AsksBeforeDroppingTable(() => _ = LockAsync()) ? Task.CompletedTask : LockAsync();
+
+        Task LockAsync() => OpenOf(vault.Session) is { } open
             ? Vaults!.LockAloneAsync(open)
             : vault.Session.LockAsync(VaultLockReason.Manual);
     }
 
     /// <summary>Locks every open vault together, as Lock, the idle lock and Ctrl/Cmd+L do.</summary>
-    private Task LockAllAsync() =>
-        AsksBeforeDroppingShare(ShareLeave.Lock, () => _ = LockEveryVaultAsync()) ? Task.CompletedTask : LockEveryVaultAsync();
+    private Task LockAllAsync()
+    {
+        var locking = Task.CompletedTask;
+        LockAtPersonsAct(() => locking = LockEveryVaultAsync());
+        return locking;
+    }
+
+    /// <summary>Does a lock the person asked for, once a received share and a project's unsaved changes have been answered about.</summary>
+    /// <returns>Whether it asks first.</returns>
+    internal bool LockAtPersonsAct(Action locks)
+    {
+        if (AsksBeforeDroppingShare(ShareLeave.Lock, () => AfterShare()))
+        {
+            return true;
+        }
+
+        return AfterShare();
+
+        bool AfterShare()
+        {
+            if (AsksBeforeDroppingTable(locks))
+            {
+                return true;
+            }
+
+            locks();
+            return false;
+        }
+    }
 
     private Task LockEveryVaultAsync() => Vaults?.LockAllAsync(VaultLockReason.Manual) ?? _session.LockAsync(VaultLockReason.Manual);
 
@@ -561,26 +588,6 @@ internal sealed partial class ShellViewModel
     private AppAuthority? AuthorityOf(AppVaultSession session) =>
         OpenOf(session)?.Authority ?? (ReferenceEquals(session, _session) ? Authority : null);
 
-    /// <summary>What ends terminals' grants to load a stage or a project once it is renamed or gone, whichever open vault's approver holds them, since a terminal attached to one vault can load from another.</summary>
-    /// <param name="vault">The vault the stage is in.</param>
-    /// <param name="project">The project.</param>
-    /// <param name="stage">The stage, or null for every stage.</param>
-    private Action ShellGrantsOf(AppVaultSession vault, string project, string? stage)
-    {
-        if (vault.Identity is not { } identity || vault.Read(open => ShellGrantScope.Of(open, identity, project, stage), null) is not { } gone)
-        {
-            return () => { };
-        }
-
-        return () =>
-        {
-            foreach (var authority in Vaults?.All.Select(open => open.Authority) ?? (Authority is { } only ? [only] : []))
-            {
-                authority.EndShellGrants(gone);
-            }
-        };
-    }
-
     /// <summary>The unlocked vaults' sections, the one in view first.</summary>
     private IReadOnlyList<VaultSection> UnlockedSections => [.. Account.Vaults.Where(vault => !vault.IsLocked)];
 
@@ -808,7 +815,7 @@ internal sealed partial class ShellViewModel
         // A project just made holds nothing yet, so the vault doesn't list it; the sidebar does while it is open, after the vault's; so does one whose rename is being saved.
         if (_openProject is { } open && !_projects.Any(project => string.Equals(project.Name, open, StringComparison.Ordinal)))
         {
-            rows.Add(new ProjectRow(open, 0) { Renaming = renaming });
+            rows.Add(new ProjectRow(open) { Renaming = renaming });
         }
 
         if (vault.Folders.Count > 0)
@@ -933,7 +940,7 @@ internal sealed partial class ShellViewModel
             projects = listed;
         }
 
-        _projects = [.. projects.Select(project => new ProjectRow(project.Name, project.Environments.SelectMany(environment => environment.Items).DistinctBy(item => (item, item.Uuid)).Count()))];
+        _projects = [.. projects.Select(project => new ProjectRow(project.Name))];
         OnPropertyChanged(nameof(Projects));
         RebuildSidebar();
     }

@@ -495,6 +495,8 @@ audit_record() {
     printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"$protocol\",\"capabilities\":{},\"clientInfo\":{\"name\":\"upgrade-check\",\"version\":\"1.0.0\"}}}"
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
     printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"request_credential\",\"arguments\":$request}}"
+    # From 1.1.0 that name does nothing and this one asks; before it, this one is unknown. So one of the two is recorded.
+    printf '%s\n' "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"ask\",\"arguments\":{\"ids\":[\"env/$PROJECT/$HOME_ENTRY#$VARIABLE\"],\"reason\":\"4.7d writes one audit record before the upgrade\"}}}"
     sleep 5
   } | "${server[@]}" --vault "$VAULT_NATIVE" --expose 'env/**' --approver "$pipe" --client-label upgrade-check \
       > "$OUT/mcp-response.jsonl" 2> "$OUT/mcp-stderr.txt" || true

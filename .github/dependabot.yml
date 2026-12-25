@@ -31,6 +31,7 @@ updates:
     directories:
       - /scripts/real-tools
       - /scripts/mcpb-cli
+      - /scripts/env-readers
     schedule:
       interval: monthly
     cooldown:
@@ -38,6 +39,28 @@ updates:
     groups:
       npm:
         patterns: ['*']
+    commit-message:
+      prefix: ''
+    labels:
+      - dependencies
+
+  - package-ecosystem: gomod
+    directory: /scripts/env-readers
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ''
+    labels:
+      - dependencies
+
+  - package-ecosystem: pip
+    directory: /scripts/env-readers
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: ''
     labels:

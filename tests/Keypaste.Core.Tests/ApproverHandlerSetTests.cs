@@ -9,7 +9,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// A linked set is asked about whole, every time, and released whole or not at all: each field is still decided by its category, an
-/// item must be the anchor or one find_access links to it, and nothing is read until the person allowed it once (SECURITY.md law 2).
+/// item must be the anchor or one find links to it, and nothing is read until the person allowed it once (SECURITY.md law 2).
 /// </summary>
 [Trait("Level", "Unit")]
 public sealed class ApproverHandlerSetTests
@@ -192,7 +192,7 @@ public sealed class ApproverHandlerSetTests
         var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new("ops/jenkins", "password")), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, reply.Method);
-        Assert.Equal("ops/jenkins is not linked to env/dev/STRIPE_KEY, the set's first item, as find_access links items", reply.Reason);
+        Assert.Equal("ops/jenkins is not linked to env/dev/STRIPE_KEY, the set's first item, as find links items", reply.Reason);
         Assert.Equal(0, fixture.Channel.Asked);
     }
 

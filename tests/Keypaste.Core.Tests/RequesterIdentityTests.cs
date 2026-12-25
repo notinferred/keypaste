@@ -106,6 +106,14 @@ public sealed class RequesterIdentityTests : IDisposable
         Assert.Null(SystemProcessTree.Instance.Of(-1));
     }
 
+    /// <summary>A run a task runner starts is still the terminal's, so concurrently or make under Terminal asks once and not each time.</summary>
+    [Theory]
+    [InlineData("/usr/bin/make")]
+    [InlineData("/usr/local/bin/node")]
+    [InlineData("/opt/homebrew/bin/pnpm")]
+    public void A_task_runner_between_keypaste_and_the_terminal_leaves_the_app_named(string runner) =>
+        Assert.Equal("Terminal", RequesterIdentity.AppOf([runner, "/bin/zsh", "/usr/bin/login", _terminal]));
+
     /// <summary>On a real pipe the caller here is the test host, not keypaste, so its prompts name no app.</summary>
     [Fact]
     public async Task A_caller_on_the_pipe_that_is_not_keypaste_is_read_and_names_no_app()

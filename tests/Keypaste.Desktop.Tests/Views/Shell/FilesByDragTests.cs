@@ -405,7 +405,7 @@ public sealed class FilesByDragTests
     });
 
     [Fact]
-    public Task A_dotenv_goes_to_the_projects_preview_and_past_the_discard_ask() => HeadlessSession.On(() =>
+    public Task A_dotenv_goes_to_the_projects_import_check_and_past_the_discard_ask() => HeadlessSession.On(() =>
     {
         using var shell = Shell("keypaste-drop-env-");
         var env = FileIn(shell.Home, ".env", "ADDED_KEY=value\n");
@@ -420,12 +420,12 @@ public sealed class FilesByDragTests
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
         Assert.Equal("billing", project.Name);
-        Assert.True(project.Folder.IsReviewingMove);
+        Assert.True(project.IsImporting);
         Assert.Null(shell.Session.Unlocked!.Find(new EntryName(string.Empty, "ADDED_KEY")));
     });
 
     [Fact]
-    public Task A_dotenv_drop_on_New_project_waits_for_a_valid_name_and_reviews_in_that_project() => HeadlessSession.On(() =>
+    public Task A_dotenv_drop_on_New_project_waits_for_a_valid_name_and_is_checked_in_that_project() => HeadlessSession.On(() =>
     {
         using var shell = Shell("keypaste-drop-new-project-");
         var env = FileIn(shell.Home, ".env", "PORT=8023\n");
@@ -446,8 +446,7 @@ public sealed class FilesByDragTests
         Assert.False(screen.IsAdding);
         var opened = Assert.IsType<EnvProjectViewModel>(screen.OpenProject);
         Assert.Equal("newproject", opened.Name);
-        Assert.Equal(".env", opened.Folder.ReviewFileName);
-        Assert.True(opened.Folder.IsReviewingMove);
+        Assert.Equal(".env", Path.GetFileName(opened.Import?.File));
         Assert.Null(ProjectCatalog.Read(shell.Session.Unlocked!).Find("newproject"));
     });
 
@@ -470,7 +469,7 @@ public sealed class FilesByDragTests
 
         var previous = Assert.IsType<EnvProjectViewModel>(screen.OpenProject);
         Assert.Equal("billing", previous.Name);
-        Assert.Null(previous.Folder.ReviewFileName);
+        Assert.Null(previous.Import);
     });
 
     [Fact]

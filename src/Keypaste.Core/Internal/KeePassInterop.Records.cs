@@ -152,11 +152,12 @@ internal sealed partial class KeePassInterop
         (ReservedGroups.Imports, "A .env file an earlier keypaste converted to references, deleted 7 days after", entry => entry.CustomData.Get(_importRecord) is not null),
         (ReservedGroups.Projects, "A project's IDs: the project's, its stages' and each variable's, with the item and field that hold it", entry =>
             entry.Strings.Get(Projects.ProjectRecords.IdField) is not null),
+        (ReservedGroups.EnvItems, "What keypaste read of an old .env item, or a value of one that waits for your answer", entry => entry.Strings.Get(_envHome) is not null),
     ];
 
     /// <summary>
     /// Marks each record keypaste wrote in its own groups as keypaste's: a note saying what it is and not to edit it where its notes are
-    /// empty, <c>BrowserHideEntry</c> on it, on its group and on <see cref="ReservedGroups.Root"/>, and KDBX 4.1's <c>QualityCheck</c> off on all but a project's,
+    /// empty, <c>BrowserHideEntry</c> on it, on its group and on <see cref="ReservedGroups.Root"/>, and KDBX 4.1's <c>QualityCheck</c> off on all but a project's and a <c>.env</c> item's,
     /// so no KeePass app offers one to a browser or reports its value as a weak password.
     /// </summary>
     /// <remarks>
@@ -189,8 +190,8 @@ internal sealed partial class KeePassInterop
                 {
                     entry.CustomData.Set(_browserHideEntry, "true");
 
-                    // A project's record has no password for a report to read, and this alone would make every vault with a project KDBX 4.1.
-                    if (groupPath != ReservedGroups.Projects)
+                    // These records have no password for a report to read, and this alone would make every vault with a project KDBX 4.1.
+                    if (groupPath is not (ReservedGroups.Projects or ReservedGroups.EnvItems))
                     {
                         entry.QualityCheck = false;
                     }
