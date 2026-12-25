@@ -13,10 +13,7 @@
       <ctl:BoxedTable Classes="seen-list">
         <StackPanel>
           <Border Classes="seen-find">
-            <Grid ColumnDefinitions="Auto,*">
-              <ctl:KpIcon Icon="search" />
-              <TextBox Grid.Column="1" Name="PlaceFind" Classes="bare" Text="{Binding Find}" PlaceholderText="{Binding FindWords}" AutomationProperties.Name="{Binding FindWords}" />
-            </Grid>
+            <ctl:SearchField x:Name="PlaceFind" Text="{Binding Find}" PlaceholderText="{Binding FindWords}" AutomationProperties.Name="{Binding FindWords}" />
           </Border>
           <Panel>
             <ctl:TickList x:Name="PlaceRows" Classes="tick-rows own-height" ItemsSource="{Binding Rows}" AutomationProperties.Name="{Binding Title}"

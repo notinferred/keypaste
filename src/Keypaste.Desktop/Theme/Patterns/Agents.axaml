@@ -140,7 +140,7 @@
   </Style>
   <Style Selector="ctl|IconTile.tool">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-    <Setter Property="Size" Value="{StaticResource KpAgentMarkSize}" />
+    <Setter Property="Size" Value="{StaticResource KpAgentToolMarkSize}" />
   </Style>
   <Style Selector="ctl|IconTile.in-title">
     <Setter Property="Width" Value="{StaticResource KpSheetTileSize}" />
@@ -231,24 +231,13 @@
   </Style>
   <Style Selector="Border.seen-find">
     <Setter Property="Height" Value="{StaticResource KpSeenFindHeight}" />
-    <Setter Property="Padding" Value="{StaticResource KpSeenFindPad}" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{StaticResource KpHairlineUnder}" />
   </Style>
-  <Style Selector="Border.seen-find:focus-within">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
-  </Style>
-  <Style Selector="Border.seen-find > Grid">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
-  </Style>
-  <Style Selector="Border.seen-find ctl|KpIcon">
-    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Border.seen-find TextBox">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
+  <Style Selector="Border.seen-find ctl|SearchField">
+    <Setter Property="Height" Value="{StaticResource KpSeenFindInnerHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpSeenFindPad}" />
+    <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="Grid.seen-columns">
     <Setter Property="Height" Value="{StaticResource KpSeenColumnsHeight}" />

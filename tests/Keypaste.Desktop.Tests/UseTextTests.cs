@@ -37,6 +37,8 @@ public sealed class UseTextTests
         ["SaveCounts.added"] = "a button's count after its verb: Add 1",
         ["SaveCounts.replaced"] = "a button's count after its verb: Replace 1",
         ["AndMore.count"] = "the lines left out, with no noun after the number: and 1 more, and 2 more; said only when some are left out",
+        ["SomeOf.some"] = "the ones ticked of a total, with no noun after either number: 1 of 7",
+        ["SomeOf.all"] = "the total itself, with no noun after it: 1 of 1",
         ["ConnectTools.count"] = "never one: a single tool's button names it instead, Connect Cursor",
         ["FolderNamedMoreThanOnce.count"] = "never one: said only of a folder path the vault holds more than once",
     };

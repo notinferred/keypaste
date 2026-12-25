@@ -29,10 +29,7 @@
     <ctl:BoxedTable Classes="seen-list" IsVisible="{Binding ShowsPicker}">
       <StackPanel>
         <Border Classes="seen-find">
-          <Grid ColumnDefinitions="Auto,*">
-            <ctl:KpIcon Icon="search" />
-            <TextBox Grid.Column="1" Name="SeenFind" Classes="bare" Text="{Binding Find}" PlaceholderText="{Binding FindWords}" AutomationProperties.Name="{Binding FindWords}" />
-          </Grid>
+          <ctl:SearchField x:Name="SeenFind" Text="{Binding Find}" PlaceholderText="{Binding FindWords}" AutomationProperties.Name="{Binding FindWords}" />
         </Border>
         <Grid Classes="seen-columns" ColumnDefinitions="Auto,*">
           <Border Classes="seen-places">

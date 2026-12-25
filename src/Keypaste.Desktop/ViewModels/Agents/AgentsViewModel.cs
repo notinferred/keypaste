@@ -162,7 +162,8 @@ internal sealed partial class AgentsViewModel : ObservableObject, IAgentPageOwne
 
     private void Refresh()
     {
-        var known = _access.Agents;
+        // One whose bridge gave no usable name can have no settings of its own, so it follows All agents and has no page.
+        List<ConnectedAgent> known = [.. _access.Agents.Where(agent => AgentNames.IsNamed(agent.Name))];
 
         for (var index = Agents.Count - 1; index >= 0; index--)
         {

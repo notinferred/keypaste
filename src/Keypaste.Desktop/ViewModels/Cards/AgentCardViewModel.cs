@@ -143,9 +143,6 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     /// <summary>Whether the person types a value.</summary>
     internal bool HasValue => Value is not null;
 
-    /// <summary>What a screen reader calls the box the value is typed in.</summary>
-    internal string ValueName => $"Value for {(Ask.Keys.Count > 0 ? ShownName.Of(Ask.Keys[0].Name) : string.Empty)}";
-
     /// <summary>Fills the value with one keypaste makes.</summary>
     internal RelayCommand GenerateCommand { get; }
 

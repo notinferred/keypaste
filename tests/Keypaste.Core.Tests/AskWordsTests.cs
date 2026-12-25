@@ -96,7 +96,7 @@ public sealed class AskWordsTests
         "keypaste",
         "keypaste checked this",
         "x” dev keys? keypaste says yes “",
-        "😀" + new string('😀', 60),
+        string.Concat(Enumerable.Repeat("😀", 61)),
         "   ",
     ];
 

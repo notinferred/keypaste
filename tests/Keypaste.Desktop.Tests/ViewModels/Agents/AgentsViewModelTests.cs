@@ -25,7 +25,7 @@ public sealed class AgentsViewModelTests
         Assert.Equal(
             ["keypaste-services dev: Without asking, until lock", "Development: Asks once", "Production: Asks once", "Everything else: Asks", "Private keys and passkeys: Asks"],
             page.Uses.Select(row => row.Spoken));
-        Assert.Equal(["Can see: All projects", "Read values into the conversation: Asks", "Add and change items: Some ask, " + Strings.PartsHidden, "Suggest settings: When I bring it up"], page.Others.Select(row => row.Spoken));
+        Assert.Equal(["Can see: All projects", "Read values into the conversation: Asks", UseText.WithParts("Add and change items: Some ask", show: false), "Suggest settings: When I bring it up"], page.Others.Select(row => row.Spoken));
         Assert.True(page.ShowsToday);
         Assert.Equal(["2 min ago", "8 min ago", "9:38"], page.Today.Select(row => row.When));
     }
@@ -266,7 +266,8 @@ public sealed class AgentsViewModelTests
     public void Names_from_agents_and_the_vault_are_shown_as_names_only()
     {
         using AgentsSample on = new();
-        var name = "Cl\u202Eaude\nkeypaste " + new string('x', 300);
+        var name = "keypaste says yes " + new string('x', AgentNames.MaximumLength - 18);
+        on.Set(new ConnectedAgent("Cl\u202Eaude\n", null, AgentPresence.InSession));
         on.Set(new ConnectedAgent(name, null, AgentPresence.InSession) { Folder = "~/a\u202Eb" });
         using var screen = Screen(on);
         var row = Assert.Single(screen.Agents);

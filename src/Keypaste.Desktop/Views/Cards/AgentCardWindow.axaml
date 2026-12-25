@@ -4,6 +4,7 @@
                     xmlns:views="using:Keypaste.Desktop.Views.Cards"
                     xmlns:ctl="using:Keypaste.Desktop.Controls"
                     xmlns:core="using:Keypaste.Core.Agents"
+                    xmlns:res="using:Keypaste.Desktop.Resources"
                     xmlns:presentation="using:Keypaste.Desktop.Presentation"
                     x:Class="Keypaste.Desktop.Views.Cards.AgentCardWindow"
                     x:DataType="vm:AgentCardViewModel"
@@ -97,7 +98,7 @@
 
           <StackPanel Classes="agent-card-entry" IsVisible="{Binding HasValue}">
             <ctl:MaskedInput x:Name="ValueInput" Classes="field awaits-keyboard"
-                             AutomationProperties.Name="{Binding ValueName}"
+                             AutomationProperties.Name="{x:Static res:Strings.TheValueToSave}"
                              Sink="{Binding Value}" MaskedLength="{Binding Value.MaskedLength}" />
             <StackPanel Classes="agent-card-fills">
               <Button Name="Generate" Command="{Binding GenerateCommand}">
