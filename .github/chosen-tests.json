@@ -1,0 +1,30 @@
+{
+ "candidate": "95a14088282e73a5f3eba2fc49a7ecf0bba2f1b8",
+ "old": "95a14088282e73a5f3eba2fc49a7ecf0bba2f1b8",
+ "old_tests": [],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Core.Tests.TypeDecisionProbeTests"
+   ],
+   "trait": "",
+   "name": "1-probe"
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Core.Tests.KeePassXC.FieldsTests",
+    "Keypaste.Core.Tests.KeePassXC.HistoryTests",
+    "Keypaste.Core.Tests.KeePassXC.KindsTests",
+    "Keypaste.Core.Tests.KeePassXC.MergeTests",
+    "Keypaste.Core.Tests.KeePassXC.UpgradeTests",
+    "Keypaste.Core.Tests.KeePassXC.ImportTests"
+   ],
+   "trait": "",
+   "name": "2-keepassxc"
+  }
+ ]
+}
