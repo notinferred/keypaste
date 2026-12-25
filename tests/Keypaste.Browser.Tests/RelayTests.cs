@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -447,6 +448,76 @@ public sealed class RelayTests
         Eventually.Holds(() => answered.Timers >= since + 2, _wait, "the relay stopped asking where its request stands");
         Assert.False(asking.IsCompleted, "the relay finished a request on an unlock that was not done for it");
         unlocks.Refused();
+        var answer = await asking.WaitAsync(_wait, Token);
+
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.Empty(rig.Owner.Asked);
+    }
+
+    /// <summary>A busy app can leave a check of where the request stands unanswered: the relay asks again, and the request finishes once the person unlocks.</summary>
+    [Theory]
+    [InlineData("-")]
+    [InlineData("--")]
+    [InlineData("--+--")]
+    public async Task A_held_request_outlasts_checks_a_busy_app_leaves_unanswered(string checks)
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        using var app = new BusyApp(rig, checks);
+        rig.Owner.ListReply = new BrowserListReply(BrowserOutcome.Done, string.Empty) { Site = "github.com", Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada")] };
+
+        var asking = await app.HoldAsync();
+        Eventually.Holds(() => app.Left == 0 || asking.IsCompleted, _wait, "the relay stopped asking where its request stands");
+        rig.Owner.Listen();
+        app.Unlocks.Waiting.Unlocked(rig.VaultPath);
+        var list = await asking.WaitAsync(_wait, Token);
+
+        Assert.Null(list.ErrorCode);
+        Assert.Equal("GitHub", (string?)list.Message!["entries"]![0]!["name"]);
+    }
+
+    /// <summary>A check left unanswered is no unlock: with a vault open for something else, the request is finished neither then nor once the person refuses it.</summary>
+    [Fact]
+    public async Task A_held_request_refused_after_an_unanswered_check_reaches_no_owner()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        using var app = new BusyApp(rig, "-");
+
+        var asking = await app.HoldAsync();
+        rig.Owner.Listen();
+        Eventually.Holds(() => app.Left == 0, _wait, "the relay never asked where its request stands");
+        app.Unlocks.Refused();
+        var answer = await asking.WaitAsync(_wait, Token);
+
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.Empty(rig.Owner.Asked);
+    }
+
+    /// <summary>An app that answers nobody is gone after three checks in a row, and a vault open then finishes nothing.</summary>
+    [Fact]
+    public async Task A_held_request_ends_after_three_unanswered_checks_and_reaches_no_owner()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        using var app = new BusyApp(rig, "----");
+
+        var asking = await app.HoldAsync();
+        rig.Owner.Listen();
+        var answer = await asking.WaitAsync(_wait, Token);
+
+        Assert.Equal("1", answer.ErrorCode);
+        Assert.Equal(1, app.Left);
+        Assert.Empty(rig.Owner.Asked);
+    }
+
+    [Fact]
+    public async Task A_held_request_whose_app_quits_ends_and_reaches_no_owner()
+    {
+        await using var rig = await RelayRig.KeyedAsync(owner: false);
+        using var app = new BusyApp(rig, "+");
+
+        var asking = await app.HoldAsync();
+        rig.Owner.Listen();
+        Eventually.Holds(() => app.Left == 0, _wait, "the relay never asked where its request stands");
+        app.Dispose();
         var answer = await asking.WaitAsync(_wait, Token);
 
         Assert.Equal("1", answer.ErrorCode);
@@ -1275,6 +1346,56 @@ public sealed class RelayTests
         };
         File.WriteAllText(pairings.Path, new JsonObject { ["v"] = 1, ["home"] = new string('a', 32), ["pairings"] = new JsonArray(pairing) }.ToJsonString());
         return pairings;
+    }
+
+    /// <summary>
+    /// A locked app that hangs up on chosen checks of where the request it holds stands, as one too busy to answer in time does. Each
+    /// check goes as the next of its marks says, <c>-</c> unanswered and <c>+</c> answered; every later one is answered.
+    /// </summary>
+    private sealed class BusyApp : IDisposable
+    {
+        private readonly RelayRig _rig;
+        private readonly string _key = Key();
+        private readonly TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ConcurrentQueue<char> _checks = new();
+        private readonly BrowserUnlockEndpoint _endpoint;
+
+        internal BusyApp(RelayRig rig, string checks)
+        {
+            _rig = rig;
+            Unlocks = new BrowserUnlocks(Paired(rig, _key), new WaitingToUnlock(TimeProvider.System), TimeProvider.System, EveryVaultLocked);
+            _endpoint = BrowserUnlockEndpoint.Listen(rig.UnlockName, rig.Identity, Unlocks, _ => Held(checks), _ => { });
+        }
+
+        internal BrowserUnlocks Unlocks { get; }
+
+        /// <summary>How many of the chosen checks have not come yet.</summary>
+        internal int Left => _checks.Count;
+
+        /// <summary>Sends a request and returns once the app holds it, with the answer still to come.</summary>
+        internal async Task<Task<Answer>> HoldAsync()
+        {
+            var asking = _rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = _key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+            await _held.Task.WaitAsync(_wait, Token);
+            return asking;
+        }
+
+        public void Dispose() => _endpoint.Dispose();
+
+        // Before the app's reply, so no check comes first.
+        private void Held(string checks)
+        {
+            foreach (var check in checks)
+            {
+                _checks.Enqueue(check);
+            }
+
+            _held.TrySetResult();
+        }
+
+        // Read while a check is answered, where an exchange that fails hangs up without a reply.
+        private bool EveryVaultLocked() =>
+            _checks.TryDequeue(out var check) && check == '-' ? throw new IOException("left unanswered on purpose") : true;
     }
 
     /// <summary>The system's clock, counting the timers made on it: the app's endpoint bounds each connection it answers with one.</summary>

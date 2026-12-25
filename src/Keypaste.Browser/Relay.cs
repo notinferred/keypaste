@@ -44,7 +44,7 @@ internal sealed class Relay : IAsyncDisposable
 
     // The extension gives a status check 500 ms in all, however many vaults are locked; an owner that is up keeps a listener waiting, so it answers at once.
     private static readonly TimeSpan _statusConnectTimeout = TimeSpan.FromMilliseconds(50);
-    // How often a request held for an unlock looks for an unlocked vault.
+    // How often a request whose unlock is done looks for the unlocked vault's owner.
     private static readonly TimeSpan _unlockPoll = TimeSpan.FromMilliseconds(250);
     // A browser's request goes to the front of the waiting line, so at first it waits for the card on screen and its own; the owner's word on its place moves the bound as the line does.
     private static readonly TimeSpan _answerBound = LineWaits.For(1);
@@ -933,30 +933,13 @@ internal sealed class Relay : IAsyncDisposable
 
     /// <summary>
     /// Waits until the app says a vault was unlocked for the held request, and returns the session that holds it; null when the app
-    /// let it go, stopped answering, or it expired. Only that answer lets the relay attach, so a vault unlocked for anything else, as
+    /// let it go, is gone, or it expired. Only that answer lets the relay attach, so a vault unlocked for anything else, as
     /// after the person refused, finishes nothing.
     /// </summary>
-    private async Task<string?> AwaitUnlockAsync(string name, string token, CancellationToken stop)
-    {
-        var deadline = _options.Clock.GetUtcNow() + WaitingToUnlock.Expiry + _unlockPoll;
-
-        while (_options.Clock.GetUtcNow() < deadline)
-        {
-            await Task.Delay(_unlockPoll, _options.Clock, stop).ConfigureAwait(false);
-
-            switch (await BrowserUnlockEndpoint.StateAsync(name, token, stop).ConfigureAwait(false))
-            {
-                case BrowserUnlockState.Waiting:
-                    continue;
-                case BrowserUnlockState.Unlocked:
-                    return await AttachAfterUnlockAsync(stop).ConfigureAwait(false);
-                default:
-                    return null;
-            }
-        }
-
-        return null;
-    }
+    private async Task<string?> AwaitUnlockAsync(string name, string token, CancellationToken stop) =>
+        await BrowserUnlockEndpoint.UnlockedAsync(name, token, _options.Clock, stop).ConfigureAwait(false)
+            ? await AttachAfterUnlockAsync(stop).ConfigureAwait(false)
+            : null;
 
     /// <summary>Attaches to the owner the unlock just started, which may take a moment to listen.</summary>
     private async Task<string?> AttachAfterUnlockAsync(CancellationToken stop)

@@ -27,8 +27,8 @@ public sealed class BrowserUnlockEndpoint : IDisposable
 
     private static readonly TimeSpan _connectBound = TimeSpan.FromMilliseconds(200);
 
-    // A state is asked within a browser's status check, which gives every vault 500 ms in all; an app that is up keeps a listener waiting.
-    private static readonly TimeSpan _stateConnectBound = TimeSpan.FromMilliseconds(50);
+    // Asked within a browser's status check, which gives every vault 500 ms in all; an app that is up keeps a listener waiting.
+    private static readonly TimeSpan _statusConnectBound = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan _lineBound = TimeSpan.FromSeconds(1);
 
     private readonly KnockListener _listener;
@@ -100,14 +100,58 @@ public sealed class BrowserUnlockEndpoint : IDisposable
             : (null, reply?["refusal"] is JsonValue refusal && refusal.TryGetValue<string>(out var why) ? why : string.Empty);
     }
 
+    /// <summary>
+    /// Waits until the app on <paramref name="name"/> says a vault was unlocked for a held request. Only that answer counts as one: a check
+    /// left unanswered is asked again, and an app that is gone ends the wait.
+    /// </summary>
+    /// <param name="name">From <see cref="NameFor"/>.</param>
+    /// <param name="token">The token it is held under.</param>
+    /// <param name="clock">The clock the checks and the wait's outer bound run on.</param>
+    /// <param name="cancellationToken">Ends the wait.</param>
+    /// <returns>Whether a vault was unlocked for it; false once the app let it go or is gone.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public static async Task<bool> UnlockedAsync(string name, string token, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+
+        // The app's own expiry decides; this bound only keeps the relay from waiting on an app whose clock stopped.
+        var deadline = clock.GetUtcNow() + WaitingToUnlock.Expiry + WaitingToUnlock.UnlockedHeld;
+        var unanswered = new UnansweredChecks();
+
+        while (clock.GetUtcNow() < deadline)
+        {
+            await Task.Delay(UnlockHold.Poll, clock, cancellationToken).ConfigureAwait(false);
+
+            switch (await StateAsync(name, token, cancellationToken).ConfigureAwait(false))
+            {
+                case BrowserUnlockState.Waiting:
+                    unanswered.Answered();
+                    continue;
+                case BrowserUnlockState.Unlocked:
+                    return true;
+                case BrowserUnlockState.Gone:
+                    return false;
+                default:
+                    if (unanswered.SayGone(name))
+                    {
+                        return false;
+                    }
+
+                    continue;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Asks the locked app on <paramref name="name"/> where a held unlock stands.</summary>
     /// <param name="name">From <see cref="NameFor"/>.</param>
     /// <param name="token">The token it is held under.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
-    /// <returns>Its state, or null when no app answered, as when a vault was unlocked and the app stopped listening.</returns>
-    public static async Task<BrowserUnlockState?> StateAsync(string name, string token, CancellationToken cancellationToken)
+    /// <returns>Its state, or null when no app answered.</returns>
+    internal static async Task<BrowserUnlockState?> StateAsync(string name, string token, CancellationToken cancellationToken)
     {
-        var reply = await ExchangeAsync(name, _stateConnectBound, new JsonObject { ["kind"] = "browser-unlock-state", ["token"] = token }, cancellationToken).ConfigureAwait(false);
+        var reply = await ExchangeAsync(name, _connectBound, new JsonObject { ["kind"] = "browser-unlock-state", ["token"] = token }, cancellationToken).ConfigureAwait(false);
 
         return reply?["state"] is JsonValue state && state.TryGetValue<string>(out var text) && Enum.TryParse<BrowserUnlockState>(text, ignoreCase: false, out var parsed)
             ? parsed
@@ -120,7 +164,7 @@ public sealed class BrowserUnlockEndpoint : IDisposable
     /// <returns>Whether it is, or null when no app answered.</returns>
     public static async Task<bool?> LockedAsync(string name, CancellationToken cancellationToken)
     {
-        var reply = await ExchangeAsync(name, _stateConnectBound, new JsonObject { ["kind"] = "browser-unlock-state", ["token"] = string.Empty }, cancellationToken).ConfigureAwait(false);
+        var reply = await ExchangeAsync(name, _statusConnectBound, new JsonObject { ["kind"] = "browser-unlock-state", ["token"] = string.Empty }, cancellationToken).ConfigureAwait(false);
 
         return reply?["locked"] is JsonValue locked && locked.TryGetValue<bool>(out var every) ? every : null;
     }

@@ -320,6 +320,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Unlocking for your browser on a busy computer:** What your browser asks of a locked keypaste now goes on after you unlock even if keypaste was slow to answer while it waited. Before, one late answer ended the request.
 - **Scrolling past a menu keeps its choice:** The mouse wheel over a closed menu, such as one in Settings you just chose from, now scrolls the page. Before, it changed the choice.
 - **Try again makes one link:** While Share's Try again makes a link, Create and copy link waits, so a second link can't be made at the same time.
 - **The notice of a copy no longer covers a sheet's buttons:** At a large text size, where a sheet reaches the window's foot, a notice such as "Share link copied" stands below the title bar until the sheet closes.
