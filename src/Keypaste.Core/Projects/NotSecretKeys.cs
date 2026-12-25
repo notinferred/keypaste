@@ -105,9 +105,10 @@ public static class NotSecretKeys
     /// <summary>Whether a value written with this type is protected: every one, but a marked key's of a type that shows.</summary>
     internal static bool Protects(bool notSecret, FieldType type) => !notSecret || (type != FieldType.Note && FieldTypes.Of(type).Group != FieldMenuGroup.CanBeShown);
 
-    /// <summary>What a marked key's value is: a kind no mark shows, or the plain type that fits it.</summary>
+    /// <summary>What a marked key's value is: a kind no mark shows, or the plain type that fits it and gives a run the value exactly as written.</summary>
     internal static FieldType TypeOf(string key, string value) =>
-        FieldTypeGuesser.Guess(key, value, isProtected: false) is var guess && (IsNeverShown(guess) || FieldTypes.Of(guess).Group == FieldMenuGroup.CanBeShown)
+        FieldTypeGuesser.Guess(key, value, isProtected: false) is var guess
+            && (IsNeverShown(guess) || (FieldTypes.Of(guess).Group == FieldMenuGroup.CanBeShown && value.Length == value.Trim().Length))
             ? guess
             : FieldTypes.KeepingLines(FieldType.Text, value);
 

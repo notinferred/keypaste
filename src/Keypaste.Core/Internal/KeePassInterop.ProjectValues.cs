@@ -122,7 +122,7 @@ internal sealed partial class KeePassInterop
             }
         }
 
-        return values.Count == 0 ? fields : fields.ConvertAll(field => !values.TryGetValue(field.Name, out var notSecret) ? field : AsShown(field, notSecret && !field.IsProtected && !field.IsMarkedHidden));
+        return values.Count == 0 ? fields : fields.ConvertAll(field => !values.TryGetValue(field.Name, out var notSecret) ? field : AsShown(field, notSecret && !field.IsProtected && !field.IsMarkedHidden) with { FillsThoughHidden = KnownPlainFields.IsPlainOnSomeKind(field.Name) });
 
         EntryField AsShown(EntryField field, bool shows)
         {

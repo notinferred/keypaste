@@ -56,7 +56,7 @@ public static partial class FieldTypeGuesser
         ArgumentNullException.ThrowIfNull(value);
 
         string trimmed = value.Trim();
-        FieldType type = ByName(name, trimmed) ?? OfWebAddress(name, value) ?? ByShape(name, trimmed) ?? Plain(name, value, trimmed);
+        FieldType type = ByName(name, trimmed) ?? OfWebAddress(name, trimmed) ?? ByShape(name, trimmed) ?? Plain(name, trimmed);
 
         return isProtected && (type == FieldType.Note || FieldTypes.Of(type).Group == FieldMenuGroup.CanBeShown) ? FieldType.Secret : type;
     }
@@ -133,11 +133,11 @@ public static partial class FieldTypeGuesser
 
     /// <summary>
     /// An http or https address: a URL, or a Secret when its field's name says so or a password or a placeholder is inside it. Null for a value
-    /// that is none, such as one still being typed or with something around it, which only a name kept for plain values shows.
+    /// that is none, such as one still being typed, which only a name kept for plain values shows.
     /// </summary>
     private static FieldType? OfWebAddress(string name, string value)
     {
-        if (!WebSchemePattern().IsMatch(value) || value.Trim().AsSpan().ContainsAny('\r', '\n'))
+        if (!WebSchemePattern().IsMatch(value) || value.AsSpan().ContainsAny('\r', '\n'))
         {
             return null;
         }
@@ -178,8 +178,8 @@ public static partial class FieldTypeGuesser
         return true;
     }
 
-    /// <summary>A field's type when its value has no telling shape: shown in the clear only when the whole value fits, with nothing around it.</summary>
-    private static FieldType Plain(string name, string value, string trimmed)
+    /// <summary>A field's type when its value has no telling shape: shown in the clear only when the whole value fits, spaces around it aside.</summary>
+    private static FieldType Plain(string name, string value)
     {
         bool plainName = KnownPlainFields.IsPlain(name, false, ItemKind.None);
 
@@ -198,18 +198,18 @@ public static partial class FieldTypeGuesser
             return FieldType.Date;
         }
 
-        // Only the two values a Checkbox keeps, so a value guessed one leaves a run exactly as it was written.
+        // Only the two values a Checkbox keeps, never another spelling a run would be given changed.
         if (value is "true" or "false")
         {
             return FieldType.Checkbox;
         }
 
-        if (trimmed.AsSpan().ContainsAny('\r', '\n'))
+        if (value.AsSpan().ContainsAny('\r', '\n'))
         {
             return FieldType.Note;
         }
 
-        return plainName && (name == KindFieldNames.PublicKey || !HoldsGeneratedRun(trimmed)) ? FieldType.Text : FieldType.Secret;
+        return plainName && (name == KindFieldNames.PublicKey || !HoldsGeneratedRun(value)) ? FieldType.Text : FieldType.Secret;
     }
 
     /// <summary>An email address, unless the part before its <c>@</c> reads as generated, as the key of an address missing its scheme does.</summary>
@@ -347,7 +347,7 @@ public static partial class FieldTypeGuesser
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#@\s]+@", RegexOptions.CultureInvariant)]
     private static partial Regex UserInfoPattern();
 
-    [GeneratedRegex(@"^\s*https?:", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^https?:", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WebSchemePattern();
 
     [GeneratedRegex(@"//[^/?#\s]*@", RegexOptions.CultureInvariant)]

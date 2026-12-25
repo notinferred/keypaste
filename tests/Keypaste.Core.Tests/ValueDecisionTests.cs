@@ -75,22 +75,13 @@ public sealed class ValueDecisionTests
         "31/01/2024",
         "2024-02-31",
         "２０２４-01-31",
-        "true ",
-        " true",
-        "true\n",
         "TRUE",
         "truе",
         "ｔｒｕｅ",
         "true\u200b",
-        "sam@example.com\n",
-        " sam@example.com",
         "sam@exаmple.com",
         "sam@example.com,hunter2",
-        "2024-01-31\n",
-        "2024-01-31 ",
         "https://example.com/ hunter2",
-        " https://example.com/",
-        "https://example.com/\n",
         "https://exаmple.com/",
         "https://example.com/\u200b",
         "https://{S:API_TOKEN}.example.com/",
@@ -133,7 +124,7 @@ public sealed class ValueDecisionTests
         }
 
         Assert.Empty(shown);
-        Assert.Equal((20, 97), (_names.Length, _secrets.Length));
+        Assert.Equal((20, 88), (_names.Length, _secrets.Length));
     }
 
     /// <summary>A name that says secret hides everything that would show, spelled plainly or to be overlooked.</summary>
@@ -151,6 +142,14 @@ public sealed class ValueDecisionTests
     {
         Assert.All(["help@example.com", "2027-01-31", "true", "https://example.com/?q=1", "https://hooks.example/services/T0EXAMPLE/B0EXAMPLE/one"], value => Assert.Equal(FieldType.Secret, FieldTypeGuesser.Guess(name, value, isProtected: false)));
     }
+
+    [Theory]
+    [InlineData("true ", FieldType.Checkbox)]
+    [InlineData(" sam@example.com", FieldType.Email)]
+    [InlineData("2024-01-31\n", FieldType.Date)]
+    [InlineData(" https://example.com/ ", FieldType.Url)]
+    public void Spaces_around_a_value_do_not_change_its_type(string value, FieldType type) =>
+        Assert.Equal(type, FieldTypeGuesser.Guess("Region", value, isProtected: false));
 
     [Fact]
     public void A_very_long_value_is_never_shown()

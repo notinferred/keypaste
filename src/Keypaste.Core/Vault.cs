@@ -1581,6 +1581,33 @@ public sealed class Vault : IDisposable
         return Types.Effective(entry?.Uuid, field, FieldTypes.OfCustom(field, entry?.Kind ?? ItemKind.None, held is null ? null : ReadTypeOrShape(name, field), held?.IsProtected ?? true));
     }
 
+    /// <summary>The strictest type among the item's own fields a value's placeholders fill in, since what leaves then holds them; null when it fills in none.</summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The field as a request names it: <c>username</c>, <c>url</c>, <c>notes</c> or a custom field's name.</param>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    internal FieldType? FilledType(EntryName name, string field)
+    {
+        IReadOnlySet<string> read;
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            var stored = field switch { "username" => "UserName", "password" => "Password", "url" => "URL", "notes" => "Notes", _ => field };
+
+            if (_interop.ReadStoredField(name, stored) is not { } value || !KeePassPlaceholders.HoldsPlaceholder(value) || _interop.ReadPlaceholderFields(name) is not { } fields)
+            {
+                return null;
+            }
+
+            read = KeePassPlaceholders.Reads(value, () => fields);
+        }
+
+        return read.Count == 0 ? null : read
+            .Select(filled => FieldTypes.OfStandard(filled) ?? (string.Equals(filled, "Title", StringComparison.Ordinal) ? FieldType.Text : TypeOfCustom(name, filled)))
+            .Aggregate(FieldTypes.Stricter);
+    }
+
     private FieldType? ReadTypeOrShape(EntryName name, string field)
     {
         lock (_state)
@@ -3262,9 +3289,10 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>Whether a mark shows a field of an item now, which it never does to a private key, a one-time code, a link or a field another app protected.</summary>
+    /// <summary>Whether a mark shows a field of an item now, which it never does to a private key, a one-time code, a link, a field another app protected or one that fills in a hidden field.</summary>
     internal bool ShowsAsNotSecret(EntryName name, string field) =>
-        IsNotSecret(name, field) && Fields(name)?.Any(held => !held.IsProtected && string.Equals(held.Name, field, StringComparison.Ordinal)) == true;
+        IsNotSecret(name, field) && Fields(name)?.Any(held => !held.IsProtected && string.Equals(held.Name, field, StringComparison.Ordinal)) == true
+        && !(FilledType(name, field) is { } filled && FieldTypes.Strictness(filled) > 0);
 
     /// <summary>What each item is to each project, as this vault holds it now, saved or not (<see cref="Projects.ProjectMemberships.Read"/>).</summary>
     internal Projects.ProjectMemberships ReadMemberships()
