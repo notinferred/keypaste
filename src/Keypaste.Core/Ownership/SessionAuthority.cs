@@ -1316,7 +1316,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             return Refuse(EnvOutcome.Invalid, AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!_inner.TryAccess(request.ClientLabel, out var access, out var unread))
+        if (!_inner.TryAccess(request.ClientLabel, request.Exposure, out var access, out var unread))
         {
             environments.Narrate?.Invoke($"refused a run: {unread.Reason}");
             return Refuse(unread.Method == AuditMethod.VaultLocked ? EnvOutcome.NoSession : EnvOutcome.Unreadable, unread.Method, unread.Reason);
@@ -1566,15 +1566,17 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             if (subject.IsAttachment)
             {
-                return _inner.Decide(access, AskedFor.Command, variable.Entry, subject, place).Rule == AccessRule.Block;
+                return IsKeptBack(_inner.Decide(access, AskedFor.Command, variable.Entry, subject, place));
             }
 
             _inner.Follow(variable.Entry, variable.Field, out var source, out var broken);
 
-            return broken is null && (source is null
+            return broken is null && IsKeptBack(source is null
                 ? _inner.DecideVariable(access, variable.Entry, variable.Field, place)
-                : _inner.Decide(access, AskedFor.Command, source.Item, source.Field)).Rule == AccessRule.Block;
+                : _inner.Decide(access, AskedFor.Command, source.Item, source.Field));
         }
+
+        static bool IsKeptBack(DecidedRule decided) => decided.Rule == AccessRule.Block || !FieldRelease.ReachesRun(decided.Type);
 
         EnvResolved resolved;
 

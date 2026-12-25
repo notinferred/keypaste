@@ -146,6 +146,7 @@ public sealed class MergeOutcomeTests : IDisposable
         var site = merged.Fields(item)!.Single(field => field.Name == "Site");
         Assert.Equal((FieldType.Url, false), (site.Type, site.IsProtected));
 
+        Assert.True(Rules(merged).TryChange(rules => TestRules.Connected(rules).Letting(FieldType.Url), out var unwritten), unwritten);
         FakeChannel channel = new() { Answer = ApprovalAnswer.Denied };
         using ApprovalGate gate = new(channel, new ManualClock(), ApprovalLimits.Default);
         ApproverHandler handler = new(new VaultCredentialSource(() => merged), new VaultEntryNameLister(() => merged), gate, Rules(merged));

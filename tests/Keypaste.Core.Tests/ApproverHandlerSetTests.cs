@@ -77,20 +77,6 @@ public sealed class ApproverHandlerSetTests
     }
 
     [Fact]
-    public async Task ASetHoldingAProtectedEnvironment_IsAskedUnderAnAllow()
-    {
-        using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
-        fixture.Source.Protected.Add(new EntryName("env/dev", "STRIPE_KEY"));
-        fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-
-        var reply = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
-
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (reply.Decision, reply.Method));
-        Assert.Equal(1, fixture.Channel.SetsAsked);
-    }
-
-    [Fact]
     public async Task ADeniedSet_ReadsAndReleasesNothing_AndHoldsEachFieldBack()
     {
         using var fixture = new ApproverFixture();
@@ -161,11 +147,13 @@ public sealed class ApproverHandlerSetTests
         using var fixture = new ApproverFixture();
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var hidden = await fixture.Handler.RequestSetAsync(Set() with { Exposure = ["env/**"] }, "conn-1", Token);
+        fixture.Rules.Rules = TestRules.Open.Viewing("env/**");
+        var hidden = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
+        fixture.Rules.Rules = TestRules.Open;
         var missing = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new("personal/nothing", "password")), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
-        Assert.Equal("the item is outside what this agent can see through this bridge", hidden.Reason);
+        Assert.Equal("the item is outside what this agent can see", hidden.Reason);
         Assert.Equal(AuditMethod.OutOfScope, missing.Method);
         Assert.Equal(0, fixture.Channel.Asked);
     }
@@ -176,7 +164,9 @@ public sealed class ApproverHandlerSetTests
         using var fixture = new ApproverFixture();
         fixture.Source.Tagged[new EntryName("personal", "bank")] = ["env:billing:dev"];
 
-        var reply = await fixture.Handler.RequestSetAsync(Set() with { Exposure = ["env/**", "tag:env:billing"] }, "conn-1", Token);
+        fixture.Rules.Rules = TestRules.Open.Viewing("env/**", EntryExposure.DefaultGlob);
+
+        var reply = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, reply.Method);
         Assert.Contains("environment tag", reply.Reason, StringComparison.Ordinal);
@@ -226,9 +216,9 @@ public sealed class ApproverHandlerSetTests
         new SetItem("ops/db", "password"),
         new SetItem("ops/cache", "password"));
 
-    /// <summary>A shared account links two items only while Settings show agents usernames, as a search shows the link.</summary>
+    /// <summary>A shared account links two items only while the agent may read usernames without asking, as a search shows the link.</summary>
     [Fact]
-    public async Task AnItemLinkedByAccount_IsAsked_OnlyWhileUsernamesAreShown()
+    public async Task AnItemLinkedByAccount_IsAsked_OnlyWhileTheAgentReadsUsernamesUnasked()
     {
         using var fixture = new ApproverFixture();
         fixture.Source.Added.Add(Item("ops", "db", "https://db.example.org", username: "deploy"));
@@ -241,16 +231,16 @@ public sealed class ApproverHandlerSetTests
         Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
         Assert.Equal(0, fixture.Channel.Asked);
 
-        fixture.Rules.Rules = TestRules.Open;
+        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text);
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         var shown = await fixture.Handler.RequestSetAsync(set, "conn-1", Token);
 
         Assert.Equal(AuditDecision.Granted, shown.Decision);
     }
 
-    /// <summary>A reference links two items only while Settings show agents hosts and references, as a search shows the link.</summary>
+    /// <summary>A reference links two items only while the agent may read the field holding it without asking, as a search shows the link.</summary>
     [Fact]
-    public async Task AnItemLinkedByReference_IsAsked_OnlyWhileReferencesAreShown()
+    public async Task AnItemLinkedByReference_IsAsked_OnlyWhileTheAgentReadsTheFieldUnasked()
     {
         using var fixture = new ApproverFixture();
         var target = Item("ops", "root", "https://root.example.org", uuid: "0123456789ABCDEF0123456789ABCDEF");
@@ -262,7 +252,7 @@ public sealed class ApproverHandlerSetTests
 
         Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
 
-        fixture.Rules.Rules = TestRules.Open with { ShowsLinkedHosts = true };
+        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Secret).Letting(FieldType.Text);
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         var shown = await fixture.Handler.RequestSetAsync(set, "conn-1", Token);
 

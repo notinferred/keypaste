@@ -56,6 +56,23 @@ public sealed class AccessSentencesFileTests : IDisposable
         Assert.Contains("\nformat = 2\n", File.ReadAllText(_file.Path), StringComparison.Ordinal);
     }
 
+    /// <summary>An answer until keypaste locks holds for the unlock it was given in, also when keypaste stopped without locking, and the next change leaves it out of the file.</summary>
+    [Fact]
+    public void An_answer_until_the_lock_ends_with_its_unlock()
+    {
+        var until = _yes with { Id = "u1", End = AccessEnd.AtLock };
+        Change(rules => rules with { Sentences = rules.Sentences with { Access = [.. rules.Sentences.Access, _yes, until] } });
+        Assert.Contains(until, Read(ignored: null).Sentences.Access);
+
+        var next = new SealedAgentRules(_file, () => _vault, Saved);
+        Assert.True(next.TryRead(out var held, out var problem), problem);
+        Assert.Contains(_yes, held.Sentences.Access);
+        Assert.DoesNotContain(until, held.Sentences.Access);
+
+        Assert.True(next.TryChange(rules => rules.Connecting("codex"), out problem), problem);
+        Assert.DoesNotContain("\"u1\"", File.ReadAllText(_file.Path), StringComparison.Ordinal);
+    }
+
     /// <summary>1.0.2's file put back undoes nothing said since: only what either refuses holds, until the rules start over, and its kept copy outlasts every start.</summary>
     [Fact]
     public void The_102_releases_file_put_back_is_not_followed()

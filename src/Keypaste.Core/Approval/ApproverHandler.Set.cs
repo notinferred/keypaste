@@ -41,7 +41,7 @@ public sealed partial class ApproverHandler
             return SetRefused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}", []);
         }
 
-        if (!TryAccess(request.ClientLabel, out var sight, out var unread))
+        if (!TryAccess(request.ClientLabel, request.Exposure, out var sight, out var unread))
         {
             return SetRefused(unread.Method, unread.Reason, []);
         }

@@ -241,14 +241,15 @@ public sealed class ShownItemsTests : IDisposable
 
         await client.FindAsync(Search("stripe"), Token);
         await client.RequestAsync(Credential("password"), Token);
+        _rules.Rules = TestRules.Open.Letting(FieldType.Url);
         await client.RequestAsync(Credential("url"), Token);
-        _rules.Rules = AgentRules.Defaults.Setting(new TypeRule(null, _agent, ThisVault: false, Project: null, AccessRule.Block), AccessRule.Block, confirmed: false);
+        _rules.Rules = TestRules.Open.Saying(AccessActions.Read, AccessRule.Block, agent: _agent);
         await client.RequestAsync(Credential("url"), Token);
 
         var lines = Lines();
         Assert.Equal(["exposure", "prompt", "allowed", "blocked"], lines.Select(line => line.GetProperty("method").GetString()));
-        Assert.Equal(["exposure", "person", "default", "rule"], lines.Select(line => line.GetProperty("decided").GetProperty("by").GetString()));
-        Assert.Contains(_agent, lines[3].GetProperty("decided").GetProperty("name").GetString(), StringComparison.Ordinal);
+        Assert.Equal(["exposure", "person", "rule", "rule"], lines.Select(line => line.GetProperty("decided").GetProperty("by").GetString()));
+        Assert.Equal(_rules.Rules.Sentences.Access[^1].Id, lines[3].GetProperty("decided").GetProperty("rule").GetString());
         Assert.Equal(4, lines.Select(line => line.GetProperty("request").GetString()).Distinct().Count());
         Assert.All(lines[1..], line => Assert.Equal(_vault.EntryUuid(_stripe), line.GetProperty("args").GetProperty("item").GetString()));
         Assert.DoesNotContain(_value, Text(), StringComparison.Ordinal);

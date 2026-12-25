@@ -27,7 +27,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-value-request-").FullName;
     private readonly ManualClock _clock = new();
     private readonly FakeChannel _channel = new();
-    private readonly FakeAgentRules _rules = new() { Rules = TestRules.Open with { EveryAgentRuns = true } };
+    private readonly FakeAgentRules _rules = new() { Rules = TestRules.Open.Connecting("gemini", "windsurf", "d") };
     private readonly ApprovalGate _gate;
     private readonly Vault _vault;
     private readonly OwnerLog _log;
@@ -134,7 +134,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     [Fact]
     public async Task Use_once_is_not_offered_to_an_agent_that_may_not_run_commands()
     {
-        _rules.Rules = TestRules.Open;
+        _rules.Rules = TestRules.Open.Saying(AccessActions.Commands, AccessRule.Block);
         _channel.Answer = ApprovalAnswer.Denied;
 
         await AskAsync("acme", "dev", "STRIPE_KEY");
@@ -415,8 +415,8 @@ public sealed class ApproverValueProtocolTests : IDisposable
         AddToken(new EntryName("work", "GitHub (ci)"), _gitHubToken);
         _rules.Rules = _rules.Rules.Saying(FieldType.Secret, AccessRule.Block);
         await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "d");
-        _rules.Rules = TestRules.Open with { EveryAgentRuns = true };
-        await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "e", exposure: ["env/**"]);
+        _rules.Rules = TestRules.Open.Connecting("e").Viewing("env/**");
+        await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "e");
 
         Assert.All(_channel.ValuePrompts, prompt => Assert.Empty(prompt.Suggestions));
     }
@@ -611,7 +611,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     private void AllowUnasked(string field)
     {
         var item = _vault.EntryUuid(EnvStore.VariableItem("acme", field))!;
-        _rules.Rules = _rules.Rules.Saying(AccessActions.Read, AccessRule.Allow, new AccessPlace { Item = item, Field = field }, agent: _agent);
+        _rules.Rules = _rules.Rules.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, new AccessPlace { Item = item, Field = field }, agent: _agent);
     }
 
     private void LogHoldsNo(string value)
@@ -644,15 +644,14 @@ public sealed class ApproverValueProtocolTests : IDisposable
         string reason = "seed the database",
         string? label = _agent,
         string client = "Claude Code",
-        string? connection = null,
-        IReadOnlyList<string>? exposure = null)
+        string? connection = null)
     {
         connection ??= $"conn-{Guid.NewGuid():N}";
         var attached = await _authority.AttachAsync(new AttachRequest(VaultPath) { Client = new AttachClient(client, "2.1.0", label) }, connection, Token);
         Assert.True(attached.Attached, attached.Reason);
 
         return await _authority.RequestValueAsync(
-            new ValueRequest { Project = project, Stage = stage, Variable = variable, Reason = reason, Exposure = exposure ?? ["**"], ClientName = client, ClientLabel = label, AllowRun = allowRun, Vault = VaultPath, Session = attached.Session! },
+            new ValueRequest { Project = project, Stage = stage, Variable = variable, Reason = reason, Exposure = ["**"], ClientName = client, ClientLabel = label, AllowRun = allowRun, Vault = VaultPath, Session = attached.Session! },
             connection,
             Token);
     }

@@ -114,7 +114,7 @@ public sealed record AccessEnd
 {
     private AccessEnd(DateTimeOffset? time) => Time = time;
 
-    /// <summary>When keypaste locks, which <see cref="AccessSentences.Lasting"/> is told of.</summary>
+    /// <summary>When keypaste locks.</summary>
     public static AccessEnd AtLock { get; } = new((DateTimeOffset?)null);
 
     /// <summary>The time, or null for when keypaste locks.</summary>
@@ -275,7 +275,22 @@ public abstract record AccessStatement(string Id, Who Who, AccessPlace Place)
 /// <param name="Kind">The kind of value, or null for every kind; a yes reaches a <see cref="RuledType.NamedOnly"/> kind only by naming it.</param>
 /// <param name="Answer"><see cref="AccessRule.Allow"/> is without asking, and <see cref="AccessRule.Block"/> is never.</param>
 public sealed record AccessSentence(string Id, Who Who, AccessActions Actions, AccessPlace Place, RuledType? Kind, AccessRule Answer)
-    : AccessStatement(Id, Who, Place);
+    : AccessStatement(Id, Who, Place)
+{
+    /// <summary>For a yes given while picking one of several items that share a name, each name and its items (<see cref="PickOf"/>) it goes on settling.</summary>
+    public IReadOnlyList<string> Picks { get; init; } = [];
+
+    /// <summary>A name as an agent asked for it with every item answering to it, so a pick ends when one is added, renamed or removed.</summary>
+    /// <param name="name">The name as the request gave it.</param>
+    /// <param name="items">The UUIDs of the items answering to it, as hex.</param>
+    /// <returns>A short hash, so the file names neither.</returns>
+    public static string PickOf(string name, IEnumerable<string> items)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{string.Join(',', items.Select(item => item.ToLowerInvariant()).Order(StringComparer.Ordinal))}\n{name}")))[..32];
+    }
+}
 
 /// <summary>One sentence about what an agent can see.</summary>
 /// <param name="Id">Its ID.</param>

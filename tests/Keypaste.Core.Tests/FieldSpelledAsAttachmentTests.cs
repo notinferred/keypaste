@@ -101,7 +101,7 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
     [InlineData(true, AlwaysAllowLasts.UntilRemoved)]
     [InlineData(false, AlwaysAllowLasts.UntilLocked)]
     [InlineData(false, AlwaysAllowLasts.UntilRemoved)]
-    public async Task A_pick_kept_for_one_releases_it_unasked_and_the_other_is_asked(bool file, AlwaysAllowLasts lasts)
+    public async Task An_Always_allow_on_a_pick_for_one_releases_it_of_that_item_unasked_and_the_other_is_asked(bool file, AlwaysAllowLasts lasts)
     {
         _rules.Rules = TestRules.Open with { AlwaysAllowLasts = lasts };
         _channel.Pick = prompt => prompt.Candidates.ToList().FindIndex(candidate => candidate.Username == "bob");
@@ -109,8 +109,9 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
         await RequestAsync("work/Mail", file);
         _channel.Answer = ApprovalAnswer.Denied;
 
-        var same = await RequestAsync("work/Mail", file);
-        var other = await RequestAsync("work/Mail", !file);
+        var bob = TestItems.HandleOf(new EntryName("work", "Mail") { Uuid = _vault.ReadEntries().Single(entry => entry.Username == "bob").Uuid });
+        var same = await RequestAsync(bob, file);
+        var other = await RequestAsync(bob, !file);
 
         Assert.Equal((AuditDecision.Granted, file ? _fileValue : _text), (same.Decision, same.Value));
         Assert.Equal((AuditDecision.Denied, null), (other.Decision, other.Value));
@@ -141,23 +142,6 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
         await RequestAsync("work/github", file: false);
 
         Assert.Equal(("attachment notes.txt", "field attachment:notes.txt"), (file, _channel.LastPrompt!.Field));
-    }
-
-    [Fact]
-    public async Task The_line_that_ends_an_answer_names_which_one_it_was_for()
-    {
-        _channel.Answer = ApprovalAnswer.AlwaysAllowed;
-        await RequestAsync("work/github", file: true);
-        await RequestAsync("work/github", file: false);
-
-        Assert.Equal(2, _authority.EndUntilLocked(_agent));
-
-        var ended = _log.Lines().Where(line => line.GetProperty("method").GetString() == "until-locked-ended")
-            .Select(line => (line.GetProperty("args").GetProperty("field").GetString(), line.GetProperty("reason").GetString()))
-            .ToHashSet();
-        Assert.Equal(
-            [("attachment", $"{UntilLockedAnswers.EndedByPerson}; attachment notes.txt"), (_field, UntilLockedAnswers.EndedByPerson)],
-            ended);
     }
 
     private async Task<CredentialReply> RequestAsync(string entry, bool file)

@@ -106,7 +106,7 @@ public sealed class BrowserAttributionTests : IDisposable
             Lookup(),
             Fill(AuditMethod.Prompt));
 
-        var cards = McpClientCards.Build([], entries, _vault, TestRules.Open, [], _now);
+        var cards = McpClientCards.Build([], entries, _vault, AgentRules.Defaults, [], _now);
 
         Assert.Equal(["cc", AgentNames.Any], cards.Select(card => card.Key));
         Assert.Equal(entries[0].At, cards[0].LastSeen);

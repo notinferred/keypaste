@@ -161,6 +161,7 @@ public sealed class ReferenceReleaseTests : IDisposable
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
+        _rules.Rules = TestRules.Open.Letting(FieldType.Text);
         var region = await RequestAsync("work/demo", "REGION");
         var code = await RequestAsync("work/demo", "CODE");
         var signing = await RequestAsync("work/demo", "SIGNING");
@@ -211,11 +212,12 @@ public sealed class ReferenceReleaseTests : IDisposable
     }
 
     [Fact]
-    public async Task The_bridge_must_reach_the_source_too()
+    public async Task The_agent_must_see_the_source_too()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var reply = await RequestAsync("work/demo", "STRIPE_KEY", ["work/demo"]);
+        _rules.Rules = TestRules.Open.Viewing("work/demo");
+        var reply = await RequestAsync("work/demo", "STRIPE_KEY");
 
         Assert.Equal((AuditMethod.OutOfScope, null), (reply.Method, reply.Value));
         Assert.Equal(0, _channel.Asked);
@@ -412,7 +414,7 @@ public sealed class ReferenceReleaseTests : IDisposable
     public async Task A_placeholder_reaching_another_item_through_a_reference_is_refused_to_agents_and_runs(string field)
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _rules.Rules = TestRules.Open.WithRun(_agent, run: true);
+        _rules.Rules = TestRules.Open;
 
         var reply = await RequestAsync("work/acme-api variables", field, ["work/acme-api variables"]);
         var run = await RunAsync([field]);
@@ -430,7 +432,7 @@ public sealed class ReferenceReleaseTests : IDisposable
     public async Task An_agents_run_is_decided_by_each_source_and_its_line_names_both_fields()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _rules.Rules = TestRules.Open.WithRun(_agent, run: true);
+        _rules.Rules = TestRules.Open;
 
         var run = await RunAsync(["STRIPE_KEY", "STRIPE_CODE"]);
         var signing = await RunAsync(["SIGNING_KEY"]);

@@ -83,20 +83,6 @@ public sealed class ItemPickerTests : IDisposable
         Assert.DoesNotContain("-password", prompt.ToString(), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task A_protected_item_is_marked_on_the_picker_which_then_offers_no_always_answer()
-    {
-        var alice = _vault.ReadEntries().Single(entry => entry.Username == "alice");
-        _vault.AddTag(new EntryName(alice.GroupPath, alice.Title) { Uuid = alice.Uuid }, "env:billing:prod");
-        _vault.Save();
-
-        await AskAsync("services/Mail");
-
-        var prompt = Assert.IsType<ApprovalPrompt>(_fixture.Channel.LastPrompt);
-        Assert.Equal([("alice", true), ("bob", false)], prompt.Candidates.Select(candidate => (candidate.Username, candidate.Protected)));
-        Assert.False(prompt.OffersAlways);
-    }
-
     [Theory]
     [InlineData("alice")]
     [InlineData("bob")]
@@ -204,7 +190,7 @@ public sealed class ItemPickerTests : IDisposable
         _vault.Save();
 
         var empty = await AskAsync("services/Forum", "EMPTY_KEY");
-        _fixture.Rules.Rules = TestRules.Open.Setting(new TypeRule(new RuledType(FieldType.Secret), null, ThisVault: false, Project: null, AccessRule.Ask), AccessRule.Block, confirmed: true);
+        _fixture.Rules.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block);
         var held = await AskAsync("services/Forum", "API_KEY");
         var missing = await AskAsync("services/Forum", "API_TOKEN");
         var several = await AskAsync("services/Mail");
@@ -212,7 +198,7 @@ public sealed class ItemPickerTests : IDisposable
         Assert.Equal((AuditMethod.InvalidRequest, "the item has no value in that field; it has password, username, API_KEY"), (empty.Method, empty.Reason));
         Assert.Equal((AuditMethod.Blocked, held.Reason), (missing.Method, missing.Reason));
         Assert.Equal(AuditMethod.Blocked, held.Method);
-        Assert.Equal((AuditMethod.Blocked, "every item answering to that name holds the field as a type blocked for this agent"), (several.Method, several.Reason));
+        Assert.Equal((AuditMethod.Blocked, $"every item answering to that name is refused; for the first, {held.Reason}"), (several.Method, several.Reason));
         Assert.Equal([false, true, true, true], _log.Lines().Select(line => line.TryGetProperty("decided", out var decided) && decided.GetProperty("by").GetString() == "rule"));
         Assert.Equal(0, _fixture.Channel.Asked);
     }

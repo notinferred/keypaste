@@ -81,7 +81,7 @@ public sealed class AgentYesTests : IDisposable
         var rows = YesWords.Rows(terms, _now);
         var logged = Word.Join(YesWords.Logged(terms, _now));
         var kept = terms.Read(_vault);
-        var rest = _vault.Read(kept.Sentences.Lasting(_now, hasLocked: true));
+        var rest = _vault.Read(kept.Sentences.SinceUnlock(new HashSet<string>(StringComparer.Ordinal)));
 
         Assert.Equal(until, Text(rows, YesPart.Until));
         AssertAnswers(kept, _now, rows, holds: true);

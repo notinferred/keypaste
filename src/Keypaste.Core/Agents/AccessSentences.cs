@@ -27,15 +27,16 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     /// <summary>Each vault the sentences were read in, which their places name by <see cref="KnownVault.Id"/>.</summary>
     public IReadOnlyList<KnownVault> Vaults { get; init; } = [];
 
-    /// <summary>These without the sentences that have ended. keypaste calls it as it locks, and keeps no other sentences where a lock doesn't reach them.</summary>
-    /// <param name="now">The time.</param>
-    /// <param name="hasLocked">Whether keypaste locked, or was closed, since they were written.</param>
-    /// <returns>The sentences that still hold.</returns>
-    public AccessSentences Lasting(DateTimeOffset now, bool hasLocked)
-    {
-        return this with { Access = [.. Access.Where(Lasts)], Seen = [.. Seen.Where(Lasts)] };
+    /// <summary>The IDs of the sentences that end when keypaste locks.</summary>
+    internal IReadOnlySet<string> UntilLock => Access.Concat<AccessStatement>(Seen).Where(held => held.End is { Time: null }).Select(held => held.Id).ToHashSet(StringComparer.Ordinal);
 
-        bool Lasts(AccessStatement held) => held.End is not { } end || (end.Time is null ? !hasLocked : !end.HasPassed(now));
+    /// <summary>These without the sentences a lock has ended, which are all that end with one but those said since. Told so, and not taken out as keypaste locks, none outlives a crash.</summary>
+    /// <param name="said">The IDs of those said since the unlock.</param>
+    internal AccessSentences SinceUnlock(IReadOnlySet<string> said)
+    {
+        return UntilLock.IsSubsetOf(said) ? this : this with { Access = [.. Access.Where(Lasts)], Seen = [.. Seen.Where(Lasts)] };
+
+        bool Lasts(AccessStatement held) => held.End is not { Time: null } || said.Contains(held.Id);
     }
 
     /// <summary>What any of several sets of sentences refuse, over the defaults: every never, and each stage and vault they know.</summary>

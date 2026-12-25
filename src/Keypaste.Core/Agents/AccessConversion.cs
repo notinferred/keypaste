@@ -72,14 +72,12 @@ internal static class AccessConversion
         ArgumentNullException.ThrowIfNull(patterns);
         ArgumentException.ThrowIfNullOrEmpty(vault);
 
-        if (!EntryExposure.TryCreate(patterns, out var exposure, out var error) || !EntryExposure.TryCreate([EntryExposure.DoubleStar], out var everything, out error))
+        if (!EntryExposure.TryCreate(patterns, out _, out var error))
         {
             throw new ArgumentException(error, nameof(patterns));
         }
 
-        var isNarrower = patterns.Count > 0 && !exposure.Covers(everything) && !patterns.SequenceEqual([EntryExposure.DefaultGlob], StringComparer.Ordinal);
-
-        if (!isNarrower && isReached)
+        if (isReached && EntryExposure.LimitOf(patterns) is null)
         {
             return [];
         }
