@@ -315,6 +315,7 @@ internal abstract class PromptWindow : Window
                 }
             };
             prompt.IsFrontNow = () => HasBeenInFront;
+            prompt.LeavesKeyboard = () => LeavesKeyboard;
         }
     }
 
