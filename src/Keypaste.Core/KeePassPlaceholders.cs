@@ -93,20 +93,19 @@ public static class KeePassPlaceholders
         return Scan(value).Any(token => token.Placeholder is not null);
     }
 
-    /// <summary>Whether a value stands for another one instead of being its own text: a whole reference, or a placeholder anywhere in it.</summary>
+    /// <summary>Whether a text from an agent, a file or a page isn't taken as a value of its own: a whole reference, a placeholder anywhere in it, or a character the vault's format can't hold.</summary>
     /// <param name="value">The value.</param>
     /// <returns><see langword="true"/> for <c>{REF:…}</c>, a whole <c>kp://</c> reference and <c>{PASSWORD}</c>; <see langword="false"/> for braces that name nothing, such as JSON.</returns>
     /// <remarks>
-    /// Judged as the vault keeps it, without the control characters its format leaves out. An escape is judged by the text it gives,
-    /// because that text can be saved as a value in turn, such as in another stage.
+    /// A text the format can't hold whole is refused as it is, whatever it says without those characters. An escape is judged by the text
+    /// it gives, because that text can be saved as a value in turn, such as in another stage.
     /// </remarks>
     internal static bool StandsForAnotherValue(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
 
-        var kept = Internal.KeePassInterop.AsSaved(value);
-
-        return FieldReferences.IsReference(kept) || HoldsPlaceholder(Escaped(kept) ? Unescaped(kept) : kept);
+        return !Internal.KeePassInterop.CanHold(value)
+            || FieldReferences.IsReference(value) || HoldsPlaceholder(Escaped(value) ? Unescaped(value) : value);
     }
 
     /// <summary>Fills in every placeholder a value holds from its own item's fields, or refuses it whole.</summary>

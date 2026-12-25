@@ -49,6 +49,11 @@ public static class EnvImport
             return EnvWritePlan.Refused(project, profile, invalid);
         }
 
+        if (document.Variables.Select(v => Unstorable(v.Key, v.Value)).FirstOrDefault(refusal => refusal is not null) is { } unstorable)
+        {
+            return EnvWritePlan.Refused(project, profile, unstorable);
+        }
+
         if (document.Variables.FirstOrDefault(v => v.Value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal)) is { } reference)
         {
             return EnvWritePlan.Refused(project, profile,
@@ -56,7 +61,7 @@ public static class EnvImport
         }
 
         // The terminal's card names what a placeholder fills in from the variable's own item, so those are the person's to approve there.
-        if (document.Variables.FirstOrDefault(v => FieldReferences.TryTarget(Internal.KeePassInterop.AsSaved(v.Value), out _)) is { } linked)
+        if (document.Variables.FirstOrDefault(v => FieldReferences.TryTarget(v.Value, out _)) is { } linked)
         {
             return EnvWritePlan.Refused(project, profile, LinkRefusal(linked.Key, linked.Value)!);
         }
@@ -162,11 +167,14 @@ public static class EnvImport
         || name.StartsWith(".env.", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Why a value read from a file or a paste isn't taken, or null when it is: stored, its text would give another field's value, and only
-    /// the person links a variable to a field, in keypaste.
+    /// Why a value read from a file or a paste isn't taken, or null when it is: the vault can't store its text as it is, or stored, it
+    /// would give another field's value, and only the person links a variable to a field, in keypaste.
     /// </summary>
-    internal static string? LinkRefusal(string key, string value) => KeePassPlaceholders.StandsForAnotherValue(value)
-        ? $"{key} holds text that names another field rather than a value; link {key} to that field in keypaste instead" : null;
+    internal static string? LinkRefusal(string key, string value) => Unstorable(key, value) ?? (KeePassPlaceholders.StandsForAnotherValue(value)
+        ? $"{key} holds text that names another field rather than a value; link {key} to that field in keypaste instead" : null);
+
+    private static string? Unstorable(string key, string value) =>
+        Internal.KeePassInterop.CanHold(value) ? null : $"{key} {Requests.SaveRequestRules.Unstorable}";
 
     /// <summary>The variables with each linked one's value replaced by its reference.</summary>
     private static List<KeyValuePair<string, string>> Linked(IEnumerable<KeyValuePair<string, string>> variables, IReadOnlyDictionary<string, EntryReference> links) =>
@@ -239,6 +247,14 @@ public static class EnvImport
             foreach (var variable in same)
             {
                 refusals[variable.Key] = $"the paste sets both {string.Join(" and ", same.Select(other => $"'{other.Key}'"))}, which differ only in case";
+            }
+        }
+
+        foreach (var variable in document.Variables)
+        {
+            if (Unstorable(variable.Key, variable.Value) is { } refusal)
+            {
+                refusals[variable.Key] = refusal;
             }
         }
 

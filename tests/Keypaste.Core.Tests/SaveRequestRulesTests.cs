@@ -126,8 +126,7 @@ public sealed class SaveRequestRulesTests : IDisposable
     [InlineData("kp:///work/github#password")]
     [InlineData("{PASSWORD}")]
     [InlineData(@"\{REF:P@I:<id>\}")]
-    [InlineData("{RE\u0001F:P@I:<id>}")]
-    [InlineData("k\u0001p:///work/github?id=<id>#password")]
+    [InlineData("{S:\U0001F511}")]
     public async Task A_supplied_value_that_stands_for_another_is_refused_unasked_wherever_it_would_go(string written)
     {
         var value = written.Replace("<id>", _owner.Vault.EntryUuid(new EntryName("work", "github")), StringComparison.Ordinal);
@@ -149,7 +148,25 @@ public sealed class SaveRequestRulesTests : IDisposable
         Assert.Null(_owner.Vault.Find(new EntryName("work", "planted field")));
     }
 
+    /// <summary>A value the vault's format can't hold whole is refused for that alone, whatever it says without the character.</summary>
     [Theory]
+    [InlineData("sk-live\uFFFE-1")]
+    [InlineData("{RE\u0001F:P@I:46C9B1FFBD4ABC4BBB260C6190BAD20C}")]
+    [InlineData("k\u0001p:///work/github?id=46C9B1FFBD4ABC4BBB260C6190BAD20C#password")]
+    public async Task A_supplied_value_or_a_new_title_holding_a_character_the_vault_cant_store_is_refused_unasked(string text)
+    {
+        _owner.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var value = await _owner.SaveAsync(Request("work/stripe") with { Value = text });
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (value.Decision, value.Method));
+        Assert.Contains("value holds a character keypaste can't store", value.Reason, StringComparison.Ordinal);
+        Assert.Equal("the new item's title holds a character keypaste can't store", SaveRequestRules.TitleRefusal(text));
+        Assert.Empty(_owner.Channel.SuppliedPrompts);
+    }
+
+    [Theory]
+    [InlineData("pass \U0001F511 word")]
     [InlineData("p{a}ss}w{rd")]
     [InlineData("{\"type\":\"service_account\",\"key\":{\"id\":\"1\"}}")]
     [InlineData("${HOME}/bin")]

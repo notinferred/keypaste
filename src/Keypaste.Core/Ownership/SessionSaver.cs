@@ -108,9 +108,9 @@ public sealed partial class SessionSaver
             return Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see through this bridge");
         }
 
-        if (check.Creates && KeePassPlaceholders.StandsForAnotherValue(holder.Title))
+        if (check.Creates && SaveRequestRules.TitleRefusal(holder.Title) is { } titled)
         {
-            return Refused(AuditMethod.InvalidRequest, SaveRequestRules.TitleStandsForAnother);
+            return Refused(AuditMethod.InvalidRequest, titled);
         }
 
         var where = request.ForProject ? request.Where : TerminalEdit.PathOf(holder);

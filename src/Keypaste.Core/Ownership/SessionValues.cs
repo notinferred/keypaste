@@ -253,9 +253,9 @@ public sealed partial class SessionValues
             return ValueSurvey.Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see through this bridge");
         }
 
-        if (entry is null && KeePassPlaceholders.StandsForAnotherValue(name.Title))
+        if (entry is null && SaveRequestRules.TitleRefusal(name.Title) is { } titled)
         {
-            return ValueSurvey.Refused(AuditMethod.InvalidRequest, SaveRequestRules.TitleStandsForAnother);
+            return ValueSurvey.Refused(AuditMethod.InvalidRequest, titled);
         }
 
         var survey = new ValueSurvey(ValueHolding.Missing) { Item = TerminalEdit.PathOf(name), Variable = field };

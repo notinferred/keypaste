@@ -370,8 +370,20 @@ public sealed class KeePassPlaceholdersTests
     [InlineData(@"{\{PASSWORD\}}")]
     [InlineData("{PASS\u0001WORD}")]
     [InlineData("\\\u0001{PASSWORD\\\uFFFE}")]
-    public void A_reference_or_a_placeholder_stands_for_another_value(string value) =>
+    [InlineData("{S:\U0001F511}")]
+    [InlineData("a\u0001{b}")]
+    [InlineData("sk-live\uFFFE-1")]
+    public void A_reference_a_placeholder_or_a_text_the_vault_cant_hold_whole_is_no_value_of_its_own(string value) =>
         Assert.True(KeePassPlaceholders.StandsForAnotherValue(value));
+
+    /// <summary>Half an emoji, written here because an attribute can't carry one, is a character the vault can't hold.</summary>
+    [Fact]
+    public void Half_an_emoji_is_refused_where_a_whole_one_is_taken()
+    {
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue("key-" + '\uD83D'));
+        Assert.True(KeePassPlaceholders.StandsForAnotherValue('\uDD11' + "-key"));
+        Assert.False(KeePassPlaceholders.StandsForAnotherValue("key-\U0001F511"));
+    }
 
     [Theory]
     [InlineData("")]
@@ -384,8 +396,8 @@ public sealed class KeePassPlaceholdersTests
     [InlineData(@"\{\}")]
     [InlineData(@"\{}")]
     [InlineData("kp:///x?id=abc")]
-    [InlineData("a\u0001{b}")]
     [InlineData("see kp:///work/Stripe#password")]
+    [InlineData("pass \U0001F511 word")]
     public void A_text_whose_braces_name_nothing_is_its_own_value(string value) =>
         Assert.False(KeePassPlaceholders.StandsForAnotherValue(value));
 

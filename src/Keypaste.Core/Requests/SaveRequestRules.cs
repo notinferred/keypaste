@@ -13,6 +13,15 @@ public static class SaveRequestRules
     /// <summary>Why an agent can't have an item created under a title that would be filled in from another field or item.</summary>
     internal const string TitleStandsForAnother = "a new item's title is the title itself, with no reference and no KeePass placeholder in it, such as {PASSWORD}";
 
+    /// <summary>Why a text holding a character the vault's format can't keep isn't taken, completing a sentence that names it.</summary>
+    internal const string Unstorable = "holds a character keypaste can't store";
+
+    /// <summary>Why an agent can't have an item created under a title, or null.</summary>
+    /// <param name="title">The new item's title.</param>
+    internal static string? TitleRefusal(string title) =>
+        !Internal.KeePassInterop.CanHold(title) ? $"the new item's title {Unstorable}"
+        : KeePassPlaceholders.StandsForAnotherValue(title) ? TitleStandsForAnother : null;
+
     /// <summary>Why a request names no place a value can be saved, or null.</summary>
     /// <param name="request">The request.</param>
     /// <returns>The argument and the rule it breaks, or null.</returns>
@@ -23,6 +32,11 @@ public static class SaveRequestRules
         if (request.Value is { } value && (value.Length is 0 or > MaximumSuppliedLength || value.Contains('\0', StringComparison.Ordinal)))
         {
             return new CredentialRequestProblem("value", $"is the value to save, 1 to {MaximumSuppliedLength} characters with no NUL");
+        }
+
+        if (request.Value is { } given && !Internal.KeePassInterop.CanHold(given))
+        {
+            return new CredentialRequestProblem("value", Unstorable);
         }
 
         if (request.Value is { } text && KeePassPlaceholders.StandsForAnotherValue(text))

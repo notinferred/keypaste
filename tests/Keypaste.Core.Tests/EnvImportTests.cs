@@ -251,8 +251,10 @@ public sealed class EnvImportTests : IDisposable
     [InlineData("{REF:P@I:0123456789ABCDEF0123456789ABCDEF}", true)]
     [InlineData("kp:///services/Mail#password", true)]
     [InlineData("{REF:P@I:0123456789ABCDEF\u00010123456789ABCDEF}", true)]
+    [InlineData("sk-live\uFFFE-1", true)]
     [InlineData("postgres://u:{PASSWORD}@db", false)]
-    public void Text_from_a_file_or_a_paste_never_links_a_variable(string value, bool leadsToAnotherItem)
+    [InlineData("{S:\U0001F511}", false)]
+    public void Text_from_a_file_or_a_paste_never_links_a_variable(string value, bool refusedInATerminal)
     {
         using var vault = Opened(_ => { });
         var store = new EnvStore(vault);
@@ -263,7 +265,19 @@ public sealed class EnvImportTests : IDisposable
         Assert.Equal([EnvPasteChange.Refused, EnvPasteChange.New], pasted.Rows.Select(row => row.Change));
         Assert.Contains("LINKED", pasted.Rows[0].Reason, StringComparison.Ordinal);
         Assert.Null(pasted.Write.For("LINKED"));
-        Assert.Equal(leadsToAnotherItem, imported.Refusal is not null);
+        Assert.Equal(value.Any(letter => letter is '\u0001' or '\uFFFE'), pasted.Rows[0].Reason == "LINKED holds a character keypaste can't store");
+        Assert.Equal(refusedInATerminal, imported.Refusal is not null);
+    }
+
+    [Fact]
+    public void A_value_with_an_emoji_is_taken_from_a_file_and_a_paste()
+    {
+        using var vault = Opened(_ => { });
+        var store = new EnvStore(vault);
+        const string text = "GREETING=pass \U0001F511 word\n";
+
+        Assert.Equal(EnvPasteChange.New, Assert.Single(EnvImport.PlanText(store, "dev", "dev", text).Rows).Change);
+        Assert.Null(EnvImport.Plan(store, "dev", Parsed(text)).Refusal);
     }
 
     [Theory]
