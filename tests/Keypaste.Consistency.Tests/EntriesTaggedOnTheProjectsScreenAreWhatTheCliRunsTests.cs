@@ -9,7 +9,7 @@ using Xunit;
 namespace Keypaste.Consistency.Tests;
 
 /// <summary>
-/// An entry the app's Projects adds to a stage is in the next <c>keypaste run</c>, and
+/// An entry the app's Projects adds to a stage is in the next <c>keypaste project export</c>, and
 /// one it takes out is not.
 /// </summary>
 /// <remarks>
@@ -46,9 +46,9 @@ public sealed class EntriesTaggedOnTheProjectsScreenAreWhatTheCliRunsTests
         Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing"));
         Assert.Equal(["dev", "services/Queue", "QUEUE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
-        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
-        Assert.Equal("queue-screen-7c1e", fixture.Cli.ProcessLauncher.Environment["QUEUE_KEY"]);
-        Assert.False(fixture.Cli.ProcessLauncher.Environment.ContainsKey("STRIPE_KEY"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--reveal", "--stdout"));
+        Assert.Equal("queue-screen-7c1e", fixture.Cli.Exported()["QUEUE_KEY"]);
+        Assert.False(fixture.Cli.Exported().ContainsKey("STRIPE_KEY"));
 
         Assert.Equal(ExitCode.Success, fixture.Run("get", "services/Stripe", "--field", "STRIPE_KEY", "--reveal"));
         Assert.Contains("sk_live_screen_7c1e", fixture.Cli.Out, StringComparison.Ordinal);

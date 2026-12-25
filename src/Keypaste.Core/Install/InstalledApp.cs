@@ -27,7 +27,7 @@ public sealed record AppStartCommand(string Program, IReadOnlyList<string> Argum
 /// <remarks>
 /// A command unpacked from its own archive has no app beside it, so it starts nothing. The app is started with
 /// <see cref="StartFlag"/> and the vault's path, which is no secret, no password or other secret in its arguments, and the requester's
-/// environment less <c>KEYPASTE_LAUNCH</c>; a second start with the flag, while another is under way, exits showing nothing.
+/// environment; a second start with the flag, while another is under way, exits showing nothing.
 /// </remarks>
 public sealed class InstalledApp : IAppStarter
 {
@@ -121,7 +121,7 @@ public sealed class InstalledApp : IAppStarter
         {
             FileName = Command.Program,
 
-            // Nothing of the requester's own reaches the app: not a bridge's or a relay's standard streams, nor a run's launch pass.
+            // Nothing of the requester's own reaches the app: not a bridge's or a relay's standard streams.
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -132,7 +132,6 @@ public sealed class InstalledApp : IAppStarter
             info.ArgumentList.Add(argument);
         }
 
-        info.Environment.Remove("KEYPASTE_LAUNCH");
 
         // Its own session on Linux, so neither a terminal's Ctrl+C nor its closing ends the app.
         if (OperatingSystem.IsLinux() && ChildContainment.SessionLeader is { } session)

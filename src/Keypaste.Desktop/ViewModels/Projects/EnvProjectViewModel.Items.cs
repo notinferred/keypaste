@@ -328,7 +328,7 @@ internal sealed partial class EnvProjectViewModel
     /// <summary>Changes an item's tags at once, or says why nothing changed.</summary>
     private async Task<bool> RetagAsync(EntryName item, Func<Vault, bool> edit, string unchanged)
     {
-        var save = Setup.PrepareSave();
+        var save = new ProjectVariableSave(_session, Name);
         var write = await save.WriteAsync(edit, DroppedEdit.Of(_session.Identity, item)).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave ? unchanged : write.Problem("make this change again");
         _report(problem);
@@ -339,7 +339,6 @@ internal sealed partial class EnvProjectViewModel
             return false;
         }
 
-        await Setup.SavedAsync(save).ConfigureAwait(true);
         ReloadWithProjects();
         return true;
     }
@@ -357,7 +356,7 @@ internal sealed partial class EnvProjectViewModel
 
         async Task UndoAsync()
         {
-            var save = Setup.PrepareSave();
+            var save = new ProjectVariableSave(_session, Name);
             var write = await save.WriteAsync(vault => undo(vault, tags), DroppedEdit.Of(_session.Identity, item)).ConfigureAwait(true);
 
             if (write.Outcome == WriteOutcome.NothingToSave)
@@ -367,10 +366,6 @@ internal sealed partial class EnvProjectViewModel
             else if (write.Problem("undo it again") is { } problem)
             {
                 _announce(problem, ToastTone.Warning);
-            }
-            else
-            {
-                await Setup.SavedAsync(save).ConfigureAwait(true);
             }
 
             if (_left)

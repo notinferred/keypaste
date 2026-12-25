@@ -8,7 +8,7 @@ using Xunit;
 namespace Keypaste.Consistency.Tests;
 
 /// <summary>
-/// A whole <c>.env</c> pasted into a stage in Projects is exactly what <c>keypaste run</c> injects, value for value, and
+/// A whole <c>.env</c> pasted into a stage in Projects is exactly what <c>keypaste project export</c> gives, value for value, and
 /// what <c>keypaste project export --dotenv</c> and Copy as .env give back.
 /// </summary>
 /// <remarks>
@@ -26,11 +26,12 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
         "STRIPE_KEY=\"sk_test_paste_7c1e\"\n" +
         "SIGNING_SECRET='a b#c=d'\n" +
         "QUOTED_HASH=\"has # inside\"\n" +
+        "NOTE=\"first line\nsecond = line\"\n" +
         "\n" +
         "EMPTY=\n";
 
     [Fact]
-    public async Task A_pasted_dotenv_is_what_keypaste_run_injects()
+    public async Task A_pasted_dotenv_is_what_the_cli_exports()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         Assert.True(fixture.Run("project", "set", "billing", "STRIPE_KEY=sk_test_before") == ExitCode.Success, fixture.Cli.Err);
@@ -46,30 +47,31 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
         await project.Paste.PasteCommand.ExecuteAsync(null);
         Assert.True(project.Paste.IsPreviewing, screen.Error);
         Assert.Equal(
-            [("DATABASE_URL", "new"), ("STRIPE_KEY", "replaces the current value"), ("SIGNING_SECRET", "new"), ("QUOTED_HASH", "new"), ("EMPTY", "new")],
+            [("DATABASE_URL", "new"), ("STRIPE_KEY", "replaces the current value"), ("SIGNING_SECRET", "new"), ("QUOTED_HASH", "new"), ("NOTE", "new"), ("EMPTY", "new")],
             project.Paste.Rows.Select(row => (row.Key, row.Change)));
-        Assert.Equal("Add 4, replace 1", project.Paste.SaveLabel);
+        Assert.Equal("Add 5, replace 1", project.Paste.SaveLabel);
 
         await project.Paste.ConfirmCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);
 
-        Assert.True(fixture.Run("run", "billing", "--", "deploy") == ExitCode.Success, fixture.Cli.Err);
-        var injected = fixture.Cli.ProcessLauncher.Environment;
+        Assert.True(fixture.Run("project", "export", "billing", "--reveal", "--stdout") == ExitCode.Success, fixture.Cli.Err);
+        var injected = fixture.Cli.Exported();
         Assert.Equal("postgres://app:p%40ss@db:5432/app?sslmode=require", injected["DATABASE_URL"]);
         Assert.Equal("sk_test_paste_7c1e", injected["STRIPE_KEY"]);
         Assert.Equal("a b#c=d", injected["SIGNING_SECRET"]);
         Assert.Equal("has # inside", injected["QUOTED_HASH"]);
+        Assert.Equal("first line\nsecond = line", injected["NOTE"]);
         Assert.Equal(string.Empty, injected["EMPTY"]);
 
         // Every new key has its own item titled with its name, the replaced one stays where it already lived.
-        foreach (var key in new[] { "DATABASE_URL", "EMPTY", "QUOTED_HASH", "SIGNING_SECRET", "STRIPE_KEY" })
+        foreach (var key in new[] { "DATABASE_URL", "EMPTY", "NOTE", "QUOTED_HASH", "SIGNING_SECRET", "STRIPE_KEY" })
         {
             Assert.Equal([key], fixture.Unlocked.Fields(Core.EnvStore.VariableItem("billing", key))!.Select(field => field.Name));
         }
 
-        // Copy as .env gives back what keypaste project export --dotenv writes.
+        // Copy as .env gives back what keypaste project export writes.
         var file = Path.Combine(Path.GetDirectoryName(fixture.VaultPath)!, "exported.env");
-        Assert.True(fixture.Run("project", "export", "billing", file, "--dotenv", "--yes") == ExitCode.Success, fixture.Cli.Err);
+        Assert.True(fixture.Run("project", "export", "billing", file, "--reveal", "--yes") == ExitCode.Success, fixture.Cli.Err);
         var exported = File.ReadAllText(file);
         await project.Copy.CopyDotEnvCommand.ExecuteAsync(null);
         await countdown.SettledAsync();
@@ -108,16 +110,10 @@ public sealed class DotEnvPastedInTheAppIsWhatTheCliRunsTests
 
         Assert.Equal(["STRIPE_KEY", "api_url", "signing_secret"], project.Variables.Select(row => row.Key));
 
-        Assert.True(fixture.Run("run", "billing", "--", "deploy") == ExitCode.Success, fixture.Cli.Err);
-        var injected = fixture.Cli.ProcessLauncher.Environment;
+        Assert.True(fixture.Run("project", "export", "billing", "--reveal", "--stdout") == ExitCode.Success, fixture.Cli.Err);
+        var injected = fixture.Cli.Exported();
         Assert.Equal("https://api.example", injected["api_url"]);
         Assert.Equal("lower-paste-3a1f", injected["signing_secret"]);
         Assert.False(injected.ContainsKey("region"));
-
-        // A kp:// reference to a lower-case name resolves as the app shows it.
-        var references = Path.Combine(Path.GetDirectoryName(fixture.VaultPath)!, ".env.keypaste");
-        File.WriteAllText(references, "SIGNING=kp://billing/dev/signing_secret\n");
-        Assert.True(fixture.Run("run", "--env-file", references, "--", "deploy") == ExitCode.Success, fixture.Cli.Err);
-        Assert.Equal("lower-paste-3a1f", fixture.Cli.ProcessLauncher.Environment["SIGNING"]);
     }
 }

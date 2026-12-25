@@ -9,7 +9,7 @@ using Xunit;
 namespace Keypaste.Consistency.Tests;
 
 /// <summary>
-/// A variable added to a stage in Projects is what <c>keypaste run --stage</c> injects, and
+/// A variable added to a stage in Projects is what <c>keypaste project export --stage</c> gives, and
 /// a stage the CLI writes is the one the screen shows.
 /// </summary>
 /// <remarks>
@@ -48,12 +48,12 @@ public sealed class ProfileSetInTheAppIsWhatTheCliRunsTests
         Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing", "--stage", "staging"));
         Assert.Equal(["staging", "env/billing/STRIPE_KEY", "STRIPE_KEY"], fixture.Cli.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
-        Assert.Equal(ExitCode.Success, fixture.Run("run", "--stage", "staging", "billing", "--", "deploy"));
-        Assert.Equal(_staging, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);
-        Assert.False(fixture.Cli.ProcessLauncher.Environment.ContainsKey("DATABASE_URL"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--stage", "staging", "--reveal", "--stdout"));
+        Assert.Equal(_staging, fixture.Cli.Exported()["STRIPE_KEY"]);
+        Assert.False(fixture.Cli.Exported().ContainsKey("DATABASE_URL"));
 
-        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
-        Assert.Equal("dev-db", fixture.Cli.ProcessLauncher.Environment["DATABASE_URL"]);
-        Assert.False(fixture.Cli.ProcessLauncher.Environment.ContainsKey("STRIPE_KEY"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--reveal", "--stdout"));
+        Assert.Equal("dev-db", fixture.Cli.Exported()["DATABASE_URL"]);
+        Assert.False(fixture.Cli.Exported().ContainsKey("STRIPE_KEY"));
     }
 }

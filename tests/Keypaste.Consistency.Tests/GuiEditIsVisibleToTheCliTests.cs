@@ -32,7 +32,7 @@ namespace Keypaste.Consistency.Tests;
 /// through <c>Vault.Open</c> perfectly and only <c>keypaste project show</c> comes back empty — the
 /// mutation that justifies this project existing.</item>
 /// <item>Letting the GUI create a variable name <c>EnvConvention</c> rejects, so the app makes
-/// variables <c>keypaste run</c> cannot inject.</item>
+/// variables <c>keypaste project export</c> cannot give.</item>
 /// <item>Generating a password the GUI displays but does not store, or storing a truncated one.</item>
 /// </list>
 /// <para>
@@ -211,14 +211,14 @@ public sealed class GuiEditIsVisibleToTheCliTests
     }
 
     /// <summary>
-    /// A variable set in the GUI is injected into a child by <c>keypaste run</c>.
+    /// A variable set in the GUI is given by <c>keypaste project export</c>.
     /// </summary>
     /// <remarks>
     /// The end of the chain, and the one that proves the variable is usable rather than merely
     /// stored. A name the GUI accepted but <c>EnvNameRules</c> rejects would stop here.
     /// </remarks>
     [Fact]
-    public async Task A_variable_set_in_the_gui_is_injected_by_keypaste_run()
+    public async Task A_variable_set_in_the_gui_is_exported_by_the_cli()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         using var screen = EnvSets(fixture);
@@ -233,11 +233,9 @@ public sealed class GuiEditIsVisibleToTheCliTests
         var stored = project.Read(project.Variables.Single(row => row.Key == "STRIPE_KEY"));
         Assert.NotNull(stored);
 
-        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--reveal", "--stdout"));
 
-        // The positive control: a child was started at all.
-        Assert.NotEmpty(fixture.Cli.ProcessLauncher.Started);
-        Assert.Equal(stored, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);
+        Assert.Equal(stored, fixture.Cli.Exported()["STRIPE_KEY"]);
     }
 
     [Fact]

@@ -47,9 +47,8 @@ namespace Keypaste.AppDriver;
 /// <c>SessionLifecycleTests</c> can relaunch after a crash. With <c>--held-prompt</c> a request
 /// that needs a person is put in front of one who never answers, printing <c>asking</c> and then
 /// <c>withdrawn</c>, so <c>LockBoundaryTests</c> can lock the app with a real request
-/// waiting at its session. With <c>--approving-prompt</c> a person approves every request, a shell hook's load and Allow this
-/// folder included, printing <c>asking</c> and <c>approved</c>, and declines Seal again, printing <c>seal-asking</c> and
-/// <c>denied</c>, since sealing a changed file is the one answer a person gives only after reading it; and the lines <c>edit</c> and <c>delete</c>
+/// waiting at its session. With <c>--approving-prompt</c> a person approves every request,
+/// printing <c>asking</c> and <c>approved</c>; and the lines <c>edit</c> and <c>delete</c>
 /// act on the held vault through the entries screen, so
 /// <c>CurrentStateTests</c> can change it between two real requests. With
 /// neither, a request is put to the person in the app's own prompt window, as launch does, drawn on
@@ -89,7 +88,6 @@ internal static class Program
         "       env-set <vault> <project> <environment> <KEY> [--decline]\n" +
         "       env-rm <vault> <project> <environment> <KEY>\n" +
         "       env-import <vault> <project> <environment> <file>\n" +
-        "       env-export <vault> <project> <environment> <file>\n" +
         "       env-entry-add <vault> <project> <environment> <entry-path>\n" +
         "       env-entry-rm <vault> <project> <environment> <entry-path>\n" +
         "       projects <vault>\n" +
@@ -165,7 +163,6 @@ internal static class Program
                 ["env-set", var vault, var project, var environment, var key, "--decline"] => await driver.ReplaceEnvKeyAsync(vault, project, environment, key, decline: true).ConfigureAwait(true),
                 ["env-rm", var vault, var project, var environment, var key] => await driver.RemoveEnvKeyAsync(vault, project, environment, key).ConfigureAwait(true),
                 ["env-import", var vault, var project, var environment, var file] => await driver.ImportEnvAsync(vault, project, environment, file).ConfigureAwait(true),
-                ["env-export", var vault, var project, var environment, var file] => await driver.ExportEnvAsync(vault, project, environment, file).ConfigureAwait(true),
                 ["env-entry-add", var vault, var project, var environment, var entry] => await driver.AddEnvEntryAsync(vault, project, environment, entry).ConfigureAwait(true),
                 ["env-entry-rm", var vault, var project, var environment, var entry] => await driver.RemoveEnvEntryAsync(vault, project, environment, entry).ConfigureAwait(true),
                 ["projects", var vault] => await driver.ListProjectsAsync(vault).ConfigureAwait(true),
@@ -552,13 +549,6 @@ internal sealed class Driver(string home)
             return open.IsReplacing || screen.Error is not null ? Refused(screen.Error) : Did($"replaced {key} in {project}/{environment}");
         });
 
-    internal Task<int> ExportEnvAsync(string vault, string project, string environment, string file) =>
-        WithProjectAsync(vault, project, environment, (screen, open) =>
-        {
-            var said = open.Copy.ExportReferencesToAsync(Path.GetFullPath(file), replace: true).GetAwaiter().GetResult();
-            return said.StartsWith("Wrote", StringComparison.Ordinal) ? Did(said) : Refused(said);
-        });
-
     internal Task<int> AddEnvEntryAsync(string vault, string project, string environment, string entry) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
@@ -592,7 +582,7 @@ internal sealed class Driver(string home)
             {
                 screen.OpenCommand.Execute(project);
                 var open = screen.OpenProject ?? throw new DriverException($"'{project}' did not open: {screen.Error}");
-                Console.Out.WriteLine($"project {open.DisplayName}{(open.Folder.Folder is { } folder ? $" lives in {folder}" : string.Empty)}");
+                Console.Out.WriteLine($"project {open.DisplayName}");
 
                 foreach (var environment in open.Environments)
                 {
@@ -1558,27 +1548,6 @@ internal sealed class Driver(string home)
             Console.Out.WriteLine($"edit-asking command={prompt.Command} item={prompt.Item}");
             Console.Out.WriteLine("approved");
             return ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
-        }
-
-        public ValueTask<ApprovalAnswer> AskAsync(ShellLoadPrompt prompt, CancellationToken cancellationToken)
-        {
-            Console.Out.WriteLine($"shell-asking project={prompt.Project} stage={prompt.Stage} shell={prompt.Shell}");
-            Console.Out.WriteLine("approved");
-            return ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
-        }
-
-        public ValueTask<ApprovalAnswer> AskAsync(FolderAllowPrompt prompt, CancellationToken cancellationToken)
-        {
-            Console.Out.WriteLine($"folder-asking project={prompt.Project} folder={prompt.Folder}");
-            Console.Out.WriteLine("approved");
-            return ValueTask.FromResult(ApprovalAnswer.ApprovedOnce);
-        }
-
-        public ValueTask<ApprovalAnswer> AskAsync(FileSealPrompt prompt, CancellationToken cancellationToken)
-        {
-            Console.Out.WriteLine($"seal-asking project={prompt.Project} folder={prompt.Folder}");
-            Console.Out.WriteLine("denied");
-            return ValueTask.FromResult(ApprovalAnswer.Denied);
         }
     }
 

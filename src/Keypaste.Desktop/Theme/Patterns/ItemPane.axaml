@@ -107,18 +107,18 @@
   <Style Selector="Border.fields">
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="Border.fields:not(.empty-stage) ctl|FieldRow.item-field /template/ Border#Rule">
+  <Style Selector="Border.fields ctl|FieldRow.item-field /template/ Border#Rule">
     <Setter Property="IsVisible" Value="True" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
   </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field /template/ Grid#Columns">
     <Setter Property="Margin" Value="{StaticResource KpItemRowColumnsMargin}" />
   </Style>
-  <Style Selector="Border.fields:not(.empty-stage) ctl|FieldRow.item-field.editing:focus-within /template/ Border#Rule,
-                   Border.fields:not(.empty-stage) ctl|FieldRow.item-field.draft:focus-within /template/ Border#Rule,
-                   Border.fields:not(.empty-stage) ctl|FieldRow.item-field.pasted-line /template/ Border#Rule,
-                   Border.fields:not(.empty-stage) ctl|FieldRow.item-field.editing:error /template/ Border#Rule,
-                   Border.fields:not(.empty-stage) ctl|FieldRow.item-field.draft:error /template/ Border#Rule">
+  <Style Selector="Border.fields ctl|FieldRow.item-field.editing:focus-within /template/ Border#Rule,
+                   Border.fields ctl|FieldRow.item-field.draft:focus-within /template/ Border#Rule,
+                   Border.fields ctl|FieldRow.item-field.pasted-line /template/ Border#Rule,
+                   Border.fields ctl|FieldRow.item-field.editing:error /template/ Border#Rule,
+                   Border.fields ctl|FieldRow.item-field.draft:error /template/ Border#Rule">
     <Setter Property="IsVisible" Value="False" />
   </Style>
   <!-- Add field: a quiet row of the plus and its words in the muted text, where a name starts, the accent text once pressed. -->

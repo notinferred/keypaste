@@ -227,7 +227,7 @@
                   <TextBlock x:Name="StageSubtitle" Classes="item-sub mono" Text="{Binding StageSubtitle}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !#Split.ShowsBack}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Classes="item-toolbar" VerticalAlignment="Center">
-                  <Button x:Name="CopyAsDotEnv" Classes="capsule" IsVisible="{Binding !IsEmptySetup}" Command="{Binding Copy.CopyDotEnvCommand}"
+                  <Button x:Name="CopyAsDotEnv" Classes="capsule" Command="{Binding Copy.CopyDotEnvCommand}"
                           AutomationProperties.Name="{x:Static res:Strings.CopyAsDotEnv}">
                     <StackPanel Classes="icon-words">
                       <ctl:KpIcon Classes="small" Icon="copy" />
@@ -248,12 +248,6 @@
                         </MenuItem>
                         <MenuItem Name="ProjectRenameStage" Header="{x:Static res:Strings.RenameStageLabel}" Command="{Binding BeginRenameSelectedStageCommand}">
                           <MenuItem.Icon><ctl:KpIcon Icon="pencil" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Name="ProjectExportEnv" Header="{x:Static res:Strings.ExportEnvKeypasteLabel}" Command="{Binding Copy.ExportReferencesCommand}">
-                          <MenuItem.Icon><ctl:KpIcon Icon="download" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Name="ProjectRotateSealKey" Header="{x:Static res:Strings.RotateSealKeyLabel}" Command="{Binding Seal.BeginRotateCommand}">
-                          <MenuItem.Icon><ctl:KpIcon Icon="rotate-cw" /></MenuItem.Icon>
                         </MenuItem>
                         <Separator />
                         <MenuItem Name="ProjectRename" Header="{x:Static res:Strings.RenameProjectLabel}" Command="{Binding BeginRenameCommand}">
@@ -379,98 +373,6 @@
             <DataTemplate DataType="vm:EnvProjectViewModel">
               <StackPanel Classes="project-page">
 
-                <StackPanel x:Name="ProjectSetup" Classes="setup-steps" IsVisible="{Binding ShowsSetup}">
-                  <Grid Classes="setup-heading" ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="table-label" Text="{x:Static res:Strings.UseItInYourCode}" VerticalAlignment="Top" />
-                    <Button Grid.Column="1" Name="HideProjectSetup" Classes="link label" Content="{x:Static res:Strings.Hide}" Command="{Binding Setup.HideCommand}" />
-                  </Grid>
-                  <ctl:BoxedTable>
-                    <StackPanel>
-                      <Border Classes="project-step">
-                        <Grid Classes="fix-step" ColumnDefinitions="Auto,*,Auto">
-                          <Border Classes="step-number"><TextBlock Text="1" /></Border>
-                          <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Classes="secondary size-13" Text="{x:Static res:Strings.LinkThisFolder}" TextWrapping="Wrap" />
-                            <TextBlock Classes="mono caption" IsVisible="{Binding Setup.HasLink}" Text="{Binding Setup.Link.Shown, FallbackValue={x:Null}}"
-                                       TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding Setup.Link.Shown, FallbackValue={x:Null}}" />
-                            <TextBlock Classes="caption" IsVisible="{Binding Setup.AlreadyLinked}" Text="{x:Static res:Strings.FolderAlreadyLinked}" TextWrapping="Wrap" />
-                          </StackPanel>
-                          <Button Grid.Column="2" Name="ChooseProjectFolder" Classes="sm choose" VerticalAlignment="Center"
-                                  Content="{x:Static res:Strings.Choose}" Command="{Binding Setup.ChooseCommand}" AutomationProperties.Name="{x:Static res:Strings.ChooseTheProjectsDirectory}" />
-                        </Grid>
-                      </Border>
-                      <Border Classes="project-step next">
-                        <Grid Classes="fix-step" ColumnDefinitions="Auto,*">
-                          <Border Classes="step-number"><TextBlock Text="2" /></Border>
-                          <ctl:HeaderRow Grid.Column="1" Classes="project-head" VerticalAlignment="Center">
-                            <TextBlock Classes="secondary size-13" Text="{x:Static res:Strings.RunWithProjectVariables}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                            <Border Classes="project-command" VerticalAlignment="Center">
-                              <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Name="ProjectRunExample" Classes="mono" Text="{x:Static vm:ProjectSetupViewModel.Example}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" Name="CopyProjectExample" Command="{Binding Setup.CopyCommand}" AutomationProperties.Name="{x:Static res:Strings.CopyRunCommand}" VerticalAlignment="Center">
-                                  <StackPanel Classes="icon-words">
-                                    <ctl:KpIcon Icon="copy" />
-                                    <TextBlock Text="{x:Static res:Strings.Copy}" />
-                                  </StackPanel>
-                                </Button>
-                              </Grid>
-                            </Border>
-                          </ctl:HeaderRow>
-                        </Grid>
-                      </Border>
-                      <Border Classes="project-step next">
-                        <Grid Classes="fix-step" ColumnDefinitions="Auto,*,Auto">
-                          <Border Classes="step-number"><TextBlock Text="3" /></Border>
-                          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.LoadAutomatically}" />
-                          <ToggleSwitch Grid.Column="2" Name="SetupAutomaticLoading" VerticalAlignment="Center"
-                                        IsChecked="{Binding Setup.Link.AutomaticLoading, Mode=OneWay, FallbackValue=False}"
-                                        Command="{Binding Setup.Link.ToggleLoadingCommand, FallbackValue={x:Null}}"
-                                        AutomationProperties.Name="{x:Static res:Strings.LoadAutomatically}">
-                            <ToggleSwitch.IsEnabled>
-                              <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                <Binding Path="Setup.HasLink" />
-                                <Binding Path="!Setup.IsLinking" />
-                              </MultiBinding>
-                            </ToggleSwitch.IsEnabled>
-                          </ToggleSwitch>
-                        </Grid>
-                      </Border>
-                    </StackPanel>
-                  </ctl:BoxedTable>
-                </StackPanel>
-
-                <StackPanel Classes="folder-list" IsVisible="{Binding Setup.IsPending}">
-                  <TextBlock Classes="mono caption" IsVisible="{Binding !ShowsSetup}" Text="{Binding Setup.Link.Shown, FallbackValue={x:Null}}" TextWrapping="Wrap" />
-                  <Grid Classes="fix-step" ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{x:Static res:Strings.PendingFolderLink}" ctl:Announcer.Says="{x:Static res:Strings.PendingFolderLink}" />
-                    <Button Grid.Column="1" Name="CancelProjectFolder" Classes="link" Content="{x:Static res:Strings.Cancel}"
-                            Command="{Binding Setup.CancelCommand}" IsEnabled="{Binding !Setup.IsLinking}" />
-                  </Grid>
-                  <SelectableTextBlock Classes="caption" IsVisible="{Binding Setup.Link.HasInstructions, FallbackValue=False}"
-                                       Text="{Binding Setup.Link.Instructions, FallbackValue={x:Null}}" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <!-- The folders this computer allowed to use the project, each with Remove, their switch and what to run. -->
-                <StackPanel Name="AllowedFolders" Classes="folder-list" IsVisible="{Binding Seal.HasAllowedFolders}">
-                  <TextBlock Classes="caption" Text="{x:Static res:Strings.FoldersAllowedHere}" />
-                  <ItemsControl ItemsSource="{Binding Seal.AllowedFolders}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:AllowedFolderRow">
-                        <StackPanel Classes="folder-list">
-                          <Grid Classes="fix-step" ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="mono secondary size-12 folder-path" Text="{Binding Shown}" ToolTip.Tip="{Binding Shown}" TextTrimming="PrefixCharacterEllipsis" HorizontalAlignment="Left" />
-                            <Button Grid.Column="1" Classes="link" Content="{x:Static res:Strings.Remove}" Command="{Binding RemoveCommand}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Shown, StringFormat='Remove {0}'}" />
-                          </Grid>
-                          <Grid Classes="fix-step" ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{x:Static res:Strings.LoadAutomatically}" />
-                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutomaticLoading, Mode=OneWay}" Command="{Binding ToggleLoadingCommand}" AutomationProperties.Name="{Binding SwitchName}" />
-                          </Grid>
-                          <SelectableTextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding HasInstructions}" Text="{Binding Instructions}" ctl:Announcer.Says="{Binding Instructions}" />
-                        </StackPanel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
                 <StackPanel Classes="project-page" IsVisible="{Binding ShowingKeys}" ctl:PasteAnywhere.Command="{Binding Paste.PasteCommand}">
                   <!-- A stage with no variable: how to give it one. -->
                   <Panel Classes="no-variables" IsVisible="{Binding ShowsEmptyStage}">
@@ -506,10 +408,10 @@
                     <!-- In the label's place while a run would refuse the stage: how many values stop it, each saying why in its row. -->
                     <WrapPanel Name="RefusedValues" Classes="refused-line" IsVisible="{Binding HasRefused}">
                       <TextBlock Classes="table-label warn" Text="{Binding RefusedLabel}" />
-                      <TextBlock Classes="table-label" Text="{x:Static res:Strings.KeypasteRunStopsBeforeItStarts}" ctl:MachineRuns.InText="True" />
+                      <TextBlock Classes="table-label" Text="{x:Static res:Strings.AnAgentsRunStopsBeforeItStarts}" ctl:MachineRuns.InText="True" />
                     </WrapPanel>
                     <StackPanel>
-                      <Border Name="VariablesCard" Classes="fields" Classes.empty-stage="{Binding IsEmptySetup}">
+                      <Border Name="VariablesCard" Classes="fields">
                         <ctl:GroupedRows>
                           <ItemsControl Name="VariableRows" Button.Click="OnVariableRowPressed" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
                             <ItemsControl.ItemsPanel>
@@ -818,23 +720,6 @@
     </ctl:SheetBox>
   </ctl:WindowSheet>
 
-  <!-- Rotate seal key… asks first: which folders are sealed again and which copies ask to be. -->
-  <ctl:WindowSheet Name="RotateSheet" TakesKeyboard="True" IsOpen="{Binding OpenProject.Seal.IsConfirmingRotate, FallbackValue=False}">
-    <ctl:SheetBox Classes="sheet">
-      <StackPanel Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
-                  ctl:FormKeys.Confirm="{Binding Seal.RotateCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding Seal.CancelRotateCommand, FallbackValue={x:Null}}">
-        <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{x:Static res:Strings.RotateSealKeyQuestion}" />
-        <TextBlock Classes="body primary" TextWrapping="Wrap" Text="{x:Static res:Strings.RotateSealKeyChanges}" />
-        <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
-          <StackPanel Grid.Column="1">
-            <Button Name="CancelRotate" Content="{x:Static res:Strings.Cancel}" Command="{Binding Seal.CancelRotateCommand, FallbackValue={x:Null}}" />
-            <Button Name="ConfirmRotate" Classes="primary" Content="{x:Static res:Strings.RotateSealKey}" Command="{Binding Seal.RotateCommand, FallbackValue={x:Null}}" />
-          </StackPanel>
-        </Grid>
-      </StackPanel>
-    </ctl:SheetBox>
-  </ctl:WindowSheet>
-
   <!-- Add a stage: its name, which its first variable saves. -->
   <ctl:WindowSheet Name="NewStageSheet" TakesKeyboard="True" IsOpen="{Binding OpenProject.IsAddingProfile, FallbackValue=False}">
     <ctl:SheetBox Classes="sheet">
@@ -912,9 +797,8 @@
     </ctl:SheetBox>
   </ctl:WindowSheet>
 
-  <!-- What bringing a .env in does, the folder's or one chosen from anywhere, as a sheet over the window: the stage it goes to, a line for each name
-       and never a value, and what git says first; then its two choices, Import and keep the file, which leaves it exactly as it is, or Import and
-       convert to references, which replaces it with .env.keypaste. -->
+  <!-- What bringing a .env in does, as a sheet over the window: the stage it goes to, a line for each name
+       and never a value, and what git says first; the import leaves the file exactly as it is. -->
   <ctl:WindowSheet Name="MoveReview" TakesKeyboard="True" IsOpen="{Binding OpenProject.Folder.IsReviewingMove, FallbackValue=False}">
     <ctl:SheetBox Classes="sheet env-review">
       <Grid DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto"
@@ -975,34 +859,16 @@
                       <TextBlock Grid.Column="1" Text="{Binding Folder.GitWarning, FallbackValue={x:Null}}" ctl:MachineRuns.Words="{Binding Folder.ReviewFileName, FallbackValue={x:Null}}" />
                     </Grid>
                   </ctl:Note>
-                  <ItemsControl Name="MoveNotes" ItemsSource="{Binding Folder.MoveNotes, FallbackValue={x:Null}}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="x:String">
-                        <TextBlock Classes="review-note" Text="{Binding}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Name="MoveOnlyRefusal" Classes="review-note" Text="{Binding Folder.MoveOnlyRefusal, FallbackValue={x:Null}}" ctl:MachineRuns.InText="True"
-                             IsVisible="{Binding Folder.HasMoveOnlyRefusal, FallbackValue=False}" ctl:Announcer.Says="{Binding Folder.MoveOnlyRefusal, FallbackValue={x:Null}}" />
                 </StackPanel>
               </StackPanel>
             </ScrollViewer>
           </ctl:WholeLines>
         </Panel>
-        <!-- Converting deletes the file for good, so what it does stays beside its button and never scrolls away from it. -->
-        <StackPanel Grid.Row="4">
-          <TextBlock Name="ConvertCaption" Classes="review-note next" Text="{x:Static res:Strings.ConvertCaption}" ctl:MachineRuns.Words=".env.keypaste"
-                     IsVisible="{Binding Folder.CanConvert, FallbackValue=False}" />
-          <TextBlock Name="ConvertLosses" Classes="review-note next more" Text="{Binding Folder.ConvertLosses, FallbackValue={x:Null}}"
-                     IsVisible="{Binding Folder.HasConvertLosses, FallbackValue=False}" />
-        </StackPanel>
-        <!-- Cancel first, as every sheet here; at a large zoom the convert choice wraps under the others. -->
+        <!-- Cancel first, as every sheet here. -->
         <Grid Grid.Row="5" Classes="sheet-foot sheets-foot">
           <WrapPanel>
             <Button Name="CancelMove" Content="{x:Static res:Strings.Cancel}" Command="{Binding Folder.CancelMoveCommand, FallbackValue={x:Null}}" />
-            <Button Name="ImportKeep" Content="{x:Static res:Strings.ImportAndKeepTheFile}" Command="{Binding Folder.ImportKeepCommand, FallbackValue={x:Null}}" />
-            <Button Name="ConfirmMove" Classes="primary" Content="{x:Static res:Strings.ImportAndConvertToReferences}" Command="{Binding Folder.ConfirmMoveCommand, FallbackValue={x:Null}}"
-                    ToolTip.Tip="{Binding Folder.DeleteWarning, FallbackValue={x:Null}}" />
+            <Button Name="ImportKeep" Classes="primary" Content="{x:Static res:Strings.ImportAndKeepTheFile}" Command="{Binding Folder.ImportKeepCommand, FallbackValue={x:Null}}" />
           </WrapPanel>
         </Grid>
       </Grid>

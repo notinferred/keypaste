@@ -357,7 +357,7 @@ public sealed class ContextMenuTests
 
         var (menu, _) = shell.OpenMenu("ProjectMore");
         Assert.Equal(
-            ["Add an item to dev…", "Items in each stage…", "Rename stage…", "Export .env.keypaste…", "Rotate seal key…", "-", "Rename project…", "-", "Remove stage…", "Delete project…"],
+            ["Add an item to dev…", "Items in each stage…", "Rename stage…", "-", "Rename project…", "-", "Remove stage…", "Delete project…"],
             menu.Items.Where(item => item is not MenuItem { IsVisible: false }).Select(item => item is MenuItem { Header: string header } ? header : "-"));
         var rows = menu.Items.OfType<MenuItem>().Where(row => row.Command is not null).ToList();
         Assert.All(rows, row =>
@@ -366,11 +366,10 @@ public sealed class ContextMenuTests
             Assert.True(icon.TryFindResource("Icon." + icon.Icon, out _), $"{row.Header} has no icon");
         });
         Assert.Equal(["trash", "trash"], rows.Select(Appearance).Where(command => command.Danger).Select(command => command.Icon));
-        string[] shared = ["Export .env.keypaste…", "Rename project…", "Delete project…"];
+        string[] shared = ["Rename project…", "Delete project…"];
         var commands = AppMenu.Context(
         [
             .. shell.Commands.Menus.Single(group => group.Header == Strings.Project).Entries,
-            shell.Commands.All.Single(command => command.Header == Strings.ExportEnvKeypasteLabel),
         ]);
         foreach (var header in shared)
         {

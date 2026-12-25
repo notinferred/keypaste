@@ -1,4 +1,3 @@
-using System.Text;
 using Keypaste.Core.Projects;
 using Xunit;
 
@@ -251,7 +250,6 @@ public sealed class ProjectRecordTests : IDisposable
         {
             var resolved = EnvReferenceResolution.Resolve(reopened, Document($"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={id}\n"), TimeProvider.System);
             Assert.Equal("stripe-sentinel", Assert.Single(resolved.Variables).Value);
-            Assert.Equal($"kp://acme-api/staging/STRIPE_SECRET?id={id}", Assert.Single(resolved.Warnings).Rewrite);
         }
     }
 
@@ -396,33 +394,6 @@ public sealed class ProjectRecordTests : IDisposable
         Assert.Equal(record.Variables.Single(variable => variable.Item == twin.Uuid).Id, ids["TWIN_KEY"]);
     }
 
-    [Fact]
-    public void An_export_writes_the_projects_sealed_header_and_no_stage_named_reference()
-    {
-        using var vault = Open();
-        var made = ProjectSealKey.Ensure(vault, "acme-api");
-        vault.Save();
-
-        var export = EnvReferenceExport.Run(vault, "acme-api", "staging", targetPath: null, replace: false);
-
-        Assert.Equal(EnvReferenceExportOutcome.Written, export.Outcome);
-        Assert.StartsWith($"[acme-api id={made.Record!.Id}]\n# keypaste-seal: 1 {made.Key!.Id} ", export.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain("kp://", export.Text, StringComparison.Ordinal);
-        Assert.Equal(SealedEnvFileRead.Read, SealedEnvFile.TryRead(Encoding.UTF8.GetBytes(export.Text), out var file, out _));
-        Assert.Equal(EnvSealCheck.Verified, file!.TryVerify(vault, out _, out _));
-    }
-
-    [Fact]
-    public void An_export_is_refused_while_the_project_has_no_seal_key()
-    {
-        using var vault = Open();
-
-        var export = EnvReferenceExport.Run(vault, "acme-api", "staging", targetPath: null, replace: false);
-
-        Assert.Equal(EnvReferenceExportOutcome.Refused, export.Outcome);
-        Assert.Contains("no seal key", export.Problem, StringComparison.Ordinal);
-    }
-
     private Vault Open() => ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
 
     private static KeePassLib.PwEntry RecordEntry(KeePassLib.PwDatabase database) =>
@@ -440,9 +411,5 @@ public sealed class ProjectRecordTests : IDisposable
         record.ParentGroup.AddEntry(twin, true);
     }
 
-    private static EnvReferenceDocument Document(string text)
-    {
-        Assert.True(EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes(text), out var document));
-        return document;
-    }
+    private static EnvReferenceDocument Document(string text) => ReferenceDocuments.Of(text);
 }

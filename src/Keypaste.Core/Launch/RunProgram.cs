@@ -85,43 +85,6 @@ public static class RunProgram
         return true;
     }
 
-    /// <summary>What starts the person's own command, so a Windows launcher such as <c>npm.cmd</c> runs and gets each argument exactly.</summary>
-    /// <param name="command">The command and its arguments.</param>
-    /// <param name="directory">The directory it starts in.</param>
-    /// <param name="path">The inherited <c>PATH</c>, or null.</param>
-    /// <param name="pathExtensions">The inherited <c>PATHEXT</c>, or null.</param>
-    /// <param name="target">What to start.</param>
-    /// <param name="error">Why an argument cannot be passed safely, to follow the command's name.</param>
-    /// <returns>False for a batch file with an argument <c>cmd.exe</c> would read as its own.</returns>
-    /// <remarks>
-    /// Elsewhere, and for a name found nowhere on <c>PATH</c>, the system starts the command by its name as it always did. A launcher npm
-    /// wrote is started as the program it names, with no <c>cmd.exe</c> between; any other batch file only with arguments
-    /// <c>cmd.exe</c> gives no meaning to, since no quoting of the rest is safe.
-    /// </remarks>
-    public static bool TryTarget(IReadOnlyList<string> command, string directory, string? path, string? pathExtensions, out LaunchTarget target, out string error)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-
-        IReadOnlyList<string> arguments = [.. command.Skip(1)];
-        target = new LaunchTarget(command[0], arguments);
-        error = string.Empty;
-
-        if (!OperatingSystem.IsWindows() || !TryResolve(command[0], directory, path, pathExtensions, out var program, out _))
-        {
-            return true;
-        }
-
-        if (Clients.McpClientProgram.TryStartWithoutCmd(program, path, pathExtensions, out var direct))
-        {
-            target = new LaunchTarget(direct.FileName, [.. direct.Prefix, .. arguments]);
-            return true;
-        }
-
-        target = new LaunchTarget(program, arguments);
-        error = RunRequestRules.CheckProgram(program, command)?.Rule ?? string.Empty;
-        return error.Length == 0;
-    }
-
     /// <summary>Resolves every link in an existing directory's path to its final target.</summary>
     /// <param name="directory">An absolute path <see cref="RunRequestRules"/> accepted.</param>
     /// <param name="resolved">The directory with no link left in its path, when it exists.</param>

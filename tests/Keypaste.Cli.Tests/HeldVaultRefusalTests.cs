@@ -73,36 +73,6 @@ public sealed class HeldVaultRefusalTests : IDisposable
             StringComparison.Ordinal);
     }
 
-    /// <summary>The app links a folder when it answers; when nothing does, no password is asked for a vault it still holds.</summary>
-    [Theory]
-    [InlineData(null)]
-    [InlineData("LOG_LEVEL=debug\n")]
-    public void Project_use_under_an_app_that_does_not_answer_changes_nothing_and_asks_no_password(string? file)
-    {
-        var home = KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]);
-        var folder = Directory.CreateDirectory(Path.Combine(_harness.Directory, "code")).FullName;
-        var path = Path.Combine(folder, ".env.keypaste");
-        _harness.WorkingDirectory = folder;
-        _harness.Prompt.PromptsSeen.Clear();
-
-        if (file is not null)
-        {
-            File.WriteAllText(path, file);
-        }
-
-        Assert.True(VaultClaim.TryAcquire(home, _harness.VaultPath, OwnerKind.DesktopApp, out var claim, out var refusal), refusal);
-
-        using (claim)
-        {
-            _harness.Prompt.Enqueue(_master, "y");
-            _harness.AssertExit(ExitCode.InternalError, _harness.Run("project", "use", "ci", "--vault", _harness.VaultPath));
-        }
-
-        Assert.Contains("this vault is already unlocked in", _harness.Err, StringComparison.Ordinal);
-        Assert.Empty(_harness.Prompt.PromptsSeen);
-        Assert.Equal(file, File.Exists(path) ? File.ReadAllText(path) : null);
-    }
-
     [Fact]
     public void Init_is_refused_a_path_another_process_holds_before_its_password()
     {

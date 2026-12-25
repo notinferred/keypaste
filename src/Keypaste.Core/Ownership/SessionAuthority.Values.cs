@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -41,7 +40,7 @@ public sealed partial class SessionAuthority
 
         AuditRecord LineOf(ValueReply reply, string? origin) =>
             NamingItem(
-                RequestRecords.Value(client, request.Where, request.Named, request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, ValueRequester.Agent, request.Exposure, request.Session, VaultNamed(request.Vault)),
+                RequestRecords.Value(client, request.Where, request.Named, request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, request.Exposure, request.Session, VaultNamed(request.Vault)),
                 reply.Item) with
             {
                 Request = asked,
@@ -197,7 +196,6 @@ public sealed partial class SessionAuthority
         // A value the vault does not hold has no type yet, so it is decided as a Secret, never looser.
         var ruled = rules.Decide(label, null, survey.Variable, FieldType.Secret, request.ForProject ? [survey.Project] : []);
         var plan = ValueRequestRules.Plan(
-            ValueRequester.Agent,
             !request.ForProject,
             survey.Stage,
             survey.Holding,
@@ -267,133 +265,11 @@ public sealed partial class SessionAuthority
     }
 
     /// <summary>
-    /// Asks the person for each variable a run's or the hook's set lacks, at most <see cref="SessionValues.MaximumAskedPerRequest"/>, one at
-    /// a time, recording each answer before anything is used.
-    /// </summary>
-    /// <param name="missing">What the set lacks.</param>
-    /// <param name="requester">The run or the hook.</param>
-    /// <param name="identity">Who the requester line names.</param>
-    /// <param name="command">A run's command, or empty.</param>
-    /// <param name="directory">The folder.</param>
-    /// <param name="deniedBy">The requester's key, under which a refusal holds its next question back a minute and a denial holds that name back until the vault locks.</param>
-    /// <param name="client">Who a line names as asking.</param>
-    /// <param name="lifetime">The unlock asked under.</param>
-    /// <param name="vault">The vault the set comes from.</param>
-    /// <param name="writes">Whether that vault is this owner's, so a save, a link or a reuse may write it.</param>
-    /// <param name="cancellationToken">Withdraws the questions.</param>
-    /// <returns>The values typed with Use once, by the name the set gives each; whether anything was written; or why the set is refused.</returns>
-    private async ValueTask<MissingAnswered> AskMissingAsync(
-        IReadOnlyList<EnvMissing> missing,
-        ValueRequester requester,
-        RequesterIdentity identity,
-        string command,
-        string directory,
-        string deniedBy,
-        AuditClient client,
-        SessionLifetime lifetime,
-        Vault vault,
-        bool writes,
-        CancellationToken cancellationToken)
-    {
-        if (_values is not { } values)
-        {
-            return new MissingAnswered([], false, (AuditMethod.NoSession, _noValues));
-        }
-
-        if (missing.Count > SessionValues.MaximumAskedPerRequest)
-        {
-            return new MissingAnswered([], false, (AuditMethod.InvalidRequest, string.Create(
-                CultureInfo.InvariantCulture,
-                $"the set lacks {missing.Count} variables, more than the {SessionValues.MaximumAskedPerRequest} keypaste asks about at once: {string.Join(", ", missing.Select(gap => gap.Key))}")));
-        }
-
-        List<EnvVariable> typed = [];
-        var wrote = false;
-        var waiting = lifetime.Waiting;
-
-        foreach (var gap in missing)
-        {
-            var survey = SessionValues.SurveyVariable(vault, gap.Project, gap.Stage, gap.Key, gap.Id ?? string.Empty, exposure: null, writes);
-
-            if (survey.Refusal is { } refused)
-            {
-                return new MissingAnswered(typed, wrote, (survey.RefusalMethod, refused));
-            }
-
-            var where = $"{survey.Project}/{survey.Stage}";
-            var deniedKey = ValueRequestRules.DeniedKey(deniedBy, where, survey.Variable);
-            var plan = ValueRequestRules.Plan(requester, false, survey.Stage, survey.Holding, AccessRule.Ask, runs: true, values.DeniedAt(deniedKey, lifetime.Id));
-
-            bool Record(ValueReply reply, string? origin) =>
-                _recorder.Recorded(NamingItem(RequestRecords.Value(client, where, survey.Variable, string.Empty, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, requester, [], lifetime.Id, _vault.Key), reply.Item));
-
-            if (plan.Step == ValueStep.Refuse)
-            {
-                var unasked = new ValueReply(AuditDecision.Denied, plan.Method, plan.Refusal ?? "refused");
-                Record(unasked, null);
-                return new MissingAnswered(typed, wrote, (plan.Method, $"{survey.Variable}: {unasked.Reason}"));
-            }
-
-            var prompt = ValuePrompt.ForTerminal(requester, identity, survey.Project, survey.Stage, survey.Variable, command, directory) with
-            {
-                Suggestions = EnvProfileNames.IsProtected(survey.Stage) ? [] : ExistingValues.Matching(vault, survey.Variable, (item, _) => !EnvProfileNames.RequiresLiveApproval(vault.Tags(item) ?? [])),
-            };
-
-            // A refusal holds the requester's next question back a minute whatever it names, as an agent's is (T-11); neither the command nor
-            // the folder is part of it, so a script cannot ask again at once by changing either.
-            var cooldownKey = string.Join('\0', "value", deniedBy);
-            var decided = await values.DecideAsync(new ValueAsk(prompt, survey, plan, cooldownKey, null, deniedKey, string.Empty, null), lifetime, Record, waiting, cancellationToken).ConfigureAwait(false);
-
-            // A suggestion goes into this one command as an approved read of its field, checked again now; its line names the item and field.
-            if (decided.Chosen is { } chosen)
-            {
-                var released = _inner.ReleaseChosen(
-                    new CredentialRequest { Entry = chosen.Path, Field = chosen.Field, Reason = "a run's missing variable", Exposure = ["**"] },
-                    chosen.Item,
-                    forAgent: false,
-                    cancellationToken);
-                var used = released.Decision == AuditDecision.Granted
-                    ? new ValueReply(AuditDecision.Granted, AuditMethod.Prompt, $"a person chose the field {chosen.FieldShown} of an item for this command") { Outcome = ValueOutcome.UseOnce, Where = released.Entry }
-                    : new ValueReply(AuditDecision.Denied, released.Method, $"a person chose a value the vault holds under another name, and it was not used: {released.Reason}");
-
-                if (!_recorder.Recorded(NamingItem(RequestRecords.Value(client, where, survey.Variable, string.Empty, used.Decision, used.Method, used.Reason, used.Where, ValueRequestRules.HeldUnderAnotherName, requester, [], lifetime.Id, _vault.Key), chosen.Item)))
-                {
-                    return new MissingAnswered(typed, wrote, (AuditMethod.Failed, $"{survey.Variable}: {LoggedWrite.Unrecorded}"));
-                }
-
-                if (released is not { Decision: AuditDecision.Granted, Value: { } value })
-                {
-                    return new MissingAnswered(typed, wrote, (used.Method, $"{survey.Variable}: {used.Reason}"));
-                }
-
-                typed.Add(new EnvVariable(gap.Name, value));
-                continue;
-            }
-
-            if (decided.Reply.Decision != AuditDecision.Granted)
-            {
-                return new MissingAnswered(typed, wrote, (decided.Reply.Method, $"{survey.Variable}: {decided.Reply.Reason}"));
-            }
-
-            if (decided.UseOnce is { } once)
-            {
-                typed.Add(new EnvVariable(gap.Name, once));
-            }
-            else
-            {
-                wrote = true;
-            }
-        }
-
-        return new MissingAnswered(typed, wrote, null);
-    }
-
-    /// <summary>
     /// Lets the requester an Activity line names ask again for a name the person denied in this unlock, as Let it ask again does: an
-    /// agent by its name, every unnamed agent, every run, or every terminal's hook.
+    /// agent by its name, or every unnamed agent.
     /// </summary>
     /// <param name="session">The unlock the line was written under; a line from another unlock holds nothing back now.</param>
-    /// <param name="requester">The line's requester kind, as <see cref="RequestRecords.RequesterKind"/> wrote it; never the name a client gave itself.</param>
+    /// <param name="requester">The line's requester kind, as the line wrote it; never the name a client gave itself.</param>
     /// <param name="requesterLabel">The line's requester label, for an agent with a name; empty otherwise.</param>
     /// <param name="where">The line's project and stage, or item.</param>
     /// <param name="variable">The line's variable or field.</param>
@@ -409,7 +285,7 @@ public sealed partial class SessionAuthority
             return false;
         }
 
-        var agent = RequestRecords.RequesterKind(ValueRequester.Agent);
+        var agent = RequestRecords.AgentRequester;
         var named = requester == agent && AgentNames.IsNamed(requesterLabel);
         var (held, who) = requester switch
         {
@@ -417,8 +293,6 @@ public sealed partial class SessionAuthority
                 (Func<string, bool>)(key => string.Equals(key, ApprovalGate.Asker(requesterLabel, string.Empty), StringComparison.Ordinal)),
                 requesterLabel),
             _ when requester == agent => (key => key.StartsWith(ApprovalGate.Asker(null, string.Empty), StringComparison.Ordinal), "an agent without a name"),
-            _ when requester == RequestRecords.RequesterKind(ValueRequester.Run) => (key => string.Equals(key, _runRequester, StringComparison.Ordinal), RunnerClient),
-            _ when requester == RequestRecords.RequesterKind(ValueRequester.Hook) => (key => key.StartsWith(_hookRequester, StringComparison.Ordinal), "keypaste hook"),
             _ => ((Func<string, bool>?)null, string.Empty),
         };
 
@@ -439,18 +313,4 @@ public sealed partial class SessionAuthority
 
     /// <summary>A value line naming, by its ID, the item a suggestion released from; unchanged without one.</summary>
     private static AuditRecord NamingItem(AuditRecord line, string? item) => item is null ? line : line with { Args = line.Args with { Item = item } };
-
-    /// <summary>What asking for a set's missing variables came to.</summary>
-    /// <param name="Typed">Each value typed with Use once, under the name the set gives it.</param>
-    /// <param name="Wrote">Whether a save, a link or a reuse wrote the vault, so the set is read again.</param>
-    /// <param name="Refusal">How and why asking stopped before every variable had a value, or null.</param>
-    private sealed record MissingAnswered(IReadOnlyList<EnvVariable> Typed, bool Wrote, (AuditMethod Method, string Reason)? Refusal)
-    {
-        /// <summary>
-        /// Why the set itself is refused, or null: the vault locked or changed, the asker left or a line was not written. A value nobody
-        /// gave refuses nothing, since the command starts without that variable.
-        /// </summary>
-        internal (AuditMethod Method, string Reason)? SetRefusal =>
-            Refusal is { Method: AuditMethod.Cancelled or AuditMethod.Failed or AuditMethod.VaultLocked or AuditMethod.VaultChanged } refused ? refused : null;
-    }
 }

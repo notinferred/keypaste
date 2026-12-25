@@ -350,7 +350,7 @@ public sealed class SidebarAddTests
         RenderedShell.Drain();
 
         Assert.Equal("billing-api", projects.OpenProject?.Name);
-        Assert.Equal(blank, projects.OpenProject!.Setup.IsVisible);
+        Assert.Equal(blank, projects.OpenProject!.Paste.PasteCommand.ExecutionTask is null);
         Assert.Equal(new Keypaste.Desktop.ViewModels.Shell.ProjectRow("billing-api", 0), shell.Shell.SelectedSidebarRow);
         Assert.Equal("billing-api", shell.Shell.SelectedSidebarRow?.ToString());
     });

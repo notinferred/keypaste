@@ -706,30 +706,8 @@ internal static class UseText
 
     internal static string ImportedIntoStage(string file, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ImportedIntoStageValue, file, stage);
 
-    internal static string ImportStopped(string file, string stage, string problem, bool imported) =>
-        string.Format(CultureInfo.CurrentCulture, imported ? Strings.ConversionStoppedValue : Strings.ImportFailedValue, file, stage, problem);
-
-    internal static string MoveIgnoresFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.MoveIgnoresFileValue, file);
-
-    /// <summary>What converting loses for good: "Conversion doesn’t keep 3 comment lines or the text after ' #' in 1 value."; empty when nothing.</summary>
-    internal static string ConversionLoses(int commentLines, int cutValues)
-    {
-        var comments = commentLines == 0 ? null : Plural(commentLines, Strings.CommentLinesOne, Strings.CommentLines);
-        var cut = cutValues == 0 ? null : Plural(cutValues, Strings.TextCutFromValuesOne, Strings.TextCutFromValues);
-
-        return (comments, cut) switch
-        {
-            (null, null) => string.Empty,
-            ({ }, { }) => string.Format(CultureInfo.CurrentCulture, Strings.ConversionDoesntKeepValue, string.Format(CultureInfo.CurrentCulture, Strings.ValueOrValue, comments, cut)),
-            _ => string.Format(CultureInfo.CurrentCulture, Strings.ConversionDoesntKeepValue, comments ?? cut),
-        };
-    }
-
-    internal static string DeleteSourceWarning(string file, string? repository)
-    {
-        var warning = string.Format(CultureInfo.CurrentCulture, Strings.DeleteSourceWarningValue, file);
-        return repository is null ? warning : warning + " " + string.Format(CultureInfo.CurrentCulture, Strings.GitHistoryWarningValue, file, repository);
-    }
+    internal static string ImportStopped(string file, string stage, string problem) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.ImportFailedValue, file, stage, problem);
 
     internal static string GitTracksFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.GitTracksFileValue, file);
 
@@ -737,9 +715,6 @@ internal static class UseText
 
     /// <summary>"Imported prod.env. The file is as it was."</summary>
     internal static string ImportedKeepingFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ImportedKeepingFileValue, file);
-
-    /// <summary>"Imported .env and converted it to references in .env.keypaste."</summary>
-    internal static string Converted(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ConvertedValue, file);
 
     /// <summary>"Delete acme-api?"</summary>
     internal static string DeleteEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteProjectValue, name);
@@ -788,7 +763,7 @@ internal static class UseText
     /// <param name="typing">Whether something half typed keeps the list from being read again, so it can't be checked yet.</param>
     internal static string NoLongerGives(string item, string variable, bool typing) => string.Format(CultureInfo.CurrentCulture, typing ? Strings.NoLongerGivesValueWhileTyping : Strings.NoLongerGivesValue, item, variable);
 
-    /// <summary>"API_KEY expired 2020-01-02 03:04:05Z (work/Stripe). keypaste run refuses it.", each further reason a sentence of its own.</summary>
+    /// <summary>"API_KEY expired 2020-01-02 03:04:05Z (work/Stripe). An agent's run refuses it.", each further reason a sentence of its own.</summary>
     /// <param name="problems">One variable's problems, whose reasons each complete a sentence that starts with its name and name the item.</param>
     internal static string RunRefuses(IReadOnlyList<EnvProblem> problems) => string.Format(
         CultureInfo.CurrentCulture,
@@ -943,11 +918,6 @@ internal static class UseText
             _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Join(", ", stages.Take(stages.Count - 1)), stages[^1]),
         });
 
-    /// <summary>The notice over a project whose folder holds a plain .env with names its stage lacks.</summary>
-    internal static string FoundDotEnv(int count, string stage) => count == 1
-        ? string.Format(CultureInfo.CurrentCulture, Strings.FoundDotEnvWithOneValue, stage)
-        : string.Format(CultureInfo.CurrentCulture, Strings.FoundDotEnvWithValue, count, stage);
-
     /// <summary>What Copy as .env asks before a protected stage's values leave.</summary>
     internal static string CopyProtected(string stage, int count) => count == 1
         ? string.Format(CultureInfo.CurrentCulture, Strings.CopyOneProtectedValue, stage)
@@ -958,9 +928,6 @@ internal static class UseText
 
     /// <summary>The copy ask's button: "Copy 7 values", or "Copy value" for one.</summary>
     internal static string CopyValues(int count) => count == 1 ? Strings.CopyTheValue : string.Format(CultureInfo.CurrentCulture, Strings.CopyCountValues, count);
-
-    /// <summary>Where the shell hook's line goes, and what it does.</summary>
-    internal static string ShellHookNote(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ShellHookNoteValue, file);
 
     /// <summary>Where first run's terminal line goes: "Add it to ~/.zshrc yourself. keypaste never edits that file."</summary>
     internal static string AddThisLineTo(string file) => string.Format(CultureInfo.CurrentCulture, Strings.AddThisLineToValue, file);
@@ -1243,19 +1210,6 @@ internal static class UseText
 
     /// <summary>A folder's, tag's or website's suggestion's second line: the term it writes and how many items it holds.</summary>
     internal static string TermWithCount(string term, int count) => Plural(count, Strings.TermWithOneValue, Strings.TermWithCountValue, term);
-
-    internal static string LoadAutomaticallyIn(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.AutomaticForFolderValue, Strings.LoadAutomatically, folder);
-
-    internal static string FolderPermissionFailed(string problem) => string.Format(CultureInfo.CurrentCulture, Strings.FolderPermissionFailedValue, problem);
-
-    internal static string ImportLinksFolder(string folder, bool automatic) =>
-        string.Format(CultureInfo.CurrentCulture, Strings.ImportLinksFolderValue, folder, automatic ? Strings.FolderLoadingOn : Strings.FolderLoadingOff);
-
-    internal static string ConversionLinksFolder(string folder, bool automatic) =>
-        string.Format(CultureInfo.CurrentCulture, Strings.ConversionLinksFolderValue, folder, automatic ? Strings.FolderLoadingOn : Strings.FolderLoadingOff);
-
-    internal static string FolderLinkStatus(string folder, bool linked) =>
-        string.Format(CultureInfo.CurrentCulture, linked ? Strings.FolderLinkedValue : Strings.FolderNotLinkedValue, folder);
 
     /// <summary>What Trash says of restored items whose folder is gone: one by its title, several by their count.</summary>
     internal static string RestoredWithoutFolder(IReadOnlyList<string> titles) => titles is [var title]

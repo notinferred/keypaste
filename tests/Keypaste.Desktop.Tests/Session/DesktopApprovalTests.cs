@@ -407,7 +407,7 @@ public sealed class DesktopApprovalTests
         return handler.Next();
     }
 
-    public static TheoryData<string> PromptedKinds => new() { "credential", "env", "run" };
+    public static TheoryData<string> PromptedKinds => new() { "credential", "run" };
 
     /// <summary>
     /// Why a hold proved nothing: it waits only if it runs before the links below the token it holds,
@@ -418,7 +418,7 @@ public sealed class DesktopApprovalTests
     /// <summary>
     /// The app's own composition carries a bridge's hang-up to the prompt's show job along every path
     /// that asks a person: through <c>SessionAuthority</c> and <c>ApproverHandler</c> for a field, and
-    /// through the env resolver for an env set and an agent's run.
+    /// through the env resolver for an agent's run.
     /// </summary>
     [Theory]
     [MemberData(nameof(PromptedKinds))]
@@ -609,10 +609,6 @@ public sealed class DesktopApprovalTests
                 Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (credential.Decision, credential.Method));
                 Assert.Equal(Sentinel, credential.Value);
                 break;
-            case EnvReply env:
-                Assert.Equal(EnvOutcome.Resolved, env.Set.Outcome);
-                Assert.Equal(Sentinel, Assert.Single(env.Set.Variables).Value);
-                break;
             case RunReply run:
                 Assert.Equal((EnvOutcome.Resolved, AuditMethod.Prompt), (run.Set.Outcome, run.Method));
                 Assert.Equal(Sentinel, Assert.Single(run.Set.Variables).Value);
@@ -631,10 +627,6 @@ public sealed class DesktopApprovalTests
             case CredentialReply credential:
                 Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (credential.Decision, credential.Method));
                 Assert.Null(credential.Value);
-                break;
-            case EnvReply env:
-                Assert.Equal(EnvOutcome.Declined, env.Set.Outcome);
-                Assert.Empty(env.Set.Variables);
                 break;
             case RunReply run:
                 Assert.Equal((EnvOutcome.Declined, AuditMethod.Prompt), (run.Set.Outcome, run.Method));
@@ -1230,9 +1222,6 @@ public sealed class DesktopApprovalTests
         public ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken) =>
             ValueTask.FromResult(new NamesReply(false, [], "not listed", true));
 
-        public ValueTask<EnvReply> ReleaseEnvAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(new EnvReply(EnvResolved.Refused(request.Project, EnvOutcome.NoSession), "not released"));
-
         public void Disconnected(string connectionId)
         {
         }
@@ -1260,9 +1249,6 @@ public sealed class DesktopApprovalTests
         }
 
         public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt request, CancellationToken cancellationToken) =>
-            HeldAsync(prompt.AskAsync(request, cancellationToken).AsTask(), cancellationToken);
-
-        public ValueTask<ApprovalAnswer> AskAsync(EnvReleasePrompt request, CancellationToken cancellationToken) =>
             HeldAsync(prompt.AskAsync(request, cancellationToken).AsTask(), cancellationToken);
 
         public ValueTask<ApprovalAnswer> AskAsync(RunPrompt request, CancellationToken cancellationToken) =>

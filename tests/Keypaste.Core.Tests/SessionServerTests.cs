@@ -44,10 +44,7 @@ public sealed class SessionServerTests : IDisposable
         {
             using var server = SessionServer.Listen(UniqueName(), Options(lifetime, []) with { Audit = () => audit });
 
-            var reply = await server.Authority.ReleaseEnvAsync(
-                new EnvRequest("dev", ["deploy"], _directory) { Vault = VaultPath, Session = lifetime.Id },
-                "never-attached",
-                TestContext.Current.CancellationToken);
+            var reply = await Request(server, lifetime);
 
             Assert.Equal(EnvOutcome.NoSession, reply.Set.Outcome);
         }
@@ -89,9 +86,9 @@ public sealed class SessionServerTests : IDisposable
         Assert.Equal(AuditAnchorCheck.Holds, report.AnchorCheck);
     }
 
-    private ValueTask<EnvReply> Request(SessionServer server, SessionLifetime lifetime) =>
-        server.Authority.ReleaseEnvAsync(
-            new EnvRequest("dev", ["deploy"], _directory) { Vault = VaultPath, Session = lifetime.Id },
+    private ValueTask<RunReply> Request(SessionServer server, SessionLifetime lifetime) =>
+        server.Authority.ReleaseRunAsync(
+            new RunRequest { Program = "/usr/bin/true", Command = ["deploy"], Directory = _directory, Project = "dev", Reason = "deploy", Exposure = ["**"], Vault = VaultPath, Session = lifetime.Id },
             "never-attached",
             TestContext.Current.CancellationToken);
 

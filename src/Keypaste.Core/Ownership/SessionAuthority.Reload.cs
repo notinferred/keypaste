@@ -35,7 +35,6 @@ public sealed partial class SessionAuthority
     /// <param name="outdated">Whether a judgement refused the request, unrecorded, because the open copy differs from its file.</param>
     /// <param name="judge">Judges it from the start, reading the rules, the names and the vault as they are then.</param>
     /// <param name="cancellationToken">Cancelled when nobody waits for the answer.</param>
-    /// <param name="source">What reads the vault the request is about, or null for this owner's.</param>
     /// <remarks>
     /// Nothing read or decided before the reload is kept, so an Always allow releases nothing from the copy it replaced. A person who
     /// was asked was shown that copy, so a request that reached one is not judged twice. Every wait of one request shares one
@@ -47,17 +46,14 @@ public sealed partial class SessionAuthority
         Func<AuditMethod, string, T> refused,
         Func<T, bool> outdated,
         Func<ValueTask<T>> judge,
-        CancellationToken cancellationToken,
-        Func<Vault?>? source = null)
+        CancellationToken cancellationToken)
     {
         var until = _clock.GetUtcNow() + WaitingToUnlock.Expiry;
         var told = LinePlaces.Told;
 
         while (true)
         {
-            var read = source ?? (() => _environments?.VaultFor(lifetime));
-
-            if (await HoldAsync(requester, lifetime, read, until, cancellationToken).ConfigureAwait(false) is { } ended)
+            if (await HoldAsync(requester, lifetime, Read, until, cancellationToken).ConfigureAwait(false) is { } ended)
             {
                 return refused(ended.Method, ended.Reason);
             }
@@ -83,11 +79,13 @@ public sealed partial class SessionAuthority
                 LinePlaces.Told = told;
             }
 
-            if (asked || !outdated(judged) || !lifetime.IsLive || (lifetime.TryCommitAfter(waiting) && AwaitsReload(read) != true))
+            if (asked || !outdated(judged) || !lifetime.IsLive || (lifetime.TryCommitAfter(waiting) && AwaitsReload(Read) != true))
             {
                 return judged;
             }
         }
+
+        Vault? Read() => _environments?.VaultFor(lifetime);
     }
 
     /// <summary>Holds a request in the line while the vault it is about waits to be reloaded; null once it may be judged, else how its wait ended.</summary>
@@ -152,16 +150,6 @@ public sealed partial class SessionAuthority
             return null;
         }
     }
-
-    /// <summary>What reads the vault a folder's file names its project in, which may be another unlocked here; null for this owner's.</summary>
-    private Func<Vault?>? SourceOf(byte[]? sealedFile, SessionLifetime admitted) =>
-        sealedFile is not null
-        && _environments is { Folders: { } folders } environments
-        && environments.VaultFor(admitted) is { } asked
-        && Projects.SealedEnvFile.TryRead(sealedFile, out var file, out _) == Projects.SealedEnvFileRead.Read
-        && Holders(environments, admitted, asked, folders, file!.ProjectId) is [var holder]
-            ? holder.Read
-            : null;
 
     /// <summary>A browser's request that waits for a reload: what it does, the pairing it names, the page it is for and the item it names, or empty.</summary>
     private sealed record BrowserWait(BrowserAct Act, string? Pairing, string? Url, string Uuid = "");

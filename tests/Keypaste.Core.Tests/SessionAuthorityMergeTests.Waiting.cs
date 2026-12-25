@@ -485,7 +485,6 @@ public sealed partial class SessionAuthorityMergeTests
     [InlineData("change")]
     [InlineData("value")]
     [InlineData("agent-run")]
-    [InlineData("terminal-run")]
     [InlineData("terminal-edit")]
     [InlineData("terminal-lookup")]
     public async Task EveryWayIn_WaitsForTheReload(string way)
@@ -523,9 +522,6 @@ public sealed partial class SessionAuthorityMergeTests
                     connection,
                     Token),
                 reply => reply.Method),
-            "terminal-run" => Method(
-                authority.ReleaseEnvAsync(new EnvRequest("billing", ["npm"], _directory) { Vault = VaultPath, Session = "session-one" }, connection, Token),
-                reply => reply.Set.Outcome == EnvOutcome.ChangedOnDisk ? AuditMethod.VaultChanged : reply.Refusal),
             "terminal-edit" => Method(
                 authority.EditAsync(new EditRequest(new RemoveItem("work/github")) { Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Method),
             "terminal-lookup" => Method(authority.ItemExistsAsync(new ItemExistsRequest(_github) { Vault = VaultPath, Session = "session-one" }, connection, Token), reply => reply.Method),
@@ -541,23 +537,6 @@ public sealed partial class SessionAuthorityMergeTests
         owner.Authority.Merge(_vault, Swap, _surface);
         Assert.NotEqual(AuditMethod.VaultChanged, await answering.WaitAsync(_wait, Token));
         Assert.Empty(authority.Line.WaitingForReload);
-    }
-
-    /// <summary>The shell hook holds no prompt: its load is refused at once, and the hook asks again at the terminal's next prompt.</summary>
-    [Fact]
-    public async Task AShellLoad_WaitsForNoReload()
-    {
-        const string connection = "shell";
-        await using var owner = Owner.Start(this);
-        Assert.True((await owner.Authority.AttachAsync(new AttachRequest(VaultPath), connection, Token)).Attached);
-        InFile(database => Edit(database, _github, _theirs));
-
-        var reply = await owner.Authority.LoadShellAsync(
-            new ShellLoadRequest("billing", EnvProfileNames.Default, _directory, ShellKind.Zsh, Environment.ProcessId) { Vault = VaultPath, Session = "session-one" }, connection, Token).AsTask().WaitAsync(_wait, Token);
-
-        Assert.NotEqual(EnvOutcome.Resolved, reply.Set.Outcome);
-        Assert.Empty(owner.Authority.Line.WaitingForReload);
-        Assert.Equal(0, _channel.Asked);
     }
 
     /// <summary>A bridge serving several vaults asks each without waiting first, so one that waits for a reload does not hold the others' answer.</summary>

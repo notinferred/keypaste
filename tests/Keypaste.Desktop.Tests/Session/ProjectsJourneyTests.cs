@@ -22,9 +22,8 @@ namespace Keypaste.Desktop.Tests.Session;
 /// Through the app as launch composes it, Environments shows both projects,
 /// where each value lives, the entry two stages share and the tag that puts its entry in no
 /// project; it adds an entry to a stage, takes another out, replaces the shared value, saves a
-/// variable typed in the add row as its own item with no item asked for, imports a <c>.env</c>,
-/// sets the project's folder and moves the plain <c>.env</c> found there into keypaste, and a declined
-/// or refused act writes nothing. Every value lands where <c>keypaste run</c> reads it.
+/// variable typed in the add row as its own item with no item asked for, imports a <c>.env</c>
+/// from anywhere, its file kept as it was, and a declined or refused act writes nothing. Every value lands where an agent's run reads it.
 /// </summary>
 /// <remarks>
 /// Driven as <see cref="OneHomeJourneyTests"/> is, pressing controls where the window draws them,
@@ -69,8 +68,7 @@ public sealed class ProjectsJourneyTests
 
             var dotEnv = Path.Combine(fixture.Home, "billing.env");
             File.WriteAllText(dotEnv, $"IMPORTED_KEY={_imported}\n");
-            var references = Path.Combine(fixture.Home, EnvReferenceFile.FileName);
-            var picker = new FakeVaultFilePicker { DotEnvPath = dotEnv, ReferencePath = references };
+            var picker = new FakeVaultFilePicker { DotEnvPath = dotEnv };
 
             {
                 using var lifetime = new ClassicDesktopStyleApplicationLifetime();
@@ -179,69 +177,34 @@ public sealed class ProjectsJourneyTests
                 // A .env from anywhere imported, its file kept as it was, after its review.
                 project.Folder.ChooseFileCommand.Press();
                 await Until(() => project.Folder.IsReviewingMove, () => screen.Error ?? "no review");
-                AssertOneRevealed(main, Named<Button>(main, "ConfirmMove"), "the import's review");
+                AssertOneRevealed(main, Named<Button>(main, "ImportKeep"), "the import's review");
                 Press(main, Named<Button>(main, "ImportKeep"));
                 Assert.Null(screen.Error);
                 Assert.True(File.Exists(dotEnv));
                 Assert.Equal(_imported, unlocked.ReadField(Own("IMPORTED_KEY"), "IMPORTED_KEY"));
 
-                // The sealed file, for keypaste run and the hook to verify and load.
-                ChooseFromMore(main, "ProjectExportEnv");
-                await Until(() => File.Exists(references));
-                Assert.StartsWith($"[billing id={Core.Projects.ProjectRecords.Find(unlocked, "billing")!.Id}]\n# keypaste-seal: 1 ", File.ReadAllText(references), StringComparison.Ordinal);
-
-                // The folder this computer allowed is the project's, as a run's Allow this folder records it; the plain .env found there is
-                // offered against dev, then moved once asked. No folder line or stage form is left to set it, and nothing writes projects.json.
-                Assert.Null(main.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name is "FolderLine" or "ChangeFolder" or "FolderStage"));
-                var session = app.Authority!.Session;
-                Assert.True(session.Read(open =>
-                    session.FoldersOf(open)!.TryRemove(fixture.Home, out _)
-                    && session.FoldersOf(open)!.TryAllow(billingDirectory, Core.Projects.ProjectRecords.Find(open, "billing")!.Id, string.Empty, DateTimeOffset.UnixEpoch, out _), false));
-                project.Folder.Refresh(project.Folder.Stages);
-                Assert.False(File.Exists(Path.Combine(fixture.Home, "projects.json")));
-                Assert.True(project.Folder.OffersMove);
-                Assert.Contains("1 variable that isn't in dev yet", project.Folder.BannerText, StringComparison.Ordinal);
-                var offer = Named<ToastBox>(main, "MoveBanner");
-                var import = ByCommand(main, project.Folder.BeginMoveCommand);
-                Assert.Equal("Import…", import.Content);
+                // A folder's own .env, cancelled first, then imported after its review; its file is kept too.
                 var source = Path.Combine(billingDirectory, ".env");
                 var beforeImport = File.ReadAllBytes(source);
-                Unchanged(vault, () => Press(main, import));
-                Assert.True(project.Folder.IsReviewingMove);
-                Assert.False(offer.IsEffectivelyVisible);
-                Assert.Equal("FOLDER_KEY", Assert.Single(project.Folder.MoveRows).Key);
-                Assert.DoesNotContain(_moved, AutomationNames(main));
-                Unchanged(vault, () => Press(main, ByCommand(main, project.Folder.CancelMoveCommand)));
-                Assert.True(offer.IsEffectivelyVisible);
-
-                // Dismiss the discovery, then choose the very same file with Project › Import .env….
-                var dismiss = ByCommand(main, project.Folder.DismissCommand);
-                Assert.Equal("Dismiss", AutomationProperties.GetName(dismiss));
-                Unchanged(vault, () => Press(main, dismiss));
-                project.Folder.Refresh(project.Folder.Stages);
-                Assert.False(offer.IsEffectivelyVisible);
-                Assert.False(project.Folder.OffersMove);
-                Assert.True(project.Folder.ChooseFileCommand.CanExecute(null));
                 picker.DotEnvPath = source;
                 Unchanged(vault, () => project.Folder.ChooseFileCommand.Press());
-                await Until(() => project.Folder.IsReviewingMove, () => screen.Error ?? "no review after dismissal");
-                Assert.Equal(PathIdentity.Canonical(billingDirectory), picker.StartedIn);
-                Assert.Equal(beforeImport, File.ReadAllBytes(source));
-                Assert.False(File.Exists(Path.Combine(billingDirectory, EnvReferenceFile.FileName)));
+                await Until(() => project.Folder.IsReviewingMove, () => screen.Error ?? "no review of the folder's file");
+                Unchanged(vault, () => Press(main, ByCommand(main, project.Folder.CancelMoveCommand)));
+                Assert.False(project.Folder.IsReviewingMove);
+                Unchanged(vault, () => project.Folder.ChooseFileCommand.Press());
+                await Until(() => project.Folder.IsReviewingMove, () => screen.Error ?? "no review after the cancel");
                 // The row's own words; its type menu and link command are objects of their own, compared by what they say.
                 Assert.Equal(
                     [("FOLDER_KEY", "new", string.Empty, false, "→ field on billing · dev", "FOLDER_KEY, field on billing, stage dev", (FieldType?)FieldType.Secret)],
                     project.Folder.MoveRows.Select(row => (row.Key, row.Change, row.Also, row.IsRefused, row.Destination, row.Spoken, row.Type)));
                 Assert.DoesNotContain(_moved, AutomationNames(main));
-                AssertOneRevealed(main, Named<Button>(main, "ConfirmMove"), "moving the folder's .env");
-                Press(main, Named<Button>(main, "ConfirmMove"));
+                Press(main, Named<Button>(main, "ImportKeep"));
                 Assert.Null(screen.Error);
                 Assert.Equal(_moved, unlocked.ReadField(Own("FOLDER_KEY"), "FOLDER_KEY"));
-                Assert.False(File.Exists(Path.Combine(billingDirectory, ".env")));
-                Assert.StartsWith("# keypaste-seal: 1 ", File.ReadAllLines(Path.Combine(billingDirectory, EnvReferenceFile.FileName)).Last(), StringComparison.Ordinal);
-                Assert.False(project.Folder.OffersMove);
+                Assert.Equal(beforeImport, File.ReadAllBytes(source));
+                Assert.Equal([source], Directory.EnumerateFileSystemEntries(billingDirectory));
 
-                // What the app wrote is what keypaste run resolves.
+                // What the app wrote is what an agent's run resolves.
                 using (var reread = ClaimedVault.Open(vault, TempVault.Password))
                 {
                     Assert.Equal(

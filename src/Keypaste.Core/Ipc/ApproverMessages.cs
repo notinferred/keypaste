@@ -17,15 +17,8 @@ public enum ApproverMessageKind
     /// <summary>Binds a connection to the session holding a named vault.</summary>
     Attach = 3,
 
-    /// <summary>The reply carrying a project's env set; no request has this kind.</summary>
-    Env = 4,
-
     /// <summary>Asks the owner to lock now.</summary>
     Lock = 7,
-    /// <summary>A request for one profile of a project's env set, or a subset of its keys, for <c>keypaste run --session</c>, subject to a human saying yes.</summary>
-    EnvProfile = 8,
-    /// <summary>1.0.0's <c>keypaste run --token</c>, which 1.0.1 removed: answered only with a refusal saying so, its token never read.</summary>
-    TokenEnv = 9,
     /// <summary>An agent's command to start with approved secrets in its environment.</summary>
     Run = 10,
     /// <summary>Withdraws the request a connection is waiting on: the owner still sends its reply, then ends the connection.</summary>
@@ -62,12 +55,6 @@ public enum ApproverMessageKind
     /// <summary>A browser's request to bring keypaste forward, made only on a browser's attachment.</summary>
     BrowserShow = 25,
 
-    /// <summary>A shell hook's request to load a project's stage into the interactive shell it runs in, answered with an env reply.</summary>
-    ShellLoad = 26,
-
-    /// <summary>A shell hook's question whether its shell's grant still stands, which releases nothing and is not recorded.</summary>
-    ShellAlive = 27,
-
     /// <summary>A terminal's question whether an item it names exists, answered without asking anybody and recorded.</summary>
     ItemExists = 28,
 
@@ -98,8 +85,6 @@ public enum ApproverMessageKind
     /// <summary>A terminal's question about the names in the vault's projects, answered without asking anybody and recorded.</summary>
     ProjectNames = 37,
 
-    /// <summary>A terminal's request to link a folder to a project, which the person answers.</summary>
-    LinkFolder = 38,
 }
 
 /// <summary>Who a bridge says its client is, for display and counting only (THREATS.md T-3).</summary>

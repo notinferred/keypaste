@@ -25,19 +25,8 @@ internal sealed partial class EnvProjectViewModel
     /// <summary>The stage's tile: a lock for a protected stage, braces for any other.</summary>
     internal string StageIcon => SelectedIsProtected ? "lock" : "braces";
 
-    internal bool ShowsSetup => Setup.IsVisible && (Setup.NeedsFolderChoice || (ShowingKeys && string.Equals(SelectedProfile, EnvProfileNames.Default, StringComparison.Ordinal)));
-
     /// <summary>Whether the stage's page says it holds no variable and how to add one, until the row that adds one opens.</summary>
-    internal bool ShowsEmptyStage => !HasRows && !ShowsSetup && !Paste.ShowsAddRow;
-
-    internal bool IsEmptySetup => !HasRows && ShowsSetup;
-
-    private void SetupChanged()
-    {
-        OnPropertyChanged(nameof(ShowsSetup));
-        OnPropertyChanged(nameof(ShowsEmptyStage));
-        OnPropertyChanged(nameof(IsEmptySetup));
-    }
+    internal bool ShowsEmptyStage => !HasRows && !Paste.ShowsAddRow;
 
     /// <summary>Whether the chosen stage holds none of the project's variables yet, as a stage just added doesn't.</summary>
     internal bool NothingSet => Rows.Count > 0 && Rows.All(row => row.IsMissingHere);
@@ -68,7 +57,7 @@ internal sealed partial class EnvProjectViewModel
 
         if (e.PropertyName is nameof(Rows) or nameof(SelectedProfile) or nameof(ShowingItems))
         {
-            SetupChanged();
+            OnPropertyChanged(nameof(ShowsEmptyStage));
         }
 
         if (e.PropertyName == nameof(Rows))

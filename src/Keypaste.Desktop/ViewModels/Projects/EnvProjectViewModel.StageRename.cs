@@ -128,8 +128,6 @@ internal sealed partial class EnvProjectViewModel
         }
 
         Loosening = null;
-        var folders = LinkedFolders();
-        var endGrants = TerminalGrantsOf?.Invoke(Name, rename.Stage);
         string? stopped = null;
         var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
 
@@ -141,8 +139,6 @@ internal sealed partial class EnvProjectViewModel
             return;
         }
 
-        endGrants?.Invoke();
-        var problem = FollowInFolders(folders, (Vault vault, string path, out string text, out string why) => ProjectReferenceRename.PlanStage(vault, path, Name, rename.Stage, rename.Renamed, out text, out why));
         RenamingStage = null;
         _stageRename = null;
         ReloadWithProjects();
@@ -155,7 +151,7 @@ internal sealed partial class EnvProjectViewModel
         }
 
         _renamingSelected = false;
-        _report(problem);
+        _report(null);
         _announce(UseText.RenamedEnvironment(EntryNameSanitizer.Sanitize(rename.Stage).Text, EntryNameSanitizer.Sanitize(rename.Renamed).Text), ToastTone.Success);
     }
 

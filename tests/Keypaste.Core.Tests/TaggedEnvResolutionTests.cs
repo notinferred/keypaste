@@ -326,7 +326,7 @@ public sealed class TaggedEnvResolutionTests : IDisposable
     {
         using var vault = Saved(v => Tagged(v, "services", "Stripe", ["env:billing:prod"], ("STRIPE_KEY", "stripe-value")));
 
-        Assert.True(EnvReferenceFile.TryParse("STRIPE=kp://billing/prod/STRIPE_KEY\n"u8.ToArray(), out var document));
+        var document = ReferenceDocuments.Of("STRIPE=kp://billing/prod/STRIPE_KEY\n");
 
         var resolved = EnvReferenceResolution.Resolve(vault, document, _clock);
 

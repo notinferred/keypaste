@@ -54,10 +54,6 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-        <Grid Classes="claim-fact" ColumnDefinitions="Auto,*" IsVisible="{Binding HasBox}">
-          <TextBlock Classes="fact" Text="Command" />
-          <TextBlock Grid.Column="1" Name="BoxText" Classes="mono one-line" Text="{Binding Box}" ToolTip.Tip="{Binding Box}" />
-        </Grid>
         <Border Name="Says" Classes="claim-says" IsVisible="{Binding HasReason}">
           <StackPanel>
             <ctl:FirstFit Classes="claim-label" Background="Transparent">

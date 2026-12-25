@@ -28,55 +28,12 @@ internal sealed partial class KeePassInterop
         ];
     }
 
-    /// <summary>A record entry's or history version's <c>keypaste.</c> fields, its seal key left out, which only <see cref="ReadProjectSealKey"/> reads.</summary>
+    /// <summary>A record entry's or history version's <c>keypaste.</c> fields, the seal key keypaste 1.0 kept there left out, which nothing reads.</summary>
     private static IReadOnlyDictionary<string, string> RecordFields(PwEntry entry) =>
         entry.Strings
             .Where(field => field.Key.StartsWith(ProjectRecords.FieldPrefix, StringComparison.Ordinal)
-                && !string.Equals(field.Key, ProjectSealKey.KeyField, StringComparison.Ordinal))
+                && !string.Equals(field.Key, ProjectRecords.SealKeyField, StringComparison.Ordinal))
             .ToDictionary(field => field.Key, field => field.Value.ReadString(), StringComparer.Ordinal);
-
-    /// <summary>The seal key a project record holds: its ID and its bytes, or null when the record has none or it is malformed.</summary>
-    /// <param name="entry">The record's UUID.</param>
-    /// <returns>The key's ID and bytes.</returns>
-    internal (string KeyId, byte[] Key)? ReadProjectSealKey(Guid entry)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        if (RecordEntry(entry) is not { } record
-            || record.Strings.Get(ProjectSealKey.KeyIdField)?.ReadString() is not { } keyId
-            || !ProjectIds.IsValid(keyId)
-            || record.Strings.Get(ProjectSealKey.KeyField) is not { } held)
-        {
-            return null;
-        }
-
-        var key = new byte[EnvSeal.KeyBytes];
-        return Convert.TryFromBase64String(held.ReadString(), key, out var length) && length == EnvSeal.KeyBytes ? (keyId, key) : null;
-    }
-
-    /// <summary>Writes a project record's seal key, the key protected and its ID beside it, as one history revision.</summary>
-    /// <param name="entry">The record's UUID.</param>
-    /// <param name="keyId">The key's ID.</param>
-    /// <param name="key">The key.</param>
-    /// <returns>Whether the record was there to hold it.</returns>
-    internal bool WriteProjectSealKey(Guid entry, string keyId, ReadOnlySpan<byte> key)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        if (RecordEntry(entry) is not { } record)
-        {
-            return false;
-        }
-
-        KeepRevision(record);
-        record.Strings.Set(ProjectSealKey.KeyIdField, new ProtectedString(false, keyId));
-        record.Strings.Set(ProjectSealKey.KeyField, new ProtectedString(true, Convert.ToBase64String(key)));
-        MarkEdited(record);
-        return true;
-    }
-
-    private PwEntry? RecordEntry(Guid entry) =>
-        InNamedGroups(ReservedGroups.Projects).Select(found => found.Entry).FirstOrDefault(candidate => candidate.Uuid.Equals(ToPwUuid(entry)));
 
     /// <summary>
     /// Writes a project record's fields, each unprotected, and its title: into the record with this UUID in
@@ -85,7 +42,7 @@ internal sealed partial class KeePassInterop
     /// </summary>
     /// <param name="entry">The record's UUID, or null for a new record.</param>
     /// <param name="title">The title another KeePass app lists it under: the project's name.</param>
-    /// <param name="fields">Its <c>keypaste.</c> fields; a field it holds and this does not name is kept, as part g's seal key will be.</param>
+    /// <param name="fields">Its <c>keypaste.</c> fields; a field it holds and this does not name is kept.</param>
     /// <returns>Whether anything changed; an edit is one history revision.</returns>
     internal bool WriteProjectRecord(Guid? entry, string title, IReadOnlyDictionary<string, string> fields)
     {

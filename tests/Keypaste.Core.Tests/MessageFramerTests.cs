@@ -18,11 +18,13 @@ namespace Keypaste.Core.Tests;
 /// connection the user already approved on. That is what
 /// <see cref="WhatTheProtocolEncodes_IsAlwaysWritable"/> exists to prevent, and it is the invariant
 /// the bound in <see cref="ApproverProtocol"/> is there to keep. A call may name its own bound, which
-/// only an env set's reply does; every other call keeps one frame.
+/// only an attachment's reply does; every other call keeps one frame.
 /// </remarks>
 [Trait("Level", "Unit")]
 public sealed class MessageFramerTests
 {
+    private const int _largeFrameBytes = 8 * 1024 * 1024;
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static ListedEntry Astral(int runes) =>
@@ -36,9 +38,6 @@ public sealed class MessageFramerTests
         Entry = "env/dev/STRIPE_KEY",
         Value = value,
     };
-
-    private static EnvReply Set(string value) =>
-        new(EnvResolved.Released("billing", [new EnvVariable("CERTIFICATE", value)]), string.Empty);
 
     /// <summary>One frame of <paramref name="payloadBytes"/> bytes and its delimiter, ready to be read.</summary>
     private static MemoryStream Framed(int payloadBytes)
@@ -88,7 +87,7 @@ public sealed class MessageFramerTests
     [Theory]
     [InlineData(5000)]
     [InlineData(MessageFramer.MaximumFrameBytes)]
-    [InlineData(ApproverWire.MaximumEnvReplyFrameBytes)]
+    [InlineData(_largeFrameBytes)]
     public async Task AFrameUpToItsBound_IsRead_AndOneByteMoreEndsTheRead(int bound)
     {
         using var fits = Framed(bound - 1);
@@ -101,7 +100,7 @@ public sealed class MessageFramerTests
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await reader.ReadAsync(bound, Token));
     }
 
-    /// <summary>A read or a write that names no bound keeps one frame, so only the env set's reply is ever read past it.</summary>
+    /// <summary>A read or a write that names no bound keeps one frame, so nothing is read past it unasked.</summary>
     [Fact]
     public async Task ACallNamingNoBound_KeepsOneFrame()
     {
@@ -117,14 +116,14 @@ public sealed class MessageFramerTests
         using var writer = new MessageFramer(sink, ownsStream: false);
         await Assert.ThrowsAsync<InvalidOperationException>(
             async () => await writer.WriteAsync(new byte[MessageFramer.MaximumFrameBytes], Token));
-        await writer.WriteAsync(new byte[MessageFramer.MaximumFrameBytes], ApproverWire.MaximumEnvReplyFrameBytes, Token);
+        await writer.WriteAsync(new byte[MessageFramer.MaximumFrameBytes], _largeFrameBytes, Token);
 
         Assert.Equal(MessageFramer.MaximumFrameBytes + 1, sink.Length);
     }
 
     [Theory]
     [InlineData(5000)]
-    [InlineData(ApproverWire.MaximumEnvReplyFrameBytes)]
+    [InlineData(_largeFrameBytes)]
     public async Task AWriteOverItsBound_IsRefusedUnwritten(int bound)
     {
         using var sink = new MemoryStream();
@@ -144,7 +143,7 @@ public sealed class MessageFramerTests
         using var stream = new MemoryStream();
         using (var writer = new MessageFramer(stream, ownsStream: false))
         {
-            await writer.WriteAsync(new byte[100_000], ApproverWire.MaximumEnvReplyFrameBytes, Token);
+            await writer.WriteAsync(new byte[100_000], _largeFrameBytes, Token);
             await writer.WriteAsync("b"u8.ToArray(), Token);
             await writer.WriteAsync("cc"u8.ToArray(), Token);
         }
@@ -152,19 +151,19 @@ public sealed class MessageFramerTests
         stream.Position = 0;
         using var reader = new MessageFramer(stream, ownsStream: false);
 
-        Assert.Equal(100_000, (await reader.ReadAsync(ApproverWire.MaximumEnvReplyFrameBytes, Token))?.Length);
+        Assert.Equal(100_000, (await reader.ReadAsync(_largeFrameBytes, Token))?.Length);
         Assert.Equal("b"u8.ToArray(), await reader.ReadAsync(Token));
         Assert.Equal("cc"u8.ToArray(), await reader.ReadAsync(Token));
         Assert.Null(await reader.ReadAsync(Token));
     }
 
     /// <summary>
-    /// A frame leaves no copy of itself in the buffer the framer wrote it from, at an env set's size
-    /// as at a credential's, because the pool clears only an array it keeps.
+    /// A frame leaves no copy of itself in the buffer the framer wrote it from, at a large size
+    /// as at a small one, because the pool clears only an array it keeps.
     /// </summary>
     [Theory]
     [InlineData(100)]
-    [InlineData(ApproverWire.MaximumEnvReplyPayloadBytes)]
+    [InlineData(_largeFrameBytes - 1)]
     public async Task AWrittenFrame_LeavesNoCopyInTheBufferItWasWrittenFrom(int payloadBytes)
     {
         var payload = new byte[payloadBytes];
@@ -172,7 +171,7 @@ public sealed class MessageFramerTests
         using var sink = new Capturing();
         using var framer = new MessageFramer(sink, ownsStream: false);
 
-        await framer.WriteAsync(payload, ApproverWire.MaximumEnvReplyFrameBytes, Token);
+        await framer.WriteAsync(payload, _largeFrameBytes, Token);
 
         Assert.Equal(payloadBytes + 1, sink.Length);
         Assert.Equal(payloadBytes + 1, sink.Written.Count);
@@ -192,8 +191,7 @@ public sealed class MessageFramerTests
     /// <para>
     /// Both kinds, because they failed the same way and are fixed differently: a listing keeps the
     /// names that fit, and a credential cannot be trimmed at all, so an over-size one comes back as
-    /// a refusal. Neither may reach the guard below. An env set is refused whole the same way, past
-    /// its own bound.
+    /// a refusal. Neither may reach the guard below.
     /// </para>
     /// </remarks>
     [Fact]
@@ -235,15 +233,6 @@ public sealed class MessageFramerTests
             },
         ];
 
-        EnvReply[] sets =
-        [
-            Set(new string('n', ApproverWire.MaximumEnvReplyFrameBytes)),
-            Set(new string('+', (ApproverWire.MaximumEnvReplyFrameBytes / 6) + 1)),
-            Set(new string('n', 1024 * 1024)),
-            Set("sk_live_short"),
-            new(EnvResolved.Refused("billing", EnvOutcome.Unusable, [new EnvProblem("A", new string('e', ApproverWire.MaximumEnvReplyFrameBytes))]), string.Empty),
-        ];
-
         using var sink = new MemoryStream();
         using var framer = new MessageFramer(sink, ownsStream: false);
 
@@ -255,11 +244,6 @@ public sealed class MessageFramerTests
         foreach (var reply in releases)
         {
             await framer.WriteAsync(ApproverProtocol.Encode(reply), Token);
-        }
-
-        foreach (var reply in sets)
-        {
-            await framer.WriteAsync(ApproverProtocol.Encode(reply), ApproverWire.MaximumEnvReplyFrameBytes, Token);
         }
     }
 

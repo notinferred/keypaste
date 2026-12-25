@@ -7,7 +7,7 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Compares stages by name: <c>keypaste project diff [project] [&lt;stageA&gt; &lt;stageB&gt;]</c>.</summary>
+/// <summary>Compares stages by name: <c>keypaste project diff &lt;project&gt; [&lt;stageA&gt; &lt;stageB&gt;]</c>.</summary>
 /// <remarks>
 /// Values are compared where the vault is open and never printed: a key is missing from one
 /// environment, unusable in one, or holds the value another environment holds. Two environments
@@ -17,7 +17,7 @@ internal static class ProjectDiffCommand
 {
     private const int _keyColumn = 18;
 
-    private static readonly Argument<string?> _first = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
+    private static readonly Argument<string> _project = Syntax.Operand("project", "the project");
     private static readonly Argument<string?> _second = Syntax.Optional("stage", "a stage to compare");
     private static readonly Argument<string?> _third = Syntax.Optional("other", "the stage to compare it with");
 
@@ -27,15 +27,18 @@ internal static class ProjectDiffCommand
             + $"with no stages, compares {EnvProfileNames.Default} with every other stage.",
         Execute)
     {
-        _first, _second, _third, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _second, _third, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
     {
-        string[] operands = [.. new[] { line.GetValue(_first), line.GetValue(_second), line.GetValue(_third) }.OfType<string>()];
+        var given = line.GetValue(_project)!;
+        (string A, string B)? pair = (line.GetValue(_second), line.GetValue(_third)) is ({ } a, { } b) ? (a, b) : null;
 
-        var named = operands.Length is 1 or 3 ? operands[0] : null;
-        var pair = operands.Length >= 2 ? (A: operands[^2], B: operands[^1]) : ((string A, string B)?)null;
+        if (pair is null && line.GetValue(_second) is not null)
+        {
+            return Fail(context, "name two stages to compare, or none");
+        }
 
         if (pair is { } profiles
             && (!EnvProfileNames.IsValid(profiles.A, out var invalid) || !EnvProfileNames.IsValid(profiles.B, out invalid)))
@@ -48,12 +51,7 @@ internal static class ProjectDiffCommand
             return Fail(context, locateError);
         }
 
-        if (!ProjectCommand.TryProject(context, named, out var given, out var folderFile, out var inferError))
-        {
-            return Fail(context, inferError);
-        }
-
-        return OwnerProjects.Read("diff", path, line, context, new ProjectQuestion(given, Compares: true) { Stages = pair }, folderFile, reading =>
+        return OwnerProjects.Read("diff", path, line, context, new ProjectQuestion(given, Compares: true) { Stages = pair }, reading =>
         {
             if (reading.Projects is not [var listing])
             {

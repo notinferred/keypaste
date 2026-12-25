@@ -75,8 +75,6 @@ internal sealed class CliHarness : IDisposable
 
     internal string Err => Stderr.ToString();
 
-    internal FakeProcessLauncher ProcessLauncher { get; } = new();
-
     internal FakeProcessRunner ProcessRunner { get; } = new();
 
     /// <summary>What runs programs instead, for a test that watches one run.</summary>
@@ -86,7 +84,7 @@ internal sealed class CliHarness : IDisposable
 
     internal FakeClock Clock { get; } = new();
 
-    /// <summary>The directory commands run in, where the nearest <c>.env.keypaste</c> is looked for.</summary>
+    /// <summary>The directory commands run in.</summary>
     internal string WorkingDirectory { get; set; } = System.Environment.CurrentDirectory;
 
     /// <summary>The running keypaste that <c>setup</c> registers; by default one in <see cref="Directory"/>.</summary>
@@ -119,9 +117,6 @@ internal sealed class CliHarness : IDisposable
     /// <summary>Whether stdout is to be taken for a terminal; by default it is redirected.</summary>
     internal bool StdoutIsTerminal { get; set; }
 
-    /// <summary>Whether the verb is told stderr reaches a terminal.</summary>
-    internal bool StderrIsTerminal { get; set; }
-
     /// <summary>The readers <c>import</c> asks about a file that is not a KeePass database; by default the shipped ones.</summary>
     internal IReadOnlyList<IExportReader> ExportReaders { get; set; } = ExportImport.Readers;
 
@@ -133,9 +128,6 @@ internal sealed class CliHarness : IDisposable
 
     /// <summary>The feed <c>update</c> reads; none answers unless a test serves one, so no test reaches dl.keypaste.com.</summary>
     internal UpdateFeed? LatestRelease { get; set; }
-
-    /// <summary>The desktop app installed beside the command under test, which a terminal's request may start; none, as a command installed alone, unless a test gives one.</summary>
-    internal IAppStarter? App { get; set; }
 
     internal int Run(params string[] args) => CliApp.Run(args, NewContext());
 
@@ -151,7 +143,6 @@ internal sealed class CliHarness : IDisposable
         Clipboard = Clipboard,
         ClipboardClear = ClearStrategy,
         Environment = new FakeEnvironment(Environment),
-        ProcessLauncher = ProcessLauncher,
         ProcessRunner = Runner ?? ProcessRunner,
         ConsoleStyle = ConsoleStyle,
         Clock = Clock,
@@ -165,9 +156,7 @@ internal sealed class CliHarness : IDisposable
         MenuEntry = () => MenuEntry,
         WindowsHelloKey = () => WindowsHelloKey,
         TouchIdKeys = () => TouchIdKeys,
-        ClosedApp = home => App is { } app ? new ClosedApp(app, home, TimeProvider.System) : null,
         StdoutIsTerminal = StdoutIsTerminal,
-        StderrIsTerminal = StderrIsTerminal,
         ExportReaders = ExportReaders,
         ShareTransport = shareTransport,
         HostRegistryRoot = HostRegistryRoot,
@@ -203,6 +192,13 @@ internal sealed class CliHarness : IDisposable
         }
 
         ResetOutput();
+    }
+
+    /// <summary>The values <c>project export --reveal --stdout</c> printed, read back as the .env file they are.</summary>
+    internal IReadOnlyDictionary<string, string> Exported()
+    {
+        Check(DotEnv.TryParse(Out, out var document), "Exported: stdout held no .env file");
+        return document.Variables.ToDictionary(variable => variable.Key, variable => variable.Value, StringComparer.Ordinal);
     }
 
     /// <summary>Forgets what was written to stdout and stderr, for a test that runs several lines on one harness.</summary>
@@ -487,43 +483,6 @@ internal sealed class FakeEnvironment(Dictionary<string, string> values) : IEnvi
     public string? Get(string name) => values.TryGetValue(name, out var value) ? value : null;
 
     public IReadOnlyDictionary<string, string> All() => new Dictionary<string, string>(values, EnvironmentMerge.Comparer);
-}
-
-/// <summary>
-/// Records what would have been started, and hands back whatever the test wants to happen.
-/// </summary>
-/// <remarks>
-/// It writes nothing at all, so anything appearing in the harness's output came from keypaste
-/// itself — which is what makes the hygiene sweep over <c>run</c> mean something.
-/// </remarks>
-internal sealed class FakeProcessLauncher : IProcessLauncher
-{
-    /// <summary>Every child that was started, in order.</summary>
-    internal List<ChildStart> Started { get; } = [];
-
-    /// <summary>What <see cref="Run"/> reports back.</summary>
-    internal ChildResult Result { get; set; } = new(ChildOutcome.Exited, 0, string.Empty);
-
-    /// <summary>Runs at the moment the child would start, for assertions about ordering.</summary>
-    internal Action? OnRun { get; set; }
-
-    /// <summary>The environment the last child would have been given.</summary>
-    /// <remarks>
-    /// Throws rather than returning an empty dictionary when no child was started. The empty
-    /// version turned "the run failed before reaching the launcher" into
-    /// <c>KeyNotFoundException: 'UNRELATED' was not present</c>, which reads like a merge bug and
-    /// is not one.
-    /// </remarks>
-    internal IReadOnlyDictionary<string, string> Environment => Started.Count == 0
-        ? throw new InvalidOperationException("no child was ever started; the run failed before that")
-        : Started[^1].Environment;
-
-    public ChildResult Run(ChildStart start)
-    {
-        Started.Add(start);
-        OnRun?.Invoke();
-        return Result;
-    }
 }
 
 /// <summary>

@@ -160,20 +160,6 @@ public sealed record McpClientProgram(string FileName, IReadOnlyList<string> Pre
         return null;
     }
 
-    /// <summary>How to start a program found on Windows with no <c>cmd.exe</c> between: itself, or what an npm launcher names.</summary>
-    /// <param name="found">The program's absolute path.</param>
-    /// <param name="path">The <c>PATH</c> an npm launcher finds <c>node</c> on.</param>
-    /// <param name="pathExtensions">The <c>PATHEXT</c> it does so with.</param>
-    /// <param name="program">How to start it.</param>
-    /// <returns>False for any other batch file.</returns>
-    internal static bool TryStartWithoutCmd(string found, string? path, string? pathExtensions, [NotNullWhen(true)] out McpClientProgram? program) =>
-        TryStartOnWindows(
-            found,
-            [.. (path ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries).Where(Path.IsPathFullyQualified)],
-            pathExtensions,
-            out program,
-            out _);
-
     private static bool TryStartOnWindows(
         string found,
         IReadOnlyList<string> folders,

@@ -107,9 +107,6 @@ internal sealed class SessionOwner : IAsyncDisposable
         public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) =>
             ValueTask.FromResult(ApprovalAnswer.Denied);
 
-        public ValueTask<ApprovalAnswer> AskAsync(EnvReleasePrompt prompt, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(ApprovalAnswer.Denied);
-
         /// <summary>How the person answers a terminal's change; refused unless a test says otherwise.</summary>
         internal ApprovalAnswer Change { get; set; } = ApprovalAnswer.Denied;
 

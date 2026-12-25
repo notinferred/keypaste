@@ -10,9 +10,6 @@ public sealed record ApproverActivity(IReadOnlyList<WaitingRequest> Waiting)
     /// <summary>The agent's run in front of a person; at most one.</summary>
     public IReadOnlyList<WaitingRun> WaitingRuns { get; init; } = [];
 
-    /// <summary>The <c>keypaste run --session</c> request in front of a person; at most one.</summary>
-    public IReadOnlyList<WaitingEnv> WaitingEnvs { get; init; } = [];
-
     /// <summary>The terminal's edit in front of a person; at most one.</summary>
     public IReadOnlyList<WaitingEdit> WaitingEdits { get; init; } = [];
 

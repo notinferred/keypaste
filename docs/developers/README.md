@@ -23,14 +23,12 @@ Connecting AI tools, using your vault's variables in projects, and the reference
 
 - [CLI commands](../cli/README.md): every `keypaste` command, the flags every command takes, and exit codes.
 - [keypaste project](../cli/project.md): import, export and compare a project's stages.
-- [keypaste run](../cli/run.md): run a command with a project's variables.
-- [keypaste hook](../cli/hook.md): load a project's variables into your terminal when you enter its folder.
 - [keypaste setup](../cli/setup.md): connect AI tools, each tool's entry, and troubleshooting.
 - [keypaste share](../cli/share.md): make, list, revoke and open share links.
 - [keypaste agents](../cli/agents.md): list and change the rules agents follow.
 - [Agents' rules](../policy.md): Every agent, each field type, and protected stages.
 - [The bridge and its tools](../mcp.md): what `keypaste mcp` reaches and the tools an agent calls.
-- [kp:// references](../references.md): name a value in a file you can commit.
+- [kp:// references](../references.md): name a value without holding it.
 - [The audit log](../audit-log.md): reading, checking and archiving the log, and what a line holds.
 - [Files and environment variables](../files.md): where keypaste keeps things, and what each variable changes.
 - [What keypaste keeps in a KeePass file](../kdbx.md): every field, tag and hidden key keypaste writes or reads.

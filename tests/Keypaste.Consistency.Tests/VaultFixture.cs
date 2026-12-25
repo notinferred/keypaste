@@ -68,9 +68,7 @@ internal sealed class VaultFixture : IDisposable
     /// </para>
     /// <para>
     /// <c>--vault</c> is added here so no test can forget it and silently read whatever
-    /// <c>KEYPASTE_VAULT</c> says on the machine running it — and it is inserted <b>before</b> any
-    /// bare <c>--</c>, because <c>keypaste run</c> splits there before parsing any option, so an
-    /// appended <c>--vault</c> would become an argument to the child process instead.
+    /// <c>KEYPASTE_VAULT</c> says on the machine running it.
     /// </para>
     /// </remarks>
     internal int RunAnswering(string[] answers, params string[] args)
@@ -84,10 +82,7 @@ internal sealed class VaultFixture : IDisposable
         Cli.Prompt.Enqueue(Master);
         Cli.Prompt.Enqueue(answers);
 
-        var separator = Array.IndexOf(args, "--");
-        var at = separator < 0 ? args.Length : separator;
-
-        return Cli.Run([.. args[..at], "--vault", VaultPath, .. args[at..]]);
+        return Cli.Run([.. args, "--vault", VaultPath]);
     }
 
     public void Dispose()

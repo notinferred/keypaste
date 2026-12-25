@@ -2299,33 +2299,6 @@ internal static partial class ScreenDrawing
     private static void DrawPrompts(string output)
     {
         var directory = OperatingSystem.IsWindows() ? @"C:\Users\maya\acme\api" : "~/acme/api";
-        string[] keys = ["DATABASE_URL", "STRIPE_SECRET_KEY", "STRIPE_RESTRICTED_KEY_FOR_WEBHOOK_SIGNING_IN_PRODUCTION"];
-        var preview = new EnvPreview("acme-api", keys) { Sources = [.. keys.Select(key => new EnvSource(key, new EntryName("env/acme-api", ".env"), key))] };
-        var env = EnvReleasePrompt.For(preview, ["npm", "run", "migrate"], directory) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") };
-        DrawWindow(new EnvApprovalWindow(new EnvApprovalViewModel(env)), output, "91b-env-approval");
-        var shell = ShellLoadPrompt.For(preview with { Profile = "dev" }, directory, "zsh (pid 4242)", "Cursor");
-        DrawWindow(new ShellApprovalWindow(new ShellApprovalViewModel(shell)), output, "91b2-shell-approval");
-        var allow = FolderAllowPrompt.For("~/code/myapp", "myapp", "k7f3amnb", "dev", null, null) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") };
-        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow) { Vault = "Personal" }), output, "91b3-folder-allow");
-        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow with { Folder = "~/Downloads/myapp-copy", AllowedElsewhere = "~/code/myapp" }) { Vault = "Personal" }), output, "91b4-folder-allow-copied");
-        var seal = FileSealPrompt.For(
-            "~/code/myapp",
-            "myapp",
-            "[myapp id=p4qz9kab]\nDATABASE_URL=postgres://user:secret@db/app\nSENTRY_DSN=kp://myapp/SENTRY_DSN?id=vr44ldab",
-            "# keypaste-seal: 1 k7f3amnb 9c1eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAb20d",
-            "[myapp id=p4qz9kab]\nDATABASE_URL=kp://myapp/DATABASE_URL?id=vr91akab",
-            new DateTimeOffset(2026, 12, 3, 10, 14, 0, TimeSpan.Zero),
-            null) with
-        {
-            Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal"),
-        };
-        DrawWindow(new FileSealWindow(new FileSealViewModel(seal)), output, "91b5-file-seal");
-        var unsealed = FileSealPrompt.For("~/code/api", "api", "[api id=p2wn8lrq]\nREDIS_URL=kp://api/REDIS_URL?id=vr0tq3ab\nLOG_LEVEL=debug", null, null, null, null) with
-        {
-            Identity = new RequesterIdentity(ShellLoadPrompt.HookName, "Terminal"),
-        };
-        DrawWindow(new FileSealWindow(new FileSealViewModel(unsealed)), output, "91b5b-file-seal-unsealed");
-
         var run = new RunPrompt
         {
             Client = "claude-code",
@@ -2453,14 +2426,6 @@ internal static partial class ScreenDrawing
             })),
             output,
             "304-edit");
-        string[] keys = ["DATABASE_URL", "STRIPE_SECRET_KEY"];
-        var preview = new EnvPreview("keypaste-services", keys) { Sources = [.. keys.Select(key => new EnvSource(key, new EntryName("env/keypaste-services", ".env"), key))] };
-        var shell = ShellLoadPrompt.For(preview with { Profile = "dev" }, "~/code/keypaste-services", "zsh (pid 4242)", "Terminal");
-        DrawWindow(new ShellApprovalWindow(new ShellApprovalViewModel(shell)), output, "304-shell");
-
-        var allow = FolderAllowPrompt.For("~/code/keypaste-services", "keypaste-services", "k7f3amnb", "dev", null, null) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") };
-        DrawWindow(new FolderAllowWindow(new FolderAllowViewModel(allow) { Vault = "Personal" }), output, "305");
-
         var first = new ApprovalViewModel(newsletter) { Vault = "Personal" };
         first.InLine(1, 3);
         DrawWindow(new ApprovalWindow(first), output, "306-1-of-3");
@@ -2483,7 +2448,7 @@ internal static partial class ScreenDrawing
         DrawWindow(new SetApprovalWindow(new SetApprovalViewModel(set)), output, "420");
     }
 
-    /// <summary>S-0001's picked screens: 4B an agent's ask for a missing value and its Save as a field… step, 5A the same prompt from a run, 7B the stage offer, its protected variant, 6A an agent's value and 10A the clash picker, unpicked and picked.</summary>
+    /// <summary>S-0001's picked screens: 4B an agent's ask for a missing value and its Save as a field… step, 7B the stage offer, its protected variant, 6A an agent's value and 10A the clash picker, unpicked and picked.</summary>
     private static void DrawValuePrompts(string output)
     {
         var clock = new ManualClock(AppClock.Start);
@@ -2503,10 +2468,8 @@ internal static partial class ScreenDrawing
 
         Draw(ValuePromptTests.AgentPrompt(), "91n-value-agent");
         Draw(ValuePromptTests.AgentPrompt(), "91o-value-save-step", model => model.SaveStepCommand.Execute(null));
-        Draw(ValuePromptTests.RunPrompt(), "91p-value-run");
         DrawWindow(new StageReuseWindow(new StageReuseViewModel(ValuePromptTests.Offer()) { Vault = "Personal" }), output, "91q-stage-reuse");
         Draw(ValuePromptTests.AgentPrompt("prod") with { Reason = "Deploying the billing worker; it needs the live Stripe key." }, "91r-value-protected");
-        Draw(ValuePromptTests.HookPrompt(), "91s-value-hook");
         Draw(ValuePromptTests.SuggestingPrompt(), "91t-value-suggestions");
         DrawWindow(new SuppliedValueWindow(new SuppliedValueViewModel(SuppliedValuePromptTests.Prompt()) { Vault = "Personal" }), output, "91u-supplied-value");
         DrawWindow(new ClashPickerWindow(new ClashPickerViewModel(ClashPickerTests.AgentPrompt()) { Vault = "Personal" }), output, "91v-clash-picker");
@@ -3031,7 +2994,7 @@ internal static partial class ScreenDrawing
                 foreach (var method in new[] { AuditMethod.Prompt, AuditMethod.NameDenied })
                 {
                     Assert.True(refusals.TryAppend(
-                        RequestRecords.Value(AuditClient.Of(AuditActor.Agent, "Claude Code", "2.1.0", "claude-code"), "myapp/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ValueRequester.Agent, ["**"], "session-one", "0123456789abcdef"),
+                        RequestRecords.Value(AuditClient.Of(AuditActor.Agent, "Claude Code", "2.1.0", "claude-code"), "myapp/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ["**"], "session-one", "0123456789abcdef"),
                         out var failure), failure);
                 }
             }
@@ -3167,14 +3130,11 @@ internal static partial class ScreenDrawing
         project.Copy.CancelCopyCommand.Press();
         project.SelectedProfile = "staging";
 
-        // The folder this computer allowed, holding a plain .env with names the stage lacks: the notice, then the move's review.
+        // A folder's .env with names the stage lacks: its review.
         var folder = Directory.CreateDirectory(Path.Combine(demo.Home, "acme-api")).FullName;
-        File.WriteAllText(Path.Combine(folder, ".env"), "SENTRY_DSN=https://demo@sentry.example/1\nFEATURE_FLAGS=beta\nDATABASE_URL=postgres://local\n");
-        session.Write(vault => Core.Projects.ProjectSealKey.Ensure(vault, "acme-api").Changed, changed => changed);
-        session.Read(vault => session.FoldersOf(vault)!.TryAllow(folder, Core.Projects.ProjectRecords.Find(vault, "acme-api")!.Id, string.Empty, DateTimeOffset.UnixEpoch, out _), false);
-        project.Folder.Refresh(project.Folder.Stages);
-        Save(window, output, "41f-env-folder-banner");
-        project.Folder.BeginMoveCommand.Press();
+        var plain = Path.Combine(folder, ".env");
+        File.WriteAllText(plain, "SENTRY_DSN=https://demo@sentry.example/1\nFEATURE_FLAGS=beta\nDATABASE_URL=postgres://local\n");
+        project.Folder.ReviewFile(plain);
         Save(window, output, "41g-env-move-review");
         project.Folder.CancelMoveCommand.Press();
 

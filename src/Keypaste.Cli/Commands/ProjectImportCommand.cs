@@ -7,7 +7,7 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Imports a <c>.env</c> file, or the <c>.env</c> text an item holds: <c>keypaste project import [project] [file | --from-item &lt;item&gt;] [--link]</c>.</summary>
+/// <summary>Imports a <c>.env</c> file, or the <c>.env</c> text an item holds: <c>keypaste project import &lt;project&gt; [file | --from-item &lt;item&gt;] [--link]</c>.</summary>
 /// <remarks>
 /// <para>
 /// <b>All or nothing.</b> The file is read, decoded and checked completely before the vault is
@@ -24,7 +24,7 @@ internal static class ProjectImportCommand
     /// <summary>The file used when the command is given no path.</summary>
     internal const string DefaultFileName = ".env";
 
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names; given alone, a name with / or \\ or starting with . is the file");
+    private static readonly Argument<string> _project = Syntax.Operand("project", "the project");
     private static readonly Argument<string?> _file = Syntax.Optional("file", $"the .env file, ./{DefaultFileName} by default");
     private static readonly Option<bool> _deleteSource = Syntax.Flag("--delete-source", "delete the file afterwards without asking");
     private static readonly Option<bool> _keep = Syntax.Flag("--keep", "keep the file without asking");
@@ -53,7 +53,8 @@ internal static class ProjectImportCommand
         }
 
         var fromItem = line.GetValue(_fromItem);
-        var (namedProject, file) = fromItem is null ? Operands(line) : (line.GetValue(_project), line.GetValue(_file));
+        var project = line.GetValue(_project)!;
+        var file = line.GetValue(_file);
         if (fromItem is not null && file is not null)
         {
             return Fail(context, "give a file or --from-item, not both");
@@ -64,12 +65,17 @@ internal static class ProjectImportCommand
             return Fail(context, "--delete-source and --keep are about a file; --from-item reads an item");
         }
 
-        if (namedProject is not null && !EnvConvention.IsValidProject(namedProject, out var namedError))
+        if (fromItem is null && file is null && IsFileOperand(project))
+        {
+            return Fail(context, $"name the project first, as in: keypaste project import acme-api {DisplayTextSanitizer.SanitizeLine(project)}");
+        }
+
+        if (!EnvConvention.IsValidProject(project, out var namedError))
         {
             return Fail(context, namedError);
         }
 
-        if (!ProjectCommand.TryStage(line, out var named, out var stageError))
+        if (!ProjectCommand.TryStage(line, out var profile, out var stageError))
         {
             return Fail(context, stageError);
         }
@@ -89,22 +95,14 @@ internal static class ProjectImportCommand
             return Fail(context, locateError);
         }
 
-        if (!ProjectCommand.TryProject(context, namedProject, out var project, out var folderFile, out var projectError))
-        {
-            return Fail(context, projectError);
-        }
-
-        var profile = named;
         var link = line.GetValue(_link);
 
         if (fromItem is not null)
         {
             var fromEdit = new EnvPullFile(project, profile, line.GetValue(CliOptions.Entry), string.Empty, link, fromItem);
-            var fromRoute = new OwnerRoute("project import", _ => fromEdit, (done, asked) => EditJson.Write(asked, json, done, Done(done, asked))) { Folder = folderFile };
+            var fromRoute = new OwnerRoute("project import", _ => fromEdit, (done, asked) => EditJson.Write(asked, json, done, Done(done, asked)));
             return VaultSession.OpenHeld(vaultPath, line, context, fromRoute, vault =>
-                ProjectCommand.TryVerified(context, vaultPath, vault, folderFile, project, out var verified, out var unverified)
-                    ? Import(vault, fromEdit with { Project = verified }, assumeYes, json, context)
-                    : Fail(context, unverified));
+                Import(vault, fromEdit, assumeYes, json, context));
         }
 
         var sourcePath = Path.GetFullPath(file ?? DefaultFileName, context.WorkingDirectory);
@@ -122,11 +120,9 @@ internal static class ProjectImportCommand
         }
 
         var edit = new EnvPullFile(project, profile, line.GetValue(CliOptions.Entry), text, link);
-        var route = new OwnerRoute("project import", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, asked))) { Folder = folderFile };
+        var route = new OwnerRoute("project import", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, asked)));
         var exit = VaultSession.OpenHeld(vaultPath, line, context, route, vault =>
-            ProjectCommand.TryVerified(context, vaultPath, vault, folderFile, project, out var verified, out var unverified)
-                ? Import(vault, edit with { Project = verified }, assumeYes, json, context)
-                : Fail(context, unverified));
+            Import(vault, edit, assumeYes, json, context));
 
         if (exit != ExitCode.Success)
         {
@@ -136,19 +132,7 @@ internal static class ProjectImportCommand
         return Cleanup(sourcePath, source, deleteSource, keep, context);
     }
 
-    /// <summary>
-    /// The project and file a command line names: two operands are the project then the file. One operand is the file when it
-    /// has a path separator or starts with <c>.</c>, and otherwise the project, so its meaning never depends on what the folder holds.
-    /// </summary>
-    private static (string? Project, string? File) Operands(ParseResult line)
-    {
-        var (first, second) = (line.GetValue(_project), line.GetValue(_file));
-
-        return second is null && first is not null && IsFileOperand(first)
-            ? (null, first)
-            : (first, second);
-    }
-
+    /// <summary>Whether a lone operand is a file rather than a project: it has a path separator or starts with <c>.</c>.</summary>
     private static bool IsFileOperand(string operand) =>
         operand.StartsWith('.') || operand.Contains('/', StringComparison.Ordinal) || operand.Contains('\\', StringComparison.Ordinal);
 
@@ -253,7 +237,7 @@ internal static class ProjectImportCommand
         var literal = NamesOf(document, DotEnvNoteKind.LiteralInterpolation);
         if (literal.Length > 0)
         {
-            yield return $"warning: {literal} {(literal.Contains(',', StringComparison.Ordinal) ? "use" : "uses")} another variable, as in ${{NAME}}. keypaste keeps it as written, so your command gets " +
+            yield return $"warning: {literal} {(literal.Contains(',', StringComparison.Ordinal) ? "use" : "uses")} another variable, as in ${{NAME}}. keypaste keeps it as written, so a program gets " +
                 "that text and not the other variable's value, even where your .env loader filled it in; write the whole value to keep it working.";
         }
     }

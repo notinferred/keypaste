@@ -10,7 +10,7 @@ namespace Keypaste.Cli.Commands;
 
 /// <summary>
 /// Puts an entry in a project's stage, or takes it out, through the entry's own KeePass tag:
-/// <c>keypaste project tag|untag [project] &lt;entry&gt; [--stage &lt;stage&gt;]</c>.
+/// <c>keypaste project tag|untag &lt;project&gt; &lt;entry&gt; [--stage &lt;stage&gt;]</c>.
 /// </summary>
 /// <remarks>
 /// The tag is <c>env:&lt;project&gt;</c> for <c>dev</c> and <c>env:&lt;project&gt;:&lt;stage&gt;</c>
@@ -20,8 +20,8 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class ProjectTagCommand
 {
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
-    private static readonly Argument<string?> _item = Syntax.Optional("item", "the item");
+    private static readonly Argument<string> _project = Syntax.Operand("project", "the project");
+    private static readonly Argument<string> _item = Syntax.Operand("item", "the item");
 
     internal static CliVerb Tag { get; } = new("tag", "put an item in a project's stage through its env: tag", (line, context) => Execute(line, context, tagging: true))
     {
@@ -37,17 +37,10 @@ internal static class ProjectTagCommand
     {
         var verb = tagging ? "tag" : "untag";
 
-        // The project is the first operand only when both are given.
-        var (namedProject, entryPath) = line.GetValue(_item) is { } second
-            ? (line.GetValue(_project), second)
-            : (null, line.GetValue(_project));
+        var project = line.GetValue(_project)!;
+        var entryPath = line.GetValue(_item)!;
 
-        if (entryPath is null)
-        {
-            return Fail(context, verb, "expected <item>");
-        }
-
-        if (!ProjectCommand.TryStage(line, out var named, out var stageError))
+        if (!ProjectCommand.TryStage(line, out var environment, out var stageError))
         {
             return Fail(context, verb, stageError);
         }
@@ -67,29 +60,16 @@ internal static class ProjectTagCommand
             return Fail(context, verb, locateError);
         }
 
-        if (!ProjectCommand.TryProject(context, namedProject, out var project, out var folderFile, out var projectError))
-        {
-            return Fail(context, verb, projectError);
-        }
-
-        var environment = named;
-
         if (!ProjectTag.TryFor(project, environment, out _, out var tagError))
         {
             return Fail(context, verb, tagError);
         }
 
         var edit = new TagItem(project, environment, entryPath, tagging);
-        var route = new OwnerRoute($"project {verb}", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, done.Project ?? project, environment, asked), done.Project ?? project, environment)) { Folder = folderFile };
+        var route = new OwnerRoute($"project {verb}", _ => edit, (done, asked) => EditJson.Write(asked, json, done, Done(done, project, environment, asked), project, environment));
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
-            if (!ProjectCommand.TryVerified(context, path, vault, folderFile, project, out project, out var unverified))
-            {
-                return Fail(context, verb, unverified);
-            }
-
-            edit = edit with { Project = project };
             var check = TerminalEdits.Check(vault, edit, EditLines.Scene(context));
             if (check.Refusal is { } refused)
             {

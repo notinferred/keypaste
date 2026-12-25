@@ -12,9 +12,6 @@ internal sealed partial class EnvProjectViewModel
     // As many of a stage's own variables as its sheet names before it counts the rest.
     private const int _mostNamed = 3;
 
-    /// <inheritdoc cref="ProjectConnections.TerminalGrantsOf"/>
-    internal Func<string, string?, Action>? TerminalGrantsOf { get; init; }
-
     /// <summary>What the sheet asks, or null while none waits for an answer.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsConfirmingRemoval), nameof(IsFormOpen))]
@@ -45,7 +42,6 @@ internal sealed partial class EnvProjectViewModel
             deletion.Recycles || deletion.ToTrash.Count == 0 ? Strings.DeleteProjectStatement : Strings.DeleteProjectErasingStatement,
             [
                 new("braces", string.Join(" · ", Profiles.Select(profile => EntryNameSanitizer.Sanitize(profile.Name).Text)), UseText.StagesAndVariables(Profiles.Count, Rows.Count)),
-                .. Seal.AllowedFolders.Select(folder => new ProjectRemovalRow("folder", folder.Shown, Strings.LinkedFolder) { IsPath = true }),
                 .. Unprotected(deletion.Loosened),
             ],
             UseText.DeleteNamed(DisplayName),
@@ -134,30 +130,23 @@ internal sealed partial class EnvProjectViewModel
 
     private async Task DeleteAsync(ProjectDeletion deletion)
     {
-        var endGrants = TerminalGrantsOf?.Invoke(Name, null);
-        var links = Seal.Links();
-
         if (deletion.ChangesVault && !await RemovedAsync(deletion.TryApply, "delete it again").ConfigureAwait(true))
         {
             return;
         }
 
-        endGrants?.Invoke();
-        _report(Seal.RemoveAll(links));
+        _report(null);
         _announce(UseText.DeletedEnvironment(DisplayName), ToastTone.Success);
         Deleted?.Invoke();
     }
 
     private async Task RemoveStageAsync(StageRemoval removal)
     {
-        var endGrants = TerminalGrantsOf?.Invoke(Name, removal.Stage);
-
         if (!await RemovedAsync(removal.TryApply, "remove it again").ConfigureAwait(true))
         {
             return;
         }
 
-        endGrants?.Invoke();
         ReloadWithProjects();
 
         if (string.Equals(SelectedProfile, removal.Stage, StringComparison.Ordinal))

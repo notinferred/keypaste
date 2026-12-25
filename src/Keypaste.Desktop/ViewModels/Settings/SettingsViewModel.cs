@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Recent;
@@ -204,7 +203,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     internal string VaultName => _session.VaultPath is { } path ? Path.GetFileNameWithoutExtension(path) : Strings.ThisVault;
 
     /// <summary>Where the vault's file is, for This vault's Location row.</summary>
-    internal string VaultLocation => _session.VaultPath is { } path ? Core.Approval.FolderAllowPrompt.ShownFolder(path, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : string.Empty;
+    internal string VaultLocation => _session.VaultPath is { } path ? DisplayTextSanitizer.Escaped(HomeFolder.Shorten(path)) : string.Empty;
 
     /// <summary>Shows the file it is given in its folder; null where the shell can show none, and the row offers nothing.</summary>
     internal Func<string, Task<bool>>? ShowFile { get; init; }
@@ -661,35 +660,11 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>The recent-vaults file, read once for the screen and again after Settings writes it.</summary>
     private IReadOnlyList<RecentVault> RecentList => _recentVaults ??= RecentVaults.Load(KeypasteHome.RecentPath(_home));
 
-    /// <summary>The clipboard the shell hook's line is copied through; none copies nothing.</summary>
+    /// <summary>The clipboard the line for <c>PATH</c> is copied through; none copies nothing.</summary>
     internal Clipboard.ClipboardCountdown? Clipboard { get; init; }
 
-    /// <summary>The shell this person uses, whose hook line General shows.</summary>
-    internal ShellKind HookShell { get; init; } = ShellHookLine.Current(Environment.GetEnvironmentVariable("SHELL"), OperatingSystem.IsWindows());
-
-    /// <summary>The line that loads a project folder's stage into this person's terminal, for them to add to their shell's file.</summary>
-    internal string ShellHookText => ShellHookLine.For(HookShell);
-
-    /// <summary>Whether a terminal can't run keypaste yet, so the hook's line would fail until the command is linked.</summary>
-    internal bool ShellHookNeedsLink => CliStatus is { NeedsLink: true };
-
-    /// <summary>The hook row's line: Link first while a terminal can't run keypaste, then the line to add.</summary>
-    internal string ShellHookStatus => ShellHookNeedsLink ? Resources.Strings.LinkKeypasteBeforeTheShellHook : ShellHookText;
-
-    /// <summary>Where <see cref="ShellHookText"/> goes, and what it does.</summary>
-    internal string ShellHookNote => UseText.ShellHookNote(ShellHookLine.File(HookShell));
-
-    /// <summary>Copies <see cref="ShellHookText"/>, plainly: it holds no value.</summary>
-    [RelayCommand(CanExecute = nameof(CanCopyShellHook))]
-    private async Task CopyShellHookAsync()
-    {
-        if (Clipboard is { } clipboard)
-        {
-            await clipboard.CopyPlainAsync(ShellHookText, Resources.Strings.ShellHook).ConfigureAwait(true);
-        }
-    }
-
-    private bool CanCopyShellHook() => !ShellHookNeedsLink;
+    /// <summary>The shell this person uses, whose line for <c>PATH</c> General shows.</summary>
+    internal LoginShell Shell { get; init; } = LoginShells.Current(Environment.GetEnvironmentVariable("SHELL"));
 
     /// <summary>This app's <c>keypaste</c>, whose folder the line for a person without an administrator's password puts on <c>PATH</c>; null where none is known.</summary>
     internal string? CliProgram { get; init; }
@@ -709,12 +684,12 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
             // The program's own folder, its separators kept: Path.GetDirectoryName would rewrite a Mac path's slashes on another system.
             var end = program.LastIndexOfAny(['/', Path.DirectorySeparatorChar]);
-            return PathLine(end > 0 ? program[..end] : program, HookShell);
+            return PathLine(end > 0 ? program[..end] : program, Shell);
         }
     }
 
     /// <summary>Where <see cref="CliPathLine"/> goes; keypaste never edits that file.</summary>
-    internal string CliPathLineNote => UseText.AddThisLineTo(ShellHookLine.File(HookShell));
+    internal string CliPathLineNote => UseText.AddThisLineTo(LoginShells.StartupFile(Shell));
 
     /// <summary>Copies <see cref="CliPathLine"/>, plainly: it holds no value.</summary>
     [RelayCommand]
@@ -727,14 +702,14 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     }
 
     /// <summary>The line that puts <paramref name="folder"/> at the end of <c>PATH</c>, in <paramref name="shell"/>'s syntax, the folder single-quoted so nothing in it is read as shell.</summary>
-    internal static string PathLine(string folder, ShellKind shell)
+    internal static string PathLine(string folder, LoginShell shell)
     {
         var quoted = "'" + folder.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 
         return shell switch
         {
-            ShellKind.Fish => $"fish_add_path --append {quoted}",
-            ShellKind.PowerShell => $"$env:PATH += ':' + '{folder.Replace("'", "''", StringComparison.Ordinal)}'",
+            LoginShell.Fish => $"fish_add_path --append {quoted}",
+            LoginShell.PowerShell => $"$env:PATH += ':' + '{folder.Replace("'", "''", StringComparison.Ordinal)}'",
             _ => $"export PATH=\"$PATH\":{quoted}",
         };
     }
@@ -1025,9 +1000,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             OnPropertyChanged(nameof(OffersCliPathLine));
             OnPropertyChanged(nameof(OffersCliReplace));
             OnPropertyChanged(nameof(HasCliLinkNote));
-            OnPropertyChanged(nameof(ShellHookNeedsLink));
-            OnPropertyChanged(nameof(ShellHookStatus));
-            CopyShellHookCommand.NotifyCanExecuteChanged();
             LinkCliCommand.NotifyCanExecuteChanged();
             BeginReplaceCliCommand.NotifyCanExecuteChanged();
         }

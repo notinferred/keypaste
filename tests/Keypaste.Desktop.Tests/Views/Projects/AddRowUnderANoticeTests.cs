@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -25,17 +26,17 @@ public sealed class AddRowUnderANoticeTests
             {
                 ProjectVariables.Set(vault, "billing", $"HELD_{at}", "kept");
             }
-
-            ProjectSealKey.Ensure(vault, "billing");
         });
-        var folder = Directory.CreateDirectory(Path.Combine(shell.Home, "code", "billing")).FullName;
-        File.WriteAllText(Path.Combine(folder, FolderEnvScan.DotEnvName), "FOUND=sample\n");
-        Assert.True(shell.Session.Read(vault => shell.Session.FoldersOf(vault)!.TryAllow(folder, ProjectRecords.Find(vault, "billing")!.Id, string.Empty, DateTimeOffset.UnixEpoch, out _), false));
+        var source = Path.Combine(shell.Home, FolderEnvScan.DotEnvName);
+        File.WriteAllText(source, "FOUND=sample\n");
         var project = shell.OpenProject();
+        project.Folder.ReviewFile(source);
+        project.Folder.ImportKeepCommand.Execute(null);
+        Eventually.Holds(() => { shell.Settle(); return !project.Folder.IsReviewingMove; }, TimeSpan.FromSeconds(10), "the import never finished");
         shell.Window.Width = WindowChrome.MinimumWidth;
         shell.Window.Height = WindowChrome.MinimumHeight;
         shell.Settle();
-        Assert.True(shell.Named<ToastBox>("MoveBanner").IsEffectivelyVisible);
+        Assert.True(Imported().IsEffectivelyVisible);
 
         shell.Named<Button>("AddVariable").Focus(NavigationMethod.Tab);
         Key(PhysicalKey.Enter);
@@ -48,7 +49,7 @@ public sealed class AddRowUnderANoticeTests
 
         void Clear(Control line)
         {
-            var notice = In(shell.Named<ToastBox>("MoveBanner"));
+            var notice = In(Imported());
             var row = In(shell.Named<TextBox>("NewVariableName"));
             Assert.True(line.IsEffectivelyVisible);
             Assert.True(In(line).Bottom + 8 <= notice.Top + 0.5, $"{line.Name} ends at {In(line).Bottom}, under the notice at {notice.Top}");
@@ -62,6 +63,8 @@ public sealed class AddRowUnderANoticeTests
             shell.Settle();
             shell.Settle();
         }
+
+        ToastBox Imported() => shell.Window.GetVisualDescendants().OfType<ToastBox>().Single(toast => toast.IsEffectivelyVisible && toast.Message?.StartsWith("Imported .env", StringComparison.Ordinal) == true);
 
         Rect In(Control control) => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(shell.Window)!.Value);
     });

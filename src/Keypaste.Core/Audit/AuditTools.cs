@@ -10,7 +10,7 @@ public static class AuditTools
     /// <summary>A request for one field of one entry.</summary>
     public const string Credential = "request_credential";
 
-    /// <summary>A command run with released values in its environment: an agent's, or <c>keypaste run --session</c>'s.</summary>
+    /// <summary>A command run with released values in its environment: an agent's, or through keypaste 1.0 <c>keypaste run --session</c>'s.</summary>
     public const string Run = "run";
 
     /// <summary>A scoped token's bundle made by 1.0.0's <c>keypaste token bundle</c>, naming the sets it holds; read in old lines, written no more.</summary>
@@ -37,7 +37,7 @@ public static class AuditTools
     /// <summary>An agent's request that the person save a value it never receives.</summary>
     public const string Save = "request_save";
 
-    /// <summary>A request for a value by what it is for, from an agent, a run or the shell hook, which the person may type; never the value.</summary>
+    /// <summary>A request for a value by what it is for, from an agent, or before 1.1.0 a run or the shell hook, which the person may type; never the value.</summary>
     public const string Value = "request_value";
 
     /// <summary>The person's pick of the item that answers for a variable two items in a stage hold with different values; never a value.</summary>

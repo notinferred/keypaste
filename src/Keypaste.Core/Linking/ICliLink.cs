@@ -78,9 +78,6 @@ public sealed record CliLinkStatus(
 
     /// <summary>Gets a place a terminal finds <c>keypaste</c> before the link's that already runs this copy, as Homebrew's cask links the app's own; otherwise null.</summary>
     public string? ThisCopyAt { get; init; }
-
-    /// <summary>Gets whether a terminal finds no keypaste and linking this copy would give it one: nothing at the link's path, no keypaste on PATH before it, and a copy that can be linked.</summary>
-    public bool NeedsLink => State == CliLinkState.Absent && EarlierCopy is null && ThisCopyAt is null && !Translocated;
 }
 
 /// <summary>What a link or a replacement did.</summary>

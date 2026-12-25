@@ -525,19 +525,6 @@
                 <ContentControl.DataTemplates>
                   <DataTemplate DataType="projectsvm:EnvProjectViewModel">
                     <StackPanel Classes="toast-list">
-                      <!-- A plain .env in the folder with names the stage lacks: offered once per opening, asked before anything moves. -->
-                      <ctl:ToastBox Name="MoveBanner" Icon="file" MessageWords=".env" Message="{Binding Folder.BannerText}" MessageTip="{Binding Folder.FolderTip}"
-                                    ActionText="{x:Static res:Strings.MoveIntoKeypasteLabel}" ActionCommand="{Binding Folder.BeginMoveCommand}"
-                                    DismissCommand="{Binding Folder.DismissCommand}">
-                        <ctl:ToastBox.IsVisible>
-                          <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="Folder.OffersMove" />
-                            <Binding Path="!Folder.IsReviewingMove" />
-                            <Binding Path="!Paste.IsPreviewing" />
-                          </MultiBinding>
-                        </ctl:ToastBox.IsVisible>
-                      </ctl:ToastBox>
-
                       <!-- What the open project's record could not match back after an edit in another app. -->
                       <ctl:ToastBox Name="RecordNotice" Classes="info" IsVisible="{Binding HasRecordNotice}"
                                     Message="{Binding RecordNotice}" DismissCommand="{Binding DismissRecordNoticeCommand}" />

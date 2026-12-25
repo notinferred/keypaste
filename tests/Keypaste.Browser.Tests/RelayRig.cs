@@ -249,9 +249,6 @@ internal sealed class FakeOwner(string pipeName) : IApproverHandler, IAsyncDispo
     public ValueTask<CredentialReply> RequestAsync(CredentialRequest request, string connectionId, CancellationToken cancellationToken) =>
         Unasked<CredentialReply>(request);
 
-    public ValueTask<EnvReply> ReleaseEnvAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken) =>
-        Unasked<EnvReply>(request);
-
     public ValueTask<LockReply> LockAsync(LockRequest request, string connectionId, CancellationToken cancellationToken) =>
         Unasked<LockReply>(request);
 

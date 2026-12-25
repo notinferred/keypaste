@@ -414,7 +414,7 @@ public sealed class ReferenceReleaseTests : IDisposable
 
     private EnvResolved Resolve(string text)
     {
-        Assert.True(EnvReferenceFile.TryParse(System.Text.Encoding.UTF8.GetBytes(text), out var document));
+        var document = ReferenceDocuments.Of(text);
         return EnvReferenceResolution.Resolve(_vault, document, _clock);
     }
 

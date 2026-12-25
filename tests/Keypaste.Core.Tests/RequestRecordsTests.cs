@@ -62,18 +62,6 @@ public sealed class RequestRecordsTests : IDisposable
             _session,
             _vault);
 
-    private static EnvReply Released(string project = "acme-api", string profile = "staging") =>
-        new(
-            EnvResolved.Released(
-                project,
-                [new EnvVariable("DATABASE_URL", _value), new EnvVariable("STRIPE_KEY", _value)],
-                profile,
-                [
-                    new EnvSource("DATABASE_URL", new EntryName("env/acme-api", "DATABASE_URL"), "DATABASE_URL"),
-                    new EnvSource("STRIPE_KEY", new EntryName("services", "Stripe"), "STRIPE_KEY"),
-                ]),
-            string.Empty);
-
     [Fact]
     public void TheToolNames_AreTheOnesEveryLineWasWrittenWith()
     {
@@ -336,37 +324,6 @@ public sealed class RequestRecordsTests : IDisposable
         Assert.Contains("over the", error, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void ASessionRun_NamesTheSetItsEntriesAndItsCount()
-    {
-        var line = RequestRecords.EnvRun("acme-api", "staging", AuditMethod.Prompt, Released(), _session, _vault);
-
-        Assert.Equal(AuditTools.Run, line.Tool);
-        Assert.Equal(new AuditClient(AuditActor.Terminal, "keypaste run --session", CoreInfo.Version, null), line.Client);
-        Assert.Equal(new AuditArgs { Entry = "env/acme-api/staging", Place = new AuditPlace("acme-api", "staging") }, line.Args);
-        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, "2 variable(s)"), (line.Decision, line.Method, line.Reason));
-        Assert.Equal(["env/acme-api/DATABASE_URL", "services/Stripe"], line.Entries!);
-        Assert.Equal((_session, _vault), (line.Session, line.Vault));
-        Assert.Empty(line.Exposure);
-        Assert.Null(line.Command);
-    }
-
-    [Fact]
-    public void ASessionRunRefused_GivesTheOwnersWordsOrTheSetsRefusal_AndNoEntries()
-    {
-        var worded = RequestRecords.EnvRun(
-            "acme-api", "staging", AuditMethod.Prompt,
-            new EnvReply(EnvResolved.Refused("acme-api", EnvOutcome.Declined, profile: "staging"), "a person refused the set"), _session, _vault);
-        var unworded = RequestRecords.EnvRun(
-            "acme-api", "dev", AuditMethod.OutOfScope,
-            new EnvReply(EnvResolved.Refused("acme-api", EnvOutcome.NoProject, profile: "dev"), string.Empty), _session, _vault);
-
-        Assert.Equal((AuditDecision.Denied, "a person refused the set"), (worded.Decision, worded.Reason));
-        Assert.Null(worded.Entries);
-        Assert.Equal("no project 'acme-api'", unworded.Reason);
-        Assert.Equal("env/acme-api/dev", unworded.Args.Entry);
-    }
-
     /// <summary>A set's line says whether it created the item, for a password alone as for details, which the edit's values cannot say.</summary>
     [Fact]
     public void ASetThatCreatesTheItem_SaysSo_AndOneOfAnItemThereSetsIt()
@@ -393,7 +350,6 @@ public sealed class RequestRecordsTests : IDisposable
         {
             AuditRecord[] lines =
             [
-                RequestRecords.EnvRun("acme-api", "staging", AuditMethod.Prompt, Released(), _session, _vault),
                 RequestRecords.Listed(_client, 2, _exposure, _session, _vault),
                 RequestRecords.Credential(
                     _client, "env/dev/STRIPE_KEY", "password", "deploy billing",
@@ -407,7 +363,7 @@ public sealed class RequestRecordsTests : IDisposable
             }
         }
 
-        Assert.Equal(4, Lines().Length);
+        Assert.Equal(3, Lines().Length);
         Assert.DoesNotContain(_value, File.ReadAllText(LogPath), StringComparison.Ordinal);
     }
 }

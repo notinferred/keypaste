@@ -455,7 +455,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
 
     /// <summary>
     /// A set whose entries take more than an agent's run line may name is refused before anybody is
-    /// asked, though a <c>keypaste run --session</c> line could name them, because the reply carries
+    /// asked, because the reply carries
     /// them back to the bridge in one ordinary frame, which is the reason it gives; the refusal leaves
     /// them out, so its own line is written.
     /// </summary>
@@ -463,7 +463,6 @@ public sealed class SessionAuthorityRunTests : IDisposable
     public async Task EntriesOverAnAgentRunsBudget_AreRefusedUnasked_AndTheRefusalIsRecorded()
     {
         const string Reason = "the run names more items than an agent's run can carry back in one reply";
-        Assert.Null(SessionAuthority.Unrecordable(EnvResolution.Resolve(_vault, "wide", EnvProfileNames.Default, keys: null, _fixture.Clock).Preview));
 
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();

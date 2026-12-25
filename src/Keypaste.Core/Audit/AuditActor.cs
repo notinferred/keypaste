@@ -17,7 +17,7 @@ public enum AuditActor
     /// <summary>A <c>keypaste</c> command, which any program that can run one could have typed.</summary>
     Terminal = 2,
 
-    /// <summary>The shell hook, loading a folder's stage.</summary>
+    /// <summary>The shell hook versions before 1.1.0 had, loading a folder's stage.</summary>
     Hook = 3,
 
     /// <summary>A browser, through keypaste's extension.</summary>

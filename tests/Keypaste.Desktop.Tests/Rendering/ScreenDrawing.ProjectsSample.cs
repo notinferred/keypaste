@@ -112,14 +112,9 @@ internal static partial class ScreenDrawing
 
         sample = BeforeTyping(id, sample);
 
-        if (sample.Toast is not null && FolderOfferCount(sample) is null)
+        if (sample.Toast is not null)
         {
-            return "the notice does not name an importable count of variables missing from the default stage";
-        }
-
-        if (sample.Strip?.StartsWith("Found a .env", StringComparison.Ordinal) == true)
-        {
-            return "the file discovery needs an Import… action on its floating notice";
+            return "a project shows no notice of its own";
         }
 
         // Copy as .env's ask, which the stage's own button opens, Delete project's, which its ⋯ menu does, a paste's review and a file's are the sheets the seeder opens.
@@ -250,43 +245,6 @@ internal static partial class ScreenDrawing
         return FieldReferences.To(name with { Uuid = vault.EntryUuid(name) }, field == "URL" ? "url" : field);
     }
 
-    private static int? FolderOfferCount(DrawnSample sample)
-    {
-        if (sample.Toast is not { Icon: "file", Action: var action, Words: var words } || action != Resources.Strings.MoveIntoKeypasteLabel
-            || words.Split(" with ", 2) is not [_, var tail] || Count(tail.Split(' ')[0]) is not { } count || count < 1)
-        {
-            return null;
-        }
-
-        return words.Replace('’', '\'') == Resources.UseText.FoundDotEnv(count, EnvProfileNames.Default) ? count : null;
-    }
-
-    // Use an allowed folder inside this disposable home. No path or value comes from the drawing.
-    private static FakeVaultFilePicker FolderOffer(string directory, AppVaultSession session, string project, int count)
-    {
-        var folder = Directory.CreateDirectory(Path.Combine(directory, "linked")).FullName;
-        var source = Path.Combine(folder, ".env");
-        var contents = new System.Text.StringBuilder();
-        for (var i = 0; i < count; i++)
-        {
-            contents.Append("EXAMPLE_").Append(i.ToString(System.Globalization.CultureInfo.InvariantCulture)).AppendLine("=demo");
-            if (contents.Length > DotEnv.MaximumBytes)
-            {
-                throw new UnseededException("the variables would exceed the .env file size limit");
-            }
-        }
-
-        File.WriteAllText(source, contents.ToString());
-        var allowed = session.Read(vault => Core.Projects.ProjectRecords.Find(vault, project) is { } record
-            && session.FoldersOf(vault)!.TryAllow(folder, record.Id, string.Empty, DateTimeOffset.UnixEpoch, out _), false);
-        if (!allowed)
-        {
-            throw new UnseededException("the project could not open the disposable linked folder");
-        }
-
-        return new FakeVaultFilePicker { DotEnvPath = source };
-    }
-
     /// <summary>Import .env…'s review of the drawn folder's file, under the disposable home, with git's warning and the new stage's typed name as drawn.</summary>
     private static void ReviewFile(MainWindow window, EnvProjectViewModel opened, DrawnSample sample, string home)
     {
@@ -314,8 +272,6 @@ internal static partial class ScreenDrawing
         if (sample.Sheet?.Note is not null)
         {
             SetDrawnState(opened.Folder, nameof(ProjectFolderViewModel.GitWarning), Resources.UseText.GitTracksFile(Core.Projects.FolderEnvScan.DotEnvName));
-            SetDrawnState(opened.Folder, nameof(ProjectFolderViewModel.MoveNotes),
-                (IReadOnlyList<string>)[Resources.UseText.MoveIgnoresFile(Core.Projects.FolderEnvScan.DotEnvName), Resources.Strings.MoveWritesReferences]);
         }
 
         if (sample.Sheet is { Name: { } stage })
@@ -347,18 +303,12 @@ internal static partial class ScreenDrawing
             var project = sample.Sidebar!.First(place => place.Selected).Place;
             var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
             // The sidebar's folders and other projects as any place's are; the chosen project is its stages' items, written below.
-            var missing = FolderOfferCount(sample);
             FillFromSample(path, sample);
 
             using (var vault = ClaimedVault.Open(path, _master))
             {
                 FillProjectFromSample(vault, sample, project);
                 StarOne(vault, sample);
-
-                if (missing is not null)
-                {
-                    Core.Projects.ProjectSealKey.Ensure(vault, project);
-                }
 
                 vault.Save();
             }
@@ -379,7 +329,7 @@ internal static partial class ScreenDrawing
 
             AgentsActed(directory, session, sample, clock);
 
-            var picker = missing is { } count ? FolderOffer(directory, session, project, count) : new FakeVaultFilePicker();
+            var picker = new FakeVaultFilePicker();
             var clipboard = new FakeClipboard();
             using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker);
             string first;
@@ -404,12 +354,6 @@ internal static partial class ScreenDrawing
             shell.SelectedSidebarRow = shell.SidebarRows.OfType<ProjectRow>().First(row => row.Name == project);
             var opened = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
             opened.SelectedProfile = sample.Item!.Title;
-
-            if (missing is not null && (!opened.Folder.OffersMove || opened.Folder.Scan?.NotInStage.Count != missing))
-            {
-                window.Close();
-                throw new UnseededException("the linked folder did not produce the requested discovery notice");
-            }
 
             if (sample.Strip is { } sentence)
             {
@@ -624,7 +568,6 @@ internal static partial class ScreenDrawing
                 projects.StartBlankCommand.Execute(null);
                 var opened = Assert.IsType<EnvProjectViewModel>(projects.OpenProject);
                 Assert.Equal(sample.Item!.Title, opened.SelectedProfile);
-                Assert.True(opened.Setup.IsVisible);
                 Assert.Empty(opened.Rows);
             }
 

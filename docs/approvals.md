@@ -29,7 +29,7 @@ The pipe name is derived per user and per vault, so the bridge must name the vau
 
 ## Answer a request
 
-One card shows at a time. Every request that asks you waits its turn in one line: agents' requests, terminal edits, `keypaste run` and a paired browser's. The line holds at most twelve, and three from each asker, counting each agent, every terminal's edits, every `keypaste run` and every browser as one; past that a request gets `BUSY`. The shell hook never waits: while a card is up it loads nothing and asks again at the terminal's next prompt. A browser's request goes ahead of the requests that haven't had their turn, since a page is waiting on it.
+One card shows at a time. Every request that asks you waits its turn in one line: agents' requests, terminal edits and a paired browser's. The line holds at most twelve, and three from each asker, counting each agent, every terminal's edits and every browser as one; past that a request gets `BUSY`. A browser's request goes ahead of the requests that haven't had their turn, since a page is waiting on it.
 
 <a id="approving-in-the-desktop-app"></a>
 
@@ -62,7 +62,7 @@ A `request_item_change` asks to move an item to Trash, mark it expired, or delet
 
 ### Values keypaste doesn't hold
 
-An agent's `request_value`, and a run or the shell hook whose folder's `.env.keypaste` names a variable its stage lacks, open one prompt: Use once (Use in this terminal for the hook), Save as a field…, Link to a project variable…, or Deny ([the tools](mcp.md#a-value-keypaste-doesnt-hold)). It opens with nothing focused; Tab goes to the value field first, and Return there can only use once. Saving and linking are a deliberate click and are asked every time; no setting allows them. A run's prompt shows its command in a box where an agent's words would be, and the hook's names the folder it is entering. A stage another stage's value could fill is offered it first, never for a protected stage and never from one. Values the vault holds under other names that the request likely means are listed under Already in keypaste, by item and field, a login of a site the variable names first, saying that Use this gives the agent its password, each with what its field records and Use this, which releases that value once as Allow once would and copies nothing; the agent's answer is the same whether or not any is listed. A name you deny is refused without asking, for that agent, every `keypaste run` or that terminal, until the vault locks; the refusal shows nothing on screen, Activity lists it as Refused unasked, and its Let it ask again lets that requester ask once more.
+An agent's `request_value` opens one prompt when keypaste doesn't hold the value: Use once, Save as a field…, Link to a project variable…, or Deny ([the tools](mcp.md#a-value-keypaste-doesnt-hold)). It opens with nothing focused; Tab goes to the value field first, and Return there can only use once. Saving and linking are a deliberate click and are asked every time; no setting allows them. A stage another stage's value could fill is offered it first, never for a protected stage and never from one. Values the vault holds under other names that the request likely means are listed under Already in keypaste, by item and field, a login of a site the variable names first, saying that Use this gives the agent its password, each with what its field records and Use this, which releases that value once as Allow once would and copies nothing; the agent's answer is the same whether or not any is listed. A name you deny is refused without asking, for that agent, until the vault locks; the refusal shows nothing on screen, Activity lists it as Refused unasked, and its Let it ask again lets that agent ask once more.
 
 ### A value an agent hands over
 
@@ -70,29 +70,17 @@ An agent's `request_save` with a value of its own asks "Save claude-code's value
 
 ### Two items hold one variable
 
-When a run needs a variable two items in its stage hold with different values, an agent's, a terminal's `keypaste run` or the shell hook's, keypaste asks which one that stage uses: "Which STRIPE_KEY should myapp · dev use?", each item with its place, when the item changed or that an agent supplied its value, and its value masked with an eye. The value you entered most recently, by when its item last changed, is chosen to start, never one an agent supplied nor one dated in the future, and none when every item holds an agent's value; and nothing is focused, so Return does nothing until you click or Tab: Use waits for your click, or for Return once you've focused it. Your pick is kept for that stage, so later runs use it without asking, and Projects shows it under the variable with Change which item; the other item keeps its value. Equal values resolve without asking. Only you pick: no agent tool answers it. With no app, `keypaste run` asks the same in its terminal, by number, marking the same item, and an empty answer starts nothing.
+When an agent's run needs a variable two items in its stage hold with different values, keypaste asks which one that stage uses: "Which STRIPE_KEY should myapp · dev use?", each item with its place, when the item changed or that an agent supplied its value, and its value masked with an eye. The value you entered most recently, by when its item last changed, is chosen to start, never one an agent supplied nor one dated in the future, and none when every item holds an agent's value; and nothing is focused, so Return does nothing until you click or Tab: Use waits for your click, or for Return once you've focused it. Your pick is kept for that stage, so later runs use it without asking, and Projects shows it under the variable with Change which item; the other item keeps its value. Equal values resolve without asking. Only you pick: no agent tool answers it.
 
 <a id="runs-that-ask-for-a-projects-variables"></a>
 
 ### Runs
 
-`keypaste run <project> -- <command>` in a terminal asks the app for the project's variables while the app has the vault unlocked, and `--session` asks only the app; with the vault open in no app, or its input piped, it opens the vault itself with the master password ([keypaste run](cli/run.md#where-the-values-come-from)). An agent's `run` tool asks the same way once you turn run on ([agents' rules](policy.md#running-commands)).
+An agent's `run` tool asks for a project's variables, or the values its references name, once you turn run on ([agents' rules](policy.md#running-commands)).
 
-The prompt names the project, variable names, source items, command, directory and, for an agent, its reason, never a value. A run from a terminal or an agent is asked every time, with Deny and Allow once only. Refusing it refuses the same run for a minute. Approve only a run you started or a command you understand ([THREATS](../THREATS.md) T-30, T-34, T-35).
+The prompt names the project, variable names, source items, command, directory and the agent's reason, never a value. A run is asked every time, with Deny and Allow once only. Refusing it refuses the same run for a minute. Approve only a command you understand ([THREATS](../THREATS.md) T-30, T-34, T-35).
 
-The desktop app starts no run itself; its Projects screen copies the `keypaste run` line for a terminal ([desktop guide](desktop.md#run-a-program-with-a-projects-variables)).
-
-<a id="shell-loads"></a>
-
-### Shell loads
-
-keypaste's shell hook loads a project's stage, in the project's folder, into an interactive terminal while the app has the vault unlocked. The first load in a terminal asks, naming the project, stage, variable names, folder, the shell and the app it runs in, with Deny and **Allow in this terminal**. Allowing lets that shell load the same names again, without asking, each time it enters the folder, until the vault locks; a lock ends every terminal's allow. A set whose names, items or protection changed is asked about again.
-
-- keypaste binds the allow to the shell it reads from the system: its process id, its start time and, on Linux and macOS, its terminal. The shell must have started the asking `keypaste` itself, or through subshells of the same shell. Anything else in between, such as Node or an agent's command, is refused without asking, and so is a shell with no terminal.
-- A protected stage such as `prod` never loads into a shell; use `keypaste run`.
-- In VS Code's or Cursor's terminal, where an agent can type, Deny is the default and Allow in this terminal is not drawn as the primary.
-- Refusing, or not answering, holds that terminal's next load back for a minute. Another terminal is asked on its own.
-- Every load is logged before it is released, the first as `prompt` and each reload as `shell-grant`. Asking whether a terminal's allow still stands releases and logs nothing.
+The desktop app starts no program itself.
 
 ## When you say no
 
@@ -114,7 +102,7 @@ The app writes one line to `~/.keypaste/audit.jsonl` for every call it answers, 
 
 ## Limits
 
-- After another program saves the vault, requests wait until the app merges that save, or until you reload it when the app cannot merge it. Each is then decided afresh from the reloaded vault. They show no card while they wait and take no place in the line of cards: they wait where requests to a locked vault do, and the two kinds share the limit of three for each requester and twelve in all, past which one is refused as `busy`. One that has waited 45 seconds in all is refused as `vault-changed`, even when the file was saved again meanwhile. A request whose card you were already shown is refused instead, and so is a browser's fill or one-time code that a reload overtakes; pick the login again. The shell hook doesn't wait: it says once that it loaded nothing, and loads at the first prompt after the reload.
+- After another program saves the vault, requests wait until the app merges that save, or until you reload it when the app cannot merge it. Each is then decided afresh from the reloaded vault. They show no card while they wait and take no place in the line of cards: they wait where requests to a locked vault do, and the two kinds share the limit of three for each requester and twelve in all, past which one is refused as `busy`. One that has waited 45 seconds in all is refused as `vault-changed`, even when the file was saved again meanwhile. A request whose card you were already shown is refused instead, and so is a browser's fill or one-time code that a reload overtakes; pick the login again.
 - keypaste keeps no released value, but cannot erase what the client or a launched process kept, and locking the vault revokes nothing at the provider.
 
 [SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) set out the guarantees.

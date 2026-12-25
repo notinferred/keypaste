@@ -151,7 +151,7 @@ public sealed class SystemNotificationTests
             WindowInput.Drain();
             Assert.False(window.IsVisible);
 
-            var next = app.AskEnv();
+            var next = app.AskRun();
             var prompt = await app.PromptAsync(count: 2);
             await app.ArmAsync();
             Assert.Single(system.Posts);

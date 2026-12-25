@@ -5,35 +5,29 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Launch;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
 /// The harness's vault held unlocked and served on a pipe of its own, as the app composes
-/// it, answering every env prompt and terminal edit the same way, saving each edit it allows, and issuing
-/// the passes the app's Run confirmation issues.
+/// it, answering every terminal edit the same way and saving each edit it allows.
 /// </summary>
 internal sealed class UnlockedOwner : IAsyncDisposable
 {
     private Vault _vault;
-    private readonly LaunchPasses _launches;
     private readonly ApprovalGate _gate;
     private readonly AuditLog? _audit;
     private readonly string _auditPath;
     private readonly ServedOwner _served;
 
     private UnlockedOwner(
-        CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey, string? auditPath, TimeProvider? clock, string? folderHome, HttpMessageHandler? shareTransport, AttachmentStaging? staging, TimeProvider? receiptClock)
+        CliHarness harness, string pipe, string master, ApprovalAnswer answer, HardwareKey? hardwareKey, string? auditPath, TimeProvider? clock, HttpMessageHandler? shareTransport, AttachmentStaging? staging, TimeProvider? receiptClock)
     {
         var releasesOn = clock ?? TimeProvider.System;
         _vault = ClaimedVault.Open(harness.VaultPath, master, null, hardwareKey);
-        _launches = new LaunchPasses(releasesOn);
-        Lifetime.Own(_launches);
         Channel = new ScriptedChannel(answer);
         _gate = new ApprovalGate(Channel, TimeProvider.System, ApprovalLimits.Default);
         _auditPath = auditPath ?? KeypasteHome.AuditPath(harness.Directory);
@@ -58,13 +52,7 @@ internal sealed class UnlockedOwner : IAsyncDisposable
                 new SessionEnvironments(
                     _gate,
                     asked => ReferenceEquals(asked, Lifetime) && asked.IsLive ? _vault : null,
-                    releasesOn,
-                    Launches: _launches)
-                {
-                    Folders = folderHome is null ? null : FolderAllowances.For(folderHome, VaultIdentity.Of(folderHome, harness.VaultPath), () => _vault, edit => Write(Lifetime, edit)),
-                    Save = folderHome is null ? null : edit => Write(Lifetime, edit),
-                    Home = folderHome,
-                },
+                    releasesOn),
                 clock: receiptClock,
                 editor: editor)
             {
@@ -108,9 +96,8 @@ internal sealed class UnlockedOwner : IAsyncDisposable
 
     /// <summary>Holds the harness's vault on <paramref name="pipe"/>; a vault that also needs <paramref name="hardwareKey"/> has it asked by every save the owner makes, as the app's saves do, and the caller disposes it after the owner.</summary>
     /// <remarks>
-    /// It records in the harness home's log unless <paramref name="auditPath"/> names another, and times its releases and
-    /// passes on <paramref name="clock"/>, the system's by default. With <paramref name="folderHome"/> it uses a folder's
-    /// <c>.env.keypaste</c> under that home's folder allows, answering Allow this folder as it answers everything else.
+    /// It records in the harness home's log unless <paramref name="auditPath"/> names another, and times its releases
+    /// on <paramref name="clock"/>, the system's by default.
     /// </remarks>
     /// <remarks>
     /// With <paramref name="shareTransport"/> it ends a terminal's share links on that share service, as the app does; with
@@ -125,24 +112,10 @@ internal sealed class UnlockedOwner : IAsyncDisposable
         HardwareKey? hardwareKey = null,
         string? auditPath = null,
         TimeProvider? clock = null,
-        string? folderHome = null,
         HttpMessageHandler? shareTransport = null,
         AttachmentStaging? staging = null,
         TimeProvider? receiptClock = null) =>
-        new(harness, pipe, master, answer, hardwareKey, auditPath, clock, folderHome, shareTransport, staging, receiptClock);
-
-    /// <summary>The command the run Terminal starts for a Run in the app sends: Terminal's fixed script around the person's command, the only one the owner issues a pass for.</summary>
-    internal static string[] InTerminal(string command) => ["/bin/sh", "-c", TerminalLaunch.RunScript, "keypaste", command];
-
-    /// <summary>Confirms a run as the app's card does: the project's set as the vault holds it now, for exactly this request.</summary>
-    /// <returns>The pass the launcher hands <c>keypaste run</c>.</returns>
-    internal string Confirm(string project, string profile, string directory, IReadOnlyList<string> command)
-    {
-        var preview = EnvResolution.Resolve(_vault, project, profile, keys: null, TimeProvider.System).Preview;
-
-        return _served.Authority.IssueLaunch(new LaunchClaim(project, profile, directory, command, preview), Lifetime.Id)
-            ?? throw new InvalidOperationException("the owner issued no pass");
-    }
+        new(harness, pipe, master, answer, hardwareKey, auditPath, clock, shareTransport, staging, receiptClock);
 
     /// <summary>Saves a terminal's edit the person allowed, as the app does under its claim.</summary>
     private AgentSave Write(SessionLifetime asked, Func<Vault, bool> apply)
@@ -188,16 +161,13 @@ internal sealed class UnlockedOwner : IAsyncDisposable
         await _served.DisposeAsync();
         Lifetime.Dispose();
         _gate.Dispose();
-        _launches.Dispose();
         _audit?.Dispose();
         _vault.Dispose();
     }
 
-    /// <summary>Answers env prompts and terminal edits with a fixed answer and remembers the last of each.</summary>
+    /// <summary>Answers terminal edits with a fixed answer and remembers the last, and refuses anything else.</summary>
     internal sealed class ScriptedChannel(ApprovalAnswer answer) : IApprovalChannel
     {
-        internal EnvReleasePrompt? Last { get; private set; }
-
         internal TerminalEditPrompt? LastEdit { get; private set; }
 
         internal int EditsAsked { get; private set; }
@@ -211,14 +181,5 @@ internal sealed class UnlockedOwner : IAsyncDisposable
 
         public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) =>
             ValueTask.FromResult(ApprovalAnswer.Denied);
-
-        public ValueTask<ApprovalAnswer> AskAsync(FolderAllowPrompt prompt, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(answer);
-
-        public ValueTask<ApprovalAnswer> AskAsync(EnvReleasePrompt prompt, CancellationToken cancellationToken)
-        {
-            Last = prompt;
-            return ValueTask.FromResult(answer);
-        }
     }
 }

@@ -6,7 +6,7 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <summary>One stage as a row of the project's list.</summary>
 /// <param name="Name">The stage's name.</param>
 /// <param name="IsProtected">Whether every release of it is asked live.</param>
-/// <param name="IsSelected">Whether the table, edits and the run command use it.</param>
+/// <param name="IsSelected">Whether the table and edits use it.</param>
 /// <param name="Select">Makes it the selected stage.</param>
 internal sealed record EnvProfileColumn(string Name, bool IsProtected, bool IsSelected, RelayCommand Select)
 {

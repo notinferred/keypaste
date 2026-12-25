@@ -166,7 +166,6 @@
   <data name="Export" xml:space="preserve"><value>Export</value></data>
   <data name="ExportAnEncryptedCopy" xml:space="preserve"><value>Export an encrypted copy…</value></data>
   <data name="ExportAnEncryptedCopyOfThisVault" xml:space="preserve"><value>Export an encrypted copy of this vault</value></data>
-  <data name="ExportEnvKeypaste" xml:space="preserve"><value>Export .env.keypaste</value></data>
   <data name="ExportLabel" xml:space="preserve"><value>Export…</value></data>
   <data name="Field" xml:space="preserve"><value>Field</value></data>
   <data name="FieldName" xml:space="preserve"><value>Field name</value></data>
@@ -205,8 +204,6 @@
   <data name="Link" xml:space="preserve"><value>Link</value></data>
   <data name="LinkTheKeypasteCommand" xml:space="preserve"><value>Link the keypaste command</value></data>
   <data name="OpenAtLoginAwaitsApproval" xml:space="preserve"><value>macOS hasn't allowed keypaste to open at login yet. Turn keypaste on in System Settings › General › Login Items.</value></data>
-  <data name="LinkTheKeypasteCommandEllipsis" xml:space="preserve"><value>Link the keypaste command…</value></data>
-  <data name="RunCommandCopiedButATerminalCantFindKeypaste" xml:space="preserve"><value>Run command copied. A terminal can't find keypaste yet, so link it first.</value></data>
   <data name="LockAndOpen" xml:space="preserve"><value>Lock and open</value></data>
   <data name="LockLabel" xml:space="preserve"><value>Lock</value></data>
   <data name="LockNow" xml:space="preserve"><value>Lock now</value></data>
@@ -410,7 +407,6 @@
   <data name="SharedNameActivity" xml:space="preserve"><value>Another item has this title, so this shows only what keypaste recorded for this item. When an agent asks for the title, you pick which item it gets.</value></data>
   <data name="AddFieldLabel" xml:space="preserve"><value>Add field…</value></data>
   <data name="AddAttachmentLabel" xml:space="preserve"><value>Add attachment…</value></data>
-  <data name="ExportEnvKeypasteLabel" xml:space="preserve"><value>Export .env.keypaste…</value></data>
   <data name="RestoreABackupLabel" xml:space="preserve"><value>Restore a backup…</value></data>
   <data name="LearnMore" xml:space="preserve"><value>Learn more</value></data>
   <data name="ShowTheMenu" xml:space="preserve"><value>Show the menu</value></data>
@@ -772,9 +768,7 @@
   <data name="Folder" xml:space="preserve"><value>Folder</value></data>
   <data name="NotNow" xml:space="preserve"><value>Not now</value></data>
   <data name="WaitingToUnlock" xml:space="preserve"><value>Waiting to unlock</value></data>
-  <data name="MoveIntoKeypasteLabel" xml:space="preserve"><value>Import…</value></data>
   <data name="CopyAsDotEnv" xml:space="preserve"><value>Copy as .env</value></data>
-  <data name="CopyRunCommand" xml:space="preserve"><value>Copy run command</value></data>
   <data name="PasteDotEnvLabel" xml:space="preserve"><value>Paste .env</value></data>
   <data name="NewVariableName" xml:space="preserve"><value>Name of the new variable</value></data>
   <data name="NewVariableValue" xml:space="preserve"><value>Value of the new variable</value></data>
@@ -808,13 +802,6 @@
   <data name="ValueFieldOnValueStageValue" xml:space="preserve"><value>{0}, field on {1}, stage {2}</value></data>
   <data name="Reference" xml:space="preserve"><value>Reference</value></data>
   <data name="ValueAndValue" xml:space="preserve"><value>{0} and {1}</value></data>
-  <data name="FoundDotEnvWithOneValue" xml:space="preserve"><value>Found a .env in this folder with 1 variable that isn't in {0} yet.</value></data>
-  <data name="FoundDotEnvWithValue" xml:space="preserve"><value>Found a .env in this folder with {0} variables that aren't in {1} yet.</value></data>
-  <data name="MoveWritesReferences" xml:space="preserve"><value>Converting writes a sealed .env.keypaste beside the file. It names the project and contains no variable values.</value></data>
-  <data name="MoveKeepsReferences" xml:space="preserve"><value>Converting keeps the existing .env.keypaste. Its seal verifies for this project.</value></data>
-  <data name="MoveIgnoresFileValue" xml:space="preserve"><value>Conversion adds {0} to the folder’s .gitignore if needed.</value></data>
-  <data name="DeleteSourceWarningValue" xml:space="preserve"><value>Deleting {0} does not overwrite the disk blocks it used. On an SSD, a copy-on-write file system or a volume with snapshots or backups, its contents can outlive it. If these values may have leaked, rotate them.</value></data>
-  <data name="GitHistoryWarningValue" xml:space="preserve"><value>If {0} was committed, deleting it does not remove it from the git history of the repository at {1}.</value></data>
   <data name="GitTracksFileValue" xml:space="preserve"><value>git tracks {0}. Its values may be in the repository’s history. Treat them as leaked and rotate them.</value></data>
   <data name="GitUncheckedFileValue" xml:space="preserve"><value>keypaste couldn’t check whether git tracks {0} in this repository.</value></data>
   <data name="CopyOneProtectedValue" xml:space="preserve"><value>Copy {0}’s value?</value></data>
@@ -822,10 +809,6 @@
   <data name="ValueIsProtectedClipboardClears" xml:space="preserve"><value>{0} is protected; the clipboard clears shortly.</value></data>
   <data name="CopyCountValues" xml:space="preserve"><value>Copy {0} values</value></data>
   <data name="CopyTheValue" xml:space="preserve"><value>Copy value</value></data>
-  <data name="ShellHook" xml:space="preserve"><value>Shell hook</value></data>
-  <data name="LinkKeypasteBeforeTheShellHook" xml:space="preserve"><value>A terminal can't run keypaste yet, so the hook's line would fail. Link the keypaste command first; the line shows here once it's linked.</value></data>
-  <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0} to load a project’s stage in its folder.</value></data>
-  <data name="CopyTheShellHookLine" xml:space="preserve"><value>Copy the shell hook line</value></data>
   <data name="AddVariable" xml:space="preserve"><value>Add variable</value></data>
   <data name="PasteReservedPrefix" xml:space="preserve"><value>KPEX_, KPXC_ and KP2A_ are KeePass's own</value></data>
   <data name="PasteStandardName" xml:space="preserve"><value>named like an item's standard field</value></data>
@@ -887,15 +870,6 @@
   <data name="DeleteProjectLabel" xml:space="preserve"><value>Delete project…</value></data>
   <data name="Rename" xml:space="preserve"><value>Rename</value></data>
   <data name="ProjectRecordUnmatchedFix" xml:space="preserve"><value>A reference that names it by its ID is refused until you rename it back in the other app or copy its reference again.</value></data>
-  <data name="ConvertedValue" xml:space="preserve"><value>Imported {0} and converted it to references in .env.keypaste.</value></data>
-  <data name="ImportAndConvertToReferences" xml:space="preserve"><value>Import and convert to references</value></data>
-  <data name="ConvertCaption" xml:space="preserve"><value>Conversion uses .env.keypaste. It deletes the original file only if it hasn’t changed since this review. You can’t undo this.</value></data>
-  <data name="ConversionDoesntKeepValue" xml:space="preserve"><value>Conversion doesn’t keep {0}.</value></data>
-  <data name="ValueOrValue" xml:space="preserve"><value>{0} or {1}</value></data>
-  <data name="CommentLinesOne" xml:space="preserve"><value>{0} comment line</value></data>
-  <data name="CommentLines" xml:space="preserve"><value>{0} comment lines</value></data>
-  <data name="TextCutFromValuesOne" xml:space="preserve"><value>the text after ' #' in {0} value</value></data>
-  <data name="TextCutFromValues" xml:space="preserve"><value>the text after ' #' in {0} values</value></data>
   <data name="LinesReading" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="ReadingLeftOutComment" xml:space="preserve"><value>Text after ' #' is read as a comment and isn’t imported. If it’s part of the value, quote the value in the file first.</value></data>
   <data name="ReadingKeptLiteral" xml:space="preserve"><value>{0} and {1} are stored as written, not filled in.</value></data>
@@ -909,7 +883,6 @@
   <data name="ReviewStageRuleValue" xml:space="preserve"><value>Use up to {0} letters (a–z), digits or dashes. Start with a letter or digit.</value></data>
   <data name="ImportedIntoStageValue" xml:space="preserve"><value>Imported {0} into {1}.</value></data>
   <data name="ImportFailedValue" xml:space="preserve"><value>Couldn’t import {0} into {1}. {2}.</value></data>
-  <data name="ConversionStoppedValue" xml:space="preserve"><value>Imported {0} into {1}. Conversion stopped. {2}.</value></data>
   <data name="ImportFileValue" xml:space="preserve"><value>Import {0}</value></data>
   <data name="File" xml:space="preserve"><value>File</value></data>
   <data name="Stage" xml:space="preserve"><value>Stage</value></data>
@@ -1192,11 +1165,6 @@
   <data name="ChangedWithinDays" xml:space="preserve"><value>Changed within (days)</value></data>
   <data name="HasAOneTimeCode" xml:space="preserve"><value>Has a one-time code</value></data>
   <data name="HasAnAttachment" xml:space="preserve"><value>Has an attachment</value></data>
-  <data name="RotateSealKeyLabel" xml:space="preserve"><value>Rotate seal key…</value></data>
-  <data name="RotateSealKey" xml:space="preserve"><value>Rotate seal key</value></data>
-  <data name="RotateSealKeyQuestion" xml:space="preserve"><value>Rotate the seal key?</value></data>
-  <data name="RotateSealKeyChanges" xml:space="preserve"><value>The folders this computer allowed are sealed again with the new key. Every other copy of the file, on other computers or in other folders, asks to be sealed again.</value></data>
-  <data name="FoldersAllowedHere" xml:space="preserve"><value>Folders allowed on this computer</value></data>
   <data name="LetItAskAgain" xml:space="preserve"><value>Let it ask again</value></data>
   <data name="SuppliedByAnAgent" xml:space="preserve"><value>Supplied by an agent</value></data>
   <data name="ChangeWhichItem" xml:space="preserve"><value>Change which item</value></data>
@@ -1375,7 +1343,6 @@
   <data name="NewLabel" xml:space="preserve"><value>New</value></data>
   <data name="ChangesToItemNotSavedAtLock" xml:space="preserve"><value>Changes to {0} weren’t saved: the vault locked.</value></data>
   <data name="AgentRules" xml:space="preserve"><value>agent rules</value></data>
-  <data name="AllowedFolders" xml:space="preserve"><value>allowed folders</value></data>
   <data name="BrowserPairings" xml:space="preserve"><value>paired browsers</value></data>
   <data name="SharedLinksChanged" xml:space="preserve"><value>shared links</value></data>
   <data name="MergeNotSavedAtLock" xml:space="preserve"><value>The merge of {0} wasn’t saved: the vault locked.</value></data>
@@ -1645,7 +1612,6 @@
   <data name="OneField" xml:space="preserve"><value>One field</value></data>
   <data name="SaveToValue" xml:space="preserve"><value>Save to {0}</value></data>
   <data name="StagesAndVariablesValue" xml:space="preserve"><value>{0}, {1}</value></data>
-  <data name="LinkedFolder" xml:space="preserve"><value>linked folder</value></data>
   <data name="DeleteProjectStatement" xml:space="preserve"><value>Removes the project and everything listed. The items its values come from stay.</value></data>
   <data name="DeleteProjectErasingStatement" xml:space="preserve"><value>Removes the project and everything listed, and erases the values typed in it. The items its values come from stay.</value></data>
   <data name="NewProjectInValue" xml:space="preserve"><value>New project in {0}</value></data>
@@ -1660,23 +1626,6 @@
   <data name="StartDotEnv" xml:space="preserve"><value>Paste or drop a .env</value></data>
   <data name="StartDotEnvLine" xml:space="preserve"><value>Review each line before saving</value></data>
   <data name="StartFolder" xml:space="preserve"><value>Choose a repository folder</value></data>
-  <data name="UseItInYourCode" xml:space="preserve"><value>Use it in your code</value></data>
-  <data name="LinkThisFolder" xml:space="preserve"><value>Link this folder</value></data>
-  <data name="RunWithProjectVariables" xml:space="preserve"><value>Run with this project’s variables</value></data>
-  <data name="LoadAutomatically" xml:space="preserve"><value>Load automatically in the terminal</value></data>
-  <data name="AutomaticForFolderValue" xml:space="preserve"><value>{0} for {1}</value></data>
-  <data name="PendingFolderLink" xml:space="preserve"><value>Links when you save the first variable</value></data>
-  <data name="FolderAlreadyLinked" xml:space="preserve"><value>Already linked on this computer</value></data>
-  <data name="FolderLinkChanged" xml:space="preserve"><value>The folder or project changed. Check the project and choose the folder again.</value></data>
-  <data name="FolderLinkExists" xml:space="preserve"><value>This folder already has a link or a .env.keypaste file. Check it before linking or choose another folder.</value></data>
-  <data name="FolderPermissionFailedValue" xml:space="preserve"><value>Couldn’t allow the folder on this computer. {0}</value></data>
-  <data name="ImportLinksFolderValue" xml:space="preserve"><value>Saving the first variable links {0} on this computer. {1}</value></data>
-  <data name="ConversionLinksFolderValue" xml:space="preserve"><value>Converting also links {0} on this computer. {1}</value></data>
-  <data name="FolderLoadingOn" xml:space="preserve"><value>Automatic loading is on. Each terminal still needs permission.</value></data>
-  <data name="FolderLoadingOff" xml:space="preserve"><value>Automatic loading is off.</value></data>
-  <data name="FolderLinkedValue" xml:space="preserve"><value>{0} is linked on this computer.</value></data>
-  <data name="FolderNotLinkedValue" xml:space="preserve"><value>{0} has no verified link on this computer.</value></data>
-  <data name="HookNeedsSettingsLink" xml:space="preserve"><value>Link the keypaste command in Settings › General first. Then follow the Shell hook instructions there.</value></data>
   <data name="StartFolderLine" xml:space="preserve"><value>Read its .env files and link it</value></data>
   <data name="ClearCopiedValuesAfter" xml:space="preserve"><value>Clear copied values after</value></data>
   <data name="LockOnSleep" xml:space="preserve"><value>Lock on sleep</value></data>
@@ -1730,8 +1679,8 @@
   <data name="ValuesMissing" xml:space="preserve"><value>{0} values are missing.</value></data>
   <data name="ValueUnusableOne" xml:space="preserve"><value>{0} value can't be used.</value></data>
   <data name="ValuesUnusable" xml:space="preserve"><value>{0} values can't be used.</value></data>
-  <data name="KeypasteRunStopsBeforeItStarts" xml:space="preserve"><value>keypaste run stops before it starts.</value></data>
-  <data name="RunRefuses" xml:space="preserve"><value>{0}. keypaste run refuses it.</value></data>
+  <data name="AnAgentsRunStopsBeforeItStarts" xml:space="preserve"><value>An agent's run stops before it starts.</value></data>
+  <data name="RunRefuses" xml:space="preserve"><value>{0}. An agent's run refuses it.</value></data>
   <data name="ReasonThenReason" xml:space="preserve"><value>{0}. It {1}</value></data>
   <data name="LinksFieldReadBy" xml:space="preserve"><value>Links {0} on {1}{2}.</value></data>
   <data name="MissingWasDeleted" xml:space="preserve"><value>Missing: {0} was deleted</value></data>

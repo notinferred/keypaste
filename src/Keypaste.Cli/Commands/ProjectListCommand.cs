@@ -9,7 +9,7 @@ namespace Keypaste.Cli.Commands;
 
 /// <summary>
 /// Lists projects, <c>keypaste project ls [--json]</c>, and shows one,
-/// <c>keypaste project show [project] [--stage &lt;stage&gt;] [--stages] [--json]</c>.
+/// <c>keypaste project show &lt;project&gt; [--stage &lt;stage&gt;] [--stages] [--json]</c>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -20,8 +20,7 @@ namespace Keypaste.Cli.Commands;
 /// <para>
 /// <c>ls</c> lists every project (<see cref="ProjectCatalog"/>): its stages, the protected ones marked, and the entries tagged into
 /// each. A tag that starts like a project tag and breaks the grammar is a warning. <c>show</c> lists one project's stages, or one
-/// with <c>--stage</c>, their entries and each entry's variables; the project is the one the nearest sealed <c>.env.keypaste</c> at or
-/// above the working directory names when none is named.
+/// with <c>--stage</c>, their entries and each entry's variables.
 /// </para>
 /// <para>
 /// Their <c>--json</c> keeps 1.0.0's keys, <c>environments</c> and <c>profile</c>, beside <c>stages</c> and <c>stage</c>, so a script
@@ -33,7 +32,7 @@ internal static class ProjectListCommand
     /// <summary>The longest name drawn. Generous: this is a listing of the reader's own vault.</summary>
     private const int _displayLength = 512;
 
-    private static readonly Argument<string?> _project = Syntax.Optional("project", "the project, or the one this folder's sealed .env.keypaste names");
+    private static readonly Argument<string> _project = Syntax.Operand("project", "the project");
 
     internal static Option<bool> StagesOnly { get; } = Syntax.Flag("--stages", "the project's stages only");
 
@@ -59,7 +58,7 @@ internal static class ProjectListCommand
 
         var json = line.GetValue(CliOptions.Json);
 
-        return OwnerProjects.Read("ls", path, line, context, new ProjectQuestion(null), folder: null, reading =>
+        return OwnerProjects.Read("ls", path, line, context, new ProjectQuestion(null), reading =>
             json ? ProjectsAsJson(reading.Projects, context) : Projects(reading.Projects, context));
     }
 
@@ -75,16 +74,12 @@ internal static class ProjectListCommand
             return Fail(context, "show", locateError);
         }
 
-        if (!ProjectCommand.TryProject(context, line.GetValue(_project), out var given, out var folderFile, out var projectError))
-        {
-            return Fail(context, "show", projectError);
-        }
-
+        var given = line.GetValue(_project)!;
         var stage = ProjectCommand.NamedStage(line) is null ? null : named;
         var stagesOnly = line.GetValue(StagesOnly) || line.GetValue(FormerProfiles);
         var json = line.GetValue(CliOptions.Json);
 
-        return OwnerProjects.Read("show", path, line, context, new ProjectQuestion(given), folderFile, reading =>
+        return OwnerProjects.Read("show", path, line, context, new ProjectQuestion(given), reading =>
         {
             if (reading.Projects is not [var listing])
             {

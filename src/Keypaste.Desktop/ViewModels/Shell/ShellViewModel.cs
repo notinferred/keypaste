@@ -743,21 +743,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal void ShowDone(string message) => ShowToast(message, ToastTone.Success);
 
-    /// <summary>
-    /// After a run command is copied, offers to link the <c>keypaste</c> it runs while a terminal can't find one: nothing
-    /// is at the link's path and no other copy is on <c>PATH</c>. Windows needs no link, since its installer puts
-    /// <c>keypaste</c> on <c>PATH</c>.
-    /// </summary>
-    internal void OfferCliLink()
-    {
-        if (_disposed || CliLink?.Read() is not { NeedsLink: true })
-        {
-            return;
-        }
-
-        Toasts.Show(Resources.Strings.RunCommandCopiedButATerminalCantFindKeypaste, ToastTone.Information, new ToastAction(Resources.Strings.LinkTheKeypasteCommandEllipsis, LinkCli));
-    }
-
     /// <summary>Settings' Link the keypaste command, pressed on its General section so its outcome shows there.</summary>
     private void LinkCli()
     {
@@ -1175,9 +1160,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 new ProjectConnections
                 {
                     GeneratorPreferences = Preferences,
-                    RunCommandCopied = OfferCliLink,
-                    ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
-                    TerminalGrantsOf = (project, stage) => ShellGrantsOf(itemsVault, project, stage),
                     AskDiscard = AskDiscard,
                     OfferUndo = (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
                     ChangedElsewhere = ShowChangeInView,

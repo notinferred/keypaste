@@ -340,8 +340,8 @@ public sealed class WorkflowRulesTests
                 "tests/vectors/",
                 // PlatformUpdateTests reads the release definition.
                 "release-targets.json",
-                // ClaudeDesktopExtensionTests and MacTerminalLauncherTests run these.
-                "packaging/claude-desktop/server/index.js", "packaging/macos/keypaste-launch.command",
+                // ClaudeDesktopExtensionTests runs this.
+                "packaging/claude-desktop/server/index.js",
             ]);
 
     // This class reads these too. ci's rules job runs it alone for any change beyond documents that plans no backend,

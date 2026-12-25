@@ -124,7 +124,7 @@ public sealed class EnvImportTests : IDisposable
         var plan = EnvImport.Plan(store, "dev", Parsed(exported));
 
         Assert.NotNull(plan.Refusal);
-        Assert.Contains(EnvReferenceFile.FileName, plan.Refusal, StringComparison.Ordinal);
+        Assert.Contains("names where a value lives", plan.Refusal, StringComparison.Ordinal);
         Assert.False(plan.WritesAnything);
         Assert.False(store.TryApply(plan, out _));
         Assert.Equal(

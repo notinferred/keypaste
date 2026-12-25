@@ -38,9 +38,6 @@ public sealed class EnvReviewTests
         Key(shell, PhysicalKey.Space);
         Assert.True(Ticks(shell)[0].IsFocused, "leaving a line out moved the keyboard");
         Assert.False(Ticks(shell)[0].IsChecked);
-        Assert.False(shell.Named<Button>("ConfirmMove").IsEffectivelyEnabled);
-        Assert.True(shell.Named<TextBlock>("MoveOnlyRefusal").IsEffectivelyVisible);
-        Assert.False(shell.Named<TextBlock>("ConvertCaption").IsEffectivelyVisible);
         unchanged();
 
         for (var press = 0; !shell.Named<Button>("ImportKeep").IsFocused; press++)
@@ -59,7 +56,7 @@ public sealed class EnvReviewTests
             shell.Session.Read(vault => (Held(vault, "NEW_KEY"), Held(vault, "STRIPE_KEY")), (string.Empty, string.Empty)));
     });
 
-    /// <summary>Converting deletes the file for good, so Return does it only on its own button: not as the review opens, nor on a line, which it never ticks again.</summary>
+    /// <summary>Return imports only on the import's own button: not as the review opens, nor on a line, which it never ticks again.</summary>
     [Fact]
     public Task Return_outside_the_buttons_changes_nothing_and_never_ticks_a_line() => WithReview((shell, project, source, unchanged) =>
     {
@@ -91,21 +88,7 @@ public sealed class EnvReviewTests
         }
     });
 
-    [Fact]
-    public Task Return_on_its_own_button_converts() => WithReview((shell, project, source, _) =>
-    {
-        for (var press = 0; !shell.Named<Button>("ConfirmMove").IsFocused; press++)
-        {
-            Assert.True(press < 12, "Tab never reached Import and convert to references");
-            Key(shell, PhysicalKey.Tab);
-        }
-
-        Key(shell, PhysicalKey.Enter);
-        Eventually.Holds(() => { shell.Settle(); return !project.Folder.IsReviewingMove && !File.Exists(source); }, TimeSpan.FromSeconds(10), "the conversion never finished");
-        Assert.Equal(_imported, shell.Session.Read(vault => Held(vault, "STRIPE_KEY"), string.Empty));
-    });
-
-    /// <summary>A value cut at a comment, or holding a name keypaste doesn't fill in, is said on its line before the only full copy can go.</summary>
+    /// <summary>A value cut at a comment, or holding a name keypaste doesn't fill in, is said on its line before it is imported.</summary>
     [Fact]
     public Task A_line_says_what_the_reader_changed_in_it_and_never_the_value() => WithReview((shell, _, _, _) =>
     {
@@ -124,7 +107,7 @@ public sealed class EnvReviewTests
             [.. rows.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && text.DataContext is EnvPastePreviewRow row && row.Key == key).Select(text => text.Text ?? string.Empty)];
     }, $"PLAIN_KEY={_imported}\nCUT_KEY={_imported} # SENTINEL-CUT\nLITERAL_KEY={_imported}${{HOME}}\n");
 
-    /// <summary>What converting deletes is said beside its button at every size and zoom, never scrolled away from it.</summary>
+    /// <summary>The import's button is in view at every size and zoom, never scrolled away.</summary>
     [Theory]
     [InlineData(1280, 800, 100)]
     [InlineData(1280, 800, 200)]
@@ -132,7 +115,7 @@ public sealed class EnvReviewTests
     [InlineData(720, 520, 125)]
     [InlineData(720, 520, 150)]
     [InlineData(720, 520, 200)]
-    public Task What_converting_deletes_stays_in_view_with_its_button(int width, int height, int zoom) => WithReview((shell, project, _, _) =>
+    public Task The_imports_button_stays_in_view(int width, int height, int zoom) => WithReview((shell, _, _, _) =>
     {
         InterfaceZoom.Set(zoom);
 
@@ -142,59 +125,17 @@ public sealed class EnvReviewTests
             shell.Window.Height = height;
             shell.Settle();
 
-            var caption = shell.Named<TextBlock>("ConvertCaption");
-            var losses = shell.Named<TextBlock>("ConvertLosses");
-            var convert = shell.Named<Button>("ConfirmMove");
-            Assert.EndsWith("You can’t undo this.", caption.Text, StringComparison.Ordinal);
-            Assert.True(convert.IsEffectivelyEnabled);
-            Assert.True(caption.IsEffectivelyVisible);
-            Assert.Null(caption.FindAncestorOfType<ScrollViewer>()?.FindAncestorOfType<SheetBox>());
-            Assert.True(losses.IsEffectivelyVisible);
-            Assert.Null(losses.FindAncestorOfType<ScrollViewer>()?.FindAncestorOfType<SheetBox>());
-            var (said, button, sheet) = (In(shell, caption).Union(In(shell, losses)), In(shell, convert), In(shell, convert.FindAncestorOfType<SheetBox>()!));
+            var import = shell.Named<Button>("ImportKeep");
+            Assert.True(import.IsEffectivelyEnabled);
+            var (button, sheet) = (In(shell, import), In(shell, import.FindAncestorOfType<SheetBox>()!));
             var window = new Rect(shell.Window.ClientSize);
-            Assert.True(window.Contains(said) && sheet.Contains(said), $"the sentences are at {said} in a sheet at {sheet} and a window of {window}");
             Assert.True(window.Contains(button) && sheet.Contains(button), $"the button is at {button} in a sheet at {sheet} and a window of {window}");
-            Assert.True(said.Bottom <= button.Top, $"the sentences end at {said.Bottom}, under the button's top at {button.Top}");
-
-            Ticks(shell)[0].Command!.Execute(null);
-            shell.Settle();
-            Assert.False(caption.IsEffectivelyVisible);
-            Assert.False(convert.IsEffectivelyEnabled);
         }
         finally
         {
             InterfaceZoom.Set(100);
         }
     }, "# one\n# two\n" + string.Join('\n', Enumerable.Range(0, 20).Select(at => $"NAME_{at}={_imported}")) + "\nLAST=abc #def\n");
-
-    /// <summary>A comment, or a value's text read as one, is gone for good once the file is deleted, so the review counts them and never shows what one says.</summary>
-    [Theory]
-    [InlineData("# SENTINEL-NOTE\nNEW_KEY=1\n  # OLD_KEY=SENTINEL-NOTE\n#\n", "Conversion doesn’t keep 3 comment lines.")]
-    [InlineData("# SENTINEL-NOTE\nNEW_KEY=1\n", "Conversion doesn’t keep 1 comment line.")]
-    [InlineData("NEW_KEY=1 # SENTINEL-NOTE\n", "Conversion doesn’t keep the text after ' #' in 1 value.")]
-    [InlineData("NEW_KEY=\"1\" # SENTINEL-NOTE\n", "Conversion doesn’t keep the text after ' #' in 1 value.")]
-    [InlineData("NEW_KEY=1 # SENTINEL-NOTE\nLAST=abc #SENTINEL-NOTE\n", "Conversion doesn’t keep the text after ' #' in 2 values.")]
-    [InlineData("# SENTINEL-NOTE\nNEW_KEY=1\n#\nLAST=abc #SENTINEL-NOTE\n", "Conversion doesn’t keep 2 comment lines or the text after ' #' in 1 value.")]
-    [InlineData("NEW_KEY=${HOME}\n", null)]
-    [InlineData("\nNEW_KEY=1\n", null)]
-    public Task Converting_a_file_says_how_much_of_it_is_lost(string text, string? said) => WithReview((shell, _, _, _) =>
-    {
-        var losses = shell.Named<TextBlock>("ConvertLosses");
-        Assert.True(shell.Named<TextBlock>("ConvertCaption").IsEffectivelyVisible);
-        Assert.Equal(said is not null, losses.IsEffectivelyVisible);
-        AutomationSurface.AssertNothingExposes(shell.Window, "SENTINEL-NOTE");
-        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), block => block.Text?.Contains("SENTINEL-NOTE", StringComparison.Ordinal) == true);
-
-        if (said is not null)
-        {
-            Assert.Equal(said, losses.Text);
-        }
-
-        Ticks(shell)[0].Command!.Execute(null);
-        shell.Settle();
-        Assert.False(losses.IsEffectivelyVisible, "a file that can only be kept says what conversion loses");
-    }, text);
 
     /// <summary>The lines end between two of them: a line shows with its whole first line or not at all, its type's chip and hairline included.</summary>
     [Theory]
@@ -260,9 +201,9 @@ public sealed class EnvReviewTests
         project.Folder.ReviewFile(source);
         shell.Settle();
 
-        var convert = shell.Named<Button>("ConfirmMove");
-        var bottom = convert.TranslatePoint(new(0, convert.Bounds.Height), shell.Window)!.Value.Y;
-        Assert.True(bottom <= shell.Window.Bounds.Height, $"Import and convert ends at {bottom} in a window {shell.Window.Bounds.Height} high");
+        var import = shell.Named<Button>("ImportKeep");
+        var bottom = import.TranslatePoint(new(0, import.Bounds.Height), shell.Window)!.Value.Y;
+        Assert.True(bottom <= shell.Window.Bounds.Height, $"Import and keep the file ends at {bottom} in a window {shell.Window.Bounds.Height} high");
         var rows = shell.Named<ItemsControl>("MoveRows").FindAncestorOfType<ScrollViewer>()!;
         Assert.True(rows.Extent.Height > rows.Viewport.Height, "40 lines do not scroll");
         Assert.True(rows.Viewport.Height >= 100, $"the lines have {rows.Viewport.Height} to show in");

@@ -140,10 +140,10 @@ public sealed class BoxedTableTests
     public Task Adjacent_settings_keep_one_value_start_as_their_different_actions_take_room() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-boxed-settings-");
-        shell.Show<SettingsViewModel>(DestinationKind.Settings);
+        shell.Show<SettingsViewModel>(DestinationKind.Settings).Section = SettingsSectionChoice.ThisVault;
         shell.Settle();
-        var first = shell.Named<TextBlock>("DefaultVaultLine").FindAncestorOfType<FieldRow>()!;
-        var next = shell.Named<TextBlock>("ShellHookLine").FindAncestorOfType<FieldRow>()!;
+        var first = shell.Named<TextBlock>("PasswordState").FindAncestorOfType<FieldRow>()!;
+        var next = shell.Named<TextBlock>("KeyfileState").FindAncestorOfType<FieldRow>()!;
         var table = first.FindAncestorOfType<BoxedTable>()!;
         Assert.Same(table, next.FindAncestorOfType<BoxedTable>());
         var actions = new[] { Assert.IsAssignableFrom<Control>(first.Actions), Assert.IsAssignableFrom<Control>(next.Actions) };

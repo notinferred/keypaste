@@ -8,8 +8,6 @@
     item pane's own patterns; what only Projects draws is here, its sizes and spacing in the Kp… tokens named for the part they size.
     Classes:
       Button.place-row.add              Add a stage under the stages, its plus and words in the dim text
-      Border.project-step              one of Blank's numbered setup instructions, with a control at the end
-      Border.project-command           the command and its Copy button, together in the code chip
       StackPanel.project-page           the stage's page under its header: its notes, forms and variables, 16 apart
       ctl:FieldRow.variable-row         a variable's row, which answers a click anywhere on it
       TextBlock.value-source            where a variable's value comes from, after its dots in a SourcedValue; warn where it says instead
@@ -28,7 +26,6 @@
       StackPanel.projects-name-problem  why a new project's name is refused and Open it, 6 apart
       Button.projects-start             a start: its 32 tile, its words over its line and its chevron or spinner, 62 high, a hairline over
                                         each after the first (next), the hover fill under the pointer, dimmed while it waits for a name
-      StackPanel.folder-list            the folders allowed to use the project, 4 apart; TextBlock.folder-path one, 420 at most
       ContentControl.item-field-problem.page-end  the line under the row that adds a variable, 8 clear of a notice floating over the page's end
       ctl:SheetBox.paste-review         what saving a paste does, a sheet up to 740 wide; env-review what bringing a file in does, up to 640
       Panel.review-rows                 a review's lines in Sheets' ScrollViewer.sheets-scroll, 14 under what is over them, a hairline over
@@ -67,60 +64,6 @@
     <Setter Property="Spacing" Value="{StaticResource KpItemColumnSpacing}" />
   </Style>
 
-  <!-- Hide uses the bottom of the label gap so its target stays inside the page. -->
-  <Style Selector="StackPanel.setup-steps">
-    <Setter Property="Spacing" Value="{StaticResource KpSetupTableGap}" />
-  </Style>
-  <Style Selector="Grid.setup-heading > Button.link">
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="VerticalContentAlignment" Value="Top" />
-  </Style>
-  <Style Selector="Border.project-step">
-    <Setter Property="MinHeight" Value="{StaticResource KpStepRowHeight}" />
-    <Setter Property="Padding" Value="{StaticResource KpBoxedRowInset}" />
-  </Style>
-  <Style Selector="Border.project-step.next">
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{DynamicResource KpHairlineTop}" />
-  </Style>
-  <Style Selector="Border.project-step Border.step-number">
-    <Setter Property="Width" Value="{StaticResource KpStepDotSize}" />
-    <Setter Property="Height" Value="{StaticResource KpStepDotSize}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpBorderStrong}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
-  </Style>
-  <Style Selector="Border.project-step Border.step-number > TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource KpStepNumberFontSize}" />
-  </Style>
-  <Style Selector="Border.project-step Button.choose">
-    <Setter Property="MinHeight" Value="{StaticResource KpRowButtonHeight}" />
-  </Style>
-  <Style Selector="Border.project-command">
-    <Setter Property="MinHeight" Value="{StaticResource KpCommandChipHeight}" />
-    <Setter Property="Padding" Value="{StaticResource KpCommandChipPadding}" />
-    <Setter Property="Background" Value="{DynamicResource KpCommandChip}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusRow}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
-  </Style>
-  <Style Selector="Border.project-command > Grid">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpCommandChipGap}" />
-  </Style>
-  <Style Selector="Border.project-command Button">
-    <Setter Property="MinHeight" Value="{StaticResource KpCommandCopyHeight}" />
-    <Setter Property="Padding" Value="{StaticResource KpValueCellPadding}" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTag}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <Style Selector="Border.project-command Button > StackPanel.icon-words">
-    <Setter Property="Spacing" Value="{StaticResource KpCommandCopyGap}" />
-  </Style>
-  <Style Selector="Border.project-command ctl|KpIcon">
-    <Setter Property="Size" Value="{StaticResource KpCommandCopyIcon}" />
-  </Style>
 
   <!-- A value and where it comes from, 12 after its dots. -->
   <Style Selector="ctl|SourcedValue">
@@ -308,12 +251,6 @@
   <!-- A stage's name that opens a menu keeps its words where the plain name has them: 6 to its button, 8 in it. -->
   <Style Selector="Border.item-header > Grid.title-opens">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpItemToolbarSpacing}" />
-  </Style>
-  <Style Selector="StackPanel.folder-list">
-    <Setter Property="Spacing" Value="{StaticResource KpFolderListSpacing}" />
-  </Style>
-  <Style Selector="TextBlock.folder-path">
-    <Setter Property="MaxWidth" Value="{StaticResource KpFolderPathMaxWidth}" />
   </Style>
   <Style Selector="ContentControl.item-field-problem.page-end">
     <Setter Property="Margin" Value="{StaticResource KpPageEndLineMargin}" />

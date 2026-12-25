@@ -10,7 +10,7 @@
 #   - a computer with no memory-backed folder for the key: a RAM disk on macOS, /dev/shm on Linux;
 #   - a gh with no login, which could not hand the signatures on.
 #
-# The key is read from KEYPASTE_REPO_SIGNING_KEY, which `keypaste run` sets for this process alone, imported into a
+# The key is read from KEYPASTE_REPO_SIGNING_KEY, which `keypaste get` fills for this one command alone, imported into a
 # GnuPG home on that memory-backed folder, and removed with it on any exit. It writes three signatures, InRelease and
 # Release.gpg over dists/stable/Release and repomd.xml.asc over rpm/repodata/repomd.xml, checks each with the public key,
 # and dispatches publish-linux-repo.yml on main with them as inputs, with the person's own gh login. It holds no bucket
@@ -21,8 +21,9 @@
 # exactly the published release's packages, dated later; the old signed metadata is never served again.
 #
 # Usage:
-#   keypaste run keypaste-repository --stage release -- scripts/sign-linux-repo.sh <version>
-#   keypaste run keypaste-repository --stage release -- scripts/sign-linux-repo.sh --back-to <version> <prepare-run-id>
+#   KEYPASTE_REPO_SIGNING_KEY="$(keypaste get <item> --field KEYPASTE_REPO_SIGNING_KEY --reveal)" scripts/sign-linux-repo.sh <version>
+#   KEYPASTE_REPO_SIGNING_KEY="$(keypaste get <item> --field KEYPASTE_REPO_SIGNING_KEY --reveal)" scripts/sign-linux-repo.sh --back-to <version> <prepare-run-id>
+# Never put the key in a file, a shell profile or an argument.
 #
 # Environment:
 #   KEYPASTE_REPO_SIGNING_KEY     the secret key, exported by gpg and base64-encoded on one line
@@ -48,11 +49,11 @@ die() { echo "error: $*" >&2; exit 1; }
 back_run=''
 case "${1:-}" in
   --back-to) [ $# -eq 3 ] || die "usage: ... scripts/sign-linux-repo.sh --back-to <version> <prepare-run-id>"; version="$2" back_run="$3" ;;
-  *) [ $# -eq 1 ] || die "usage: keypaste run <project> --stage <stage> -- scripts/sign-linux-repo.sh <version>"; version="$1" ;;
+  *) [ $# -eq 1 ] || die "usage: ... scripts/sign-linux-repo.sh <version>"; version="$1" ;;
 esac
 [ -z "$back_run" ] || [[ "$back_run" =~ ^[0-9]+$ ]] || die "$back_run is not a workflow run id"
 for tool in gpg gpgv curl jq tar gzip gh base64; do command -v "$tool" >/dev/null 2>&1 || die "no $tool on this computer"; done
-[ -n "$signing_key" ] || die "KEYPASTE_REPO_SIGNING_KEY is unset; run this through keypaste run"
+[ -n "$signing_key" ] || die "KEYPASTE_REPO_SIGNING_KEY is unset; the usage at the top of this script fills it from keypaste get for this one command"
 [ -f "$PUBLIC_KEY" ] || die "no public key at $PUBLIC_KEY"
 gh auth status >/dev/null 2>&1 || die "gh has no login, so the signatures could not reach publish-linux-repo.yml; run gh auth login first"
 linux_repo_require_advertised "$DEFINITION" "$version"

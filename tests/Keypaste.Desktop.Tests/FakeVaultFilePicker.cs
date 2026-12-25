@@ -114,11 +114,6 @@ internal sealed class FakeVaultFilePicker : IVaultFilePicker
 
     public Task<string?> PickFolderAsync() => Task.FromResult(FolderPath);
 
-    /// <summary>What <see cref="PickReferenceFileAsync"/> answers. Null is a cancelled picker.</summary>
-    internal string? ReferencePath { get; set; }
-
-    public Task<string?> PickReferenceFileAsync(string suggestedName, string? directory) => Task.FromResult(ReferencePath);
-
     /// <summary>What <see cref="PickAttachmentAsync"/> answers. Null is a cancelled picker.</summary>
     internal string? AttachmentPath { get; set; }
 

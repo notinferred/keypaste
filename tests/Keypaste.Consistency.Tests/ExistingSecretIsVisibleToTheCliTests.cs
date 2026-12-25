@@ -136,7 +136,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
     }
 
     [Fact]
-    public async Task A_variable_value_typed_in_the_gui_is_injected_by_keypaste_run()
+    public async Task A_variable_value_typed_in_the_gui_is_exported_by_the_cli()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         using var screen = EnvSets(fixture);
@@ -148,15 +148,13 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--reveal", "--stdout"));
 
-        // The positive control: a child was started at all.
-        Assert.NotEmpty(fixture.Cli.ProcessLauncher.Started);
-        Assert.Equal(_typed, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);
+        Assert.Equal(_typed, fixture.Cli.Exported()["STRIPE_KEY"]);
     }
 
     [Fact]
-    public async Task A_variable_value_pasted_in_the_gui_is_injected_by_keypaste_run()
+    public async Task A_variable_value_pasted_in_the_gui_is_exported_by_the_cli()
     {
         using var fixture = new VaultFixture(("seed", "seed-password"));
         using var screen = EnvSets(fixture);
@@ -174,8 +172,8 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         Assert.Null(screen.Model.Error);
 
-        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
-        Assert.Equal(_pasted, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--reveal", "--stdout"));
+        Assert.Equal(_pasted, fixture.Cli.Exported()["STRIPE_KEY"]);
     }
 
     [Fact]
@@ -203,8 +201,8 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing"));
         Assert.Contains("STRIPE_KEY", fixture.Cli.Out, StringComparison.Ordinal);
 
-        Assert.Equal(ExitCode.Success, fixture.Run("run", "billing", "--", "deploy"));
-        Assert.Equal(_typed, fixture.Cli.ProcessLauncher.Environment["STRIPE_KEY"]);
+        Assert.Equal(ExitCode.Success, fixture.Run("project", "export", "billing", "--reveal", "--stdout"));
+        Assert.Equal(_typed, fixture.Cli.Exported()["STRIPE_KEY"]);
 
         Assert.Equal(1, HistoryOf(fixture, "env/billing", "STRIPE_KEY"));
     }

@@ -223,7 +223,6 @@ internal sealed partial class App : Application, IDisposable
                 prompts,
                 () => vaults.KeysBesides(session),
                 vaults.Pairings,
-                () => vaults.UnlockedBesides(session),
                 line: waiting),
             preferences,
             turns,

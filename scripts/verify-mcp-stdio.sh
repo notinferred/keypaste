@@ -5,7 +5,6 @@
 # The in-process tests drive the server through StreamServerTransport, so they never exercise
 # StdioServerTransport or BridgeEntry.RunAsync - and "an MCP client spawns it with redirected stdio and no
 # terminal" is the premise of the entire feature. This is the only place that premise is tested.
-# It is the same gap scripts/verify-run-injection.sh exists to close for `keypaste run`.
 #
 # NEGATIVE CONTROL: a stray line on stdout, a missing tool, a granted credential, a change made with
 # nobody to ask, or a missing audit line each fail this script. These checks must never be skipped or

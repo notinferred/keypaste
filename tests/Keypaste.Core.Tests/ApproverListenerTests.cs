@@ -432,7 +432,7 @@ public sealed class ApproverListenerTests
     {
         var handler = new RecordingHandler();
         await using var host = Host.Start(handler);
-        var request = ApproverProtocol.Encode(new EnvRequest("billing", ["npm"], new string('d', 100_000)) { Vault = "/v", Session = "s" });
+        var request = ApproverProtocol.Encode(Request("env/dev/" + new string('d', 100_000)));
         byte[] oversized = [.. request, (byte)'\n'];
         Assert.True(request.Length > MessageFramer.MaximumPayloadBytes);
 
@@ -454,30 +454,10 @@ public sealed class ApproverListenerTests
             Assert.True(await HungUpAsync(rude), "the owner answered a request past one frame");
         }
 
-        Assert.Empty(handler.Envs);
+        Assert.Empty(handler.Credentials);
 
         await using var polite = await ConnectAsync(host.PipeName);
         Assert.NotNull(await polite.ListAsync(new NamesRequest(["env/**"]), Token));
-    }
-
-    /// <summary>An env set past one frame reaches its runner whole, in the reply only a runner reads, and the connection keeps serving.</summary>
-    [Fact]
-    public async Task AnEnvSetPastOneFrame_ReachesItsRunnerWhole_AndTheConnectionSurvives()
-    {
-        var certificate = new string('c', 1024 * 1024);
-        var handler = new RecordingHandler { Value = certificate };
-        await using var host = Host.Start(handler);
-        await using var client = await ConnectAsync(host.PipeName);
-
-        var reply = await client.ReleaseEnvAsync(new EnvRequest("billing", ["npm", "start"], "/d") { Vault = "/v", Session = "s" }, Token);
-
-        Assert.NotNull(reply);
-        Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
-        Assert.Equal(certificate, Assert.Single(reply.Set.Variables).Value, StringComparer.Ordinal);
-
-        handler.Value = RecordingHandler.Sentinel;
-        Assert.Equal(RecordingHandler.Sentinel, (await client.RequestAsync(Request(), Token))?.Value);
-        Assert.Empty(handler.Disconnections);
     }
 
     /// <summary>Whether the other end closed the pipe: a read that ends, or one the close tore down.</summary>
@@ -763,39 +743,6 @@ public sealed class ApproverListenerTests
         Assert.Contains("does not lock", locked.Reason, StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// 1.0.0's <c>keypaste run --token</c> sends a token-env request, which 1.0.1 removed: it is answered with an env refusal 1.0.0
-    /// prints, saying token runs were removed, rather than a closed connection it would print as an owner that did not answer. The
-    /// handler is never asked, and the connection lives.
-    /// </summary>
-    [Fact]
-    public async Task ATokenRunFrom1_0_0_IsRefusedSayingTokenRunsWereRemoved_AndTheConnectionSurvives()
-    {
-        var handler = new RecordingHandler();
-        await using var host = Host.Start(handler);
-        await using var pipe = new NamedPipeClientStream(
-            ".", host.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-        await pipe.ConnectAsync(Token);
-        using var framer = new MessageFramer(pipe, ownsStream: false);
-        var tokenRun = ApproverFrame.Versioned(
-            """{"kind":"token-env","vault":"/v.kdbx","session":"s1","token":"kpt_abcd_SECRETISH","project":"acme-api","profile":"staging","command":["deploy"],"directory":"/home/me/acme"}""");
-
-        await framer.WriteAsync(tokenRun, Token);
-        var frame = await framer.ReadAsync(Token);
-
-        Assert.NotNull(frame);
-        Assert.True(ApproverProtocol.TryDecode(frame, out EnvReply? reply), $"Expected an env reply, got: {Encoding.UTF8.GetString(frame)}");
-        Assert.Equal(EnvOutcome.NoSession, reply.Set.Outcome);
-        Assert.Equal(ApproverListener.TokenRunsRemoved, reply.Reason);
-        Assert.DoesNotContain("SECRETISH", Encoding.UTF8.GetString(frame), StringComparison.Ordinal);
-        Assert.Empty(handler.Envs);
-        Assert.Empty(handler.Credentials);
-
-        await framer.WriteAsync(ApproverProtocol.Encode(Request()), Token);
-        Assert.NotNull(await framer.ReadAsync(Token));
-        Assert.Empty(handler.Disconnections);
-    }
-
     /// <summary>A listener running on its own pipe, torn down with the test.</summary>
     private sealed class Host : IAsyncDisposable
     {
@@ -850,8 +797,6 @@ public sealed class ApproverListenerTests
         internal const string Sentinel = "sk_live_listener_sentinel";
 
         internal ConcurrentBag<CredentialRequest> Credentials { get; } = [];
-
-        internal ConcurrentBag<EnvRequest> Envs { get; } = [];
 
         internal ConcurrentBag<string> ConnectionIds { get; } = [];
 
@@ -932,14 +877,6 @@ public sealed class ApproverListenerTests
             await HoldUntilWithdrawnAsync(cancellationToken);
 
             return new ItemChangeReply(AuditDecision.Denied, AuditMethod.Cancelled, "withdrawn") { Recorded = true };
-        }
-
-        public ValueTask<EnvReply> ReleaseEnvAsync(EnvRequest request, string connectionId, CancellationToken cancellationToken)
-        {
-            Envs.Add(request);
-
-            return ValueTask.FromResult(
-                new EnvReply(EnvResolved.Released(request.Project, [new EnvVariable("STRIPE_KEY", Value)]), string.Empty));
         }
 
         public void Undelivered(string connectionId, ReadOnlySpan<byte> request, ReadOnlySpan<byte> reply) =>

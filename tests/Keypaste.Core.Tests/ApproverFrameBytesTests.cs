@@ -145,31 +145,6 @@ public sealed class ApproverFrameBytesTests
             Recorded = true,
         })),
 
-        new("EnvRequestFrame", typeof(EnvRequestFrame), () => ApproverProtocol.Encode(
-            new EnvRequest("api", ["npm", "test"], "/home/dev/api")
-            {
-                Vault = _vault,
-                Session = _session,
-                Profile = "dev",
-                Keys = ["API_KEY", "DATABASE_URL"],
-                Ids = ["k1", null],
-                FileLines = ["API_KEY=", "DATABASE_URL="],
-                Launch = "npm test",
-                Folder = "/home/dev/api",
-                SealedFile = _sealed,
-            })),
-        new("EnvReplyFrame.released", typeof(EnvReplyFrame), () => ApproverProtocol.Encode(
-            new EnvReply(
-                EnvResolved.Released("api", [new EnvVariable("DATABASE_URL", "postgres://dev:fake@localhost/api")], "dev")
-                    .WithWarnings([new EnvReferenceWarning("API_KEY", "{REF:P@T:api}", "names a title two items share", "{REF:P@I:0123456789ABCDEF0123456789ABCDEF}")])
-                    .WithLacks(["STRIPE_KEY"]),
-                string.Empty))),
-        new("EnvReplyFrame.refused", typeof(EnvReplyFrame), () => ApproverProtocol.Encode(
-            new EnvReply(EnvResolved.Refused("api", EnvOutcome.Unusable, [new EnvProblem("API_KEY", "is empty")], "dev"), "'api/dev' cannot be used: API_KEY is empty")
-            {
-                Refusal = AuditMethod.Failed,
-            })),
-
         new("AttachedFrame.lock", typeof(AttachedFrame), () => ApproverProtocol.Encode(new LockRequest { Vault = _vault, Session = _session })),
         new("AttachedFrame.browserLock", typeof(AttachedFrame), () => ApproverProtocol.Encode(new BrowserLockRequest { Vault = _vault, Session = _session })),
         new("LockReplyFrame", typeof(LockReplyFrame), () => ApproverProtocol.Encode(new LockReply(true, "locked"))),
@@ -325,14 +300,7 @@ public sealed class ApproverFrameBytesTests
             _github,
             SecretRecipe.For(new PasswordRecipe { Length = 20, Alphabet = PasswordAlphabet.Lowercase | PasswordAlphabet.Digits })))),
         new("EditRequestFrame.field-rm", typeof(EditRequestFrame), () => Edit(new RemoveField("Work/Cloud/GitHub", "Recovery code"))),
-        new("EditRequestFrame.env-set", typeof(EditRequestFrame), () => ApproverProtocol.Encode(
-            new EditRequest(new EnvSetKey("api", "dev", "API_KEY", "Work/Projects/api", NewSecret.Of("sk_test_fake")))
-            {
-                Vault = _vault,
-                Session = _session,
-                Folder = "/home/dev/api",
-                SealedFile = _sealed,
-            })),
+        new("EditRequestFrame.env-set", typeof(EditRequestFrame), () => Edit(new EnvSetKey("api", "dev", "API_KEY", "Work/Projects/api", NewSecret.Of("sk_test_fake")))),
         new("EditRequestFrame.env-rm", typeof(EditRequestFrame), () => Edit(new EnvRemoveKey("api", "dev", "API_KEY", "Work/Projects/api"))),
         new("EditRequestFrame.env-pull", typeof(EditRequestFrame), () => Edit(new EnvPullFile("api", "dev", "Work/Projects/api", "API_KEY=sk_test_fake\n"))),
         new("EditRequestFrame.env-tag", typeof(EditRequestFrame), () => Edit(new TagItem("api", "dev", "Work/Cloud/GitHub", Tagging: true))),
@@ -472,11 +440,6 @@ public sealed class ApproverFrameBytesTests
         new("BrowserCodeReplyFrame", typeof(BrowserCodeReplyFrame), () => ApproverProtocol.Encode(
             new BrowserCodeReply(BrowserOutcome.Done, string.Empty) { Code = "123456", ContinueSite = "github.com", ContinueSeconds = 120 })),
 
-        new("ShellRequestFrame.load", typeof(ShellRequestFrame), () => ApproverProtocol.Encode(ShellLoad())),
-        new("ShellRequestFrame.alive", typeof(ShellRequestFrame), () => ApproverProtocol.EncodeAlive(ShellLoad())),
-        new("ShellAliveReplyFrame", typeof(ShellAliveReplyFrame), () => ApproverProtocol.Encode(new ShellAliveReply(true, string.Empty))),
-        new("ShellAliveReplyFrame.changed", typeof(ShellAliveReplyFrame), () => ApproverProtocol.Encode(new ShellAliveReply(true, string.Empty) { Changed = true })),
-
         new("AttachmentPartRequestFrame", typeof(AttachmentPartRequestFrame), () => ApproverProtocol.Encode(
             new AttachmentPartRequest(96, 48, _sealed) { Vault = _vault, Session = _session })),
         new("AttachmentPartReplyFrame", typeof(AttachmentPartReplyFrame), () => ApproverProtocol.Encode(
@@ -498,10 +461,6 @@ public sealed class ApproverFrameBytesTests
                 },
                 AuditMethod.LookedUp,
                 string.Empty))),
-        new("LinkFolderRequestFrame", typeof(LinkFolderRequestFrame), () => ApproverProtocol.Encode(
-            new LinkFolderRequest("/home/dev/api", "api") { Vault = _vault, Session = _session, File = _sealed })),
-        new("LinkFolderReplyFrame", typeof(LinkFolderReplyFrame), () => ApproverProtocol.Encode(
-            new LinkFolderReply(true, AuditMethod.Prompt, string.Empty) { Project = "api", Allowed = true, Literals = 2, Rewrote = "DB" })),
     ];
 
     public static TheoryData<string> CaseNames => new(_cases.Select(frame => frame.Name));
@@ -571,17 +530,6 @@ public sealed class ApproverFrameBytesTests
                 CreatesItem = true,
                 Project = "api",
             },
-        };
-
-    private static ShellLoadRequest ShellLoad() =>
-        new("api", "dev", "/home/dev/api", ShellKind.Zsh, 4242)
-        {
-            Vault = _vault,
-            Session = _session,
-            ShellStart = 1764581400,
-            FileLines = ["API_KEY="],
-            Folder = "/home/dev/api",
-            SealedFile = _sealed,
         };
 
     private static HashSet<Type> ContextFrameTypes() =>

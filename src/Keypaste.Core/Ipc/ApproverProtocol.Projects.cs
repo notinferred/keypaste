@@ -8,7 +8,7 @@ using static Keypaste.Core.Ipc.ApproverWire;
 
 namespace Keypaste.Core.Ipc;
 
-// A terminal's project commands while the app has the vault open: names, never a value, and the link of a folder to a project.
+// A terminal's project commands while the app has the vault open: names, never a value.
 public static partial class ApproverProtocol
 {
     /// <summary>Encodes a question about the vault's projects.</summary>
@@ -37,30 +37,10 @@ public static partial class ApproverProtocol
                 Wire.ProjectNamesReplyFrame);
     }
 
-    /// <summary>Encodes a request to link a folder.</summary>
-    /// <param name="request">The folder, its file and the project.</param>
-    /// <returns>The frame's bytes, without a delimiter.</returns>
-    public static byte[] Encode(LinkFolderRequest request)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        return JsonSerializer.SerializeToUtf8Bytes(new LinkFolderRequestFrame(request), Wire.LinkFolderRequestFrame);
-    }
-
-    /// <summary>Encodes whether a folder was linked.</summary>
-    /// <param name="reply">What was done.</param>
-    /// <returns>The frame's bytes, without a delimiter.</returns>
-    public static byte[] Encode(LinkFolderReply reply)
-    {
-        ArgumentNullException.ThrowIfNull(reply);
-
-        return JsonSerializer.SerializeToUtf8Bytes(new LinkFolderReplyFrame(reply), Wire.LinkFolderReplyFrame);
-    }
-
     /// <summary>Decodes a question about the vault's projects.</summary>
     /// <param name="frame">The frame's bytes.</param>
-    /// <param name="request">The decoded request, its project still to be found by the owner.</param>
-    /// <returns><see langword="true"/> when the frame was well formed, naming its project at most one way and its stages as pairs.</returns>
+    /// <param name="request">The decoded request.</param>
+    /// <returns><see langword="true"/> when the frame was well formed, naming its stages as pairs.</returns>
     public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out ProjectNamesRequest? request)
     {
         request = null;
@@ -70,8 +50,6 @@ public static partial class ApproverProtocol
             || !TryOptionalString(root, "project", out var project)
             || !TryOptionalString(root, "stage", out var stage)
             || !TryOptionalString(root, "other", out var other)
-            || !TrySealedFile(root, out var folder, out var file)
-            || (project is not null && file is not null)
             || (stage is null) != (other is null)
             || (stage is not null && !(EnvProfileNames.IsValid(stage, out _) && EnvProfileNames.IsValid(other!, out _))))
         {
@@ -82,8 +60,6 @@ public static partial class ApproverProtocol
         {
             Vault = vault,
             Session = session,
-            Folder = folder,
-            SealedFile = file,
             UnderAgent = TrueOnly(root, "under_agent"),
         };
         return true;
@@ -129,68 +105,6 @@ public static partial class ApproverProtocol
             }
 
             reply = new ProjectNamesReply(new ProjectReading(projects) { Keys = keys, Comparisons = comparisons, Warnings = warnings }, known, reason);
-            return true;
-        }
-    }
-
-    /// <summary>Decodes a request to link a folder.</summary>
-    /// <param name="frame">The frame's bytes.</param>
-    /// <param name="request">The decoded request.</param>
-    /// <returns><see langword="true"/> when the frame named a full folder path a prompt can show, and a project or a file.</returns>
-    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out LinkFolderRequest? request)
-    {
-        request = null;
-
-        if (!TryAttached(frame, LinkFolderKind, out var vault, out var session, out var root)
-            || !TryString(root, "folder", out var folder)
-            || folder.Length > EnvRequestRules.MaximumDirectoryLength
-            || !Path.IsPathFullyQualified(folder)
-            || !TryOptionalString(root, "project", out var project)
-            || !TryFile(root, "file", out var file)
-            || (project is null && file is null))
-        {
-            return false;
-        }
-
-        request = new LinkFolderRequest(folder, project) { Vault = vault, Session = session, File = file };
-        return true;
-    }
-
-    /// <summary>Decodes whether a folder was linked.</summary>
-    /// <param name="frame">The frame's bytes.</param>
-    /// <param name="reply">The decoded reply.</param>
-    /// <returns><see langword="true"/> when the frame was a well-formed reply.</returns>
-    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out LinkFolderReply? reply)
-    {
-        reply = null;
-
-        if (!TryParse(frame, out var document))
-        {
-            return false;
-        }
-
-        using (document)
-        {
-            var root = document.RootElement;
-
-            if (!IsKind(root, LinkFolderKind)
-                || !TryBoolean(root, "linked", out var linked)
-                || !TryInteger(root, "method", out var method)
-                || !TryString(root, "reason", out var reason)
-                || !TryString(root, "project", out var project)
-                || !TryInteger(root, "literals", out var literals)
-                || !TryString(root, "rewrote", out var rewrote))
-            {
-                return false;
-            }
-
-            reply = new LinkFolderReply(linked, Enum.IsDefined((AuditMethod)method) ? (AuditMethod)method : AuditMethod.Failed, reason)
-            {
-                Project = project,
-                Allowed = TrueOnly(root, "allowed"),
-                Literals = literals,
-                Rewrote = rewrote,
-            };
             return true;
         }
     }
@@ -288,8 +202,6 @@ internal sealed class ProjectNamesRequestFrame(ProjectNamesRequest request)
     public string? Stage => request.Question.Stages?.A;
     public string? Other => request.Question.Stages?.B;
     public bool? UnderAgent => request.UnderAgent ? true : null;
-    public string? Folder => request.Folder;
-    public string? SealedFile => request.SealedFile is { } bytes ? Convert.ToBase64String(bytes) : null;
 }
 
 internal sealed class ProjectNamesReplyFrame(ProjectNamesReply reply)
@@ -340,26 +252,3 @@ internal sealed class DifferenceRow(EnvDiffLine line)
     public string? Detail => line.Detail;
 }
 
-internal sealed class LinkFolderRequestFrame(LinkFolderRequest request)
-{
-    public int V { get; } = ApproverWire.Version;
-    public string Kind { get; } = ApproverWire.LinkFolderKind;
-    public string Vault => request.Vault;
-    public string Session => request.Session;
-    public string Folder => request.Folder;
-    public string? Project => request.Project;
-    public string? File => request.File is { } bytes ? Convert.ToBase64String(bytes) : null;
-}
-
-internal sealed class LinkFolderReplyFrame(LinkFolderReply reply)
-{
-    public int V { get; } = ApproverWire.Version;
-    public string Kind { get; } = ApproverWire.LinkFolderKind;
-    public bool Linked => reply.Linked;
-    public int Method => (int)reply.Method;
-    public string Reason => reply.Reason;
-    public string Project => reply.Project;
-    public bool? Allowed => reply.Allowed ? true : null;
-    public int Literals => reply.Literals;
-    public string Rewrote => reply.Rewrote;
-}

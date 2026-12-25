@@ -1,4 +1,3 @@
-using System.Text;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -291,11 +290,6 @@ public sealed class CustomFieldReleaseTests : IDisposable
         Assert.False(KpReferences.TryParse("kp:///api/OpenAI#Recovery%20codes", out _, out var error));
         Assert.Equal($"'Recovery%20codes' is not a field; use {CredentialFields.Rule}", error);
         Assert.False(KpReferences.TryParse("kp:///api/OpenAI#otp", out _, out _));
-
-        var refused = Resolve("CODES=kp:///api/OpenAI#Recovery%20codes\n");
-        Assert.Equal(EnvOutcome.Invalid, refused.Outcome);
-        Assert.Empty(refused.Variables);
-        AssertNoSentinel(refused.Refusal + string.Concat(refused.Problems.Select(problem => problem.Reason)));
     }
 
     [Fact]
@@ -355,7 +349,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
 
     private EnvResolved Resolve(string text)
     {
-        _ = EnvReferenceFile.TryParse(Encoding.UTF8.GetBytes(text), out var document);
+        var document = ReferenceDocuments.Of(text);
         return EnvReferenceResolution.Resolve(_vault, document, new ManualClock());
     }
 
