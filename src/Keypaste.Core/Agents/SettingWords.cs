@@ -79,6 +79,7 @@ public static class SettingWords
 
         return place switch
         {
+            { Fields: { } fields } => [new Word(Fields(fields))],
             { Item: { } item } => [new Word(ShownName.Of(itemName?.Invoke(item) ?? "an item that is gone"), IsName: true)],
             { Names: { Stage: { } environment } names } => [new Word(ShownName.Of(names.Project), IsName: true), new Word($" {ShownName.Of(environment)}")],
             { Names: { } names } => [new Word(ShownName.Of(names.Project), IsName: true), new Word(", all environments")],
@@ -91,6 +92,18 @@ public static class SettingWords
             _ => [new Word("Everything it can see")],
         };
     }
+
+    /// <summary>A group of fields keypaste 1.0.2 had one rule for.</summary>
+    /// <param name="fields">The group.</param>
+    /// <returns>The words.</returns>
+    public static string Fields(FieldGroup fields) => fields switch
+    {
+        FieldGroup.Passwords => "Passwords",
+        FieldGroup.ProjectKeys => "Project keys",
+        FieldGroup.CardFields => "Card fields",
+        FieldGroup.IdentityFields => "Identity fields",
+        _ => "Custom fields",
+    };
 
     /// <summary>When a sentence ends, after "Until".</summary>
     /// <param name="end">The end, or null for none.</param>

@@ -15,6 +15,21 @@ internal sealed record AccessSpot(string Name, string? Project, StageKind Stage,
 
     /// <summary>The field asked for.</summary>
     internal RequestSubject Field { get; init; } = RequestSubject.OfField("password");
+
+    /// <summary>What that field stands for beside the others tried there, such as <c>passwords</c>, or nothing where one stands for all.</summary>
+    internal string Part { get; init; } = string.Empty;
+
+    /// <summary>Whether it stands for all of an item nothing is said of, rather than for a field something is.</summary>
+    internal bool IsRest { get; init; }
+
+    /// <summary>A field in no group that nothing is said of, or null where something is said of each.</summary>
+    internal RequestSubject? Plain { get; init; } = RequestSubject.OfField("username");
+
+    /// <summary>The kind of item to be made.</summary>
+    internal ItemKind Kind { get; init; }
+
+    /// <summary>The place, whatever is asked for there.</summary>
+    internal AccessSpot Whole => this with { Field = RequestSubject.OfField("password"), Part = string.Empty, Kind = ItemKind.None };
 }
 
 /// <summary>One request a page tries, and the engine's answer to it.</summary>
@@ -43,6 +58,7 @@ internal sealed class AccessRows
     private static readonly RuledType[] _named = [.. RuledType.All.Where(kind => kind.NamedOnly)];
     private static readonly AccessActions[] _uses = [AccessActions.Commands, AccessActions.WebRequests];
     private static readonly RequestSubject[] _fields = [RequestSubject.OfField("password"), RequestSubject.OfField("username"), RequestSubject.OfField("url")];
+    private static readonly RequestSubject _custom = RequestSubject.OfField("keypaste-any-field");
 
     private readonly LinkedAccess _access;
     private readonly LinkedAccess _seeing;
@@ -51,6 +67,7 @@ internal sealed class AccessRows
     private readonly DateTimeOffset _now;
     private readonly Func<string, string?> _itemName;
     private readonly IReadOnlyList<RuledType> _kinds;
+    private readonly RuledType? _rest;
 
     internal AccessRows(IAccessReader reader, LinkedAccess access, Who who, bool isAlone, DateTimeOffset now, Func<string, string?> itemName, IReadOnlyList<AccessSpot>? spots = null, AccessPlace? also = null)
     {
@@ -61,7 +78,8 @@ internal sealed class AccessRows
 
         // A kind nothing is said of stands for all of those.
         var ruled = Said.Select(sentence => sentence.Kind).OfType<RuledType>().Where(kind => !kind.NamedOnly).Distinct().ToList();
-        _kinds = [RuledType.All.Where(kind => !kind.NamedOnly).OrderBy(kind => kind != _secret).FirstOrDefault(kind => !ruled.Contains(kind), _secret), .. ruled, .. _named];
+        _rest = RuledType.All.Where(kind => !kind.NamedOnly).OrderBy(kind => kind != _secret).Where(kind => !ruled.Contains(kind)).Cast<RuledType?>().FirstOrDefault();
+        _kinds = [.. _rest is { } rest ? [rest] : (IEnumerable<RuledType>)[], .. ruled, .. _named];
     }
 
     /// <summary>Every action.</summary>
@@ -110,7 +128,7 @@ internal sealed class AccessRows
     internal IReadOnlyList<AccessRow> Own(AccessActions action) => Read(action,
     [
         .. Exact(action, withWide: true).Select(scope => action == AccessActions.Use ? scope
-            : scope with { Name = [new Word(NameOf(action)), .. scope is { Kinds.Count: 0, Place: { Stages: null } place } && IsWide(place) ? [] : (IEnumerable<Word>)[new Word(" in "), .. scope.Name]] }),
+            : scope with { Name = [new Word(NameOf(action)), .. scope is { Kinds.Count: 0, Place: { Stages: null } place } && IsWide(place) ? [] : InPlace(scope.Place, scope.Name)] }),
     ]);
 
     /// <summary>Whether a request is one a row names, and no more exact row does.</summary>
@@ -136,11 +154,11 @@ internal sealed class AccessRows
     /// <summary>Whether two places are one, whatever they were called.</summary>
     internal static bool IsSame(AccessPlace one, AccessPlace other) =>
         one.InSight == other.InSight && one.Project == other.Project && one.Stage == other.Stage && one.Stages == other.Stages
-        && one.Folder == other.Folder && one.Item == other.Item && Equals(one.Field, other.Field) && one.Pattern == other.Pattern
+        && one.Folder == other.Folder && one.Item == other.Item && one.Fields == other.Fields && Equals(one.Field, other.Field) && one.Pattern == other.Pattern
         && (one.Project is not null || Equals(one.Names, other.Names));
 
     /// <summary>Whether a place is a whole vault or more, or every environment of a kind.</summary>
-    internal static bool IsWide(AccessPlace place) => place is { Project: null, Names: null, Folder: null, Item: null, Pattern: null };
+    internal static bool IsWide(AccessPlace place) => place is { Project: null, Names: null, Folder: null, Item: null, Fields: null, Pattern: null };
 
     private AccessPlace Seen => new() { Vault = _access.Vault, InSight = true };
 
@@ -152,16 +170,39 @@ internal sealed class AccessRows
 
     private AccessRequest Request(LinkedAccess access, AccessSpot spot, AccessActions action, RuledType kind) => spot.Item is { } item
         ? access.Request(_who, action, item, spot.Field, kind)!
-        : access.RequestForNewItem(_who, action, spot.Field, kind, spot.Tag is { } tag ? [tag] : [], spot.Folder is { } folder ? [folder] : []);
+        : access.RequestFor(_who, action, new MappedItem(string.Empty, null, spot.Tag is { } tag ? [tag] : [], spot.Folder is { } folder ? [folder] : []) { Kind = spot.Kind }, spot.Field, kind);
 
     private IReadOnlyList<AccessSpot> SpotsOf(IReadOnlyList<AskedPlace> places, IReadOnlyList<AccessPlace> said)
     {
         // Projects nothing is said of all get the same, so two spots stand for them, however many the vault has.
         var isEachTried = said.Any(place => place.Project is null && place.Names is { } names && !places.Any(held => IsNamed(held, names)));
-        return Spotted([.. places.Where(held => isEachTried || said.Any(place => place.Project == held.ProjectId || (place.Names is { } names && IsNamed(held, names))))], said);
+        var spots = Spotted([.. places.Where(held => isEachTried || said.Any(place => place.Project == held.ProjectId || (place.Names is { } names && IsNamed(held, names))))], said);
+        return said.Any(place => place.Fields is not null) ? [.. spots.SelectMany(Parted)] : spots;
 
         static bool IsNamed(AskedPlace held, ProjectNames names) => string.Equals(held.Project, names.Project, StringComparison.OrdinalIgnoreCase);
     }
+
+    // A group of fields has an answer of its own, so one field of each is tried in every place, the one in no group first.
+    private IEnumerable<AccessSpot> Parted(AccessSpot spot)
+    {
+        var made = spot.Item is { } item ? _access.Request(_who, AccessActions.Commands, item, spot.Field, _secret)?.JudgedIn[0] : null;
+        var isInProject = made is null ? spot.Tag is not null : made.In is not null;
+
+        // A field something is said of has its own spot beside these.
+        return spot is { Item: not null, IsRest: false } ? [spot] :
+        [
+            .. spot.Plain is { } plain ? [spot with { Field = plain, Part = "other fields" }] : (IEnumerable<AccessSpot>)[],
+            .. spot.Field == _fields[0] ? [spot with { Part = Lower(FieldGroup.Passwords) }] : (IEnumerable<AccessSpot>)[],
+            spot with { Field = _custom, Part = Lower(isInProject ? FieldGroup.ProjectKeys : made?.Item.Kind switch { ItemKind.Card => FieldGroup.CardFields, ItemKind.Identity => FieldGroup.IdentityFields, _ => FieldGroup.CustomFields }) },
+            .. isInProject || made is not null ? (IEnumerable<AccessSpot>)[] :
+            [
+                spot with { Field = _custom, Kind = ItemKind.Card, Part = Lower(FieldGroup.CardFields) },
+                spot with { Field = _custom, Kind = ItemKind.Identity, Part = Lower(FieldGroup.IdentityFields) },
+            ],
+        ];
+    }
+
+    private static string Lower(FieldGroup fields) => SettingWords.Fields(fields).ToLowerInvariant();
 
     private IReadOnlyList<AccessSpot> Spotted(IReadOnlyList<AskedPlace> places, IReadOnlyList<AccessPlace> said) =>
     [
@@ -183,7 +224,7 @@ internal sealed class AccessRows
 
         var fields = said.Select(place => place.Field).OfType<RequestSubject>().Distinct().ToList();
         return fields.Append(_fields.First(field => !fields.Contains(field)))
-            .Select(field => new AccessSpot(Word.Join(NamedItem(said.Key, fields.Contains(field) ? field : null)), null, StageKind.Any, null) { Item = said.Key, Field = field });
+            .Select(field => new AccessSpot(Word.Join(NamedItem(said.Key, fields.Contains(field) ? field : null)), null, StageKind.Any, null) { Item = said.Key, Field = field, IsRest = !fields.Contains(field), Plain = _fields[1..].FirstOrDefault(each => !fields.Contains(each)) });
     }
 
     private static string TagOf(string project, string environment) => ProjectTag.TryFor(project, environment, out var tag, out _) ? tag : throw new ArgumentException("a project no tag can name", nameof(project));
@@ -232,11 +273,14 @@ internal sealed class AccessRows
                 if (withWide || !isWhole || !IsShownWide(by, about))
                 {
                     var place = Named(by);
-                    yield return new Scope(isWhole ? place : [new Word(actions == AccessActions.Commands ? "Run commands" : "Send web requests"), .. IsWide(by.Place) && by is { Kind: null, Place.Stages: null } ? [] : (IEnumerable<Word>)[new Word(" in "), .. place]], actions, by.Place, by.Kind is { } kind ? [kind] : []) { By = by };
+                    yield return new Scope(isWhole ? place : [new Word(actions == AccessActions.Commands ? "Run commands" : "Send web requests"), .. IsWide(by.Place) && by is { Kind: null, Place.Stages: null } ? [] : InPlace(by.Place, place)], actions, by.Place, by.Kind is { } kind ? [kind] : []) { By = by };
                 }
             }
         }
     }
+
+    private static IEnumerable<Word> InPlace(AccessPlace place, IReadOnlyList<Word> name) =>
+        place.Fields is { } fields ? [new Word($" for {Lower(fields)}")] : [new Word(" in "), .. name];
 
     // Making that a sentence allows or refuses along with using is what the row for using says.
     private static bool Speaks(AccessSentence sentence, AccessActions about) =>
@@ -260,7 +304,7 @@ internal sealed class AccessRows
             End = scope.By?.End,
             IsOwn = scope.By is not null,
             IsGeneral = scope.IsGeneral,
-            IsWide = IsWide(scope.Place),
+            IsWide = scope.Place.Fields is not null || IsWide(scope.Place),
             Placed = [.. (scope.Kinds.Count == 0 ? [null] : scope.Kinds.Cast<RuledType?>()).SelectMany(kind => _access.Placed(_who, scope.Place, kind))],
         })];
 
@@ -282,9 +326,11 @@ internal sealed class AccessRows
             return row;
         }
 
-        // A never for one place says it there. Then what decides both ways of using a key stands for the row before what decides one.
-        var open = its.FindAll(probe => !rows.Exists(other => other is { IsOwn: true, Kinds.Count: 0, Answer: AccessRule.Block } && Rank(other.Place) > Rank(row.Place) && Covers(other, probe, isNever: true)));
-        var first = open.Find(probe => ByOf(row, probe) is not { } by || by.Actions.HasFlag(row.Actions)) ?? open.FirstOrDefault() ?? its[0];
+        // A never for one place says it there, and so does any answer for a group of fields. Then what decides both ways of using a key stands for the row before what decides one.
+        var open = its.FindAll(probe => !rows.Exists(other => other is { IsOwn: true, Kinds.Count: 0 } && (other.Answer == AccessRule.Block || other.Place.Fields is not null) && Rank(other.Place) > Rank(row.Place) && Covers(other, probe, other.Answer == AccessRule.Block)));
+        // What nothing is said of stands for it before a project, an item or a kind something is.
+        var plain = Narrowed(Narrowed(open, probe => probe.Kind == _rest), probe => probe.Spot is { Project: null, Item: null, Folder: null });
+        var first = plain.Find(probe => ByOf(row, probe) is not { } by || by.Actions.HasFlag(row.Actions)) ?? plain.FirstOrDefault() ?? its[0];
         var answer = row.IsOwn && its.Exists(probe => AnswerOf(row, probe) == row.Answer) ? row.Answer
             : row.IsGeneral ? AnswerOf(row, first)
             : LinkedAccess.Strictest(its.Select(probe => DecidedOf(row, probe))).Answer;
@@ -299,6 +345,8 @@ internal sealed class AccessRows
             AsksOnce = row is { IsGeneral: true, Actions: AccessActions.Use, Place.Stages: StageKind.Development or StageKind.Production } && answer == AccessRule.Ask && !(isGiven && AsksEachTime(by!)),
             FollowsUse = row is { IsGeneral: true, Actions: AccessActions.Make } && its.TrueForAll(probe => (ByOf(row, probe) is not { IsDefault: false } said || (said.Actions & AccessActions.Use) != 0) && AnswerOf(row, probe) == UseOf(probe)),
         };
+
+        static List<AccessProbe> Narrowed(List<AccessProbe> all, Predicate<AccessProbe> isPlain) => all.FindAll(isPlain) is { Count: > 0 } some ? some : all;
 
         AccessRule UseOf(AccessProbe probe) => LinkedAccess.Strictest(_uses.Select(use => Request(row.IsWide ? _seeing : _access, probe.Spot, use, probe.Kind).Decide(_now))).Answer;
     }
@@ -334,8 +382,10 @@ internal sealed class AccessRows
         var others = its.Where(probe => AnswerOf(row, probe) != row.Answer).ToHashSet();
         List<string> names = [];
 
-        Whole(its.GroupBy(probe => probe.Kind).ToList(), kind => kind.Shown);
-        Whole(its.GroupBy(probe => probe.Action).ToList(), action => action == AccessActions.Commands ? "commands" : "web requests");
+        Whole(its.GroupBy(probe => probe.Kind).ToList(), KindOf);
+        Whole(its.GroupBy(probe => probe.Spot.Part, StringComparer.Ordinal).ToList(), part => part);
+        Whole(its.GroupBy(probe => probe.Action).ToList(), WayOf);
+        Whole(its.GroupBy(probe => (probe.Action, probe.Spot.Part)).ToList(), one => one.Part.Length > 0 ? $"{WayOf(one.Action)} for {one.Part}" : string.Empty);
 
         if (row.IsWide)
         {
@@ -343,8 +393,9 @@ internal sealed class AccessRows
             Whole([.. its.Where(probe => probe.Spot.Project is not null).GroupBy(probe => probe.Spot.Project, StringComparer.Ordinal)], project => ShownName.Of(project!), isSplit: true);
         }
 
-        Whole(its.GroupBy(probe => probe.Spot).ToList(), NameOfSpot, isSplit: true);
-        names.AddRange(others.GroupBy(probe => probe.Spot).SelectMany(spot => spot.GroupBy(probe => probe.Kind).Select(kind => $"{kind.Key.Shown} in {NameOfSpot(spot.Key)}")));
+        Whole(its.GroupBy(probe => probe.Spot.Whole).ToList(), NameOfSpot, isSplit: true);
+        Whole(its.GroupBy(probe => probe.Spot).ToList(), spot => spot.Part.Length > 0 ? $"{spot.Part} in {NameOfSpot(spot)}" : NameOfSpot(spot), isSplit: true);
+        names.AddRange(others.GroupBy(probe => (probe.Spot, probe.Kind)).Select(left => NameOfLeft(left.Key.Spot, left.Key.Kind, [.. left.Select(probe => probe.Action).Distinct()])));
         return names.Distinct(StringComparer.Ordinal).ToList() switch
         {
             [] => string.Empty,
@@ -363,6 +414,19 @@ internal sealed class AccessRows
             }
         }
 
+        // A kind nothing is said of was tried for all of those, so its own name would say too little.
+        string KindOf(RuledType kind) => kind == _rest ? "other kinds of value" : kind.Shown;
+
+        static string WayOf(AccessActions action) => action == AccessActions.Commands ? "commands" : "web requests";
+
+        string NameOfLeft(AccessSpot spot, RuledType kind, AccessActions[] ways)
+        {
+            var what = (kind == _rest, spot.Part) switch { (true, var part) => part, (false, "") => KindOf(kind), (false, var part) => $"{KindOf(kind)} among {part}" };
+            var way = ways.Length == 1 && ways[0] != row.Actions ? WayOf(ways[0]) : string.Empty;
+            var named = way.Length > 0 && what.Length > 0 ? $"{way} for {what}" : way + what;
+            return named.Length > 0 ? $"{named} in {NameOfSpot(spot)}" : NameOfSpot(spot);
+        }
+
         string NameOfSpot(AccessSpot spot) => spot.Project is { } project && row.IsWide ? $"{ShownName.Of(project)} {spot.Name}" : spot.Name;
 
         // A row about something narrower says it already.
@@ -372,10 +436,11 @@ internal sealed class AccessRows
 
     private static int Rank(AccessPlace place) => place switch
     {
-        { Field: not null } => 5,
-        { Item: not null } => 4,
-        { Folder: not null } or { Stage: not null } => 3,
-        { Project: not null } or { Names: not null } or { Pattern: not null } => 2,
+        { Field: not null } => 6,
+        { Item: not null } => 5,
+        { Folder: not null } or { Stage: not null } => 4,
+        { Project: not null } or { Names: not null } or { Pattern: not null } => 3,
+        { Fields: not null } => 2,
         { Stages: not null } => 1,
         _ => 0,
     };
