@@ -43,7 +43,9 @@ internal sealed partial class KeePassInterop
     /// The fields of an item that are values of a project, each with whether its key's mark reaches it: marked in every project the item is in,
     /// and on an item of that project's own, never a login another app or the person put in it.
     /// </summary>
-    private Dictionary<string, bool> ProjectValuesOf(PwEntry entry)
+    /// <param name="entry">The item.</param>
+    /// <param name="marks">The marked keys looked up so far in one read of many items, by project, so each project's are looked up once.</param>
+    private Dictionary<string, bool> ProjectValuesOf(PwEntry entry, Dictionary<string, IReadOnlySet<string>>? marks = null)
     {
         var projects = ProjectsOf(entry);
         Dictionary<string, bool> values = new(StringComparer.Ordinal);
@@ -54,7 +56,7 @@ internal sealed partial class KeePassInterop
         }
 
         var groups = NamesOf(entry.ParentGroup);
-        List<IReadOnlySet<string>?> marked = [.. projects.Select(project => EnvConvention.IsHomeGroup(groups, project) ? NotSecretIn(project) : null)];
+        List<IReadOnlySet<string>?> marked = [.. projects.Select(project => EnvConvention.IsHomeGroup(groups, project) ? Marked(project) : null)];
 
         foreach (var (name, _) in VariableFieldsOf(entry, entry.Strings.ReadSafe(PwDefs.TitleField)))
         {
@@ -62,6 +64,9 @@ internal sealed partial class KeePassInterop
         }
 
         return values;
+
+        IReadOnlySet<string> Marked(string project) =>
+            marks is null ? NotSecretIn(project) : marks.TryGetValue(project, out var keys) ? keys : marks[project] = NotSecretIn(project);
     }
 
     /// <summary>Whether a mark shows a field of an item, once the file protects it no longer.</summary>
@@ -83,13 +88,15 @@ internal sealed partial class KeePassInterop
         }
 
         var projects = ProjectsOf(found.Entry);
+        Dictionary<string, IReadOnlySet<string>> marks = new(StringComparer.Ordinal);
 
         return
         [
             .. from entry in _database.RootGroup.GetEntries(true)
                where entry.Strings.Exists(field) && !IsInBin(entry.ParentGroup) && ProjectsOf(entry).Intersect(projects, StringComparer.Ordinal).Any()
-                   && ProjectValuesOf(entry).GetValueOrDefault(field)
-               from shown in ShownFieldsOf(entry, entry)
+               let values = ProjectValuesOf(entry, marks)
+               where values.GetValueOrDefault(field)
+               from shown in ShownFieldsOf(entry, entry, values)
                where string.Equals(shown.Name, field, StringComparison.Ordinal) && !shown.IsProtected
                select (entry.Uuid.ToHexString(), shown.Type ?? FieldType.Text),
         ];
@@ -131,10 +138,11 @@ internal sealed partial class KeePassInterop
     /// </summary>
     /// <param name="entry">The item or one of its revisions.</param>
     /// <param name="item">The item, whose place and tags decide for each of its revisions.</param>
-    private List<EntryField> ShownFieldsOf(PwEntry entry, PwEntry item)
+    private List<EntryField> ShownFieldsOf(PwEntry entry, PwEntry item) => ShownFieldsOf(entry, item, ProjectValuesOf(item));
+
+    private static List<EntryField> ShownFieldsOf(PwEntry entry, PwEntry item, Dictionary<string, bool> values)
     {
         List<EntryField> fields = FieldsOf(entry);
-        var values = ProjectValuesOf(item);
 
         if (!ReferenceEquals(entry, item))
         {
