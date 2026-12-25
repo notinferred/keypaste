@@ -840,14 +840,14 @@ public static partial class ApproverProtocol
         }
     }
 
-    /// <summary>Encodes a change to this computer's agent rules.</summary>
-    /// <param name="request">The change, and the attachment it is made under.</param>
+    /// <summary>Encodes a request to start a vault's agent rules over.</summary>
+    /// <param name="request">The attachment it is made under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
-    public static byte[] Encode(RulesChangeRequest request)
+    public static byte[] Encode(StartOverRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return JsonSerializer.SerializeToUtf8Bytes(new RulesChangeRequestFrame(request), Wire.RulesChangeRequestFrame);
+        return JsonSerializer.SerializeToUtf8Bytes(new StartOverRequestFrame(request), Wire.StartOverRequestFrame);
     }
 
     /// <summary>Encodes what became of a change to the agent rules.</summary>
@@ -864,19 +864,18 @@ public static partial class ApproverProtocol
             : JsonSerializer.SerializeToUtf8Bytes(new RulesChangeReplyFrame(reply with { Reason = Oversized }), Wire.RulesChangeReplyFrame);
     }
 
-    /// <summary>Decodes a change to the agent rules.</summary>
+    /// <summary>Decodes a request to start a vault's agent rules over.</summary>
     /// <param name="frame">The frame's bytes.</param>
     /// <param name="request">The decoded request.</param>
-    /// <returns><see langword="true"/> when the frame was a well-formed change naming a valid agent, or none for a change to Every agent.</returns>
-    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out RulesChangeRequest? request)
+    /// <returns><see langword="true"/> when the frame was a well-formed one; no other change to the rules is taken from a terminal.</returns>
+    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out StartOverRequest? request)
     {
         request = TryAttached(frame, RulesKind, out var vault, out var session, out var root)
             && TryString(root, "agent", out var agent)
+            && agent.Length == 0
             && TryString(root, "change", out var word)
-            && TryChange(word, out var change)
-            && (new RulesChangeRequest(agent, change).IsEveryAgent ? agent.Length == 0 : Agents.AgentNames.IsNamed(agent))
-            && TryTarget(root, change, out var target)
-                ? new RulesChangeRequest(agent, change) { Vault = vault, Session = session, Target = target }
+            && string.Equals(word, StartOver, StringComparison.Ordinal)
+                ? new StartOverRequest(vault, session)
                 : null;
 
         return request is not null;
@@ -915,46 +914,6 @@ public static partial class ApproverProtocol
             };
             return true;
         }
-    }
-
-    /// <summary>The most a rules change's target may hold: a category and a rule, or an answer's key.</summary>
-    private const int _maximumTargetLength = 64;
-
-    /// <summary>A change's target: present and short for a set or a forget, ignored by every other change.</summary>
-    private static bool TryTarget(JsonElement root, RulesChangeKind change, out string target)
-    {
-        target = string.Empty;
-
-        if (change is not (RulesChangeKind.Set or RulesChangeKind.Forget))
-        {
-            return true;
-        }
-
-        if (!TryString(root, "target", out var named) || named.Length is 0 or > _maximumTargetLength)
-        {
-            return false;
-        }
-
-        target = named;
-        return true;
-    }
-
-    private static bool TryChange(string word, out RulesChangeKind change)
-    {
-        (var known, change) = word switch
-        {
-            "run-on" => (true, RulesChangeKind.RunOn),
-            "run-off" => (true, RulesChangeKind.RunOff),
-            "remove" => (true, RulesChangeKind.Remove),
-            "set" => (true, RulesChangeKind.Set),
-            "forget" => (true, RulesChangeKind.Forget),
-            "every-run-on" => (true, RulesChangeKind.EveryRunOn),
-            "every-run-off" => (true, RulesChangeKind.EveryRunOff),
-            "start-over" => (true, RulesChangeKind.StartOver),
-            _ => (false, RulesChangeKind.RunOff),
-        };
-
-        return known;
     }
 
     /// <summary>Encodes a terminal's edit.</summary>

@@ -72,6 +72,19 @@ public sealed class SavedUnaskedTests : IDisposable
         Assert.Empty(_owner.Channel.SuppliedPrompts);
     }
 
+    [Fact]
+    public async Task A_never_for_saving_also_refuses_a_save_over_a_key_that_is_there()
+    {
+        Hold();
+        _owner.Rules.Rules = TestRules.Open.Saying(AccessActions.Save, AccessRule.Block).Saying(AccessActions.Replace, AccessRule.Allow);
+
+        var reply = await _owner.SaveAsync(Sent());
+
+        Assert.Equal(AuditMethod.Blocked, reply.Method);
+        Assert.Empty(_owner.Channel.SuppliedPrompts);
+        Assert.Equal(_held, Kept());
+    }
+
     private static SaveRequest Sent() => new() { Project = "acme", Environment = "dev", Key = "STRIPE_KEY", Reason = "a new key", Exposure = ["**"], Value = _sent };
 
     private void Hold()

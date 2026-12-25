@@ -69,8 +69,6 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
 
     internal IReadOnlyList<TableKeyRow> Keys => _keys;
 
-    internal bool HasKeys => _keys.Count > 0;
-
     /// <summary>Whether there is nothing yet, where the page asks for a .env instead.</summary>
     internal bool IsEmpty => _keys.Count == 0 && NewKey is null && Query.Length == 0;
 

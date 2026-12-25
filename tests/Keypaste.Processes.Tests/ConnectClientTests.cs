@@ -32,7 +32,6 @@ public sealed partial class ConnectClientTests
         var session = app.Session;
 
         Assert.True(ToolHome.SameFile(home.Keypaste("use").Trim(), home.Vault), "the first unlock did not choose the vault it unlocked");
-        Assert.DoesNotContain("no keypaste app", home.Keypaste("agents"), StringComparison.Ordinal);
         Assert.Equal("connect", ToolHome.State(app, _claude));
 
         var plan = ToolHome.Say(app, "^preview end", $"connect {_claude}").Preview();

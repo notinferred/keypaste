@@ -172,7 +172,7 @@ public sealed class ItemHandleTests : IDisposable
     {
         Tag("bob", "env:mail");
         Tag("carol", "env:mail");
-        _fixture.Rules.Rules = _fixture.Rules.Rules.Viewing("tag:env:mail");
+        _fixture.Rules.Rules = _fixture.Rules.Rules.Viewing("tag:env:mai*");
         SetRequest Asking(string entry) => Set("services/Forum", entry) with { Items = [new("services/Forum", "MAIL_TOKEN"), new(entry, "MAIL_TOKEN")] };
 
         var one = await _handler.RequestSetAsync(Asking("services/Mail"), "conn-1", Token);

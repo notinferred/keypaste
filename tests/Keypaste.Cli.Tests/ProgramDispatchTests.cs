@@ -18,7 +18,7 @@ public sealed class ProgramDispatchTests
 
     [Theory]
     [InlineData("approve")]
-    [InlineData("agents", "--json")]
+    [InlineData("agents", "rm")]
     [InlineData("agent")]
     [InlineData("--help")]
     [InlineData("policy", "mcp")]

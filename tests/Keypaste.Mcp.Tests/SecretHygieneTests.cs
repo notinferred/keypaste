@@ -92,11 +92,11 @@ public sealed class SecretHygieneTests : IAsyncLifetime
     /// What the agent may do through the first approver: every value asked, and run on. Kept under the label the
     /// <em>operator</em> gave the bridge, never the name the client asserts (THREATS.md T-3).
     /// </summary>
-    private static AgentRules Sees { get; } = AgentRules.Defaults.WithRun(McpHarness.ClientLabel, run: true);
+    private static AgentRules Sees => TestSession.Sees;
 
     /// <summary>What the second approver's rules hold for every agent: every type allowed, so nobody is asked.</summary>
     private static AgentRules AllowsEverything { get; } =
-        Sees.Setting(new TypeRule(null, null, ThisVault: false, Project: null, AccessRule.Ask), AccessRule.Allow, confirmed: true);
+        Sees.Saying(AccessActions.Read, AccessRule.Allow);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

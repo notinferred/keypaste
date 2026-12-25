@@ -46,7 +46,7 @@ internal sealed class TempVault : IDisposable
     /// <summary>The vault file.</summary>
     internal string Path_ { get; }
 
-    /// <summary>Turns run on for agents in <c>agents.toml</c> beside a vault, the home the tests' sessions read, sealed with the vault's key as its owner seals it, so each is listed and may ask to run.</summary>
+    /// <summary>Connects agents in <c>agents.toml</c> beside a vault, the home the tests' sessions read, sealed with the vault's key as its owner seals it, with every item in view.</summary>
     /// <param name="vault">The vault, whose directory is the home.</param>
     /// <param name="agents">The agents' names.</param>
     internal static void Sees(Vault vault, params string[] agents)
@@ -60,10 +60,15 @@ internal sealed class TempVault : IDisposable
             return AgentSave.Saved;
         });
 
-        if (!sealer.TryChange(rules => agents.Aggregate(rules, (known, agent) => known.WithRun(agent, run: true)), out var problem))
+        if (!sealer.TryChange(Connected, out var problem))
         {
             throw new InvalidOperationException(problem);
         }
+
+        AgentRules Connected(AgentRules rules) => agents.Aggregate(rules, (known, agent) => known.Connecting(agent)) with
+        {
+            Sentences = rules.Sentences with { Seen = [.. rules.Sentences.Seen, new SightSentence(AccessStatement.NewId(), Who.AllAgents, AccessPlace.Everywhere, Sight.Shown)] },
+        };
     }
 
     /// <summary>Writes this vault's agent rules file in the fixture's home as a program other than keypaste would.</summary>
@@ -75,7 +80,7 @@ internal sealed class TempVault : IDisposable
         File.WriteAllText(path, text);
     }
 
-    /// <summary>Turns run on for agents beside this fixture's vault, before anything unlocks it.</summary>
+    /// <summary>Connects agents in this fixture's vault, before anything unlocks it.</summary>
     /// <param name="agents">The agents' names; none gives <see cref="Agent"/>.</param>
     internal void Sees(params string[] agents)
     {

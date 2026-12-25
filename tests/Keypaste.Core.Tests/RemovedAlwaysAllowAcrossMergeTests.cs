@@ -29,6 +29,7 @@ public sealed class RemovedAlwaysAllowAcrossMergeTests : IDisposable
     {
         _vault = ClaimedVault.Create(VaultPath, EnvStoreTests.MasterPassword);
         _vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "github", Password = _password });
+        Assert.True(_vault.AddTag(new EntryName("work", "github"), "env:shop"));
         _vault.Save();
         _log = new OwnerLog(_directory);
         _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default);

@@ -93,8 +93,8 @@
       "frame": "{\"v\":3,\"kind\":\"lock\",\"locked\":true,\"reason\":\"locked\"}"
     },
     {
-      "name": "RulesChangeRequestFrame",
-      "frame": "{\"v\":3,\"kind\":\"rules-change\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"agent\":\"claude-code\",\"change\":\"set\",\"target\":\"ask/github\"}"
+      "name": "StartOverRequestFrame",
+      "frame": "{\"v\":3,\"kind\":\"rules-change\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"agent\":\"\",\"change\":\"start-over\",\"target\":\"\"}"
     },
     {
       "name": "RulesChangeReplyFrame",

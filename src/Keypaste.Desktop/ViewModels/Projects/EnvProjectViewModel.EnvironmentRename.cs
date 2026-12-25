@@ -7,7 +7,7 @@ using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
-// An environment renamed in one sheet, which says first when the new name ends its protection.
+// An environment renamed in one sheet.
 internal sealed partial class EnvProjectViewModel
 {
     private StageRename? _environmentRename;
@@ -44,15 +44,6 @@ internal sealed partial class EnvProjectViewModel
 
     internal bool HasEnvironmentRenameProblem => EnvironmentRenameProblem is not null;
 
-    /// <summary>What the new name changes for agents and for the items tagged into it, or null while it keeps its protection.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LosesProtection), nameof(HasLinkedItems))]
-    internal partial StageLoosening? Loosening { get; private set; }
-
-    internal bool LosesProtection => Loosening is not null;
-
-    internal bool HasLinkedItems => Loosening is { Items: not null };
-
     /// <summary>Gives the name the keyboard.</summary>
     [ObservableProperty]
     internal partial FocusRequest? EnvironmentRenameFocusRequest { get; private set; }
@@ -74,7 +65,6 @@ internal sealed partial class EnvProjectViewModel
         var renamed = EnvironmentRenameTo;
         _environmentRename = null;
         EnvironmentRenameProblem = null;
-        Loosening = null;
 
         using var read = _session.Read();
 
@@ -86,7 +76,6 @@ internal sealed partial class EnvProjectViewModel
         var rename = StageRename.Preview(vault, Name, environment, renamed);
         _environmentRename = rename.Refusal is null ? rename : null;
         EnvironmentRenameProblem = Refused(rename.Refusal);
-        Loosening = rename is { Refusal: null, BecomesProtected: false } ? new StageLoosening(rename) : null;
     }
 
     private bool CanConfirmRenameEnvironment => IsRenamingEnvironment && EnvironmentRenameProblem is null;
@@ -130,6 +119,5 @@ internal sealed partial class EnvProjectViewModel
         RenamingEnvironment = null;
         _environmentRename = null;
         EnvironmentRenameProblem = null;
-        Loosening = null;
     }
 }

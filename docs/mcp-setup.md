@@ -17,8 +17,8 @@ keypaste setup --dry-run
 ```
 keypaste mcp   /home/you/.local/bin/keypaste
 vault          /home/you/vault.kdbx
-can see        what Every agent's rules and its own page allow, in the keypaste app's Agents or `keypaste agents`
-run            offered; no agent runs anything until you turn run on for every agent or on its page
+can see        what you allow it to, in the keypaste app, under Agents
+run            offered; each command is asked about unless you allow it, under Agents
 
   claude-code      claude mcp add --scope user --transport stdio keypaste -- /home/you/.local/bin/keypaste mcp …
   codex            not installed on this machine

@@ -276,12 +276,22 @@ public sealed class ShellStatusTests
     public async Task AnAlwaysAllowThatIsNotKept_IsSaidOnScreen()
     {
         using var fixture = new TempVault();
+
+        using (var vault = ClaimedVault.Open(fixture.Path_, TempVault.Password))
+        {
+            Assert.True(vault.AddTag(new EntryName(string.Empty, "example"), "env:app"));
+            vault.Save();
+        }
+
         fixture.Sees("cc");
+
+        // The rules are then sealed once more, and the vault goes back to before that.
+        var older = fixture.Path_ + ".older";
+        File.Copy(fixture.Path_, older);
+        fixture.Sees("cc");
+        File.Move(older, fixture.Path_, overwrite: true);
         using var authority = Opened(fixture, new ManualClock(AppClock.Start), new AlwaysAllows());
         using var shell = new ShellViewModel(authority.Session, fixture.Home, authority);
-        Assert.True(authority.ChangeRules("cc", rules => rules with { AlwaysAllowLasts = Core.Agents.AlwaysAllowLasts.UntilRemoved }).Changed);
-        var file = Core.Agents.AgentRulesFile.For(fixture.Home, Core.Home.VaultIdentity.Of(fixture.Home, fixture.Path_));
-        File.Delete(file.Path);
         var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
         await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
         Assert.NotNull(client);
@@ -304,7 +314,7 @@ public sealed class ShellStatusTests
         Assert.NotNull(reply?.Value);
         await Eventually.HoldsAsync(
             () => shell.Toasts.Shown.Any(toast => toast.Message.Contains("Always allow wasn't kept", StringComparison.Ordinal)
-                && toast.Message.Contains(Core.Agents.SealedAgentRules.MissingText, StringComparison.Ordinal)),
+                && toast.Message.Contains(Core.Agents.SealedAgentRules.NewerText, StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10),
             "nothing said it wasn't kept");
     }
@@ -318,7 +328,7 @@ public sealed class ShellStatusTests
     public async Task TheAgentsRow_CountsEveryRequestInTheWaitingLine()
     {
         using var fixture = new TempVault();
-        fixture.Sees("cc");
+        fixture.Sees("cc-1", "cc-2", "cc-3");
         var clock = new ManualClock(AppClock.Start);
         using var turnStart = new HoldsTheTurnsStart(clock);
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.

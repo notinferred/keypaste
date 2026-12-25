@@ -1,11 +1,14 @@
-using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Agents;
 
 /// <summary>One agent this computer knows by the name <c>setup</c> or Connect gave its bridge, and its own run switch, if any.</summary>
 /// <param name="Name">The name, the bridge's <c>--client-label</c>.</param>
 /// <param name="Run">Whether its <c>run</c> tool may ask to start a command, each run still asked; null while it follows Every agent.</param>
-public sealed record KnownAgent(string Name, bool? Run);
+public sealed record KnownAgent(string Name, bool? Run)
+{
+    /// <summary>Its ID in <see cref="AgentConnections"/> when it was connected here; null where the rules are from a keypaste that kept none, or until they are written.</summary>
+    internal string? Connection { get; init; }
+}
 
 /// <summary>A person's Always allow or Always block for one agent and one item's field, kept once they chose it.</summary>
 /// <param name="Agent">The agent's name.</param>
@@ -284,24 +287,6 @@ public sealed record AgentRules
 
         return AsksUnlessBlocked ? decided with { Unconfirmed = true } : decided;
     }
-
-    /// <summary>
-    /// The rule a remembered pick's item is released under: Allow, as the pick answers the question an Ask would put, unless what decides
-    /// the item's field now blocks it: its type, the item's own answer or a rule.
-    /// </summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <param name="item">The picked item's UUID as hex.</param>
-    /// <param name="field">What the request names within the item.</param>
-    /// <param name="type">The field's type now.</param>
-    /// <param name="projects">The projects the item's tags put it in.</param>
-    /// <returns>Block when the field is blocked now, the item's remembered answer, otherwise Allow.</returns>
-    public AccessRule DecidePicked(string agent, string item, RequestSubject field, FieldType type, IReadOnlyList<string> projects) =>
-        Decide(agent, item, field, type, projects) switch
-        {
-            { Rule: AccessRule.Block } => AccessRule.Block,
-            { Level: RuleLevel.Item } remembered => remembered.Rule,
-            _ => AccessRule.Allow,
-        };
 
     /// <summary>What rules alone decide for one target, with no item's remembered answer or confirmed type, as a rules page lists it.</summary>
     /// <param name="target">The type, or a one-time code's setup key.</param>
@@ -683,49 +668,6 @@ public sealed record AgentRules
         return this with { Picks = [.. Picks.Where(held => !(Same(held.Agent, pick.Agent) && Same(held.Name, pick.Name) && held.Field == pick.Field))] };
     }
 
-    /// <summary>The short key a terminal names a remembered answer by, the same however the answers are ordered.</summary>
-    /// <param name="answer">The answer.</param>
-    /// <returns>Twelve lower-case hex characters.</returns>
-    public static string KeyOf(RememberedAnswer answer)
-    {
-        ArgumentNullException.ThrowIfNull(answer);
-        return Key($"answer\n{answer.Agent}\n{answer.Item.ToLowerInvariant()}\n{answer.Field.Key}");
-    }
-
-    /// <summary>The short key a terminal names a remembered pick by, the same however the picks are ordered.</summary>
-    /// <param name="pick">The pick.</param>
-    /// <returns>Twelve lower-case hex characters.</returns>
-    public static string KeyOf(RememberedPick pick)
-    {
-        ArgumentNullException.ThrowIfNull(pick);
-        return Key($"pick\n{pick.Agent}\n{pick.Name}\n{pick.Field.Key}");
-    }
-
-    /// <summary>
-    /// These rules without the Always allow or the pick a terminal names by its key; an Always block is removed only on the
-    /// agent's page, since a terminal proves no person agreed to what removing it may release.
-    /// </summary>
-    /// <param name="agent">The agent's name.</param>
-    /// <param name="key">From <see cref="KeyOf(RememberedAnswer)"/> or <see cref="KeyOf(RememberedPick)"/>.</param>
-    /// <returns>The new rules.</returns>
-    /// <exception cref="ArgumentException">No Always allow or pick of that agent has the key, or it names an Always block.</exception>
-    public AgentRules ForgettingKey(string agent, string key)
-    {
-        ArgumentNullException.ThrowIfNull(agent);
-        ArgumentNullException.ThrowIfNull(key);
-
-        if (Answers.FirstOrDefault(answer => Same(answer.Agent, agent) && Same(KeyOf(answer), key)) is { } answer)
-        {
-            return answer.Rule == AccessRule.Block
-                ? throw new ArgumentException($"{key} is an Always block, which is removed on {agent}'s page in the app, since removing it may release more")
-                : Forgetting(answer);
-        }
-
-        return Picks.FirstOrDefault(pick => Same(pick.Agent, agent) && Same(KeyOf(pick), key)) is { } pick
-            ? Forgetting(pick)
-            : throw new ArgumentException($"no answer kept for {agent} has the key {key}");
-    }
-
     private static string Key(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..12];
 
     /// <summary>What the person confirms before every agent may ask to run commands.</summary>
@@ -763,63 +705,6 @@ public sealed record AgentRules
         Answers = [.. Answers.Where(answer => !Same(answer.Agent, name))],
         Picks = [.. Picks.Where(pick => !Same(pick.Agent, name))],
     };
-
-    /// <summary>
-    /// What removing an agent would loosen, in keypaste's words: each type its own rules decide more strictly than what would decide
-    /// without them, each Always block kept for it, and its own run off while Every agent's is on. Empty when removing it gives it nothing more.
-    /// </summary>
-    /// <param name="name">Its label.</param>
-    /// <returns>One line per loosening, holding no secret value.</returns>
-    public IReadOnlyList<string> LoosenedWithout(string name)
-    {
-        var without = Without(name);
-        IEnumerable<string?> projects = [null, .. Rules.Select(rule => rule.Project).OfType<string>().Distinct(StringComparer.Ordinal)];
-        var types = RuledType.All
-            .SelectMany(target => projects
-                .Select(project => (Before: Settled(this, name, target, project is null ? [] : [project]), After: Settled(without, name, target, project is null ? [] : [project])))
-                .Where(pair => pair.Before.IsStricterThan(pair.After))
-                .Take(1))
-            .Select(pair => $"{pair.Before.Target.Shown}: its own {Word(pair.Before.Rule)} becomes {Word(pair.After.Rule)}");
-        var blocks = Answers
-            .Where(answer => Same(answer.Agent, name) && answer.Rule == AccessRule.Block)
-            .Select(answer => $"its Always block on {answer.Field.Shown} of item {answer.Item} is forgotten");
-        var run = RunFor(name) == false && EveryAgentRuns ? ["run commands: its own off becomes Every agent's on, each run still asked"] : Array.Empty<string>();
-
-        return [.. types, .. blocks, .. run];
-    }
-
-    /// <summary>
-    /// What a change from <c>keypaste agents</c> would loosen, in keypaste's words: a run turned on, a rule for a type made less strict than
-    /// the one that decides it now, or an agent removed as <see cref="LoosenedWithout"/> says. Empty when the change narrows or leaves what
-    /// agents get as it is.
-    /// </summary>
-    /// <param name="change">What changes.</param>
-    /// <param name="agent">The agent's name, or empty for Every agent.</param>
-    /// <param name="target">A set's <c>type=rule</c>, otherwise ignored.</param>
-    /// <returns>One line per loosening, holding no secret value.</returns>
-    public IReadOnlyList<string> LoosenedBy(RulesChangeKind change, string agent, string target)
-    {
-        ArgumentNullException.ThrowIfNull(agent);
-        ArgumentNullException.ThrowIfNull(target);
-
-        return change switch
-        {
-            RulesChangeKind.EveryRunOn when !EveryAgentRuns => ["may run commands: on, for every agent without a switch of its own", "each run is still asked"],
-            RulesChangeKind.RunOn => RunFor(agent) switch
-            {
-                true => [],
-                false => ["run commands: its own off becomes on, each run still asked"],
-                null when EveryAgentRuns => ["run commands: its own on, which holds even if Every agent's goes off, each run still asked"],
-                null => ["run commands: Every agent's off becomes its own on, each run still asked"],
-            },
-            // One that releases unasked, or lets a never-released target leave, Narrowing refuses whatever the person says.
-            RulesChangeKind.Set when AgentRuleTarget.TryParse(target, out var type, out var rule)
-                && new TypeRule(type, agent.Length == 0 ? null : agent, ThisVault: false, Project: null, AccessRule.Ask) is var scope
-                && Loosening(scope, rule, unaskedOnly: true).Count == 0 => LoosenedBy(scope, rule),
-            RulesChangeKind.Remove => LoosenedWithout(agent),
-            _ => [],
-        };
-    }
 
     private static string Word(AccessRule rule) => rule switch
     {
@@ -868,7 +753,7 @@ public sealed record AgentRules
 
         // Those a block or an off names come first, since only so many are kept and a block can't be written without its agent.
         var agents = several.SelectMany(each => each.Agents).GroupBy(agent => agent.Name, StringComparer.Ordinal)
-            .Select(same => new KnownAgent(same.Key, same.Any(agent => agent.Run == false) ? false : null))
+            .Select(same => new KnownAgent(same.Key, same.Any(agent => agent.Run == false) ? false : null) { Connection = same.Select(agent => agent.Connection).FirstOrDefault(id => id is not null) })
             .OrderByDescending(agent => agent.Run == false || named.Contains(agent.Name))
             .Take(MaximumAgents);
 
@@ -920,8 +805,8 @@ public sealed record AgentRules
     public AgentRules Connecting(string name) => Known(name);
 
     /// <summary>
-    /// These rules with an agent no longer connected in the vault: what it may do without asking ends and what refuses it stays. The last
-    /// agent takes what all agents may do without asking with it, since the only agent's page sets that.
+    /// These rules with an agent no longer connected in the vault: what it may do without asking and what it was shown end, and what refuses it or hides something from it stays. The last
+    /// agent takes what all agents may do without asking, and were shown, with it, since the only agent's page sets that.
     /// </summary>
     /// <param name="name">Its label.</param>
     /// <returns>The new rules.</returns>
@@ -930,7 +815,14 @@ public sealed record AgentRules
         var isLast = _agents.All(agent => Same(agent.Name, name));
 
         // A rule from before the sentences can't be read back without its agent.
-        return Without(name) with { Sentences = Sentences with { Access = [.. Sentences.Access.Where(sentence => sentence.Answer != AccessRule.Allow || !IsIts(sentence.Who))] } };
+        return Without(name) with
+        {
+            Sentences = Sentences with
+            {
+                Access = [.. Sentences.Access.Where(sentence => sentence.Answer != AccessRule.Allow || !IsIts(sentence.Who))],
+                Seen = [.. Sentences.Seen.Where(sentence => sentence.IsDefault || sentence.Sight != Sight.Shown || !IsIts(sentence.Who))],
+            },
+        };
 
         bool IsIts(Who who) => (who.Name is { } one && Same(one, name)) || (isLast && who == Who.AllAgents);
     }

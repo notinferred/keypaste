@@ -40,7 +40,7 @@ public sealed class PlainReasonTests : IDisposable
         _authority = new SessionAuthority(
             VaultIdentity.Of(KeypasteHome.Resolve(null), VaultPath),
             () => _lifetime,
-            ServedOwner.VaultHandler(() => _vault, _gate, new FakeAgentRules { Rules = TestSession.Sees }),
+            ServedOwner.VaultHandler(() => _vault, _gate, new FakeAgentRules { Rules = TestRules.Open.Viewing("work/**") }),
             () => _log.Log,
             new SessionEnvironments(_gate, Unlocked, TimeProvider.System),
             saver: new SessionSaver(_gate, Unlocked, (_, apply) => OwnersWrite.To(_vault, apply), TimeProvider.System, narrate: null),

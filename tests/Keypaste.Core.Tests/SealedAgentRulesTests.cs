@@ -1,6 +1,7 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
@@ -151,7 +152,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.NotConnected, null), (reply.Decision, reply.Method, reply.Value));
         Assert.Equal(0, _channel.Asked);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
         Assert.True(_rules.TryRead(out var held, out _));
@@ -184,7 +185,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal((_password, _password), (first.Value, second.Value));
         Assert.Equal((AuditMethod.Prompt, AuditMethod.Prompt, AuditMethod.Blocked), (first.Method, second.Method, never.Method));
         Assert.Equal(2, _channel.Asked);
-        Assert.Contains("could not keep Always allow: keypaste isn", first.Reason, StringComparison.Ordinal);
+        Assert.Contains($"could not keep Always allow: {SealedAgentRules.NewerText}", first.Reason, StringComparison.Ordinal);
         Assert.NotNull(rules.Ignored);
         Assert.Equal(written, File.ReadAllText(_file.Path));
     }
@@ -264,7 +265,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope, null), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.NotConnected, null), (reply.Decision, reply.Method, reply.Value));
         Assert.Equal(0, _channel.Asked);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
@@ -337,7 +338,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal(AuditMethod.OutOfScope, reply.Method);
+        Assert.Equal(AuditMethod.NotConnected, reply.Method);
         Assert.Null(reply.Value);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
@@ -351,7 +352,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         var reply = await RequestAsync();
 
-        Assert.Equal(AuditMethod.OutOfScope, reply.Method);
+        Assert.Equal(AuditMethod.NotConnected, reply.Method);
         Assert.Null(reply.Value);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
@@ -386,164 +387,23 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.DoesNotContain(_password, _log.Text(), StringComparison.Ordinal);
     }
 
-    /// <summary>A change over the pipe is made and sealed by the owner and recorded; it holds on the next request.</summary>
-    [Fact]
-    public async Task A_change_from_keypaste_agents_is_sealed_by_the_owner_and_recorded()
-    {
-        var connection = await AttachAsync();
-
-        var reply = await _authority.ChangeRulesAsync(new RulesChangeRequest(_agent, RulesChangeKind.Set) { Vault = VaultPath, Session = "session-one", Target = "note=block" }, connection, Token);
-
-        Assert.True(reply.Changed, reply.Reason);
-        Assert.True(reply.Recorded);
-        Assert.True(_rules.TryRead(out var rules, out _));
-        Assert.Equal(AccessRule.Block, rules.RuleFor(new RuledType(FieldType.Note), _agent));
-        Assert.Contains("\"method\":\"rules-changed\"", _log.Text(), StringComparison.Ordinal);
-    }
-
     /// <summary>Rules that are ignored start over only once the person here agrees, so an owner with nobody to ask leaves them, and rules in use are not asked about.</summary>
     [Fact]
     public async Task Starting_over_from_keypaste_agents_is_never_made_unasked()
     {
         Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
         var connection = await AttachAsync();
-        var request = new RulesChangeRequest(string.Empty, RulesChangeKind.StartOver) { Vault = VaultPath, Session = "session-one" };
+        var request = new StartOverRequest(VaultPath, "session-one");
 
-        var inUse = await _authority.ChangeRulesAsync(request, connection, Token);
+        var inUse = await _authority.StartOverAsync(request, connection, Token);
         Assert.True(_file.TryWrite(AgentRules.Defaults.Allowing(FieldType.Secret), seal: null, out problem), problem);
         var edited = File.ReadAllText(_file.Path);
-        var asked = await _authority.ChangeRulesAsync(request, connection, Token);
+        var asked = await _authority.StartOverAsync(request, connection, Token);
 
         Assert.Equal((false, false), (inUse.Changed, asked.Changed));
         Assert.Contains("in use", inUse.Reason, StringComparison.Ordinal);
         Assert.Contains(IApproverHandler.TakesNoTerminalEdits, asked.Reason, StringComparison.Ordinal);
         Assert.Equal(edited, File.ReadAllText(_file.Path));
-    }
-
-    /// <summary>A set and a forget over the pipe are made and sealed by the owner when they give less, and refused when they would give more.</summary>
-    [Fact]
-    public async Task A_set_or_a_forget_from_keypaste_agents_gives_less_or_is_refused()
-    {
-        var item = _vault.EntryUuid(new EntryName("work", "github"))!;
-        var allow = new RememberedAnswer(_agent, item, "password", AccessRule.Allow);
-        Assert.True(_rules.TryChange(rules => rules.Allowing(FieldType.Note).Remembering(allow, confirmed: true), out var problem), problem);
-        var connection = await AttachAsync();
-
-        async Task<RulesChangeReply> Change(RulesChangeKind kind, string target) =>
-            await _authority.ChangeRulesAsync(new RulesChangeRequest(_agent, kind) { Vault = VaultPath, Session = "session-one", Target = target }, connection, Token);
-
-        var blocked = await Change(RulesChangeKind.Set, "note=block");
-        var widened = await Change(RulesChangeKind.Set, "note=every");
-        var forgot = await Change(RulesChangeKind.Forget, AgentRules.KeyOf(allow));
-
-        Assert.True(blocked.Changed, blocked.Reason);
-        Assert.False(widened.Changed);
-        Assert.Contains("only the app sets", widened.Reason, StringComparison.Ordinal);
-        Assert.True(forgot.Changed, forgot.Reason);
-        Assert.True(_rules.TryRead(out var held, out _));
-        Assert.Equal(AccessRule.Block, held.RuleFor(new RuledType(FieldType.Note), _agent));
-        Assert.Empty(held.Answers);
-        Assert.Null(_rules.Ignored);
-    }
-
-    /// <summary>
-    /// A removal over the pipe that would loosen what the agent gets, its own Block under Every agent's Allow, waits for the person;
-    /// an owner with nobody to ask refuses it and changes nothing, while one that loosens nothing is made at once.
-    /// </summary>
-    [Fact]
-    public async Task A_remove_from_keypaste_agents_that_loosens_is_never_made_unasked()
-    {
-        Assert.True(_rules.TryChange(
-            rules => rules.Allowing(FieldType.Note).Ruling(FieldType.Note, AccessRule.Block, _agent).WithRun("cursor", run: true),
-            out var problem), problem);
-        var connection = await AttachAsync();
-
-        async Task<RulesChangeReply> Remove(string agent) =>
-            await _authority.ChangeRulesAsync(new RulesChangeRequest(agent, RulesChangeKind.Remove) { Vault = VaultPath, Session = "session-one" }, connection, Token);
-
-        var loosening = await Remove(_agent);
-        var plain = await Remove("cursor");
-
-        Assert.False(loosening.Changed);
-        Assert.Contains(IApproverHandler.TakesNoTerminalEdits, loosening.Reason, StringComparison.Ordinal);
-        Assert.True(plain.Changed, plain.Reason);
-        Assert.True(_rules.TryRead(out var held, out _));
-        Assert.Equal(AccessRule.Block, held.RuleFor(new RuledType(FieldType.Note), _agent));
-        Assert.DoesNotContain(held.Agents, agent => agent.Name == "cursor");
-    }
-
-    /// <summary>
-    /// A set or a run turned on over the pipe that would loosen what the agent gets, its Block made Ask or its run on, is never made
-    /// by an owner with nobody to ask; one that narrows is made at once.
-    /// </summary>
-    [Fact]
-    public async Task A_set_from_keypaste_agents_that_loosens_is_never_made_unasked()
-    {
-        Assert.True(_rules.TryChange(rules => rules.Ruling(FieldType.Note, AccessRule.Block, _agent), out var problem), problem);
-        var connection = await AttachAsync();
-
-        async Task<RulesChangeReply> Change(RulesChangeKind kind, string target) =>
-            await _authority.ChangeRulesAsync(new RulesChangeRequest(_agent, kind) { Vault = VaultPath, Session = "session-one", Target = target }, connection, Token);
-
-        var asked = await Change(RulesChangeKind.Set, "note=ask");
-        var run = await Change(RulesChangeKind.RunOn, string.Empty);
-        var narrowed = await Change(RulesChangeKind.Set, "otp=block");
-
-        Assert.False(asked.Changed);
-        Assert.Contains(IApproverHandler.TakesNoTerminalEdits, asked.Reason, StringComparison.Ordinal);
-        Assert.False(run.Changed);
-        Assert.True(narrowed.Changed, narrowed.Reason);
-        Assert.True(_rules.TryRead(out var held, out _));
-        Assert.Equal(AccessRule.Block, held.RuleFor(new RuledType(FieldType.Note), _agent));
-        Assert.False(held.Runs(_agent));
-    }
-
-    /// <summary>What a change from a terminal loosens: a run turned on, a rule made less strict than the one deciding it; a narrowing, a neutral change or one the rules refuse loosens nothing.</summary>
-    [Fact]
-    public void A_change_names_what_it_loosens_and_nothing_else()
-    {
-        var rules = (AgentRules.Defaults with { EveryAgentRuns = true })
-            .Allowing(FieldType.Note)
-            .Ruling(FieldType.OneTimeCode, AccessRule.Block)
-            .Ruling(FieldType.Secret, AccessRule.Block, _agent)
-            .WithRun("cursor", run: false);
-
-        Assert.Equal(["secrets: Block becomes Ask for claude-code"], rules.LoosenedBy(RulesChangeKind.Set, _agent, "secret=ask"));
-        Assert.Equal(["secrets: Block becomes Ask for claude-code"], rules.LoosenedBy(RulesChangeKind.Set, _agent, "secret=every"));
-        Assert.Equal(["one-time codes: Block becomes Ask for claude-code"], rules.LoosenedBy(RulesChangeKind.Set, _agent, "otp=ask"));
-        Assert.Equal(["run commands: its own off becomes on, each run still asked"], rules.LoosenedBy(RulesChangeKind.RunOn, "cursor", string.Empty));
-        Assert.Single(rules.LoosenedBy(RulesChangeKind.RunOn, _agent, string.Empty));
-        Assert.Empty(rules.LoosenedBy(RulesChangeKind.Set, _agent, "secret=block"));
-        Assert.Empty(rules.LoosenedBy(RulesChangeKind.Set, _agent, "note=ask"));
-        Assert.Empty(rules.LoosenedBy(RulesChangeKind.Set, "cursor", "note=every"));
-        Assert.Empty(rules.LoosenedBy(RulesChangeKind.EveryRunOn, string.Empty, string.Empty));
-        Assert.Empty(rules.LoosenedBy(RulesChangeKind.RunOff, _agent, string.Empty));
-        Assert.Empty(rules.LoosenedBy(RulesChangeKind.Forget, _agent, "0123456789ab"));
-    }
-
-    /// <summary>What removing an agent loosens: its own rules stricter than Every agent's, its Always blocks and its run off under Every agent's on.</summary>
-    [Fact]
-    public void Removing_an_agent_names_each_thing_it_loosens_and_nothing_else()
-    {
-        var item = _vault.EntryUuid(new EntryName("work", "github"))!;
-        var rules = (AgentRules.Defaults with { EveryAgentRuns = true })
-            .Allowing(FieldType.Note)
-            .Ruling(FieldType.Note, AccessRule.Ask, _agent)
-            .Ruling(FieldType.OneTimeCode, AccessRule.Ask, _agent)
-            .Ruling(FieldType.Secret, AccessRule.Block, _agent)
-            .WithRun(_agent, run: false)
-            .Remembering(new RememberedAnswer(_agent, item, "password", AccessRule.Block), confirmed: true)
-            .WithRun("cursor", run: true);
-
-        Assert.Equal(
-            [
-                "secrets: its own Block becomes Ask",
-                "notes: its own Ask becomes Allow",
-                $"its Always block on password of item {item.ToLowerInvariant()} is forgotten",
-                "run commands: its own off becomes Every agent's on, each run still asked",
-            ],
-            rules.LoosenedWithout(_agent));
-        Assert.Empty(rules.LoosenedWithout("cursor"));
     }
 
     /// <summary>
@@ -863,6 +723,55 @@ public sealed class SealedAgentRulesTests : IDisposable
         var seal = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(Key(), System.Text.Encoding.UTF8.GetBytes(sealedText)));
         File.WriteAllText(_file.Path, $"# written by keypaste 1.0.0\n{covered}\n[[seal]]\nmac = \"{seal}\"\n");
         SealedAgentRulesWriteTests.AsAnEarlierKeypasteCounts(_vault, _file, isFirst);
+    }
+
+    /// <summary>The agents that used a vault with no rules of its own are connected once, each seeing no more than its setup line showed; a file that is there is left alone.</summary>
+    [Fact]
+    public void Agents_that_used_the_vault_before_are_connected_once_within_their_lines()
+    {
+        Assert.True(_rules.TryRewriteEarlierForm(() => true, () => [new EarlierAgent("gemini", ["other/**"]), new EarlierAgent("codex", [])], out var problem), problem);
+
+        Assert.True(_rules.TryRead(out var rules, out _));
+        Assert.Null(_rules.Ignored);
+        Assert.Equal(["codex", "gemini"], rules.Agents.Select(agent => agent.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["other/**"], rules.Sentences.Seen.Where(seen => seen is { Who.Name: "gemini", Sight: Sight.Shown }).Select(seen => seen.Place.Pattern));
+        Assert.DoesNotContain(rules.Sentences.Seen, seen => seen.Who.Name == "codex");
+
+        Assert.False(_rules.TryRewriteEarlierForm(() => true, () => [new EarlierAgent("cursor", ["**"])], out _));
+        Assert.True(_rules.TryRead(out var after, out _));
+        Assert.Equal(rules, after);
+    }
+
+    /// <summary>Only an agent this vault gave something, by a line from before lines named who acted, counts as one that used it, with the patterns it had last.</summary>
+    [Fact]
+    public void An_agent_is_carried_over_only_from_what_an_earlier_keypaste_gave_it_in_this_vault()
+    {
+        static AuditEntry Line(int number, string label, string vault = "here", string decision = "granted", bool namesActor = false, params string[] patterns) => new()
+        {
+            Line = number,
+            Label = label,
+            Client = label,
+            Tool = AuditTools.Credential,
+            Vault = vault,
+            Decision = decision,
+            NamesActor = namesActor,
+            Exposure = patterns,
+        };
+
+        var used = EarlierAgents.In(
+            [
+                Line(1, "gemini", patterns: "**"),
+                Line(2, "gemini", patterns: "work/**"),
+                Line(3, "elsewhere", vault: "there", patterns: "**"),
+                Line(4, "refused", decision: "denied", patterns: "**"),
+                Line(5, "refused-since", decision: "granted", namesActor: true, patterns: "**"),
+                Line(6, "not a name\n", patterns: "**"),
+            ],
+            "here");
+
+        var agent = Assert.Single(used);
+        Assert.Equal("gemini", agent.Name);
+        Assert.Equal(["work/**"], agent.Patterns);
     }
 
     /// <summary>A sealed file without remembered fills is left as it is when an owner starts, and no line says otherwise.</summary>

@@ -43,7 +43,7 @@ public readonly record struct RuledType(FieldType Type, bool SetupKey = false)
     /// <summary>What a release under an Ask or an Allow carries: the stored value for a target only a named rule loosens, otherwise the type's release form.</summary>
     public ReleaseForm Release => NamedOnly ? ReleaseForm.Value : FieldTypes.Of(Type).Release;
 
-    /// <summary>How <c>agents.toml</c> and <c>keypaste agents set</c> write it: the type's token, or <see cref="SetupKeyToken"/>.</summary>
+    /// <summary>How <c>agents.toml</c> writes it: the type's token, or <see cref="SetupKeyToken"/>.</summary>
     public string Token => SetupKey ? SetupKeyToken : FieldTypes.Token(Type);
 
     /// <summary>Its name in the singular, lower-case but for URL, as a prompt or a log line names it.</summary>

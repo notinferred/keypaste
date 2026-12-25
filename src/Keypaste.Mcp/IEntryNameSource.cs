@@ -50,6 +50,9 @@ internal enum VaultAvailability
 
     /// <summary>No process holding the vault could be reached.</summary>
     NoApprover = 8,
+
+    /// <summary>The owner can't say that this agent was connected in the vault. <see cref="ToolText.NotConnected"/> is what the agent is told.</summary>
+    NotConnected = 9,
 }
 
 /// <summary>What the vault had to say when asked for its entry names or searched.</summary>
@@ -103,6 +106,7 @@ internal sealed record EntryNameListing(
         VaultAvailability.Busy => AuditMethod.Busy,
         VaultAvailability.NoSession => AuditMethod.NoSession,
         VaultAvailability.Changed => AuditMethod.VaultChanged,
+        VaultAvailability.NotConnected => AuditMethod.NotConnected,
         VaultAvailability.Cancelled => AuditMethod.Cancelled,
         VaultAvailability.NoApprover => AuditMethod.NoApprover,
         VaultAvailability.Failed or VaultAvailability.Unrecorded => AuditMethod.Failed,
@@ -313,6 +317,11 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                 Session = answer.Session,
                 Recorded = true,
             };
+        }
+
+        if (answer.Refusal == AuditMethod.NotConnected)
+        {
+            return new EntryNameListing(VaultAvailability.NotConnected, [], ToolText.NotConnected, true) { Session = answer.Session, Recorded = true };
         }
 
         return answer.VaultUnlocked

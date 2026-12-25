@@ -135,6 +135,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     private const string _linkedHostsKey = "hosts_and_references";
     private const string _nameKey = "name";
     private const string _runKey = "run";
+    private const string _connectionKey = "connection";
     private const string _on = "on";
     private const string _off = "off";
     private const string _alwaysTable = "always";
@@ -206,6 +207,12 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <summary>Takes the lock only when nothing holds it now.</summary>
     /// <returns>The held lock, or null.</returns>
     internal IDisposable? HoldIfFree() => Hold(Path, TimeSpan.Zero, out _);
+
+    /// <summary>Takes the lock of a file the agent rules depend on, waiting a while for another keypaste to end its own change.</summary>
+    /// <param name="path">The file.</param>
+    /// <param name="problem">Why it could not be taken, otherwise empty.</param>
+    /// <returns>The held lock, or null.</returns>
+    internal static IDisposable? Hold(string path, out string problem) => Hold(path, _lockWait, out problem);
 
     private static FileStream? Hold(string path, TimeSpan wait, out string problem)
     {
@@ -485,37 +492,6 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     /// <remarks>A file that cannot be read now is left as it is, so a hand edit part-way through is not lost.</remarks>
     public bool TryWrite(AgentRules rules, string? seal, out string problem) => TryWrite(Path, rules, seal, out problem);
 
-    /// <summary>Changes the rules where no owner holds the vault: read, changed and written, unsealed, under the lock.</summary>
-    /// <param name="change">The new rules from those the file says now, or null to write nothing.</param>
-    /// <param name="problem">Why nothing was written, otherwise empty, as it is when <paramref name="change"/> declined.</param>
-    /// <returns>Whether the file holds the change.</returns>
-    /// <remarks>Next rules left beside the file are the vault's to settle, so with any there nothing is written.</remarks>
-    public bool TryChangeUnsealed(Func<AgentRules, AgentRules?> change, out string problem)
-    {
-        ArgumentNullException.ThrowIfNull(change);
-
-        using var held = Hold(out problem);
-
-        if (held is null || !TryReadFile(out var read, out problem))
-        {
-            return false;
-        }
-
-        if (read.Seal is not null)
-        {
-            problem = "these rules are sealed, and a change made here would end them; unlock the vault in the keypaste app, then run this again";
-            return false;
-        }
-
-        if (HasNext)
-        {
-            problem = "an earlier change to these rules stopped part-way through; unlock the vault in the keypaste app, which settles it, then try again";
-            return false;
-        }
-
-        return change(read.Rules) is { } changed && TryWrite(changed, seal: null, out problem);
-    }
-
     /// <summary>Writes the next rules beside the file, leaving the file as it is.</summary>
     /// <param name="rules">The rules.</param>
     /// <param name="seal">Their seal.</param>
@@ -773,6 +749,11 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             else if (agent.Run is { } run)
             {
                 writer.Text(_runKey, run ? _on : _off);
+            }
+
+            if (agent.Connection is { } connection)
+            {
+                writer.Text(_connectionKey, connection);
             }
 
             foreach (var (_, key, text) in retired.Agents.Where(pair => pair.Agent == agent.Name))
@@ -1248,7 +1229,20 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             }
         }
 
-        foreach (var pair in table.Pairs.Where(pair => pair.Key is not (_nameKey or _runKey)))
+        string? connection = null;
+
+        if (table.TryGet(_connectionKey, out var connected))
+        {
+            if (connected.Value.Kind != TomlValueKind.Text)
+            {
+                error = $"{At(connected.Line)}: {_connectionKey} is text";
+                return false;
+            }
+
+            connection = connected.Value.Text;
+        }
+
+        foreach (var pair in table.Pairs.Where(pair => pair.Key is not (_nameKey or _runKey or _connectionKey)))
         {
             if (!AgentRulesUpgrade.IsRetiredAgentKey(pair.Key) || pair.Value.Kind != TomlValueKind.Text || !TryWord(pair.Value.Text, out _))
             {
@@ -1259,7 +1253,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             retired.Agents.Add((name.Value.Text, pair.Key, pair.Value.Text));
         }
 
-        agent = new KnownAgent(name.Value.Text, run);
+        agent = new KnownAgent(name.Value.Text, run) { Connection = connection };
         error = string.Empty;
         return true;
     }

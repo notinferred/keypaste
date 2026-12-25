@@ -302,7 +302,7 @@ public sealed class ServerOptionsTests
     [Fact]
     public void TheUsage_KeepsTheOptionNamesTheDemoChecks_AndNamesTheVerbsThatReplacedItsOwn()
     {
-        foreach (var name in new[] { "--vault", "--client-label", "--expose", "--allow-run", "`keypaste setup`", "`keypaste agents`" })
+        foreach (var name in new[] { "--vault", "--client-label", "--expose", "--allow-run", "`keypaste setup`" })
         {
             Assert.Contains(name, ServerOptions.Usage, StringComparison.Ordinal);
         }

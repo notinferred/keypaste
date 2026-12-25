@@ -29,6 +29,10 @@ namespace Keypaste.Core.Agents;
 /// seal are as it left them, and this one doesn't, so an old file can't undo what was said since.
 /// </para>
 /// <para>
+/// An agent counts as connected only while its ID in the rules is the one this computer has for it (<see cref="AgentConnections"/>), so one
+/// disconnected while the vault was locked has nothing in it from the next read on.
+/// </para>
+/// <para>
 /// While the seal does not hold, or the file is gone though the vault counted one, nothing is written until the person starts the rules
 /// over (<see cref="TryStartOver"/>), which keeps the file aside: no change to a rule does, nor the types seen or set on an item.
 /// </para>
@@ -96,6 +100,7 @@ public sealed class SealedAgentRules(
     internal const string UntilRemovedWord = "until-removed";
 
     private readonly AgentRulesFile _file = file ?? throw new ArgumentNullException(nameof(file));
+    private readonly AgentConnections _connections = AgentConnections.Beside(file.HomeIdPath);
     private readonly Func<Vault?> _vault = vault ?? throw new ArgumentNullException(nameof(vault));
     private readonly Func<Func<Vault, bool>, AgentSave> _save = save ?? throw new ArgumentNullException(nameof(save));
     private volatile IReadOnlySet<string> _saidSinceUnlock = new HashSet<string>(StringComparer.Ordinal);
@@ -118,7 +123,7 @@ public sealed class SealedAgentRules(
             if (open?.RulesWrite.KeptFor(_file.Path) is { } kept)
             {
                 _ignored = kept.Ignored;
-                rules = kept.Rules.Following(open.Types.Renames).Deciding(open.Types.Decided).Seeing(open.Types.Seen);
+                rules = _connections.Without(kept.Rules.Following(open.Types.Renames).Deciding(open.Types.Decided).Seeing(open.Types.Seen));
                 problem = string.Empty;
                 return true;
             }
@@ -155,7 +160,7 @@ public sealed class SealedAgentRules(
                 Settle(open, rules);
             }
 
-            rules = WithSeen(open, rules);
+            rules = _connections.Without(WithSeen(open, rules));
             _ignored = reason;
             return true;
         }
@@ -423,7 +428,7 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        var fresh = WithSeen(open, Blocks(open, _file.TryReadFile(out var own, out _) ? own : null, out _, out var unopened) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) });
+        var fresh = _connections.Without(WithSeen(open, Blocks(open, _file.TryReadFile(out var own, out _) ? own : null, out _, out var unopened) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) }));
 
         if (unopened is not null)
         {
@@ -496,7 +501,10 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        var next = change(current);
+        if (!_connections.TryMark(change(current), out var next, out problem))
+        {
+            return false;
+        }
 
         var title = CountTitle(home);
 
@@ -650,7 +658,7 @@ public sealed class SealedAgentRules(
             return false;
         }
 
-        return TryWrite(rules => used.Aggregate(rules, Connecting), out problem);
+        return TryWrite(rules => _connections.Without(used.Aggregate(rules, Connecting)), out problem);
 
         AgentRules Connecting(AgentRules rules, EarlierAgent agent)
         {

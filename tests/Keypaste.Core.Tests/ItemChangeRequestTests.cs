@@ -47,6 +47,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         _vault.AddEntry(new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title, Password = "github-password" });
         _vault.AddEntry(new VaultEntry { GroupPath = "env/acme", Title = "dev", Password = "acme-password" });
         Assert.True(_vault.AddTag(new EntryName("env/acme", "dev"), "env:acme:dev"));
+        Assert.True(_vault.SetFields(new EntryName("env/acme", "dev"), [new FieldWrite("ACME_TOKEN", "acme-token")]));
         Assert.True(_vault.WriteRecord(new EntryName(ReservedGroups.Shares, "link"), _ => Guid.NewGuid(), "note", "kept"));
         _vault.Save();
         _log = new OwnerLog(_directory);
@@ -309,7 +310,7 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         var reply = await ChangeAsync(Change("env/acme/dev", ItemChangeRules.MarkNeedsUpdate));
 
-        Assert.Contains("environment tag", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains("sees only some of the item's fields", reply.Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -335,6 +336,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         _vault.AddEntry(new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title, Username = "second", Password = "second-password" });
         var second = _vault.ReadEntries().Single(entry => entry.Username == "second").Uuid!;
         _vault.AddTag(_github with { Uuid = second }, "env:mail");
+        Assert.True(_vault.SetFields(_github with { Uuid = second }, [new FieldWrite("MAIL_TOKEN", "second-token")]));
         _vault.Save();
 
         var both = await Seeing("**");
@@ -343,7 +345,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         var alone = await Seeing("other/**", EntryHandle.For(_github with { Uuid = first }));
 
         Assert.Equal(AuditMethod.InvalidRequest, both.Method);
-        Assert.Contains("environment tag", one.Reason, StringComparison.Ordinal);
+        Assert.Contains("sees only some of the item's fields", one.Reason, StringComparison.Ordinal);
         Assert.Equal((AuditMethod.OutOfScope, alone.Reason), (neither.Method, neither.Reason));
 
         async Task<ItemChangeReply> Seeing(string pattern, string entry = "work/github")
@@ -351,6 +353,34 @@ public sealed class ItemChangeRequestTests : IDisposable
             _rules.Rules = TestRules.Open.Viewing(pattern);
             return await ChangeAsync(Change(entry, ItemChangeRules.MarkNeedsUpdate));
         }
+    }
+
+    /// <summary>A never for one kind of change refuses it unasked for the agent it names, and for no other agent, and a never in another vault refuses nothing here.</summary>
+    [Theory]
+    [InlineData(ItemChangeRules.MoveToRecycleBin, AccessActions.Edit)]
+    [InlineData(ItemChangeRules.MarkExpired, AccessActions.Edit)]
+    [InlineData(ItemChangeRules.MarkNeedsUpdate, AccessActions.Edit)]
+    [InlineData(ItemChangeRules.Delete, AccessActions.DeleteForever)]
+    public async Task A_never_refuses_a_change_unasked_for_its_agent_in_its_vault(string change, AccessActions refused)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await SaveAsync(new SaveRequest { Item = "work/scratch-token", Field = "API_TOKEN", Reason = "a scratch token", Exposure = ["**"] });
+        var asked = _channel.Asked;
+
+        _rules.Rules = TestRules.Open.SayingIn(_vault, refused, AccessRule.Block, new AccessPlace(), agent: _label);
+        var never = await ChangeAsync(Change("work/scratch-token", change));
+        _rules.Rules = TestRules.Open with { Agents = [] };
+        var elsewhere = await ChangeAsync(Change("work/scratch-token", change));
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (never.Decision, never.Method));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.OutOfScope), (elsewhere.Decision, elsewhere.Method));
+        Assert.Equal(asked, _channel.Asked);
+
+        _rules.Rules = TestRules.Open.Saying(refused, AccessRule.Block, agent: "other").Saying(refused, AccessRule.Block, new AccessPlace { Vault = "0123456789abcdef" }, agent: _label);
+        _rules.Rules = _rules.Rules with { Sentences = _rules.Rules.Sentences with { Vaults = [new KnownVault("0123456789abcdef", "elsewhere", "another root", "/elsewhere.kdbx")] } };
+        var allowed = await ChangeAsync(Change("work/scratch-token", change));
+
+        Assert.Equal(AuditDecision.Granted, allowed.Decision);
     }
 
     [Fact]

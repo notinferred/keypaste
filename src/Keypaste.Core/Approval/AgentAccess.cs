@@ -14,14 +14,13 @@ namespace Keypaste.Core.Approval;
 /// </remarks>
 public sealed class AgentAccess : IAgentSight
 {
-    private readonly bool _isConnected;
     private readonly EntryExposure? _limit;
 
     internal AgentAccess(LinkedAccess linked, AgentRules rules, string? label, IReadOnlyList<string> line, DateTimeOffset now)
     {
         (Linked, Rules, Who, Now) = (linked, rules, Who.Asking(label), now);
         _limit = Who.Name is null ? EntryExposure.LimitOf(line) : null;
-        _isConnected = Who.Name is not { } name || rules.Agents.Any(agent => string.Equals(agent.Name, name, StringComparison.Ordinal));
+        IsConnected = Who.Name is not { } name || rules.Agents.Any(agent => string.Equals(agent.Name, name, StringComparison.Ordinal));
     }
 
     /// <summary>What decides.</summary>
@@ -35,15 +34,18 @@ public sealed class AgentAccess : IAgentSight
 
     internal AgentRules Rules { get; }
 
+    /// <summary>Whether the person connected it in this vault; an agent without a name counts as all agents do.</summary>
+    internal bool IsConnected { get; }
+
     /// <inheritdoc/>
     public ExposureReach Reach(EntryName name, IEnumerable<string> tags) =>
         Permits(name, tags, SaveRequestRules.Password) ? ExposureReach.Entry
-        : _isConnected && Linked.Named(name, tags).Any(item => item.Subjects.Any(subject => IsInLimit(name, tags, subject.Name) && IsShown([item], subject))) ? ExposureReach.ProjectFields
+        : IsConnected && Linked.Named(name, tags).Any(item => item.Subjects.Any(subject => IsInLimit(name, tags, subject.Name) && IsShown([item], subject))) ? ExposureReach.ProjectFields
         : ExposureReach.None;
 
     /// <inheritdoc/>
     public bool Permits(EntryName name, IEnumerable<string> tags, string field) =>
-        _isConnected && IsInLimit(name, tags, field) && IsShown(Linked.Named(name, tags), RequestSubject.OfField(field));
+        IsConnected && IsInLimit(name, tags, field) && IsShown(Linked.Named(name, tags), RequestSubject.OfField(field));
 
     // keypaste's own records are no items, whatever a sentence covers.
     private bool IsInLimit(EntryName name, IEnumerable<string> tags, string field) =>
@@ -70,7 +72,7 @@ public sealed class AgentAccess : IAgentSight
     /// <returns>The decision.</returns>
     internal DecidedRule Decide(AskedFor asked, AskedKey key, AskedPlace? place, bool? hasValue = null)
     {
-        var decision = _isConnected ? new AgentAsk(Who, Who.Name ?? string.Empty, asked, [key]) { In = place, KeyHasValue = hasValue }.Decide(Linked, Now) : new AccessDecision(AccessRule.Block, null);
+        var decision = IsConnected ? new AgentAsk(Who, Who.Name ?? string.Empty, asked, [key]) { In = place, KeyHasValue = hasValue }.Decide(Linked, Now) : new AccessDecision(AccessRule.Block, null);
         var said = Linked.Sentence(decision.By);
 
         return new DecidedRule(decision.Answer, said is null or { IsDefault: true } ? RuleLevel.Default : RuleLevel.Rule, key.Kind, key.Kind.Release)

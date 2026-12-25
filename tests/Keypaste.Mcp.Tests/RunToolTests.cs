@@ -328,7 +328,7 @@ public sealed class RunToolTests : IDisposable
     }
 
     [Fact]
-    public async Task AReferenceOutsideTheExposure_IsRefusedByTheBridge()
+    public async Task AReferenceOutsideTheAgentsView_IsRefusedUnasked()
     {
         await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce);
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
@@ -341,7 +341,7 @@ public sealed class RunToolTests : IDisposable
 
         Assert.True(result.IsError);
         Assert.Equal(ToolText.OutOfScope, TextOf(result));
-        Assert.Equal(0, owner.Runs);
+        Assert.Equal(0, owner.Asked);
     }
 
     [Fact]
@@ -495,16 +495,16 @@ public sealed class RunToolTests : IDisposable
     [Fact]
     public async Task ARunTheAgentMayNotMake_IsRefused_NamingWhoCanAllowIt()
     {
-        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce, rules: AgentRules.Defaults);
+        await using var owner = Owner.Start(this, ApprovalAnswer.ApprovedOnce, rules: TestSession.Sees.Saying(AccessActions.Commands, AccessRule.Block));
         await using var harness = new McpHarness(owner.PipeName, VaultPath);
         var client = await harness.StartAsync("--expose", "env/**", "--allow-run");
 
         var result = await client.CallToolAsync(ToolText.RunToolName, Run("--stdout", "DATABASE_URL"), cancellationToken: Token);
 
         Assert.True(result.IsError);
-        Assert.Equal(ToolText.RunOff, TextOf(result));
+        Assert.Equal(ToolText.Blocked, TextOf(result));
         Assert.Equal(0, owner.Asked);
-        Assert.Equal("run-off", Assert.Single(owner.Log.Lines()).GetProperty("method").GetString());
+        Assert.Equal("blocked", Assert.Single(owner.Log.Lines()).GetProperty("method").GetString());
         Assert.Empty(harness.AuditLines());
     }
 

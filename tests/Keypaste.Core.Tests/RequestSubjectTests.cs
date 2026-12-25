@@ -61,7 +61,6 @@ public sealed class RequestSubjectTests
         var forgotten = both.Forgetting(both.Answers[0]).Forgetting(both.Picks[0]);
         Assert.Equal([RequestSubject.OfField(_spelled)], forgotten.Answers.Select(answer => answer.Field));
         Assert.Equal([RequestSubject.OfField(_spelled)], forgotten.Picks.Select(pick => pick.Field));
-        Assert.Equal(4, both.Answers.Select(AgentRules.KeyOf).Concat(both.Picks.Select(AgentRules.KeyOf)).Distinct().Count());
     }
 
     /// <summary>An earlier keypaste kept one Always block for both, so it goes on blocking both, even beside an Allow given since for the field.</summary>
@@ -77,7 +76,6 @@ public sealed class RequestSubjectTests
         Assert.Equal(AccessRule.Block, rules.DecideHeld(_agent, _item, _spelled, FieldType.Text, []).Rule);
         Assert.NotEqual(AccessRule.Block, rules.Decide(_agent, _item, "attachment:other.txt", FieldType.Text, []).Rule);
         Assert.NotEqual(rules.Governing(_item, _spelled, FieldType.Text), rules.Forgetting(rules.Answers[1]).Governing(_item, _spelled, FieldType.Text));
-        Assert.Contains(rules.LoosenedWithout(_agent), line => line.Contains("Always block on attachment notes.txt of item", StringComparison.Ordinal));
     }
 
     /// <summary>A type recorded for the field never decides the attachment, whose type is always a file's.</summary>

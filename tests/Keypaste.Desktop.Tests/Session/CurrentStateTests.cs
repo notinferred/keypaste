@@ -321,6 +321,7 @@ public sealed class CurrentStateTests : IDisposable
         using (var vault = ClaimedVault.Create(other, TempVault.Password))
         {
             vault.AddEntry(new VaultEntry { GroupPath = "env/dev", Title = "TOKEN", Password = "another-vault" });
+            Assert.True(vault.AddTag(new EntryName("env/dev", "TOKEN"), "env:app:dev"));
             TempVault.Sees(vault, TempVault.Agent);
             vault.Save();
         }

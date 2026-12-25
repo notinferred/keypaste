@@ -629,14 +629,8 @@ public sealed partial class SessionAuthority : IApproverHandler
     };
 
     /// <inheritdoc/>
-    /// <remarks>
-    /// Recorded under <c>keypaste agents</c>, naming the agent, or Every agent. A terminal proves no person agreed, so a change that
-    /// would loosen what an agent gets (<see cref="AgentRules.LoosenedBy(RulesChangeKind, string, string)"/>), such as a run turned on, a Block made Ask, or removing an
-    /// agent whose own rules are stricter than Every agent's, is put to the person first, listing what loosens, as a terminal's edit
-    /// is; a refusal changes nothing and is recorded. One that narrows or changes nothing is made unasked, and a set or a forget that
-    /// would release more unasked is refused. What it writes is sealed with the vault's key.
-    /// </remarks>
-    public async ValueTask<RulesChangeReply> ChangeRulesAsync(RulesChangeRequest request, string connectionId, CancellationToken cancellationToken)
+    /// <remarks>Recorded under <c>keypaste agents</c>. A terminal proves no person agreed, so the person is asked first, and not at all while the rules are in use.</remarks>
+    public async ValueTask<RulesChangeReply> StartOverAsync(StartOverRequest request, string connectionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
@@ -646,60 +640,6 @@ public sealed partial class SessionAuthority : IApproverHandler
             return new RulesChangeReply(false, refusal.Reason);
         }
 
-        if (request.Change == RulesChangeKind.StartOver)
-        {
-            return await StartOverAsync(lifetime, cancellationToken).ConfigureAwait(false);
-        }
-
-        var agent = request.IsEveryAgent ? EveryAgent : request.Agent;
-        IReadOnlyList<string> Loosened(AgentRules rules) => rules.LoosenedBy(request.Change, request.Agent, request.Target);
-        IReadOnlyList<string> loosened = _inner.TryRules(out var held, out _) ? Loosened(held) : [];
-
-        var prompt = loosened.Count == 0
-            ? null
-            : new TerminalEditPrompt
-            {
-                Command = request.Change switch
-                {
-                    RulesChangeKind.EveryRunOn => $"{RequestRecords.RulesClient} set --every --run on",
-                    RulesChangeKind.RunOn => $"{RequestRecords.RulesClient} set --run on",
-                    RulesChangeKind.Set => $"{RequestRecords.RulesClient} set {request.Target}",
-                    _ => $"{RequestRecords.RulesClient} rm",
-                },
-                Item = request.IsEveryAgent ? "Every agent" : EntryNameSanitizer.Sanitize(request.Agent, AgentNames.MaximumLength).Text,
-                Changes = request.Change == RulesChangeKind.Remove ? [.. loosened, "it follows Every agent's rules again"] : loosened,
-            };
-
-        if (prompt is not null && await ConfirmAsync(prompt, lifetime, cancellationToken).ConfigureAwait(false) is { } refused)
-        {
-            return RulesRefused(agent, refused.Method, refused.Reason, lifetime);
-        }
-
-        Func<AgentRules, AgentRules> change = request.Change switch
-        {
-            RulesChangeKind.RunOn => rules => rules.WithRun(request.Agent, run: true),
-            RulesChangeKind.RunOff => rules => rules.WithRun(request.Agent, run: false),
-            RulesChangeKind.EveryRunOn => rules => rules with { EveryAgentRuns = true },
-            RulesChangeKind.EveryRunOff => rules => rules with { EveryAgentRuns = false },
-            RulesChangeKind.Set => rules => AgentRuleTarget.Apply(rules, request.Agent, request.Target),
-            RulesChangeKind.Forget => rules => rules.ForgettingKey(request.Agent, request.Target),
-            _ => rules => rules.Without(request.Agent),
-        };
-
-        return ChangeRules(
-            agent,
-            rules => Loosened(rules).SequenceEqual(loosened, StringComparer.Ordinal)
-                ? change(rules)
-                : throw new ArgumentException("the rules changed while this was waiting, so it would loosen something other than what was shown; run this again"),
-            AuditActor.Terminal,
-            RequestRecords.RulesClient,
-            prompt is null ? AuditMethod.RulesChanged : AuditMethod.Prompt,
-            out _);
-    }
-
-    /// <summary>Starts the vault's rules over once the person here agreed, asking nothing while they are in use.</summary>
-    private async ValueTask<RulesChangeReply> StartOverAsync(SessionLifetime lifetime, CancellationToken cancellationToken)
-    {
         var readable = _inner.TryRules(out _, out _);
         var ignored = readable ? _inner.RulesIgnored : null;
 
@@ -808,24 +748,13 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <param name="surface">What the line records the change as made by.</param>
     /// <param name="said">What became of it, in keypaste's words.</param>
     /// <returns>The reply, saying whether it was recorded.</returns>
-    public RulesChangeReply ChangeRules(string agent, Func<AgentRules, AgentRules> change, string surface, out string said) =>
-        ChangeRules(agent, change, AuditActor.Person, surface, AuditMethod.RulesChanged, out said);
-
-    /// <summary>Changes the rules as <see cref="ChangeRules(string, Func{AgentRules, AgentRules}, string, out string)"/> does, recording a change made with the method given.</summary>
-    /// <param name="agent">The agent the change is about, for its line.</param>
-    /// <param name="change">The new rules from those that hold now.</param>
-    /// <param name="actor">Whether the person made it in the app or a terminal asked for it.</param>
-    /// <param name="surface">What the line records the change as made by.</param>
-    /// <param name="granted"><see cref="AuditMethod.Prompt"/> once the person allowed it here, else <see cref="AuditMethod.RulesChanged"/>.</param>
-    /// <param name="said">What became of it, in keypaste's words.</param>
-    /// <returns>The reply, saying whether it was recorded.</returns>
-    private RulesChangeReply ChangeRules(string agent, Func<AgentRules, AgentRules> change, AuditActor actor, string surface, AuditMethod granted, out string said)
+    public RulesChangeReply ChangeRules(string agent, Func<AgentRules, AgentRules> change, string surface, out string said)
     {
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(surface);
 
-        return Changed(agent, (out string problem) => _inner.TryChangeRules(change, agent, out problem), actor, surface, granted, out said);
+        return Changed(agent, (out string problem) => _inner.TryChangeRules(change, agent, out problem), AuditActor.Person, surface, AuditMethod.RulesChanged, out said);
     }
 
     private delegate bool RulesEdit(out string problem);

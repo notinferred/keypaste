@@ -169,7 +169,7 @@ public sealed class ApproverHandlerSetTests
         var reply = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, reply.Method);
-        Assert.Contains("environment tag", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains("sees only some of the item's fields", reply.Reason, StringComparison.Ordinal);
         Assert.Equal(0, fixture.Channel.Asked);
     }
 
@@ -252,7 +252,7 @@ public sealed class ApproverHandlerSetTests
 
         Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
 
-        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Secret).Letting(FieldType.Text);
+        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Note);
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         var shown = await fixture.Handler.RequestSetAsync(set, "conn-1", Token);
 

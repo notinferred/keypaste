@@ -13,7 +13,7 @@ namespace Keypaste.Core.Tests;
 public sealed class AgentReachTests : IDisposable
 {
     private static readonly string[] _everything = ["**"];
-    private static readonly string[] _part = ["Work/**", "tag:env:shop"];
+    private static readonly string[] _part = ["Work/**", "tag:env:sho*"];
     private static readonly string[] _fields = ["password", "username", "GITHUB_TOKEN", "STRIPE_SECRET_KEY", "PIN"];
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-agent-reach-").FullName;
@@ -150,6 +150,8 @@ public sealed class AgentReachTests : IDisposable
     {
         List<string> gotten = [];
         var handles = (await _handler.ListAsync(new NamesRequest(_everything), "conn-1", Token)).Names.ToDictionary(entry => PathOf(entry.Name), entry => EntryHandle.For(entry.Name));
+
+        _fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text).Viewing(exposure);
 
         foreach (var (path, handle) in handles.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {

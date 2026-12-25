@@ -278,46 +278,6 @@ public sealed class ServerToolsTests
         Assert.DoesNotContain("STRIPE_KEY", TextOf(result), StringComparison.Ordinal);
     }
 
-    /// <summary>At the bridge: under the default an item of a project shows the project's key and never the item's password, and an untagged one isn't shown at all.</summary>
-    [Fact]
-    public async Task UnderTheDefaultView_AProjectIsNamed_AndNothingElseOfItsItem()
-    {
-        await using var harness = new McpHarness();
-        harness.Source
-            .With("services", "Stripe", ["password", "STRIPE_SECRET_KEY"], ["env:billing", "env:billing:prod"])
-            .With("env/dev", "LOOSE", ["password"], []);
-
-        var client = await harness.StartAsync("--expose", EntryExposure.DefaultGlob);
-        var answer = Answers.JsonOf(await CallAsync(client, ToolText.FindToolName));
-
-        var project = Assert.Single(answer.GetProperty("projects").EnumerateArray());
-        Assert.Equal("billing", project.GetProperty("name").GetString());
-        Assert.Contains("prod", Answers.Strings(project, "environments"));
-        Assert.Empty(answer.GetProperty("items").EnumerateArray());
-        Assert.DoesNotContain("LOOSE", harness.Transcript, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The scoping assertion has to be "a name outside the glob does not appear", never "the
-    /// exposure array has one element" — the latter passes with the filter wired to nothing.
-    /// </summary>
-    [Fact]
-    public async Task AnOverview_NeverNamesAnythingOutsideTheExposure()
-    {
-        await using var harness = new McpHarness();
-        harness.Source
-            .With("env/dev", "IN_SCOPE_KEY")
-            .With("personal", "bank-login")
-            .With("servers/production", "root");
-
-        var client = await harness.StartAsync();
-        var text = TextOf(await CallAsync(client, ToolText.FindToolName));
-
-        Assert.Contains("IN_SCOPE_KEY", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("bank-login", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("root", text, StringComparison.Ordinal);
-    }
-
     [Fact]
     public async Task AWiderExposure_IsHonouredWhenTheHumanWroteOne()
     {
@@ -437,7 +397,7 @@ public sealed class ServerToolsTests
 
     /// <summary>change says whether the change was made, in plain words for the unasked tag, and the bridge refuses a malformed call or a path it cannot see whole unasked (T-57).</summary>
     [Fact]
-    public async Task An_item_change_says_whether_it_was_made_and_a_path_out_of_view_never_reaches_the_owner()
+    public async Task An_item_change_says_whether_it_was_made()
     {
         await using var harness = new McpHarness();
         harness.Approver.Start();
@@ -455,7 +415,6 @@ public sealed class ServerToolsTests
         var unrecorded = await CallAsync(client, ToolText.ChangeToolName, new Dictionary<string, object?> { ["id"] = "env/dev/stripe", ["do"] = "needs-update", ["reason"] = "rotate it" });
         var malformed = await CallAsync(client, ToolText.ChangeToolName, new Dictionary<string, object?> { ["id"] = "env/dev/stripe", ["do"] = "rename", ["reason"] = "x" });
         var dated = await CallAsync(client, ToolText.ChangeToolName, new Dictionary<string, object?> { ["id"] = "env/dev/stripe", ["do"] = "delete", ["on"] = "2026-12-01", ["reason"] = "x" });
-        var outside = await CallAsync(client, ToolText.ChangeToolName, new Dictionary<string, object?> { ["id"] = "personal/bank", ["do"] = "delete", ["reason"] = "x" });
 
         Assert.False(changed.IsError, TextOf(changed));
         Assert.All([changed, tagged, untagged], result => Assert.Equal("""{"status":"done"}""", TextOf(result)));
@@ -464,9 +423,8 @@ public sealed class ServerToolsTests
         Assert.Contains("Nothing was given or changed", TextOf(unrecorded), StringComparison.Ordinal);
         Assert.True(malformed.IsError);
         Assert.True(dated.IsError);
-        Assert.True(outside.IsError);
         Assert.Equal(["move_to_recycle_bin", "mark_expired", "mark_needs_update", "clear_needs_update", "mark_needs_update"], harness.Approver.ChangesReceived.Select(change => change.Change));
-        Assert.Equal(4, harness.AuditLines().Length);
+        Assert.Equal(3, harness.AuditLines().Length);
     }
 
     [Fact]
@@ -635,30 +593,6 @@ public sealed class ServerToolsTests
     }
 
     /// <summary>
-    /// An entry outside the exposure never reaches the approver, so it never reaches a person.
-    /// Refusing after prompting would still have let an agent put any entry name it liked in front
-    /// of the user, which is most of what an attempt to mislead them would need.
-    /// </summary>
-    [Fact]
-    public async Task AnEntryOutsideTheExposure_NeverReachesTheApprover()
-    {
-        await using var harness = new McpHarness();
-        harness.Approver.StartApproving();
-        var client = await harness.StartAsync();
-
-        await CallAsync(client, ToolText.AskToolName, Credential(entry: "personal/bank"));
-        await CallAsync(client, ToolText.AskToolName, Credential(entry: "env/dev/STRIPE_KEY"));
-
-        // The bridge records its own refusal; the owner records the request it answered.
-        Assert.Equal("out-of-scope", MethodOf(Assert.Single(harness.AuditLines())));
-
-        // One request crossed the wire, not two. Asserting only the audit line would pass for a
-        // bridge that forwarded both and discarded one answer.
-        var forwarded = Assert.Single(harness.Approver.Received);
-        Assert.Equal("env/dev/STRIPE_KEY", forwarded.Entry, StringComparer.Ordinal);
-    }
-
-    /// <summary>
     /// A call the bridge refuses itself, or that nothing answered, is one line in the bridge's log
     /// naming the client as it said and the exposure (T-3); one the owner answered is the owner's
     /// (<c>SessionAuthorityRecordsTests</c>).
@@ -688,42 +622,6 @@ public sealed class ServerToolsTests
             Assert.Equal("denied", root.GetProperty("decision").GetString());
             Assert.Equal("env/**", root.GetProperty("exposure")[0].GetString());
         }
-    }
-
-    /// <summary>
-    /// An out-of-scope name must not escape by any route: not in the listing, not in a refusal, and
-    /// not into the audit log, which records the agent's own argument and never what the vault
-    /// holds.
-    /// </summary>
-    /// <remarks>
-    /// The sentinel is planted somewhere it could genuinely leak. Asserting the absence of a string
-    /// that was never anywhere would prove nothing, which is the trap most "no secret leaked" tests
-    /// fall into.
-    /// </remarks>
-    [Fact]
-    public async Task AnOutOfScopeName_EscapesByNoRoute()
-    {
-        await using var harness = new McpHarness();
-        harness.Source
-            .With("env/dev", "IN_SCOPE_KEY")
-            .With("personal", Sentinel);
-
-        var client = await harness.StartAsync();
-
-        var listing = TextOf(await CallAsync(client, ToolText.FindToolName));
-        var refusal = TextOf(await CallAsync(client,
-            ToolText.AskToolName,
-            Credential(entry: "personal/" + Sentinel)));
-
-        Assert.Contains("IN_SCOPE_KEY", listing, StringComparison.Ordinal);
-        Assert.DoesNotContain(Sentinel, listing, StringComparison.Ordinal);
-        Assert.DoesNotContain(Sentinel, refusal, StringComparison.Ordinal);
-
-        // The agent named it itself in the second call, so the bridge's line for that refusal records
-        // the argument - which is law 3 working, not a leak. The listing was the owner's to record.
-        using var parsed = JsonDocument.Parse(Assert.Single(harness.AuditLines()));
-        Assert.Equal(AuditTools.Credential, parsed.RootElement.GetProperty("tool").GetString());
-        Assert.Equal("out-of-scope", parsed.RootElement.GetProperty("method").GetString());
     }
 
     /// <summary>

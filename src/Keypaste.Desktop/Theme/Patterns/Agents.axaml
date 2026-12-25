@@ -308,7 +308,7 @@
   <Style Selector="Grid.tick-row > TextBlock.place-count">
     <Setter Property="Margin" Value="0" />
   </Style>
-  <Style Selector="Border.tick.on, Border.tick.partly">
+  <Style Selector="Border.tick.on">
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Background" Value="{DynamicResource AccentButtonBackground}" />
   </Style>

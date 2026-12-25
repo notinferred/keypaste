@@ -280,10 +280,6 @@ public sealed class StageRename
     /// <summary>Why it cannot be renamed, or null.</summary>
     public string? Refusal { get; }
 
-    /// <summary>Whether the stage stops or starts being protected, which a front end says before asking: true when it becomes protected, false when it stops, null when neither.</summary>
-    public bool? BecomesProtected =>
-        EnvProfileNames.IsProtected(Stage) == EnvProfileNames.IsProtected(Renamed) ? null : EnvProfileNames.IsProtected(Renamed);
-
     /// <summary>Reads what renaming the stage does, writing nothing.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The environment.</param>

@@ -42,6 +42,7 @@ internal sealed class AccessRows
     private static readonly RuledType[] _privateKeys = [new(FieldType.PrivateKey), new(FieldType.Passkey)];
     private static readonly RuledType[] _named = [.. RuledType.All.Where(kind => kind.NamedOnly)];
     private static readonly AccessActions[] _uses = [AccessActions.Commands, AccessActions.WebRequests];
+    private static readonly RequestSubject _custom = RequestSubject.OfField("KEY");
     private static readonly RequestSubject[] _fields = [RequestSubject.OfField("password"), RequestSubject.OfField("username"), RequestSubject.OfField("url")];
 
     private readonly LinkedAccess _access;
@@ -136,11 +137,11 @@ internal sealed class AccessRows
     /// <summary>Whether two places are one, whatever they were called.</summary>
     internal static bool IsSame(AccessPlace one, AccessPlace other) =>
         one.InSight == other.InSight && one.Project == other.Project && one.Stage == other.Stage && one.Stages == other.Stages
-        && one.Folder == other.Folder && one.Item == other.Item && Equals(one.Field, other.Field) && one.Pattern == other.Pattern
+        && one.Folder == other.Folder && one.Item == other.Item && Equals(one.Field, other.Field) && one.Fields == other.Fields && one.Pattern == other.Pattern
         && (one.Project is not null || Equals(one.Names, other.Names));
 
     /// <summary>Whether a place is a whole vault or more, or every environment of a kind.</summary>
-    internal static bool IsWide(AccessPlace place) => place is { Project: null, Names: null, Folder: null, Item: null, Pattern: null };
+    internal static bool IsWide(AccessPlace place) => place is { Project: null, Names: null, Folder: null, Item: null, Fields: null, Pattern: null };
 
     private AccessPlace Seen => new() { Vault = _access.Vault, InSight = true };
 
@@ -163,15 +164,27 @@ internal sealed class AccessRows
         static bool IsNamed(AskedPlace held, ProjectNames names) => string.Equals(held.Project, names.Project, StringComparison.OrdinalIgnoreCase);
     }
 
-    private IReadOnlyList<AccessSpot> Spotted(IReadOnlyList<AskedPlace> places, IReadOnlyList<AccessPlace> said) =>
+    private IReadOnlyList<AccessSpot> Spotted(IReadOnlyList<AskedPlace> places, IReadOnlyList<AccessPlace> said)
+    {
+        var anywhere = Placed(places);
+
+        return
+        [
+            .. anywhere,
+            // Something said of passwords or of custom fields alone answers one and not the other.
+            .. said.Any(place => place.Fields is not null) ? anywhere.Select(spot => spot with { Field = _custom }) : [],
+            .. said.Where(place => place.Folder is not null).DistinctBy(place => place.Folder, StringComparer.Ordinal).Select(place => new AccessSpot(ShownName.Of(place.FolderName ?? "a folder"), null, StageKind.None, null) { Folder = place.Folder }),
+            .. said.Where(place => place.Item is not null).GroupBy(place => place.Item!, StringComparer.Ordinal).SelectMany(OfItem),
+        ];
+    }
+
+    private List<AccessSpot> Placed(IReadOnlyList<AskedPlace> places) =>
     [
         new("other projects", null, StageKind.Development, TagOf(_noProject, "dev")),
         new("other projects", null, StageKind.Production, TagOf(_noProject, "production")),
         new("what is in no project", null, StageKind.None, null),
         .. places.Where(place => place.Tags.Count > 0).Select(place => new AccessSpot(ShownName.Of(place.Environment), place.Project, _access.IsProduction(place.EnvironmentId) ? StageKind.Production : StageKind.Development, place.Tags[0])),
         .. places.Select(place => place.Project).Distinct(StringComparer.Ordinal).Where(project => ProjectTag.TryFor(project, _noEnvironment, out _, out _)).Select(project => new AccessSpot("environments added later", project, StageKind.Development, TagOf(project, _noEnvironment))),
-        .. said.Where(place => place.Folder is not null).DistinctBy(place => place.Folder, StringComparer.Ordinal).Select(place => new AccessSpot(ShownName.Of(place.FolderName ?? "a folder"), null, StageKind.None, null) { Folder = place.Folder }),
-        .. said.Where(place => place.Item is not null).GroupBy(place => place.Item!, StringComparer.Ordinal).SelectMany(OfItem),
     ];
 
     private IEnumerable<AccessSpot> OfItem(IGrouping<string, AccessPlace> said)
@@ -375,7 +388,7 @@ internal sealed class AccessRows
         { Field: not null } => 5,
         { Item: not null } => 4,
         { Folder: not null } or { Stage: not null } => 3,
-        { Project: not null } or { Names: not null } or { Pattern: not null } => 2,
+        { Project: not null } or { Names: not null } or { Pattern: not null } or { Fields: not null } => 2,
         { Stages: not null } => 1,
         _ => 0,
     };

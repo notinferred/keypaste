@@ -30,6 +30,7 @@ internal sealed record VaultAnswer(VaultRoute Route, EntryNameListing Listing)
         VaultAvailability.Changed => "changed",
         VaultAvailability.Unrecorded => "not recorded",
         VaultAvailability.NoSession => "not reached",
+        VaultAvailability.NotConnected => "not connected",
         _ => "not answering",
     };
 }

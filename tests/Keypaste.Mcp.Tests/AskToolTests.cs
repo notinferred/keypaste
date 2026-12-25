@@ -208,13 +208,11 @@ public sealed class AskToolTests
         { ["env/dev/STRIPE_KEY#password", "env/dev/STRIPE_KEY#password"], "once" },
         { ["#password"], "ids from find" },
         { ["kp://acme"], "ids" },
-        { ["personal/bank#password", "env/dev/STRIPE_KEY#password"], "linked" },
-        { ["personal/bank#password"], "No visible match" },
     };
 
     [Theory]
     [MemberData(nameof(Malformed))]
-    public async Task A_malformed_or_unseen_request_is_refused_without_asking_the_owner(string[] ids, string said)
+    public async Task A_malformed_request_is_refused_without_asking_the_owner(string[] ids, string said)
     {
         await using var harness = new McpHarness();
         harness.Approver.SetAnswer = Released(("a", "password", _first), ("b", "password", _second));

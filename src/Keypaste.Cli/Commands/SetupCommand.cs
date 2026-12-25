@@ -520,8 +520,8 @@ internal static class SetupCommand
             context.Stdout.WriteLine($"approver       {approver}");
         }
 
-        context.Stdout.WriteLine("can see        what Every agent's rules and its own page allow, in the keypaste app's Agents or `keypaste agents`");
-        context.Stdout.WriteLine("run            offered; no agent runs anything until you turn run on for every agent or on its page");
+        context.Stdout.WriteLine("can see        what you allow it to, in the keypaste app, under Agents");
+        context.Stdout.WriteLine("run            offered; each command is asked about unless you allow it, under Agents");
 
         if (note is not null)
         {
