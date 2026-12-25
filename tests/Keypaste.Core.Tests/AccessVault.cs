@@ -43,7 +43,7 @@ internal sealed class AccessVault : IAccessReader, IDisposable
         Vault.CreateVariableItem(item, tag, new FieldWrite(name, "made up", Protect: true));
         ProjectRecords.EnsurePlace(Vault, project, environment);
         ReadPlaces();
-        return new AskedKey(name, name, Vault.EntryUuid(item), RequestSubject.OfField(name), new RuledType(FieldType.Secret));
+        return new AskedKey(name, name, Vault.EntryUuid(item), RequestSubject.OfField(name), new RuledType(FieldType.Secret)) { IsOnlySecret = true };
     }
 
     /// <summary>Adds a login that is in no project.</summary>
@@ -51,7 +51,7 @@ internal sealed class AccessVault : IAccessReader, IDisposable
     {
         Vault.AddEntry(new VaultEntry { GroupPath = folder, Title = title, Password = "made up" });
         Keep(Current.Sentences);
-        return new AskedKey(title, title, Vault.EntryUuid(new EntryName(folder, title)), RequestSubject.OfField("password"), new RuledType(FieldType.Secret)) { Where = folder };
+        return new AskedKey(title, title, Vault.EntryUuid(new EntryName(folder, title)), RequestSubject.OfField("password"), new RuledType(FieldType.Secret)) { Where = folder, IsOnlySecret = true };
     }
 
     /// <summary>An environment by its names.</summary>

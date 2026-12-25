@@ -46,7 +46,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         IsChoosing = suggestion is not null;
         Words = AskWords.Of(ask);
         DetailsOpen = Words.IsCut;
-        Options = ask.For == AskedFor.Pick ? [.. ask.Keys.Select(key => new AgentCardOption(key, IsOneKey(ask) ? LastUsed(key) : string.Empty))] : [];
+        Options = [.. Words.Rows.Select(row => new AgentCardOption(row, IsOneKey(ask) ? LastUsed(row.Key) : string.Empty))];
         Versions = ask.For == AskedFor.Replace && ask.Keys is [var current, var next]
             ? [new AgentCardVersion("Current", LastUsed(current)), new AgentCardVersion("New", LastUsed(next))]
             : [];

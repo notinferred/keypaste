@@ -127,7 +127,7 @@ public static class YesWords
     private static string NameOf(AgentAsk ask, AccessPlace place)
     {
         var key = ask.Keys.First(key => string.Equals(key.Item, place.Item, StringComparison.OrdinalIgnoreCase) && (place.Field is null || place.Field == key.Field));
-        return ask.PlaceOf(key) is null ? key.Title : key.Name;
+        return ask.NameOf(key).Text;
     }
 
     private static string Except(IReadOnlyList<AskedPlace> still) => still.Count switch

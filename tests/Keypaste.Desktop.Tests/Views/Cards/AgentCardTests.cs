@@ -489,7 +489,32 @@ public sealed class AgentCardTests
     public Task One_key_found_twice_is_picked_by_its_place_and_last_use() => Shown(on => on.PickOne(), (_, card, _, _) =>
     {
         Assert.Equal(["Cloudflare · Used 21 Dec", "Archive · Never used"], card.Options.Select(option => option.Where));
-        Assert.Equal(["CLOUDFLARE_TOKEN: Cloudflare DNS token in Cloudflare", "CLOUDFLARE_TOKEN: Cloudflare login in Archive"], card.Words.Facts.Where(fact => fact.IsKey).Select(fact => $"{fact.Label}: {Word.Join(fact.Text)}"));
+        Assert.Equal(["Cloudflare DNS token: Cloudflare", "Cloudflare login: Archive"], card.Words.Facts.Where(fact => fact.IsKey).Select(fact => $"{fact.Label}: {Word.Join(fact.Text)}"));
+    });
+
+    /// <summary>A line that names a key, its item and its place is whole on the card, on as many lines as it needs.</summary>
+    [Fact]
+    public Task A_long_line_wraps_and_is_whole() => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+
+        foreach (var ask in new[] { on.UseFile(), on.ReadThree(), on.Sign(), on.BuildAs(), on.Charge(), on.TrashShared(2) })
+        {
+            Shown(on.Card(ask), (window, _) => Assert.All([Named<TextBlock>(window, "FirstLine"), Named<TextBlock>(window, "SecondLine")], line =>
+            {
+                Assert.DoesNotContain(line.TextLayout.TextLines, each => each.HasCollapsed);
+                Assert.True(line.TextLayout.Height <= line.Bounds.Height + 0.5, $"{AutomationProperties.GetName(line)}: {line.TextLayout.Height} in {line.Bounds.Height}");
+            }));
+        }
+    });
+
+    [Fact]
+    public Task Two_rows_that_read_alike_open_Details_with_each_ones_place() => Shown(on => on.PickAlike(), (on, card, _, _) =>
+    {
+        Assert.True(card.ShowsDetails);
+        Assert.Equal(["Stripe: Clients of the agency, spring", "Stripe: Clients of the agency, summer"], card.Words.Facts.Where(fact => fact.IsKey).Select(fact => $"{fact.Label}: {Word.Join(fact.Text)}"));
+        Assert.True(on.Card(on.PickFields()).ShowsDetails);
+        Assert.False(on.Card(on.Pick()).ShowsDetails);
     });
 
     [Fact]
@@ -503,7 +528,7 @@ public sealed class AgentCardTests
     public Task Every_control_has_a_name_and_every_kind_of_card_says_itself_once() => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
-        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Trash(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.SaveOver(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch(), on.UseFile(), on.ReadFile(), on.ReadThree(), on.Digest(), on.DigestBoth(), on.Report(), on.Build(), on.Expire(), on.ExpireOn(), on.DeleteForever(), on.PickOne()];
+        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Trash(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.SaveOver(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch(), on.UseFile(), on.ReadFile(), on.ReadThree(), on.Digest(), on.DigestBoth(), on.Report(), on.Build(), on.Expire(), on.ExpireOn(), on.DeleteForever(), on.PickOne(), on.BuildAs(), on.Charge(), on.ReadApart(), on.TrashShared(2), on.TrashShared(4), on.PickAlike(), on.PickFields()];
 
         foreach (var ask in asks)
         {

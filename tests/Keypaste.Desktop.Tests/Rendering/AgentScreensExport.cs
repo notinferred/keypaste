@@ -59,6 +59,9 @@ public sealed class AgentScreensExport
         Cards("M16-more-cards-shown", on => [("Several values", on.Card(on.ReadThree())), ("A file", on.Card(on.ReadFile())), ("Expired on a date", on.Card(on.ExpireOn()))]);
         Cards("M16-more-cards-projects", on => [("Two environments", on.Card(on.DigestBoth())), ("Three projects", on.Card(on.Report())), ("Always allow for two", Step(on.Card(on.Digest())))]);
         Cards("M16-more-cards-long", on => [("Two long names", on.Card(on.DigestLong())), ("Always allow", Step(on.Card(on.DigestLong()))), ("One long name", Step(on.Card(on.LongNames())))], menuOf: 2);
+        Cards("exact-uses", on => [("Another name", on.Card(on.BuildAs())), ("Always allow", Step(on.Card(on.BuildAs()), 0)), ("Outside a project", on.Card(on.Charge()))]);
+        Cards("exact-places", on => [("Two places", on.Card(on.ReadApart())), ("In two environments", on.Card(on.TrashShared(2))), ("In four", on.Card(on.TrashShared(4)))]);
+        Cards("exact-picks", on => [("Rows alike", on.Card(on.PickAlike())), ("Two values of one item", on.Card(on.PickFields()))]);
         Cards("details", on => [("Details", Detailed(on.Card(on.Deploy()))), ("Picked", Chosen(on.Card(on.Pick()))), ("Wide yes", Step(on.Card(on.Deploy()), 3))]);
     });
 

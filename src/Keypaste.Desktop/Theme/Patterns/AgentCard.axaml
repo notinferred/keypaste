@@ -37,8 +37,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="LineHeight" Value="{StaticResource KpAgentCardLine}" />
-    <Setter Property="TextWrapping" Value="NoWrap" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="StackPanel.agent-card-lines > TextBlock > Run.mono">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />

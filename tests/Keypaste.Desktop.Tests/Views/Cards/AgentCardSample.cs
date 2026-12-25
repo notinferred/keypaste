@@ -89,7 +89,25 @@ internal sealed class AgentCardSample : IDisposable
 
     internal AgentAsk Trash() => Ask(AskedFor.Trash, "Nothing uses it any more.", Dev, string.Empty, Old);
 
-    internal AgentAsk DeleteForever() => Trash() with { For = AskedFor.DeleteForever, In = null };
+    internal AgentAsk DeleteForever() => Trash() with { For = AskedFor.DeleteForever };
+
+    /// <summary>A command that gets a key under a name of the agent's choice.</summary>
+    internal AgentAsk BuildAs() => Ask(AskedFor.Command, "Build the shop.", Shop, "npm run build", In("shopfront", "dev", "PAYMENTS_KEY") with { Name = "SITE_URL" });
+
+    /// <summary>A command with one of several secrets of an item outside every project.</summary>
+    internal AgentAsk Charge() => Ask(AskedFor.Command, "Try one payment.", null, "npm run charge", Cloudflare with { Title = "Stripe", Name = "SITE_URL", IsOnlySecret = false });
+
+    /// <summary>Values from two environments.</summary>
+    internal AgentAsk ReadApart() => ReadThree() with { Keys = [In("shopfront", "dev", "SITE_URL"), In("newsletter", "production", "MAIL_FROM")] };
+
+    /// <summary>An item that is in as many environments, to be moved to Trash.</summary>
+    internal AgentAsk TrashShared(int environments) => Ask(AskedFor.Trash, "Nothing uses it any more.", Shop, string.Empty, In("shopfront", "dev", "PAYMENTS_KEY") with { Elsewhere = [.. new[] { ShopProduction, Access.Place("shopfront", "staging"), Production }.Take(environments - 1)] });
+
+    /// <summary>Two items of one title in folders whose names differ only in their end.</summary>
+    internal AgentAsk PickAlike() => Pick() with { Reason = "A Stripe key for test payments.", Keys = [Cloudflare with { Title = "Stripe", Where = "Clients of the agency, spring" }, CloudflareLogin with { Title = "Stripe", Where = "Clients of the agency, summer" }] };
+
+    /// <summary>Two values of one item.</summary>
+    internal AgentAsk PickFields() => Pick() with { Reason = "A Stripe key for test payments.", Keys = [Cloudflare with { Title = "Stripe", IsOnlySecret = false }, Cloudflare with { Title = "Stripe", Field = RequestSubject.OfField("API key"), IsOnlySecret = false }] };
 
     internal AgentAsk Expire() => Ask(AskedFor.Expire, "It was replaced this morning.", Shop, string.Empty, In("shopfront", "dev", "PAYMENTS_KEY"));
 

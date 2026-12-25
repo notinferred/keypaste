@@ -3,18 +3,19 @@ using Keypaste.Core.Agents;
 namespace Keypaste.Desktop.ViewModels.Cards;
 
 /// <summary>One of the keys a card lets the person pick from.</summary>
-/// <param name="Key">The key.</param>
+/// <param name="Row">What its row says.</param>
 /// <param name="Used">When it was last used, for one of several values of one key; otherwise nothing.</param>
-internal sealed record AgentCardOption(AskedKey Key, string Used)
+internal sealed record AgentCardOption(AskRow Row, string Used)
 {
-    private const int _placeLength = 14;
+    /// <summary>The key.</summary>
+    internal AskedKey Key => Row.Key;
 
-    /// <summary>Its title, as the row says it.</summary>
-    internal string Title => ShownName.Of(Key.Title);
+    /// <summary>What it goes by.</summary>
+    internal string Title => Row.Name;
 
     /// <summary>Where it is kept and when it was used, at the row's end.</summary>
-    internal string Where => string.Join(" · ", ((string[])[Key.Where.Length == 0 ? string.Empty : ShownName.Of(Key.Where, Used.Length > 0 ? _placeLength : ShownName.MaximumLength), Used]).Where(part => part.Length > 0));
+    internal string Where => Used.Length == 0 ? Row.Place : $"{Row.Place} · {Used}";
 
     /// <summary>What a screen reader says for it.</summary>
-    internal string Spoken => string.Join(", ", ((string[])[Title, Key.Where.Length == 0 ? string.Empty : $"in {ShownName.Of(Key.Where)}", Used]).Where(part => part.Length > 0));
+    internal string Spoken => Used.Length == 0 ? $"{Title}, in {Row.Place}" : $"{Title}, in {Row.Place}, {Used}";
 }
