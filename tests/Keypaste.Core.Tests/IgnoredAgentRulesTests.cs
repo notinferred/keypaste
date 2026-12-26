@@ -665,7 +665,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
     {
         var linked = Linked();
         var item = _vault.EntryUuid(new EntryName("work", "github"))!.ToLowerInvariant();
-        return (Of(AccessActions.Use), Of(AccessActions.DeleteForever));
+        return (Of(AccessActions.Commands), Of(AccessActions.DeleteForever));
 
         AccessRule Of(AccessActions action) =>
             linked.Request(Who.Agent(_agent), action, item, RequestSubject.Parse("password"), new RuledType(FieldType.Secret))!.Decide(DateTimeOffset.UtcNow).Answer;
