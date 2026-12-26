@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Home;
 using Keypaste.Core.Recent;
+using Keypaste.Core.Settings;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
@@ -683,7 +684,7 @@ internal sealed class AppCommands : IShellMenus
         }
         else
         {
-            RecentVaults.Save(KeypasteHome.RecentPath(_host.Home), []);
+            RememberedVaults.ClearRecent(_host.Home);
         }
     }
 

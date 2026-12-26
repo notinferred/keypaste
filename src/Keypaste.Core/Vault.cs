@@ -2751,6 +2751,17 @@ public sealed class Vault : IDisposable
         return true;
     }
 
+    /// <summary>The websites items outside the recycle bin and keypaste's own groups have an icon asked for (<see cref="Web.IconSite.Of"/>); no field but the web address is read.</summary>
+    internal IReadOnlySet<string> ReadIconSites()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadIconSites();
+        }
+    }
+
     /// <summary>Each distinct username an entry outside the recycle bin and keypaste's own groups holds, with how many entries hold it, for a username box to suggest; no other field is read.</summary>
     public IReadOnlyDictionary<string, int> ReadUsernameUses()
     {
@@ -4873,6 +4884,14 @@ public sealed class Vault : IDisposable
             _changes++;
         }
 
+        // Whoever holds an old copy and its old password can read the key in it, so the saved website icons get another in this save.
+        Action? putBackIconsKey = null;
+
+        if (SiteIcons.SiteIconKey.Of(this) is not null)
+        {
+            SiteIcons.SiteIconKey.Write(this, out putBackIconsKey);
+        }
+
         Edited?.Invoke(this, VaultEdit.Everything);
 
         var keepKeyfile = change.Keyfile == AccessKeyfileChange.Keep;
@@ -4896,10 +4915,16 @@ public sealed class Vault : IDisposable
             if (pending.Committed)
             {
                 _rekeyed = true;
+                SiteIcons.SavedSiteIcons.Delete(_claim!.Home, _claim.Vault);
             }
             else
             {
                 _interop.Revert(pending);
+
+                if (!_disposed)
+                {
+                    putBackIconsKey?.Invoke();
+                }
 
                 lock (_state)
                 {

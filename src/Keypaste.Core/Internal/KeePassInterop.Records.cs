@@ -140,7 +140,7 @@ internal sealed partial class KeePassInterop
     private static readonly (string Group, string What, Func<PwEntry, bool> IsRecord)[] _recordGroups =
     [
         (ReservedGroups.Keys, "A key keypaste keeps for this vault", entry =>
-            new[] { ReservedGroups.AgentRulesKey, ReservedGroups.BrowserPairingsKey, ReservedGroups.AuditCheckpointsKey }
+            new[] { ReservedGroups.AgentRulesKey, ReservedGroups.BrowserPairingsKey, ReservedGroups.AuditCheckpointsKey, ReservedGroups.SiteIconsKey }
                 .Any(key => ReadField(entry, PwDefs.TitleField) is var title && (title == key || title.StartsWith(key + "-", StringComparison.Ordinal)))),
         (ReservedGroups.Tokens, "A scoped token's verifier, never the token", HoldsDataInNotes),
         (ReservedGroups.Shares, "A share link's revoke token, never its key", HoldsDataInNotes),

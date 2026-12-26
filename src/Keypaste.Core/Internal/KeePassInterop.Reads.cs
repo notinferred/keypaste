@@ -128,6 +128,16 @@ internal sealed partial class KeePassInterop
         return uses;
     }
 
+    /// <summary>The websites live entries outside keypaste's own groups have an icon asked for; no field but the web address is read.</summary>
+    internal IReadOnlySet<string> ReadIconSites()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        HashSet<string> sites = new(StringComparer.Ordinal);
+        CollectIconSites(_database.RootGroup, string.Empty, sites, Bin());
+        return sites;
+    }
+
     /// <summary>When each live entry outside keypaste's own groups last changed, by its UUID as hex, by the traversal <see cref="Collect"/> uses; no field is read.</summary>
     internal IReadOnlyDictionary<string, DateTimeOffset> ReadModifiedTimes()
     {
@@ -337,6 +347,30 @@ internal sealed partial class KeePassInterop
             if (!ReferenceEquals(child, bin))
             {
                 CollectUsernames(child, ChildPath(groupPath, child.Name), uses, bin);
+            }
+        }
+    }
+
+    private static void CollectIconSites(PwGroup group, string groupPath, HashSet<string> sites, PwGroup? bin)
+    {
+        if (ReservedGroups.IsReserved(groupPath))
+        {
+            return;
+        }
+
+        foreach (PwEntry entry in group.Entries)
+        {
+            if (ReadField(entry, PwDefs.UrlField) is { Length: > 0 } address && Web.IconSite.Of(address) is { } asked)
+            {
+                sites.Add(asked.Site);
+            }
+        }
+
+        foreach (PwGroup child in group.Groups)
+        {
+            if (!ReferenceEquals(child, bin))
+            {
+                CollectIconSites(child, ChildPath(groupPath, child.Name), sites, bin);
             }
         }
     }

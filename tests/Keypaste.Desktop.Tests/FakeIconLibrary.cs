@@ -5,6 +5,7 @@ using Keypaste.Core.SiteIcons;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.Tests;
 
@@ -58,10 +59,13 @@ internal sealed class FakeIconLibrary : HttpMessageHandler
     internal SiteIconLimits Limits { get; } = new();
 
     /// <summary>The app's icons asked of this library, through the app's own way to the internet.</summary>
-    internal SiteIcons For(DesktopPreferences preferences)
+    internal SiteIcons For(DesktopPreferences preferences) => For(preferences, []);
+
+    /// <summary><see cref="For(DesktopPreferences)"/>, whose answers these vaults save while they are open.</summary>
+    internal SiteIcons For(DesktopPreferences preferences, params AppVaultSession[] vaults)
     {
         var over = preferences.Internet.Over(this);
-        return new SiteIcons(new SiteIconClient(over, new Uri("https://icons.example.com/")), preferences, Limits, Clock, UiThread.Post, over);
+        return new SiteIcons(new SiteIconClient(over, new Uri("https://icons.example.com/")), preferences, Limits, Clock, UiThread.Post, over, () => [.. vaults.Where(vault => vault.IsUnlocked)]);
     }
 
     /// <summary>Leaves every request without its answer until <see cref="Release"/>.</summary>

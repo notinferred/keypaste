@@ -24,6 +24,10 @@ internal sealed class VaultUpkeep
 
     internal IReadOnlyList<EnvEntry> ReadEnvEntries() => _interop.ReadEnvEntries();
 
+    internal IReadOnlyList<ReservedRecord> ReadRecords(string group, string field) => _interop.ReadRecords(group, field);
+
+    internal bool WriteRecord(EntryName name, Func<string, Guid> idOf, string field, string value) => _interop.WriteRecord(name, idOf, field, value);
+
     internal bool WriteProjectRecord(Guid? entry, string title, IReadOnlyDictionary<string, string> fields) =>
         _interop.WriteProjectRecord(entry, title, fields);
 }
