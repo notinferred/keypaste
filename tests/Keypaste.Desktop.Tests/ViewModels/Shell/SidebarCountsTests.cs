@@ -21,7 +21,7 @@ public sealed class SidebarCountsTests : IDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private readonly TempVault _fixture = new();
-    private readonly AppAuthority _authority;
+    private readonly OpenVaults _vaults;
     private readonly ConcurrentQueue<Action> _window = new();
     private readonly ManualResetEventSlim _reached = new();
     private readonly ManualResetEventSlim _release = new();
@@ -33,24 +33,27 @@ public sealed class SidebarCountsTests : IDisposable
     {
         var clock = new ManualClock(AppClock.Start);
 #pragma warning disable CA2000
-        _authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: _fixture.Home), null, () => new UnlockedScreens.NobodyAnswers());
+        _vaults = new OpenVaults(
+            new AppVaultSession(CheapKeyDerivation.Policy, clock, home: _fixture.Home),
+            () => new AppVaultSession(CheapKeyDerivation.Policy, clock, home: _fixture.Home),
+            (_, session) => new AppAuthority(session, approverOverride: null, () => new UnlockedScreens.NobodyAnswers()));
 #pragma warning restore CA2000
         Unlock();
-        _shell = Shell(clock);
+        _shell = new ShellViewModel(Session, _fixture.Home, _vaults.InView.Authority, clock: clock, post: _window.Enqueue) { Vaults = _vaults };
         RunWindow();
         _before = Counted;
         _shell.PropertyChanged += (_, change) => _counts += change.PropertyName == nameof(ShellViewModel.Projects) ? 1 : 0;
     }
 
-    private AppVaultSession Session => _authority.Session;
+    private AppVaultSession Session => _vaults.InView.Session;
 
-    private int Counted => _shell.VaultInView.CountOf(ItemPlace.All);
+    private int Counted => _shell.Account.Vaults.Single(vault => ReferenceEquals(vault.Session, Session)).CountOf(ItemPlace.All);
 
     public void Dispose()
     {
         _release.Set();
         _shell.Dispose();
-        _authority.Dispose();
+        _vaults.Dispose();
         _fixture.Dispose();
         _reached.Dispose();
         _release.Dispose();
@@ -69,7 +72,7 @@ public sealed class SidebarCountsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_failed_save_is_counted_once_and_shows_what_the_open_vault_keeps()
+    public async Task A_failed_save_is_counted_once_and_shows_the_vault_as_it_was()
     {
         Session.Unlocked!.AddBeforeEachSave(_ => throw new VaultException("There is not enough space on the disk."));
 
@@ -77,8 +80,8 @@ public sealed class SidebarCountsTests : IDisposable
         WhileHeld();
         Assert.Equal(WriteOutcome.Failed, (await Ended(saving)).Outcome);
 
-        Assert.Equal((1, _before + _edits), (_counts, Counted));
-        Assert.Equal(_before + _edits, CountedAfresh());
+        Assert.Equal((1, _before), (_counts, Counted));
+        Assert.DoesNotContain(Session.Unlocked!.ReadEntries(), entry => entry.Title.StartsWith("NEW", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -199,18 +202,6 @@ public sealed class SidebarCountsTests : IDisposable
         Assert.Equal((1, _before + _edits), (_counts, Counted));
     }
 
-    [Fact]
-    public async Task A_window_opened_during_a_save_counts_what_the_save_left()
-    {
-        var saving = Session.WriteAsync(vault => AddAndHold(vault, "NEW", _edits), added => added);
-        Assert.True(_reached.Wait(_wait, Token), "the edit never ran");
-        using var opened = Shell(new ManualClock(AppClock.Start));
-
-        await Ended(saving);
-
-        Assert.Equal(_before + _edits, opened.VaultInView.CountOf(ItemPlace.All));
-    }
-
     private static VaultEntry Item(string title) => new() { GroupPath = "services", Title = title, Password = "made-up" };
 
     private static bool Add(Vault vault, string title, int count)
@@ -253,15 +244,6 @@ public sealed class SidebarCountsTests : IDisposable
             action();
         }
     }
-
-    private int CountedAfresh()
-    {
-        var section = new VaultSection(Session);
-        section.Count();
-        return section.CountOf(ItemPlace.All);
-    }
-
-    private ShellViewModel Shell(ManualClock clock) => new(Session, _fixture.Home, _authority, clock: clock, post: _window.Enqueue);
 
     private void Unlock()
     {

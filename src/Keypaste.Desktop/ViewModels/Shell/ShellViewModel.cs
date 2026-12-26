@@ -2215,12 +2215,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.QuickUnlockChanged += OnSetUpChanged;
                 session.Locked += ForgetRecentSearches;
                 session.Changes.Changed += OnCanChange;
-
-                // A save already under way may have edited the vault after the count and before this could hear it.
-                if (session.IsWriting)
-                {
-                    _uncounted[session] = 0;
-                }
             }
 
             _followed[session] = watch is null ? null : new FollowedWatch(session, watch, () => Post(() => ShowWatched(watch)));

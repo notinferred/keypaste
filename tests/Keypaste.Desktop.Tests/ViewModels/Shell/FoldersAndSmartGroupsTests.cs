@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Items;
@@ -314,6 +315,64 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Null(_session.Unlocked.Find(new EntryName("Work", "github")));
         Assert.Contains(_session.Unlocked.ReadRecycled(), row => row.Title == "github");
         Assert.DoesNotContain(shell.SidebarRows.OfType<FolderRow>(), row => row.Name.StartsWith("Work", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Deleting_a_folder_during_a_save_says_what_the_folder_holds_now()
+    {
+        _session.Unlocked!.CreateGroup(string.Empty, "Archive", out _);
+        _session.Unlocked.Save();
+        using var shell = Shell();
+        using var reached = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var saving = _session.WriteAsync(
+            vault =>
+            {
+                vault.AddEntry(new VaultEntry { Title = "old", Password = "made-up", GroupPath = "Archive" });
+                reached.Set();
+                release.Wait(TimeSpan.FromSeconds(20));
+                return true;
+            },
+            added => added);
+        Assert.True(reached.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the edit never ran");
+
+        shell.DeleteFolder(Folder(shell, "Archive"));
+
+        Assert.Equal(UseText.DeletingFolder(1, 0, string.Empty), shell.FolderPrompt!.Detail);
+        release.Set();
+        await saving;
+    }
+
+    [Fact]
+    public async Task Deleting_a_folder_that_a_save_filled_after_the_question_asks_again()
+    {
+        _session.Unlocked!.CreateGroup(string.Empty, "Archive", out _);
+        _session.Unlocked.Save();
+        using var shell = Shell();
+        using var release = new ManualResetEventSlim();
+        var filling = _session.WriteAsync(
+            vault =>
+            {
+                release.Wait(TimeSpan.FromSeconds(20));
+                vault.AddEntry(new VaultEntry { Title = "old", Password = "made-up", GroupPath = "Archive" });
+                return true;
+            },
+            added => added);
+        shell.DeleteFolder(Folder(shell, "Archive"));
+        Assert.Equal(UseText.DeletingFolder(0, 0, string.Empty), shell.FolderPrompt!.Detail);
+
+        var deleting = shell.FolderPrompt.ConfirmCommand.ExecuteAsync(null);
+        release.Set();
+        await filling;
+        await deleting;
+
+        Assert.NotNull(_session.Unlocked.Find(new EntryName("Archive", "old")));
+        Assert.Equal(UseText.DeletingFolder(1, 0, string.Empty), shell.FolderPrompt?.Detail);
+
+        await shell.FolderPrompt!.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Null(shell.FolderPrompt);
+        Assert.Contains(_session.Unlocked.ReadRecycled(), row => row.Title == "old");
     }
 
     /// <summary>Another KeePass program can keep the recycle bin inside a folder, which is no name keypaste keeps for itself.</summary>
