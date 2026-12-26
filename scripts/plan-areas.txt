@@ -117,7 +117,7 @@ keypaste.app.slnx                                 desktop
 # Projects. The backend's source rules read all of src/, the App's tests and AppDriver reference the CLI, and the
 # extension's scripts build AppDriver, which references the App, so every project under src/ plans all three.
 src/*                                             backend,desktop,extension
-# Core.Tests' files the desktop projects compile too; AppDriver compiles ClaimedVault.cs and CheapKeyDerivation.cs.
+# Core.Tests' files the desktop projects compile too; AppDriver compiles ClaimedVault.cs, CheapKeyDerivation.cs and ManualClock.cs.
 tests/Keypaste.Core.Tests/AccessVault.cs          backend,desktop
 tests/Keypaste.Core.Tests/ClaimedVault.cs         backend,desktop,extension
 tests/Keypaste.Core.Tests/PublisherMetadata.cs    backend,desktop
@@ -126,7 +126,7 @@ tests/Keypaste.Core.Tests/ProjectVariables.cs     backend,desktop
 tests/Keypaste.Core.Tests/GitFolder.cs            backend,desktop
 tests/Keypaste.Core.Tests/ReferenceDocuments.cs   backend,desktop
 tests/Keypaste.Core.Tests/HardwareKeys/SoftwareYubiKey.cs backend,desktop
-tests/Keypaste.Core.Tests/ManualClock.cs          backend,desktop
+tests/Keypaste.Core.Tests/ManualClock.cs          backend,desktop,extension
 tests/Keypaste.Core.Tests/DemoKeys.cs             backend,desktop
 tests/Keypaste.Core.Tests/FakeShareServer.cs      backend,desktop
 tests/Keypaste.Core.Tests/TestAccount.cs          backend,desktop
@@ -144,6 +144,7 @@ tests/Keypaste.Core.Tests/TestRules.cs           backend,desktop
 tests/Keypaste.Core.Tests/*                       backend
 tests/Keypaste.Cli.Tests/CliHarness.cs            backend,desktop
 tests/Keypaste.Cli.Tests/*                        backend
+tests/Keypaste.Mcp.Tests/TeeStream.cs             backend,desktop
 tests/Keypaste.Mcp.Tests/*                        backend
 tests/Keypaste.Browser.Tests/*                    backend
 tests/Keypaste.TxfContender/*                     backend
