@@ -1191,13 +1191,13 @@ act_connect() {
   attempt agents go RailAgentActivity || return 1
   attempt open-sheet drive invoke id:ConnectFromEmpty || return 1
   attempt offered drive wait "$TOOL" 90 || return 1
-  attempt choose drive select "$TOOL" || return 1
+  attempt choose drive invoke "$TOOL" || return 1
   attempt next drive invoke id:Continue || return 1
   attempt plan-ready drive wait id:PlanLines 60 || return 1
   attempt plan drive read id:PlanLines || return 1
   attempt connect drive invoke id:Connect || return 1
   attempt registered wait_registration 60 || return 1
-  attempt close-sheet drive invoke id:Done || return 1
+  attempt closed-sheet drive wait-gone id:Connect 60 || return 1
   fact registration "$(registration_json)"
   attempt registration read_registration || return 1
   attempt client mcp_start connect || return 1

@@ -93,6 +93,9 @@ readonly TAB=$'\t'
 MAKER=current
 # Whether the release's own CLI made the agent rule: only 1.0.0 to 1.0.2 set rules from a terminal.
 HOLDS_RULE=false
+# A row of an agent's page as a screen reader says it, before the person changes it and after.
+readonly ASKED_ROW='Production: Asks once'
+readonly NEVER_ROW='Production: Never'
 # The item with all three revisions can differ from the live item after the vault's first unlock.
 ENV_TITLE="$VARIABLE"
 LIVE_TITLE="$VARIABLE"
@@ -200,7 +203,7 @@ classify() {
       && judge link-cli && judge linked && judge open-at-login && judge login-item && terminal_runs fixture "$LOWER"; }; then :
     elif [ "$platform" = macos ] && [ "$login" != enabled ] && [ "$login" != 'awaiting approval' ]; then
       result=contradiction; why="Open at login did not register the lower app (${login:-no status})"
-    elif [ "$platform" = macos ] && [ "$maker" != policy-file ] && ! { judge lower-lock && judge lower-locked; }; then :
+    elif [ "$platform" = macos ] && [ "$maker" != policy-file ] && ! { judge connect-agent && judge set-never && judge lower-lock && judge lower-locked; }; then :
     elif [ "$(fact_of "$dir" baseline)" != complete ]; then result=contradiction; why="the fixture left no complete baseline: $(fact_of "$dir" baseline)"
     elif [ "$platform" != windows ] && [ "$maker" = current ] && [ "$(fact_of "$dir" projects_after_unlock)" != untouched ]; then
       result=contradiction; why="the lower app's first unlock changed 1.0.0's project list or folders: $(fact_of "$dir" projects_after_unlock)"
@@ -242,6 +245,7 @@ classify() {
     elif [ "$(fact_of "$dir" log_verify_after_upgrade)" != pass ]; then result=contradiction; why="keypaste log verify says $(fact_of "$dir" log_verify_after_upgrade)"
     elif [ "$(fact_of "$dir" keepassxc_after_upgrade)" != "$HISTORY_TITLES" ]; then result=contradiction; why="KeePassXC reads $(fact_of "$dir" keepassxc_after_upgrade) revisions for $VARIABLE, not $HISTORY_TITLES"
     elif [ "$platform" = macos ] && ! { judge upgraded-unlocked && judge upgraded-settings && judge upgraded-login-item && judge upgraded-lock && judge upgraded-locked; }; then :
+    elif [ "$platform" = macos ] && [ "$maker" != policy-file ] && ! judge upgraded-never; then :
     elif [ "$platform" = macos ] && [ "$(fact_of "$dir" login_item_upgraded)" != "$login" ]; then
       result=contradiction; why="Open at login changed from $login to '$(fact_of "$dir" login_item_upgraded)' after upgrade"
     elif [ "$platform" = macos ] && ! unlock_changes_valid; then
@@ -493,9 +497,11 @@ fixture() {
   done
 
   if [ "$MAKER" = current ]; then
-    # The agent's run off in this vault's rules, made before any recent vault names one to hold it.
+    # The agent's run off in this vault's rules, made before any recent vault names one to hold it. On a Mac the person sets
+    # a Never in the lower app instead, whose own file this would be in the way of.
     set --
-    if "$KP" agents set --help >/dev/null 2>&1; then set -- agents set upgrade-check
+    if [ "$PLATFORM" = macos ]; then :
+    elif "$KP" agents set --help >/dev/null 2>&1; then set -- agents set upgrade-check
     elif "$KP" clients --help >/dev/null 2>&1; then set -- clients upgrade-check
     fi
     if [ $# -gt 0 ]; then
@@ -766,8 +772,26 @@ link_lower() {
 prepare_lower_mac() {
   act open-at-login enable_login_item && act login-item login_item lower || return 1
   [ "$MAKER" = current ] || return 0
+  act connect-agent connect_stand_in && act set-never set_never || return 1
   lock_mac lower
 }
+
+# A stand-in Cursor connected from Agents: its folder and empty mcp.json are all keypaste looks for.
+connect_stand_in() {
+  mkdir -p "$HOME/.cursor"
+  printf '{}\n' > "$HOME/.cursor/mcp.json"
+  go RailAgentActivity && drive invoke id:ConnectFromEmpty && drive invoke Cursor && drive invoke id:Continue \
+    && drive wait id:PlanLines 60 && drive invoke id:Connect && drive wait "$ASKED_ROW" 60
+}
+
+# The person says never to production on the agent's page, which the vault's owner seals.
+set_never() {
+  drive invoke "$ASKED_ROW" && drive invoke Never && drive wait "$NEVER_ROW" 15 || return 1
+  grep -q '^answer = "block"$' "$(rules_file)" && grep -q '^\[\[seal\]\]$' "$(rules_file)" || { echo 'The lower app did not seal the Never'; return 1; }
+}
+
+# The higher app follows the Never and doesn't only keep its file.
+check_never() { go RailAgentActivity && drive wait "$NEVER_ROW" 60; }
 
 lock_mac() {
   local owner=''
@@ -877,6 +901,7 @@ unlock_upgraded() {
   if act upgraded-password-focus drive focus id:Password && act upgraded-typed drive type "$MASTER" && act upgraded-unlocked-enter drive key Return \
     && act upgraded-unlocked drive find id:LockButton; then
     { act upgraded-settings go RailSettings && act upgraded-login-item login_item upgraded; } || true
+    if [ "$MAKER" = current ]; then act upgraded-never check_never || true; fi
     lock_mac upgraded || true
   fi
   app_stop
@@ -1784,10 +1809,17 @@ VERIFY
     set_fact "$1" fixture_maker current
     set_fact "$1" projects_after_unlock untouched
     printf '%s\n' \
+      '{"action":"connect-agent","status":"ok","detail":"found Production: Asks once"}' \
+      '{"action":"set-never","status":"ok","detail":"found Production: Never"}' \
+      '{"action":"upgraded-never","status":"ok","detail":"found Production: Never"}' \
       '{"action":"lower-lock","status":"ok","detail":"invoked id:LockButton"}' \
       '{"action":"lower-locked","status":"ok","detail":"the vault was released"}' >> "$work/$1/driver.jsonl"
   }
   passing_current_mac macos-folders-untouched
+  passing_current_mac macos-never-unsealed
+  refuse_action macos-never-unsealed set-never 'The lower app did not seal the Never'
+  passing_current_mac macos-never-lost
+  drop_action macos-never-lost upgraded-never
   passing_current_mac macos-still-saving
   refuse_action macos-still-saving lower-locked 'the app still held the vault'
   passing_current_mac macos-not-locked
@@ -1924,6 +1956,8 @@ VERIFY
   expect macos-link-unread fixture contradiction
   expect macos-folders-untouched fixture pass
   expect macos-folders-untouched uninstall pass
+  expect macos-never-unsealed fixture unreached
+  expect macos-never-lost data-after-upgrade unreached
   expect macos-still-saving fixture unreached
   expect macos-not-locked fixture unreached
   expect macos-rule-changed data-after-upgrade contradiction
