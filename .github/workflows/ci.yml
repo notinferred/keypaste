@@ -454,7 +454,7 @@ jobs:
   # The format job checks this solution's format too.
   # One build per runner: the desktop tests, then the app, the CLI and an agent as real processes: approvals, locks, saves
   # and the session's lifecycle, and on Linux the clipboard's markers. The tests that draw the screens, which on Linux include
-  # the state checks, are desktop-screens': both sets on one runner would pass the time limit.
+  # the state checks, are desktop-screens': both sets on one runner would take about 90 minutes.
   desktop:
     name: desktop tests and gates (${{ matrix.os }})
     needs: plan
@@ -464,7 +464,8 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # About twice its slowest green, 54 minutes on Linux and 53 on Windows over the runs to 2026-12-26.
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -596,7 +597,8 @@ jobs:
     needs: plan
     if: ${{ !inputs.only_tools && needs.plan.outputs.desktop == 'true' }}
     runs-on: macos-15
-    timeout-minutes: 60
+    # About twice its slowest green, 56 minutes over the runs to 2026-12-26.
+    timeout-minutes: 115
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
