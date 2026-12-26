@@ -1,3 +1,5 @@
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Keypaste.Core.Agents;
@@ -68,6 +70,34 @@ public sealed class KeepTypingTests
         on.Clock.Advance(PromptWindow.StillDelay);
         Click(card, "AllowOnce");
         Assert.Equal(ApprovalAnswer.ApprovedOnce, await asked.WaitAsync(_wait, Token));
+    });
+
+    [Fact]
+    public Task A_screen_readers_press_allows_once_the_card_has_stood_still_and_leaves_the_keyboard() => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        var asked = on.Ask();
+        var card = await on.CardAsync();
+
+        Invoke(card, "AllowOnce");
+        Assert.False(IsAnswered(card), "a press answered a card that had just appeared");
+
+        on.Clock.Advance(PromptWindow.StillDelay);
+        Invoke(card, "AllowOnce");
+        Assert.Equal(ApprovalAnswer.ApprovedOnce, await asked.WaitAsync(_wait, Token));
+        Assert.Equal(0, on.Keyboard.Taken);
+        Assert.False(card.IsActive);
+    });
+
+    [Fact]
+    public Task A_screen_readers_press_on_Deny_answers_at_once() => HeadlessSession.On(async () =>
+    {
+        using var on = new Rig();
+        var asked = on.Ask();
+        var card = await on.CardAsync();
+
+        Invoke(card, "Deny");
+        Assert.Equal(ApprovalAnswer.Denied, await asked.WaitAsync(_wait, Token));
     });
 
     [Fact]
@@ -359,6 +389,12 @@ public sealed class KeepTypingTests
         on.Deny(card);
         await first.WaitAsync(_wait, Token);
     });
+
+    private static void Invoke(PromptWindow card, string button)
+    {
+        ((IInvokeProvider)ControlAutomationPeer.CreatePeerForElement(card.FindControl<Button>(button)!)).Invoke();
+        WindowInput.Drain();
+    }
 
     private static void Step(PromptWindow card, int by)
     {
