@@ -1,0 +1,13 @@
+[
+ {
+  "name": "dev-key",
+  "tool": "ask",
+  "arguments": {
+   "ids": [
+    "kp://shop/dev/API_KEY"
+   ],
+   "reason": "a made-up check",
+   "wait": false
+  }
+ }
+]

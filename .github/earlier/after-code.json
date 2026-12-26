@@ -1,0 +1,87 @@
+[
+ {
+  "name": "password",
+  "tool": "ask",
+  "find": "Login",
+  "wanted": "#password",
+  "arguments": {
+   "reason": "a made-up check",
+   "wait": false
+  }
+ },
+ {
+  "name": "dev-key",
+  "tool": "ask",
+  "arguments": {
+   "ids": [
+    "kp://shop/dev/API_KEY"
+   ],
+   "reason": "a made-up check",
+   "wait": false
+  }
+ },
+ {
+  "name": "prod-key",
+  "tool": "ask",
+  "arguments": {
+   "ids": [
+    "kp://shop/prod/API_KEY"
+   ],
+   "reason": "a made-up check",
+   "wait": false
+  }
+ },
+ {
+  "name": "region",
+  "tool": "ask",
+  "find": "Login",
+  "wanted": "#Region",
+  "arguments": {
+   "reason": "a made-up check",
+   "wait": false
+  }
+ },
+ {
+  "name": "notes",
+  "tool": "ask",
+  "find": "Login",
+  "wanted": "#notes",
+  "arguments": {
+   "reason": "a made-up check",
+   "wait": false
+  }
+ },
+ {
+  "name": "notes-again",
+  "tool": "ask",
+  "find": "Login",
+  "wanted": "#notes",
+  "arguments": {
+   "reason": "a made-up check",
+   "wait": false
+  }
+ },
+ {
+  "name": "other-notes",
+  "tool": "ask",
+  "find": "Other",
+  "wanted": "#notes",
+  "arguments": {
+   "reason": "a made-up check",
+   "wait": false
+  }
+ },
+ {
+  "name": "run",
+  "tool": "run",
+  "arguments": {
+   "command": [
+    "/usr/bin/true"
+   ],
+   "directory": "/tmp",
+   "project": "shop",
+   "reason": "a made-up check",
+   "wait": false
+  }
+ }
+]

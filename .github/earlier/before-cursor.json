@@ -1,0 +1,47 @@
+[
+ {
+  "name": "password",
+  "tool": "request_credential",
+  "arguments": {
+   "entry": "web/Login",
+   "field": "password",
+   "reason": "a made-up check"
+  }
+ },
+ {
+  "name": "dev-key",
+  "tool": "request_credential",
+  "arguments": {
+   "entry": "env/shop/.env",
+   "field": "API_KEY",
+   "reason": "a made-up check"
+  }
+ },
+ {
+  "name": "prod-key",
+  "tool": "request_credential",
+  "arguments": {
+   "entry": "env/shop/.env.prod",
+   "field": "API_KEY",
+   "reason": "a made-up check"
+  }
+ },
+ {
+  "name": "region",
+  "tool": "request_credential",
+  "arguments": {
+   "entry": "web/Login",
+   "field": "Region",
+   "reason": "a made-up check"
+  }
+ },
+ {
+  "name": "notes",
+  "tool": "request_credential",
+  "arguments": {
+   "entry": "web/Login",
+   "field": "notes",
+   "reason": "a made-up check"
+  }
+ }
+]
