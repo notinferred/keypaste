@@ -38,7 +38,7 @@ namespace Keypaste.AppDriver;
 /// driver could not arrange the act.
 /// </para>
 /// <para>
-/// <c>hold</c> is the one act that does not exit: it composes the app's <see cref="AppAuthority"/> as
+/// <c>hold</c> does not exit: it composes the app's <see cref="AppAuthority"/> as
 /// launch does, unlocks, prints the session it holds, and then locks or unlocks again on each line
 /// read from standard input until it closes, which it answers as the app answers quitting. Each of
 /// those prints a <c>status</c> line as the authority reports it.
@@ -62,6 +62,9 @@ namespace Keypaste.AppDriver;
 /// A hold prints a <c>merged</c> line for each merge of another program's save the session makes, the notice's own words
 /// included. <c>merge</c> has the app's shell compare the file and merge as its folder watch does, then prints
 /// <c>merge end</c>; <c>restore</c> presses Restore on Trash.
+/// </para>
+/// <para>
+/// <c>desk</c> does not exit either: it shows the app's Agents screen and its cards on a clock the test moves, as <see cref="AgentDesk"/> says.
 /// </para>
 /// <para>
 /// <c>launch</c> starts the app itself through <c>keypaste-app</c>'s own start, as <see cref="AppLaunch"/> says.

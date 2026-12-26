@@ -247,7 +247,13 @@ internal sealed class AgentDesk : IDisposable
     private Task<string> TypeAsync(string typed) => OnAsync(() =>
     {
         var card = Card;
-        Click(card, card.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control is { Name: "ValueInput", IsEffectivelyVisible: true }) ?? throw new DriverException("the card takes no value"));
+        var field = card.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control is { Name: "ValueInput", IsEffectivelyVisible: true }) ?? throw new DriverException("the card takes no value");
+
+        // A second click on it would select what is typed, as a double click does.
+        if (!field.IsKeyboardFocusWithin)
+        {
+            Click(card, field);
+        }
 
         foreach (var key in typed)
         {
@@ -266,7 +272,13 @@ internal sealed class AgentDesk : IDisposable
             () =>
             {
                 var card = Card;
-                card.Activate();
+
+                // One in front already would be made to arm again.
+                if (!card.IsActive)
+                {
+                    card.Activate();
+                }
+
                 var button = Button(card, name);
 
                 if (!button.IsEffectivelyEnabled || (name != "Deny" && !card.HasBeenInFront) || (name == "Keep" && card.DataContext is not PromptViewModel { IsArmed: true }))
