@@ -601,7 +601,13 @@ public sealed class AgentCardTests
             var card = on.Card(ask, () => "made up");
             Shown(card, (window, clock) =>
             {
-                Check(window, ask.For.ToString(), ask.For == AskedFor.Add);
+                Check(window, ask.For.ToString());
+
+                if (ask.For == AskedFor.Add)
+                {
+                    Assert.Equal(Strings.TheValueToSave, AutomationProperties.GetName(Named<MaskedInput>(window, "ValueInput")));
+                }
+
                 Assert.Contains(AskWords.Of(ask).Question, card.Announced, StringComparison.Ordinal);
 
                 if (card.OffersChoosing && !card.HasOptions)
@@ -613,16 +619,9 @@ public sealed class AgentCardTests
             });
         }
 
-        // The approved card names the value to type by its question alone, so the field has a name of its own and no label beside it.
-        static void Check(Window window, string name, bool typesAValue = false)
+        static void Check(Window window, string name)
         {
-            if (typesAValue)
-            {
-                Assert.Equal(Strings.TheValueToSave, AutomationProperties.GetName(Named<MaskedInput>(window, "ValueInput")));
-            }
-
-            var unnamed = typesAValue ? [] : LabelledFields.Problems(window);
-            var problems = ReachableControls.Problems(window).Concat(unnamed).Concat(RepeatedViews.Problems(window)).ToList();
+            var problems = ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Concat(RepeatedViews.Problems(window)).ToList();
             Assert.True(problems.Count == 0, $"{name}: {string.Join("; ", problems)}");
         }
     });

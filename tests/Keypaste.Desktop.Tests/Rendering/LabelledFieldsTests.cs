@@ -114,6 +114,23 @@ public sealed class LabelledFieldsTests
         }
     });
 
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    public Task A_cards_question_labels_only_the_field_linked_to_it(bool isLinked, int problems) => HeadlessSession.On(() =>
+    {
+        var question = new TextBlock { Classes = { "agent-card-question" }, Text = "Add STRIPE_KEY" };
+        var field = new TextBox { Width = 200 };
+        AutomationProperties.SetName(field, _name);
+
+        if (isLinked)
+        {
+            AutomationProperties.SetLabeledBy(field, question);
+        }
+
+        Assert.Equal(problems, Problems(new Window { Width = 400, Height = 200, Content = new StackPanel { Children = { question, field } } }).Count);
+    });
+
     [Fact]
     public Task A_choice_right_after_its_rows_label_stays_labelled_unlinked() => HeadlessSession.On(() =>
     {
