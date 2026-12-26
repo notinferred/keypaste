@@ -77,6 +77,12 @@ public sealed record AskedKey(string Name, string Title, string? Item, RequestSu
     /// <summary>The environment it is in, where a request is about keys from more than one; null for the request's own (<see cref="AgentAsk.In"/>).</summary>
     public AskedPlace? In { get; init; }
 
+    /// <summary>The other environments its item is in, for a request that changes the item in all of them.</summary>
+    public IReadOnlyList<AskedPlace> Elsewhere { get; init; } = [];
+
+    /// <summary>Whether its field is the only secret in its item, so the item's title alone says which value it is. Unless that is known, the field is named.</summary>
+    public bool IsOnlySecret { get; init; }
+
     /// <summary>When it was last used, for the values of one key that the person switches or picks between.</summary>
     public DateTimeOffset? LastUsed { get; init; }
 
@@ -197,6 +203,9 @@ public sealed record AgentAsk(Who Who, string Agent, AskedFor For, IReadOnlyList
 
     /// <summary>The environment a key is in, or null for one in no project.</summary>
     internal AskedPlace? PlaceOf(AskedKey key) => key.In ?? In;
+
+    /// <summary>What a key goes by in the vault, which is never what the agent calls it.</summary>
+    internal VaultName NameOf(AskedKey key) => VaultName.Of(key, PlaceOf(key) is not null);
 
     internal bool IsOverAKey => For == AskedFor.Save && KeyHasValue != false;
 

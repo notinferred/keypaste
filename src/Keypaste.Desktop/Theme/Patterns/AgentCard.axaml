@@ -37,8 +37,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
     <Setter Property="LineHeight" Value="{StaticResource KpAgentCardLine}" />
-    <Setter Property="TextWrapping" Value="NoWrap" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="StackPanel.agent-card-lines > TextBlock > Run.mono">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
@@ -58,7 +57,7 @@
   </Style>
   <!-- The agent's words take two lines whatever it says and scroll past them, so no reason moves the answers (THREATS.md T-2). -->
   <Style Selector="ScrollViewer.agent-card-said">
-    <Setter Property="Height" Value="{StaticResource KpAgentCardSaidHeight}" />
+    <Setter Property="MaxHeight" Value="{StaticResource KpAgentCardSaidMostHeight}" />
     <Setter Property="Margin" Value="{StaticResource KpAgentCardSaidMargin}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
@@ -83,7 +82,10 @@
   <Style Selector="ListBox.agent-card-options DockPanel.claim-option > TextBlock.claim-option-small">
     <Setter Property="MaxWidth" Value="{StaticResource KpAgentCardOptionSmallMostWidth}" />
   </Style>
-  <Style Selector="StackPanel.claim-note.below">
+  <Style Selector="StackPanel.agent-card StackPanel.claim-note">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardNoteMargin}" />
+  </Style>
+  <Style Selector="StackPanel.agent-card StackPanel.claim-note.below">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardTableMargin}" />
   </Style>
   <Style Selector="ctl|BoxedTable.agent-card-table">
@@ -114,6 +116,9 @@
     <Setter Property="Margin" Value="{StaticResource KpCardPartMargin}" />
     <Setter Property="MaxHeight" Value="{StaticResource KpAgentCardDetailsMostHeight}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <Style Selector="ScrollViewer.agent-card-details TextBlock.may-name">
+    <Setter Property="Margin" Value="{StaticResource KpAgentCardDetailsNameMargin}" />
   </Style>
   <Style Selector="UniformGrid.agent-card-answers">
     <Setter Property="Margin" Value="{StaticResource KpAgentCardAnswersMargin}" />

@@ -46,7 +46,7 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
         IsChoosing = suggestion is not null;
         Words = AskWords.Of(ask);
         DetailsOpen = Words.IsCut;
-        Options = ask.For == AskedFor.Pick ? [.. ask.Keys.Select(key => new AgentCardOption(key, IsOneKey(ask) ? LastUsed(key) : string.Empty))] : [];
+        Options = [.. Words.Rows.Select(row => new AgentCardOption(row, IsOneKey(ask) ? LastUsed(row.Key) : string.Empty))];
         Versions = ask.For == AskedFor.Replace && ask.Keys is [var current, var next]
             ? [new AgentCardVersion("Current", LastUsed(current)), new AgentCardVersion("New", LastUsed(next))]
             : [];
@@ -282,5 +282,5 @@ internal sealed partial class AgentCardViewModel : PromptViewModel, IDisposable
     // One key found with several values, which their names can't tell apart.
     private static bool IsOneKey(AgentAsk ask) => ask.Keys.Count > 1 && ask.Keys.All(key => string.Equals(key.Name, ask.Keys[0].Name, StringComparison.Ordinal));
 
-    private string LastUsed(AskedKey key) => key.LastUsed is { } used ? $"Used {SettingWords.Ago(used, _clock.GetLocalNow(), isShort: true)}" : "Never used";
+    private string LastUsed(AskedKey key) => SettingWords.Used(key.LastUsed, _clock.GetLocalNow());
 }

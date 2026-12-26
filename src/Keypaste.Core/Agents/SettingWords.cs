@@ -132,6 +132,12 @@ public static class SettingWords
         };
     }
 
+    /// <summary>When a key was last used, as a row says it.</summary>
+    /// <param name="used">When it was, or null for never.</param>
+    /// <param name="now">The time, whose offset is the person's.</param>
+    /// <returns>The words.</returns>
+    public static string Used(DateTimeOffset? used, DateTimeOffset now) => used is { } then ? $"Used {Ago(then, now, isShort: true)}" : "Never used";
+
     /// <summary>How long ago something was, as a line says it.</summary>
     /// <param name="then">When it was.</param>
     /// <param name="now">The time, whose offset is the person's.</param>

@@ -147,6 +147,16 @@ public sealed class AgentYesTests : IDisposable
 
     private static string Text(IReadOnlyList<YesRow> rows, YesPart part) => Word.Join(rows.Single(row => row.Part == part).Value);
 
+    /// <summary>The second step has no Details, so a long name is whole there, the field at its end too.</summary>
+    [Fact]
+    public void ALongName_KeepsItsFieldInAYesForOneKey()
+    {
+        var ask = Ask(AskedFor.Command) with { In = null, Keys = [_cloudflare with { Title = "Cloudflare DNS token of the agency", IsOnlySecret = false }] };
+        var terms = YesTerms.Of(AgentYes.First(ask, _vault, _now)!, _vault, _now);
+
+        Assert.Equal("Cloudflare DNS token of the agency password", Word.Join(YesWords.Rows(terms, _now)[0].Value).Trim('“', '”'));
+    }
+
     /// <summary>A private key goes to nothing but its own yes, and a card for one offers no larger size, since no larger one would answer it.</summary>
     [Fact]
     public void APrivateKey_IsOfferedOnItsOwn()

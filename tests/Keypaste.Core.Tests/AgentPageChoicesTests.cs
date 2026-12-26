@@ -194,6 +194,20 @@ public sealed class AgentPageChoicesTests : IDisposable
         }
     }
 
+    /// <summary>A save over a key that has a value replaces it, so Never on replacing holds though saving is allowed.</summary>
+    [Fact]
+    public void ReplacingOnNever_IsRefusedThoughSavingIsAllowed()
+    {
+        Change(Page().Answer(Page().Doing(AccessActions.Save)[0], AccessRule.Allow, null));
+        _vault.Keep(_vault.Current.With(new AccessSentence("never", _claude, AccessActions.Replace, new AccessPlace { Vault = _vault.Current.Vault }, null, AccessRule.Block)));
+
+        Assert.Equal(AccessRule.Block, Saves(true));
+        Assert.Equal(AccessRule.Block, Saves(null));
+        Assert.Equal(AccessRule.Allow, Saves(false));
+
+        AccessRule Saves(bool? hasValue) => (Ask(AskedFor.Save) with { Keys = [_dev], KeyHasValue = hasValue }).Decide(_vault.Current, _now).Answer;
+    }
+
     [Theory]
     [InlineData(AskedFor.Make)]
     [InlineData(AskedFor.Add)]

@@ -349,7 +349,7 @@
   <x:Double x:Key="KpAgentCardLine">18.75</x:Double>
   <x:Double x:Key="KpAgentCardHintHeight">21.75</x:Double>
   <x:Double x:Key="KpAgentCardHintIconSize">14</x:Double>
-  <x:Double x:Key="KpAgentCardSaidHeight">38</x:Double>
+  <x:Double x:Key="KpAgentCardSaidMostHeight">38</x:Double>
   <Thickness x:Key="KpAgentCardSaidMargin">0,10,0,0</Thickness>
   <Thickness x:Key="KpAgentCardSaidFirstMargin">0,5,0,0</Thickness>
   <Thickness x:Key="KpAgentCardTableFirstMargin">0,9,0,0</Thickness>
@@ -362,6 +362,8 @@
   <x:Double x:Key="KpAgentCardOptionSmallMostWidth">180</x:Double>
   <x:Double x:Key="KpAgentCardEntryHeight">34</x:Double>
   <x:Double x:Key="KpAgentCardDetailsMostHeight">218</x:Double>
+  <Thickness x:Key="KpAgentCardDetailsNameMargin">0,0,12,0</Thickness>
+  <Thickness x:Key="KpAgentCardNoteMargin">0,6,0,0</Thickness>
   <x:Double x:Key="KpAgentCardMenuWidth">270</x:Double>
   <x:Double x:Key="KpAgentCardMenuTextMostWidth">290</x:Double>
   <!-- A table of what an agent may do: rows of 48, a heading and its answer, the chevron in a column of 14 (AA2, AA4). -->

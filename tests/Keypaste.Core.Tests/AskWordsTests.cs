@@ -30,12 +30,12 @@ public sealed class AskWordsTests
     [InlineData(AskedFor.Make, "Make KEY?", "in keypaste-services dev")]
     [InlineData(AskedFor.Add, "Add KEY", "to keypaste-services dev")]
     [InlineData(AskedFor.Save, "Save KEY?", "to keypaste-services dev")]
-    [InlineData(AskedFor.Rename, "Rename this item?", "KEY to it|in keypaste-services")]
-    [InlineData(AskedFor.Edit, "Edit this item?", "KEY in keypaste-services|it")]
-    [InlineData(AskedFor.Trash, "Move this item to Trash?", "KEY|in keypaste-services")]
-    [InlineData(AskedFor.DeleteForever, "Delete this item forever?", "KEY|You can’t get it back.")]
+    [InlineData(AskedFor.Rename, "Rename this item?", "KEY to it|in keypaste-services dev")]
+    [InlineData(AskedFor.Edit, "Edit this item?", "KEY in keypaste-services dev|it")]
+    [InlineData(AskedFor.Trash, "Move this item to Trash?", "KEY|in keypaste-services dev")]
+    [InlineData(AskedFor.DeleteForever, "Delete this item forever?", "KEY in keypaste-services dev|You can’t get it back.")]
     [InlineData(AskedFor.Expire, "Mark KEY as expired?", "in keypaste-services dev")]
-    [InlineData(AskedFor.MoveIn, "Move KEY into keypaste-services dev?", "Claude Code could then use it without asking.")]
+    [InlineData(AskedFor.MoveIn, "Move KEY into keypaste-services dev?", "from your vault|Claude Code could then use it without asking.")]
     [InlineData(AskedFor.Replace, "Switch to the new KEY?", "in keypaste-services dev")]
     [InlineData(AskedFor.Pick, "Which one should it use?", "")]
     public void EachRequest_SaysWhatItIs(AskedFor asked, string question, string lines)
@@ -58,16 +58,24 @@ public sealed class AskWordsTests
     public void AFile_IsNamedWithItsEnvironment()
     {
         var file = Ask(AskedFor.Command, "npm run deploy", "ACCOUNT");
-        file = file with { Keys = [file.Keys[0] with { Field = RequestSubject.OfAttachment("deploy-account.json") }] };
+        file = file with { Keys = [file.Keys[0] with { Field = RequestSubject.OfAttachment("deploy-account.json"), Title = "Deploy account" }] };
 
-        Assert.Equal(("Use this file?", "To run npm run deploy|with deploy-account.json from shopfront dev"), Said(file with { In = _shop }));
-        Assert.Equal(("Show Claude Code this file?", "deploy-account.json from shopfront dev|It goes into the conversation."), Said(file with { For = AskedFor.Read, In = _shop }));
+        Assert.Equal(("Use this file?", "To run npm run deploy|with deploy-account.json from Deploy account in shopfront dev"), Said(file with { In = _shop }));
+        Assert.False(AskWords.Of(file with { In = _shop }).IsCut);
+        Assert.Equal(("Show Claude Code this file?", "deploy-account.json from Deploy account in shopfront dev|It goes into the conversation."), Said(file with { For = AskedFor.Read, In = _shop }));
     }
 
     [Fact]
     public void SeveralValues_AreCountedAndNamed()
     {
-        Assert.Equal(("Show Claude Code these 3 values?", "SITE_URL, MAIL_FROM and PAYMENTS_ID|They go into the conversation."), Said(Ask(AskedFor.Read, "", "SITE_URL", "MAIL_FROM", "PAYMENTS_ID")));
+        var three = Ask(AskedFor.Read, "", "SITE_URL", "MAIL_FROM", "PAYMENTS_ID") with { In = _shop };
+        Assert.Equal(("Show Claude Code these 3 values?", "SITE_URL, MAIL_FROM and PAYMENTS_ID from shopfront dev|They go into the conversation."), Said(three));
+        Assert.False(AskWords.Of(three).IsCut);
+
+        var apart = AskWords.Of(three with { Keys = [three.Keys[0], three.Keys[1] with { In = _dev }] });
+        Assert.Equal("SITE_URL and MAIL_FROM", Lines(apart)[0]);
+        Assert.True(apart.IsCut);
+        Assert.Equal(["SITE_URL: shopfront dev", "MAIL_FROM: keypaste-services dev"], Keys(apart));
 
         string[] names = ["SITE_URL", "MAIL_FROM", "PAYMENTS_ID", "PAYMENTS_ACCOUNT_NUMBER"];
         var cut = AskWords.Of(Ask(AskedFor.Read, "", names));
@@ -75,7 +83,7 @@ public sealed class AskWordsTests
         Assert.Equal(names, cut.Facts.Where(fact => fact.IsKey).Select(fact => fact.Label));
     }
 
-    /// <summary>Two environments are both in the question, and what they have in common is said once.</summary>
+    /// <summary>Two environments are both in the question, and what they have in common is said once. Details, which says which key is from which, starts open.</summary>
     [Theory]
     [InlineData("newsletter", "dev", "Use your shopfront and newsletter dev keys?")]
     [InlineData("newsletter", "production", "Use your shopfront dev and newsletter production keys?")]
@@ -86,7 +94,7 @@ public sealed class AskWordsTests
 
         Assert.Equal(question, words.Question);
         Assert.Equal(["To run npm run digest", "with KEY_0 and KEY_1"], Lines(words));
-        Assert.False(words.IsCut);
+        Assert.True(words.IsCut);
         Assert.Equal(["KEY_0: shopfront dev", $"KEY_1: {project} {environment}"], Keys(words));
     }
 
@@ -128,15 +136,221 @@ public sealed class AskWordsTests
         Assert.Empty(AskWords.Of(Ask(AskedFor.Read, "", "NODE_OPTIONS")).Warning);
     }
 
-    /// <summary>Behind a card that says everything there is only the folder, and an item under another name is named there too.</summary>
+    /// <summary>Behind a card that says everything there is only the folder, which alone doesn't open it; an item, a field or a place the card can't say does.</summary>
     [Fact]
     public void Details_HoldsWhatTheCardDoesNotSay()
     {
         var ask = Ask(AskedFor.Command, "npm run migrate", "KEY") with { Folder = "~/code/shopfront" };
 
-        Assert.Equal(["Folder: ~/code/shopfront"], AskWords.Of(ask).Facts.Select(Say));
-        Assert.Equal(["KEY: Payments login in keypaste-services dev", "Folder: ~/code/shopfront"], AskWords.Of(ask with { Keys = [ask.Keys[0] with { Title = "Payments login" }] }).Facts.Select(Say));
-        Assert.Equal(["KEY: keypaste-services dev", "Folder: ~/code/shopfront"], AskWords.Of(ask with { Keys = [ask.Keys[0] with { Kind = new RuledType(FieldType.PrivateKey) }] }).Facts.Select(Say));
+        Assert.Equal((false, "Folder: ~/code/shopfront"), Behind(ask));
+        Assert.Equal((true, "KEY: Payments login in keypaste-services dev|Folder: ~/code/shopfront"), Behind(ask with { Keys = [ask.Keys[0] with { Title = "Payments login", Field = "KEY" }] }));
+        Assert.Equal((false, "Folder: ~/code/shopfront"), Behind(ask with { Keys = [ask.Keys[0] with { Kind = new RuledType(FieldType.PrivateKey) }] }));
+
+        static (bool, string) Behind(AgentAsk ask) => (AskWords.Of(ask).IsCut, string.Join('|', AskWords.Of(ask).Facts.Select(Say)));
+    }
+
+    /// <summary>A key goes by its name in the vault, with the one the command gets it as after it, so an agent's name never stands for another key.</summary>
+    [Theory]
+    [InlineData("PAYMENTS_KEY", "PAYMENTS_KEY", true, true, "with PAYMENTS_KEY as SITE_URL", false)]
+    [InlineData("SITE_URL", "SITE_URL", true, true, "with SITE_URL", false)]
+    [InlineData("Payments login", "PAYMENTS_KEY", true, true, "with PAYMENTS_KEY as SITE_URL", true)]
+    [InlineData("Stripe", "password", false, false, "with Stripe password as SITE_URL from Work", false)]
+    [InlineData("Stripe", "password", true, false, "with Stripe as SITE_URL from Work", false)]
+    [InlineData("Stripe", "API key", false, false, "with Stripe API key as SITE_URL from Work", false)]
+    public void AKeyUnderAnotherName_IsNamedAsTheVaultNamesIt(string title, string field, bool isOnlySecret, bool isInProject, string line, bool isOpen)
+    {
+        var ask = Ask(AskedFor.Command, "npm run build", "SITE_URL");
+        var words = AskWords.Of(ask with { In = isInProject ? _shop : null, Keys = [ask.Keys[0] with { Title = title, Field = field, IsOnlySecret = isOnlySecret, Where = "Work" }] });
+
+        Assert.Equal((line, isOpen), (Lines(words)[1], words.IsCut));
+        Assert.Equal(isInProject ? "Use your shopfront dev keys?" : isOnlySecret ? "Use your Stripe?" : $"Use your Stripe {field}?", words.Question);
+    }
+
+    [Fact]
+    public void SeveralKeysOutsideAProject_AreNamedTheSameWay()
+    {
+        var ask = Ask(AskedFor.Command, "npm run build", "A", "B") with { In = null };
+        ask = ask with { Keys = [ask.Keys[0] with { Title = "Stripe", IsOnlySecret = false, Where = "Work" }, ask.Keys[1] with { Title = "GitHub", Where = "Work" }] };
+
+        Assert.Equal(("Use these 2 keys?", "To run npm run build|with Stripe password as A and GitHub as B from Work"), Said(ask));
+        Assert.False(AskWords.Of(ask).IsCut);
+
+        var apart = AskWords.Of(ask with { Keys = [ask.Keys[0], ask.Keys[1] with { Where = "Personal" }] });
+        Assert.True(apart.IsCut);
+        Assert.Equal(["Stripe password: Work as A", "GitHub: Personal as B"], Keys(apart));
+    }
+
+    /// <summary>An item that is in several environments is changed in each, so the card names them all, or counts them and has them in Details.</summary>
+    [Fact]
+    public void AnItemInSeveralEnvironments_IsSaidToChangeInAllOfThem()
+    {
+        AskedPlace staging = new("shopfront", "staging", "shopfront", "e3"), production = new("shopfront", "production", "shopfront", "e4"), far = new("customer-notifications", "production", "far", "e5");
+
+        foreach (var asked in new[] { AskedFor.Rename, AskedFor.Edit, AskedFor.Trash, AskedFor.DeleteForever, AskedFor.Expire, AskedFor.Replace, AskedFor.Save })
+        {
+            Assert.Equal((" shopfront dev and production", false), In(asked, production));
+            Assert.Equal((" shopfront dev, staging and production", false), In(asked, staging, production));
+            Assert.Equal((" 4 environments", true), In(asked, staging, production, far));
+        }
+
+        (string, bool) In(AskedFor asked, params AskedPlace[] elsewhere)
+        {
+            var ask = Ask(asked, "it", "KEY") with { In = _shop, KeyHasValue = true };
+            var words = AskWords.Of(ask with { Keys = [ask.Keys[0] with { Elsewhere = elsewhere }] });
+            var line = Lines(words).Single(line => line.Contains("in ", StringComparison.Ordinal));
+            Assert.Equal(["shopfront dev", .. elsewhere.Select(at => $"{at.Project} {at.Environment}")], words.Facts.Where(fact => fact.Label == "Project").Select(fact => Word.Join(fact.Text)));
+            return (line[(line.IndexOf("in ", StringComparison.Ordinal) + 2)..], words.IsCut);
+        }
+    }
+
+    /// <summary>Two rows that could be taken for one another open Details, which gives each its place whole.</summary>
+    [Theory]
+    [InlineData("Stripe", "Stripe login", "Work", "Personal", false)]
+    [InlineData("Stripe", "Stripe", "Work", "Personal", false)]
+    [InlineData("Stripe", "Stripe", "Work", "Work", true)]
+    [InlineData("Stripe key of the shop we closed in May", "Stripe key of the shop we closed in June", "Work", "Work", true)]
+    [InlineData("Stripe", "Stripe login", "Clients of the agency, first half of the year", "Work", true)]
+    public void RowsThatReadAlike_OpenDetails(string first, string second, string firstFolder, string secondFolder, bool isOpen)
+    {
+        var ask = Ask(AskedFor.Pick, "", "A", "B");
+        var words = AskWords.Of(ask with { Keys = [ask.Keys[0] with { Title = first, Where = firstFolder }, ask.Keys[1] with { Title = second, Where = secondFolder, Item = "0b" }] });
+
+        Assert.Equal(isOpen, words.IsCut);
+        var used = first == second && firstFolder == secondFolder ? " · Never used" : string.Empty;
+        Assert.Equal([$"{first}: {firstFolder}{used}", $"{second}: {secondFolder}{used}"], Keys(words));
+    }
+
+    [Fact]
+    public void TwoItemsOfOneTitleInOneFolder_DifferByTheirLastUse()
+    {
+        var ask = Ask(AskedFor.Pick, "", "A", "B") with { At = new(2026, 12, 24, 14, 0, 0, TimeSpan.Zero) };
+        var key = ask.Keys[0] with { Title = "Stripe", Where = "Work", LastUsed = new(2026, 12, 21, 9, 0, 0, TimeSpan.Zero) };
+        var words = AskWords.Of(ask with { Keys = [key, key with { Item = "0b", LastUsed = null }] });
+
+        Assert.True(words.IsCut);
+        Assert.Equal(["Stripe: Work · Used 21 Dec", "Stripe: Work · Never used"], Keys(words));
+    }
+
+    /// <summary>An item moved into an environment stays in those it is in, so they are named, or counted with Details open.</summary>
+    [Fact]
+    public void MovingAnItemIn_SaysWhereElseItIs()
+    {
+        AskedPlace production = new("shopfront", "production", "shopfront", "e4"), far = new("customer-notifications", "production", "far", "e5");
+
+        Assert.Equal(("from Work", false), From());
+        Assert.Equal(("from Work, also in shopfront production", false), From(production));
+        Assert.Equal(("from Work, also in 2 more", true), From(production, far));
+
+        (string, bool) From(params AskedPlace[] elsewhere)
+        {
+            var ask = Ask(AskedFor.MoveIn, "", "KEY") with { In = _shop };
+            var words = AskWords.Of(ask with { Keys = [ask.Keys[0] with { Where = "Work", Elsewhere = elsewhere }] });
+            Assert.Equal(elsewhere.Select(at => $"{at.Project} {at.Environment}"), words.Facts.Where(fact => fact.Label == "Also in").Select(fact => Word.Join(fact.Text)));
+            return (Lines(words)[0], words.IsCut);
+        }
+    }
+
+    /// <summary>Details has the places first, and an item only where the key goes by another name.</summary>
+    [Fact]
+    public void Details_HasThePlacesFirst()
+    {
+        var ask = Ask(AskedFor.Trash, "", "KEY") with { In = _shop };
+
+        Assert.Equal(["Project: shopfront dev", "Key: KEY", "Agent: claude-code"], AskWords.Of(ask).Facts.Select(Say));
+        Assert.Equal(["Project: shopfront dev", "Item: Stripe", "Agent: claude-code"], AskWords.Of(ask with { Keys = [ask.Keys[0] with { Title = "Stripe", IsOnlySecret = false }] }).Facts.Select(Say));
+        Assert.Equal(["Project: shopfront dev", "Key: Stripe password", "Item: Stripe", "Agent: claude-code"], AskWords.Of(ask with { For = AskedFor.Read, Keys = [ask.Keys[0] with { Title = "Stripe", IsOnlySecret = false }] }).Facts.Select(Say));
+    }
+
+    [Fact]
+    public void TwoFieldsOfOneItem_AreToldApart()
+    {
+        var ask = Ask(AskedFor.Pick, "", "A", "B");
+        var words = AskWords.Of(ask with { Keys = [ask.Keys[0] with { Title = "Stripe", IsOnlySecret = false, Where = "Work" }, ask.Keys[1] with { Title = "Stripe", Field = "API key", IsOnlySecret = false, Where = "Work" }] });
+
+        Assert.Equal(["Stripe password", "Stripe API key"], words.Rows.Select(row => row.Name));
+        Assert.True(words.IsCut);
+        Assert.Equal(["Stripe password: Work", "Stripe API key: Work"], Keys(words));
+    }
+
+    /// <summary>
+    /// Every kind of request, made of keys with other names, fields, files, items and places than the agent says: whatever a yes gives is on the
+    /// closed card, or Details is open and has it.
+    /// </summary>
+    [Fact]
+    public void WhateverAYesGives_IsOnTheCardOrDetailsIsOpen()
+    {
+        string[] titles = ["PAYMENTS_KEY", "PAYMENTS_KEY (2)", "Stripe", "Stripe login of the shop we closed", "keypaste", "Work"];
+        RequestSubject[] fields = ["password", "username", "PAYMENTS_KEY", "API key", RequestSubject.OfAttachment("account.json"), RequestSubject.OfAttachment("the account of the newsletter.json")];
+        AskedPlace?[] places = [null, _shop, new("shopfront", "production", "shopfront", "e4"), new("customer-notifications-gateway", "integration-testing", "far", "e5"), _dev];
+        string[] folders = ["", "Work", "Clients of the agency, first half of the year"];
+        Random random = new(11);
+        var (closed, opened) = (0, 0);
+
+        for (var round = 0; round < 40_000; round++)
+        {
+            var asked = Enum.GetValues<AskedFor>()[round % Enum.GetValues<AskedFor>().Length];
+
+            if (asked == AskedFor.Setting)
+            {
+                continue;
+            }
+
+            var isMany = asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Read or AskedFor.Pick;
+            var shared = places[random.Next(places.Length)];
+            var count = asked == AskedFor.Pick ? random.Next(2, 4) : isMany ? random.Next(1, 5) : 1;
+            var changes = asked is AskedFor.Rename or AskedFor.Edit or AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.Replace or AskedFor.Save or AskedFor.Make or AskedFor.Add or AskedFor.MoveIn;
+            List<AskedKey> keys = [];
+
+            for (var index = 0; index < count; index++)
+            {
+                var title = titles[random.Next(titles.Length)];
+                keys.Add(new(random.Next(2) == 0 ? title : $"SITE_{index}", title, $"0{random.Next(4)}", fields[random.Next(fields.Length)], new RuledType(random.Next(5) == 0 ? FieldType.PrivateKey : FieldType.Secret))
+                {
+                    Where = folders[random.Next(folders.Length)],
+                    In = isMany && random.Next(3) == 0 ? places[random.Next(places.Length)] : null,
+                    IsOnlySecret = random.Next(2) == 0,
+                    Elsewhere = changes && random.Next(3) == 0 ? [.. places.OfType<AskedPlace>().Where(_ => random.Next(2) == 0)] : [],
+                });
+            }
+
+            var ask = new AgentAsk(Who.Agent("claude-code"), "Claude Code", asked, keys) { In = shared, What = "it", KeyHasValue = random.Next(2) == 0 };
+            var words = AskWords.Of(ask);
+            var card = string.Join('\n', [words.Question, .. Lines(words), .. words.Rows.Select(row => $"{row.Name} {row.Place}")]);
+            var details = string.Join('\n', words.Facts.Select(Say));
+            _ = words.IsCut ? opened++ : closed++;
+
+            if (asked is AskedFor.Command or AskedFor.WebCall or AskedFor.Read && keys.Select(PlaceOf).Distinct(StringComparer.Ordinal).Count() > 1)
+            {
+                Assert.True(words.IsCut, $"{asked}: the closed card doesn't say which key is from where\n{card}\n{details}");
+                Assert.All(keys.Zip(words.Facts.Where(fact => fact.IsKey)), pair => Assert.Contains(PlaceOf(pair.First), Say(pair.Second), StringComparison.Ordinal));
+                Assert.Equal(keys.Count, words.Facts.Count(fact => fact.IsKey));
+            }
+
+            string PlaceOf(AskedKey key) => (key.In ?? shared) is { } at ? $"{at.Project} {at.Environment}" : key.Where.Length > 0 ? key.Where : "your vault";
+
+            foreach (var key in keys)
+            {
+                var isWhole = asked is AskedFor.Rename or AskedFor.Edit or AskedFor.Trash or AskedFor.DeleteForever or AskedFor.Expire or AskedFor.MoveIn;
+                List<string> gives = [key.Title];
+                gives.AddRange(isWhole || (key.IsOnlySecret && !key.Field.IsAttachment) ? [] : [key.Field.Name]);
+
+                foreach (var at in new[] { key.In ?? shared }.OfType<AskedPlace>().Concat(key.Elsewhere))
+                {
+                    gives.AddRange([at.Project, at.Environment]);
+                }
+
+                gives.AddRange(((key.In ?? shared) is null && key.Elsewhere.Count == 0) || asked == AskedFor.MoveIn ? [key.Where.Length > 0 ? key.Where : "your vault"] : []);
+
+                foreach (var each in gives)
+                {
+                    var isSaid = card.Contains(each, StringComparison.Ordinal);
+                    Assert.True(isSaid || words.IsCut, $"{asked}: the closed card leaves out {each}\n{card}\n{details}");
+                    Assert.True(isSaid || details.Contains(each, StringComparison.Ordinal) || each == "your vault", $"{asked}: neither the card nor Details says {each}\n{card}\n{details}");
+                }
+            }
+        }
+
+        Assert.True(closed > 2_000 && opened > 2_000, $"{closed} closed, {opened} open");
     }
 
     /// <summary>A save over a value says that it takes its place, and so does one nobody looked up.</summary>
@@ -316,5 +530,5 @@ public sealed class AskWordsTests
     private static string[] Lines(AskWords words) => [.. words.Lines.Select(Word.Join)];
 
     private static AgentAsk Ask(AskedFor asked, string what, params string[] names) =>
-        new(Who.Agent("claude-code"), "Claude Code", asked, [.. names.Select(name => new AskedKey(name, name, "0a", "password", new RuledType(FieldType.Secret)))]) { In = asked == AskedFor.Pick ? null : _dev, What = what, KeyHasValue = false };
+        new(Who.Agent("claude-code"), "Claude Code", asked, [.. names.Select(name => new AskedKey(name, name, "0a", "password", new RuledType(FieldType.Secret)) { IsOnlySecret = true })]) { In = asked == AskedFor.Pick ? null : _dev, What = what, KeyHasValue = false };
 }

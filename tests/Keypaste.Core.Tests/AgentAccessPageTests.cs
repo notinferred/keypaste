@@ -417,6 +417,32 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal(WhenItAsks.PerProject, Page(isAlone: false).When());
     }
 
+    /// <summary>The Never rows say what they hold back, so the row for private keys repeats it only once those are allowed.</summary>
+    [Fact]
+    public void A_never_for_a_group_of_fields_is_said_again_only_beside_a_wider_allow()
+    {
+        ConvertFor(canRun: true, new EarlierRule(null, EarlierCategory.Password, AccessRule.Block));
+        Assert.Equal((AccessRule.Ask, string.Empty), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
+
+        _vault.Keep(Page().See(SeenChoice.Everything)(_vault.Current));
+        _vault.Keep(Page().Answer(Page().CanUse()[^1], AccessRule.Allow, null)(_vault.Current));
+        Assert.Equal((AccessRule.Allow, "except passwords"), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
+    }
+
+    /// <summary>A row that asks leaves a Never for commands to its own row, and one that says never names the way that is allowed.</summary>
+    [Fact]
+    public void A_never_for_commands_is_not_said_again_by_rows_that_ask()
+    {
+        Say(_claude, AccessActions.Commands, AccessPlace.Everywhere, null, AccessRule.Block);
+        Assert.Contains("Run commands: Never", Page().CanUse().Select(Line));
+        Assert.All(Page().CanUse(), row => Assert.Equal(string.Empty, row.Except));
+
+        _vault.Keep(Page().See(SeenChoice.Everything)(_vault.Current));
+        Say(_claude, AccessActions.WebRequests, AccessPlace.Everywhere, new RuledType(FieldType.PrivateKey), AccessRule.Allow);
+        Say(_claude, AccessActions.WebRequests, AccessPlace.Everywhere, new RuledType(FieldType.Passkey), AccessRule.Allow);
+        Assert.Equal((AccessRule.Block, "except web requests"), (Page().CanUse()[^1].Answer, Page().CanUse()[^1].Except));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -634,9 +660,11 @@ public sealed class AgentAccessPageTests : IDisposable
     }
 
     // What keypaste 1.0.2 would hand over, an agent that may run nothing among it.
-    private void Convert(params EarlierRule[] rules)
+    private void Convert(params EarlierRule[] rules) => ConvertFor(canRun: false, rules);
+
+    private void ConvertFor(bool canRun, params EarlierRule[] rules)
     {
-        var said = AccessConversion.Convert(new EarlierRules(rules, [new EarlierRun(_claude.Name!, Run: false)], []), _vault.Current.Sentences.Vaults[0], []).Access.Where(sentence => !sentence.IsDefault);
+        var said = AccessConversion.Convert(new EarlierRules(rules, [new EarlierRun(_claude.Name!, Run: canRun)], []), _vault.Current.Sentences.Vaults[0], []).Access.Where(sentence => !sentence.IsDefault);
         _vault.Keep(_vault.Current.Sentences with { Access = [.. _vault.Current.Sentences.Access, .. said.Where(sentence => !_vault.Current.Sentences.Access.Any(one => one.Id == sentence.Id))] });
     }
 
@@ -707,9 +735,9 @@ public sealed class AgentAccessPageTests : IDisposable
             && (isPlace || isKind || (row.Actions != other.Actions && other.Actions.HasFlag(row.Actions)));
     }
 
-    // Whether another row says what a probe gets, one for a narrower place or for the kind of value.
+    // Whether another row says what a probe gets: one for a narrower place or for the kind of value, or a never for one way beside a row that asks.
     private bool IsSaid(List<AccessRow> rows, AccessRow? row, Probe probe, AccessRule answer) => rows.Exists(other =>
-        other.Key != row?.Key && Covers(other, probe) && (other.Answer == answer || Tells(other, probe)) && (row is null || IsMoreExact(other, row) || Rank(other.Place) > Rank(row.Place) || (row.Place.Fields is not null && (other.Place.Stages is not null || other.Place.Fields is not null))));
+        other.Key != row?.Key && Covers(other, probe) && (other.Answer == answer || Tells(other, probe)) && (row is null || IsMoreExact(other, row) || Rank(other.Place) > Rank(row.Place) || (row.Answer == AccessRule.Ask && other.Answer == AccessRule.Block && other.Actions != row.Actions) || (row.Place.Fields is not null && (other.Place.Stages is not null || other.Place.Fields is not null))));
 
     // Whether what a row leaves out has something a probe is about in it.
     private bool Tells(AccessRow row, Probe probe)

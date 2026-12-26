@@ -8,6 +8,9 @@ namespace Keypaste.Core.Agents;
 /// <param name="IsName">Whether it is a name somebody else chose.</param>
 public readonly record struct Word(string Text, bool IsName = false)
 {
+    /// <summary>Whether it stays on one line with the word before it, as an environment does with its project.</summary>
+    public bool StaysWithName { get; init; }
+
     /// <summary>The words as one text.</summary>
     /// <param name="words">The words.</param>
     /// <returns>The text.</returns>

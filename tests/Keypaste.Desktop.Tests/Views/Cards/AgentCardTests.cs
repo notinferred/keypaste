@@ -360,11 +360,20 @@ public sealed class AgentCardTests
     });
 
     [Fact]
-    public Task Names_and_reasons_that_come_from_outside_move_no_answer_and_pass_for_no_words_of_keypaste() => HeadlessSession.On(() =>
+    public Task A_reason_from_outside_pushes_no_answer_lower_and_no_name_passes_for_words_of_keypaste() => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
-        var plain = 0d;
-        Shown(on.Card(on.Migrate()), (window, _) => plain = Top(window, "Deny"));
+        var (lowest, line) = (0d, 0d);
+        Shown(on.Card(on.Migrate() with { Reason = "One line,\ntwo lines of it, as many as the box for what an agent says ever has." }), (window, _) => lowest = Top(window, "Deny"));
+        Shown(on.Card(on.Migrate() with { Reason = "One line." }), (window, clock) =>
+        {
+            var top = Top(window, "Deny");
+            line = lowest - top;
+            clock.Advance(PromptWindow.FrontDelay);
+            WindowInput.Drain();
+            Assert.Equal(top, Top(window, "Deny"));
+        });
+        Assert.InRange(line, 15, 22);
 
         string[] hostile =
         [
@@ -380,7 +389,7 @@ public sealed class AgentCardTests
             ask = ask with { Keys = [ask.Keys[0] with { Name = text, Title = text }] };
             Shown(on.Card(ask), (window, _) =>
             {
-                Assert.Equal(plain, Top(window, "Deny"), 1d);
+                Assert.InRange(Top(window, "Deny"), lowest - line - 1, lowest + 1);
                 Assert.True(Named<Control>(window, "Requester").Bounds.Width <= 380);
                 var shown = ShownText.Runs(window);
                 Assert.DoesNotContain(shown, run => run.Any(c => c is '\u202E' or '\u202C' or '\u2067' or '\u2069' or '\n'));
@@ -490,7 +499,56 @@ public sealed class AgentCardTests
     public Task One_key_found_twice_is_picked_by_its_place_and_last_use() => Shown(on => on.PickOne(), (_, card, _, _) =>
     {
         Assert.Equal(["Cloudflare · Used 21 Dec", "Archive · Never used"], card.Options.Select(option => option.Where));
-        Assert.Equal(["CLOUDFLARE_TOKEN: Cloudflare DNS token in Cloudflare", "CLOUDFLARE_TOKEN: Cloudflare login in Archive"], card.Words.Facts.Where(fact => fact.IsKey).Select(fact => $"{fact.Label}: {Word.Join(fact.Text)}"));
+        Assert.Equal(["Cloudflare DNS token: Cloudflare", "Cloudflare login: Archive"], card.Words.Facts.Where(fact => fact.IsKey).Select(fact => $"{fact.Label}: {Word.Join(fact.Text)}"));
+    });
+
+    /// <summary>A line that names a key, its item and its place is whole on the card, on as many lines as it needs.</summary>
+    [Fact]
+    public Task A_long_line_wraps_and_is_whole() => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+
+        foreach (var ask in new[] { on.UseFile(), on.ReadThree(), on.Sign(), on.BuildAs(), on.Charge(), on.TrashShared(2) })
+        {
+            Shown(on.Card(ask), (window, _) => Assert.All([Named<TextBlock>(window, "FirstLine"), Named<TextBlock>(window, "SecondLine")], line =>
+            {
+                Assert.DoesNotContain(line.TextLayout.TextLines, each => each.HasCollapsed);
+                Assert.True(line.TextLayout.Height <= line.Bounds.Height + 0.5, $"{AutomationProperties.GetName(line)}: {line.TextLayout.Height} in {line.Bounds.Height}");
+            }));
+        }
+    });
+
+    /// <summary>What a row's width cuts is in Details, which opens for it, and only for it.</summary>
+    [Theory]
+    [InlineData("CUSTOMER_PAYMENTS_WEBHOOK_KEY", "Work", null)]
+    [InlineData("CUSTOMER_PAYMENTS_WEBHOOK_KEY", "Clients of the agency", true)]
+    [InlineData("STRIPE_KEY", "Work", false)]
+    public Task A_row_too_long_for_the_card_opens_Details(string name, string folder, bool? isCut) => Shown(on => on.PickLong(name, folder), (_, card, window, _) =>
+    {
+        var cuts = Named<ListBox>(window, "Options").GetVisualDescendants().OfType<TextBlock>().Any(text => text.TextLayout.TextLines.Any(line => line.HasCollapsed));
+        Assert.Equal(cuts, card.ShowsDetails);
+        Assert.Equal(isCut ?? cuts, cuts);
+        Assert.Equal([$"{name}_A", $"{name}_B"], card.Words.Facts.Where(fact => fact.IsKey).Select(fact => fact.Label));
+    });
+
+    [Fact]
+    public Task A_project_and_its_environment_stay_on_one_line() => Shown(on => on.ReadThree(), (_, _, window, _) =>
+    {
+        var line = Named<WordsText>(window, "FirstLine");
+        var text = string.Concat(line.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text));
+        var at = text.IndexOf("shopfront", StringComparison.Ordinal);
+        Assert.True(line.TextLayout.TextLines.Count > 1, text);
+        Assert.Equal(line.TextLayout.GetLineIndexFromCharacterIndex(at, false), line.TextLayout.GetLineIndexFromCharacterIndex(text.Length - 1, false));
+        Assert.Equal("SITE_URL, MAIL_FROM and PAYMENTS_ID from shopfront dev", AutomationProperties.GetName(line));
+    });
+
+    [Fact]
+    public Task Two_rows_that_read_alike_open_Details_with_each_ones_place() => Shown(on => on.PickAlike(), (on, card, _, _) =>
+    {
+        Assert.True(card.ShowsDetails);
+        Assert.Equal(["Stripe: Clients of the agency, first half of spring", "Stripe: Clients of the agency, first half of summer"], card.Words.Facts.Where(fact => fact.IsKey).Select(fact => $"{fact.Label}: {Word.Join(fact.Text)}"));
+        Assert.True(on.Card(on.PickFields()).ShowsDetails);
+        Assert.False(on.Card(on.Pick()).ShowsDetails);
     });
 
     [Fact]
@@ -504,7 +562,7 @@ public sealed class AgentCardTests
     public Task Every_control_has_a_name_and_every_kind_of_card_says_itself_once() => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
-        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Trash(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.SaveOver(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch(), on.UseFile(), on.ReadFile(), on.ReadThree(), on.Digest(), on.DigestBoth(), on.Report(), on.Build(), on.Expire(), on.ExpireOn(), on.DeleteForever(), on.PickOne()];
+        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Trash(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.SaveOver(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch(), on.UseFile(), on.ReadFile(), on.ReadThree(), on.Digest(), on.DigestBoth(), on.Report(), on.Build(), on.Expire(), on.ExpireOn(), on.DeleteForever(), on.PickOne(), on.BuildAs(), on.Charge(), on.ReadApart(), on.TrashShared(2), on.TrashShared(4), on.PickAlike(), on.PickFields(), on.PickLong("CUSTOMER_PAYMENTS_WEBHOOK_KEY", "Work"), on.PickSame(), on.MoveInShared()];
 
         foreach (var ask in asks)
         {

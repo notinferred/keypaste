@@ -110,7 +110,7 @@ public static class YesWords
         var ask = terms.Yes.Ask;
         if (terms.Sentences[0].Place.Item is not null)
         {
-            return AskWords.Names([.. terms.Sentences.Select(sentence => NameOf(ask, sentence.Place))], AskWords.LineLength);
+            return AskWords.Names([.. terms.Sentences.Select(sentence => NameOf(ask, sentence.Place))], AskWords.LineLength, ShownName.WholeLength);
         }
 
         return ask.Lasting is AccessActions.Use or AccessActions.Read && terms.Yes.Size == YesSize.Environment ? [.. Places(terms), new Word(" keys")] : Places(terms);
@@ -127,7 +127,7 @@ public static class YesWords
     private static string NameOf(AgentAsk ask, AccessPlace place)
     {
         var key = ask.Keys.First(key => string.Equals(key.Item, place.Item, StringComparison.OrdinalIgnoreCase) && (place.Field is null || place.Field == key.Field));
-        return ask.PlaceOf(key) is null ? key.Title : key.Name;
+        return ask.NameOf(key).Text;
     }
 
     private static string Except(IReadOnlyList<AskedPlace> still) => still.Count switch

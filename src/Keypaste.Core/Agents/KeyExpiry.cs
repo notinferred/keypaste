@@ -30,7 +30,7 @@ public sealed record KeyExpiry(IReadOnlyList<Word> Words, bool HasExpired)
         if (near.Count > 1)
         {
             var what = near[^1].At <= now ? " have expired" : hasExpired ? " have expired or expire soon" : " expire soon";
-            return new KeyExpiry([.. AskWords.Names([.. near.Select(each => each.Key.Name)], AskWords.LineLength), new Word(what)], hasExpired);
+            return new KeyExpiry([.. AskWords.Names([.. near.Select(each => ask.NameOf(each.Key).Text)], AskWords.LineLength), new Word(what)], hasExpired);
         }
 
         var at = near[0].At.ToOffset(now.Offset);
@@ -44,6 +44,6 @@ public sealed record KeyExpiry(IReadOnlyList<Word> Words, bool HasExpired)
             _ => string.Create(CultureInfo.InvariantCulture, $"in {days} days"),
         };
         var date = at.ToString(at.Year == now.Year ? "d MMMM" : "d MMMM yyyy", CultureInfo.InvariantCulture);
-        return new KeyExpiry([new Word(ShownName.Of(near[0].Key.Name), IsName: true), new Word($" {(hasExpired ? "expired" : "expires")} {when}, {date}")], hasExpired);
+        return new KeyExpiry([new Word(ShownName.Of(ask.NameOf(near[0].Key).Text), IsName: true), new Word($" {(hasExpired ? "expired" : "expires")} {when}, {date}")], hasExpired);
     }
 }
