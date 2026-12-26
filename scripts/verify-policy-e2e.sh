@@ -12,7 +12,7 @@
 # NEGATIVE CONTROL: this script fails if an agent with no rules is released anything unasked, if a hand-edited
 # Allow in the vault's rules, sealed before the edit or not, releases anything unasked, if `keypaste agents set` cannot
 # turn run on through the app, unasked or not, or its change is left unsealed or unrecorded, if `keypaste agents set` with the
-# vault open in no app turns run on or leaves the file looking sealed, if the old policy.toml still grants, or if
+# vault open in no app turns run on or changes the sealed rules, if the old policy.toml still grants, or if
 # the secret reaches the audit log. These checks must never be skipped or soft-passed.
 set -euo pipefail
 
@@ -148,17 +148,18 @@ wait $! || die "a hand-edited Allow was followed: the request did not reach a pe
 grep -q "$OTHER" "$OUT" && die "a hand-edited Allow released a value unasked"
 grep -q '^rule = "allow"$' "$RULES" || die "the owner rewrote the edited file instead of leaving it"
 
-# ========================== D: with the vault open in no app, nothing is sealed and run stays off
+# ========================== D: with the vault open in no app, run stays off and sealed rules are left as they are
 hold_stop
 
 ERR="$WORK/no-owner-on.txt"
 if agents_set "$LABEL" --run on 2>"$ERR"; then die "keypaste agents set turned run on with the vault open in no app"; fi
 grep -q 'only the app can seal' "$ERR" || die "turning run on with the vault open in no app did not say why it was refused"
 
+cp "$RULES" "$WORK/sealed.toml"
 ERR="$WORK/no-owner-off.txt"
-agents_set "$LABEL" --run off 2>"$ERR" || die "keypaste agents set could not turn run off with the vault open in no app"
-grep -q 'written unsealed' "$ERR" || die "the change made with the vault open in no app did not say it was written unsealed"
-grep -q '^\[\[seal\]\]' "$RULES" && die "a change made with the vault open in no app left the vault's rules looking sealed"
+if agents_set "$LABEL" --run off 2>"$ERR"; then die "keypaste agents set changed sealed rules with the vault open in no app"; fi
+grep -q 'these rules are sealed' "$ERR" || die "the change refused with the vault open in no app did not say the rules are sealed"
+cmp -s "$RULES" "$WORK/sealed.toml" || die "a change refused with the vault open in no app altered the sealed rules"
 
 # ============================================================== E: no value reached the audit log
 for sentinel in "$SECRET" "$OTHER"; do
