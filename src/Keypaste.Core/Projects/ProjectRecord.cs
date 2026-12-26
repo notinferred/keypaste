@@ -577,8 +577,8 @@ public static class ProjectRecords
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        var snapshot = vault.ReadEnvSnapshot();
-        return Plan(Parse(snapshot.Records), snapshot.Entries).Findings;
+        var names = vault.ReadEnvNames();
+        return Plan(Parse(names.Records), names.Entries).Findings;
     }
 
     /// <summary>

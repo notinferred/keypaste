@@ -19,7 +19,14 @@ internal sealed class MadeUpProjectFiles : IProjectFiles
     /// <summary>What each change waits for, as a write to the disk would keep it waiting.</summary>
     internal Task Writing { get; set; } = Task.CompletedTask;
 
-    public IReadOnlyList<ProjectFolder> FoldersOf(string project) => _folders.TryGetValue(project, out var folders) ? [.. folders] : [];
+    /// <summary>What happens as a project's folders are asked for, which is between a page's reading of its table and of its notices.</summary>
+    internal Action Asked { get; set; } = () => { };
+
+    public IReadOnlyList<ProjectFolder> FoldersOf(string project)
+    {
+        Asked();
+        return _folders.TryGetValue(project, out var folders) ? [.. folders] : [];
+    }
 
     /// <summary>Puts a project's folders as they are given.</summary>
     internal void Set(string project, params IEnumerable<ProjectFolder> folders)

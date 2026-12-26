@@ -286,6 +286,31 @@ internal sealed partial class KeePassInterop
         return found;
     }
 
+    /// <summary>Every live item outside keypaste's own groups by title, UUID and tags, with the names of the custom fields it holds and those its layout names when a project tag names it; no value.</summary>
+    internal IReadOnlyList<EnvEntry> ReadEnvNames()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return [.. ItemEntries().Where(entry => !IsInBin(entry.ParentGroup)).Select(NamesOnly)];
+
+        static EnvEntry NamesOnly(PwEntry entry)
+        {
+            List<string> tags = TagsOf(entry);
+            EnvEntry named = new(new VaultEntry { Title = ReadField(entry, PwDefs.TitleField), Uuid = entry.Uuid.ToHexString() }, tags, []);
+
+            return tags.Exists(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member)
+                ? named with { FieldNames = FieldNamesOf(entry), LaidOutFields = LaidOutFieldsOf(entry) }
+                : named;
+        }
+    }
+
+    /// <summary>The names of an entry's custom fields, in ordinal order.</summary>
+    private static List<string> FieldNamesOf(PwEntry entry) =>
+        [.. entry.Strings.Select(field => field.Key).Where(key => !PwDefs.IsStandardField(key)).Order(StringComparer.Ordinal)];
+
+    /// <summary>The names an entry's stored field layout holds, held or not.</summary>
+    private static List<string> LaidOutFieldsOf(PwEntry entry) => [.. (ReadStored(entry) ?? []).Select(field => field.Name)];
+
     private static void Collect(PwGroup group, string groupPath, List<VaultEntry> entries, PwGroup? bin)
     {
         foreach (PwEntry entry in group.Entries)
@@ -724,12 +749,9 @@ internal sealed partial class KeePassInterop
                 fields.AddRange(VariableFieldsOf(entry, title)
                     .OrderBy(field => field.Key, StringComparer.Ordinal)
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
-                names.AddRange(entry.Strings
-                    .Select(field => field.Key)
-                    .Where(key => !PwDefs.IsStandardField(key))
-                    .Order(StringComparer.Ordinal));
+                names.AddRange(FieldNamesOf(entry));
                 (plain, hidden) = PlainFieldsOf(entry, shown);
-                laidOut.AddRange((ReadStored(entry) ?? []).Select(field => field.Name));
+                laidOut.AddRange(LaidOutFieldsOf(entry));
                 files.AddRange(VariableFilesOf(entry, title)
                     .OrderBy(file => file.Key, StringComparer.Ordinal)
                     .Select(file => Attached(file.Key, file.Value, fileContents)));

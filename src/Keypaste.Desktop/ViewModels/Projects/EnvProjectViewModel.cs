@@ -73,7 +73,16 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Files = new ProjectFilesViewModel(_connections.Files, Table, picker, actions) { CheckFile = CheckFileAsync };
         Agents = new ProjectAgentsViewModel(session, Table, Files);
         Copy = new EnvCopyMenu(session, clipboard, name, report, _announce, Table.HoldsUnsavedIn);
-        Reload();
+
+        // A table made here was read just now; one from another screen may have missed a change on the way.
+        if (table is null)
+        {
+            ReadNotices();
+        }
+        else
+        {
+            Reload();
+        }
     }
 
     /// <summary>The project's name, as the vault holds it, which addresses the set.</summary>
@@ -185,7 +194,11 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         Table.Reload();
+        ReadNotices();
+    }
 
+    private void ReadNotices()
+    {
         if (_session.Read<(string? Record, string? Copy)?>(vault => (Unmatched(vault), CopyChanges(vault)), null) is not { } notices)
         {
             CloseImport();

@@ -397,23 +397,29 @@ if [ "$(uname -s)" = Linux ]; then
   app_test_shard_names+=(StateChecks)
   app_test_shard_parts+=(screens)
 fi
+# How many tests of Desktop.Tests are labelled Needs=Alone, the timed ones; one that is missing or skipped fails the run.
+app_tests_alone=2
 # Runs one part, app or screens, or both with none named.
 test_desktop() {
   local part="${1:-}" shard i code=0 pids=() report
   if [ "$part" != screens ]; then
     trx_options app-windows
     run_tests 'test Desktop.Windows.Tests' dotnet test tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}"
+    # Before the shards, so nothing runs beside them.
+    trx_options app-alone
+    run_tests 'test Desktop.Tests Needs=Alone' dotnet test tests/Keypaste.Desktop.Tests/Keypaste.Desktop.Tests.csproj --no-build -c Release "${results[@]}" -- \
+      --filter-trait Needs=Alone --minimum-expected-tests "$app_tests_alone" --fail-skips on "${test_options[@]}" || code=$?
   fi
   mkdir -p artifacts/test-logs
   # Needs=LinuxOnly marks tests that draw the same on every system, which only Linux runs.
-  local elsewhere=()
-  if [ "$(uname -s)" != Linux ]; then elsewhere=(--filter-not-trait Needs=LinuxOnly); fi
+  local elsewhere=(--filter-not-trait Needs=Alone)
+  if [ "$(uname -s)" != Linux ]; then elsewhere+=(Needs=LinuxOnly); fi
   for i in "${!app_test_shards[@]}"; do
     [ -z "$part" ] || [ "${app_test_shard_parts[$i]}" = "$part" ] || continue
     read -r -a shard <<<"${app_test_shards[$i]}"
     # Run directly: under dotnet test the test program starts no hang-dump controller, so --hangdump never fires.
     run_tests "test Desktop.Tests shard $i (${app_test_shard_names[$i]})" dotnet artifacts/bin/Keypaste.Desktop.Tests/release/Keypaste.Desktop.Tests.dll \
-      "${shard[@]}" ${elsewhere[@]+"${elsewhere[@]}"} --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
+      "${shard[@]}" "${elsewhere[@]}" --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
       --report-xunit-trx --report-xunit-trx-filename "app-$i.trx" \
       >"artifacts/test-logs/app-$i.log" 2>&1 &
     pids[i]=$!

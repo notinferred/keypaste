@@ -3682,6 +3682,17 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>The names project records are matched against, with the records, as this vault holds them now; no value is read.</summary>
+    internal EnvSnapshot ReadEnvNames()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return new EnvSnapshot(_interop.ReadEnvNames(), []) { Records = _interop.ReadProjectRecords() };
+        }
+    }
+
     /// <summary>Its root group's UUID, which a copy of its file shares, every live item's place, every live folder, and what each item is to each project, read together, for finding what an access sentence names.</summary>
     internal (string Root, IReadOnlyList<Agents.MappedItem> Items, IReadOnlyDictionary<string, Agents.MappedFolder> Folders, Projects.ProjectMemberships Memberships) ReadAccessPlaces()
     {
