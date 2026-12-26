@@ -153,11 +153,11 @@ classify() {
   blocked="$after_unlock"
   if judge add-variable; then
     ran="$(fact_of "$dir" run_output)"; got="$(fact_of "$dir" get_output)"; typed="$(fact_of "$dir" variable_value)"
-    if [ "$(fact_of "$dir" vault_changed_by_variable)" != true ]; then result=contradiction; why='Return kept the edit and the vault file did not change'
+    if [ "$(fact_of "$dir" vault_changed_by_variable)" != true ]; then result=contradiction; why='Save kept the new key and the vault file did not change'
     elif [ -z "$ran" ] || [ -z "$got" ]; then result=contradiction; why="keypaste project export or get printed nothing for $VARIABLE"
     elif [ "$ran" != "$got" ]; then result=contradiction; why='keypaste project export gave a value other than the one keypaste get reads'
     elif [ "$ran" != "$typed" ]; then result=contradiction; why="keypaste project export gave a $VARIABLE other than the one typed in the app"
-    else result=pass; why="keypaste project export gave the $VARIABLE value typed into the project's last row"
+    else result=pass; why="keypaste project export gave the $VARIABLE value typed into the project's new row"
     fi
   fi
   emit env-run
@@ -366,18 +366,19 @@ first_session() {
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_edit true; else fact vault_changed_by_edit false; return 0; fi
 
-  # Add variable under its stage's variables opens a row that takes a Name and a masked Value, each typed into its own
-  # field; a new name on the stage's home item saves at once.
+  # New key opens a row in the project's table that takes a name and, after Tab, the first environment's value; Return
+  # puts the key in the table and Save writes it.
   VARIABLE_VALUE="app-added-$RANDOM$RANDOM"
   fact variable_value "$VARIABLE_VALUE"
   before="$(sha256_of "$VAULT")"
   act open-project open_project "$PROJECT" \
-    && act begin-variable drive invoke id:AddVariable \
-    && act name-focus drive focus id:NewVariableName \
+    && act begin-variable drive invoke id:NewKey \
+    && act name-focus drive focus id:NewKeyName \
     && act variable-name drive type "$VARIABLE" \
-    && act value-focus drive focus id:NewVariableValue \
+    && act value-focus drive key Tab \
     && act variable-value drive type "$VARIABLE_VALUE" \
-    && act add-variable drive key Return \
+    && act variable-row drive key Return \
+    && act add-variable drive invoke id:SaveChanges \
     || return 0
   if wait_for_change "$before"; then fact vault_changed_by_variable true; else fact vault_changed_by_variable false; fi
 }
@@ -512,7 +513,7 @@ selftest() {
       '{"action":"unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"entry-listed","status":"ok","detail":"found install-check"}' \
       '{"action":"save-entry","status":"ok","detail":"invoked id:SaveEdit"}' \
-      '{"action":"add-variable","status":"ok","detail":"invoked Add"}' \
+      '{"action":"add-variable","status":"ok","detail":"invoked id:SaveChanges"}' \
       '{"action":"second-unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"request","status":"ok","detail":"{}"}' \
       '{"action":"terminal-shell","status":"ok","detail":"C:\\Users\\runner\\AppData\\Local\\Programs\\keypaste\\keypaste.exe"}' > "$dir/driver.jsonl"

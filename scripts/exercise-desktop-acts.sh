@@ -978,14 +978,14 @@ ask_run() {
   child_command
   mcp_say "$(jq -cn --argjson id "$1" --arg dir "$(native "$RUN_DIR")" --arg project "$PROJECT" \
     '{jsonrpc: "2.0", id: $id, method: "tools/call", params: {name: "run", arguments: {command: $ARGS.positional, directory: $dir, project: $project, reason: "R.1a: the project'\''s child"}}}' \
-    --args "${CHILD[@]}")"
+    --args -- "${CHILD[@]}")"
   drive --window "$RUN_PROMPT" window 60
 }
 
 run_client() {
   REG_CMD=("$KP" mcp --client-label "$RUN_AGENT" --allow-run)
   REG_ENV=()
-  mcp_start "$1"
+  mcp_start "$1" "$RUN_AGENT"
 }
 
 run_exited() {
@@ -1056,7 +1056,7 @@ read_registration() {
   echo "the registration starts ${REG_CMD[*]}"
 }
 
-# mcp_start <name>: starts the registered command as Claude Code would, its input on descriptor 8, and initializes.
+# mcp_start <name> [<client>]: starts the registered command as Claude Code, or as the client named, would, its input on descriptor 8, and initializes.
 # Its replies stay outside the records until mcp_finish copies them there with any released value taken out.
 mcp_start() {
   MCP_NAME="$1"
@@ -1064,7 +1064,7 @@ mcp_start() {
   MCP_ERR="$OUT/mcp-$1-stderr.txt"
   : > "$MCP_OUT"
   exec 8> >(exec env ${REG_ENV[@]+"${REG_ENV[@]}"} "${REG_CMD[@]}" > "$MCP_OUT" 2> "$MCP_ERR")
-  mcp_say "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"claude-code\",\"version\":\"${CLAUDE_VERSION:-unknown}\"}}}"
+  mcp_say "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"${2:-claude-code}\",\"version\":\"${CLAUDE_VERSION:-unknown}\"}}}"
   replied 30 1 || { echo "the registered command did not answer initialize: $(cat "$MCP_ERR")"; return 1; }
   mcp_say '{"jsonrpc":"2.0","method":"notifications/initialized"}'
   echo "the registered command answered: $(jq -c 'select(.id == 1) | .result.serverInfo' "$MCP_OUT" | tr -d "$CR")"
