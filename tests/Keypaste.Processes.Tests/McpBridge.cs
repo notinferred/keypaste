@@ -16,14 +16,15 @@ internal sealed class McpBridge : IDisposable
     internal RunningProcess Process => _bridge;
 
     /// <summary>Starts the bridge for <paramref name="vault"/>, else <paramref name="workspace"/>'s vault, exposing <paramref name="exposure"/>, and initializes it.</summary>
-    /// <remarks>A null <paramref name="exposure"/> passes none, leaving what the agent sees to the owner's rules.</remarks>
-    internal static McpBridge Start(Workspace workspace, string? exposure = "env/**", string label = "ci-probe", string? vault = null, params string[] options)
+    /// <remarks>A null <paramref name="exposure"/> passes none, leaving what the agent sees to the owner's rules; a null <paramref name="label"/> starts a bridge without a name.</remarks>
+    internal static McpBridge Start(Workspace workspace, string? exposure = "env/**", string? label = "ci-probe", string? vault = null, params string[] options)
     {
         string[] expose = exposure is null ? [] : ["--expose", exposure];
+        string[] name = label is null ? [] : ["--client-label", label];
         return Initialized(RunningProcess.Start(
             Built.Keypaste,
             workspace.Environment,
-            ["mcp", "--vault", vault ?? workspace.Vault, .. expose, "--audit-log", workspace.BridgeLog, "--client-label", label, .. options]));
+            ["mcp", "--vault", vault ?? workspace.Vault, .. expose, "--audit-log", workspace.BridgeLog, .. name, .. options]));
     }
 
     /// <summary>Initializes a bridge started some other way than <see cref="Start"/> does.</summary>

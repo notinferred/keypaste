@@ -10,7 +10,7 @@ namespace Keypaste.Core.Approval;
 /// <remarks>
 /// An agent has nothing of a vault nobody connected it in, whatever that vault's sentences say, not even names, and is told what it would
 /// be of an item that isn't there. One without a name is held to what all agents are, and sees none of it that its own setup line didn't show:
-/// nothing the person says can name it, so its line is the only thing that ever narrowed it alone.
+/// nothing the person says can name it, so its line is the only thing that ever narrowed it alone. It runs no command, whatever all agents may.
 /// </remarks>
 public sealed class AgentAccess : IAgentSight
 {

@@ -1224,6 +1224,13 @@ public sealed partial class SessionAuthority : IApproverHandler
             return Refuse(EnvOutcome.Invalid, AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
+        // Before anything is resolved, so an agent that never runs a command learns nothing of the vault from one.
+        if (Agents.Who.Asking(request.ClientLabel).Name is null)
+        {
+            environments.Narrate?.Invoke("refused a run: the agent has no name of its own");
+            return Refuse(EnvOutcome.Unauthorized, AuditMethod.RunOff, "an agent without a name of its own runs no command, whatever all agents may do");
+        }
+
         if (!_inner.TryAccess(request.ClientLabel, request.Exposure, out var access, out var unread))
         {
             environments.Narrate?.Invoke($"refused a run: {unread.Reason}");

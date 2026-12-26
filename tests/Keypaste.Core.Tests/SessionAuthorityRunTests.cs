@@ -820,9 +820,9 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(0, _fixture.Channel.Asked);
     }
 
-    /// <summary>A never for commands, set for all agents, refuses a run before anybody is asked, an unnamed bridge's included.</summary>
+    /// <summary>A never for commands, set for all agents, refuses a run before anybody is asked.</summary>
     [Fact]
-    public async Task ANeverForCommands_IsRefusedUnasked_AndSoIsAnUnnamedBridge()
+    public async Task ANeverForCommands_IsRefusedUnasked()
     {
         _fixture.Rules.Rules = Runs.Saying(AccessActions.Commands, AccessRule.Block);
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
@@ -830,11 +830,27 @@ public sealed class SessionAuthorityRunTests : IDisposable
         await using var client = await AttachedAsync(owner);
 
         var named = await client.ReleaseRunAsync(Run(), Token);
-        var unnamed = await client.ReleaseRunAsync(Run() with { ClientLabel = null }, Token);
 
         AssertNothingReleased(named);
+        Assert.Equal(AuditMethod.Blocked, named!.Method);
+        Assert.Equal(0, _fixture.Channel.Asked);
+    }
+
+    /// <summary>An agent without a name runs nothing and asks nobody, also where all agents run commands without asking.</summary>
+    [Fact]
+    public async Task AnAgentWithoutAName_RunsNoCommand_WhateverAllAgentsMayDo()
+    {
+        _fixture.Rules.Rules = Runs.Saying(AccessActions.Commands, AccessRule.Allow);
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner();
+        await using var client = await AttachedAsync(owner);
+
+        var named = await client.ReleaseRunAsync(Run(), Token);
+        var unnamed = await client.ReleaseRunAsync(Run() with { ClientLabel = null }, Token);
+
+        Assert.Equal(AuditMethod.Allowed, named!.Method);
         AssertNothingReleased(unnamed);
-        Assert.Equal((AuditMethod.Blocked, AuditMethod.Blocked), (named!.Method, unnamed!.Method));
+        Assert.Equal(AuditMethod.RunOff, unnamed!.Method);
         Assert.Equal(0, _fixture.Channel.Asked);
     }
 

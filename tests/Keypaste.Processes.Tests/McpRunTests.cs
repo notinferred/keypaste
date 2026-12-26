@@ -92,6 +92,36 @@ public sealed class McpRunTests
         Assert.Equal(("denied", "prompt"), (lines[5].GetProperty("decision").GetString(), lines[5].GetProperty("method").GetString()));
     }
 
+    /// <summary>A bridge without a name starts no command and asks nobody; its tool is told that the person connects it in keypaste.</summary>
+    [Fact]
+    public void A_tool_without_a_name_runs_no_command_and_is_told_to_be_connected()
+    {
+        using var workspace = new Workspace();
+        var project = Path.Combine(Path.GetDirectoryName(workspace.Vault)!, "project");
+        Directory.CreateDirectory(project);
+        EnvSet(workspace, $"DEPLOY_KEY={_core}");
+        var pipe = $"keypaste-run-e2e-{Environment.ProcessId}-{Guid.NewGuid():n}"[..40];
+        var environment = workspace.Environment;
+        environment["KEYPASTE_APPROVER"] = pipe;
+        using var app = HeldApp.Hold(workspace.Vault, environment);
+        app.ConnectHere();
+        var marker = Path.Combine(project, "unnamed-run-ran");
+
+        using (var bridge = McpBridge.Start(workspace, exposure: null, label: null, vault: null, "--approver", pipe))
+        {
+            var refused = bridge.Call("run", Run(project, ["sh", "-c", $"printf ran > \"{marker}\""]));
+
+            Assert.True(McpBridge.IsError(refused));
+            Assert.Contains("Ask the person to connect it in keypaste, under Agents.", McpBridge.Text(refused), StringComparison.Ordinal);
+            Assert.Equal(0, bridge.Close());
+        }
+
+        Assert.False(File.Exists(marker), "a tool without a name started a command");
+        Assert.Equal(0, Prompts(app));
+        var logged = Assert.Single(Workspace.Lines(workspace.OwnerLog), line => line.GetProperty("tool").GetString() == "run");
+        Assert.Equal(("denied", "run-off"), (logged.GetProperty("decision").GetString(), logged.GetProperty("method").GetString()));
+    }
+
     internal static void EnvSet(Workspace workspace, string assignment, params string[] options)
     {
         using var set = RunningProcess.Start(Built.Keypaste, workspace.Environment, ["project", "set", "ci", assignment, .. options, "--vault", workspace.Vault]);

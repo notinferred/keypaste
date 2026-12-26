@@ -116,7 +116,7 @@ A saved field records who supplied it and when, never the value; the item's Deta
 
 ## Running a command with secrets
 
-The bridge offers `run` to every agent with a name. A run asks as the [setting](policy.md#running-commands) for its keys says, and is refused where one of them is Never ([Approvals](approvals.md#runs)).
+The bridge offers `run` to every agent with a name. A run asks as the [setting](policy.md#running-commands) for its keys says, and is refused where one of them is Never ([Approvals](approvals.md#runs)). A tool set up without a name is told to have the person connect it in keypaste.
 
 `run` takes a `command` (never through a shell), an absolute `directory`, a `project` with its stage as `environment` (`dev` when left out), and `keys` for only some of its variables, or `env`, which gives each variable an id from `find`, a `reason`, and an optional `timeout` in seconds (default 120, at most 600). It returns the exit code and the end of each stream, with each value replaced by `[keypaste:NAME]`. A file variable, a project item's attachment named like a variable, reaches the command as a path to its content, served from memory until the command ends ([desktop guide](desktop.md#give-a-program-a-projects-variables)); the rule for files decides it. That replacement is not a boundary: a command can reveal a value another way ([THREATS](../THREATS.md) T-35).
 

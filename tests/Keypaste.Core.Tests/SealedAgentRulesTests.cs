@@ -193,6 +193,36 @@ public sealed class SealedAgentRulesTests : IDisposable
     }
 
     /// <summary>
+    /// The first vault's file, put where a copy's would be, holds its seal there. The copy refuses what it refuses, and asks for what it
+    /// allows: the file says whose vault it is for.
+    /// </summary>
+    [Fact]
+    public async Task A_vaults_file_put_at_its_copys_place_allows_the_copy_nothing()
+    {
+        Assert.True(_rules.TryChange(
+            rules => TestRules.Connected(rules)
+                .SayingIn(_vault, AccessActions.Read, AccessRule.Allow, AccessPlace.Everywhere, _agent)
+                .SayingIn(_vault, AccessActions.Read, AccessRule.Block, new AccessPlace { Item = _vault.EntryUuid(new EntryName("work", "github")), Field = "notes" }, _agent),
+            out var problem), problem);
+        var copyPath = Path.Combine(_directory, "copy.kdbx");
+        File.Copy(VaultPath, copyPath);
+        var file = AgentRulesFile.For(_directory, VaultIdentity.Of(_directory, copyPath));
+        File.Copy(_file.Path, file.Path);
+        using var copy = ClaimedVault.Open(copyPath, EnvStoreTests.MasterPassword);
+        var rules = Sealer(file, copy);
+        var handler = new ApproverHandler(new VaultCredentialSource(() => copy, _clock), new VaultEntryNameLister(() => copy), _gate, rules);
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var first = await RequestAsync();
+        var asked = await handler.RequestAsync(Request(), "conn-1", Token);
+        var never = await handler.RequestAsync(Request() with { Field = "notes" }, "conn-1", Token);
+
+        Assert.Null(rules.Ignored);
+        Assert.Equal((AuditMethod.Allowed, AuditMethod.Prompt, AuditMethod.Blocked), (first.Method, asked.Method, never.Method));
+        Assert.Equal(1, _channel.Asked);
+    }
+
+    /// <summary>
     /// keypaste 1.0.0, used again in this home, seals its own file and counts it in its own record. This one goes by neither once it has a
     /// file of its own.
     /// </summary>
