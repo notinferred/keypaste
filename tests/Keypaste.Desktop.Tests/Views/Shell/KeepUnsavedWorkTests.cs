@@ -633,7 +633,7 @@ public sealed class KeepUnsavedWorkTests
                 editing.EditCommand.Press();
                 field = "DraftTitle";
                 RenderedShell.Drain();
-                Assert.False(shell.Named<TextBlock>(error).IsEffectivelyVisible);
+                Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Name == error && text.IsEffectivelyVisible);
                 editing.DraftTitle = "a/b";
                 break;
 

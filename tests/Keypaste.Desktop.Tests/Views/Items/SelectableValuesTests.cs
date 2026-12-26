@@ -58,7 +58,7 @@ public sealed class SelectableValuesTests
         RenderedShell.Drain();
 
         Assert.Null(shell.Clipboard.Content);
-        Assert.False(shell.Named<Control>("UrlEditor").IsEffectivelyVisible);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Control>(), part => part.Name == "UrlEditor" && part.IsEffectivelyVisible);
         Assert.False(Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!.IsEditing);
         Assert.True(url.IsFocused);
         Assert.Equal(url.SelectionStart, url.SelectionEnd);

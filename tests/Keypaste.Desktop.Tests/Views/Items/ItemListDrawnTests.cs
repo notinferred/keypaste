@@ -248,6 +248,39 @@ public sealed class ItemListDrawnTests
         Assert.DoesNotContain(entries.Rows.Single(row => row.Title == "forum (old)"), dotted);
     });
 
+    /// <summary>The open item's editors, problems and history are made when they first show, whole and said aloud as they come, and stay out of sight again after.</summary>
+    [Fact]
+    public Task An_open_item_makes_its_seldom_shown_parts_only_when_they_show() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-pane-parts-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+
+        string[] editors = ["DraftUsername", "ReplacementPassword", "DraftUrl"];
+        string[] seldom = [.. editors, "TitleProblem", "TitleSaveProblem", "RenameAgentNote", "VariableLine", "SaveState", "AgentsGetLine", "DatabaseUrlBreaks", "ServerCard", "GeneratedPasswordsCard", "HistoryForm"];
+        Assert.DoesNotContain(Named(), seldom.Contains);
+
+        entries.Detail!.EditCommand.Press();
+        RenderedShell.Drain();
+        Assert.Equal(editors, editors.Intersect(Named(shown: true)));
+        Assert.DoesNotContain("TitleProblem", Named());
+
+        entries.Detail.DraftTitle = "a/b";
+        RenderedShell.Drain();
+        var problem = shell.Named<TextBlock>("TitleProblem");
+        Assert.True(problem.IsEffectivelyVisible);
+        Assert.Contains("caption", problem.Classes);
+        Assert.Equal(problem.Text, shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("live")).Text);
+
+        entries.Detail.DraftTitle = "github";
+        entries.Detail.CancelCommand.Press();
+        RenderedShell.Drain();
+        Assert.DoesNotContain(Named(shown: true), seldom.Contains);
+
+        List<string?> Named(bool shown = false) => [.. shell.Window.GetVisualDescendants().OfType<Control>().Where(part => !shown || part.IsEffectivelyVisible).Select(part => part.Name)];
+    });
+
     /// <summary>Details is always shown under its label, with no disclosure, as drawn; History from the item's menu shows the history in the fields' place.</summary>
     [Fact]
     public Task Details_shows_under_its_label_and_History_from_the_menu_replaces_the_fields() => HeadlessSession.On(() =>
