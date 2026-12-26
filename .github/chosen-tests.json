@@ -1,0 +1,26 @@
+{
+ "candidate": "1615cee5be2c81ce6bd8fbbf039670155e8d6f8e",
+ "old": "71b33afd0e85361567c6e736a727913cfcf7e1ed",
+ "old_tests": [
+  "tests/Keypaste.Desktop.Tests/Session/WindowVaultLockTests.cs",
+  "tests/Keypaste.Desktop.Tests/ViewModels/Projects/TableOrderTests.cs",
+  "tests/Keypaste.Desktop.Tests/ViewModels/Projects/ProjectTableViewModelTests.cs",
+  "tests/Keypaste.Desktop.Tests/Views/Projects/ProjectTableTests.cs",
+  "tests/Keypaste.Desktop.Tests/Session/VaultAgentsTests.cs",
+  "tests/Keypaste.Desktop.Tests/Session/AppVaultSessionTests.cs",
+  "tests/Keypaste.Desktop.Tests/ViewModels/Suggestions/SuggestionsViewModelTests.cs",
+  "tests/Keypaste.Core.Tests/AccessIndexTests.cs",
+  "tests/Keypaste.Mcp.Tests/FindToolTests.cs"
+ ],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Session.WindowVaultLockTests"
+   ],
+   "trait": "",
+   "name": "ts-without"
+  }
+ ]
+}
