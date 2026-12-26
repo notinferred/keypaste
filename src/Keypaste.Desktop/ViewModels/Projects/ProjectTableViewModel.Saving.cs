@@ -421,7 +421,7 @@ internal sealed partial class ProjectTableViewModel
     /// <param name="notSecret">Whether its values are to show.</param>
     internal async Task SetNotSecretAsync(TableKeyRow row, bool notSecret)
     {
-        if (IsSaving || row.IsNew)
+        if (IsSaving || row.IsNew || !VaultTakesChanges)
         {
             return;
         }

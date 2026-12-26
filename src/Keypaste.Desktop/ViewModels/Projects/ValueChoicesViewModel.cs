@@ -1,4 +1,5 @@
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
@@ -9,6 +10,7 @@ internal sealed partial class ValueChoicesViewModel : ObservableObject, IDisposa
     private readonly Action _close;
     private readonly ProjectTableViewModel _table;
     private readonly RevealTime _shown;
+    private readonly VaultChanges _changes;
 
     internal ValueChoicesViewModel(ProjectTableViewModel table, string kind, TableCell cell, IReadOnlyList<ValueChoice> values, Action close)
     {
@@ -24,7 +26,8 @@ internal sealed partial class ValueChoicesViewModel : ObservableObject, IDisposa
         HoldsSecrets = cell.IsHidden;
         Kind = kind;
         Title = UseText.KeyIn(cell.Row.ShownName, cell.ShownEnvironment);
-        CanUse = cell.TakesEdits;
+        CanUse = cell.TakesValues;
+        _changes = cell.VaultChanges;
         Rows = Read();
     }
 
@@ -66,7 +69,7 @@ internal sealed partial class ValueChoicesViewModel : ObservableObject, IDisposa
     }
 
     private IReadOnlyList<ValueChoiceRow> Read() =>
-        [.. _values.Select(value => new ValueChoiceRow(TableValue.Of(value.Value, HoldsSecrets, Reveals), value.From, new RelayCommand(() =>
+        [.. _values.Select(value => new ValueChoiceRow(TableValue.Of(value.Value, HoldsSecrets, Reveals), value.From, _changes.Command(() =>
         {
             _close();
             value.Use();

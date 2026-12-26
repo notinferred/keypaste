@@ -8,7 +8,14 @@ namespace Keypaste.Core.Projects;
 /// <param name="Stage">The stage its file holds or last held, or null when it is gone.</param>
 /// <param name="IsThere">Whether the folder is there.</param>
 /// <param name="File">Its file, or null when none is kept.</param>
-public sealed record KeptEnvFolder(string Path, string Project, string? Stage, bool IsThere, KeptEnvState? File);
+public sealed record KeptEnvFolder(string Path, string Project, string? Stage, bool IsThere, KeptEnvState? File)
+{
+    /// <summary>Whether a <c>.env</c> that was to go, and was only set aside as keypaste closed, is back in its place.</summary>
+    public bool IsBack { get; init; }
+
+    /// <summary>The folders beside a file that isn't kept with one that came out of its place, as <see cref="KeptEnvState.EditedCopies"/>.</summary>
+    public IReadOnlyList<string> Copies { get; init; } = [];
+}
 
 // The folders a project is linked to, with or without a file: linking, unlinking, one that moved, and the file an import read.
 public sealed partial class KeptEnvFiles
@@ -17,6 +24,9 @@ public sealed partial class KeptEnvFiles
     public const string FileName = ".env";
 
     private volatile IReadOnlyList<KeptEnvFolder> _links = [];
+
+    // The files a look put back since keypaste started, by path.
+    private volatile IReadOnlyList<string> _putBack = [];
 
     /// <summary>Every linked folder whose project is in the vault, in the order they were linked, as last looked at.</summary>
     public IReadOnlyList<KeptEnvFolder> Folders
@@ -27,13 +37,33 @@ public sealed partial class KeptEnvFiles
             var files = states.Where(state => string.Equals(state.Name, FileName, PathIdentity.Comparison)).ToList();
             return
             [
-                .. _links.Select(link => link with { File = files.Find(state => IsState(state, link.Path, FileName)) }),
+                .. _links.Select(link => link with { File = files.Find(state => IsState(state, link.Path, FileName)) }).Select(link => link with { IsBack = link.File is null or { Status: KeptEnvStatus.NotKept } && IsBack(link.Path) }),
 
                 // A vault from before the folder was linked doesn't have the link either.
                 .. files.Where(state => state is { Status: KeptEnvStatus.NotKept, Project: not null } && !_links.Any(link => IsState(state, link.Path, FileName)))
-                    .Select(state => new KeptEnvFolder(state.Folder, state.Project!, state.Stage, IsThere: true, state)),
+                    .Select(state => new KeptEnvFolder(state.Folder, state.Project!, state.Stage, IsThere: true, state) { IsBack = IsBack(state.Folder) }),
             ];
+
+            bool IsBack(string folder) => _putBack.Contains(Path.Combine(folder, FileName), StringComparer.Ordinal);
         }
+    }
+
+    /// <summary>Puts a file back that was to go when keypaste closed, for one keypaste doesn't keep.</summary>
+    /// <returns>The folders beside it that still hold a copy.</returns>
+    private IReadOnlyList<string> PutBackRemoved(string folder, string name)
+    {
+        var path = Path.Combine(folder, name);
+
+        if (KeptEnvDisk.PutBackRemoved(folder, name, out var copies))
+        {
+            _putBack = [.. _putBack.Where(each => each != path), path];
+        }
+        else if (!File.Exists(path))
+        {
+            _putBack = [.. _putBack.Where(each => each != path)];
+        }
+
+        return copies;
     }
 
     /// <summary>Links a folder to a project, writing nothing in it.</summary>
@@ -194,28 +224,85 @@ public sealed partial class KeptEnvFiles
                 return new KeptEnvResult(false, $"{lacks} in the file isn't in {project}/{stage}, so the file stays", null);
             }
 
-            // The file goes whatever becomes of the link, so a folder that can't be linked is said before.
             if (OtherLinked(current, at, project) is { } refusal)
             {
                 return new KeptEnvResult(false, refusal, null);
             }
 
-            if (_states.Any(state => IsState(state, at, FileName)) && TurnOff(at, FileName, removeFile: false) is { Done: false } off)
+            if (!HasStage(current, project, stage))
             {
-                return off;
+                return new KeptEnvResult(false, $"{project} has no environment {stage}", null);
+            }
+
+            if (!_home.TryEnsureHomeId(out var id, out var noHome))
+            {
+                return new KeptEnvResult(false, noHome, null);
             }
 
             var file = Path.Combine(at, FileName);
+            var choice = Find(current, at, FileName);
+            var isRemembered = choice is not null || StoredMark(at, FileName) is not null;
+
+            if (isRemembered && !Log(person, EnvFileAct.Off, true, file, project, stage, []))
+            {
+                return new KeptEnvResult(false, Words(KeptEnvDiskProblem.NotLogged), null);
+            }
+
+            // Saved before the file goes, so a refused save leaves the file and its record as they are.
+            IReadOnlyList<KeptEnvChoice> choices = [];
+            IReadOnlyList<KeptEnvLink> links = [];
+            var saved = save(vault =>
+            {
+                choices = KeptEnvChoices.Read(vault, id);
+                links = KeptEnvChoices.ReadLinks(vault, id);
+                return (choice is not null && KeptEnvChoices.Write(vault, id, [.. choices.Where(each => !each.IsAt(at, FileName))]))
+                    | KeptEnvChoices.WriteLinks(vault, id, With(links, new KeptEnvLink(at, KeptEnvPlace.Ensure(vault, project, stage))));
+            });
+
+            if (!saved.Holds)
+            {
+                LogFailure(isRemembered, person, EnvFileAct.Off, file, project, stage, []);
+                return new KeptEnvResult(false, saved.Reason, null);
+            }
+
             var logged = false;
-            var removed = KeptEnvDisk.Remove(path, bytes, () => (logged = Log(person, EnvFileAct.Remove, true, file, project, stage, [])) ? KeptEnvDiskProblem.None : KeptEnvDiskProblem.NotLogged);
+            var removed = KeptEnvDisk.Remove(path, bytes, () => (logged = Log(person, EnvFileAct.Remove, true, file, project, stage, [])) ? KeptEnvDiskProblem.None : KeptEnvDiskProblem.NotLogged, Delete, out var left);
 
             if (removed != KeptEnvDiskProblem.None)
             {
                 LogFailure(logged, person, EnvFileAct.Remove, file, project, stage, []);
-                return new KeptEnvResult(false, removed == KeptEnvDiskProblem.ChangedMeanwhile ? ChangedSinceRead : Words(removed), null);
+                var reason = removed == KeptEnvDiskProblem.ChangedMeanwhile ? ChangedSinceRead : left is null ? Words(removed) : NotRemoved(left);
+
+                if (choice is not null)
+                {
+                    return NotRemoved(choice, path, removed, reason, project, stage, vault => KeptEnvChoices.Write(vault, id, choices) | KeptEnvChoices.WriteLinks(vault, id, links));
+                }
+
+                LogFailure(isRemembered, person, EnvFileAct.Off, file, project, stage, []);
+
+                // Through its link the next look finds a file that isn't back.
+                if (left is null)
+                {
+                    Links(id, (_, _) => links);
+                }
+                else
+                {
+                    Follow();
+                }
+
+                return new KeptEnvResult(false, reason, null) { IsStillThere = IsStillThere(removed, path) };
             }
 
-            return Link(at, project, stage);
+            var copies = isRemembered ? ClearCopies(at, FileName, current.Key) : [];
+
+            if (isRemembered)
+            {
+                _marks.Set(at, FileName, null);
+                _states = [.. _states.Where(state => !IsState(state, at, FileName))];
+            }
+
+            Follow();
+            return new KeptEnvResult(true, string.Empty, null) { EditedCopies = copies };
         }
     }
 
@@ -303,7 +390,10 @@ public sealed partial class KeptEnvFiles
             _links = [.. current.Links.Concat(current.Choices.Where(choice => string.Equals(choice.Name, FileName, PathIdentity.Comparison) && !current.Links.Any(link => link.IsAt(choice.Folder))).Select(choice => new KeptEnvLink(choice.Folder, choice.Place)))
                 .Select(link => (link, Project: link.Place.ProjectName(current.Snapshot)))
                 .Where(each => each.Project is not null)
-                .Select(each => new KeptEnvFolder(each.link.Folder, each.Project!, each.link.Place.Names(current.Snapshot)?.Stage, Directory.Exists(each.link.Folder), null))];
+                .Select(each => new KeptEnvFolder(each.link.Folder, each.Project!, each.link.Place.Names(current.Snapshot)?.Stage, Directory.Exists(each.link.Folder), null)
+                {
+                    Copies = current.Choices.Any(choice => choice.IsAt(each.link.Folder, FileName)) ? [] : PutBackRemoved(each.link.Folder, FileName),
+                })];
         }
     }
 }

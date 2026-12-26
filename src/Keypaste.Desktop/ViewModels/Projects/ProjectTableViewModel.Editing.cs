@@ -226,7 +226,7 @@ internal sealed partial class ProjectTableViewModel
 
     /// <summary>Takes a value out of its environment, and the key stays.</summary>
     /// <param name="cell">The cell.</param>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(VaultTakesChanges))]
     internal void Clear(TableCell? cell)
     {
         if (cell is { TakesEdits: true, HasValue: true } && !IsSaving)
@@ -239,7 +239,7 @@ internal sealed partial class ProjectTableViewModel
 
     /// <summary>Opens the generator for a cell, which takes the value used there, unsaved like any other change; on a login's value it is the login's that changes.</summary>
     /// <param name="cell">The cell.</param>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(VaultTakesChanges))]
     internal void Generate(TableCell? cell)
     {
         if (cell is not { TakesEdits: true } || IsSaving)
@@ -253,7 +253,7 @@ internal sealed partial class ProjectTableViewModel
         // Keeping the value in the generator's history saves the vault, which can have the table read again under the generator.
         _actions.Generate(PlaceOf(cell), made =>
         {
-            if (Find(key)?[environment] is { TakesEdits: true } now && !IsSaving)
+            if (Find(key)?[environment] is { TakesValues: true } now && !IsSaving)
             {
                 Give(now, made);
             }
@@ -386,10 +386,10 @@ internal sealed partial class ProjectTableViewModel
 
     /// <summary>Marks a key to be taken out everywhere; one not saved yet goes at once.</summary>
     /// <param name="row">The key.</param>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(VaultTakesChanges))]
     internal void RemoveKey(TableKeyRow? row)
     {
-        if (row is null || IsSaving)
+        if (row is null || IsSaving || !VaultTakesChanges)
         {
             return;
         }

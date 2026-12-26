@@ -1,18 +1,19 @@
 using Keypaste.Core;
 using Keypaste.Core.Projects;
+using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>One login of the picker, with its fields once it is open.</summary>
 internal sealed partial class LoginRow : ObservableObject
 {
-    internal LoginRow(LoginChoice choice, ProjectLogin? used, Action<ProjectLogin> use)
+    internal LoginRow(LoginChoice choice, ProjectLogin? used, VaultChanges changes, Action<ProjectLogin> use)
     {
         ArgumentNullException.ThrowIfNull(choice);
 
         Title = EntryNameSanitizer.Sanitize(choice.Item.Title).Text;
         Fits = choice.Fits;
-        Fields = [.. choice.Fields.OrderBy(Place).Select(field => new LoginFieldRow(new ProjectLogin(choice.Item, field), used, use))];
+        Fields = [.. choice.Fields.OrderBy(Place).Select(field => new LoginFieldRow(new ProjectLogin(choice.Item, field), used, changes, use))];
     }
 
     // A login's own fields hold keys and tokens, which is what a project most often wants of it.

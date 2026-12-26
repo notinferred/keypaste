@@ -37,6 +37,11 @@ internal sealed class KeptProjectFiles(EnvFileKeeper? keeper) : IProjectFiles
     public Task<string?> KeepAsync(string project, string folder, string environment, EnvFileKeep keep) => AskAsync(
         files =>
         {
+            if (files.Unsaveable is { } refusal)
+            {
+                return Said(refusal);
+            }
+
             if (keep.IgnoreInGit && files.IgnoreInGit(folder, KeptEnvFiles.FileName, out var error) == GitIgnoreOutcome.Failed)
             {
                 return Said(error);
@@ -150,7 +155,9 @@ internal sealed class KeptProjectFiles(EnvFileKeeper? keeper) : IProjectFiles
         },
         new EnvFileStopped(Strings.VaultIsLocked, []));
 
-    private static string? Said(KeptEnvResult done) => done.Done ? null : done.Reason == KeptEnvFiles.ChangedSinceRead ? Strings.EnvChangedSoItStays : Said(done.Reason);
+    /// <summary>What came of something, for the person, or null when it was done.</summary>
+    internal static string? Said(KeptEnvResult done) => done.Done ? null
+        : string.Join(' ', ((string?[])[done.Reason == KeptEnvFiles.ChangedSinceRead ? Strings.EnvChangedSoItStays : Said(done.Reason), done.IsStillThere ? Strings.EnvIsStillThere : null, done.StoppedUpdating ? Strings.StoppedUpdatingEnv + "." : null]).OfType<string>());
 
     private static string Said(string reason) => UseText.ThatWasntDone(Shown(reason));
 

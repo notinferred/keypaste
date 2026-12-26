@@ -11,7 +11,9 @@ internal sealed partial class ProjectTableViewModel
     [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(ShowsTable), nameof(AsksForAKey), nameof(HasNothing))]
     internal partial NewKeyRow? NewKey { get; private set; }
 
-    [RelayCommand(CanExecute = nameof(CanSave))]
+    private bool CanAddKey => CanSave && VaultTakesChanges;
+
+    [RelayCommand(CanExecute = nameof(CanAddKey))]
     internal void AddKey(string? name)
     {
         EndEdit();
@@ -152,7 +154,7 @@ internal sealed partial class ProjectTableViewModel
     }
 
     /// <summary>Pastes with nothing chosen to paste into: a .env opens the import check and anything else is left alone.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(VaultTakesChanges))]
     private async Task PasteAsync()
     {
         using var pasted = new SecretBuffer();

@@ -2,13 +2,14 @@ using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>One field of a login a value can come from.</summary>
 internal sealed class LoginFieldRow
 {
-    internal LoginFieldRow(ProjectLogin login, ProjectLogin? used, Action<ProjectLogin> use)
+    internal LoginFieldRow(ProjectLogin login, ProjectLogin? used, VaultChanges changes, Action<ProjectLogin> use)
     {
         ArgumentNullException.ThrowIfNull(login);
 
@@ -20,7 +21,7 @@ internal sealed class LoginFieldRow
             _ => EntryNameSanitizer.Sanitize(login.Field).Text,
         };
         IsChosen = login.IsSameField(used);
-        Use = new RelayCommand(() => use(login));
+        Use = changes.Command(() => use(login));
     }
 
     internal string Name { get; }

@@ -348,7 +348,7 @@ internal sealed class AppCommands : IShellMenus
         var addKey = Routed(Strings.NewKeyLabel, Project, project => project.Table.AddKeyCommand) with { Icon = "plus" };
         var copyCell = new AppCommand(Strings.CopyValueMenu, [], () => Cell() is { HasValue: true, NeedsAChoice: false }, () => Project()?.Table.CopyCommand.Execute(Cell())) { Icon = "copy" };
         var copyEnvironment = new AppCommand(Strings.CopyAsDotEnv, [], () => EnvironmentInView() is not null, () => _ = Project()?.Copy.CopyAsync(EnvironmentInView()!)) { Icon = "copy" };
-        var removeKey = new AppCommand(Strings.RemoveKey, [], () => Cell() is { Row.IsRemoved: false }, () => Project()?.Table.RemoveKeyCommand.Execute(Cell()?.Row)) { Icon = "trash", IsDestructive = true };
+        var removeKey = new AppCommand(Strings.RemoveKey, [], () => Cell() is { Row.IsRemoved: false } && Project()?.Table.RemoveKeyCommand.CanExecute(null) == true, () => Project()?.Table.RemoveKeyCommand.Execute(Cell()?.Row)) { Icon = "trash", IsDestructive = true };
         var pasteDotEnv = Routed(Strings.PasteDotEnvLabel, Project, project => project.Table.PasteCommand) with { Icon = "clipboard-check" };
         var renameProject = Routed(Strings.RenameProjectLabel, Project, project => project.BeginRenameCommand) with { Icon = "pencil" };
         var deleteProject = Routed(Strings.DeleteProjectLabel, Project, project => project.BeginDeleteCommand) with { Icon = "trash", IsDestructive = true };

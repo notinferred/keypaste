@@ -49,7 +49,29 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
         _changesShown = new RevealTime(session.Clock, HideChanges);
         Project = project;
         DroppedEdit = DroppedEdit.Of(session.Identity, DisplayName);
+        VaultChanges.Follow(AddKeyCommand);
+        VaultChanges.Follow(ClearCommand);
+        VaultChanges.Follow(GenerateCommand);
+        VaultChanges.Follow(NameEnvironmentCommand);
+        VaultChanges.Follow(PasteCommand);
+        VaultChanges.Follow(RemoveKeyCommand);
         Load();
+    }
+
+    /// <summary>Whether the project's vault can be changed, and the commands that change it.</summary>
+    internal VaultChanges VaultChanges => _session.Changes;
+
+    private bool VaultTakesChanges => VaultChanges.Allowed;
+
+    /// <summary>Draws every cell and folder again once the vault can be changed or no longer can.</summary>
+    internal void TellVaultChanges()
+    {
+        foreach (var key in _keys)
+        {
+            key.Say();
+        }
+
+        OnPropertyChanged(string.Empty);
     }
 
     internal string Project { get; }

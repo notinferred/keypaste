@@ -26,7 +26,7 @@ public sealed partial class KeptEnvFilesTests : IDisposable
     private readonly GitFolder _folder = new();
     private readonly ManualClock _clock = new(new DateTimeOffset(2026, 12, 24, 9, 0, 0, TimeSpan.Zero));
     private readonly List<AuditRecord> _log = [];
-    private readonly KeptEnvFiles _files;
+    private KeptEnvFiles _files;
     private Vault _vault;
     private bool _isLocked;
     private bool _logs = true;
@@ -34,6 +34,12 @@ public sealed partial class KeptEnvFilesTests : IDisposable
 
     // Runs once, just before a file is replaced, where another program could still save it.
     private Action? _meanwhile;
+
+    // Runs once, just before a file is removed.
+    private Action? _whileRemoving;
+
+    // Deletes a file that was set aside to go.
+    private Action<string> _delete = File.Delete;
 
     // Runs each time Git is asked, between the look at a file and its replacement.
     private Action? _whileGitLooks;
@@ -959,7 +965,7 @@ public sealed partial class KeptEnvFilesTests : IDisposable
         _files.Refresh();
         _files.TurnOff(_folder.Path_, ".env", removeFile: true);
 
-        Assert.Equal(["on", "write", "write", "remove", "off"], _log.Select(line => line.Args.Field));
+        Assert.Equal(["on", "write", "write", "off", "remove"], _log.Select(line => line.Args.Field));
         Assert.Equal([AuditActor.Person, AuditActor.Person, AuditActor.Keypaste, AuditActor.Person, AuditActor.Person], _log.Select(line => line.Client.Actor));
         Assert.Contains(EnvPath.Replace(Path.DirectorySeparatorChar, '/'), _log[2].Reason, StringComparison.Ordinal);
         Assert.EndsWith("for app/dev: PORT", _log[2].Reason, StringComparison.Ordinal);
@@ -1663,6 +1669,11 @@ public sealed partial class KeptEnvFilesTests : IDisposable
                     return new AgentSave(AgentSaveOutcome.Failed, "the disk is full");
                 }
 
+                if ((other ?? _vault).WriteBlock is { } block)
+                {
+                    return new AgentSave(AgentSaveOutcome.Failed, VaultWriteBlocks.Why(block));
+                }
+
                 if (!edit(other ?? _vault))
                 {
                     return AgentSave.Unchanged;
@@ -1679,12 +1690,21 @@ public sealed partial class KeptEnvFilesTests : IDisposable
                     meanwhile();
                 }
 
+                if (line.Args.Field == "remove" && line.Decision == AuditDecision.Granted && _whileRemoving is { } removing)
+                {
+                    _whileRemoving = null;
+                    removing();
+                }
+
                 _log.Add(line);
                 return _logs;
             },
             new WatchedGit(() => _whileGitLooks?.Invoke()),
             _clock,
-            AuditClient.Of(AuditActor.Person, "keypaste app", null, null));
+            AuditClient.Of(AuditActor.Person, "keypaste app", null, null))
+        {
+            Delete = path => _delete(path),
+        };
     }
 
     private Dictionary<string, string> Values()
