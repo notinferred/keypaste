@@ -13,41 +13,78 @@ namespace Keypaste.Desktop.Tests;
 /// <remarks>
 /// A row's parts are therefore types of their own, or are made only when they show, and a style that names a base type with no parent before it,
 /// such as <c>:is(TextBlock).caption</c>, reaches a row whatever its type, so new ones stand with the text styles every screen shares.
+/// Not covered: styles for a plain Panel, which the row's kind mark is; the parts inside another control's template, such as the icon tile's Border;
+/// and a base type reached through a parent other than a list, its row or a screen.
 /// </remarks>
 [Trait("Level", "Rules")]
 public sealed partial class ItemRowStylesTests
 {
     private static readonly string[] _shared = ["Typography.axaml", "TextSizes.axaml", "Lists.axaml", "ItemList.axaml"];
 
-    // Written before the rule, for other screens; each can leave once its style names its screen or its own type.
+    // Written before the rule, for other screens' texts. No row has their classes, so they never change how one looks; each costs every text in a row one more
+    // record, and leaves this list once it names its screen or its own type. Each stands whole, so another style for the same class is still told.
     private static readonly string[] _known =
     [
-        "action-row", "cell", "cell-note", "table-note", "note-text", "form-text", "value", "table-label", "picker-note", "row-named", "row-state", "cell-small",
-        "access-name", "access-words", "terminal-text", "in-row", "table-inset", "log-text", "log-time", "sheets-spaced",
+        ":is(Control).action-row",
+        ":is(Control).action-row:pointerover",
+        ":is(Control).action-row:focus-within",
+        ":is(TextBlock).cell",
+        ":is(TextBlock).cell.muted",
+        ":is(TextBlock).cell.warn",
+        ":is(TextBlock).cell.wraps",
+        ":is(TextBlock).cell.mono",
+        ":is(TextBlock).cell-note",
+        ":is(TextBlock).table-note",
+        ":is(TextBlock).note-text",
+        ":is(TextBlock).form-text",
+        ":is(TextBlock).value.placeholder",
+        ":is(TextBlock).table-label",
+        ":is(Control).picker-note",
+        ":is(TextBlock).value.built",
+        ":is(TextBlock).row-named",
+        ":is(TextBlock).row-state",
+        ":is(TextBlock).row-state.beside-name",
+        ":is(TextBlock).cell-small",
+        ":is(TextBlock).access-name",
+        ":is(TextBlock).access-words",
+        ":is(TextBlock).terminal-text",
+        ":is(TextBlock).in-row",
+        ":is(TextBlock).table-inset",
+        ":is(TextBlock).note-text.muted",
+        ":is(TextBlock).log-text.wraps",
+        ":is(TextBlock).log-time",
+        ":is(TextBlock).log-text",
+        ":is(TextBlock).log-text.ok",
+        ":is(TextBlock).log-text.danger",
+        ":is(Control).sheets-spaced",
     ];
 
-    [GeneratedRegex(@"^:is\((TextBlock|Control|Panel|Grid|StackPanel|Decorator)\)\.([\w-]+)[^\s>]*$")]
-    private static partial Regex BareBaseType();
+    // A list, its row and the screen around them are above every item row, so naming one of them first narrows nothing.
+    [GeneratedRegex(@"^((ListBoxItem|ListBox|UserControl|:is\((UserControl|Control)\))[^\s>]*\s+(>\s+)?)*(:is\((TextBlock|Control|Panel|Grid|StackPanel|Decorator)\)|ctl\|(MatchText|RowGrid|RowStack|MadeWhenShown))[^\s>]*$")]
+    private static partial Regex ReachesRows();
 
     [GeneratedRegex(@",(?![^(]*\))")]
     private static partial Regex BetweenSelectors();
 
     [Fact]
-    public void A_rows_parts_are_types_of_their_own_or_made_when_they_show()
+    public Task A_rows_parts_are_types_of_their_own_or_made_when_they_show() => HeadlessSession.On(() =>
     {
         var list = XDocument.Load(Path.Combine(Desktop(), "Views", "Items", "ItemListView.axaml"));
         var row = list.Descendants().Single(part => part.Name.LocalName == "DataTemplate" && part.Attribute("DataType")?.Value == "itemsvm:EntryRow");
         var parts = row.Descendants().Where(part => !part.Ancestors().Any(above => above.Name.LocalName == nameof(MadeWhenShown))).Select(part => part.Name).ToList();
         Assert.NotEmpty(parts);
 
-        // A plain Panel has few styles, and holds a part under a tooltip or a second condition.
-        var plain = parts.Where(name => !name.NamespaceName.EndsWith(".Controls", StringComparison.Ordinal) && name.LocalName != nameof(Panel)).Select(name => name.LocalName).ToList();
-        Assert.True(plain.Count == 0, $"an item's row holds {string.Join(", ", plain)}: use RowGrid, RowStack or MatchText, or put a part seldom seen in MadeWhenShown");
-    }
+        // One plain Panel stands: it holds the kind's mark under its tooltip.
+        var plain = parts.Where(name => !name.NamespaceName.EndsWith(".Controls", StringComparison.Ordinal)).Select(name => name.LocalName).ToList();
+        Assert.True(plain is [nameof(Panel)], $"an item's row holds {string.Join(", ", plain)}: use RowGrid, RowStack or MatchText, or put a part seldom seen in MadeWhenShown");
 
-    [Fact]
-    public Task A_rows_types_are_styled_as_themselves() => HeadlessSession.On(() =>
-        Assert.All(new Control[] { new RowGrid(), new RowStack(), new MatchText(), new MadeWhenShown() }, part => Assert.Equal(part.GetType(), part.StyleKey)));
+        // A type of its own can still ask to be styled as the one it extends.
+        Assert.All(parts.Where(name => name.LocalName != nameof(Panel)).Distinct(), name =>
+        {
+            var part = (Control)Activator.CreateInstance(typeof(RowGrid).Assembly.GetType($"Keypaste.Desktop.Controls.{name.LocalName}", throwOnError: true)!)!;
+            Assert.Equal(part.GetType(), part.StyleKey);
+        });
+    });
 
     [Fact]
     public void No_other_screens_style_reaches_every_row()
@@ -65,11 +102,16 @@ public sealed partial class ItemRowStylesTests
     [InlineData("Border.card, :is(Control).new-screen:pointerover", true)]
     [InlineData("TextBlock.new-screen", false)]
     [InlineData("Grid.new-screen > :is(TextBlock).words", false)]
+    [InlineData("ListBoxItem:selected :is(TextBlock).words", true)]
+    [InlineData(":is(UserControl).new-screen ListBoxItem > :is(Control)", true)]
+    [InlineData(":is(TextBlock)", true)]
+    [InlineData("ctl|MatchText.new-screen", true)]
     [InlineData(":is(TextBlock).cell.wraps", false)]
+    [InlineData(":is(TextBlock).cell.new-screen", true)]
     public void A_style_that_reaches_every_row_is_told(string selector, bool reaches) => Assert.Equal(reaches, Reaching(selector).Any());
 
     private static IEnumerable<string> Reaching(string selectors) =>
-        BetweenSelectors().Split(selectors).Select(selector => selector.Trim()).Where(selector => BareBaseType().Match(selector) is { Success: true } bare && !_known.Contains(bare.Groups[2].Value));
+        BetweenSelectors().Split(selectors).Select(selector => selector.Trim()).Where(selector => ReachesRows().IsMatch(selector) && !_known.Contains(selector));
 
     private static string Desktop()
     {

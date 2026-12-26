@@ -184,40 +184,48 @@ public sealed class CopyByKeyTests
         entries.Selected = entries.Rows.Single(row => row.Title == "beta");
         Chord(shell, PhysicalKey.F, _command);
 
-        // Every key before the window's own work runs, so nothing the rows or the pane do later has caught up when the choice is made.
-        foreach (var typed in new[] { "alphab", "alpi", "bet", "al", "malp", "alto", "alp" })
+        foreach (var (typed, found) in new[] { ("alphab", "alphabet"), ("alpi", "alpine"), ("beta", "beta"), ("betam", "betamax"), ("malp", "malpractice"), ("alto", "alto"), ("alp b", "alp backup") })
         {
             search.SelectAll();
 
+            // Sent as the system sends them; the test window's own key methods run all its waiting work around each key, so nothing would be left to catch up.
             foreach (var letter in typed)
             {
-                shell.Window.KeyTextInput(letter.ToString());
+                Type(letter.ToString());
             }
 
-            shell.Window.KeyPressQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
-            shell.Window.KeyReleaseQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
-            shell.Window.KeyTextInput(typed[^1].ToString());
-            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-
-            var chosen = entries.Selected!;
-            Assert.Contains(chosen, entries.Rows);
+            Press(Key.Back, PhysicalKey.Backspace);
+            Type(typed[^1].ToString());
+            Press(Key.Enter, PhysicalKey.Enter);
             var before = shell.Clipboard.SetCount;
-            shell.Window.KeyPressQwerty(PhysicalKey.C, _command);
-            shell.Window.KeyReleaseQwerty(PhysicalKey.C, _command);
+            Press(Key.C, PhysicalKey.C, _command);
             Copied(shell, before, $"Copy after typing {typed} copied nothing");
-            Assert.Equal((chosen.Title, Password(chosen.Title)), (entries.Detail?.Title, shell.Clipboard.Content));
+            Assert.Equal((found, found, Password(found)), (entries.Selected?.Title, entries.Detail?.Title, shell.Clipboard.Content));
 
             // The row drawn as chosen is that item's, and Return on it copies the same one.
             shell.Settle();
             var row = Assert.IsType<ListBoxItem>(list.ContainerFromItem(entries.Selected!));
-            Assert.Equal((true, chosen.Title), (row.IsSelected, row.GetVisualDescendants().OfType<MatchText>().First().Whole));
+            Assert.Equal((true, found), (row.IsSelected, row.GetVisualDescendants().OfType<MatchText>().First().Whole));
             row.Focus(NavigationMethod.Directional);
             before = shell.Clipboard.SetCount;
             Chord(shell, PhysicalKey.Enter, RawInputModifiers.None);
             Copied(shell, before, $"Return after typing {typed} copied nothing");
-            Assert.Equal(Password(chosen.Title), shell.Clipboard.Content);
+            Assert.Equal(Password(found), shell.Clipboard.Content);
             search.Focus();
+        }
+
+        void Type(string text) => Send("TextInput", text);
+
+        void Press(Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            Send("KeyPress", key, modifiers, physical, null);
+            Send("KeyRelease", key, modifiers, physical, null);
+        }
+
+        void Send(string method, params object?[] arguments)
+        {
+            var window = typeof(TopLevel).GetProperty("PlatformImpl")!.GetValue(shell.Window)!;
+            window.GetType().GetInterface("IHeadlessWindow")!.GetMethod(method)!.Invoke(window, arguments);
         }
 
         static string Password(string title) => "SENTINEL-FAST-" + title;
@@ -237,8 +245,10 @@ public sealed class CopyByKeyTests
         Choose("empty");
         Chord(shell, PhysicalKey.Enter, RawInputModifiers.None);
         Assert.False(entries.OffersRowCopy);
+        Assert.DoesNotContain(shell.Named<ListBox>("Rows").GetVisualDescendants().OfType<Control>(), part => part.Name == "ReturnCopies");
 
         Choose("box");
+        Assert.True(shell.Named<Control>("ReturnCopies").IsEffectivelyVisible);
         Chord(shell, PhysicalKey.Enter, RawInputModifiers.Shift);
 
         entries.Detail!.EditCommand.Press();

@@ -65,8 +65,12 @@ internal sealed class ListRow : AvaloniaObject
         }
     }
 
-    // A recycled heading must give up its name and keyboard behaviour before the next row takes its place.
-    private static void OnClearing(object? sender, ContainerClearingEventArgs e) => e.Container.ClearValue(IsHeadingProperty);
+    // A row kept for reuse gives up its heading's name and keyboard behaviour, and its item, which a locked vault's list must not leave behind.
+    private static void OnClearing(object? sender, ContainerClearingEventArgs e)
+    {
+        e.Container.ClearValue(IsHeadingProperty);
+        e.Container.ClearValue(StyledElement.DataContextProperty);
+    }
 
     private static void Mark(ListBox list, ListBoxItem row)
     {

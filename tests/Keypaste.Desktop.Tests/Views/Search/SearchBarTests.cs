@@ -16,6 +16,7 @@ using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Items;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -312,6 +313,54 @@ public sealed class SearchBarTests
         Assert.Equal(0, form.MaskedLength);
         WindowInput.Type(shell.Window, "a");
         Assert.Equal(1, form.MaskedLength);
+    });
+
+    /// <summary>One vault's items leave the window with its lock while another stays open: neither the rows kept for reuse nor the row its open item came from holds one.</summary>
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(720)]
+    public Task A_vault_locked_beside_an_open_one_leaves_none_of_its_items_in_the_lists_rows(int width) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-rows-", vault => vault.AddEntry(new VaultEntry { Title = "exam-open", Username = "maya", Password = "o-secret" }), fileName: "personal.kdbx", secondVault: "acme", seedSecond: vault =>
+        {
+            foreach (var number in Enumerable.Range(1, 6))
+            {
+                vault.AddEntry(new VaultEntry { Title = $"exam-gone-{number}", Username = "gone-user", Password = "l-secret" });
+            }
+        });
+        shell.Window.Width = 1280;
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
+        shell.Named<TextBox>(ShellView.SearchName).Focus();
+        WindowInput.Type(shell.Window, "exam");
+        Key(shell, PhysicalKey.Enter);
+        RenderedShell.Drain();
+        var list = shell.Named<ListBox>("Rows");
+        var entries = shell.Shell.EntriesInView!;
+        entries.Selected = entries.Rows.Single(item => item.Title == "exam-gone-3");
+        shell.Settle();
+        Assert.True(list.ContainerFromItem(entries.Selected)!.Focus(NavigationMethod.Directional));
+
+        var drawn = list.GetRealizedContainers().ToList();
+
+        // Too narrow for both, the window keeps the open item, and the row it came from for the way back.
+        shell.Window.Width = width;
+        shell.Settle();
+        var view = shell.Window.GetVisualDescendants().OfType<EntriesView>().Single();
+        var opened = typeof(EntriesView).GetField("_opened", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        Assert.Equal(width == 720 ? "exam-gone-3" : null, (opened.GetValue(view) as EntryRow)?.Title);
+
+        shell.Shell.Vaults!.LockAlone(shell.Shell.Vaults.All.Single(open => !ReferenceEquals(open.Session, shell.Session)));
+        shell.Shell.CountWhenAVaultChanged();
+        RenderedShell.Drain();
+
+        Assert.Equal("exam-open", Assert.Single(shell.Shell.EntriesInView!.Rows).Title);
+        Assert.Same(view, shell.Window.GetVisualDescendants().OfType<EntriesView>().Single());
+        Assert.Same(list, shell.Named<ListBox>("Rows"));
+        // The list keeps a row it no longer shows, out of the window, to use for another item.
+        Assert.True(drawn.Count >= 7, $"only {drawn.Count} rows were drawn");
+        Assert.DoesNotContain(drawn, row => row.DataContext is EntryRow { Title: not "exam-open" });
+        Assert.Null(opened.GetValue(view));
     });
 
     /// <summary>

@@ -129,14 +129,12 @@
                         <!-- The accent's dot while Security found a problem with the password; a result's vault. -->
                         <ctl:RowStack Grid.Column="2" Grid.RowSpan="2" Classes="row-marks">
                           <!-- What Return does on the row that has the keyboard, once the pane beside it holds a password. -->
-                          <Panel IsVisible="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).OffersRowCopy, FallbackValue=False}">
-                            <ctl:MadeWhenShown Classes="return-hint">
-                              <StackPanel Name="ReturnCopies" Classes="return-copies">
-                                <ctl:KpIcon Classes="small" Icon="return" />
-                                <TextBlock Text="{x:Static res:Strings.Copy}" />
-                              </StackPanel>
-                            </ctl:MadeWhenShown>
-                          </Panel>
+                          <ctl:MadeWhenShown Classes="return-hint" Classes.offered="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).OffersRowCopy, FallbackValue=False}">
+                            <StackPanel Name="ReturnCopies" Classes="return-copies">
+                              <ctl:KpIcon Classes="small" Icon="return" />
+                              <TextBlock Text="{x:Static res:Strings.Copy}" />
+                            </StackPanel>
+                          </ctl:MadeWhenShown>
                           <!-- The days a certificate has left, once they are few. -->
                           <ctl:MadeWhenShown IsVisible="{Binding ExpiresSoon}">
                             <TextBlock Name="RowExpiry" Classes="caption expires-soon" Text="{Binding ExpiryText}" ToolTip.Tip="{Binding ExpirySpoken}" />

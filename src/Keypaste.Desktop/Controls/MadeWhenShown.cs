@@ -6,10 +6,13 @@ using Avalonia.VisualTree;
 
 namespace Keypaste.Desktop.Controls;
 
-/// <summary>A part made the first time it shows and kept from then on, for a view made often whose part is seldom seen.</summary>
+/// <summary>A part made the first time it shows and kept from then on, for a view made often whose part is seldom seen; hidden until its IsVisible says otherwise.</summary>
 /// <remarks>A hidden control costs as much to make as a shown one: it is given every style that names its type, whether or not it has the style's class.</remarks>
 internal sealed class MadeWhenShown : Decorator
 {
+    // Visible by default, a binding with no item to read yet would show the part, and so make it.
+    static MadeWhenShown() => IsVisibleProperty.OverrideDefaultValue<MadeWhenShown>(false);
+
     [Content]
     [TemplateContent(TemplateResultType = typeof(Control))]
     public object? Part { get; set; }

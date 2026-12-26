@@ -639,6 +639,7 @@ internal sealed partial class EntriesView : UserControl
         }
 
         _entries = DataContext as EntriesViewModel;
+        _opened = null;
 
         if (_entries is not null)
         {
@@ -833,6 +834,11 @@ internal sealed partial class EntriesView : UserControl
         // A list drawn again, by a fold or another grouping, clears the selection too while the choice itself stays; once the rows are in, it is chosen again.
         if (e.PropertyName == nameof(EntriesViewModel.ListedRows))
         {
+            if (_opened?.Vault is { IsUnlocked: false })
+            {
+                _opened = null;
+            }
+
             Dispatcher.UIThread.Post(
                 () =>
                 {

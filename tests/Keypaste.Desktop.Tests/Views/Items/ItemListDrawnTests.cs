@@ -470,6 +470,12 @@ public sealed class ItemListDrawnTests
         Assert.Equal(tell.Whole, ToolTip.GetTip(tell));
         Assert.True(tell.IsEffectivelyVisible && tell.Bounds.Width > 0);
 
+        // With no item to read, a part has nothing to show either.
+        var emptied = RowOf(shell, "plain").GetVisualDescendants().OfType<Grid>().First(grid => grid.Classes.Contains("item-row"));
+        emptied.DataContext = null;
+        shell.Settle();
+        Assert.DoesNotContain(emptied.GetVisualDescendants().OfType<Control>(), part => _seldomShown.Contains(part.Name));
+
         IReadOnlyList<Control> Parts(string title) => [.. RowOf(shell, title).GetVisualDescendants().OfType<Control>().Where(part => _seldomShown.Contains(part.Name))];
     });
 

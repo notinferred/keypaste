@@ -121,14 +121,11 @@
     <Setter Property="Spacing" Value="{StaticResource KpRowMarksSpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="ctl|MadeWhenShown.return-hint">
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
   <Style Selector="StackPanel.return-copies">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpBackLinkSpacing}" />
   </Style>
-  <Style Selector="ListBoxItem:selected:focus-visible ctl|MadeWhenShown.return-hint">
+  <Style Selector="ListBoxItem:selected:focus-visible ctl|MadeWhenShown.return-hint.offered">
     <Setter Property="IsVisible" Value="True" />
   </Style>
   <Style Selector="StackPanel.return-copies > :is(Control)">
