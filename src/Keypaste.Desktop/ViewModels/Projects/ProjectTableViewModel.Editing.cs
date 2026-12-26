@@ -67,6 +67,37 @@ internal sealed partial class ProjectTableViewModel
         OnPropertyChanged(string.Empty);
     }
 
+    // What is typed next goes to the cell that is shown.
+    private void FollowEdit()
+    {
+        if (Editing is not { } cell)
+        {
+            return;
+        }
+
+        if (Now(cell) is not { } now)
+        {
+            EndEdit();
+            return;
+        }
+
+        Editing = now;
+
+        foreach (var (reached, before) in _beforeEdit.ToList())
+        {
+            _beforeEdit.Remove(reached);
+
+            if (Now(reached) is { } follows)
+            {
+                _beforeEdit[follows] = before;
+            }
+            else
+            {
+                before?.Dispose();
+            }
+        }
+    }
+
     private void OnTyped(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SecretField.MaskedLength) && Editing is { } cell && EditText is { } text)
@@ -139,7 +170,7 @@ internal sealed partial class ProjectTableViewModel
 
     private List<string> PlacesOf(ProjectLogin login, TableCell cell)
     {
-        var elsewhere = _session.Read(vault => EnvResolution.StagesReading(vault, login.Item, login.Field), null) ?? [];
+        var elsewhere = Read(vault => EnvResolution.StagesReading(vault, login.Item, login.Field), null) ?? [];
         return
         [
             EntryNameSanitizer.Sanitize(login.Item.Title).Text,
@@ -289,7 +320,7 @@ internal sealed partial class ProjectTableViewModel
     /// <param name="login">The login's field.</param>
     internal void UseLogin(TableCell cell, ProjectLogin login)
     {
-        if (!cell.TakesEdits || IsSaving || _session.Read(vault => ReadField(vault, login), null) is not { } value)
+        if (Now(cell) is not { TakesEdits: true } now || IsSaving || Read(vault => ReadField(vault, login), null) is not { } value)
         {
             return;
         }
@@ -297,15 +328,17 @@ internal sealed partial class ProjectTableViewModel
         EndEdit();
         using var text = new SecretField(_clipboard) { TakesLines = true };
         text.Load(value);
-        Stage(cell, text, login);
-        Staged(cell);
+        Stage(now, text, login);
+        Staged(now);
     }
 
-    private static string? ReadField(Vault vault, ProjectLogin login) => login.Field switch
+    internal static string? ReadField(Vault vault, ProjectLogin login) => login.Field switch
     {
+        "title" => vault.Find(login.Item)?.Title,
         "username" => vault.Find(login.Item)?.Username,
         "password" => vault.Find(login.Item)?.Password,
         "url" => vault.Find(login.Item)?.Url,
+        "notes" => vault.Find(login.Item)?.Notes,
         _ => vault.ReadField(login.Item, login.Field),
     };
 
@@ -319,7 +352,7 @@ internal sealed partial class ProjectTableViewModel
             return [];
         }
 
-        return _session.Read<IReadOnlyList<EarlierValue>>(vault => EarlierValue.Read(vault, place, ReadSaved(cell)), []) ?? [];
+        return Read<IReadOnlyList<EarlierValue>>(vault => EarlierValue.Read(vault, place, ReadSaved(cell)), []) ?? [];
     }
 
     /// <summary>Puts an earlier value back, unsaved like any other change.</summary>
@@ -327,7 +360,7 @@ internal sealed partial class ProjectTableViewModel
     /// <param name="earlier">The value.</param>
     internal void UseEarlier(TableCell cell, EarlierValue earlier)
     {
-        if (!cell.TakesEdits || IsSaving)
+        if (Now(cell) is not { TakesEdits: true } now || IsSaving)
         {
             return;
         }
@@ -335,7 +368,7 @@ internal sealed partial class ProjectTableViewModel
         EndEdit();
         using var value = new SecretField(_clipboard) { TakesLines = true };
         value.Load(earlier.Value);
-        Give(cell, value);
+        Give(now, value);
     }
 
     /// <summary>The cell's earlier values as a list to choose from.</summary>
@@ -357,7 +390,7 @@ internal sealed partial class ProjectTableViewModel
             return [];
         }
 
-        var held = _session.Read<IReadOnlyList<ProjectHolding>>(vault => ProjectTable.ReadHoldings(vault, Project, cell.Row.Name, cell.Environment), []) ?? [];
+        var held = Read<IReadOnlyList<ProjectHolding>>(vault => ProjectTable.ReadHoldings(vault, Project, cell.Row.Name, cell.Environment), []) ?? [];
         List<ValueChoice> choices = [];
 
         foreach (var holding in held)
@@ -372,7 +405,7 @@ internal sealed partial class ProjectTableViewModel
 
     private void UseHolding(TableCell cell, ProjectHolding holding)
     {
-        if (!cell.TakesEdits || IsSaving)
+        if (Now(cell) is not { TakesEdits: true } now || IsSaving)
         {
             return;
         }
@@ -380,8 +413,8 @@ internal sealed partial class ProjectTableViewModel
         EndEdit();
         using var value = new SecretField(_clipboard) { TakesLines = true };
         value.Load(holding.Value);
-        Stage(cell, value, holding.Login);
-        Staged(cell);
+        Stage(now, value, holding.Login);
+        Staged(now);
     }
 
     /// <summary>Marks a key to be taken out everywhere; one not saved yet goes at once.</summary>

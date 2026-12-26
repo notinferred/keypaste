@@ -65,7 +65,7 @@ internal sealed class TableRows(TableGrid grid) : Panel
 
         if (table?.NewKey is { } adding)
         {
-            if (!ReferenceEquals(_newKey?.DataContext, adding))
+            if (!ReferenceEquals(_newKey?.DataContext, adding) || _newKey.Lacks(table.Shown))
             {
                 Remove(_newKey);
                 _newKey = new TableNewKey(this, table, adding);

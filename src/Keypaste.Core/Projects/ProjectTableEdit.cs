@@ -28,6 +28,9 @@ public enum ProjectTableChangeKind
 
     /// <summary>Takes that mark off, which hides them.</summary>
     MakeSecret = 7,
+
+    /// <summary>Takes out an environment these changes leave empty; one with anything else in it stays.</summary>
+    RemoveEnvironment = 8,
 }
 
 /// <summary>One change to a project's table.</summary>
@@ -64,6 +67,7 @@ public static class ProjectTableEdit
         HashSet<string> environments = [.. EnvironmentsOf(vault.ReadEnvSnapshot(), project)];
         HashSet<string> removed = new(StringComparer.Ordinal);
         HashSet<string> named = new(StringComparer.Ordinal);
+        HashSet<string> leaving = new(StringComparer.Ordinal);
 
         foreach (var change in changes)
         {
@@ -112,9 +116,16 @@ public static class ProjectTableEdit
                 case ProjectTableChangeKind.KeepName:
                     named.Add(change.Key);
                     break;
+
+                case ProjectTableChangeKind.RemoveEnvironment:
+                    environments.Remove(change.Environment!);
+                    leaving.Add(change.Environment!);
+                    break;
             }
         }
 
+        // First, since a name that only an item of theirs kept is then kept elsewhere.
+        RemoveEnvironments(vault, project, leaving, [.. named, .. removed], environments);
         KeepNames(vault, project, named, environments);
         KeepEnvironments(vault, project, removed, environments);
     }
@@ -309,6 +320,37 @@ public static class ProjectTableEdit
                 vault.CreateVariableItem(new EnvStore(vault).NewItemFor(project, name), TagOf(project, ProjectCatalog.InStageOrder(environments, each => each).First()));
             }
         }
+    }
+
+    /// <summary>Takes out environments that hold only what was emptied here. One with anything else in it stays, and so does the project's last.</summary>
+    private static void RemoveEnvironments(Vault vault, string project, HashSet<string> leaving, HashSet<string> emptied, HashSet<string> staying)
+    {
+        foreach (var environment in leaving)
+        {
+            var inside = vault.ReadEnvSnapshot().Entries.Where(entry => entry.IsTaggedInto(project, environment)).ToList();
+
+            if (staying.Count == 0 || !inside.TrueForAll(entry => IsHolder(entry) || (ProjectTable.KeptName(entry, project) is { } name && emptied.Contains(name) && IsOwn(entry, project, environment))))
+            {
+                staying.Add(environment);
+                continue;
+            }
+
+            foreach (var entry in inside)
+            {
+                var item = entry.Name with { Uuid = entry.Uuid };
+
+                if (IsHolder(entry))
+                {
+                    vault.DeleteForGood(item);
+                }
+                else
+                {
+                    vault.RemoveEntry(item);
+                }
+            }
+        }
+
+        bool IsHolder(EnvEntry entry) => ProjectTable.IsEmptyOwn(entry, project) && EnvConvention.IsEnvironmentHolder(entry.Name.Title);
     }
 
     /// <summary>Leaves each environment with an item, the empty one that holds it open when it has no other, and takes away what a removed key left.</summary>

@@ -267,9 +267,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             return;
         }
 
-        using var read = _session.Read();
-
-        if (read.Vault is not { } vault)
+        if (!ReadCatalog())
         {
             Projects = [];
             MalformedTags = [];
@@ -278,8 +276,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         }
 
         var wanted = OpenProject?.Name;
-
-        ReadCatalog(vault);
 
         if (wanted is not null && Projects.Contains(wanted, StringComparer.Ordinal))
         {
@@ -304,16 +300,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// </remarks>
     internal void RefreshProjects()
     {
-        if (_closed)
+        if (!_closed)
         {
-            return;
-        }
-
-        using var read = _session.Read();
-
-        if (read.Vault is { } vault)
-        {
-            ReadCatalog(vault);
+            _ = ReadCatalog();
         }
     }
 
@@ -331,11 +320,17 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         }
     }
 
-    private void ReadCatalog(Vault vault)
+    /// <summary>Reads the project list and the malformed tags, and answers whether the vault is open.</summary>
+    private bool ReadCatalog()
     {
-        var catalog = ProjectCatalog.Read(vault);
+        if (_session.Read<ProjectCatalog?>(ProjectCatalog.Read, null) is not { } catalog)
+        {
+            return false;
+        }
+
         Projects = catalog.Names;
         MalformedTags = [.. catalog.Problems.Select(Row)];
+        return true;
 
         EnvTagProblemRow Row(ProjectTagProblem problem) => new(
             problem,
@@ -387,8 +382,13 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         MalformedTags = [];
     }
 
+    /// <summary>Opens the project of a table the screen before this one let go of, which goes on as it was.</summary>
+    internal void TakeOver(ProjectTableViewModel table) => Open(table.Project, table);
+
     [RelayCommand]
-    private void Open(string? project)
+    private void Open(string? project) => Open(project, null);
+
+    private void Open(string? project, ProjectTableViewModel? table)
     {
         Error = null;
         Notice = null;
@@ -415,7 +415,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             Announce,
             _picker,
             RefreshProjects,
-            _connections)
+            _connections,
+            table)
         {
             Renamed = renamed =>
             {

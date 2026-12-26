@@ -771,6 +771,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (_disposed)
         {
+            offer?.Gone?.Invoke();
             return;
         }
 
@@ -2017,7 +2018,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     });
 
-    private void ShowProject(string project, VaultSection? vault = null)
+    private void ShowProject(string project, VaultSection? vault = null, ProjectTableViewModel? table = null)
     {
         if (vault is not null && vault != _itemsVault)
         {
@@ -2029,7 +2030,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (Content is EnvSetsViewModel env)
         {
-            env.OpenCommand.Press(project);
+            if (table is null)
+            {
+                env.OpenCommand.Press(project);
+            }
+            else
+            {
+                env.TakeOver(table);
+            }
         }
 
         OnPropertyChanged(nameof(SelectedSidebarRow));

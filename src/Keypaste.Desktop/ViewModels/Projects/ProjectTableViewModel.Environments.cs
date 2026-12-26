@@ -7,7 +7,7 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 internal sealed partial class ProjectTableViewModel
 {
     /// <summary>What the project's screen adds to an environment's menu, such as copying it as a .env.</summary>
-    internal Func<string, IReadOnlyList<TableMenuChoice>> EnvironmentMenu { get; init; } = _ => [];
+    internal Func<string, IReadOnlyList<TableMenuChoice>> EnvironmentMenu { get; private set; } = _ => [];
 
     internal IReadOnlyList<EnvironmentToggle> Toggles =>
         [.. Environments.Select(environment => new EnvironmentToggle(
@@ -61,5 +61,5 @@ internal sealed partial class ProjectTableViewModel
         }
     }
 
-    internal IReadOnlyList<LoginChoice> LoginsFor(TableCell cell) => _session.Read(vault => LoginChoice.For(vault, Project, cell.Row.Name), []) ?? [];
+    internal IReadOnlyList<LoginChoice> LoginsFor(TableCell cell) => Read(vault => LoginChoice.For(vault, Project, cell.Row.Name), []) ?? [];
 }

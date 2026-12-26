@@ -89,56 +89,26 @@ internal sealed partial class ShellViewModel
         }
     }
 
-    /// <summary>What wasn't saved in an open project of a vault still unlocked.</summary>
-    /// <param name="Session">The project's vault.</param>
-    /// <param name="Changes">What wasn't saved.</param>
-    /// <param name="Saving">The save writing them, which answers whether it landed, or null.</param>
-    /// <param name="About">What the notice names where no table can take them.</param>
-    internal sealed record HandedTable(AppVaultSession Session, TableChanges Changes, Task<bool>? Saving, DroppedEdit? About);
+    private ProjectTableViewModel? HandOverTable() =>
+        (Content as EnvSetsViewModel)?.OpenProject is { IsLockedOut: false, Table.HoldsWork: true } project ? project.HandOverTable() : null;
 
-    private HandedTable? HandOverTable()
+    /// <summary>Opens the project of a table the shell before this one let go of, or names what is lost where its vault has locked too.</summary>
+    private void TakeOver(ProjectTableViewModel table)
     {
-        if ((Content as EnvSetsViewModel)?.OpenProject is not { IsLockedOut: false, Table: var table })
+        ShowProject(table.Project, SectionOf(table.Session), table);
+
+        if (ReferenceEquals((Content as EnvSetsViewModel)?.OpenProject?.Table, table))
         {
-            return null;
-        }
-
-        var saving = table.SaveUnderWay;
-        return table.HandOver() is { } changes ? new HandedTable(_itemsVault.Session, changes, saving, table.DroppedEdit) : null;
-    }
-
-    /// <summary>Opens the project again with its changes unsaved as they were, or as saved once a save under way has written them.</summary>
-    private async Task TakeOverAsync(HandedTable handed)
-    {
-        var changes = handed.Changes;
-        ShowProject(changes.Project, SectionOf(handed.Session));
-
-        if (handed.Saving is { } saving && await saving.ConfigureAwait(true))
-        {
-            changes.Clear();
-            ShowChangeInView();
             return;
         }
 
-        if (!_disposed && ReferenceEquals(_itemsVault.Session, handed.Session)
-            && (Content as EnvSetsViewModel)?.OpenProject is { IsLockedOut: false, Table: { HoldsWork: false } table } && table.Project == changes.Project)
+        if (table is { HoldsUnwritten: true, DroppedEdit: { } lost })
         {
-            table.TakeBack(changes);
+            Keep(lost);
+            ShowDroppedEdits();
         }
-        else
-        {
-            changes.Clear();
 
-            if (handed.About is { } about)
-            {
-                Keep(about);
-            }
-
-            if (!_disposed)
-            {
-                ShowDroppedEdits();
-            }
-        }
+        table.Dispose();
     }
 
     /// <summary>Changes the lock of the table's own vault loses, or null.</summary>
