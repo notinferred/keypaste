@@ -1418,8 +1418,11 @@ public sealed partial class SessionAuthority : IApproverHandler
             var said = await environments.Gate.AskAsync(cooldownKeys, question, withdrawn, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
             answer = said.Answer;
 
-            // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up.
-            withdrawn.ThrowIfCancellationRequested();
+            // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up. The lock may end the card before it reaches this wait.
+            if (withdrawn.IsCancellationRequested || Withdrawals.ByOwner)
+            {
+                throw new OperationCanceledException(withdrawn);
+            }
 
             if (!said.Allows)
             {

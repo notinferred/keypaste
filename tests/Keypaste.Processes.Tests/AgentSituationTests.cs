@@ -165,6 +165,8 @@ public sealed class AgentSituationTests : IDisposable
 
         var next = await RunAsync(tool, "echo ran > next");
         Assert.True(next.IsError, $"the next command should be refused and is told:\n{next.Text}");
+        next.Says("isn't connected in this vault");
+        next.Says("in keypaste under Agents");
         Assert.False(File.Exists(Path.Combine(_home.Project, "next")), "a command started after access ended");
         Assert.Empty(app.Do("card"));
     }

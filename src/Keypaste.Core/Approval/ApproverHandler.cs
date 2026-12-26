@@ -247,10 +247,10 @@ public sealed partial class ApproverHandler
 
         var read = new AgentAccess(linked, rules, label, line, _gate.Now);
 
-        // With its rules unused, the vault can't tell an agent it once knew from one it never did, so the agent is told what to do about it.
-        if (!read.IsConnected && _rules.Ignored is { } ignored)
+        // Said before anything it names is looked for, so it learns of no item and is told what to do about it.
+        if (!read.IsConnected)
         {
-            refusal = Refused(AuditMethod.NotConnected, $"this agent isn't connected in this vault: {ignored}");
+            refusal = Refused(AuditMethod.NotConnected, _rules.Ignored is { } ignored ? $"this agent isn't connected in this vault: {ignored}" : "this agent isn't connected in this vault");
             return false;
         }
 

@@ -61,6 +61,7 @@ public sealed class LateAnswerTests : IDisposable
             new SessionEnvironments(_gate, Unlocked, _clock, null),
             clock: _clock,
             saver: new SessionSaver(_gate, Unlocked, (_, apply) => OwnersWrite.To(_vault, apply, _fails), _clock, narrate: null, ended: _ends.Enqueue),
+            changer: new SessionItemChanger(_gate, Unlocked, (_, apply) => OwnersWrite.To(_vault, apply, null), _clock, narrate: null),
             values: new SessionValues(_gate, (_, apply) => OwnersWrite.To(_vault, apply, null), narrate: null));
     }
 
@@ -330,6 +331,41 @@ public sealed class LateAnswerTests : IDisposable
         Assert.Equal(_typed, _vault.Find(_github)!.Password);
         Assert.Equal(["denied", "granted"], _log.Lines().Select(line => line.GetProperty("decision").GetString()));
         Assert.DoesNotContain(_typed, _log.Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A lock takes the card of every kind of request down, and the agent and the log are told it was the lock and not the agent.</summary>
+    [Theory]
+    [InlineData("read")]
+    [InlineData("value")]
+    [InlineData("save")]
+    [InlineData("change")]
+    [InlineData("run")]
+    public async Task A_lock_while_a_card_is_up_is_what_the_agent_and_the_log_are_told(string request)
+    {
+        _rules.Rules = TestRules.Open;
+        var asked = AnsweredAsync(request);
+        await _person.NextAsync();
+
+        _lifetime.End();
+
+        var (method, reason) = await asked;
+        Assert.Equal(AuditMethod.VaultLocked, method);
+        Assert.DoesNotContain(ApprovalAnswers.StoppedWaiting, reason, StringComparison.Ordinal);
+        Assert.Equal("vault-locked", Assert.Single(_log.Lines()).GetProperty("method").GetString());
+        Assert.DoesNotContain(ApprovalAnswers.StoppedWaiting, _log.Text(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("read")]
+    [InlineData("value")]
+    [InlineData("save")]
+    [InlineData("change")]
+    [InlineData("run")]
+    public async Task An_agent_that_isnt_connected_is_told_that_and_nothing_of_what_it_names(string request)
+    {
+        _rules.Rules = AgentRules.Defaults;
+        Assert.Equal((AuditMethod.NotConnected, "this agent isn't connected in this vault"), await AnsweredAsync(request));
+        Assert.Equal(0, _person.Shown);
     }
 
     [Theory]
@@ -715,6 +751,23 @@ public sealed class LateAnswerTests : IDisposable
         Assert.DoesNotContain(_typed, end.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>With another item of its title in the vault, the card and the owner's notice know the folder of the one saved to.</summary>
+    [Theory]
+    [InlineData("personal", "github", "work")]
+    [InlineData("personal", "gitlab", null)]
+    public async Task An_item_whose_title_another_has_is_told_by_its_folder(string folder, string title, string? told)
+    {
+        _vault.AddEntry(new VaultEntry { GroupPath = folder, Title = title, Password = "other" });
+        _vault.Save();
+
+        var asked = SaveAsync();
+        (await _person.NextAsync()).TrySetResult(ApprovalAnswer.ApprovedOnce);
+        await asked;
+
+        Assert.Equal(told is not null, _person.Last!.Keys[0].HasNamesake);
+        Assert.Equal(told, Assert.Single(_ends).Folder);
+    }
+
     [Fact]
     public async Task The_owner_is_told_why_a_save_they_allowed_was_not_made()
     {
@@ -817,6 +870,36 @@ public sealed class LateAnswerTests : IDisposable
             new SaveRequest { Item = "work/github", Field = "password", Value = value, Waits = waits, Reason = "rotate", Exposure = ["**"], ClientName = "Claude Code", ClientLabel = "claude-code", Vault = VaultPath, Session = _session },
             _connection,
             Token);
+    }
+
+    private async Task<(AuditMethod Method, string Reason)> AnsweredAsync(string request)
+    {
+        await AttachedAsync(_connection);
+
+        switch (request)
+        {
+            case "read":
+                var read = await AskAsync("deploy");
+                return (read.Method, read.Reason);
+            case "value":
+                var value = await _authority.RequestValueAsync(
+                    new ValueRequest { Project = "acme", Stage = "dev", Variable = "WEBHOOK_SECRET", Reason = "verify", Exposure = ["**"], ClientName = "Claude Code", ClientLabel = "claude-code", Vault = VaultPath, Session = _session },
+                    _connection,
+                    Token);
+                return (value.Method, value.Reason);
+            case "save":
+                var saved = await SaveAsync(_supplied);
+                return (saved.Method, saved.Reason);
+            case "change":
+                var changed = await _authority.ChangeItemAsync(
+                    new ItemChangeRequest { Entry = "work/github", Change = ItemChangeRules.MoveToRecycleBin, Reason = "unused", Exposure = ["**"], ClientName = "Claude Code", ClientLabel = "claude-code", Vault = VaultPath, Session = _session },
+                    _connection,
+                    Token);
+                return (changed.Method, changed.Reason);
+            default:
+                var run = await RunAsync(waits: true);
+                return (run.Method, run.Reason);
+        }
     }
 
     private async Task<SaveReply> ProjectSaveAsync()

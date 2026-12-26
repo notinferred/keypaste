@@ -176,7 +176,7 @@ public sealed class VaultAgentsTests
 
         Assert.Null(await agents.DisconnectAsync(_codex));
         Assert.DoesNotContain(agents.Agents, agent => agent.Name == _codex);
-        Assert.Equal(AuditMethod.OutOfScope, (await RunAsync()).Method);
+        Assert.Equal(AuditMethod.NotConnected, (await RunAsync()).Method);
         Assert.Empty(app.Windows);
 
         async Task<RunReply> RunAsync() => (await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = _codex }, Token))!;

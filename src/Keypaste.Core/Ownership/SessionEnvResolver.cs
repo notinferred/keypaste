@@ -128,7 +128,7 @@ public sealed class SessionEnvResolver
             {
                 confirmed = await confirm(preview, withdrawn.Token).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (withdrawn.IsCancellationRequested)
+            catch (OperationCanceledException) when (withdrawn.IsCancellationRequested || waiting.IsCancellationRequested)
             {
                 return !lifetime.IsLive ? Locked(project, profile)
                     : waiting.IsCancellationRequested ? Withdrawn(lifetime, project, profile)

@@ -793,7 +793,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.DoesNotContain(read.Sentences.Access, said => said.Answer == AccessRule.Allow);
         Assert.True(File.Exists(shared.Path));
         Assert.False(File.Exists(_file.Path));
-        Assert.Equal(AuditMethod.OutOfScope, (await RequestAsync()).Method);
+        Assert.Equal(AuditMethod.NotConnected, (await RequestAsync()).Method);
     }
 
     /// <summary>A remembered fill changed in a file keypaste 1.0.0 sealed breaks the seal, so nothing it allows holds and it is left as it is.</summary>

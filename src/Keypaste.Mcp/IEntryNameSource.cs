@@ -51,7 +51,7 @@ internal enum VaultAvailability
     /// <summary>No process holding the vault could be reached.</summary>
     NoApprover = 8,
 
-    /// <summary>The owner can't say that this agent was connected in the vault. <see cref="ToolText.NotConnected"/> is what the agent is told.</summary>
+    /// <summary>This agent isn't connected in the vault, or its owner can't say it was. <see cref="ToolText.NotConnected"/> is what the agent is told.</summary>
     NotConnected = 9,
 }
 
