@@ -22,7 +22,11 @@ public sealed class EnvironmentChangesTests
     [Fact]
     public Task Removing_an_environment_names_what_goes_and_trashes_only_its_own_values() => HeadlessSession.On(async () =>
     {
-        using var shell = new RenderedShell("keypaste-remove-environment-", Seed);
+        using var shell = new RenderedShell("keypaste-remove-environment-", vault =>
+        {
+            Seed(vault);
+            TempVault.Refuses(vault, "billing", "prod");
+        });
         var project = shell.OpenProject();
         project.BeginRemoveEnvironment("prod");
         shell.Settle();
@@ -31,7 +35,7 @@ public sealed class EnvironmentChangesTests
         Assert.Equal("Remove the prod environment?", project.Removal!.Question);
         Assert.Equal("Removes prod and moves the values typed in it to Trash.", project.Removal.Statement);
         Assert.Equal(
-            [("A_KEY", "typed in prod · to Trash"), ("B_KEY", "typed in prod · to Trash"), ("1 linked value", "its item stays"), ("Stripe", "agents may no longer have to ask")],
+            [("A_KEY", "typed in prod · to Trash"), ("B_KEY", "typed in prod · to Trash"), ("1 linked value", "its item stays"), ("Stripe", "agents may do more with it")],
             project.Removal.Rows.Select(row => (row.Name, row.Amount)));
 
         await project.ConfirmRemovalCommand.ExecuteAsync(null);
@@ -47,12 +51,14 @@ public sealed class EnvironmentChangesTests
     });
 
     [Fact]
-    public Task Cancel_removes_nothing_and_an_item_still_protected_says_nothing_of_agents() => HeadlessSession.On(() =>
+    public Task Cancel_removes_nothing_and_an_item_still_refused_says_nothing_of_agents() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-remove-environment-cancel-", vault =>
         {
             Seed(vault);
             Assert.True(vault.AddTag(_stripe, "env:shop:prod"));
+            TempVault.Refuses(vault, "billing", "prod");
+            TempVault.Refuses(vault, "shop", "prod");
         });
         var project = shell.OpenProject();
         project.BeginRemoveEnvironment("prod");

@@ -162,9 +162,9 @@ public sealed class ImportCheckTests : IDisposable
     }
 
     [Fact]
-    public async Task An_import_that_takes_a_login_out_of_a_protected_environment_says_what_agents_may_do()
+    public async Task An_import_that_takes_a_login_out_of_an_environment_says_what_agents_may_do()
     {
-        using var on = new TableFixture(seed: ProtectStripe);
+        using var on = new TableFixture(seed: StripeInProd);
         await on.Project.CheckAsync("STRIPE_TOKEN=made-up-own\n", null);
         Assert.Null(on.Project.Import!.Loosening);
 
@@ -174,23 +174,24 @@ public sealed class ImportCheckTests : IDisposable
     }
 
     [Fact]
-    public void A_change_that_takes_a_login_out_of_a_protected_environment_says_what_agents_may_do()
+    public void A_change_that_takes_a_login_out_of_an_environment_says_what_agents_may_do()
     {
-        using var on = new TableFixture(seed: ProtectStripe);
+        using var on = new TableFixture(seed: StripeInProd);
         on.Table.Clear(on.Cell("SESSION_SECRET", "prod"));
         Assert.Null(on.Table.Loosening);
 
         on.Table.Clear(on.Cell("STRIPE_TOKEN", "prod"));
-        Assert.Equal(Desktop.Resources.UseText.AgentsMayNotAskFor(["Stripe"]), on.Table.Loosening);
+        Assert.Equal(Desktop.Resources.UseText.AgentsMayDoMoreWith(["Stripe"]), on.Table.Loosening);
 
         on.Table.Discard();
         Assert.Null(on.Table.Loosening);
     }
 
-    private static void ProtectStripe(Vault vault)
+    private static void StripeInProd(Vault vault)
     {
         vault.SetFields(ProjectTableSample.Stripe, [new FieldWrite("STRIPE_TOKEN", "made-up-stripe-token")]);
         Assert.True(vault.AddTag(ProjectTableSample.Stripe, "env:shopfront:prod"));
+        TempVault.Refuses(vault, "shopfront", "prod");
     }
 
     private async Task<string> ReadFileAsync(string text)

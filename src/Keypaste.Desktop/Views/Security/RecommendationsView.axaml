@@ -240,32 +240,6 @@
               </ctl:FieldRow>
             </ctl:BoxedTable>
           </DataTemplate>
-          <DataTemplate DataType="securityvm:GuessedFieldRow">
-            <StackPanel Classes="section">
-            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.GuessedTypesAgentsGetWithoutAskingHelp}" />
-            <ctl:BoxedTable>
-              <ctl:FieldRow Classes="boxed wide tall">
-                <Grid Classes="opens-item finding-row" ColumnDefinitions="Auto,*,Auto,Auto" Background="Transparent"
-                      AutomationProperties.Name="{Binding Description}">
-                  <ctl:IconTile Classes="finding" Icon="{Binding Icon}" />
-                  <StackPanel Grid.Column="1" Classes="finding-lines" ToolTip.Tip="{Binding EntryPath}">
-                    <StackPanel Classes="finding-line">
-                      <TextBlock Name="GuessedItem" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
-                      <TextBlock Name="GuessedField" Classes="mono" TextTrimming="CharacterEllipsis" Text="{Binding Field}" Foreground="{DynamicResource KpText2}" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                  <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center">
-                    <Button Name="ConfirmGuessedType" Classes="sm ghost" Content="{Binding ConfirmLabel}"
-                            AutomationProperties.Name="{Binding Description, StringFormat='Confirm the type of {0}'}" Command="{Binding ConfirmTypeCommand}" />
-                  </ctl:HoverActions>
-                  <ctl:KpIcon Classes="small muted" Grid.Column="3" Icon="chevron-right" />
-                </Grid>
-              </ctl:FieldRow>
-            </ctl:BoxedTable>
-            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.OpenAnItemToChangeAFieldsType}" />
-            </StackPanel>
-          </DataTemplate>
           <DataTemplate DataType="securityvm:ConflictedCopyRow">
             <ctl:BoxedTable>
               <ctl:FieldRow Classes="boxed wide tall">
@@ -362,13 +336,6 @@
       </ContentControl>
     </StackPanel>
   </ScrollViewer>
-
-  <!-- A guessed type that gives agents more is confirmed in the rules' sheet, for the vault whose finding is open. -->
-  <ctl:WindowSheet Name="GuessedTypeLoosening" TakesKeyboard="True" IsOpen="{Binding Chosen.Owner.ShowsLoosening, FallbackValue=False}">
-    <ctl:SheetBox Classes="sheet">
-      <agents:LooseningFormView DataContext="{Binding Chosen.Owner.Loosening}" />
-    </ctl:SheetBox>
-  </ctl:WindowSheet>
   </Panel>
 
 </UserControl>

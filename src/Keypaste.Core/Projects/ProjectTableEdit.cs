@@ -119,12 +119,12 @@ public static class ProjectTableEdit
         KeepEnvironments(vault, project, removed, environments);
     }
 
-    /// <summary>The items that changes would leave in no protected environment, where agents may no longer have to ask for them.</summary>
+    /// <summary>The items that changes would take out of an environment, where what agents may do with them can differ.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
     /// <param name="changes">The changes; their values aren't read.</param>
-    /// <returns>Each item once.</returns>
-    public static IReadOnlyList<EntryName> Loosened(Vault vault, string project, IReadOnlyList<ProjectTableChange> changes)
+    /// <returns>Each item once, with the tags it loses.</returns>
+    public static IReadOnlyList<ProjectTagged> Leaving(Vault vault, string project, IReadOnlyList<ProjectTableChange> changes)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(project);
@@ -135,7 +135,7 @@ public static class ProjectTableEdit
             .Where(member => !IsOwn(member.Entry, project, environment))
             .Select(member => (Item: member.Source.HeldBy, Tag: TagLeft(vault, member, project, environment)))));
 
-        return ProjectEdit.Loosened(vault, leaving.GroupBy(left => left.Item, left => left.Tag).Select(item => new ProjectTagged(item.Key, [.. item.Distinct(StringComparer.Ordinal)])));
+        return [.. leaving.GroupBy(left => left.Item, left => left.Tag).Select(item => new ProjectTagged(item.Key, [.. item.Distinct(StringComparer.Ordinal)]))];
 
         IEnumerable<string> Left(ProjectTableChange change) => change switch
         {

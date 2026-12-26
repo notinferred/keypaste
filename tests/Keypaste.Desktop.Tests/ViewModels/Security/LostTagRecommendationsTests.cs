@@ -70,7 +70,6 @@ public sealed class LostTagRecommendationsTests : IDisposable
         Assert.Equal("env:billing:prod", lost.Tag);
         Assert.Equal("Needs review", lost.StateLabel);
         Assert.StartsWith("dropped from Billing in a change saved ", lost.Where, StringComparison.Ordinal);
-        Assert.EndsWith(", so agents are no longer asked live for it", lost.Where, StringComparison.Ordinal);
         Assert.Equal("1", Settings(shell).Count);
         Assert.Null(shell.Notice);
     }
@@ -88,7 +87,7 @@ public sealed class LostTagRecommendationsTests : IDisposable
 
         Assert.True(lost.IsConfirming);
         Assert.Equal(
-            ["env:billing:prod puts services/Billing in billing/prod, a protected stage whose every release is asked live.", "Joining billing/prod: STRIPE_SECRET_KEY."],
+            ["env:billing:prod puts services/Billing in billing/prod.", "Joining billing/prod: STRIPE_SECRET_KEY."],
             lost.Confirmation);
         Assert.Equal(bytes, File.ReadAllBytes(_fixture.Path_));
 

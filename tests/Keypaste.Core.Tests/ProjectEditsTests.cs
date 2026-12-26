@@ -300,21 +300,6 @@ public sealed class ProjectEditsTests : IDisposable
         Assert.Equal("new", EnvResolution.List(_vault, "acme", "dev").Variables.Single().Value);
     }
 
-    /// <summary>An item leaves protection when the edit takes its last protecting tag, and only then.</summary>
-    [Fact]
-    public void Items_left_in_no_protected_stage_are_named()
-    {
-        Assert.Equal([_stripe], StageRemoval.Preview(_vault, "acme", "prod").Loosened);
-        Assert.Equal([_stripe], ProjectDeletion.Preview(_vault, "acme").Loosened);
-
-        var shown = StageRemoval.Preview(_vault, "acme", "prod");
-        Assert.True(_vault.AddTag(_stripe, "env:other:prod"));
-
-        Assert.Empty(StageRemoval.Preview(_vault, "acme", "prod").Loosened);
-        Assert.Empty(ProjectDeletion.Preview(_vault, "acme").Loosened);
-        Assert.False(shown.TryApply(_vault, out _));
-    }
-
     /// <summary>Two own items of one name, only one of them referenced: that one stays untagged and the other goes.</summary>
     [Fact]
     public void Of_two_own_items_of_one_name_only_the_referenced_one_stays()

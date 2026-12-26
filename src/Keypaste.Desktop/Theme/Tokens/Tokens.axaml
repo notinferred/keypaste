@@ -605,9 +605,9 @@
   <Thickness x:Key="KpDetailsValueLineMargin">0,2</Thickness>
   <x:Double x:Key="KpTotpSetupWidth">420</x:Double>
   <x:Double x:Key="KpLetterSpacingSetupCode">0.96</x:Double>
-  <x:Double x:Key="KpTypeAndRulesWidth">460</x:Double>
-  <Thickness x:Key="KpTypeAndRulesPad">16,14</Thickness>
-  <x:Double x:Key="KpTypeAndRulesSpacing">10</x:Double>
+  <x:Double x:Key="KpTypePopoverWidth">460</x:Double>
+  <Thickness x:Key="KpTypePopoverPad">16,14</Thickness>
+  <x:Double x:Key="KpTypePopoverSpacing">10</x:Double>
 
   <!-- Radius. -->
   <CornerRadius x:Key="KpRadiusSmall">6</CornerRadius>

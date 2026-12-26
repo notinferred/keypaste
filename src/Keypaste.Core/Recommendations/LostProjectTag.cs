@@ -10,7 +10,6 @@ namespace Keypaste.Core.Recommendations;
 /// <param name="Tag">The tag that put it there, as the last version holding it wrote it.</param>
 /// <param name="Project">The project the tag named.</param>
 /// <param name="Environment">The environment the tag named.</param>
-/// <param name="Protects">Whether the tag made every agent request for the entry ask live.</param>
 /// <param name="LostUtc">When the version that dropped it was written.</param>
 public sealed record LostProjectTag(
     EntryName Entry,
@@ -18,7 +17,6 @@ public sealed record LostProjectTag(
     string Tag,
     string Project,
     string Environment,
-    bool Protects,
     DateTime LostUtc)
 {
     /// <summary>What a dismissal remembers: the tag and when it was lost, so the same tag lost again is listed again.</summary>

@@ -140,7 +140,7 @@ public sealed class ProjectTableTests : IDisposable
     }
 
     [Fact]
-    public void A_login_is_named_when_a_change_takes_it_out_of_its_last_protected_environment()
+    public void A_login_is_named_when_a_change_takes_it_out_of_an_environment()
     {
         _vault.SetFields(_stripe, [new FieldWrite("STRIPE_KEY", "made-up-stripe")]);
         _vault.AddTag(_stripe, Tag("dev"));
@@ -153,16 +153,16 @@ public sealed class ProjectTableTests : IDisposable
             new(ProjectTableChangeKind.RemoveKey, "STRIPE_KEY"),
         ];
 
-        Assert.All(leaving, change => Assert.Equal(["Stripe"], Loosened(change)));
-        Assert.Empty(Loosened(Set("STRIPE_KEY", "dev", "made-up-own")));
-        Assert.Empty(Loosened(Set("SESSION_SECRET", "prod", "made-up-own")));
-        Assert.Empty(Loosened(new ProjectTableChange(ProjectTableChangeKind.SetValue, "STRIPE_KEY", "prod", "made-up-new", new ProjectLogin(Stripe, "STRIPE_KEY"))));
+        Assert.All(leaving, change => Assert.Contains(("Stripe", Tag("prod")), Leaving(change)));
+        Assert.Equal([("Stripe", Tag("dev"))], Leaving(Set("STRIPE_KEY", "dev", "made-up-own")));
+        Assert.Empty(Leaving(Set("SESSION_SECRET", "prod", "made-up-own")));
+        Assert.Empty(Leaving(new ProjectTableChange(ProjectTableChangeKind.SetValue, "STRIPE_KEY", "prod", "made-up-new", new ProjectLogin(Stripe, "STRIPE_KEY"))));
 
         Apply(leaving[2]);
 
         Assert.False(EnvProfileNames.RequiresLiveApproval(_vault.Tags(_stripe)!));
 
-        IEnumerable<string> Loosened(ProjectTableChange change) => ProjectTableEdit.Loosened(_vault, _project, [change]).Select(item => item.Title);
+        IEnumerable<(string, string)> Leaving(ProjectTableChange change) => ProjectTableEdit.Leaving(_vault, _project, [change]).SelectMany(item => item.Tags.Select(tag => (item.Entry.Title, tag)));
     }
 
     [Fact]

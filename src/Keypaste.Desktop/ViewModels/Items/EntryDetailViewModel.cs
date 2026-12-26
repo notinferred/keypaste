@@ -1806,7 +1806,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CloseTotpForms();
         NewTotp.Dispose();
         ForgetSetup();
-        TypeAndRules = null;
+        TypePopover = null;
         Loosening = null;
         Environments = [];
         Variable = null;
@@ -2309,14 +2309,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         try
         {
-            var rules = _session.ReadAgentRules(vault);
-            lines =
-            [
-                .. KindChanges.Moves(vault, Name, choice.Kind)
-                    .Select(move => (Move: move, Looser: KindChanges.Loosened(move, rules)))
-                    .Where(moved => moved.Looser.Count > 0)
-                    .Select(moved => KindChanges.Describe(moved.Move, moved.Looser)),
-            ];
+            lines = _uuid is { } item && _session.ReadAccess(vault) is { } access
+                ?
+                [
+                    .. TypeMove.Of(vault, Name, choice.Kind)
+                        .Select(move => (Move: move, Gains: move.Fields.SelectMany(field => AgentGain.ByType(access, item, field, move.From, move.To, _session.Clock.GetUtcNow())).Distinct().ToList()))
+                        .Where(moved => moved.Gains.Count > 0)
+                        .Select(moved => Describe(moved.Move, moved.Gains)),
+                ]
+                : [];
         }
         catch (VaultException e)
         {
@@ -2332,6 +2333,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         await WriteKindAsync(choice, confirmed: false).ConfigureAwait(true);
+    }
+
+    /// <summary>What the question says about one move and who gets more by it, naming fields and answers, never a value.</summary>
+    private static string Describe(TypeMove move, IReadOnlyList<AgentGain> gains)
+    {
+        var who = string.Join("; ", gains.Select(gain => $"{gain.Who.Name ?? Strings.EveryAgentInASentence}: {SettingWords.Answer(gain.Before)} becomes {SettingWords.Answer(gain.After)}"));
+        return $"{string.Join(", ", move.Fields)} move from {FieldTypes.Words(move.From)} to {FieldTypes.Words(move.To)} ({who}).";
     }
 
     private async Task ConfirmKindChangeAsync()
@@ -2354,7 +2362,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         if (await WriteAsync(
             (vault, name) =>
             {
-                moves = KindChanges.Moves(vault, name, kind);
+                moves = TypeMove.Of(vault, name, kind);
                 return vault.SetKind(name, kind);
             },
             $"This item is already a {choice.Label}.").ConfigureAwait(true))
@@ -2680,12 +2688,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         // Bind approval to the row and the exact change shown, even if the edit changes while the question is open.
         var looser = AllEditedFields.Where(row => !row.IsNew && row.TypeChanged && !row.LooseningConfirmed)
-            .Select(row => (Row: row, Name: row.Name.Trim(), From: TypeLoosening.From(_session, _uuid, row.OpenedName!, row.OpenedType, row.Type), row.Type))
-            .Where(change => change.From is not null).ToList();
+            .Select(row => (Row: row, Name: row.Name.Trim(), row.Type, Looser: TypeLoosening.Of(_session, _uuid, row.OpenedName!, row.OpenedType, row.Type)))
+            .Where(change => change.Looser is not null).ToList();
 
         if (looser.Count > 0)
         {
-            AskLoosening([.. looser.Select(change => (change.Name, change.From!.Value, change.Type))], () =>
+            AskLoosening([.. looser.Select(change => change.Looser! with { Field = change.Name })], () =>
             {
                 if (_disposed || !SaveCommand.CanExecute(null) || looser.Any(change => !AllEditedFields.Contains(change.Row)))
                 {

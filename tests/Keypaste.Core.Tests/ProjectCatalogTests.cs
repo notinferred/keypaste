@@ -34,7 +34,7 @@ public sealed class ProjectCatalogTests : IDisposable
             new EnvironmentComparer());
 
         var problem = Assert.Single(catalog.Problems);
-        Assert.Equal((new EntryName("services", "Odd"), "env:billing:Prod", true), (problem.Entry, problem.Tag, problem.Protects));
+        Assert.Equal((new EntryName("services", "Odd"), "env:billing:Prod"), (problem.Entry, problem.Tag));
         Assert.NotEmpty(problem.Problem);
     }
 

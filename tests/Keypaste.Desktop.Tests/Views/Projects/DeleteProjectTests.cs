@@ -66,9 +66,9 @@ public sealed class DeleteProjectTests
         Assert.Equal("Removes the project and everything listed, and erases the values typed in it. The items its values come from stay.", project.Removal!.Statement);
     });
 
-    /// <summary>An item that leaves its last protected stage with the project is named, since agents then need not ask for it live.</summary>
+    /// <summary>An item agents never get in the project is named, since nothing refuses it once the project is gone.</summary>
     [Fact]
-    public Task The_sheet_names_an_item_that_loses_its_protection() => HeadlessSession.On(() =>
+    public Task The_sheet_names_an_item_agents_may_do_more_with() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-delete-loosens-", vault =>
         {
@@ -78,12 +78,15 @@ public sealed class DeleteProjectTests
                 vault.AddEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title });
                 Assert.All(tags, tag => Assert.True(vault.AddTag(item, tag)));
             }
+
+            TempVault.Refuses(vault, "billing", "prod");
+            TempVault.Refuses(vault, "shop", "prod");
         });
         var project = shell.OpenProject();
 
         project.BeginDeleteCommand.Press();
 
-        Assert.Equal(("Postgres and Resend", "agents may no longer have to ask"), project.Removal!.Rows.Select(row => (row.Name, row.Amount)).Last());
+        Assert.Equal(("Postgres and Resend", "agents may do more with it"), project.Removal!.Rows.Select(row => (row.Name, row.Amount)).Last());
     });
 
     [Fact]

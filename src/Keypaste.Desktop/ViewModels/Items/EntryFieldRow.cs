@@ -78,7 +78,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         }
 
         HeldAs = owner.HeldTypeOf(field.Name) is { } held && FieldTypes.Strictness(held) > FieldTypes.Strictness(Type) ? held : null;
-        AgentsGet = owner.AgentsGetLine(Type, Reference?.Shown);
+        AgentsGet = owner.AgentsGetLine(Name, Type, Reference?.Shown);
 
         CopyValueCommand = new AsyncRelayCommand(CopyAsync, () => Copies);
         OpenCommand = new AsyncRelayCommand(() => Owner.OpenFieldAsync(this), () => Type == FieldType.Url);
@@ -89,7 +89,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         ConfirmTypeCommand = new AsyncRelayCommand(() => Owner.ConfirmFieldTypeAsync(this), () => HeldAs is not null && !IsReadOnly);
         GenerateCommand = new RelayCommand(() => Owner.GenerateField(this), () => !IsReadOnly && IsProtected);
         RemoveCommand = new RelayCommand(() => Owner.BeginRemoveField(this), () => !IsReadOnly);
-        TypeAndRulesCommand = new RelayCommand(() => Owner.OpenTypeAndRules(this));
+        TypePopoverCommand = new RelayCommand(() => Owner.OpenTypePopover(this));
     }
 
     /// <summary>The field's name, as the vault holds it. Addresses the field on every act.</summary>
@@ -277,7 +277,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
 
     internal RelayCommand RemoveCommand { get; }
 
-    internal override RelayCommand TypeAndRulesCommand { get; }
+    internal override RelayCommand TypePopoverCommand { get; }
 
     /// <inheritdoc/>
     public string? Reveal() => Type switch

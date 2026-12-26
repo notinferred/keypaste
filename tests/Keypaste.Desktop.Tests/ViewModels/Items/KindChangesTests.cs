@@ -11,8 +11,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels.Items;
 
 /// <summary>
-/// Changing an item's kind moves its protected fields between agents' categories, since a card's are card values: a change that
-/// gives agents a field more freely is held until the person confirms a prompt naming the fields and the rules, each change that
+/// Changing an item's kind moves its fields between types, since a card's own are fixed: a change that
+/// gives agents a field more freely is held until the person confirms a prompt naming the fields and the answers, each change that
 /// moves fields is recorded, and the card's tag the kept kind replaces is removed.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -42,15 +42,16 @@ public sealed class KindChangesTests : IDisposable
 
     /// <summary>A tagged card made a Login, which lets its number's stored Text type decide, is asked first; cancelling changes nothing, and nothing reaches the log.</summary>
     [Fact]
-    public void A_change_giving_agents_a_card_number_unasked_waits_for_the_person()
+    public void A_change_giving_agents_a_card_number_they_never_get_waits_for_the_person()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _home);
+        NeverSecrets(context);
         var detail = context.Open(_card);
 
         detail.ChangeKindCommand.Press(Login);
 
         Assert.True(detail.IsConfirmingKindChange);
-        Assert.Contains(detail.KindChangeLines, line => line.Contains("Number move from secrets to text values", StringComparison.Ordinal) && line.Contains("every agent: Ask becomes Allow", StringComparison.Ordinal));
+        Assert.Contains(detail.KindChangeLines, line => line.Contains("Number move from secrets to text values", StringComparison.Ordinal) && line.Contains("every agent: Never becomes Asks", StringComparison.Ordinal));
         Assert.DoesNotContain(detail.KindChangeLines, line => line.Contains(_number, StringComparison.Ordinal));
         Assert.Equal((ItemKind.Card, FieldType.Secret), Decided(context));
 
@@ -62,11 +63,12 @@ public sealed class KindChangesTests : IDisposable
         Assert.Empty(KindLines());
     }
 
-    /// <summary>Once confirmed, the item is a Login keeping its kind, its card tag gone, its number Text, released by default, and the change is in the log.</summary>
+    /// <summary>Once confirmed, the item is a Login keeping its kind, its card tag gone, its number Text, and the change is in the log.</summary>
     [Fact]
     public void A_confirmed_change_is_written_recorded_and_drops_the_card_tag()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _home);
+        NeverSecrets(context);
         var detail = context.Open(_card);
 
         detail.ChangeKindCommand.Press(Login);
@@ -74,7 +76,6 @@ public sealed class KindChangesTests : IDisposable
 
         Assert.False(detail.IsConfirmingKindChange);
         Assert.Equal((ItemKind.Login, FieldType.Text), Decided(context));
-        Assert.Equal(AccessRule.Allow, context.Session.ReadAgentRules(context.Vault).Decide(TempVault.Agent, null, "Number", FieldType.Text, []).Rule);
         Assert.Empty(context.Vault.Tags(_card)!);
         var line = Assert.Single(KindLines());
         Assert.Equal(("person", "prompt", "Visa"), (line.GetProperty("actor").GetString(), line.GetProperty("method").GetString(), line.GetProperty("args").GetProperty("entry").GetString()));
@@ -82,12 +83,11 @@ public sealed class KindChangesTests : IDisposable
         Assert.DoesNotContain(_number, line.GetRawText(), StringComparison.Ordinal);
     }
 
-    /// <summary>With text asked like secrets, the change gives agents nothing more: it is made at once and still recorded.</summary>
+    /// <summary>With secrets and text both asked for, the change gives agents nothing more: it is made at once and still recorded.</summary>
     [Fact]
     public void A_change_giving_agents_nothing_more_is_made_at_once_and_recorded()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _home);
-        AskAboutText(context);
         var detail = context.Open(_card);
 
         detail.ChangeKindCommand.Press(Login);
@@ -106,22 +106,7 @@ public sealed class KindChangesTests : IDisposable
         return (source.Kind(_card), FieldTypes.OfRequest("Number", source.Kind(_card), source.StoredType(_card, "Number"), source.IsProtected(_card, "Number")));
     }
 
-    private void AskAboutText(UnlockedScreens context)
-    {
-        var vault = context.Vault;
-        var rules = new SealedAgentRules(
-            AgentRulesFile.For(_home, context.Session.Identity!),
-            () => vault,
-            edit =>
-            {
-                edit(vault);
-                vault.Save();
-                return AgentSave.Saved;
-            },
-            AgentRulesFile.Shared(_home));
-
-        Assert.True(rules.TryChange(held => held.Ruling(FieldType.Text, AccessRule.Ask), out var problem), problem);
-    }
+    private void NeverSecrets(UnlockedScreens context) => TempVault.Sets(context.Vault, rules => rules.Saying(FieldType.Secret, AccessRule.Block), _home);
 
     private List<JsonElement> KindLines()
     {

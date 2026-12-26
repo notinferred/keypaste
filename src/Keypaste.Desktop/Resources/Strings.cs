@@ -91,8 +91,9 @@ public static class Strings
     public static string AgentsHaveAccessUntilLockValueOne => Manager.GetString("AgentsHaveAccessUntilLockValueOne", CultureInfo.CurrentUICulture)!;
     public static string AgentsHereMayGetValue => Manager.GetString("AgentsHereMayGetValue", CultureInfo.CurrentUICulture)!;
     public static string AgentsMayGetItWithoutAsking => Manager.GetString("AgentsMayGetItWithoutAsking", CultureInfo.CurrentUICulture)!;
-    public static string AgentsMayNotAskForValue => Manager.GetString("AgentsMayNotAskForValue", CultureInfo.CurrentUICulture)!;
-    public static string AgentsMayNotHaveToAsk => Manager.GetString("AgentsMayNotHaveToAsk", CultureInfo.CurrentUICulture)!;
+    public static string AgentsMayDoMoreWithValue => Manager.GetString("AgentsMayDoMoreWithValue", CultureInfo.CurrentUICulture)!;
+    public static string AgentsMayDoMoreWithIt => Manager.GetString("AgentsMayDoMoreWithIt", CultureInfo.CurrentUICulture)!;
+    public static string WhatAgentsMayDoChanged => Manager.GetString("WhatAgentsMayDoChanged", CultureInfo.CurrentUICulture)!;
     public static string Agree => Manager.GetString("Agree", CultureInfo.CurrentUICulture)!;
     public static string AgreeingMakesTheShareLink => Manager.GetString("AgreeingMakesTheShareLink", CultureInfo.CurrentUICulture)!;
     public static string AgreeingSendsYourSignInLink => Manager.GetString("AgreeingSendsYourSignInLink", CultureInfo.CurrentUICulture)!;
@@ -1643,8 +1644,7 @@ public static class Strings
     public static string TypeAName => Manager.GetString("TypeAName", CultureInfo.CurrentUICulture)!;
     public static string TypeASearchToSave => Manager.GetString("TypeASearchToSave", CultureInfo.CurrentUICulture)!;
     public static string TypeAValue => Manager.GetString("TypeAValue", CultureInfo.CurrentUICulture)!;
-    public static string TypeAndRules => Manager.GetString("TypeAndRules", CultureInfo.CurrentUICulture)!;
-    public static string TypeAndRulesMenu => Manager.GetString("TypeAndRulesMenu", CultureInfo.CurrentUICulture)!;
+    public static string TypeMenuItem => Manager.GetString("TypeMenuItem", CultureInfo.CurrentUICulture)!;
     public static string TypeInValue => Manager.GetString("TypeInValue", CultureInfo.CurrentUICulture)!;
     public static string TypeItAgain => Manager.GetString("TypeItAgain", CultureInfo.CurrentUICulture)!;
     public static string TypeOfXIsY => Manager.GetString("TypeOfXIsY", CultureInfo.CurrentUICulture)!;

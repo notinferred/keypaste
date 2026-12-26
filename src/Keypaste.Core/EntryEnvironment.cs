@@ -1,5 +1,4 @@
 using Keypaste.Core.Agents;
-using Keypaste.Core.Home;
 
 namespace Keypaste.Core;
 
@@ -10,11 +9,9 @@ namespace Keypaste.Core;
 /// <param name="Project">The project.</param>
 /// <param name="Environment">The environment.</param>
 /// <param name="ApprovalRequired">
-/// Whether an agent's request for the entry's project variables is asked or blocked rather than allowed, by this
-/// computer's rules or because one of the entry's own tags names a protected environment, which is asked every time.
-/// Null when the vault's rules file in <see cref="KeypasteHome.AgentsDirectory"/> could not be read, which refuses every agent request until it reads again.
+/// Whether every agent has to ask for one of the entry's project variables there, or doesn't get it. Null when what is set for agents
+/// could not be read, which refuses every agent request until it reads again.
 /// </param>
-/// <remarks>Each of the entry's variables is decided by its type and the rules for Every agent in that project; live approval goes by the entry's tags.</remarks>
 public sealed record EntryEnvironment(string Project, string Environment, bool? ApprovalRequired)
 {
     /// <summary>
@@ -26,15 +23,14 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
     /// <summary>The environments an entry's own project tags put it in, in the order of its tags.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="entry">The entry.</param>
-    /// <param name="rules">This computer's rules, from <see cref="KeypasteHome.AgentsPath"/>.</param>
+    /// <param name="access">What is set for agents, or null when it can't be read.</param>
     /// <param name="clock">What expiry is judged against.</param>
     /// <returns>Each environment once, empty for an entry in no project, or null when no entry answers to the name.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
-    public static IReadOnlyList<EntryEnvironment>? Read(Vault vault, EntryName entry, IAgentRules rules, TimeProvider clock)
+    public static IReadOnlyList<EntryEnvironment>? Read(Vault vault, EntryName entry, LinkedAccess? access, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(entry);
-        ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(clock);
 
         if (vault.Tags(entry) is not { } tags)
@@ -54,30 +50,25 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
             return [];
         }
 
-        var read = rules.TryRead(out var held, out _) ? held : null;
         var item = vault.EntryUuid(entry);
         var kind = vault.Find(entry)?.Kind ?? ItemKind.None;
         var fields = (vault.Fields(entry) ?? []).Where(field => EnvConvention.IsEnvNamedField(field.Name)).ToList();
-        var live = EnvProfileNames.RequiresLiveApproval(tags);
-
-        bool? Required(string project) => read is null
-            ? null
-            : live || fields.Any(field => Decided(read, field, project).Rule != AccessRule.Allow);
-
-        DecidedRule Decided(AgentRules held, EntryField field, string project)
-        {
-            var type = FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected);
-            var decided = held.DecideHeld(null, item, field.Name, vault.FilledType(entry, field.Name) is { } filled ? FieldTypes.Stricter(type, filled) : type, [project]);
-            return vault.ShowsAsNotSecret(entry, field.Name) ? decided.ForNotSecret() : decided;
-        }
-
         var snapshot = vault.ReadEnvSnapshot();
         var now = clock.GetUtcNow();
 
-        return [.. places.Select(place => new EntryEnvironment(place.Project, place.Environment, Required(place.Project))
+        return [.. places.Select(place => new EntryEnvironment(place.Project, place.Environment, Required(new KeyStage(place.Project, place.Environment)))
         {
             Problems = OwnProblems(snapshot, entry, place.Project, place.Environment, now),
         })];
+
+        bool? Required(KeyStage stage) => access is null || item is null ? null : access.Askers.All(who => fields.Any(field => Answer(who, field, stage) != AccessRule.Allow));
+
+        AccessRule? Answer(Who who, EntryField field, KeyStage stage)
+        {
+            var type = FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected);
+            var ruled = new RuledType(vault.FilledType(entry, field.Name) is { } filled ? FieldTypes.Stricter(type, filled) : type);
+            return access!.Request(who, AccessActions.Read, item!, RequestSubject.OfField(field.Name), ruled, stage, vault.ShowsAsNotSecret(entry, field.Name))?.Decide(now).Answer;
+        }
     }
 
     /// <summary>The problems resolving one environment finds in the variables <paramref name="entry"/> itself holds there.</summary>

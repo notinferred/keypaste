@@ -19,8 +19,7 @@ public sealed record ProjectListing(string Name, IReadOnlyList<ProjectEnvironmen
 /// <param name="Entry">The entry carrying it.</param>
 /// <param name="Tag">The tag.</param>
 /// <param name="Problem">Why it adds the entry to no project.</param>
-/// <param name="Protects">Whether it still makes the entry's releases ask live (<see cref="ProjectTag.Protects"/>).</param>
-public sealed record ProjectTagProblem(EntryName Entry, string Tag, string Problem, bool Protects);
+public sealed record ProjectTagProblem(EntryName Entry, string Tag, string Problem);
 
 /// <summary>One environment an entry's own tags put it in.</summary>
 /// <param name="Project">The project.</param>
@@ -155,7 +154,7 @@ public sealed class ProjectCatalog
             {
                 if (tag.Kind == ProjectTagKind.Malformed)
                 {
-                    problems.Add(new ProjectTagProblem(name, tag.Tag, tag.Problem, tag.Protects));
+                    problems.Add(new ProjectTagProblem(name, tag.Tag, tag.Problem));
                 }
                 else if (tag.Kind == ProjectTagKind.Member)
                 {

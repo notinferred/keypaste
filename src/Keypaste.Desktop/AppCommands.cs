@@ -341,7 +341,7 @@ internal sealed class AppCommands : IShellMenus
         var emptyTrash = Routed(Strings.EmptyTrash, Trash, trash => trash.EmptyCommand) with { Icon = "trash", IsDestructive = true };
         var copyField = Routed(Strings.CopyValueMenu, Field, field => field.CopyValueCommand) with { Icon = "copy" };
         var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand) with { Icon = "wand-2" };
-        var typeAndRules = Routed(Strings.TypeAndRulesMenu, () => Items() is not null && Target<ItemField>() is { TypeAndRulesCommand: not null } field ? field : null, field => field.TypeAndRulesCommand!) with { Icon = "sliders" };
+        var typePopover = Routed(Strings.TypeMenuItem, () => Items() is not null && Target<ItemField>() is { TypePopoverCommand: not null } field ? field : null, field => field.TypePopoverCommand!) with { Icon = "sliders" };
         var removeField = Routed(Strings.RemoveField, Field, field => field.RemoveCommand) with { Icon = "trash", IsDestructive = true };
         var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand) with { Icon = "download" };
         var replaceAttachment = Routed(Strings.ReplaceAttachmentLabel, Attachment, attachment => attachment.ReplaceCommand) with { Icon = "refresh-cw" };
@@ -421,7 +421,7 @@ internal sealed class AppCommands : IShellMenus
             OnRow(Strings.Edit, row => RowKeys.GetEdit(row)?.CanExecute(null) == true, EditFrom) with { Icon = "pencil", Keys = Chord(Key.E) },
             Routed(Strings.CopyName, () => Items() is not null ? Target<ItemField>() : null, field => field.CopyNameCommand) with { Icon = "copy" },
         ];
-        _fieldMore = [generateField, typeAndRules, removeField];
+        _fieldMore = [generateField, typePopover, removeField];
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
         _linkMenu = [checkLinks, _line, revokeLink];
         _reportMenu = [deleteReport];
@@ -439,7 +439,7 @@ internal sealed class AppCommands : IShellMenus
             copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line,
             editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line,
             addField, addAttachment,
-            Folder(Strings.Field, copyField, generateField, typeAndRules, _line, removeField),
+            Folder(Strings.Field, copyField, generateField, typePopover, _line, removeField),
             Folder(Strings.Attachment, saveAttachment, replaceAttachment, _line, removeAttachment),
             Folder(Strings.Revision, copyRevision, restoreRevision),
             _line,

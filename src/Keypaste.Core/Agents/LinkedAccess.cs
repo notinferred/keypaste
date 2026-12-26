@@ -336,6 +336,21 @@ public sealed class LinkedAccess
         return _map.Find(item) is { Count: > 0 } found ? new AccessRequest(this, who, action, Judged(found, askedIn), field, kind) { IsNotSecret = isNotSecret } : null;
     }
 
+    /// <summary>All agents, then each agent something is set for.</summary>
+    internal IEnumerable<Who> Askers => Sentences.Access.Select(sentence => sentence.Who).Where(who => who.Kind == AskerKind.Agent)
+        .Distinct().OrderBy(who => who.Name, StringComparer.Ordinal).Prepend(Who.AllAgents);
+
+    /// <summary>Each stage a live item is in, by its UUID as hex.</summary>
+    internal IEnumerable<KeyStage> StagesOf(string item) =>
+        _map.Find(item).SelectMany(_map.PlacesOf).Where(place => place.Membership == StageMembership.Member).Select(place => place.Named).Distinct();
+
+    /// <summary>A live item's attachments, by its UUID as hex.</summary>
+    internal IEnumerable<RequestSubject> AttachmentsOf(string item) => _map.Find(item).SelectMany(held => held.Subjects).Where(subject => subject.IsAttachment);
+
+    /// <summary>A request for one field of a live item as it would be once the item is out of some stages; null when no live item has the UUID.</summary>
+    internal AccessRequest? RequestWithout(Who who, AccessActions action, string item, RequestSubject field, RuledType kind, IReadOnlySet<KeyStage> left) =>
+        _map.Find(item) is { Count: > 0 } found ? new AccessRequest(this, who, action, Judged(found, null, left), field, kind) : null;
+
     /// <summary>The items an agent's request for a name is about: the one of its UUID, every one of its path, or one to be made there.</summary>
     internal IReadOnlyList<MappedItem> Named(EntryName name, IEnumerable<string> tags) =>
         (name.Uuid is { } item ? _map.Find(item) : [.. _map.Items.Where(held => held.Name is { } known && known.Equals(name))]) is { Count: > 0 } found
@@ -400,13 +415,16 @@ public sealed class LinkedAccess
     }
 
     /// <summary>Each item in the stage asked for, or in every stage it is in when none was named or it isn't in that one.</summary>
-    private IReadOnlyList<JudgedItem> Judged(IReadOnlyList<MappedItem> items, KeyStage? askedIn)
+    /// <param name="items">The items.</param>
+    /// <param name="askedIn">The stage, or null.</param>
+    /// <param name="left">Stages it is judged as being out of.</param>
+    private IReadOnlyList<JudgedItem> Judged(IReadOnlyList<MappedItem> items, KeyStage? askedIn, IReadOnlySet<KeyStage>? left = null)
     {
         return [.. items.SelectMany(Of)];
 
         IEnumerable<JudgedItem> Of(MappedItem item)
         {
-            var places = _map.PlacesOf(item);
+            IReadOnlyList<ItemPlace> places = left is null ? _map.PlacesOf(item) : [.. _map.PlacesOf(item).Where(place => !left.Contains(place.Named))];
 
             // A tag that surely means one of two projects sharing its name leaves the other only as a place the item may be in.
             List<ItemPlace> held = [.. places.Where(place => place.Membership is StageMembership.Member or StageMembership.Asks)

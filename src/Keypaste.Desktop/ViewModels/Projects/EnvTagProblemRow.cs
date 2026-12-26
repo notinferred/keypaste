@@ -33,7 +33,6 @@ internal sealed record EnvTagProblemRow(ProjectTagProblem Problem, RelayCommand 
     internal string Sentence => HasFix
         ? UseText.TagIsNotAnEnvironment(Title, EntryNameSanitizer.Sanitize(Problem.Tag).Text)
         : EntryNameSanitizer.SanitizeProse(
-            $"{Title} has the tag {Problem.Tag}, which puts it in no project: {Problem.Problem}."
-                + (Problem.Protects ? " Every agent request for the item is still asked live." : string.Empty),
+            $"{Title} has the tag {Problem.Tag}, which puts it in no project: {Problem.Problem}.",
             1024).Text;
 }

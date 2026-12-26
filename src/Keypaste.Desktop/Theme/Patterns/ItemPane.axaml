@@ -617,15 +617,15 @@
     <Setter Property="MaxWidth" Value="{StaticResource KpCardWidth}" />
   </Style>
 
-  <!-- Type and rules: a surface popover, the field's name as its title, its parts 10 apart. -->
-  <Style Selector="Border.type-and-rules">
-    <Setter Property="Width" Value="{StaticResource KpTypeAndRulesWidth}" />
-    <Setter Property="Padding" Value="{StaticResource KpTypeAndRulesPad}" />
+  <!-- Type: a surface popover, the field's name as its title, its parts 10 apart. -->
+  <Style Selector="Border.type-popover">
+    <Setter Property="Width" Value="{StaticResource KpTypePopoverWidth}" />
+    <Setter Property="Padding" Value="{StaticResource KpTypePopoverPad}" />
   </Style>
-  <Style Selector="Border.type-and-rules > StackPanel">
-    <Setter Property="Spacing" Value="{StaticResource KpTypeAndRulesSpacing}" />
+  <Style Selector="Border.type-popover > StackPanel">
+    <Setter Property="Spacing" Value="{StaticResource KpTypePopoverSpacing}" />
   </Style>
-  <Style Selector="Border.type-and-rules TextBlock.rules-field">
+  <Style Selector="Border.type-popover TextBlock.type-field">
     <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
   </Style>
 

@@ -88,14 +88,14 @@ public sealed class FieldMenuTests
 
     /// <summary>Only what a row can do is listed, so no menu holds a row that is off, and a field with nothing more ends without a line.</summary>
     [Theory]
-    [InlineData("RESEND_API_KEY", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type and rules…", "Remove field")]
-    [InlineData("Region", "Copy", "Edit", "Copy name", "-", "Type and rules…", "Remove field")]
-    [InlineData("Active", "Edit", "Copy name", "-", "Type and rules…", "Remove field")]
+    [InlineData("RESEND_API_KEY", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type…", "Remove field")]
+    [InlineData("Region", "Copy", "Edit", "Copy name", "-", "Type…", "Remove field")]
+    [InlineData("Active", "Edit", "Copy name", "-", "Type…", "Remove field")]
     [InlineData("Username", "Copy", "Edit", "Copy name")]
     [InlineData("Password", "Copy", "Reveal", "Edit", "Copy name")]
     [InlineData("Website", "Copy", "Edit", "Copy name")]
     [InlineData("One-time code", "Copy", "Edit", "Copy name")]
-    [InlineData("Notes", "Copy", "Edit", "Copy name", "-", "Type and rules…")]
+    [InlineData("Notes", "Copy", "Edit", "Copy name", "-", "Type…")]
     public Task A_right_click_on_a_field_opens_that_fields_menu_under_its_name(string field, params string[] offered) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-field-menu-", Seed);

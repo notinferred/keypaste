@@ -1465,8 +1465,8 @@ internal static class UseText
     /// <summary>"Line 4 is left out: API_KEY holds …."</summary>
     internal static string LineRefused(string line, string why) => string.Format(CultureInfo.CurrentCulture, Strings.LineRefusedValue, line, why);
 
-    /// <summary>What agents may then do with items that leave their last protected environment.</summary>
-    internal static string AgentsMayNotAskFor(IReadOnlyList<string> items) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsMayNotAskForValue, FirstNames(items));
+    /// <summary>What agents may then do with items that leave an environment.</summary>
+    internal static string AgentsMayDoMoreWith(IReadOnlyList<string> items) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsMayDoMoreWithValue, FirstNames(items));
 
     internal static string CountMissing(int count) => string.Format(CultureInfo.CurrentCulture, Strings.CountMissingValue, Count(count));
 

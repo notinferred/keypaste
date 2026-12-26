@@ -90,7 +90,7 @@ internal sealed class RenderedShell : IDisposable
 
         // One preferences for the session, the shell and the shortcut, as the app composes them, so a choice in Settings reaches each.
         var preferences = new DesktopPreferences(_directory);
-        Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, SessionClock) { Internet = preferences.Internet } : new AppVaultSession(CheapKeyDerivation.Policy, SessionClock, home: _directory) { Internet = preferences.Internet };
+        Session = new AppVaultSession(CheapKeyDerivation.Policy, SessionClock, home: _directory) { Internet = preferences.Internet };
         var second = secondVault is null ? null : OpenSecond(secondVault, seedSecond);
 
         using (var master = TempVault.Secret(Master))

@@ -34,16 +34,17 @@ internal sealed partial class EnvProjectViewModel
 
         CloseForms();
         var deletion = ProjectDeletion.Preview(vault, Name);
+        var looser = _session.LooserOnceOut(vault, deletion.ToUntag);
         Removal = new ProjectRemoval(
             UseText.DeleteEnvironment(DisplayName),
             deletion.Recycles || deletion.ToTrash.Count == 0 ? Strings.DeleteProjectStatement : Strings.DeleteProjectErasingStatement,
             [
                 new("braces", string.Join(" · ", Table.Environments.Select(environment => EntryNameSanitizer.Sanitize(environment).Text)), UseText.EnvironmentsAndKeys(Table.Environments.Count, Table.Keys.Count)),
                 .. Files.Folders.Select(folder => new ProjectRemovalRow("folder", ShownPath.Of(folder.Path), Strings.LinkedFolder) { IsPath = true }),
-                .. Unprotected(deletion.Loosened),
+                .. Looser(looser),
             ],
             UseText.DeleteNamed(DisplayName),
-            () => DeleteAsync(deletion));
+            () => DeleteAsync(deletion, looser));
     }
 
     internal void BeginRemoveEnvironment(string stage)
@@ -58,6 +59,7 @@ internal sealed partial class EnvProjectViewModel
 
         CloseForms();
         var removal = StageRemoval.Preview(vault, Name, stage);
+        var looser = _session.LooserOnceOut(vault, removal.ToUntag);
         var shown = EntryNameSanitizer.Sanitize(stage).Text;
         var trashed = removal.ToTrash.Select(entry => entry.Uuid).ToHashSet(StringComparer.Ordinal);
         var own = EnvResolution.List(vault, Name, stage).Sources.ToLookup(source => trashed.Contains(source.HeldBy.Uuid));
@@ -73,15 +75,15 @@ internal sealed partial class EnvProjectViewModel
                 .. named.Select(key => new ProjectRemovalRow("key", key, fate)),
                 .. typed.Count > named.Count ? [new ProjectRemovalRow("key", UseText.AndMore(typed.Count - named.Count), string.Empty) { IsName = false }] : Array.Empty<ProjectRemovalRow>(),
                 .. linked > 0 ? [new ProjectRemovalRow("link", UseText.LinkedValues(linked), linked == 1 ? Strings.ItsItemStays : Strings.TheirItemsStay) { IsName = false }] : Array.Empty<ProjectRemovalRow>(),
-                .. Unprotected(removal.Loosened),
+                .. Looser(looser),
             ],
             UseText.RemoveNamed(shown),
-            () => RemoveEnvironmentAsync(removal));
+            () => RemoveEnvironmentAsync(removal, looser));
     }
 
-    /// <summary>The row for items left in no protected stage, or none.</summary>
-    private static IEnumerable<ProjectRemovalRow> Unprotected(IReadOnlyList<EntryName> loosened) =>
-        loosened.Count == 0 ? [] : [new ProjectRemovalRow("lock-open", UseText.FirstNames([.. loosened.Select(TitleOf)]), Strings.AgentsMayNotHaveToAsk) { IsName = false }];
+    /// <summary>The row for items agents may then do more with, or none.</summary>
+    private static IEnumerable<ProjectRemovalRow> Looser(IReadOnlyList<EntryName> items) =>
+        items.Count == 0 ? [] : [new ProjectRemovalRow("lock-open", UseText.FirstNames([.. items.Select(TitleOf)]), Strings.AgentsMayDoMoreWithIt) { IsName = false }];
 
     private static string TitleOf(EntryName entry) => EntryNameSanitizer.Sanitize(entry.Title).Text;
 
@@ -110,9 +112,9 @@ internal sealed partial class EnvProjectViewModel
         _report(null);
     }
 
-    private async Task DeleteAsync(ProjectDeletion deletion)
+    private async Task DeleteAsync(ProjectDeletion deletion, IReadOnlyList<EntryName> looser)
     {
-        if (deletion.ChangesVault && !await RemovedAsync(deletion.TryApply, "delete it again").ConfigureAwait(true))
+        if (deletion.ChangesVault && !await RemovedAsync(deletion.TryApply, deletion.ToUntag, looser, "delete it again").ConfigureAwait(true))
         {
             return;
         }
@@ -122,9 +124,9 @@ internal sealed partial class EnvProjectViewModel
         Deleted?.Invoke();
     }
 
-    private async Task RemoveEnvironmentAsync(StageRemoval removal)
+    private async Task RemoveEnvironmentAsync(StageRemoval removal, IReadOnlyList<EntryName> looser)
     {
-        if (!await RemovedAsync(removal.TryApply, "remove it again").ConfigureAwait(true))
+        if (!await RemovedAsync(removal.TryApply, removal.ToUntag, looser, "remove it again").ConfigureAwait(true))
         {
             return;
         }
@@ -136,10 +138,10 @@ internal sealed partial class EnvProjectViewModel
     private delegate bool Removes(Vault vault, out string problem);
 
     /// <summary>Writes a removal as its sheet showed it, taken back when its save fails, and says why when nothing was removed.</summary>
-    private async Task<bool> RemovedAsync(Removes apply, string again)
+    private async Task<bool> RemovedAsync(Removes apply, IReadOnlyList<ProjectTagged> leaving, IReadOnlyList<EntryName> looser, string again)
     {
         string? stopped = null;
-        var write = await _session.WriteAsync(vault => apply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
+        var write = await _session.WriteAsync(vault => IsAsShown(vault) && apply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
 
         if (stopped is not { Length: > 0 } && write.Outcome == WriteOutcome.Saved)
         {
@@ -148,5 +150,16 @@ internal sealed partial class EnvProjectViewModel
 
         _report(stopped is { Length: > 0 } ? EntryNameSanitizer.SanitizeProse(stopped, 1024).Text.TrimEnd('.') + "." : write.Problem(again));
         return false;
+
+        bool IsAsShown(Vault vault)
+        {
+            if (_session.LooserOnceOut(vault, leaving).SequenceEqual(looser))
+            {
+                return true;
+            }
+
+            stopped = Strings.WhatAgentsMayDoChanged;
+            return false;
+        }
     }
 }

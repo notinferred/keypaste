@@ -34,7 +34,7 @@ public sealed class ProjectTagChangeTests : IDisposable
     }
 
     [Fact]
-    public void Adding_a_member_tag_names_the_environment_its_protection_and_only_the_variable_fields()
+    public void Adding_a_member_tag_names_the_environment_and_only_the_variable_fields()
     {
         var change = Preview(["env:billing:prod"], adding: true)!;
 
@@ -42,7 +42,7 @@ public sealed class ProjectTagChangeTests : IDisposable
         Assert.Equal("billing/prod", change.Environment);
         Assert.Equal(
             [
-                "env:billing:prod puts services/Stripe in billing/prod, a protected stage whose every release is asked live.",
+                "env:billing:prod puts services/Stripe in billing/prod.",
                 "Joining billing/prod: STRIPE_KEY, WEBHOOK.",
             ],
             change.Describe());
@@ -69,16 +69,16 @@ public sealed class ProjectTagChangeTests : IDisposable
     }
 
     [Fact]
-    public void A_malformed_tag_says_it_joins_no_project_and_whether_it_protects()
+    public void A_malformed_tag_says_it_joins_no_project()
     {
         var shouted = Preview(["env:billing:Prod"], adding: true)!;
         var described = shouted.Describe();
 
         Assert.Null(shouted.Environment);
         Assert.StartsWith("env:billing:Prod puts services/Stripe in no project: ", described[0], StringComparison.Ordinal);
-        Assert.Equal("While the item carries it, every agent request for the item is asked live.", described[1]);
+        Assert.Equal("It changes no stage.", described[1]);
         Assert.Equal(
-            "It stops making agent requests for the item ask live, unless another tag still does.",
+            "Removing it changes no stage.",
             Preview(["env:billing:Prod"], adding: false)!.Describe()[1]);
         Assert.Equal("It changes no stage.", Preview(["Env:billing"], adding: true)!.Describe()[1]);
     }

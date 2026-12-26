@@ -119,7 +119,7 @@ internal sealed partial class ProjectTableViewModel
     // What Loosening was last read for, as it is read from the vault and typing asks again at each character.
     private IReadOnlyList<ProjectTableChange> _leaving = [];
 
-    /// <summary>The items the changes take out of the last protected environment they are in, and what that lets agents do, or null.</summary>
+    /// <summary>The items the changes take out of an environment, and what that lets agents do, or null.</summary>
     internal string? Loosening { get; private set; }
 
     internal bool HasLoosening => Loosening is not null;
@@ -147,12 +147,12 @@ internal sealed partial class ProjectTableViewModel
         };
     }
 
-    /// <summary>What agents may then do with the items these changes leave in no protected environment, or null when there are none.</summary>
+    /// <summary>What agents may then do with the items these changes take out of an environment, or null when no agent gets more.</summary>
     /// <param name="changes">The changes; their values aren't needed.</param>
     internal string? LooseningOf(IReadOnlyList<ProjectTableChange> changes)
     {
-        var loosened = changes.Count == 0 ? [] : _session.Read(vault => ProjectTableEdit.Loosened(vault, Project, changes), []) ?? [];
-        return loosened.Count == 0 ? null : UseText.AgentsMayNotAskFor([.. loosened.Select(item => EntryNameSanitizer.Sanitize(item.Title).Text)]);
+        var looser = changes.Count == 0 ? [] : _session.Read(vault => _session.LooserOnceOut(vault, ProjectTableEdit.Leaving(vault, Project, changes)), []) ?? [];
+        return looser.Count == 0 ? null : UseText.AgentsMayDoMoreWith([.. looser.Select(item => EntryNameSanitizer.Sanitize(item.Title).Text)]);
     }
 
     private void UndoEnvironment(string added)

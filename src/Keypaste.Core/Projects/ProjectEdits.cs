@@ -23,12 +23,11 @@ public sealed record ProjectTagged(EntryName Entry, IReadOnlyList<string> Tags)
 /// </remarks>
 public sealed class ProjectDeletion
 {
-    private ProjectDeletion(string project, IReadOnlyList<EntryName> toTrash, IReadOnlyList<ProjectTagged> toUntag, IReadOnlyList<EntryName> loosened, bool recycles)
+    private ProjectDeletion(string project, IReadOnlyList<EntryName> toTrash, IReadOnlyList<ProjectTagged> toUntag, bool recycles)
     {
         Project = project;
         ToTrash = toTrash;
         ToUntag = toUntag;
-        Loosened = loosened;
         Recycles = recycles;
     }
 
@@ -44,9 +43,6 @@ public sealed class ProjectDeletion
     /// <summary>The other items tagged into it, which lose those tags and stay where they are.</summary>
     public IReadOnlyList<ProjectTagged> ToUntag { get; }
 
-    /// <summary>Those of <see cref="ToUntag"/> that then carry no protected stage's tag, so an agent's request for one need not be asked live.</summary>
-    public IReadOnlyList<EntryName> Loosened { get; }
-
     /// <summary>Whether deleting it writes to the vault. An empty project's record is marked as well, so a yes given for the project ends with it.</summary>
     public bool ChangesVault { get; private init; }
 
@@ -61,7 +57,7 @@ public sealed class ProjectDeletion
 
         var (trash, untag) = ProjectEdit.Part(vault, ProjectEdit.Members(vault, project), entry => IsOwn(vault, entry, project));
 
-        return new ProjectDeletion(project, trash, untag, ProjectEdit.Loosened(vault, untag), vault.RecyclesItems)
+        return new ProjectDeletion(project, trash, untag, vault.RecyclesItems)
         {
             ChangesVault = trash.Count > 0 || untag.Count > 0 || ProjectRecords.Find(vault, project) is not null,
         };
@@ -77,7 +73,7 @@ public sealed class ProjectDeletion
 
         var now = Preview(vault, Project);
 
-        if (!now.ToTrash.SequenceEqual(ToTrash) || !now.ToUntag.SequenceEqual(ToUntag) || !now.Loosened.SequenceEqual(Loosened) || now.Recycles != Recycles)
+        if (!now.ToTrash.SequenceEqual(ToTrash) || !now.ToUntag.SequenceEqual(ToUntag) || now.Recycles != Recycles)
         {
             problem = $"'{EntryNameSanitizer.Sanitize(Project).Text}' changed since this was shown, so nothing was deleted; look at it again";
             return false;
@@ -378,14 +374,13 @@ public sealed class StageRename
 /// </remarks>
 public sealed class StageRemoval
 {
-    private StageRemoval(string project, string stage, IReadOnlyList<EntryName> toTrash, IReadOnlyList<ProjectTagged> toUntag, IReadOnlyList<EntryName> loosened, bool recycles, string? refusal)
+    private StageRemoval(string project, string stage, IReadOnlyList<EntryName> toTrash, IReadOnlyList<ProjectTagged> toUntag, bool recycles, string? refusal)
     {
         Project = project;
         Stage = stage;
         Recycles = recycles;
         ToTrash = toTrash;
         ToUntag = toUntag;
-        Loosened = loosened;
         Refusal = refusal;
     }
 
@@ -403,9 +398,6 @@ public sealed class StageRemoval
 
     /// <summary>The other items in the stage, which lose its tag and stay where they are.</summary>
     public IReadOnlyList<ProjectTagged> ToUntag { get; }
-
-    /// <summary>Those of <see cref="ToUntag"/> that then carry no protected stage's tag, so an agent's request for one need not be asked live.</summary>
-    public IReadOnlyList<EntryName> Loosened { get; }
 
     /// <summary>Why it cannot be removed, or null.</summary>
     public string? Refusal { get; }
@@ -427,7 +419,7 @@ public sealed class StageRemoval
             : tagged.Count == 0 ? $"no item is in {EntryNameSanitizer.Sanitize(project).Text}/{stage}" : null;
         var (trash, untag) = ProjectEdit.Part(vault, tagged, entry => IsOwn(vault, entry, project, stage));
 
-        return new StageRemoval(project, stage, trash, untag, ProjectEdit.Loosened(vault, untag), vault.RecyclesItems, refusal);
+        return new StageRemoval(project, stage, trash, untag, vault.RecyclesItems, refusal);
     }
 
     /// <summary>Removes the stage as previewed, or nothing when the vault no longer holds what the preview read.</summary>
@@ -446,7 +438,7 @@ public sealed class StageRemoval
             return false;
         }
 
-        if (!now.ToTrash.SequenceEqual(ToTrash) || !now.ToUntag.SequenceEqual(ToUntag) || !now.Loosened.SequenceEqual(Loosened) || now.Recycles != Recycles)
+        if (!now.ToTrash.SequenceEqual(ToTrash) || !now.ToUntag.SequenceEqual(ToUntag) || now.Recycles != Recycles)
         {
             problem = $"{EntryNameSanitizer.Sanitize(Project).Text}/{Stage} changed since this was shown, so nothing was removed; look at it again";
             return false;
@@ -510,10 +502,4 @@ internal static class ProjectEdit
         var parted = members.ToLookup(member => going.Contains(member.Entry.Uuid ?? string.Empty));
         return ([.. parted[true].Select(member => member.Entry)], [.. parted[false]]);
     }
-
-    /// <summary>The items an edit leaves in no protected stage, by the tags it takes off them.</summary>
-    internal static IReadOnlyList<EntryName> Loosened(Vault vault, IEnumerable<ProjectTagged> untagged) =>
-    [
-        .. untagged.Where(kept => EnvProfileNames.LosesProtection(vault.Tags(kept.Entry) ?? [], kept.Tags)).Select(kept => kept.Entry),
-    ];
 }

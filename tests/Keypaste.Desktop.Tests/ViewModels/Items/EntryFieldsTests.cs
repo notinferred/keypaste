@@ -169,14 +169,14 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal("9876", Read("PIN"));
         Assert.Contains(Guessed("PIN", FieldType.Secret), Fields());
 
-        // Its type decides its protection: made Text in Type and rules, it is no longer protected.
-        detail.Fields.Single(field => field.Name == "PIN").TypeAndRulesCommand.Execute(null);
-        var text = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Text);
+        // Its type decides its protection: made Text in Type, it is no longer protected.
+        detail.Fields.Single(field => field.Name == "PIN").TypePopoverCommand.Execute(null);
+        var text = detail.TypePopover!.Menu.Options.Single(option => option.Type == FieldType.Text);
         text.Command.Execute(text);
 
-        // Text gives agents the value without asking, so the rules' sheet asks first.
-        detail.Loosening!.Confirm.Execute(null);
-        Eventually.Holds(() => detail.Fields.Single(field => field.Name == "PIN").Kind == "plain", TimeSpan.FromSeconds(10), "the type chosen in Type and rules was not saved");
+        // Agents ask for Text as they do for a Secret, so nothing is asked first.
+        Assert.Null(detail.Loosening);
+        Eventually.Holds(() => detail.Fields.Single(field => field.Name == "PIN").Kind == "plain", TimeSpan.FromSeconds(10), "the type chosen in Type was not saved");
         Assert.Contains(Fields(), field => field is { Name: "PIN", IsProtected: false, Type: FieldType.Text, IsTypeGuessed: false });
         Assert.Equal("9876", Read("PIN"));
         Assert.Equal(revisions + 2, Revisions());

@@ -810,13 +810,13 @@ internal sealed partial class EntriesView : UserControl
         }
 
         // The popup sits in the pane's template, a name scope of its own.
-        if (e.PropertyName != nameof(EntryDetailViewModel.TypeAndRules)
-            || this.GetVisualDescendants().OfType<Popup>().FirstOrDefault(found => found.Name == "TypeAndRulesPopup") is not { } popup)
+        if (e.PropertyName != nameof(EntryDetailViewModel.TypePopover)
+            || this.GetVisualDescendants().OfType<Popup>().FirstOrDefault(found => found.Name == "TypePopup") is not { } popup)
         {
             return;
         }
 
-        if (_detail?.TypeAndRules is { Anchor: { } anchor })
+        if (_detail?.TypePopover is { Anchor: { } anchor })
         {
             popup.PlacementTarget = this.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => ReferenceEquals(row.DataContext, anchor))
                 ?? popup.PlacementTarget;
@@ -874,10 +874,10 @@ internal sealed partial class EntriesView : UserControl
         row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault()?.CopyButton
             ?? (Control?)row.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault();
 
-    /// <summary>Type and rules dismissed by a click outside it or Esc closes in the pane too, so it opens again from the field's menu.</summary>
-    private void OnTypeAndRulesClosed(object? sender, EventArgs e)
+    /// <summary>Type dismissed by a click outside it or Esc closes in the pane too, so it opens again from the field's menu.</summary>
+    private void OnTypePopoverClosed(object? sender, EventArgs e)
     {
-        if (sender is Popup { DataContext: EntryDetailViewModel { TypeAndRules: { } open } })
+        if (sender is Popup { DataContext: EntryDetailViewModel { TypePopover: { } open } })
         {
             open.CloseCommand.Execute(null);
         }

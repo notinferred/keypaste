@@ -475,7 +475,6 @@
   <data name="MarkedValue" xml:space="preserve"><value>Marked {0}</value></data>
   <data name="NoProjectYetCreateOneInProjects" xml:space="preserve"><value>There's no project to move into yet. Make one in Projects, then try again.</value></data>
   <data name="ValueJoinsValueWithValue" xml:space="preserve"><value>{0} joins {1} with {2}.</value></data>
-  <data name="AgentsAreAskedEveryTimeForAProtectedStage" xml:space="preserve"><value>It's a protected stage, so agents are asked every time.</value></data>
   <data name="MovedValueIntoValue" xml:space="preserve"><value>Moved {0} from the notes of {1} into {2}. The notes as they were stay in its history.</value></data>
   <data name="ShowEachKey" xml:space="preserve"><value>Show each key</value></data>
   <data name="ShowEachKeyInValue" xml:space="preserve"><value>Show each key in {0}</value></data>
@@ -528,10 +527,7 @@
   <data name="ChooseShareInAnItemsMenuToMakeOne" xml:space="preserve"><value>Choose Share… in an item&apos;s ⋯ menu to make one.</value></data>
   <data name="Off" xml:space="preserve"><value>Off</value></data>
   <data name="On" xml:space="preserve"><value>On</value></data>
-  <data name="AskEveryTime" xml:space="preserve"><value>Ask every time</value></data>
-  <data name="AllowWithoutAsking" xml:space="preserve"><value>Allow without asking</value></data>
   <data name="ValueDefault" xml:space="preserve"><value>{0} (default)</value></data>
-  <data name="Block" xml:space="preserve"><value>Block</value></data>
   <data name="KeypasteIgnoresItsAgentSettings" xml:space="preserve"><value>keypaste ignores its agent rules, so it asks about everything you didn't set to Never.</value></data>
   <data name="KeypasteCantReadItsAgentSettings" xml:space="preserve"><value>keypaste can't read its agent rules, so it refuses every agent.</value></data>
   <data name="Connected" xml:space="preserve"><value>Connected</value></data>
@@ -540,7 +536,6 @@
   <data name="ANameIsUpTo64CharactersWithNoQuoteOrSlash" xml:space="preserve"><value>A name is up to 64 characters, with no quote, backslash or slash.</value></data>
   <data name="ConnectAnAITool" xml:space="preserve"><value>Connect an AI tool</value></data>
   <data name="WantsValue" xml:space="preserve"><value>{0} wants {1}</value></data>
-  <data name="EveryAgent" xml:space="preserve"><value>Every agent</value></data>
   <data name="RepairLabel" xml:space="preserve"><value>Repair…</value></data>
   <data name="KeypasteCantVouchForThisRecord" xml:space="preserve"><value>keypaste can't vouch for this record.</value></data>
   <data name="Edited" xml:space="preserve"><value>Edited</value></data>
@@ -1165,14 +1160,9 @@
   <data name="XCanGetItsValueYouAllowedItInKeypaste" xml:space="preserve"><value>{0} can get its value: you allowed it in keypaste.</value></data>
   <data name="YourRuleForX" xml:space="preserve"><value>your rule for {0}</value></data>
   <data name="TheXDefault" xml:space="preserve"><value>the {0} default</value></data>
-  <data name="AReferenceFollowsTheRuleOfItsSource" xml:space="preserve"><value>A reference gives what its source field gives, under that field's rule.</value></data>
   <data name="AReleaseGivesX" xml:space="preserve"><value>A release gives {0}.</value></data>
   <data name="AllowedLogged" xml:space="preserve"><value>Allowed, logged</value></data>
-  <data name="Blocked" xml:space="preserve"><value>Blocked</value></data>
-  <data name="AskedEachTime" xml:space="preserve"><value>Asked</value></data>
-  <data name="TypeAndRules" xml:space="preserve"><value>Type and rules</value></data>
-  <data name="TypeAndRulesMenu" xml:space="preserve"><value>Type and rules…</value></data>
-  <data name="ChangeInAgents" xml:space="preserve"><value>Change in Agents</value></data>
+  <data name="TypeMenuItem" xml:space="preserve"><value>Type…</value></data>
   <data name="InDays" xml:space="preserve"><value>in {0} days</value></data>
   <data name="InOneDay" xml:space="preserve"><value>in 1 day</value></data>
   <data name="ExpiredDaysAgo" xml:space="preserve"><value>expired {0} days ago</value></data>
@@ -1211,14 +1201,12 @@
   <data name="ChangeXFieldsTypesOne" xml:space="preserve"><value>Change the type of {0} field?</value></data>
   <data name="MakeItX" xml:space="preserve"><value>Make it {0}</value></data>
   <data name="ChangeTypes" xml:space="preserve"><value>Change types</value></data>
-  <data name="ChangeTheTypeBackToGiveLess" xml:space="preserve"><value>Change the type back in Type and rules to give agents less.</value></data>
+  <data name="ChangeTheTypeBackToGiveLess" xml:space="preserve"><value>Change the type back in Type to give agents less.</value></data>
   <data name="AsXYGetsZWithoutAsking" xml:space="preserve"><value>As {0}, {1} gets {2} without asking: {3}, logged.</value></data>
   <data name="AsXYIsAskedForZ" xml:space="preserve"><value>As {0}, {1} is asked before it gets {2}: {3}.</value></data>
   <data name="AsXAgentsDontGetY" xml:space="preserve"><value>As {0}, agents don't get {1}.</value></data>
   <data name="EveryAgentInASentence" xml:space="preserve"><value>every agent</value></data>
   <data name="X509" xml:space="preserve"><value>X.509</value></data>
-  <data name="GuessedTypesAgentsGetWithoutAskingHelp" xml:space="preserve"><value>keypaste guessed these fields' types from their names and values. Their type's rule gives them to agents without asking, so confirm each type or change it on the item.</value></data>
-  <data name="OpenAnItemToChangeAFieldsType" xml:space="preserve"><value>Open an item to change a field's type, such as to Secret, so agents are asked first.</value></data>
   <data name="Folders" xml:space="preserve"><value>Folders</value></data>
   <data name="Unlocked" xml:space="preserve"><value>Unlocked</value></data>
   <data name="AllKinds" xml:space="preserve"><value>All kinds</value></data>
@@ -1443,7 +1431,6 @@
   <data name="KeypasteFoundTheseOnThisPc" xml:space="preserve"><value>keypaste found these on this PC.</value></data>
   <data name="Reused" xml:space="preserve"><value>Reused</value></data>
   <data name="Weak" xml:space="preserve"><value>Weak</value></data>
-  <data name="GuessedTypes" xml:space="preserve"><value>Guessed types</value></data>
   <data name="PasswordUsedByLoginsValue" xml:space="preserve"><value>Password used by {0} logins</value></data>
   <data name="PasswordUsedByLoginsValueOne" xml:space="preserve"><value>Password used by {0} login</value></data>
   <data name="Ignore" xml:space="preserve"><value>Ignore</value></data>
@@ -1485,7 +1472,7 @@
   <data name="TextAfterHashIsTaken" xml:space="preserve"><value>Whole, with the text after #.</value></data>
   <data name="CutItAtHash" xml:space="preserve"><value>Cut it at #</value></data>
   <data name="EnvChangedSoItStays" xml:space="preserve"><value>.env changed since keypaste read it, so it stays. Import it again to take what’s new.</value></data>
-  <data name="AgentsMayNotAskForValue" xml:space="preserve"><value>Once this is saved, agents may no longer have to ask for {0}.</value></data>
+  <data name="AgentsMayDoMoreWithValue" xml:space="preserve"><value>Once this is saved, agents may do more with {0}.</value></data>
   <data name="CountMissingValue" xml:space="preserve"><value>{0} missing</value></data>
   <data name="ReplacesValue" xml:space="preserve"><value>Replaces {0}</value></data>
   <data name="SecretsStayInFileValue" xml:space="preserve"><value>{0}’s secrets stay in this file, even when keypaste is locked. AI agents in the folder can read them without asking.</value></data>
@@ -1575,7 +1562,8 @@
   <data name="LinkedValuesOne" xml:space="preserve"><value>{0} linked value</value></data>
   <data name="TheirItemsStay" xml:space="preserve"><value>their items stay</value></data>
   <data name="ItsItemStays" xml:space="preserve"><value>its item stays</value></data>
-  <data name="AgentsMayNotHaveToAsk" xml:space="preserve"><value>agents may no longer have to ask</value></data>
+  <data name="AgentsMayDoMoreWithIt" xml:space="preserve"><value>agents may do more with it</value></data>
+  <data name="WhatAgentsMayDoChanged" xml:space="preserve"><value>What agents may do changed since this was shown, so nothing was removed. Look at it again.</value></data>
   <data name="RemovedStageValue" xml:space="preserve"><value>Removed {0}.</value></data>
   <data name="ItemIsInStageValue" xml:space="preserve"><value>{0} is in {1} now.</value></data>
   <data name="Apply" xml:space="preserve"><value>Apply</value></data>

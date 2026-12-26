@@ -77,11 +77,11 @@ internal sealed partial class EntryDetailViewModel
     internal FieldType? HeldTypeOf(string field) => TypeLoosening.HeldFor(_session, _uuid, field);
 
     /// <summary>
-    /// The line under a Special type's row saying what agents get: its default, or once the person loosened the type's
-    /// rule for every agent in the app, what it gives now; null for every other type. A one-time code's row is an ordinary field row with no
-    /// such line, so it says only a loosened rule's, which lets its setup key leave.
+    /// The line under a Special type's row saying what agents get: its default, or once the person lets an agent have the value itself, who
+    /// can get it; null for every other type. A one-time code's row is an ordinary field row with no such line, so it says only who can get
+    /// its setup key.
     /// </summary>
-    internal string? AgentsGetLine(FieldType type, string? source)
+    internal string? AgentsGetLine(string field, FieldType type, string? source)
     {
         if (FieldTypeWords.AgentsGet(type, source) is not { } line)
         {
@@ -107,10 +107,10 @@ internal sealed partial class EntryDetailViewModel
         {
             using var read = _session.Read();
 
-            // The agent the rules give the most, named, so a rule for one agent shows here too.
-            if (read.Vault is { } vault && _session.ReadAgentRules(vault).LoosestFor(target, ProjectTag.ProjectsOf(Tags.Select(chip => chip.Tag))) is { Decided.Rule: not AccessRule.Block } loosest)
+            // Whoever gets the most is named, so what is set for one agent shows here too.
+            if (_uuid is { } item && read.Vault is { } vault && _session.ReadAccess(vault) is { } access && AgentGain.Reader(access, item, field, target, _session.Clock.GetUtcNow()) is { } reader)
             {
-                var who = loosest.Agent is { } agent ? EntryNameSanitizer.Sanitize(agent, AgentNames.MaximumLength).Text : Strings.EveryAgent;
+                var who = reader.Name is { } agent ? EntryNameSanitizer.Sanitize(agent, AgentNames.MaximumLength).Text : Strings.AllAgents;
                 return type == FieldType.OneTimeCode ? UseText.CanGetItsSetupKey(who) : UseText.CanGetItsValue(who);
             }
         }
@@ -315,44 +315,23 @@ internal sealed partial class EntryDetailViewModel
         ReadFieldsAndTags();
     }
 
-    /// <summary>Type and rules for the field it was opened from, or null while it is closed.</summary>
+    /// <summary>Type for the field it was opened from, or null while it is closed.</summary>
     [ObservableProperty]
-    internal partial TypeAndRulesViewModel? TypeAndRules { get; private set; }
+    internal partial TypePopoverViewModel? TypePopover { get; private set; }
 
-    /// <summary>Opens Type and rules for a field.</summary>
-    internal void OpenTypeAndRules(ItemField row)
+    /// <summary>Opens Type for a field.</summary>
+    internal void OpenTypePopover(ItemField row)
     {
         ArgumentNullException.ThrowIfNull(row);
 
-        AgentRules? rules = null;
-        IReadOnlyList<string> projects = [];
-
-        try
-        {
-            using var read = _session.Read();
-
-            if (read.Vault is { } vault)
-            {
-                rules = _session.ReadAgentRules(vault);
-                projects = ProjectTag.ProjectsOf(Tags.Select(chip => chip.Tag));
-            }
-        }
-        catch (VaultException e)
-        {
-            Report(e.Message);
-        }
-
         var custom = row as EntryFieldRow;
-        TypeAndRules = new TypeAndRulesViewModel(
+        TypePopover = new TypePopoverViewModel(
             row.DisplayName,
             row.Type,
             custom?.IsTypeGuessed ?? false,
-            rules,
-            projects,
             custom is { IsWritable: true } && !IsEditing,
             type => _ = RetypeFieldAsync(custom!, type),
-            () => TypeAndRules = null,
-            () => LimitsRequested?.Invoke())
+            () => TypePopover = null)
         {
             Anchor = row,
             StartsHidden = row.StartsHidden,
@@ -370,7 +349,7 @@ internal sealed partial class EntryDetailViewModel
             return;
         }
 
-        TypeAndRules = null;
+        TypePopover = null;
         var field = (row as EntryFieldRow)?.Name ?? "Notes";
 
         if (await WriteAsync((vault, name) => vault.SetNoteHidden(name, field, !row.StartsHidden), null).ConfigureAwait(true))
@@ -379,9 +358,6 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    /// <summary>Raised when Type and rules' link asks for the agents' rules.</summary>
-    internal event Action? LimitsRequested;
-
     /// <summary>The confirmation a type change that gives agents more waits on, or null while none does.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsLoosening))]
@@ -389,11 +365,9 @@ internal sealed partial class EntryDetailViewModel
 
     internal bool ShowsLoosening => Loosening is not null;
 
-    /// <summary>Puts type changes that give agents more to the person, as the rules' sheet does, naming what agents then get; Cancel keeps the types.</summary>
-    private void AskLoosening(IReadOnlyList<(string Field, FieldType From, FieldType To)> changes, Action confirmed) =>
+    /// <summary>Puts type changes that give agents more to the person, naming what they then get; Cancel keeps the types.</summary>
+    private void AskLoosening(IReadOnlyList<TypeLoosening> changes, Action confirmed) =>
         Loosening = TypeLoosening.Ask(
-            _session,
-            ProjectTag.ProjectsOf(Tags.Select(chip => chip.Tag)),
             changes,
             new RelayCommand(() =>
             {
@@ -403,12 +377,12 @@ internal sealed partial class EntryDetailViewModel
             new RelayCommand(() => Loosening = null));
 
     /// <summary>
-    /// Gives a field another type from Type and rules, protecting it as the type says, and records the type on this computer. Agents get it
+    /// Gives a field another type from Type, protecting it as the type says, and records the type on this computer. Agents get it
     /// by the stricter type held here until then, so a looser one is confirmed against that.
     /// </summary>
     private async Task RetypeFieldAsync(EntryFieldRow row, FieldType type, bool showsNote = false, bool confirmed = false)
     {
-        TypeAndRules = null;
+        TypePopover = null;
 
         // A field shown by a type it doesn't store, or by a guess, is given it all the same, so the type becomes the person's own.
         if (type == row.StoredType && !row.IsTypeGuessed)
@@ -416,9 +390,9 @@ internal sealed partial class EntryDetailViewModel
             return;
         }
 
-        if (!confirmed && TypeLoosening.From(_session, _uuid, row.Name, row.Type, type) is { } from)
+        if (!confirmed && TypeLoosening.Of(_session, _uuid, row.Name, row.Type, type) is { } looser)
         {
-            AskLoosening([(row.Name, from, type)], () => _ = RetypeFieldAsync(row, type, showsNote, confirmed: true));
+            AskLoosening([looser], () => _ = RetypeFieldAsync(row, type, showsNote, confirmed: true));
             return;
         }
 

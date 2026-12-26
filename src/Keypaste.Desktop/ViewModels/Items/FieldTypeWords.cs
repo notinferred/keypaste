@@ -6,7 +6,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <summary>A type's name and icon as the app draws them, and what agents get from it in the person's words.</summary>
 internal static class FieldTypeWords
 {
-    /// <summary>The type's name, as the menu, the chip and Type and rules show it.</summary>
+    /// <summary>The type's name, as the menu, the chip and Type show it.</summary>
     internal static string Name(FieldType type) => type switch
     {
         FieldType.Text => Strings.FieldTypeText,

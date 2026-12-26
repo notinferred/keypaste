@@ -39,7 +39,7 @@ internal sealed partial class LostTagRow : ObservableObject, IRecommendationRow
 
     internal string Where => string.Create(
         CultureInfo.InvariantCulture,
-        $"dropped from {Entry} in a change saved {PersonTime.DayMonthYearAndClock(Finding.LostUtc.ToLocalTime())}{(Finding.Protects ? ", so agents are no longer asked live for it" : string.Empty)}");
+        $"dropped from {Entry} in a change saved {PersonTime.DayMonthYearAndClock(Finding.LostUtc.ToLocalTime())}");
 
     public bool IsDismissed { get; }
 

@@ -6,7 +6,6 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 
@@ -54,7 +53,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private IReadOnlyList<CheckedItem> _leftOut = [];
     private IReadOnlySet<string> _strong = new HashSet<string>(StringComparer.Ordinal);
     private IReadOnlyList<ItemReminder> _reminders = [];
-    private IReadOnlyList<GuessedField> _guessed = [];
     private int _expiryDays;
     private SameNameTells? _tells;
     private IReadOnlyDictionary<string, EntryKind> _kinds = new Dictionary<string, EntryKind>(StringComparer.Ordinal);
@@ -222,7 +220,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         Resources.Strings.KeysLeftInNotes,
         .. Enum.GetValues<ReminderReason>().Select(ReminderRow.Heading),
         Resources.Strings.ProjectTagsDropped,
-        Resources.Strings.GuessedTypes,
         Resources.Strings.ChangesFromAnotherDevice,
         Resources.Strings.ThisVault,
         Resources.Strings.LeftOutOfChecksHeading,
@@ -242,7 +239,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .. Rows.Select(row => new FindingRow(this, Resources.Strings.KeysLeftInNotes, row.Heading, "sticky-note", row, "note:" + row.EntryUuid) { IsMachineName = row.HasOneKey, IsDismissed = row.IsDismissed }),
             .. Reminders.Select(row => new FindingRow(this, ReminderRow.Heading(row.Finding.Reason), row.Entry, row.Icon, row, $"reminder:{row.Finding.Reason}:{row.Finding.EntryUuid}") { IsDismissed = row.IsDismissed }),
             .. LostTags.Select(row => new FindingRow(this, Resources.Strings.ProjectTagsDropped, row.Tag, "tag", row, $"tag:{row.Finding.EntryUuid}:{row.Tag}") { IsMachineName = true, IsDismissed = row.IsDismissed }),
-            .. GuessedFields.Select(row => new FindingRow(this, Resources.Strings.GuessedTypes, $"{row.Entry} · {row.Field}", row.Icon, row, $"guessed:{row.Finding.EntryUuid}:{row.Field}")),
             .. ConflictedCopies.Select(row => new FindingRow(this, Resources.Strings.ChangesFromAnotherDevice, row.Name, "copy", row, "copy:" + row.Path)),
             .. HasFragileKeyFile ? [new FindingRow(this, Resources.Strings.ThisVault, Resources.Strings.KeyFile, "file-key", new VaultFinding(this, IsKeyFile: true), "keyfile") { IsDismissed = FragileKeyFileDismissed }] : Array.Empty<FindingRow>(),
             .. HasWeakKeyDerivation ? [new FindingRow(this, Resources.Strings.ThisVault, Resources.Strings.PasswordProtection, "shield", new VaultFinding(this, IsKeyFile: false), "derivation") { IsDismissed = KeyDerivationDismissed }] : Array.Empty<FindingRow>(),
@@ -306,18 +302,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .OrderBy(group => group.Key)
             .Select(group => new ReminderGroup(ReminderRow.Heading(group.Key), ReminderRow.Reason(group.Key, _expiryDays), [.. group])),
     ];
-
-    /// <summary>Every field whose type keypaste guessed and the person has not confirmed, which an agent now gets without asking.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty))]
-    internal partial IReadOnlyList<GuessedFieldRow> GuessedFields { get; private set; } = [];
-
-    /// <summary>The confirmation a guessed type that gives agents more waits on, or null while none does.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsLoosening))]
-    internal partial LooseningForm? Loosening { get; private set; }
-
-    internal bool ShowsLoosening => Loosening is not null;
 
     /// <summary>Every item left out of Security's checks by its mark in the vault, in one place, each with Put back.</summary>
     [ObservableProperty]
@@ -496,10 +480,10 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         Rows.Count(row => !row.IsDismissed) + LostTags.Count(row => !row.IsDismissed)
         + Passwords.Count(row => !row.IsDismissed && row.Finding.Problem != PasswordProblem.Reused) + Reused().Count(reused => reused.NeedsReview)
         + Reminders.Count(row => !row.IsDismissed) + (HasFragileKeyFile && !FragileKeyFileDismissed ? 1 : 0)
-        + (HasWeakKeyDerivation && !KeyDerivationDismissed ? 1 : 0) + ConflictedCopies.Count + GuessedFields.Count;
+        + (HasWeakKeyDerivation && !KeyDerivationDismissed ? 1 : 0) + ConflictedCopies.Count;
 
     internal bool IsEmpty => Rows.Count == 0 && LostTags.Count == 0 && Passwords.Count == 0 && Reminders.Count == 0 && !HasFragileKeyFile
-        && !HasWeakKeyDerivation && ConflictedCopies.Count == 0 && LeftOutItems.Count == 0 && GuessedFields.Count == 0;
+        && !HasWeakKeyDerivation && ConflictedCopies.Count == 0 && LeftOutItems.Count == 0;
 
     internal bool HasNoteKeys => Rows.Count > 0;
 
@@ -545,7 +529,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             _leftOut = [];
             _strong = new HashSet<string>(StringComparer.Ordinal);
             _reminders = [];
-            _guessed = [];
             _tells = null;
             _kinds = new Dictionary<string, EntryKind>(StringComparer.Ordinal);
             Show();
@@ -609,8 +592,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
                 ItemReminderCheck.Scan(vault, now, expiryDays),
                 SameNameTells.Of(entries),
                 KindsOf(entries),
-                ItemReminderCheck.NextChange(vault, now, expiryDays),
-                GuessedField.Scan(vault, entries, session.ReadAgentRules(vault)));
+                ItemReminderCheck.NextChange(vault, now, expiryDays));
         }
         catch (ObjectDisposedException)
         {
@@ -638,7 +620,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         _leftOut = [.. found.Passwords.Items.Where(item => item.LeftOut)];
         _strong = found.Passwords.StrongUuids;
         _reminders = found.Reminders;
-        _guessed = found.Guessed;
         _tells = found.Tells;
         _kinds = found.Kinds;
         Show();
@@ -669,7 +650,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     private void Show()
     {
         // A lock ends the question, and what a check finds can change what it asked.
-        Loosening = null;
 
         byte[]? key;
         string? keyfile;
@@ -689,7 +669,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             Passwords = [];
             Reminders = [];
             LeftOutItems = [];
-            GuessedFields = [];
             FragileKeyFile = null;
             WeakKeyDerivation = null;
             ConfirmsStrengthen = false;
@@ -732,7 +711,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .ThenBy(row => row.Finding.When ?? DateTimeOffset.MaxValue)
             .ThenBy(row => row.Entry, StringComparer.Ordinal)];
         LeftOutItems = [.. _leftOut.Select(item => new LeftOutRow(this, item)).OrderBy(row => row.Entry, StringComparer.Ordinal)];
-        GuessedFields = [.. _guessed.Select(field => new GuessedFieldRow(this, field))];
         ListFindings();
     }
 
@@ -845,7 +823,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             return string.Empty;
         }
 
-        var listing = ProjectCatalog.Read(vault).Find(stage.Project, stage.Environment);
         var variables = (vault.Fields(row.Keys[0].Finding.Entry) ?? [])
             .Select(field => field.Name)
             .Where(EnvConvention.IsEnvNamedField)
@@ -853,9 +830,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .Select(name => EntryNameSanitizer.Sanitize(name).Text);
-        var joins = UseText.JoinsStage(row.Entry, Shown(stage), string.Join(", ", variables));
-
-        return listing?.IsProtected == true ? joins + " " + Resources.Strings.AgentsAreAskedEveryTimeForAProtectedStage : joins;
+        return UseText.JoinsStage(row.Entry, Shown(stage), string.Join(", ", variables));
     }
 
     /// <summary>Moves an item's ticked keys into fields on it and puts it in the chosen stage, in one revision, and saves.</summary>
@@ -923,66 +898,6 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     /// <summary>Shows the item a reminder names in Items, found again by its UUID.</summary>
     internal void Open(ReminderRow row) => Open(row.Finding.EntryUuid, row.Entry);
-
-    /// <summary>Shows the item a guessed field is on in Items, found again by its UUID.</summary>
-    internal void Open(GuessedFieldRow row) => Open(row.Finding.EntryUuid, row.Entry);
-
-    /// <summary>
-    /// Confirms a guessed field's type as it is, so it is no longer marked guessed, and records it as set in this computer's app, so a
-    /// looser type written there later keeps this one until confirmed again; then checks again. One that gives agents more than the type
-    /// held here is asked about first.
-    /// </summary>
-    internal async Task ConfirmTypeAsync(GuessedFieldRow row, bool confirmed = false)
-    {
-        if (Find(row.Finding.EntryUuid, row.Entry) is not { } name)
-        {
-            return;
-        }
-
-        var field = row.Finding.Field;
-        var type = row.Finding.Type;
-
-        if (!confirmed && TypeLoosening.From(_session, row.Finding.EntryUuid, field, type, type) is { } from)
-        {
-            Loosening = TypeLoosening.Ask(
-                _session,
-                row.Finding.Projects,
-                [(field, from, type)],
-                new RelayCommand(() =>
-                {
-                    Loosening = null;
-                    _ = ConfirmTypeAsync(row, confirmed: true);
-                }),
-                new RelayCommand(() => Loosening = null));
-            return;
-        }
-
-        // Only the type the finding showed is confirmed: one changed since, here or by another program, is checked again instead.
-        var write = await _session.WriteAsync(
-            vault => vault.Fields(name)?.SingleOrDefault(each => each.Name == field) is { IsTypeGuessed: true } held && held.Type == type
-                ? vault.EditItem(name, new ItemEdit { Fields = [new FieldEdit(field, field, Type: type)] })
-                : new ItemEditResult(ItemEditOutcome.Unchanged),
-            edited => edited.Outcome == ItemEditOutcome.Edited,
-            DroppedEdit.Of(_session.Identity, name)).ConfigureAwait(true);
-
-        if (write.Value is { Outcome: ItemEditOutcome.Unchanged })
-        {
-            Tell($"{row.Field} on {row.Entry} changed since this check, so nothing was confirmed. Check its type on the item.");
-            Check();
-            return;
-        }
-
-        if (write.Problem("confirm the type again") is { } problem)
-        {
-            Tell(problem);
-            return;
-        }
-
-        var saved = write.Value?.Name ?? name;
-        var unrecorded = await _session.WritingAsync(() => _session.ConfirmTypes(saved, [(field, type)])).ConfigureAwait(true);
-        Tell(unrecorded ?? $"{row.Field} on {row.Entry} is confirmed as {FieldTypes.Word(type)}. Change its type on the item to have agents asked.", unrecorded is null ? ToastTone.Success : ToastTone.Warning);
-        Check();
-    }
 
     /// <summary>Opens a reminder's page in the browser, which makes the only request; nothing changes at the provider or in the vault.</summary>
     internal async Task OpenPageAsync(ReminderRow row)
@@ -1374,6 +1289,5 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         IReadOnlyList<ItemReminder> Reminders,
         SameNameTells Tells,
         IReadOnlyDictionary<string, EntryKind> Kinds,
-        DateTimeOffset? NextChange,
-        IReadOnlyList<GuessedField> Guessed);
+        DateTimeOffset? NextChange);
 }

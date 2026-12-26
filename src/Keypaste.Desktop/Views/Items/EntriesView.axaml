@@ -1496,26 +1496,26 @@
                   </StackPanel>
                 </Border>
               </Popup>
-              <!-- Type and rules for the field its ⋯ menu opened it from. -->
-              <Popup x:Name="TypeAndRulesPopup"
+              <!-- Type for the field its ⋯ menu opened it from. -->
+              <Popup x:Name="TypePopup"
                      PlacementTarget="{Binding #ItemFields}"
                      Placement="BottomEdgeAlignedRight"
                      IsLightDismissEnabled="True"
                      ShouldUseOverlayLayer="True"
-                     Closed="OnTypeAndRulesClosed">
-                <Border x:Name="TypeAndRules" Classes="popover type-and-rules"
-                        DataContext="{Binding TypeAndRules}" x:DataType="itemsvm:TypeAndRulesViewModel"
-                        AutomationProperties.Name="{x:Static res:Strings.TypeAndRules}"
+                     Closed="OnTypePopoverClosed">
+                <Border x:Name="TypePopover" Classes="popover type-popover"
+                        DataContext="{Binding TypePopover}" x:DataType="itemsvm:TypePopoverViewModel"
+                        AutomationProperties.Name="{x:Static res:Strings.FieldType}"
                         ctl:FormKeys.Cancel="{Binding CloseCommand}">
                   <StackPanel>
                     <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Classes="mono rules-field" Text="{Binding Field}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.TypeAndRules}" VerticalAlignment="Center" />
+                      <TextBlock Classes="mono type-field" Text="{Binding Field}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.FieldType}" VerticalAlignment="Center" />
                     </Grid>
                     <ctl:BoxedTable Classes="in-sheet">
                       <ctl:GroupedRows>
                         <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.FieldType}">
-                          <Button x:Name="TypeAndRulesType" Classes="ghost sm" HorizontalAlignment="Left" IsEnabled="{Binding CanRetype}"
+                          <Button x:Name="TypePopoverType" Classes="ghost sm" HorizontalAlignment="Left" IsEnabled="{Binding CanRetype}"
                                   AutomationProperties.Name="{Binding TypeName}">
                             <StackPanel Classes="mark-words">
                               <ctl:KpIcon Classes="muted small" Icon="eye-off" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
@@ -1532,25 +1532,15 @@
                         </ctl:FieldRow>
                         <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.StartsHiddenLabel}">
                           <ctl:FieldRow.Actions>
-                            <ToggleSwitch x:Name="TypeAndRulesHidden" IsChecked="{Binding StartsHidden, Mode=OneWay}" Command="{Binding HideCommand}" IsEnabled="{Binding CanHide}"
+                            <ToggleSwitch x:Name="TypePopoverHidden" IsChecked="{Binding StartsHidden, Mode=OneWay}" Command="{Binding HideCommand}" IsEnabled="{Binding CanHide}"
                                           OnContent="" OffContent=""
                                           ToolTip.Tip="{Binding HiddenTip}"
                                           AutomationProperties.Name="{x:Static res:Strings.StartsHiddenLabel}"
                                           AutomationProperties.HelpText="{Binding HiddenTip}" />
                           </ctl:FieldRow.Actions>
                         </ctl:FieldRow>
-                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Agents}">
-                          <StackPanel Classes="mark-words" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding AgentsRule}" />
-                            <TextBlock Classes="muted" Text="·" />
-                            <TextBlock Classes="muted" Text="{Binding AgentsWhy}" TextTrimming="CharacterEllipsis" />
-                          </StackPanel>
-                        </ctl:FieldRow>
                       </ctl:GroupedRows>
                     </ctl:BoxedTable>
-                    <TextBlock x:Name="TypeAndRulesAgent" Classes="caption" Text="{Binding AgentLine}" IsVisible="{Binding HasAgentLine}" TextWrapping="Wrap" />
-                    <TextBlock Classes="caption" Text="{Binding Gives}" IsVisible="{Binding HasGives}" TextWrapping="Wrap" />
-                    <Button x:Name="TypeAndRulesLimits" Classes="link" HorizontalAlignment="Left" Content="{x:Static res:Strings.ChangeInAgents}" Command="{Binding LimitsCommand}" />
                   </StackPanel>
                 </Border>
               </Popup>

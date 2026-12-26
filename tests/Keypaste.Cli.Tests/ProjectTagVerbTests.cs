@@ -74,7 +74,7 @@ public sealed class ProjectTagVerbTests : IDisposable
         _harness.AssertExit(ExitCode.Refused, _harness.Run("project", "tag", "billing", "services/Stripe", "--stage", "prod", "--vault", _harness.VaultPath));
 
         var said = _harness.Err.ReplaceLineEndings("\n");
-        Assert.Contains("env:billing:prod puts services/Stripe in billing/prod, a protected stage whose every release is asked live.", said, StringComparison.Ordinal);
+        Assert.Contains("env:billing:prod puts services/Stripe in billing/prod.", said, StringComparison.Ordinal);
         Assert.Contains("Joining billing/prod: STRIPE_SECRET_KEY.", said, StringComparison.Ordinal);
         Assert.True(said.IndexOf("Joining", StringComparison.Ordinal) < said.IndexOf("Cancelled; nothing was written.", StringComparison.Ordinal));
         Assert.Contains("Tag services/Stripe? [y/N] ", _harness.Prompt.PromptsSeen);
@@ -139,7 +139,6 @@ public sealed class ProjectTagVerbTests : IDisposable
 
         Assert.Equal("billing\n  dev\n    services/Stripe\n  prod  protected\n    services/Database\n", Out);
         Assert.Contains("'services/Odd' has the tag 'env:billing:Prod', which puts it in no project", _harness.Err, StringComparison.Ordinal);
-        Assert.Contains("still asked about live", _harness.Err, StringComparison.Ordinal);
     }
 
     [Fact]

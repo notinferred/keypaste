@@ -44,7 +44,6 @@ public sealed class LostProjectTagCheckTests : IDisposable
         Assert.Equal(vault.EntryUuid(_stripe), lost.EntryUuid);
         Assert.Equal("env:billing:prod", lost.Tag);
         Assert.Equal(("billing", "prod"), (lost.Project, lost.Environment));
-        Assert.True(lost.Protects);
         Assert.Equal(_first, lost.LostUtc);
     }
 

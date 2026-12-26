@@ -10,7 +10,7 @@ namespace Keypaste.Desktop.Tests.ViewModels.Items;
 
 /// <summary>
 /// Each field type's row in the item pane: what it shows and holds, which actions it offers, the line saying what agents get, a type
-/// loosened elsewhere waiting for confirmation, Type and rules, and a new field's guessed type.
+/// loosened elsewhere waiting for confirmation, Type, and a new field's guessed type.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class FieldTypeRowsTests : IDisposable
@@ -119,7 +119,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.StartsWith("ssh-ed25519 ", context.Clipboard.Content, StringComparison.Ordinal);
     }
 
-    /// <summary>Starts hidden in Type and rules hides a note and shows it again, whichever kind it is, and no other type's switch can be pressed.</summary>
+    /// <summary>Starts hidden in Type hides a note and shows it again, whichever kind it is, and no other type's switch can be pressed.</summary>
     [Theory]
     [InlineData("Runbook")]
     [InlineData("Notes")]
@@ -133,20 +133,20 @@ public sealed class FieldTypeRowsTests : IDisposable
 
         foreach (var hidden in new[] { true, false })
         {
-            Note().TypeAndRulesCommand!.Execute(null);
-            Assert.True(detail.TypeAndRules!.CanHide);
-            Assert.Equal(!hidden, detail.TypeAndRules.StartsHidden);
-            detail.TypeAndRules.HideCommand!.Execute(null);
+            Note().TypePopoverCommand!.Execute(null);
+            Assert.True(detail.TypePopover!.CanHide);
+            Assert.Equal(!hidden, detail.TypePopover.StartsHidden);
+            detail.TypePopover.HideCommand!.Execute(null);
             Eventually.Holds(() => Note().StartsHidden == hidden, TimeSpan.FromSeconds(10), "the note's switch did not take");
 
-            Assert.Null(detail.TypeAndRules);
+            Assert.Null(detail.TypePopover);
             Assert.Equal(hidden ? string.Empty : lines, Note().DisplayValue);
             Assert.Equal(hidden ? lines : null, Note().RevealSource?.Reveal());
         }
 
-        Row(detail, "Region").TypeAndRulesCommand.Execute(null);
-        Assert.False(detail.TypeAndRules!.CanHide);
-        Assert.False(string.IsNullOrEmpty(detail.TypeAndRules.HiddenTip));
+        Row(detail, "Region").TypePopoverCommand.Execute(null);
+        Assert.False(detail.TypePopover!.CanHide);
+        Assert.False(string.IsNullOrEmpty(detail.TypePopover.HiddenTip));
     }
 
     /// <summary>A field keypaste only guessed is a Note is masked until the person makes it one, by the type menu or by turning Starts hidden off.</summary>
@@ -168,16 +168,16 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Equal(string.Empty, guessed.DisplayValue);
         Assert.Equal(_note, guessed.RevealSource!.Reveal());
 
-        guessed.TypeAndRulesCommand.Execute(null);
-        Assert.True(detail.TypeAndRules!.StartsHidden);
+        guessed.TypePopoverCommand.Execute(null);
+        Assert.True(detail.TypePopover!.StartsHidden);
 
         if (byTheSwitch)
         {
-            detail.TypeAndRules.HideCommand!.Execute(null);
+            detail.TypePopover.HideCommand!.Execute(null);
         }
         else
         {
-            var note = detail.TypeAndRules.Menu.Options.Single(option => option.Type == FieldType.Note);
+            var note = detail.TypePopover.Menu.Options.Single(option => option.Type == FieldType.Note);
             note.Command.Execute(note);
         }
 
@@ -202,8 +202,8 @@ public sealed class FieldTypeRowsTests : IDisposable
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var detail = context.Open(_item);
         var revisions = context.Vault.ReadHistory(_item)!.Count;
-        Row(detail, name).TypeAndRulesCommand.Execute(null);
-        detail.TypeAndRules!.HideCommand!.Execute(null);
+        Row(detail, name).TypePopoverCommand.Execute(null);
+        detail.TypePopover!.HideCommand!.Execute(null);
 
         Eventually.Holds(() => !Row(detail, name).StartsHidden, TimeSpan.FromSeconds(10), "one turn did not show the note");
         Assert.Equal(_note, Row(detail, name).DisplayValue);
@@ -262,15 +262,15 @@ public sealed class FieldTypeRowsTests : IDisposable
                 return;
             }
 
-            Row(detail, "Config").TypeAndRulesCommand.Execute(null);
+            Row(detail, "Config").TypePopoverCommand.Execute(null);
 
             if (way == "switch")
             {
-                detail.TypeAndRules!.HideCommand!.Execute(null);
+                detail.TypePopover!.HideCommand!.Execute(null);
             }
             else
             {
-                Choose(detail.TypeAndRules!.Menu);
+                Choose(detail.TypePopover!.Menu);
             }
         }
 
@@ -297,8 +297,8 @@ public sealed class FieldTypeRowsTests : IDisposable
 
         foreach (var hidden in new[] { true, false })
         {
-            Row(detail, "Address").TypeAndRulesCommand.Execute(null);
-            detail.TypeAndRules!.HideCommand!.Execute(null);
+            Row(detail, "Address").TypePopoverCommand.Execute(null);
+            detail.TypePopover!.HideCommand!.Execute(null);
             Eventually.Holds(() => Row(detail, "Address").StartsHidden == hidden, TimeSpan.FromSeconds(10), "Starts hidden did not change");
             Assert.True(Row(detail, "Address").IsTypeGuessed);
         }
@@ -406,22 +406,21 @@ public sealed class FieldTypeRowsTests : IDisposable
     }
 
     [Fact]
-    public void Type_and_rules_says_the_types_default_and_retyping_saves_and_records_it()
+    public void The_types_popover_shows_the_type_and_retyping_saves_and_records_it()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var detail = context.Open(_item);
 
-        Row(detail, "Region").TypeAndRulesCommand.Execute(null);
-        var popover = detail.TypeAndRules!;
+        Row(detail, "Region").TypePopoverCommand.Execute(null);
+        var popover = detail.TypePopover!;
         Assert.Equal(FieldType.Text, popover.Type);
         Assert.False(popover.StartsHidden);
-        Assert.Equal(Resources.Strings.AllowedLogged, popover.AgentsRule);
 
         var secret = popover.Menu.Options.Single(option => option.Type == FieldType.Secret);
         secret.Command.Execute(secret);
-        Eventually.Holds(() => Row(detail, "Region").Type == FieldType.Secret, TimeSpan.FromSeconds(10), "the type chosen in Type and rules was not saved");
+        Eventually.Holds(() => Row(detail, "Region").Type == FieldType.Secret, TimeSpan.FromSeconds(10), "the type chosen in Type was not saved");
 
-        Assert.Null(detail.TypeAndRules);
+        Assert.Null(detail.TypePopover);
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "Region", Type: FieldType.Secret, IsProtected: true });
     }
 
@@ -574,28 +573,28 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Equal("Work/github › GITHUB_TOKEN", Row(detail, "GH_TOKEN").ReferenceText);
     }
 
-    /// <summary>A Private key made Text in Type and rules waits on the rules' sheet, which names what agents then get; Cancel keeps the type.</summary>
+    /// <summary>A Private key made Text in Type waits on a sheet that names what agents then get; Cancel keeps the type.</summary>
     [Fact]
     public void Retyping_a_private_key_as_text_asks_first_and_Cancel_keeps_it()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var detail = context.Open(_item);
 
-        Row(detail, "SSH key").TypeAndRulesCommand.Execute(null);
-        var text = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Text);
+        Row(detail, "SSH key").TypePopoverCommand.Execute(null);
+        var text = detail.TypePopover!.Menu.Options.Single(option => option.Type == FieldType.Text);
         text.Command.Execute(text);
 
         var sheet = detail.Loosening!;
         Assert.Contains("SSH key", sheet.Statement, StringComparison.Ordinal);
-        Assert.Contains("without asking", sheet.Statement, StringComparison.Ordinal);
+        Assert.Contains("every agent is asked before it gets SSH key", sheet.Statement, StringComparison.Ordinal);
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "SSH key", Type: FieldType.PrivateKey });
 
         sheet.Cancel.Execute(null);
         Assert.Null(detail.Loosening);
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "SSH key", Type: FieldType.PrivateKey });
 
-        Row(detail, "SSH key").TypeAndRulesCommand.Execute(null);
-        text = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Text);
+        Row(detail, "SSH key").TypePopoverCommand.Execute(null);
+        text = detail.TypePopover!.Menu.Options.Single(option => option.Type == FieldType.Text);
         text.Command.Execute(text);
         var rebuilt = false;
         detail.FieldRebuilt += _ => Volatile.Write(ref rebuilt, true);
@@ -604,6 +603,22 @@ public sealed class FieldTypeRowsTests : IDisposable
         // After its save the retype records the confirmed type in the home folder, which Dispose deletes, so the test waits for both.
         Eventually.Holds(() => Volatile.Read(ref rebuilt), TimeSpan.FromSeconds(10), "the confirmed type was not saved and recorded");
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "SSH key", Type: FieldType.Text });
+    }
+
+    /// <summary>A Private key's row and the question name the agent that gets the most, not only what all agents get.</summary>
+    [Fact]
+    public void What_is_set_for_one_agent_is_said_with_its_name()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        TempVault.Sets(context.Vault, rules => rules.Letting(FieldType.PrivateKey, "claude-code").Letting(FieldType.Text, "claude-code"), _directory);
+        var detail = context.Open(_item);
+        Assert.Equal("claude-code can get its value: you allowed it in keypaste.", Row(detail, "SSH key").AgentsGet);
+
+        Row(detail, "API token").TypePopoverCommand.Execute(null);
+        var text = detail.TypePopover!.Menu.Options.Single(option => option.Type == FieldType.Text);
+        text.Command.Execute(text);
+
+        Assert.StartsWith("As Text, claude-code gets API token without asking", detail.Loosening!.Statement, StringComparison.Ordinal);
     }
 
     /// <summary>In Edit, a saved hidden field given a readable type keeps its value out of the text box until it is saved, and one given a hidden type hides at once.</summary>
@@ -656,19 +671,6 @@ public sealed class FieldTypeRowsTests : IDisposable
 
         Assert.False(detail.IsEditing);
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "SSH key", Type: FieldType.Text });
-    }
-
-    /// <summary>Type and rules names the agent a rule gives the most, not only what the rule for every agent says (SECURITY guarantee 4).</summary>
-    [Fact]
-    public void Type_and_rules_names_the_agent_a_rule_gives_the_most()
-    {
-        var rules = Core.Agents.AgentRules.Defaults with { Agents = [new Core.Agents.KnownAgent("claude-code", null)] };
-        rules = rules.Setting(new Core.Agents.TypeRule(new Core.Agents.RuledType(FieldType.Secret), "claude-code", false, null, Core.Agents.AccessRule.Allow), Core.Agents.AccessRule.Allow, confirmed: true);
-
-        var popover = new TypeAndRulesViewModel("API token", FieldType.Secret, false, rules, [], true, _ => { }, () => { }, () => { }) { StartsHidden = true };
-
-        Assert.Equal(Resources.Strings.AllowedLogged, popover.AgentsRule);
-        Assert.Equal("claude-code gets the value without asking.", popover.AgentLine);
     }
 
     private static EntryFieldRow Row(EntryDetailViewModel detail, string name) => detail.Fields.Single(row => row.Name == name);

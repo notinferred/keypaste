@@ -27,11 +27,11 @@ public sealed class ItemFieldFocusTests
         var detail = Open(shell).Detail!;
         var row = ItemEditTests.FieldRowOf(shell, "Region");
         Assert.True(row.Focus(NavigationMethod.Tab));
-        Assert.IsType<EntryFieldRow>(row.DataContext).TypeAndRulesCommand.Execute(null);
+        Assert.IsType<EntryFieldRow>(row.DataContext).TypePopoverCommand.Execute(null);
         shell.Settle();
 
-        var picker = shell.Named<Button>("TypeAndRulesType");
-        var option = detail.TypeAndRules!.Menu.Options.Single(choice => choice.Type == type);
+        var picker = shell.Named<Button>("TypePopoverType");
+        var option = detail.TypePopover!.Menu.Options.Single(choice => choice.Type == type);
         shell.Tap(picker);
         var menu = Assert.IsAssignableFrom<PopupFlyoutBase>(picker.Flyout);
         var button = Menus.Presenter(menu).GetVisualDescendants().OfType<Button>().Single(child => ReferenceEquals(child.DataContext, option));
@@ -68,8 +68,8 @@ public sealed class ItemFieldFocusTests
         var next = entries.Rows.Single(item => item.Title == "github");
         // Switch after the write, before the view's posted focus move runs.
         detail.FieldRebuilt += _ => entries.Selected = next;
-        detail.Fields.Single(field => field.Name == "Region").TypeAndRulesCommand.Execute(null);
-        var option = detail.TypeAndRules!.Menu.Options.Single(choice => choice.Type == FieldType.Secret);
+        detail.Fields.Single(field => field.Name == "Region").TypePopoverCommand.Execute(null);
+        var option = detail.TypePopover!.Menu.Options.Single(choice => choice.Type == FieldType.Secret);
         option.Command.Execute(option);
         Eventually.Holds(() =>
         {
@@ -94,9 +94,9 @@ public sealed class ItemFieldFocusTests
         {
             var row = RowOf(shell, name);
             Assert.True(row.Focus(NavigationMethod.Tab));
-            Assert.IsAssignableFrom<ItemField>(row.DataContext).TypeAndRulesCommand!.Execute(null);
+            Assert.IsAssignableFrom<ItemField>(row.DataContext).TypePopoverCommand!.Execute(null);
             shell.Settle();
-            var toggle = shell.Named<ToggleSwitch>("TypeAndRulesHidden");
+            var toggle = shell.Named<ToggleSwitch>("TypePopoverHidden");
             Assert.True(toggle.IsEffectivelyEnabled);
             Assert.Equal(!hidden, toggle.IsChecked);
             shell.Tap(toggle);
@@ -106,7 +106,7 @@ public sealed class ItemFieldFocusTests
                 return Assert.IsAssignableFrom<ItemField>(RowOf(shell, name).DataContext).StartsHidden == hidden;
             }, TimeSpan.FromSeconds(5), "the note's switch was not saved");
 
-            Assert.Null(detail.TypeAndRules);
+            Assert.Null(detail.TypePopover);
             Assert.True(RowOf(shell, name).IsKeyboardFocusWithin);
             var cell = Assert.Single(RowOf(shell, name).GetVisualDescendants().OfType<CopyableValue>());
             Assert.Equal(hidden, cell.Masked);
@@ -138,9 +138,9 @@ public sealed class ItemFieldFocusTests
             File.SetAttributes(path, attributes | FileAttributes.ReadOnly);
             var detail = Open(shell).Detail!;
             Assert.True(detail.IsReadOnlyVault);
-            Assert.IsType<EntryFieldRow>(RowOf(shell, "Instructions").DataContext).TypeAndRulesCommand.Execute(null);
+            Assert.IsType<EntryFieldRow>(RowOf(shell, "Instructions").DataContext).TypePopoverCommand.Execute(null);
             shell.Settle();
-            Assert.False(shell.Named<ToggleSwitch>("TypeAndRulesHidden").IsEffectivelyEnabled);
+            Assert.False(shell.Named<ToggleSwitch>("TypePopoverHidden").IsEffectivelyEnabled);
             Assert.Equal(_lines, Assert.IsType<EntryFieldRow>(RowOf(shell, "Instructions").DataContext).DisplayValue);
         }
         finally

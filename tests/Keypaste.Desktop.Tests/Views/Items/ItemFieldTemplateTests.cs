@@ -257,8 +257,8 @@ public sealed class ItemFieldTemplateTests
         var entries = Open(shell);
         var detail = entries.Detail!;
         var field = detail.ListedFields.Single(listed => listed.Name == "Alias");
-        field.TypeAndRulesCommand.Execute(null);
-        var rules = detail.TypeAndRules!;
+        field.TypePopoverCommand.Execute(null);
+        var rules = detail.TypePopover!;
         OffersNeither(rules.Menu);
         rules.CloseCommand.Execute(null);
 

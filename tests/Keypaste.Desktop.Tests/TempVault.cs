@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Home;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 
 namespace Keypaste.Desktop.Tests;
@@ -51,24 +52,48 @@ internal sealed class TempVault : IDisposable
     /// <param name="agents">The agents' names.</param>
     internal static void Sees(Vault vault, params string[] agents)
     {
-        var home = System.IO.Path.GetDirectoryName(vault.Path)!;
-        var file = AgentRulesFile.For(home, VaultIdentity.Of(home, vault.Path));
-        var sealer = new SealedAgentRules(file, () => vault, edit =>
+        Sets(vault, Connected);
+
+        AgentRules Connected(AgentRules rules) => agents.Aggregate(rules, (known, agent) => known.Connecting(agent)) with
+        {
+            Sentences = rules.Sentences with { Seen = [.. rules.Sentences.Seen, new SightSentence(AccessStatement.NewId(), Who.AllAgents, AccessPlace.Everywhere, Sight.Shown)] },
+        };
+    }
+
+    /// <summary>Changes what is set for agents in a vault, in the home the tests' sessions read, sealed as its owner seals it.</summary>
+    /// <param name="vault">The vault, whose directory is the home unless one is named.</param>
+    /// <param name="change">The change.</param>
+    /// <param name="home">The home, or null for the vault's directory.</param>
+    internal static void Sets(Vault vault, Func<AgentRules, AgentRules> change, string? home = null)
+    {
+        home ??= System.IO.Path.GetDirectoryName(vault.Path)!;
+        var sealer = new SealedAgentRules(AgentRulesFile.For(home, VaultIdentity.Of(home, vault.Path)), () => vault, edit =>
         {
             edit(vault);
             vault.Save();
             return AgentSave.Saved;
         });
 
-        if (!sealer.TryChange(Connected, out var problem))
+        if (!sealer.TryChange(change, out var problem))
         {
             throw new InvalidOperationException(problem);
         }
+    }
 
-        AgentRules Connected(AgentRules rules) => agents.Aggregate(rules, (known, agent) => known.Connecting(agent)) with
+    /// <summary>Refuses agents everything of one environment, which gets its IDs with it.</summary>
+    /// <param name="vault">The vault, whose directory is the home.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="environment">The environment.</param>
+    internal static void Refuses(Vault vault, string project, string environment)
+    {
+        ProjectRecords.EnsurePlace(vault, project, environment);
+        vault.Save();
+        Sets(vault, rules =>
         {
-            Sentences = rules.Sentences with { Seen = [.. rules.Sentences.Seen, new SightSentence(AccessStatement.NewId(), Who.AllAgents, AccessPlace.Everywhere, Sight.Shown)] },
-        };
+            var linked = LinkedAccess.Read(vault, VaultIdentity.Of(System.IO.Path.GetDirectoryName(vault.Path)!, vault.Path), rules.Sentences);
+            var place = linked.PlaceNamed(project, environment);
+            return rules with { Sentences = linked.With(new AccessSentence(AccessStatement.NewId(), Who.AllAgents, AccessActions.Read, new AccessPlace { Vault = linked.Vault, Project = place.ProjectId, Stage = place.EnvironmentId }, null, AccessRule.Block)) };
+        });
     }
 
     /// <summary>Writes this vault's agent rules file in the fixture's home as a program other than keypaste would.</summary>

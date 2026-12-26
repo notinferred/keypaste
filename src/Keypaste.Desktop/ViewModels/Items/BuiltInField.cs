@@ -26,7 +26,7 @@ internal sealed class BuiltInField : ItemField
         Type = _storedName is null ? FieldType.OneTimeCode
             : FieldTypes.OfStandard(_storedName) ?? throw new ArgumentOutOfRangeException(nameof(part));
 
-        TypeAndRulesCommand = part == NewItemField.Notes ? new RelayCommand(() => Owner.OpenTypeAndRules(this), () => ShowsValue) : null;
+        TypePopoverCommand = part == NewItemField.Notes ? new RelayCommand(() => Owner.OpenTypePopover(this), () => ShowsValue) : null;
         Refresh();
     }
 
@@ -108,7 +108,7 @@ internal sealed class BuiltInField : ItemField
 
     internal override ICommand? ClickCommand => Part == NewItemField.Url && ShowsValue ? Owner.OpenUrlCommand : null;
 
-    internal override RelayCommand? TypeAndRulesCommand { get; }
+    internal override RelayCommand? TypePopoverCommand { get; }
 
     internal override EntryTotpRow? Code => Part == NewItemField.OneTimeCode ? Owner.Totp : null;
 

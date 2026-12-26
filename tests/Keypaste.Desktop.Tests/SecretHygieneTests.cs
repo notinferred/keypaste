@@ -888,7 +888,7 @@ public sealed class SecretHygieneTests
         Assert.Empty(detail.SaveLines);
     }
 
-    /// <summary>A hidden note, Type and rules and the one-time code sheet's code hold nothing once the vault locks.</summary>
+    /// <summary>A hidden note, Type and the one-time code sheet's code hold nothing once the vault locks.</summary>
     [Fact]
     public void A_lock_takes_a_hidden_note_type_and_rules_and_a_setup_code()
     {
@@ -903,7 +903,7 @@ public sealed class SecretHygieneTests
         var token = detail.Fields.Single(field => field.Name == "API_TOKEN");
 
         Assert.Equal(SentinelFieldValue, token.Reveal());
-        detail.OpenTypeAndRules(token);
+        detail.OpenTypePopover(token);
         detail.BeginSetTotpCommand.Execute(null);
 
         foreach (var c in "JBSWY3DPEHPK3PXP")
@@ -917,7 +917,7 @@ public sealed class SecretHygieneTests
         shell.Dispose();
 
         Assert.Null(token.Reveal());
-        Assert.Null(detail.TypeAndRules);
+        Assert.Null(detail.TypePopover);
         Assert.Equal(string.Empty, detail.SetupCode);
         Assert.All(Surface(detail), text => Assert.DoesNotContain(SentinelFieldValue, text, StringComparison.Ordinal));
     }

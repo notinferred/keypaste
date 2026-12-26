@@ -172,16 +172,11 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
             return
             [
                 $"{tags} puts {entry} in no project: {problem}.",
-                Read.Protects
-                    ? Adding
-                        ? "While the item carries it, every agent request for the item is asked live."
-                        : "It stops making agent requests for the item ask live, unless another tag still does."
-                    : Adding ? "It changes no stage." : "Removing it changes no stage.",
+                Adding ? "It changes no stage." : "Removing it changes no stage.",
             ];
         }
 
         var environment = EntryNameSanitizer.SanitizePath(Environment!).Text;
-        var protectedNote = Read.Protects ? ", a protected stage whose every release is asked live" : string.Empty;
 
         if (!Moves)
         {
@@ -196,8 +191,8 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
         return
         [
             Adding
-                ? $"{tags} puts {entry} in {environment}{protectedNote}."
-                : $"Removing {tags} takes {entry} out of {environment}{protectedNote}.",
+                ? $"{tags} puts {entry} in {environment}."
+                : $"Removing {tags} takes {entry} out of {environment}.",
             FieldNames is { } names
                 ? $"{(Adding ? "Joining" : "Leaving")} {environment}: {names}."
                 : $"None of its fields is a variable, so no key {(Adding ? "joins" : "leaves")} {environment}.",

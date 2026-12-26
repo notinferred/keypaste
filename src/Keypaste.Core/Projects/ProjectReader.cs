@@ -53,10 +53,9 @@ public static class ProjectReader
         return [.. pairs.Select(pair => new StageComparison(pair.A, pair.B, EnvDiff.Compare(matrix, pair.A, pair.B)))];
     }
 
-    /// <summary>A tag that starts like a project tag and is ignored, and whether it still protects its item.</summary>
+    /// <summary>A tag that starts like a project tag and is ignored.</summary>
     private static string Sentence(ProjectTagProblem problem) =>
-        Shown($"'{(problem.Entry.GroupPath.Length == 0 ? problem.Entry.Title : $"{problem.Entry.GroupPath}/{problem.Entry.Title}")}' has the tag '{problem.Tag}', which puts it in no project: {problem.Problem}"
-            + (problem.Protects ? "; every release of the item is still asked about live" : string.Empty));
+        Shown($"'{(problem.Entry.GroupPath.Length == 0 ? problem.Entry.Title : $"{problem.Entry.GroupPath}/{problem.Entry.Title}")}' has the tag '{problem.Tag}', which puts it in no project: {problem.Problem}");
 
     private static string Shown(string text) => EntryNameSanitizer.SanitizeProse(text, 512).Text;
 }

@@ -1315,7 +1315,7 @@ public sealed class ItemEditTests
 
         MakePlain(token);
         detail.SaveCommand.Press();
-        detail.Loosening!.Confirm.Press();
+        Assert.Null(detail.Loosening);
         shell.Settle();
         Assert.True(detail.IsConfirmingSave);
         detail.SaveCommand.Press();
@@ -1359,7 +1359,7 @@ public sealed class ItemEditTests
     [InlineData(true)]
     public Task A_new_type_change_needs_its_own_confirmation_in_the_same_edit(bool reuseName) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell(seed: vault => vault.SetFields(_github, [new FieldWrite("Second", "example", Type: FieldType.Secret)]));
+        using var shell = new RenderedShell(seed: vault => vault.SetFields(_github, [new FieldWrite("API_TOKEN", "example", Type: FieldType.PrivateKey), new FieldWrite("Second", "example", Type: FieldType.PrivateKey)]));
         var detail = OpenGithub(shell).Detail!;
         detail.EditCommand.Press();
         shell.Settle();

@@ -147,7 +147,7 @@ internal static partial class ScreenDrawing
                 Fields = [.. sample.Fields!.Select(field => field.Hover ? field with { Type = nameof(FieldType.Secret) } : field)],
                 Tables = [.. sample.Tables!.TakeWhile(row => !row.StartsWith("Type | ", StringComparison.Ordinal))],
             },
-            Show: drawing => drawing.Entries.Detail!.Fields.Single(row => row.Name == drawing.Sample.Fields!.Single(field => field.Hover).Name).TypeAndRulesCommand.Execute(null)),
+            Show: drawing => drawing.Entries.Detail!.Fields.Single(row => row.Name == drawing.Sample.Fields!.Single(field => field.Hover).Name).TypePopoverCommand.Execute(null)),
         ["A10-login-item--supplied"] = new(sample => sample with { Tables = [.. sample.Tables!.Where(row => !row.StartsWith("Supplied by", StringComparison.Ordinal))] }, MarkSupplied),
         ["A10-login-item--generated-passwords"] = new(KeepGenerated),
         ["A13-search--variable-found"] = new(FoundAlone, KeepVariables, OpenVariable),

@@ -371,20 +371,35 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>
     /// The project environments an entry's own tags put it in, each saying whether an agent gets its variables
-    /// only once a person answers, by this computer's rules.
+    /// only once a person answers, by what is set on this computer.
     /// </summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="entry">The entry.</param>
     /// <returns>The environments, empty for an entry in no project, or null when no entry answers to the name.</returns>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal IReadOnlyList<EntryEnvironment>? ReadEnvironments(Vault vault, EntryName entry) =>
-        EntryEnvironment.Read(vault, entry, RulesOf(vault), Clock);
+        EntryEnvironment.Read(vault, entry, RulesOf(vault).TryRead(out _, out _) ? ReadAccess(vault) : null, Clock);
 
     /// <summary>This computer's agent rules for the open vault, read only; the defaults when none can be read, since agents are then refused every value.</summary>
     /// <param name="vault">The open vault, whose record seals them.</param>
     /// <returns>The rules.</returns>
     internal Core.Agents.AgentRules ReadAgentRules(Vault vault) =>
         RulesOf(vault).TryRead(out var rules, out _) ? rules : Core.Agents.AgentRules.Defaults;
+
+    /// <summary>What is set for agents in the open vault, read against its items; null when keypaste can't say which vault it is.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <returns>It.</returns>
+    internal Core.Agents.LinkedAccess? ReadAccess(Vault vault) =>
+        Identity is { } identity ? Core.Agents.LinkedAccess.Read(vault, identity, ReadAgentRules(vault).Sentences) : null;
+
+    /// <summary>The items agents may do more with once they are out of environments.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="leaving">Each item and the tags it loses.</param>
+    /// <returns>Those items.</returns>
+    internal IReadOnlyList<EntryName> LooserOnceOut(Vault vault, IReadOnlyList<ProjectTagged> leaving) =>
+        leaving.Count > 0 && ReadAccess(vault) is { } access
+            ? [.. leaving.Where(item => Core.Agents.AgentGain.IsByLeaving(access, vault, item, Clock.GetUtcNow())).Select(item => item.Entry)]
+            : [];
 
     private Core.Agents.IAgentRules RulesOf(Vault vault) => RulesOf(vault, Identity);
 
