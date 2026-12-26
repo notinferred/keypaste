@@ -1140,6 +1140,43 @@ public sealed partial class SessionBrowsersTests
         Assert.Equal("the username or password holds a character keypaste can't store, on https://shop.example:443", _log.Lines()[^1].GetProperty("reason").GetString());
     }
 
+    [Fact]
+    public async Task Half_an_emoji_sent_over_the_link_saves_nothing_and_never_another_text()
+    {
+        var shop = AddLogin("web", "Shop", "dana", "kept", "https://shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var updated = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Update, "dana", "p\uD83Dw") with { Uuid = shop }, Token);
+        var saved = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "sam\uDE00", "pw"), Token);
+        var mailed = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "sam", "pw") with { Email = "sam\uD83D@mail.example" }, Token);
+
+        Assert.Equal((BrowserOutcome.Refused, BrowserSaveReply.NotStorable), (updated?.Outcome, updated?.Reason));
+        Assert.Equal((BrowserOutcome.Refused, BrowserSaveReply.NotStorable), (saved?.Outcome, saved?.Reason));
+        Assert.Equal(BrowserOutcome.Refused, mailed?.Outcome);
+        var entry = Assert.Single(_vault.ReadEntries());
+        Assert.Equal(("dana", "kept"), (entry.Username, entry.Password));
+        Assert.Equal(BrowserOutcome.Done, (await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Save, "sam", "\U0001F600"), Token))?.Outcome);
+    }
+
+    /// <summary>The page's rules here make about half of what the generator gives hold <c>%word%</c>, which keypaste refuses to save.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("password length=40 lower symbols")]
+    public async Task A_password_made_for_a_page_is_never_one_keypaste_refuses_to_save(string? settings)
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        for (var made = 0; made < OwnerPairings.GenerationsPerPairing; made++)
+        {
+            var reply = await link.GenerateAsync(Generate("https://shop.example/") with { Settings = settings, PasswordRules = "minlength: 40; maxlength: 40; required: lower; required: [%];" }, Token);
+
+            Assert.Equal((BrowserOutcome.Done, 40), (reply?.Outcome, reply?.Password.Length));
+            Assert.False(KeePassPlaceholders.StandsForAnotherValue(reply!.Password));
+        }
+    }
+
     public static TheoryData<BrowserWrite, string, string?> PagesWithNoWebAddress()
     {
         TheoryData<BrowserWrite, string, string?> rows = [];

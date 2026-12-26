@@ -166,7 +166,7 @@ internal sealed class Relay : IAsyncDisposable
             return Error(action, ExtensionError.ClientPublicKeyNotReceived);
         }
 
-        if (!TryOpen(outer, _keys, _extensionKey, out var replyNonce, out var inner))
+        if (!TryOpen(outer, _keys, _extensionKey, out var replyNonce, out var inner, out var broken))
         {
             return Error(action, ExtensionError.CannotDecryptMessage);
         }
@@ -174,6 +174,13 @@ internal sealed class Relay : IAsyncDisposable
         if (inner.GetValueOrDefault("action") != action)
         {
             return Error(action, ExtensionError.IncorrectAction);
+        }
+
+        if (broken.Count > 0)
+        {
+            return action == SetLogin && broken.TrueForAll(name => name is "login" or "password")
+                ? Error(action, ExtensionError.ActionCancelledOrDenied, words: BrowserSaveReply.NotStorable)
+                : Error(action, ExtensionError.CannotDecryptMessage);
         }
 
         var knock = outer.GetValueOrDefault("triggerUnlock") == True;
@@ -227,17 +234,20 @@ internal sealed class Relay : IAsyncDisposable
 
     /// <summary>
     /// Opens a request's box, refusing a nonce the session has used or whose increment it has, and reads its string
-    /// members; every other member, the extension's other pairings' keys among them, goes no further.
+    /// members; every other member, the extension's other pairings' keys among them, goes no further. The names of the members that
+    /// hold no whole text, such as half an emoji from a page's field, come apart, so they are refused and never read as another text.
     /// </summary>
     private bool TryOpen(
         Dictionary<string, string> outer,
         BoxKeyPair keys,
         byte[] extensionKey,
         [NotNullWhen(true)] out byte[]? replyNonce,
-        [NotNullWhen(true)] out Dictionary<string, string>? inner)
+        [NotNullWhen(true)] out Dictionary<string, string>? inner,
+        out List<string> broken)
     {
         replyNonce = null;
         inner = null;
+        broken = [];
 
         if (!TryBase64(outer.GetValueOrDefault("nonce"), NaclBox.NonceLength, out var nonce)
             || !TryBase64(outer.GetValueOrDefault("message"), null, out var box)
@@ -249,7 +259,7 @@ internal sealed class Relay : IAsyncDisposable
 
         try
         {
-            inner = Strings(opened);
+            inner = Strings(opened, broken);
         }
         finally
         {
@@ -1445,8 +1455,11 @@ internal sealed class Relay : IAsyncDisposable
         }
     }
 
-    /// <summary>The string members of a JSON object, or null when the bytes are not one; a member named twice refuses it.</summary>
-    private static Dictionary<string, string>? Strings(ReadOnlyMemory<byte> json)
+    /// <summary>
+    /// The string members of a JSON object, or null when the bytes are not one; a member named twice refuses it, and so does one that
+    /// holds no whole text, unless <paramref name="broken"/> takes its name.
+    /// </summary>
+    private static Dictionary<string, string>? Strings(ReadOnlyMemory<byte> json, List<string>? broken = null)
     {
         try
         {
@@ -1461,15 +1474,26 @@ internal sealed class Relay : IAsyncDisposable
 
             foreach (var member in document.RootElement.EnumerateObject())
             {
-                if (member.Value.ValueKind == JsonValueKind.String)
+                var name = member.Name;
+
+                if (member.Value.ValueKind != JsonValueKind.String)
                 {
-                    strings[member.Name] = member.Value.GetString()!;
+                    continue;
+                }
+
+                try
+                {
+                    strings[name] = member.Value.GetString()!;
+                }
+                catch (InvalidOperationException) when (broken is not null)
+                {
+                    broken.Add(name);
                 }
             }
 
             return strings;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return null;
         }

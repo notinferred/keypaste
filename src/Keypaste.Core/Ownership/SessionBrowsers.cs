@@ -1348,9 +1348,19 @@ public sealed class SessionBrowsers : IBrowserRequests
         }
 
         using var value = new SecretBuffer();
-        PasswordGenerator.Append(recipe, value);
+        Make(SecretRecipe.For(recipe), value);
         var (kept, refusal) = Keep(value, browser, pairing.Id, origin, source);
         return kept is null ? refusal! : new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = new string(value.Value), Generated = kept };
+    }
+
+    /// <summary>Generates a password keypaste would also save, since chance can spell what it refuses, such as <c>%word%</c>. A page whose rules leave hardly anything else gets the last try.</summary>
+    private static void Make(SecretRecipe recipe, SecretBuffer value)
+    {
+        for (var tries = 0; tries == 0 || (tries < 100 && KeePassPlaceholders.StandsForAnotherValue(new string(value.Value))); tries++)
+        {
+            value.Clear();
+            PasswordGenerator.Append(recipe, value);
+        }
     }
 
     /// <summary>Makes a password from the person's choices and the site's rules, and holds it unwritten and unrecorded until <see cref="Use"/>.</summary>
@@ -1377,7 +1387,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 #pragma warning disable CA2000
         var held = new HeldPassword(Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), pairing, origin, _vault.Key, source, new SecretBuffer(), now);
 #pragma warning restore CA2000
-        PasswordGenerator.Append(recipe, held.Value);
+        Make(recipe, held.Value);
         var reply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty)
         {
             Password = new string(held.Value.Value),
@@ -1536,7 +1546,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (request.Email is { } email && !LoginEmail.IsAddress(email))
         {
-            return RefuseWrite(page, BrowserAct.Save, AuditMethod.InvalidRequest, "the email sent with the login isn't an email address", null);
+            return RefuseWrite(page, BrowserAct.Save, AuditMethod.InvalidRequest, BrowserSaveReply.NotAnEmail, null);
         }
 
         return request.Write switch

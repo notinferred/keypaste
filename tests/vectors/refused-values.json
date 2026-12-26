@@ -53,7 +53,10 @@
         "{PICKCHARS}",
         "{PICKCHARS:Password:C=3}",
         "{PICKPASSWORDCHARS3}",
-        "{PICKFIELD}"
+        "{PICKFIELD}",
+        "{GROUP}",
+        "%API_KEY%",
+        "a\u0001b"
     ],
     "allowed": [
         "",

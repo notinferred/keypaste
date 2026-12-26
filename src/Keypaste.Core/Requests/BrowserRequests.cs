@@ -524,6 +524,9 @@ public sealed record BrowserSaveReply(BrowserOutcome Outcome, string Reason)
     /// <summary>The refusal of a username or password holding a character the vault's format can't keep.</summary>
     public const string NotStorable = "keypaste can't save this username or password, because it holds a character keypaste can't store. Choose one without that character on the site, then save it again.";
 
+    /// <summary>The refusal of an email that isn't an address.</summary>
+    internal const string NotAnEmail = "the email sent with the login isn't an email address";
+
     /// <summary>What was written.</summary>
     public BrowserWritten Written { get; init; }
 

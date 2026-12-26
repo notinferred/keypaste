@@ -471,6 +471,33 @@ public sealed class ApproverBrowserProtocolTests
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(question), out BrowserListRequest? _));
     }
 
+    /// <summary>JSON can write half of an emoji's two UTF-16 units, which is no text: read as something near it, a login would be saved with another password.</summary>
+    [Theory]
+    [InlineData("hunter2", "hun\\ud83dter2")]
+    [InlineData("hunter2", "hun\\ude00ter2")]
+    [InlineData("\"folder\"", "\"\\ud83d\":\"x\",\"folder\"")]
+    public void Half_an_emoji_in_a_frame_makes_it_no_request(string text, string broken)
+    {
+        var frame = Encoding.UTF8.GetString(ApproverProtocol.Encode(new BrowserSaveRequest("pairing", _key, "https://github.com/", BrowserWrite.Save) { Username = "ada", Password = "hunter2", Vault = "/v", Session = "s" }));
+        var halved = Encoding.UTF8.GetBytes(frame.Replace(text, broken, StringComparison.Ordinal));
+
+        Assert.False(ApproverProtocol.TryDecode(halved, out BrowserSaveRequest? _));
+        Assert.Equal(ApproverMessageKind.Unknown, ApproverProtocol.KindOf(halved));
+        Assert.True(ApproverProtocol.TryDecode(Encoding.UTF8.GetBytes(frame.Replace("hunter2", "\\ud83d\\ude00", StringComparison.Ordinal)), out BrowserSaveRequest? whole));
+        Assert.Equal("\U0001F600", whole.Password);
+    }
+
+    [Fact]
+    public void A_save_holding_half_an_emoji_is_never_encoded_as_another_text()
+    {
+        var save = new BrowserSaveRequest("pairing", _key, "https://github.com/", BrowserWrite.Save) { Username = "ada", Password = "pw", Vault = "/v", Session = "s" };
+
+        Assert.Throws<ArgumentException>(() => ApproverProtocol.Encode(save with { Username = "a\uD83Dda" }));
+        Assert.Throws<ArgumentException>(() => ApproverProtocol.Encode(save with { Password = "pw\uDE00" }));
+        Assert.Throws<ArgumentException>(() => ApproverProtocol.Encode(save with { Email = "ada\uD83D@mail.example" }));
+        Assert.NotEmpty(ApproverProtocol.Encode(save with { Password = "\U0001F600" }));
+    }
+
     [Fact]
     public void A_description_of_a_generate_a_save_or_a_code_leaves_keys_usernames_passwords_and_codes_out()
     {

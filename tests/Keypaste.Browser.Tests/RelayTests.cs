@@ -976,6 +976,44 @@ public sealed class RelayTests
         Assert.DoesNotContain("Work", (string?)answer.Reply["error"], StringComparison.Ordinal);
     }
 
+    /// <summary>JSON can write half of an emoji's two UTF-16 units, which is no text, and a page can put one in a field.</summary>
+    [Theory]
+    [InlineData("""{"action":"set-login","url":"https://github.com/","login":"a\ud83dda","password":"pw"}""", "6", BrowserSaveReply.NotStorable)]
+    [InlineData("""{"action":"set-login","url":"https://github.com/","login":"ada","password":"p\ude00w"}""", "6", BrowserSaveReply.NotStorable)]
+    [InlineData("""{"action":"set-login","url":"https://github.com/\ud83d","login":"ada","password":"p\ude00w"}""", "4", "Cannot decrypt message")]
+    [InlineData("""{"action":"set-login","url":"https://github.com/","login":"ada","password":"pw","\ud83d":"x"}""", "4", "Cannot decrypt message")]
+    [InlineData("""{"action":"get-logins","url":"https://github.com/\ud83d"}""", "4", "Cannot decrypt message")]
+    [InlineData("""{"action":"get-logins","url":"https://github.com/","password":"p\ude00w"}""", "4", "Cannot decrypt message")]
+    public async Task Half_an_emoji_in_a_sealed_message_is_refused_and_the_relay_goes_on(string message, string code, string words)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        await CheckAsync(rig, Key());
+        var asked = rig.Owner.Asked.Count;
+        var nonce = ExtensionClient.NewNonce();
+
+        await rig.Browser.SendAsync(Request(message.Contains("set-login", StringComparison.Ordinal) ? "set-login" : "get-logins", rig.Browser.Seal(Encoding.UTF8.GetBytes(message), nonce), nonce), Token);
+        var reply = await rig.Browser.ReceiveAsync(Token).WaitAsync(_wait, Token);
+
+        Assert.Equal((code, words), ((string?)reply?["errorCode"], (string?)reply?["error"]));
+        Assert.Equal(asked, rig.Owner.Asked.Count);
+        await CheckAsync(rig, Key());
+    }
+
+    [Theory]
+    [InlineData("""{"action":"get-databasehash","nonce":"\ud83d","message":"x"}""")]
+    [InlineData("""{"action":"\ude00"}""")]
+    [InlineData("""{"action":"get-databasehash","\ud83d":"x"}""")]
+    public async Task Half_an_emoji_outside_the_seal_is_refused_as_any_bad_message_and_the_relay_goes_on(string message)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+
+        await NativeMessages.WriteAsync(rig.ToRelay, Encoding.UTF8.GetBytes(message), Token);
+        var reply = await rig.Browser.ReceiveAsync(Token).WaitAsync(_wait, Token);
+
+        Assert.Equal(("13", string.Empty), ((string?)reply?["errorCode"], (string?)reply?["action"]));
+        await CheckAsync(rig, Key());
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -153,6 +153,16 @@ public sealed class BrowserLink : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (!ApproverProtocol.IsWhole(request.Username) || !ApproverProtocol.IsWhole(request.Password))
+        {
+            return new BrowserSaveReply(BrowserOutcome.Refused, BrowserSaveReply.NotStorable);
+        }
+
+        if (!ApproverProtocol.IsWhole(request.Email))
+        {
+            return new BrowserSaveReply(BrowserOutcome.Refused, BrowserSaveReply.NotAnEmail);
+        }
+
         var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
 
         return ApproverProtocol.Decoded<BrowserSaveReply>(frame, ApproverProtocol.TryDecode);

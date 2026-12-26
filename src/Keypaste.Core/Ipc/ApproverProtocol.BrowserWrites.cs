@@ -36,9 +36,15 @@ public static partial class ApproverProtocol
     /// <param name="request">The pairing, its key, the page, the answer and the login, and the attachment it is made under.</param>
     /// <returns>The frame's bytes, without a delimiter.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    /// <exception cref="ArgumentException">The login or its email holds half of an emoji's two units, which the writer would replace with another character.</exception>
     public static byte[] Encode(BrowserSaveRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        if (!IsWhole(request.Username) || !IsWhole(request.Password) || !IsWhole(request.Email))
+        {
+            throw new ArgumentException("the login holds text that isn't whole", nameof(request));
+        }
 
         return JsonSerializer.SerializeToUtf8Bytes(new BrowserSaveRequestFrame(request), Wire.BrowserSaveRequestFrame);
     }
@@ -460,6 +466,20 @@ public static partial class ApproverProtocol
         }
 
         choice = new NeverSiteChoice(url, DateTimeOffset.FromUnixTimeMilliseconds(milliseconds));
+        return true;
+    }
+
+    /// <summary>Whether a text is whole UTF-16, with no half of a pair by itself.</summary>
+    internal static bool IsWhole(string? text)
+    {
+        for (var i = 0; i < text?.Length; i++)
+        {
+            if (char.IsSurrogate(text[i]) && !(i + 1 < text.Length && char.IsSurrogatePair(text[i], text[++i])))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
