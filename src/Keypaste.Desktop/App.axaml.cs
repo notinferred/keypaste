@@ -70,6 +70,7 @@ internal sealed partial class App : Application, IDisposable
     private HiddenSuggestions? _hiddenSuggestions;
     private readonly CaptureWarning _captureWarning = new();
     private CaptureExclusion? _captureExclusion;
+    private WindowPictures? _pictures;
     private TermsGate? _terms;
     private TermsAgreementWindow? _agreeing;
     private ISystemAway? _away;
@@ -193,6 +194,7 @@ internal sealed partial class App : Application, IDisposable
 
         // Before any window shows, so the first one is followed too.
         _captureExclusion = CaptureExclusion.IsOffered ? new CaptureExclusion(preferences, CaptureExclusion.OnWindows, _captureWarning.Report) : null;
+        _pictures = new WindowPictures(ShowMinimizedIcon, WindowCover?.Invoke(), Clock);
         Mask.HideRevealedAfter = preferences.HidesRevealedAfter;
         _terms = new TermsGate(preferences) { Ask = AskTermsAsync };
         _notifications = Notifications ?? SystemNotifications.ForThisProcess();
@@ -506,6 +508,12 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>Hides the whole app so the app used before it comes in front, as macOS's Hide keypaste does; none where the platform has no such call.</summary>
     internal Action? HideApp { get; init; }
+
+    /// <summary>What covers a window's content while it is out of sight, on a Mac, or null where nothing has to.</summary>
+    internal Func<IWindowCover>? WindowCover { get; init; }
+
+    /// <summary>Asks the system to show keypaste's icon for a minimized window, or its own picture of it again; a test's records it.</summary>
+    internal Action<Window, bool> ShowMinimizedIcon { get; init; } = MinimizedIcon.Show;
 
     /// <summary>Sends a window behind the app in use, where the platform can; off a Mac, how the search shortcut hands back.</summary>
     internal Action<Window>? SendBehind { get; init; }
@@ -1680,7 +1688,11 @@ internal sealed partial class App : Application, IDisposable
         });
 
         // After every screen has answered the lock.
-        UiThread.PostAfterInput(() => _window?.LetGoOfWhatLeft());
+        UiThread.PostAfterInput(() =>
+        {
+            _window?.LetGoOfWhatLeft();
+            _pictures?.VaultLocked();
+        });
     }
 
     private void OnUnhandledException(object? sender, DispatcherUnhandledExceptionEventArgs e)
@@ -2314,6 +2326,8 @@ internal sealed partial class App : Application, IDisposable
 
         _captureExclusion?.Dispose();
         _captureExclusion = null;
+        _pictures?.Dispose();
+        _pictures = null;
 
         _vaults?.Dispose();
         _vaults = null;
