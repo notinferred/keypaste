@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Security;
 using KeePass::KeePassLib.Utility;
+using Keypaste.Core.Projects;
 
 namespace Keypaste.Core.Internal;
 
@@ -20,6 +21,9 @@ internal sealed partial class KeePassInterop
 
         return Locate(name) is { Entry: var entry }
             ? new FieldState(field, Second(entry.LastModificationTime), DigestOfField(entry, field), FieldsOf(entry), HiddenNotesOf(entry).Names.Contains(field), entry.CustomData.Get(ItemKinds.CustomDataKey))
+            {
+                VariableIds = ProjectRecords.VariableIdsOf(ReadProjectRecords(), entry.Uuid.ToHexString(), field),
+            }
             : null;
     }
 

@@ -2739,7 +2739,19 @@ public sealed class Vault : IDisposable
         ArgumentNullException.ThrowIfNull(found);
         ArgumentNullException.ThrowIfNull(left);
 
-        return Change(() => _interop.PutBackField(name, found, left) > 0, done => done ? VaultEdit.Of(name) : null);
+        return Change(
+            () =>
+            {
+                var done = _interop.PutBackField(name, found, left) > 0;
+
+                if (done && found.VariableIds.Count > 0 && _interop.EntryUuid(name) is { } item)
+                {
+                    Projects.ProjectRecords.FollowFieldBack(_interop.ReadProjectRecords(), item, found.Field, found.VariableIds, _interop.WriteProjectRecord);
+                }
+
+                return done;
+            },
+            done => done ? VaultEdit.Of(name) : null);
     }
 
     /// <summary>Every entry in the vault outside keypaste's own groups, depth-first from the root group.</summary>

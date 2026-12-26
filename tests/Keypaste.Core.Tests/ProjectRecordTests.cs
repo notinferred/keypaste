@@ -158,6 +158,42 @@ public sealed class ProjectRecordTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_removed_field_put_back_keeps_its_variables_id_and_references(bool savedBetween)
+    {
+        var staging = ProjectVariables.Home("acme-api", "staging");
+        ProjectRecord before;
+
+        using (var vault = Open())
+        {
+            before = ProjectRecords.Ensure(vault, "acme-api").Record!;
+            var found = vault.ReadFieldState(staging, "STRIPE_KEY")!;
+            Assert.True(vault.RemoveField(staging, "STRIPE_KEY"));
+            var left = vault.ReadFieldState(staging, "STRIPE_KEY")!;
+
+            if (savedBetween)
+            {
+                vault.Save();
+            }
+
+            Assert.True(vault.PutBackField(staging, found, left));
+            vault.Save();
+        }
+
+        using var reopened = Open();
+        var after = ProjectRecords.Find(reopened, "acme-api")!;
+        var stripe = before.Variables.Single(variable => variable.Field == "STRIPE_KEY");
+        Assert.Contains(stripe, after.Variables);
+        Assert.Empty(after.Removed);
+        Assert.False(ProjectRecords.Ensure(reopened, "acme-api").Changed);
+
+        var resolved = EnvReferenceResolution.Resolve(reopened, Document($"STRIPE=kp://acme-api/staging/STRIPE_KEY?id={stripe.Id}\n"), TimeProvider.System);
+        Assert.Empty(resolved.Problems);
+        Assert.Equal("STRIPE", Assert.Single(resolved.Variables).Key);
+    }
+
     [Fact]
     public void Hand_edited_record_fields_never_crash_and_an_id_claimed_twice_links_nothing()
     {
