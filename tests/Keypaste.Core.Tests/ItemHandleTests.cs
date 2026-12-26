@@ -239,8 +239,8 @@ public sealed class ItemHandleTests : IDisposable
         Tag("alice", "env:mail");
         Tag("carol", "env:mail");
 
-        var alice = await _handler.FindAsync(new FindRequest(["**"], null, null, null, await HandleOf("alice")), "conn-1", Token);
-        var bob = await _handler.FindAsync(new FindRequest(["**"], null, null, null, await HandleOf("bob")), "conn-1", Token);
+        var alice = await _handler.FindAsync(new FindRequest(["**"], null, null, null, await HandleOf("alice")) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
+        var bob = await _handler.FindAsync(new FindRequest(["**"], null, null, null, await HandleOf("bob")) { ClientLabel = ApproverFixture.Agent }, "conn-1", Token);
 
         Assert.Equal(["carol"], alice.Found.Select(found => found.Entry.Username));
         Assert.Empty(bob.Found);
