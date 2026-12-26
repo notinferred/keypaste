@@ -6,7 +6,7 @@ using Xunit;
 namespace Keypaste.Cli.Tests;
 
 /// <summary>
-/// <c>keypaste show</c>: one item's fields and tags, every value masked unless <c>--reveal</c>.
+/// <c>keypaste show</c>: one item's fields and tags, every value masked unless <c>--reveal</c>, since what prints stays in the terminal (THREATS T-91).
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ShowVerbTests : IDisposable

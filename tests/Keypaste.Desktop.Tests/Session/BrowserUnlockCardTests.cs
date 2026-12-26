@@ -682,6 +682,12 @@ public sealed class BrowserUnlockCardTests
         Assert.Equal(Strings.ClickHereThenType, line.Text);
         var rows = running.Main.GetVisualDescendants().OfType<ScrollViewer>().Single(part => part.Name == "NewItemRows");
         var top = rows.Bounds;
+        Assert.Equal(Strings.ClickHereThenType, Said(running.Main));
+
+        // The notice of the vault agents now use, up since the unlock, stays clear of the form.
+        var notice = At(running.Main.GetVisualDescendants().OfType<ToastBox>().Single(toast => toast.IsEffectivelyVisible));
+        Assert.False(notice.Intersects(At(line)));
+        Assert.All(rows.GetVisualDescendants().OfType<FieldRow>().Where(row => row.IsEffectivelyVisible), row => Assert.False(notice.Intersects(At(row)), $"the notice covers {row.Label}"));
 
         // A press on the words themselves, as they ask, leaves the name taking what is typed.
         WindowInput.Press(running.Main, line);
@@ -696,6 +702,8 @@ public sealed class BrowserUnlockCardTests
 
         WindowInput.Deactivate(running.Main);
         Assert.False(line.IsVisible, "the line came back as the person looked something up in another app");
+
+        Rect At(Control part) => new(part.TranslatePoint(default, running.Main)!.Value, part.Bounds.Size);
     });
 
     [Fact]

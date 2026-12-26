@@ -79,12 +79,12 @@ public sealed class BoxedTableTests
     });
 
     [Fact]
-    public Task A_long_name_gives_the_value_room_and_gets_its_column_back() => HeadlessSession.On(() =>
+    public Task A_long_name_wraps_whole_beside_the_value_and_gets_its_column_back() => HeadlessSession.On(() =>
     {
         var value = new TextBlock { Text = "Today" };
         var row = Fact("A long label for a fact that might not fit", value);
-        var table = new BoxedTable { Content = row, Width = 644 };
-        var window = new Window { Content = table, Width = 644, Height = 80 };
+        var table = new BoxedTable { Content = row, Width = 644, VerticalAlignment = VerticalAlignment.Top };
+        var window = new Window { Content = table, Width = 644, Height = 200 };
         window.Show();
         try
         {
@@ -92,7 +92,19 @@ public sealed class BoxedTableTests
             Assert.Equal(242, ValueStart(row));
             table.Width = 260;
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(row.Label, ToolTip.GetTip(Label(row)));
+            var label = Label(row);
+            var lines = label.TextLayout.TextLines;
+            var place = new Rect(label.TranslatePoint(default, row)!.Value, label.Bounds.Size);
+            Assert.True(lines.Count > 1);
+            Assert.DoesNotContain(lines, line => line.HasCollapsed);
+            Assert.True(lines.Sum(line => line.Length) >= row.Label!.Length);
+            Assert.All(lines.Skip(1), line => Assert.Equal(' ', row.Label[line.FirstTextSourceIndex - 1]));
+            Assert.All(lines, line => Assert.True(line.Width <= place.Width));
+            Assert.True(label.TextLayout.Height <= place.Height);
+            Assert.True(row.Bounds.Height > 38, "the row kept the height of one line");
+            Assert.True(place.Top >= 9 && place.Bottom <= row.Bounds.Height - 9, $"the name at {place} touches the edge of its row, {row.Bounds.Height} high");
+            Assert.True(place.Right <= ValueStart(row));
+            Assert.Null(ToolTip.GetTip(label));
             Assert.True(value.Bounds.Width >= 80);
             Assert.True(ValueStart(row) + value.Bounds.Width <= table.Bounds.Width - 12);
             table.Width = 644;

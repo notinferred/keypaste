@@ -14,8 +14,8 @@ internal sealed class Announcer : AvaloniaObject
     public static readonly AttachedProperty<string?> SaysProperty =
         AvaloniaProperty.RegisterAttached<Announcer, Control, string?>("Says");
 
-    private static readonly AttachedProperty<bool> _isQueuedProperty =
-        AvaloniaProperty.RegisterAttached<Announcer, Control, bool>("IsQueued");
+    private static readonly AttachedProperty<int> _turnProperty =
+        AvaloniaProperty.RegisterAttached<Announcer, Control, int>("Turn");
 
     // Two reports can say the same thing. Keep the last speaker without retaining the control or its vault.
     private static readonly AttachedProperty<WeakReference<Control>?> _speakerProperty =
@@ -68,21 +68,22 @@ internal sealed class Announcer : AvaloniaObject
     // Later than layout: a row's binding and its window's opening both arrive before its window has live text to change.
     private static void Queue(Control control)
     {
-        if (string.IsNullOrWhiteSpace(GetSays(control)) || control.GetValue(_isQueuedProperty))
+        if (string.IsNullOrWhiteSpace(GetSays(control)))
         {
             return;
         }
 
-        control.SetValue(_isQueuedProperty, true);
-        Dispatcher.UIThread.Post(() => Say(control), DispatcherPriority.Loaded);
+        // Only its latest turn speaks: a line built before it shows would otherwise be said before a notice already up, which then replaced it.
+        var turn = control.GetValue(_turnProperty) + 1;
+        control.SetValue(_turnProperty, turn);
+        Dispatcher.UIThread.Post(() => Say(control, turn), DispatcherPriority.Loaded);
     }
 
-    private static void Say(Control control)
+    private static void Say(Control control, int turn)
     {
-        control.SetValue(_isQueuedProperty, false);
         var line = GetSays(control);
 
-        if (string.IsNullOrWhiteSpace(line) || !control.IsEffectivelyVisible || LiveText(control) is not { } live)
+        if (control.GetValue(_turnProperty) != turn || string.IsNullOrWhiteSpace(line) || !control.IsEffectivelyVisible || LiveText(control) is not { } live)
         {
             return;
         }

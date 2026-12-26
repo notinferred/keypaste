@@ -34,6 +34,9 @@ internal sealed record AppCommand(string Header, IReadOnlyList<KeyGesture> Keys,
     /// <summary>Whether a chord runs it, where that differs from <see cref="CanRun"/>: the text commands leave a field's own keys to the field.</summary>
     internal Func<bool>? ChordCanRun { get; init; }
 
+    /// <summary>Whether holding its chord down runs it once, since each repeat would change the vault again.</summary>
+    internal bool OncePerPress { get; init; }
+
     /// <summary>The chord its menu item shows, if any.</summary>
     internal KeyGesture? Shown => Keys.Count > 0 ? Keys[0] : null;
 

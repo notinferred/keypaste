@@ -28,7 +28,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 
 | Asset | Threats |
 |---|---|
-| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-66, T-71, T-73, T-74, T-77 to T-79, T-82, T-83, T-86 to T-88, T-91 |
+| Secret values: passwords, custom fields, project variables, one-time codes, attachments, generated passwords | T-4, T-8, T-12 to T-14, T-18, T-19, T-25, T-30, T-35, T-38, T-56, T-64, T-66, T-71, T-73, T-74, T-77 to T-79, T-82, T-83, T-86 to T-88, T-91, T-92 |
 | The master password and the vault's other factors: key file, YubiKey, the copy quick unlock keeps | T-7, T-20, T-22, T-27, T-28, T-37, T-44 |
 | Item titles, sites and how items connect | T-1, T-4, T-24, T-55, T-72 |
 | The person's decision at a prompt | T-2, T-11, T-41, T-56, T-81, T-85 |
@@ -50,7 +50,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | A same-user process | Everything in assumption 1 | T-14, T-15, T-30, T-34, T-48, T-50, T-62, T-63, T-68, T-69, T-81, T-82 |
 | Another local user | Bind or pre-create the approver's pipe | T-10, T-29 |
 | Someone holding a copy of the vault | Guess its password offline | T-20, T-27, T-37 |
-| Someone at or watching the screen | Walk up, look, record, read notifications | T-23, T-25, T-51 |
+| Someone at or watching the screen | Walk up, look, record, read notifications, scroll back in a terminal | T-23, T-25, T-51, T-91 |
 | A web page | Pose as an item's site, trick a click, propose a save, draw a lookalike bar or unlock, frame another site's sign-in | T-58, T-59, T-68, T-69, T-80 |
 | The supply chain | A compromised dependency, Actions runner, extension, store account, share host, download origin, bundled site library or a closed program installed beside keypaste | T-9, T-21, T-33, T-60, T-67, T-68, T-70, T-84 |
 | No attacker | Edits, syncs, merges, cultures and duplicate titles | T-28, T-52, T-53, T-64 |
@@ -131,7 +131,7 @@ An agent lists the item titles its bridge's `--expose` reaches and asks for a fi
 
 **Mitigation.** Listing, search and credential replies are separate message kinds, and a credential reply carries one field, or the linked set the person allowed (T-56). One-time-code seeds are refused before anything is read, passkey fields are always Blocked in 1.0 and, unreleased, released only by a rule that names passkeys, and `totp` releases only the current code. KeePass 2's HOTP seed fields (`HmacOtp-*`) are seeds too, refused and hidden as TOTP seeds are. Placeholders fill only from the same item's releasable fields and its unprotected fields that keypaste's templates write for values that are not secret, such as a database's Host, Port and Database; one that is a project's value, which keypaste protects itself, still fills in. An agent's request for a value that fills in another field is decided by the stricter of the two fields' types, so an address never gives a hidden value unasked. A value past its limits is refused whole, never truncated.
 
-Unreleased: the field's type decides, not its name. A field typed One-time code, whatever its name, gives only its current code, and a Private key or a Passkey gives nothing, unless a rule naming that type, confirmed in the app, lets the stored value leave; a rule for every type never does. The one other way out is a project folder's `.env` that the person has keypaste keep up to date, which holds a Private key as stored; a Passkey never goes there (T-91). An agent's `run` never gets a project's Private key. Every other path that reads a value now goes through the type's release form: an agent's request, listing and `run`, `kp://` references, `{S:}` placeholders, auto-type, the browser relay's code fill, share links, a project's export and `.env` copy, and `get` and `show --reveal`. A field with no type, or a type the build doesn't know, counts as Secret. A placeholder on an agent's request, a run or a share link never fills in another item's value through a reference, so such a value is refused (T-88).
+Unreleased: the field's type decides, not its name. A field typed One-time code, whatever its name, gives only its current code, and a Private key or a Passkey gives nothing, unless a rule naming that type, confirmed in the app, lets the stored value leave; a rule for every type never does. The one other way out is a project folder's `.env` that the person has keypaste keep up to date, which holds a Private key as stored; a Passkey never goes there (T-92). An agent's `run` never gets a project's Private key. Every other path that reads a value now goes through the type's release form: an agent's request, listing and `run`, `kp://` references, `{S:}` placeholders, auto-type, the browser relay's code fill, share links, a project's export and `.env` copy, and `get` and `show --reveal`. A field with no type, or a type the build doesn't know, counts as Secret. A placeholder on an agent's request, a run or a share link never fills in another item's value through a reference, so such a value is refused (T-88).
 
 **Limit.** A variable holding `{PASSWORD}` gives the password, under the variable's name, to whoever may get the variable. An unprotected field with one of those names that holds a secret anyway, as an imported item's may, leaves inside a variable that names it; protecting the field stops that. A run resolves references before its prompt, so a denial does not mean nothing was read (T-18). A one-time code with the password lets an agent sign in as the person within that period. A device still on keypaste 1.0.2 or earlier releases setup keys, private keys and passkeys under its old rules (T-86). A value composed from several items through placeholders has no rule yet that weighs each source, so it is refused whole rather than released under the strictest.
 
@@ -537,6 +537,16 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Protected by.** [Locks and clears on its own](docs/security-features.md#locks-and-clears-on-its-own).
 
+### T-91 — A value printed in a terminal stays in its scrollback
+
+**Threat.** Someone who scrolls back in the terminal later, or a program that reads its text, its saved session, a `tmux` buffer or a recording of it, reads a value that `keypaste get --reveal` or `keypaste show --reveal` printed.
+
+**Mitigation.** A stored value prints only when the command asks for it. `keypaste get` copies the value to the clipboard, which clears itself (T-19), and prints it only with `--reveal`; when it can't reach the clipboard it says so and prints nothing. `keypaste show` prints `********` for every field's value unless `--reveal` is given, and `--json` leaves the values out by the same rule. `keypaste share open` and `keypaste project export` also need `--reveal` before they print a value.
+
+**Limit.** keypaste can't take back what it printed: the value stays in the scrollback until the terminal clears it, and in whatever saved the terminal's text. No lock, quit or clipboard clear reaches it, and the command doesn't warn about it. `show --reveal` prints all of an item's values that may leave the vault at once. Output sent to a file or another program stays there in the clear. `keypaste generate` always prints the password it makes, which no vault holds yet.
+
+**Status.** 1.0.0; `v0.3.0` has it for `keypaste get`, as `--show`.
+
 ### T-29 — Which app has a vault open
 
 **Threat.** A second approver, a second app start, a path handed to the app, a CLI save behind the approver, or another user taking the app's pipe name splits which snapshot and lock agents meet.
@@ -697,7 +707,7 @@ A variable two items in a stage hold with different values is not refused outrig
 
 **Status.** Unreleased; keypaste 1.0.2 and earlier replaced a file marked read-only on macOS and Linux.
 
-### T-91 — A kept `.env` is readable by anything running as you
+### T-92 — A kept `.env` is readable by anything running as you
 
 **Threat.** Where the person has keypaste keep a project folder's `.env` up to date, its values, private keys among them, are on the disk unencrypted. An agent, another program, a backup or a cloud sync reads them without asking.
 
