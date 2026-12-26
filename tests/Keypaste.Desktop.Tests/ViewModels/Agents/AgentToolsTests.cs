@@ -76,7 +76,7 @@ public sealed class AgentToolsTests : IDisposable
         Assert.Null(await question.ChangeAsync());
 
         using var shown = System.Text.Json.JsonDocument.Parse($"{{{question.Lines}}}");
-        Assert.Equal(["Read", .. Allowed(shown)], Allowed(await Written()));
+        Assert.Equal([.. Allowed(shown), "Read"], Allowed(await Written()));
 
         var stopped = await _tools.QuestionAsync(Tool(McpClient.ClaudeCodeId));
         Assert.True(stopped!.IsStopped);
