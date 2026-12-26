@@ -960,9 +960,10 @@ public sealed class RelayTests
 
     [Theory]
     [InlineData("set-login", BrowserSaveReply.NotPlainText, true)]
+    [InlineData("set-login", BrowserSaveReply.NotStorable, true)]
     [InlineData("keep-draft", BrowserSaveReply.NotPlainText, false)]
     [InlineData("set-login", "the vault has no folder named Work", false)]
-    public async Task Only_the_refusal_of_a_reference_or_placeholder_is_answered_in_keypaste_s_words(string action, string reason, bool told)
+    public async Task Only_the_refusal_of_a_text_keypaste_doesn_t_take_is_answered_in_keypaste_s_words(string action, string reason, bool told)
     {
         await using var rig = await RelayRig.KeyedAsync();
         rig.Owner.SaveReply = new BrowserSaveReply(BrowserOutcome.Refused, reason);

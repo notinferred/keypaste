@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Keypaste.Core;
 
 /// <summary>
@@ -27,7 +29,7 @@ namespace Keypaste.Core;
 /// whole, naming the placeholder and never a value.
 /// </para>
 /// </remarks>
-public static class KeePassPlaceholders
+public static partial class KeePassPlaceholders
 {
     /// <summary>The most placeholders one chain may nest, each in the field the one before it fills in from.</summary>
     public const int MaximumDepth = 10;
@@ -78,6 +80,15 @@ public static class KeePassPlaceholders
         "{PICKCHARS}", "{PICKCHARS:", "{PICKPASSWORDCHARS", "{PICKFIELD}",
     ];
 
+    // KeePass 2 fills these in too.
+    private static readonly string[] _surrounding =
+    [
+        "{BASE}", "{BASE:", "{PASSWORD_ENC}",
+        "{GROUP}", "{GROUP_PATH}", "{GROUPPATH}", "{GROUP_NOTES}", "{GROUP_SEL}", "{GROUP_SEL_PATH}", "{GROUP_SELPATH}", "{GROUP_SEL_NOTES}",
+        "{DB_PATH}", "{DB_NAME}", "{DB_BASENAME}", "{DB_EXT}", "{DOCDIR}", "{APPDIR}", "{ENV_DIRSEP}", "{ENV_PROGRAMFILES_X86}",
+        "{INTERNETEXPLORER}", "{FIREFOX}", "{OPERA}", "{GOOGLECHROME}", "{SAFARI}", "{EDGE}",
+    ];
+
     private static readonly Placeholder _escape = new(@"\{…\}", null);
 
     /// <summary>Whether a value holds any placeholder, filled in or not, or an escape: whether it leaves keypaste other than as it is held.</summary>
@@ -102,7 +113,7 @@ public static class KeePassPlaceholders
 
     /// <summary>
     /// Whether text from outside would be read as something other than itself once it is a field's value: a reference, or text holding a
-    /// placeholder, filled in or not, one <see cref="Acts"/> names included. A text wholly wrapped in KeePassXC's escape is judged by the text it gives.
+    /// placeholder, filled in or not, one <see cref="Acts"/> names or KeePass 2 <see cref="FillsFromAround"/> included, or a character the vault's format can't hold. A text wholly wrapped in KeePassXC's escape is judged by the text it gives.
     /// </summary>
     /// <param name="value">The value.</param>
     /// <returns><see langword="true"/> when only the person's own edit may write it.</returns>
@@ -112,7 +123,7 @@ public static class KeePassPlaceholders
 
         var given = Escaped(value) ? "{" + value[_escapeOpen.Length..^_escapeClose.Length] + "}" : value;
 
-        return Acts(value) || FieldReferences.IsReference(given) || HoldsPlaceholder(given);
+        return !Internal.KeePassInterop.CanHold(value) || Acts(value) || FillsFromAround(value) || FieldReferences.IsReference(given) || HoldsPlaceholder(given);
     }
 
     /// <summary>Whether a text holds a placeholder KeePass 2 carries out where the text is copied or typed, such as <c>{CMD:…}</c>, which runs a command line, <c>{NEWPASSWORD}</c>, which replaces the item's password, or <c>{CLIPBOARD}</c>, which puts in the clipboard's text.</summary>
@@ -125,6 +136,20 @@ public static class KeePassPlaceholders
 
         return _acting.Any(placeholder => text.Contains(placeholder, StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>Whether KeePass 2 fills in part of a text from around the item where the text is copied or typed: its folder, the vault's file, a program's path or an environment variable, such as <c>{GROUP}</c> or <c>%API_KEY%</c>.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns><see langword="true"/> for text a page can't save.</returns>
+    internal static bool FillsFromAround(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return _surrounding.Any(placeholder => text.Contains(placeholder, StringComparison.OrdinalIgnoreCase)) || EnvironmentName().IsMatch(text);
+    }
+
+    // KeePass 2 fills in any name its computer has; these shapes are a variable's, where a password's or a web address's own percent signs seldom are.
+    [GeneratedRegex("%(?:[A-Z]{4,}|[a-z]{4,}|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*)%", RegexOptions.CultureInvariant)]
+    private static partial Regex EnvironmentName();
 
     /// <summary>Fills in every placeholder a value holds from its own item's fields, or refuses it whole.</summary>
     /// <param name="value">The value as the vault holds it.</param>

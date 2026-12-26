@@ -266,7 +266,7 @@ public sealed partial class SessionBrowsersTests
         await using var link = await PairedLinkAsync(owner);
         var before = _log.Lines().Count;
 
-        var reply = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "sam\uFFFE", "pw-one"), Token);
+        var reply = await link.SaveLoginAsync(Write("https://shop.example/", BrowserWrite.Automatic, "sam\uFDD0", "pw-one"), Token);
 
         Assert.Equal(BrowserOutcome.Refused, reply?.Outcome);
         Assert.Equal(("save", "denied", "out-of-scope"), Field(Assert.Single(_log.Lines().Skip(before))));
@@ -1077,7 +1077,7 @@ public sealed partial class SessionBrowsersTests
     public static TheoryData<BrowserWrite, bool, string> ValuesRefusedFromABrowser()
     {
         TheoryData<BrowserWrite, bool, string> rows = [];
-        string[] values = ["{REF:P@I:00000000000000000000000000000000}", "{ref:p@t:Bank}", "kp:///web/Bank#password", "kp://acme/prod/KEY", "x{REF:P@T:Bank}y", "{S:Recovery code}", "a{password}b", "{NOTES}", "{TOTP}", "{CMD:/made-up/}", @"\{REF:P@I:00000000000000000000000000000000\}", @"\{PASSWORD\}"];
+        string[] values = ["{REF:P@I:00000000000000000000000000000000}", "{ref:p@t:Bank}", "kp:///web/Bank#password", "kp://acme/prod/KEY", "x{REF:P@T:Bank}y", "{S:Recovery code}", "a{password}b", "{NOTES}", "{TOTP}", "{CMD:/made-up/}", @"\{REF:P@I:00000000000000000000000000000000\}", @"\{PASSWORD\}", "{GROUP}", "a%API_KEY%b"];
 
         foreach (var write in (BrowserWrite[])[BrowserWrite.Save, BrowserWrite.Automatic, BrowserWrite.Update, BrowserWrite.Choose, BrowserWrite.Draft])
         {
@@ -1110,13 +1110,34 @@ public sealed partial class SessionBrowsersTests
             Write("https://shop.example/", write, asUsername ? value : "dana", write == BrowserWrite.Draft ? string.Empty : asUsername ? "pw" : value) with { Uuid = write == BrowserWrite.Update ? shop : string.Empty, Generated = generated },
             Token);
 
-        Assert.Equal(BrowserOutcome.Refused, reply?.Outcome);
+        Assert.Equal((BrowserOutcome.Refused, BrowserSaveReply.NotPlainText), (reply?.Outcome, reply?.Reason));
         Assert.Empty(_fixture.Channel.LoginChoicePrompts);
         var entry = Assert.Single(_vault.ReadEntries());
         Assert.Equal(("dana", "kept"), (entry.Username, entry.Password));
         var line = Assert.Single(_log.Lines().Skip(before));
         Assert.Equal((write switch { BrowserWrite.Update => "update", BrowserWrite.Draft => "draft", _ => "save" }, "denied", "invalid-request"), Field(line));
         Assert.DoesNotContain(value, line.GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A character the vault can't keep is refused as that, whatever else the text holds, since it isn't a link or a command.</summary>
+    [Theory]
+    [InlineData(BrowserWrite.Save, "da\u0001na", "pw")]
+    [InlineData(BrowserWrite.Automatic, "dana", "p\uFFFEw")]
+    [InlineData(BrowserWrite.Update, "dana", "{PASS\u0001WORD}")]
+    [InlineData(BrowserWrite.Choose, "dana", "p\u0001w")]
+    [InlineData(BrowserWrite.Draft, "da\u0001na", "")]
+    public async Task A_username_or_password_the_vault_can_t_store_is_refused_in_words_of_its_own(BrowserWrite write, string username, string password)
+    {
+        var shop = AddLogin("web", "Shop", "dana", "kept", "https://shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var generated = write == BrowserWrite.Draft ? (await link.GenerateAsync(Generate("https://shop.example/"), Token))!.Generated : string.Empty;
+
+        var reply = await link.SaveLoginAsync(Write("https://shop.example/", write, username, password) with { Uuid = write == BrowserWrite.Update ? shop : string.Empty, Generated = generated }, Token);
+
+        Assert.Equal((BrowserOutcome.Refused, BrowserSaveReply.NotStorable), (reply?.Outcome, reply?.Reason));
+        Assert.Equal("kept", Assert.Single(_vault.ReadEntries()).Password);
+        Assert.Equal("the username or password holds a character keypaste can't store, on https://shop.example:443", _log.Lines()[^1].GetProperty("reason").GetString());
     }
 
     public static TheoryData<BrowserWrite, string, string?> PagesWithNoWebAddress()
@@ -1395,6 +1416,8 @@ public sealed partial class SessionBrowsersTests
     [InlineData("{NOTES}@mail.example")]
     [InlineData("dana@mail.example{")]
     [InlineData("kp:///dana@mail.example/Bank#password")]
+    [InlineData("dana%API_KEY%@mail.example")]
+    [InlineData("dana\uFFFE@mail.example")]
     public async Task What_is_not_an_email_address_saves_nothing(string email)
     {
         await using var owner = Owner.Start(this);

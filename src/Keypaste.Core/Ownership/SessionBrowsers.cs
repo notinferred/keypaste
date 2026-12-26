@@ -1522,14 +1522,16 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         var page = new BrowserPage(lookup, origin, NewLoginPage.Of(request.Url), pairing, browser);
 
-        if (KeePassPlaceholders.StandsForAnotherValue(request.Username) || KeePassPlaceholders.StandsForAnotherValue(request.Password))
+        var act = request.Write switch
         {
-            return RefuseNotPlain(page, request.Write switch
-            {
-                BrowserWrite.Update => BrowserAct.Update,
-                BrowserWrite.Draft => BrowserAct.Draft,
-                _ => BrowserAct.Save,
-            });
+            BrowserWrite.Update => BrowserAct.Update,
+            BrowserWrite.Draft => BrowserAct.Draft,
+            _ => BrowserAct.Save,
+        };
+
+        if (RefusedText(page, act, request.Username, request.Password) is { } refused)
+        {
+            return refused;
         }
 
         if (request.Email is { } email && !LoginEmail.IsAddress(email))
@@ -2116,9 +2118,9 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         var password = new string(value.Value);
 
-        if (KeePassPlaceholders.StandsForAnotherValue(password))
+        if (RefusedText(page, BrowserAct.Draft, password) is { } refused)
         {
-            return RefuseNotPlain(page, BrowserAct.Draft);
+            return refused;
         }
 
         if (DraftFor(page, request.Username) is { } draft)
@@ -2286,9 +2288,13 @@ public sealed class SessionBrowsers : IBrowserRequests
         return new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = outcome, Uuid = uuid };
     }
 
-    /// <summary>Refuses a username or password that <see cref="KeePassPlaceholders.StandsForAnotherValue"/> refuses, in the log's words and in the one sentence the browser is given.</summary>
-    private BrowserSaveReply RefuseNotPlain(BrowserPage page, BrowserAct act) =>
-        RefuseWrite(page, act, AuditMethod.InvalidRequest, "the username or password could be read as a link to another value or as a command", null) with { Reason = BrowserSaveReply.NotPlainText };
+    /// <summary>Refuses a username or password that <see cref="KeePassPlaceholders.StandsForAnotherValue"/> refuses, in the log's words and in the sentence the browser is given for its cause; null when none is.</summary>
+    private BrowserSaveReply? RefusedText(BrowserPage page, BrowserAct act, params string[] texts) =>
+        !texts.All(Internal.KeePassInterop.CanHold)
+            ? RefuseWrite(page, act, AuditMethod.InvalidRequest, "the username or password holds a character keypaste can't store", null) with { Reason = BrowserSaveReply.NotStorable }
+        : texts.Any(KeePassPlaceholders.StandsForAnotherValue)
+            ? RefuseWrite(page, act, AuditMethod.InvalidRequest, "the username or password could be read as a link to another value or as a command", null) with { Reason = BrowserSaveReply.NotPlainText }
+        : null;
 
     private BrowserSaveReply RefuseWrite(BrowserPage page, BrowserAct act, AuditMethod method, string reason, EntryName? item)
     {

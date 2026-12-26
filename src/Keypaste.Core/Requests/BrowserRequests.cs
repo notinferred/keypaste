@@ -518,8 +518,11 @@ public enum BrowserWritten
 /// <param name="Reason">keypaste's own words for a refusal, or empty.</param>
 public sealed record BrowserSaveReply(BrowserOutcome Outcome, string Reason)
 {
-    /// <summary>The refusal of a username or password that is a reference, or holds a placeholder or a command, the only one the relay passes on in keypaste's words.</summary>
+    /// <summary>The refusal of a username or password that is a reference, or holds a placeholder or a command. The relay passes on only this and <see cref="NotStorable"/> in keypaste's words.</summary>
     public const string NotPlainText = "keypaste doesn't save this username or password from a page, because it could be read as a link to another value or as a command. If you typed it yourself, add it in keypaste.";
+
+    /// <summary>The refusal of a username or password holding a character the vault's format can't keep.</summary>
+    public const string NotStorable = "keypaste can't save this username or password, because it holds a character keypaste can't store. Choose one without that character on the site, then save it again.";
 
     /// <summary>What was written.</summary>
     public BrowserWritten Written { get; init; }

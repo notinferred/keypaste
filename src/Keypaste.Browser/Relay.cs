@@ -669,7 +669,7 @@ internal sealed class Relay : IAsyncDisposable
                 writer.WriteString("uuid", reply.Uuid);
                 writer.WriteString("written", reply.Written.ToString().ToLowerInvariant());
             }),
-            { Outcome: BrowserOutcome.Refused, Reason: BrowserSaveReply.NotPlainText } when action == SetLogin =>
+            { Outcome: BrowserOutcome.Refused, Reason: BrowserSaveReply.NotPlainText or BrowserSaveReply.NotStorable } when action == SetLogin =>
                 Error(action, ExtensionError.ActionCancelledOrDenied, words: reply.Reason),
             _ => Refusal(action, reply?.Outcome),
         };
