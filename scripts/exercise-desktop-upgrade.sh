@@ -1746,6 +1746,8 @@ FIXTURE_CLI
     mkdir -p "$APP/Contents/MacOS"
     cat > "$APP/Contents/MacOS/keypaste" <<'VERIFY'
 #!/usr/bin/env bash
+# The password is read as the command reads it: a pipe closed before it is written would fail the report.
+read -r _
 [ "$*" = 'log verify --checkpoints --json --vault fixture' ] || exit 1
 echo "$REPORT"
 exit "${VERIFY_EXIT:-0}"
