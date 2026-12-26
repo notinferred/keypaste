@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
@@ -16,6 +17,7 @@ using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Items;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -313,6 +315,239 @@ public sealed class SearchBarTests
         WindowInput.Type(shell.Window, "a");
         Assert.Equal(1, form.MaskedLength);
     });
+
+    /// <summary>One vault's items leave the window with its lock while another stays open: neither the rows kept for reuse nor the row its open item came from holds one.</summary>
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(720)]
+    public Task A_vault_locked_beside_an_open_one_leaves_none_of_its_items_in_the_lists_rows(int width) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-rows-", vault => vault.AddEntry(new VaultEntry { Title = "exam-open", Username = "maya", Password = "o-secret" }), fileName: "personal.kdbx", secondVault: "acme", seedSecond: vault =>
+        {
+            foreach (var number in Enumerable.Range(1, 6))
+            {
+                vault.AddEntry(new VaultEntry { Title = $"exam-gone-{number}", Username = "gone-user", Password = "l-secret" });
+            }
+        });
+        shell.Window.Width = 1280;
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
+        shell.Named<TextBox>(ShellView.SearchName).Focus();
+        WindowInput.Type(shell.Window, "exam");
+        Key(shell, PhysicalKey.Enter);
+        RenderedShell.Drain();
+        var list = shell.Named<ListBox>("Rows");
+        var entries = shell.Shell.EntriesInView!;
+        entries.Selected = entries.Rows.Single(item => item.Title == "exam-gone-3");
+        shell.Settle();
+        Assert.True(list.ContainerFromItem(entries.Selected)!.Focus(NavigationMethod.Directional));
+
+        var drawn = list.GetRealizedContainers().ToList();
+
+        // Too narrow for both, the window keeps the open item, and the row it came from for the way back.
+        shell.Window.Width = width;
+        shell.Settle();
+        var view = shell.Window.GetVisualDescendants().OfType<EntriesView>().Single();
+        var opened = typeof(EntriesView).GetField("_opened", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        Assert.Equal(width == 720 ? "exam-gone-3" : null, (opened.GetValue(view) as EntryRow)?.Title);
+
+        shell.Shell.Vaults!.LockAlone(shell.Shell.Vaults.All.Single(open => !ReferenceEquals(open.Session, shell.Session)));
+        shell.Shell.CountWhenAVaultChanged();
+        RenderedShell.Drain();
+
+        Assert.Equal("exam-open", Assert.Single(shell.Shell.EntriesInView!.Rows).Title);
+        Assert.Same(view, shell.Window.GetVisualDescendants().OfType<EntriesView>().Single());
+        Assert.Same(list, shell.Named<ListBox>("Rows"));
+        // The list keeps a row it no longer shows, out of the window, to use for another item.
+        Assert.True(drawn.Count >= 7, $"only {drawn.Count} rows were drawn");
+        Assert.DoesNotContain(drawn, row => row.DataContext is EntryRow { Title: not "exam-open" });
+        Assert.Null(opened.GetValue(view));
+    });
+
+    /// <summary>Another vault's lock leaves the way back to the row an item came from, its shown values changed meanwhile or not: the keyboard goes to that row, not to the list's first.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Another_vaults_lock_gives_the_keyboard_back_to_the_open_items_row(bool edited) => HeadlessSession.On(async () =>
+    {
+        using var shell = TwoVaults("keypaste-bar-back-");
+        var entries = shell.Shell.EntriesInView!;
+        entries.Selected = entries.Rows.Single(item => item.Title == "exam-open-2");
+        shell.Settle();
+        Assert.True(shell.Named<ListBox>("Rows").ContainerFromItem(entries.Selected)!.Focus(NavigationMethod.Directional));
+        shell.Window.Width = 720;
+        shell.Settle();
+        Assert.True(shell.Named<Button>("BackToList").IsFocused);
+
+        if (edited)
+        {
+            entries.Detail!.EditCommand.Press();
+            shell.Settle();
+            entries.Detail.DraftUsername = "someone else";
+            await entries.Detail.SaveCommand.ExecuteAsync(null);
+            shell.Settle();
+            Assert.Equal("someone else", entries.Selected!.Username);
+            Assert.True(shell.Named<Button>("BackToList").Focus());
+        }
+
+        LockSecond(shell);
+
+        Assert.Equal(["exam-open-1", "exam-open-2"], shell.Shell.EntriesInView!.Rows.Select(row => row.Title).Order(StringComparer.Ordinal));
+        Assert.Equal("exam-open-2", ((shell.Window.FocusManager!.GetFocusedElement() as Control)?.DataContext as EntryRow)?.Title);
+    });
+
+    /// <summary>A lock while the button is down on one of several chosen rows leaves the page holding none of the locked vault's, and its release chooses none.</summary>
+    [Fact]
+    public Task A_vault_locked_during_a_press_on_its_row_leaves_the_page_holding_none() => HeadlessSession.On(() =>
+    {
+        using var shell = TwoVaults("keypaste-bar-press-");
+        var list = shell.Named<ListBox>("Rows");
+        var gone = shell.Shell.EntriesInView!.Rows.Where(row => row.Title.StartsWith("exam-gone", StringComparison.Ordinal)).ToList();
+        WindowInput.Tap(shell.Window, list.ContainerFromItem(gone[0])!);
+        shell.Settle();
+        var other = list.ContainerFromItem(gone[1])!;
+        var at = new Rect(other.Bounds.Size).TransformToAABB(other.TransformToVisual(shell.Window)!.Value).Center;
+        shell.Window.MouseDown(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Window.MouseUp(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Settle();
+        Assert.True(shell.Shell.EntriesInView!.HasSeveralChosen);
+        var view = shell.Window.GetVisualDescendants().OfType<EntriesView>().Single();
+
+        shell.Window.MouseDown(at, MouseButton.Left);
+        Assert.Contains(gone[1], Held());
+        LockSecond(shell);
+
+        Assert.Same(view, shell.Window.GetVisualDescendants().OfType<EntriesView>().Single());
+        Assert.DoesNotContain(Held(), row => row.Title.StartsWith("exam-gone", StringComparison.Ordinal));
+        shell.Window.MouseUp(at, MouseButton.Left);
+        RenderedShell.Drain();
+        Assert.DoesNotContain("exam-gone", $"{shell.Shell.EntriesInView!.Selected?.Title} {(list.SelectedItem as EntryRow)?.Title}", StringComparison.Ordinal);
+
+        List<EntryRow> Held() =>
+        [
+            .. typeof(EntriesView).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly)
+                .Select(field => field.GetValue(view))
+                .SelectMany(held => held is System.Runtime.CompilerServices.ITuple several ? Enumerable.Range(0, several.Length).Select(part => several[part]) : [held])
+                .OfType<EntryRow>(),
+        ];
+    });
+
+    /// <summary>A row a new search leaves out of the list while the button is down on it isn't opened by the release.</summary>
+    [Fact]
+    public Task A_row_that_leaves_the_list_during_a_press_is_not_opened_by_the_release() => HeadlessSession.On(() =>
+    {
+        using var shell = TwoVaults("keypaste-bar-left-");
+        var list = shell.Named<ListBox>("Rows");
+        var entries = shell.Shell.EntriesInView!;
+        var leaving = entries.Rows.Where(row => row.Title.StartsWith("exam-gone", StringComparison.Ordinal)).ToList();
+        WindowInput.Tap(shell.Window, list.ContainerFromItem(leaving[0])!);
+        shell.Settle();
+        var pressed = list.ContainerFromItem(leaving[1])!;
+        var at = new Rect(pressed.Bounds.Size).TransformToAABB(pressed.TransformToVisual(shell.Window)!.Value).Center;
+        shell.Window.MouseDown(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Window.MouseUp(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Settle();
+        Assert.True(entries.HasSeveralChosen);
+
+        shell.Window.MouseDown(at, MouseButton.Left);
+        entries.Search = "exam-open";
+        shell.Settle();
+        Assert.Same(entries, shell.Shell.EntriesInView);
+        shell.Window.MouseUp(at, MouseButton.Left);
+        shell.Settle();
+
+        Assert.All(entries.Rows, row => Assert.StartsWith("exam-open", row.Title, StringComparison.Ordinal));
+        Assert.StartsWith("exam-open", entries.Selected?.Title, StringComparison.Ordinal);
+        Assert.StartsWith("exam-open", entries.Detail?.Title, StringComparison.Ordinal);
+    });
+
+    /// <summary>A press the system takes over is over: the button coming up later leaves the chosen rows as they are, and the row it was on is let go.</summary>
+    [Fact]
+    public Task A_press_that_loses_the_pointer_leaves_the_chosen_rows_alone() => HeadlessSession.On(() =>
+    {
+        using var shell = TwoVaults("keypaste-bar-lost-");
+        var list = shell.Named<ListBox>("Rows");
+        var entries = shell.Shell.EntriesInView!;
+        IPointer? pointer = null;
+        shell.Window.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer, RoutingStrategies.Tunnel);
+        WindowInput.Tap(shell.Window, list.ContainerFromItem(entries.Rows[0])!);
+        shell.Settle();
+        var row = list.ContainerFromItem(entries.Rows[1])!;
+        var at = new Rect(row.Bounds.Size).TransformToAABB(row.TransformToVisual(shell.Window)!.Value).Center;
+        shell.Window.MouseDown(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Window.MouseUp(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Settle();
+        Assert.Equal(2, entries.Chosen.Count);
+
+        shell.Window.MouseDown(at, MouseButton.Left);
+        pointer!.Capture(null);
+        shell.Settle();
+        shell.Window.MouseUp(at, MouseButton.Left);
+        shell.Settle();
+        Assert.Equal(2, entries.Chosen.Count);
+
+        // A whole press on the row still chooses it alone.
+        shell.Window.MouseDown(at, MouseButton.Left);
+        shell.Window.MouseUp(at, MouseButton.Left);
+        shell.Settle();
+        Assert.Single(entries.Chosen);
+    });
+
+    /// <summary>A row folded away while its item is open is still the one the way back goes to once its section is open again.</summary>
+    [Fact]
+    public Task The_way_back_goes_to_a_row_that_was_folded_away_meanwhile() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-folded-", vault => vault.AddEntry(new VaultEntry { Title = "zebra", GroupPath = "Work", Username = "z", Password = "z-secret" }));
+        shell.Window.Width = 1280;
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.GroupByCommand.Execute(ListGrouping.Folder);
+        entries.Selected = entries.Rows.Single(row => row.Title == "zebra");
+        shell.Settle();
+        Assert.True(shell.Named<ListBox>("Rows").ContainerFromItem(entries.Selected)!.Focus(NavigationMethod.Directional));
+        shell.Window.Width = 720;
+        shell.Settle();
+
+        var section = entries.ListedRows.TakeWhile(row => !ReferenceEquals(row, entries.Selected)).OfType<ListSection>().Last();
+        entries.ToggleSectionCommand.Execute(section);
+        shell.Settle();
+        Assert.DoesNotContain(entries.ListedRows.OfType<EntryRow>(), row => row.Title == "zebra");
+        entries.ToggleSectionCommand.Execute(entries.ListedRows.OfType<ListSection>().Single(row => row.Key == section.Key));
+        shell.Settle();
+
+        var back = shell.Named<Button>("BackToList");
+        Assert.True(back.Focus());
+        WindowInput.Tap(shell.Window, back);
+        shell.Settle();
+        Assert.Equal("zebra", ((shell.Window.FocusManager!.GetFocusedElement() as Control)?.DataContext as EntryRow)?.Title);
+    });
+
+    private static RenderedShell TwoVaults(string prefix)
+    {
+        var shell = new RenderedShell(prefix, vault => Add(vault, "exam-open"), fileName: "personal.kdbx", secondVault: "acme", seedSecond: vault => Add(vault, "exam-gone"));
+        shell.Window.Width = 1280;
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
+        shell.Named<TextBox>(ShellView.SearchName).Focus();
+        WindowInput.Type(shell.Window, "exam");
+        Key(shell, PhysicalKey.Enter);
+        shell.Settle();
+        return shell;
+
+        static void Add(Vault vault, string name)
+        {
+            foreach (var number in Enumerable.Range(1, 2))
+            {
+                vault.AddEntry(new VaultEntry { Title = $"{name}-{number}", Username = "maya", Password = "x-secret" });
+            }
+        }
+    }
+
+    private static void LockSecond(RenderedShell shell)
+    {
+        shell.Shell.Vaults!.LockAlone(shell.Shell.Vaults.All.Single(open => !ReferenceEquals(open.Session, shell.Session)));
+        shell.Shell.CountWhenAVaultChanged();
+        shell.Settle();
+    }
 
     /// <summary>
     /// Every way to start a search, over results beside a locked vault in view or from another screen they were left for, puts what is typed

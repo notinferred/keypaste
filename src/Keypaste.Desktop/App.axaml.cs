@@ -127,6 +127,7 @@ internal sealed partial class App : Application, IDisposable
         LightDismiss.Install();
         ChoiceWheel.Install();
         TextCopies.Install();
+        ListRow.Install();
 
         if (OperatingSystem.IsLinux())
         {

@@ -333,7 +333,7 @@ internal sealed partial class EntriesView : UserControl
             return;
         }
 
-        var index = _rows.Items.IndexOf(row);
+        var index = _rows.Items.IndexOf(row is EntryRow item ? _rows.Items.OfType<EntryRow>().FirstOrDefault(item.IsSameItem) : row);
 
         if (index < 0)
         {
@@ -383,14 +383,12 @@ internal sealed partial class EntriesView : UserControl
     }
 
     private const double _dragStartsAfter = 6;
-    private PointerPressedEventArgs? _press;
-    private EntryRow? _pressedChosen;
+    private (PointerPressedEventArgs Args, EntryRow Row, bool KeepsChosen)? _press;
 
     /// <summary>A press on a row that may start a drag; one on a row among several chosen keeps them chosen until the press ends without a drag.</summary>
     private void OnRowPressed(object? sender, PointerPressedEventArgs e)
     {
         _press = null;
-        _pressedChosen = null;
 
         if (_entries is null || !e.GetCurrentPoint(_rows).Properties.IsLeftButtonPressed
             || (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext is not EntryRow row)
@@ -398,11 +396,11 @@ internal sealed partial class EntriesView : UserControl
             return;
         }
 
-        _press = e;
+        var keepsChosen = e.KeyModifiers == KeyModifiers.None && _entries.Chosen.Count > 1 && _entries.Chosen.Contains(row);
+        _press = (e, row, keepsChosen);
 
-        if (e.KeyModifiers == KeyModifiers.None && _entries.Chosen.Count > 1 && _entries.Chosen.Contains(row))
+        if (keepsChosen)
         {
-            _pressedChosen = row;
             e.Handled = true;
         }
     }
@@ -410,7 +408,7 @@ internal sealed partial class EntriesView : UserControl
     /// <summary>A press that moves far enough drags the chosen rows, which a folder in the sidebar takes (Interaction 11).</summary>
     private void OnRowDragged(object? sender, PointerEventArgs e)
     {
-        if (_press is not { } press || !e.GetCurrentPoint(_rows).Properties.IsLeftButtonPressed)
+        if (_press is not { Args: var press } || !e.GetCurrentPoint(_rows).Properties.IsLeftButtonPressed)
         {
             return;
         }
@@ -423,7 +421,6 @@ internal sealed partial class EntriesView : UserControl
         }
 
         _press = null;
-        _pressedChosen = null;
         _ = DragChosenAsync(press);
     }
 
@@ -436,14 +433,33 @@ internal sealed partial class EntriesView : UserControl
     /// <summary>A press on one of several chosen rows that did not drag chooses that row alone, as a click does.</summary>
     private void OnRowReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (_pressedChosen is { } row && _entries is not null)
+        if (_press is { KeepsChosen: true, Row: var row } && _entries is not null)
         {
             _rows.SelectedItem = row;
             _entries.Selected = row;
         }
 
         _press = null;
-        _pressedChosen = null;
+    }
+
+    /// <summary>
+    /// Lets go of each row the page remembers whose vault is locked or that the list no longer has; one folded away or whose values changed stays, for the
+    /// way back to the list and the press under way.
+    /// </summary>
+    private void ForgetGoneRows()
+    {
+        if (_opened is { } opened && IsGone(opened))
+        {
+            _opened = null;
+        }
+
+        if (_press is { Row: var pressed } && IsGone(pressed))
+        {
+            _press = null;
+        }
+
+        // A list that closed is empty, and the one that follows it, as when another vault locks, says which rows stay.
+        bool IsGone(EntryRow row) => row.Vault is { IsUnlocked: false } || (_entries is not { IsClosed: true } && _entries?.Rows.Any(row.IsSameItem) != true);
     }
 
     /// <summary>
@@ -639,6 +655,7 @@ internal sealed partial class EntriesView : UserControl
         }
 
         _entries = DataContext as EntriesViewModel;
+        ForgetGoneRows();
 
         if (_entries is not null)
         {
@@ -723,6 +740,7 @@ internal sealed partial class EntriesView : UserControl
         }
 
         _pressedIn = null;
+        _press = null;
         window.RemoveHandler(PointerReleasedEvent, OnPressEnded);
         window.PointerCaptureLost -= OnPressEnded;
         KeyboardMoved(window.FocusManager?.GetFocusedElement());
@@ -833,6 +851,8 @@ internal sealed partial class EntriesView : UserControl
         // A list drawn again, by a fold or another grouping, clears the selection too while the choice itself stays; once the rows are in, it is chosen again.
         if (e.PropertyName == nameof(EntriesViewModel.ListedRows))
         {
+            ForgetGoneRows();
+
             Dispatcher.UIThread.Post(
                 () =>
                 {
@@ -867,6 +887,11 @@ internal sealed partial class EntriesView : UserControl
             FocusEditFrom(_detail, focused?.GetSelfAndVisualAncestors().OfType<FieldRow>().FirstOrDefault());
         }
 
+        if (e.PropertyName == nameof(EntryDetailViewModel.IsEditing) && _detail is { IsEditing: false })
+        {
+            ForgetTyping();
+        }
+
         if (e.PropertyName is nameof(EntryDetailViewModel.IsSaving) or nameof(EntryDetailViewModel.Fields) && _detail is { IsSaving: false } && _held is not null)
         {
             Dispatcher.UIThread.Post(() => _turn.Take(ReturnKeyboard), DispatcherPriority.Loaded);
@@ -890,6 +915,16 @@ internal sealed partial class EntriesView : UserControl
         if (e.PropertyName == nameof(EntryDetailViewModel.IsDeletingField))
         {
             WaitForDeletion();
+        }
+    }
+
+    // The pane's boxes stay for the next edit, and one already empty when its text is cleared would keep what Undo brings back.
+    private void ForgetTyping()
+    {
+        foreach (var box in this.FindControl<ContentControl>("EntryPane")!.GetVisualDescendants().OfType<TextBox>().Where(box => box.IsUndoEnabled))
+        {
+            box.IsUndoEnabled = false;
+            box.IsUndoEnabled = true;
         }
     }
 

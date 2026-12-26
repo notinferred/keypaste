@@ -786,6 +786,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     private bool _handsOver;
     private bool _disposed;
 
+    /// <summary>Whether the list is over and holds nothing.</summary>
+    internal bool IsClosed => _disposed;
+
     /// <summary>The form open over the list, New item or the open item's Edit, or null.</summary>
     internal IItemForm? OpenForm => (IItemForm?)_newItem ?? (Detail is { IsEditing: true } editing ? editing : null);
 
@@ -1522,8 +1525,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(DeletePrompt));
         OnPropertyChanged(nameof(Chosen));
         OnPropertyChanged(nameof(HasSeveralChosen));
-        OnPropertyChanged(nameof(MoveChoices));
-        OnPropertyChanged(nameof(MoveMatches));
+        FoldersMayDiffer();
         OnPropertyChanged(nameof(MoveTitle));
         DeleteCommand.NotifyCanExecuteChanged();
         DuplicateCommand.NotifyCanExecuteChanged();

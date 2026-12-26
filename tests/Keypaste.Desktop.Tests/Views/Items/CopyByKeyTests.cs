@@ -166,6 +166,71 @@ public sealed class CopyByKeyTests
         Control Row(string title) => list.ContainerFromItem(entries.Rows.OfType<EntryRow>().Single(row => row.Title == title))!;
     });
 
+    /// <summary>With the search typed as fast as the keys come, letters added and taken back, Copy in the search and Return on the row it chose copy the password of the item the pane shows, never another's.</summary>
+    [Fact]
+    public Task Fast_typing_never_copies_another_items_password() => HeadlessSession.On(() =>
+    {
+        string[] titles = ["alpha", "alphabet", "alpine", "alto", "beta", "betamax", "alp backup", "malpractice"];
+        using var shell = new RenderedShell("keypaste-copy-fast-", vault =>
+        {
+            foreach (var title in titles)
+            {
+                vault.AddEntry(new VaultEntry { Title = title, Username = "alp user", Password = Password(title) });
+            }
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var search = shell.Named<TextBox>("TitleSearch");
+        var list = shell.Named<ListBox>("Rows");
+        entries.Selected = entries.Rows.Single(row => row.Title == "beta");
+        Chord(shell, PhysicalKey.F, _command);
+
+        foreach (var (typed, found) in new[] { ("alphab", "alphabet"), ("alpi", "alpine"), ("beta", "beta"), ("betam", "betamax"), ("malp", "malpractice"), ("alto", "alto"), ("alp b", "alp backup") })
+        {
+            search.SelectAll();
+
+            // Sent as the system sends them; the test window's own key methods run all its waiting work around each key, so nothing would be left to catch up.
+            foreach (var letter in typed)
+            {
+                Type(letter.ToString());
+            }
+
+            Press(Key.Back, PhysicalKey.Backspace);
+            Type(typed[^1].ToString());
+            Press(Key.Enter, PhysicalKey.Enter);
+            var before = shell.Clipboard.SetCount;
+            Press(Key.C, PhysicalKey.C, _command);
+            Copied(shell, before, $"Copy after typing {typed} copied nothing");
+            Assert.Equal((found, found, Password(found)), (entries.Selected?.Title, entries.Detail?.Title, shell.Clipboard.Content));
+
+            // The row drawn as chosen is that item's, and Return on it copies the same one.
+            shell.Settle();
+            var row = Assert.IsType<ListBoxItem>(list.ContainerFromItem(entries.Selected!));
+            Assert.Equal((true, found), (row.IsSelected, row.GetVisualDescendants().OfType<MatchText>().First().Whole));
+            row.Focus(NavigationMethod.Directional);
+            before = shell.Clipboard.SetCount;
+            Chord(shell, PhysicalKey.Enter, RawInputModifiers.None);
+            Copied(shell, before, $"Return after typing {typed} copied nothing");
+            Assert.Equal(Password(found), shell.Clipboard.Content);
+            search.Focus();
+        }
+
+        void Type(string text) => Send("TextInput", text);
+
+        void Press(Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            Send("KeyPress", key, modifiers, physical, null);
+            Send("KeyRelease", key, modifiers, physical, null);
+        }
+
+        void Send(string method, params object?[] arguments)
+        {
+            var window = typeof(TopLevel).GetProperty("PlatformImpl")!.GetValue(shell.Window)!;
+            window.GetType().GetInterface("IHeadlessWindow")!.GetMethod(method)!.Invoke(window, arguments);
+        }
+
+        static string Password(string title) => "SENTINEL-FAST-" + title;
+    });
+
     /// <summary>Return copies nothing from a row while Edit is open, with a modifier, or for an item with no password.</summary>
     [Fact]
     public Task Return_on_a_row_copies_nothing_it_should_not() => HeadlessSession.On(() =>
@@ -180,8 +245,10 @@ public sealed class CopyByKeyTests
         Choose("empty");
         Chord(shell, PhysicalKey.Enter, RawInputModifiers.None);
         Assert.False(entries.OffersRowCopy);
+        Assert.DoesNotContain(shell.Named<ListBox>("Rows").GetVisualDescendants().OfType<Control>(), part => part.Name == "ReturnCopies");
 
         Choose("box");
+        Assert.True(shell.Named<Control>("ReturnCopies").IsEffectivelyVisible);
         Chord(shell, PhysicalKey.Enter, RawInputModifiers.Shift);
 
         entries.Detail!.EditCommand.Press();

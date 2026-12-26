@@ -268,6 +268,64 @@ public sealed class RailVaultTests
         }
     });
 
+    /// <summary>An item opened from another vault than the one in view brings that vault's name, menu, lock and New with it.</summary>
+    [Theory]
+    [InlineData(_heading, 1280, "VaultTitle", "acme")]
+    [InlineData(_tile, 860, "VaultInitial", "a")]
+    public Task Opening_another_vaults_item_shows_that_vault_everywhere(string name, double width, string drawn, string text) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-rail-vault-", secondVault: "acme");
+        shell.Window.Width = width;
+        shell.Settle();
+        var other = shell.Shell.Account.Vaults[1];
+        var item = new EntryName(string.Empty, "example");
+
+        shell.Shell.OpenEntry(item with { Uuid = other.Session.Unlocked!.EntryUuid(item) }, other.Session);
+        shell.Settle();
+        Assert.Same(other, shell.Shell.VaultInView);
+        Assert.Equal(text, shell.Named<TextBlock>(drawn).Text);
+        Assert.Equal("New in acme", ToolTip.GetTip(shell.Named<Button>("NewButton")));
+        Assert.Equal([false, true], ((MenuFlyout)shell.Named<Button>(name).Flyout!).Items.OfType<MenuItem>().Where(row => row.Name == "VaultChoice").Select(row => row.IsChecked));
+
+        var locked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        other.Session.Locked += (_, _) => locked.TrySetResult();
+        shell.Commands.ContextMenu(shell.Named<Button>(name).DataContext!)!.OfType<AppCommand>().Single(command => command.Header == Strings.LockThisVault).Run();
+        Assert.True(RenderedShell.RunUntil(locked.Task, TimeSpan.FromSeconds(30)));
+        Assert.False(shell.Shell.Account.Vaults[0].IsLocked);
+    });
+
+    /// <summary>The heading's own menu acts on the vault as it is now, once a lock elsewhere closed it.</summary>
+    [Fact]
+    public Task The_heading_reads_locked_once_its_vault_locks() => HeadlessSession.On(() =>
+    {
+        using var shell = Narrow();
+        shell.Shell.ShowVaultOf(shell.Shell.Account.Vaults[1].Session);
+        shell.Settle();
+        Assert.False(Heading().IsLocked);
+        LockSecond(shell);
+        Assert.True(Heading().IsLocked);
+
+        VaultRow Heading() => Assert.IsType<VaultRow>(shell.Named<Button>(_tile).DataContext);
+    });
+
+    /// <summary>A lock that changes the places as well as the vault's state leaves the keyboard on its row of the open menu.</summary>
+    [Fact]
+    public Task A_lock_that_changes_the_places_keeps_the_keyboard_on_its_row_of_the_open_menu() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-rail-vault-", vault => vault.AddTag(new EntryName(string.Empty, "github"), Core.Favorites.Tag), secondVault: "acme", seedSecond: vault => vault.AddTag(new EntryName(string.Empty, "example"), Core.Favorites.Tag));
+        Fold(shell);
+        var (menu, _) = shell.OpenMenu(_tile);
+        Press(Menus.Drawn(menu), PhysicalKey.ArrowDown);
+        Assert.Equal([false, true, false, false], Focused());
+        var places = shell.Shell.SidebarRows;
+
+        LockSecond(shell);
+        Assert.NotSame(places, shell.Shell.SidebarRows);
+        Assert.Equal([false, true, false, false], Focused());
+
+        IEnumerable<bool> Focused() => Menus.Rows(menu).Where(row => row.Focusable).Select(row => row.IsFocused);
+    });
+
     private static void LockSecond(RenderedShell shell)
     {
         Assert.True(RenderedShell.RunUntil(shell.Shell.LockAloneAsync(shell.Shell.Account.Vaults[1]), TimeSpan.FromSeconds(30)));

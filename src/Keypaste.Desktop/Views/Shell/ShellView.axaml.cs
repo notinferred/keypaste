@@ -435,7 +435,14 @@ internal sealed partial class ShellView : UserControl
     private void FillVaultMenu()
     {
         var menu = VaultMenu;
-        var lit = menu.Items.OfType<MenuItem>().FirstOrDefault(row => row.IsFocused) is { } held ? menu.Items.IndexOf(held) : -1;
+
+        // Filled while open, as when another vault locks, the menu keeps the keyboard on its row, however often it fills before the new rows are drawn.
+        if (menu.Items.OfType<MenuItem>().FirstOrDefault(row => row.IsFocused) is { } held)
+        {
+            _litVaultRow = menu.Items.IndexOf(held);
+            Dispatcher.UIThread.Post(LightVaultRow, DispatcherPriority.Loaded);
+        }
+
         menu.Items.Clear();
 
         if (_shell is not { } shell)
@@ -468,12 +475,15 @@ internal sealed partial class ShellView : UserControl
         menu.Items.Add(new Separator());
         menu.Items.Add(new MenuItem { Name = "CreateVault", Classes = { "no-keys" }, Header = Strings.CreateVaultLabel, Icon = new KpIcon { Icon = "plus" }, Command = shell.CreateVaultCommand });
         menu.Items.Add(new MenuItem { Name = "OpenVault", Classes = { "no-keys" }, Header = Strings.OpenKeePassFileLabel, Icon = new KpIcon { Icon = "folder" }, Command = shell.OpenVaultCommand });
+    }
 
-        // Filled while open, as when another vault locks, the menu keeps the keyboard on its row.
-        if (lit >= 0 && menu.Items[Math.Min(lit, menu.Items.Count - 1)] is MenuItem row)
-        {
-            Dispatcher.UIThread.Post(() => row.Focus(), DispatcherPriority.Loaded);
-        }
+    private int _litVaultRow;
+
+    private void LightVaultRow()
+    {
+        // A shell replaced meanwhile leaves the menu empty.
+        var rows = VaultMenu.Items;
+        (rows.ElementAtOrDefault(Math.Min(_litVaultRow, rows.Count - 1)) as MenuItem)?.Focus();
     }
 
     /// <summary>Escape from anywhere in the window clears a search in effect and shows the whole list again, once whatever had Escape for its own job has taken it and nothing covers the window.</summary>
@@ -768,7 +778,7 @@ internal sealed partial class ShellView : UserControl
         }
 
         // Filled before it opens, since rows added while a flyout opens are never drawn.
-        if (e.PropertyName is nameof(ShellViewModel.VaultMenuRows) or nameof(ShellViewModel.Account) or nameof(ShellViewModel.SidebarRows))
+        if (e.PropertyName is nameof(ShellViewModel.VaultMenuRows) or nameof(ShellViewModel.SidebarRows))
         {
             FillVaultMenu();
         }

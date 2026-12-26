@@ -74,19 +74,19 @@
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Margin" Value="{StaticResource KpMenuRowSecondMargin}" />
   </Style>
-  <Style Selector="Button.search-row > Grid > StackPanel > TextBlock">
+  <Style Selector="Button.search-row > Grid > StackPanel > :is(TextBlock)">
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <Style Selector="Button.search-row > Grid > StackPanel > TextBlock.mono">
+  <Style Selector="Button.search-row > Grid > StackPanel > :is(TextBlock).mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightCaption}" />
   </Style>
-  <Style Selector="Button.search-row.two > Grid > StackPanel > TextBlock">
+  <Style Selector="Button.search-row.two > Grid > StackPanel > :is(TextBlock)">
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
   </Style>
-  <Style Selector="Button.search-row > Grid > StackPanel > TextBlock.second">
+  <Style Selector="Button.search-row > Grid > StackPanel > :is(TextBlock).second">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSmall}" />

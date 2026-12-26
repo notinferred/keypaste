@@ -2707,6 +2707,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         NewPassword.EndEdit();
         NewNotes.EndEdit();
         DisposeEditedFields();
+        _editOpenedWith = (string.Empty, string.Empty, string.Empty);
+        DraftTitle = string.Empty;
+        DraftUsername = string.Empty;
+        DraftUrl = string.Empty;
+        _usernames = new UsernameSuggestions(null);
+        OnPropertyChanged(nameof(UsedUsernames));
         DraftTags = [];
         ForgetRemovedTags();
         DraftTag = string.Empty;

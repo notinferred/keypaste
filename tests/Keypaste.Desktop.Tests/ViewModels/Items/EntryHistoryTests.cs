@@ -458,6 +458,35 @@ public sealed class EntryHistoryTests : IDisposable
     }
 
     [Fact]
+    public async Task A_restore_that_waited_its_turn_reads_nothing_into_a_closed_history()
+    {
+        using var context = New();
+        var history = Opened("servers/production", context);
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var timeout = TimeSpan.FromSeconds(10);
+        var holding = context.Session.WritingAsync(() =>
+        {
+            held.Set();
+            release.Wait(timeout, TestContext.Current.CancellationToken);
+            return false;
+        });
+        Assert.True(held.Wait(timeout, TestContext.Current.CancellationToken));
+
+        var restoring = history.RestoreRowCommand.ExecuteAsync(history.Rows[0]);
+        history.ToggleCommand.Press();
+        Assert.False(restoring.IsCompleted);
+        Assert.Empty(history.Rows);
+        release.Set();
+        await holding;
+        await restoring;
+
+        Assert.False(history.IsOpen);
+        Assert.Empty(history.Rows);
+        Assert.Null(history.CurrentVersion);
+    }
+
+    [Fact]
     public void A_locked_vault_leaves_the_history_empty_rather_than_stale()
     {
         using var context = New();

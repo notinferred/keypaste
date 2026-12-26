@@ -8,6 +8,9 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Activity;
+using Keypaste.Core.Approval;
+using Keypaste.Core.Ownership;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
@@ -245,6 +248,94 @@ public sealed class ItemListDrawnTests
         Assert.DoesNotContain(entries.Rows.Single(row => row.Title == "forum (old)"), dotted);
     });
 
+    /// <summary>A letter typed beside an open item leaves the item alone: nothing in its pane changes, and Move's folders are read only when its popover opens.</summary>
+    [Fact]
+    public Task A_letter_typed_beside_an_open_item_does_no_work_for_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-pane-search-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+
+        var changed = new List<string>();
+        var pane = shell.Named<Control>("ItemColumn");
+        pane.GetVisualDescendants().OfType<Control>().ToList().ForEach(part => part.PropertyChanged += (_, change) => changed.Add($"{part.GetType().Name} {part.Name}: {change.Property.Name}"));
+        entries.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(EntriesViewModel.MoveMatches)) { changed.Add(change.PropertyName); } };
+        var open = entries.Detail;
+
+        foreach (var typed in new[] { "g", "gi", "git" })
+        {
+            entries.Search = typed;
+            RenderedShell.Drain();
+            Assert.Same(open, entries.Detail);
+            Assert.Equal("github", (shell.Named<ListBox>("Rows").SelectedItem as EntryRow)?.Title);
+        }
+
+        Assert.Empty(changed);
+
+        entries.BeginMoveCommand.Execute(null);
+        Assert.Contains(nameof(EntriesViewModel.MoveMatches), changed);
+        entries.CloseMoveCommand.Execute(null);
+    });
+
+    /// <summary>A search that opens another item reads no vault's folders for Move while its popover is closed.</summary>
+    [Fact]
+    public Task A_search_that_opens_another_item_leaves_Moves_folders_unread() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-pane-move-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "maple", Password = "m-secret" });
+            vault.AddEntry(new VaultEntry { Title = "willow", Password = "w-secret" });
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+        var asked = 0;
+        entries.PropertyChanged += (_, change) => asked += change.PropertyName == nameof(EntriesViewModel.MoveMatches) ? 1 : 0;
+
+        foreach (var title in new[] { "maple", "willow", "maple" })
+        {
+            entries.Search = title;
+            RenderedShell.Drain();
+            Assert.Equal(title, entries.Detail?.Title);
+        }
+
+        Assert.Equal(0, asked);
+    });
+
+    /// <summary>The open item's editors, problems and history are made when they first show, whole and said aloud as they come, and stay out of sight again after.</summary>
+    [Fact]
+    public Task An_open_item_makes_its_seldom_shown_parts_only_when_they_show() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-pane-parts-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+
+        string[] editors = ["DraftUsername", "ReplacementPassword", "DraftUrl"];
+        string[] seldom = [.. editors, "TitleProblem", "TitleSaveProblem", "RenameAgentNote", "VariableLine", "SaveState", "AgentsGetLine", "DatabaseUrlBreaks", "ServerCard", "GeneratedPasswordsCard", "HistoryForm"];
+        Assert.DoesNotContain(Named(), seldom.Contains);
+
+        entries.Detail!.EditCommand.Press();
+        RenderedShell.Drain();
+        Assert.Equal(editors, editors.Intersect(Named(shown: true)));
+        Assert.DoesNotContain("TitleProblem", Named());
+
+        entries.Detail.DraftTitle = "a/b";
+        RenderedShell.Drain();
+        var problem = shell.Named<TextBlock>("TitleProblem");
+        Assert.True(problem.IsEffectivelyVisible);
+        Assert.Contains("caption", problem.Classes);
+        Assert.Equal(problem.Text, shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("live")).Text);
+
+        entries.Detail.DraftTitle = "github";
+        entries.Detail.CancelCommand.Press();
+        RenderedShell.Drain();
+        Assert.DoesNotContain(Named(shown: true), seldom.Contains);
+
+        List<string?> Named(bool shown = false) => [.. shell.Window.GetVisualDescendants().OfType<Control>().Where(part => !shown || part.IsEffectivelyVisible).Select(part => part.Name)];
+    });
+
     /// <summary>Details is always shown under its label, with no disclosure, as drawn; History from the item's menu shows the history in the fields' place.</summary>
     [Fact]
     public Task Details_shows_under_its_label_and_History_from_the_menu_replaces_the_fields() => HeadlessSession.On(() =>
@@ -379,6 +470,77 @@ public sealed class ItemListDrawnTests
         Assert.Equal(heading.ToString(), Avalonia.Automation.AutomationProperties.GetName(Assert.IsType<ListBoxItem>(rows.ContainerFromItem(heading))));
         Assert.EndsWith("open", heading.ToString(), StringComparison.Ordinal);
     });
+
+    private static readonly string[] _seldomShown = ["RowAgentMark", "RowTell", "ReturnCopies", "RowExpiry", "AttentionDot", "RowTrail"];
+
+    /// <summary>A row makes its mark, second line, dot, days left, vault and Return's hint only once they show, since each letter of a search makes every row on screen again.</summary>
+    [Fact]
+    public Task A_row_makes_its_seldom_shown_parts_only_when_they_show() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-row-parts-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "plain", Username = "me", Password = "Zr8$wq1Np0aE-long-enough-1" });
+            vault.AddEntry(new VaultEntry { Title = "other", Username = "plainly", Password = "Kp3@vB8nQ2xL-long-enough-2" });
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Settle();
+        Assert.Empty(Parts("plain"));
+
+        // Found by its title, which the row draws, or by its username, which the second line says.
+        entries.Search = "plain";
+        shell.Settle();
+        Assert.Empty(Parts("plain"));
+        var tell = Assert.IsType<MatchText>(Assert.Single(Parts("other")));
+        Assert.Equal(("RowTell", "username plainly"), (tell.Name, tell.Whole));
+        Assert.Equal(tell.Whole, ToolTip.GetTip(tell));
+        Assert.True(tell.IsEffectivelyVisible && tell.Bounds.Width > 0);
+
+        // With no item to read, a part has nothing to show either.
+        var emptied = RowOf(shell, "plain").GetVisualDescendants().OfType<Grid>().First(grid => grid.Classes.Contains("item-row"));
+        emptied.DataContext = null;
+        shell.Settle();
+        Assert.DoesNotContain(emptied.GetVisualDescendants().OfType<Control>(), part => _seldomShown.Contains(part.Name));
+
+        IReadOnlyList<Control> Parts(string title) => [.. RowOf(shell, title).GetVisualDescendants().OfType<Control>().Where(part => _seldomShown.Contains(part.Name))];
+    });
+
+    /// <summary>A part that comes while its row is on screen is drawn, named for a screen reader and explained by its tip at once, in the row's own direction and text size, and goes when its state ends.</summary>
+    [Fact]
+    public Task A_part_that_comes_while_its_row_shows_is_whole_at_once() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-row-late-parts-", vault => vault.AddEntry(new VaultEntry { Title = "deploy key", Username = "me", Password = "Zr8$wq1Np0aE-long-enough-1" }));
+        shell.Window.FlowDirection = FlowDirection.RightToLeft;
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Settle();
+        var row = entries.Rows.Single(item => item.Title == "deploy key");
+        var drawn = RowOf(shell, "deploy key");
+        Assert.DoesNotContain(drawn.GetVisualDescendants().OfType<Border>(), part => part.Name is "RowAgentMark" or "AttentionDot");
+
+        row.Apply(Released(row.Title), AppClock.Start);
+        row.NeedsAttention = true;
+        shell.Window.UpdateLayout();
+
+        var mark = drawn.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "RowAgentMark");
+        var dot = drawn.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "AttentionDot");
+        Assert.Same(drawn, RowOf(shell, "deploy key"));
+        Assert.All(new[] { mark, dot }, part => Assert.True(part is { IsEffectivelyVisible: true, FlowDirection: FlowDirection.RightToLeft } && part.Bounds.Width > 0));
+        Assert.Equal(row.AgentMarkWords, AutomationProperties.GetName(mark));
+        Assert.Equal(row.AgentMarkWords, ToolTip.GetTip(mark));
+        Assert.Equal(Resources.Strings.NeedsReview, ToolTip.GetTip(dot));
+
+        row.Apply(EntryActivity.Build([], string.Empty, ApproverActivity.None, [], AppClock.Start, []), AppClock.Start);
+        row.NeedsAttention = false;
+        shell.Window.UpdateLayout();
+        Assert.False(mark.IsEffectivelyVisible || dot.IsEffectivelyVisible);
+    });
+
+    private static EntryActivity Released(string title) => EntryActivity.Build(
+        [], string.Empty, ApproverActivity.None,
+        [new ReleaseSeen(title, "claude-code", "always allowed", AppClock.Start.AddMinutes(-4))],
+        AppClock.Start, [new AgentReach("claude-code", (_, _) => ExposureReach.Entry)]);
+
+    private static ListBoxItem RowOf(RenderedShell shell, string title) =>
+        shell.Named<ListBox>("Rows").GetVisualDescendants().OfType<ListBoxItem>().Single(row => row.DataContext is EntryRow { } item && item.Title == title);
 
     /// <summary>A row's dot follows Security's check, which may finish after the list is drawn.</summary>
     [Fact]

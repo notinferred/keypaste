@@ -78,7 +78,27 @@ internal sealed partial class ShellViewModel
     internal ListArrangement ItemArrangement { get; } = new();
 
     /// <summary>The vault whose places Items, Environments and Trash show.</summary>
-    internal VaultSection VaultInView => _itemsVault;
+    internal VaultSection VaultInView
+    {
+        get => _itemsVault;
+        private set
+        {
+            if (_itemsVault != value)
+            {
+                _itemsVault = value;
+                OnPropertyChanged();
+                NotifyVaultInView();
+            }
+        }
+    }
+
+    /// <summary>What names the vault in view or acts on it, once that vault or its lock changed.</summary>
+    private void NotifyVaultInView()
+    {
+        OnPropertyChanged(nameof(VaultHeading));
+        OnPropertyChanged(nameof(VaultMenuRows));
+        NotifyNew();
+    }
 
     /// <summary>Whether the person folded the sidebar to the icon rail with View › Hide sidebar; kept at every width and across locks.</summary>
     [ObservableProperty]
@@ -361,7 +381,7 @@ internal sealed partial class ShellViewModel
         {
             if (_itemsVault == vault)
             {
-                _itemsVault = SectionOf(_session);
+                VaultInView = SectionOf(_session);
             }
 
             Vaults!.Remove(open);
@@ -519,7 +539,7 @@ internal sealed partial class ShellViewModel
         }
 
         _creating = null;
-        _itemsVault = SectionOf(_session);
+        VaultInView = SectionOf(_session);
         Vaults!.Close(open);
         Count();
         ShowEveryItem();
@@ -714,7 +734,10 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>Lists one of a vault's places on Items: a kind's, or a folder's or smart group's when one is given.</summary>
-    private void ShowPlace(VaultSection vault, ItemPlace place, bool clearSearch = false, bool allAccounts = false, string? folder = null, SmartGroup? smartGroup = null) => Leave(() =>
+    private void ShowPlace(VaultSection vault, ItemPlace place, bool clearSearch = false, bool allAccounts = false, string? folder = null, SmartGroup? smartGroup = null) =>
+        Leave(() => ShowPlaceNow(vault, place, clearSearch, allAccounts, folder, smartGroup));
+
+    private void ShowPlaceNow(VaultSection vault, ItemPlace place, bool clearSearch = false, bool allAccounts = false, string? folder = null, SmartGroup? smartGroup = null)
     {
         if (clearSearch && SearchBar.HasSearch)
         {
@@ -722,7 +745,7 @@ internal sealed partial class ShellViewModel
         }
 
         var switched = vault != _itemsVault || _allAccounts != allAccounts;
-        _itemsVault = vault;
+        VaultInView = vault;
         _place = place;
         _folder = folder;
         _smartGroup = smartGroup;
@@ -747,36 +770,6 @@ internal sealed partial class ShellViewModel
         OnPropertyChanged(nameof(SelectedSidebarRow));
         OnPropertyChanged(nameof(SearchPlaceholder));
         NotifyNew();
-        OnPropertyChanged(nameof(VaultHeading));
-        OnPropertyChanged(nameof(VaultMenuRows));
-    });
-
-    /// <summary>Lists every item of <paramref name="vault"/> on Items.</summary>
-    private void ShowEveryItemNow(VaultSection vault)
-    {
-        var switched = vault != _itemsVault || _allAccounts;
-        _itemsVault = vault;
-        _place = ItemPlace.All;
-        _folder = null;
-        _smartGroup = null;
-        _allAccounts = false;
-        SearchBar.PlaceChanged();
-
-        if (switched && _current.Kind == DestinationKind.Entries)
-        {
-            Show(_current);
-        }
-        else
-        {
-            MoveTo(Destinations.Of(DestinationKind.Entries));
-        }
-
-        if (Content is EntriesViewModel entries)
-        {
-            entries.Place = ItemPlace.All;
-        }
-
-        OnPropertyChanged(nameof(SelectedSidebarRow));
     }
 
     /// <summary>Shows a vault's Environments or Trash.</summary>
@@ -785,7 +778,7 @@ internal sealed partial class ShellViewModel
     private void ShowVaultScreenNow(VaultSection vault, DestinationKind kind)
     {
         var switched = vault != _itemsVault;
-        _itemsVault = vault;
+        VaultInView = vault;
         _allAccounts = false;
         SearchBar.PlaceChanged();
 
@@ -800,8 +793,6 @@ internal sealed partial class ShellViewModel
 
         RebuildSidebar();
         OnPropertyChanged(nameof(SelectedSidebarRow));
-        OnPropertyChanged(nameof(VaultHeading));
-        OnPropertyChanged(nameof(VaultMenuRows));
     }
 
     private List<object> SidebarOf()
@@ -923,7 +914,7 @@ internal sealed partial class ShellViewModel
 
         if (!sections.Contains(_itemsVault))
         {
-            _itemsVault = inView;
+            VaultInView = inView;
         }
 
         if (!sections.SequenceEqual(Account.Vaults))
@@ -1002,7 +993,7 @@ internal sealed partial class ShellViewModel
         // The list keeps its own vault while that is open, and otherwise goes on from the vault being typed for.
         if (typing.Items is { } items)
         {
-            _itemsVault = SectionOf(items.Home.IsUnlocked ? items.Home : typing.Form.SavesIn);
+            VaultInView = SectionOf(items.Home.IsUnlocked ? items.Home : typing.Form.SavesIn);
         }
 
         // A place listing every open vault outlasts the lock of the one in view.
@@ -1046,9 +1037,8 @@ internal sealed partial class ShellViewModel
         }
 
         Count();
-        OnPropertyChanged(nameof(VaultMenuRows));
+        NotifyVaultInView();
         OnPropertyChanged(nameof(SearchPlaceholder));
-        NotifyNew();
         OnPropertyChanged(nameof(SelectedSidebarRow));
         ShowDroppedEdits();
     }
