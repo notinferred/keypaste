@@ -785,7 +785,7 @@ connect_stand_in() {
 # The person says never to production on the agent's page, which the vault's owner seals.
 set_never() {
   drive invoke "$ASKED_ROW" && drive invoke Never && drive wait "$NEVER_ROW" 15 || return 1
-  grep -q '^answer = "block"$' "$(rules_file)" && grep -q '^\[\[seal\]\]$' "$(rules_file)" || { echo 'The lower app did not seal the Never'; return 1; }
+  if ! grep -q '^answer = "block"$' "$(rules_file)" || ! grep -q '^\[\[seal\]\]$' "$(rules_file)"; then echo 'The lower app did not seal the Never'; return 1; fi
 }
 
 # The higher app follows the Never and doesn't only keep its file.
