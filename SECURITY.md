@@ -66,8 +66,6 @@ Each version's downloads at `https://dl.keypaste.com/v<version>/` include:
 - From `v0.3.0`, a manifest, `keypaste-<version>-manifest.json`, and an attestation bundle, `keypaste-<version>-provenance.sigstore.jsonl`. `v0.2.0` and earlier have neither.
 - In a version that publishes the desktop packages, a second manifest and bundle, `keypaste-app-<version>-manifest.json` and `keypaste-app-<version>-provenance.sigstore.jsonl`.
 
-Unreleased: from 1.1.0, [GitHub Releases](https://github.com/notinferred/keypaste/releases) holds a copy of the same files. The checks below work on either copy.
-
 Up to `v0.3.0`, the binaries are unsigned and un-notarized, so Gatekeeper and SmartScreen may warn. [Install](docs/install.md) shows the macOS quarantine workaround, and its install blocks keep quarantine in place. From 1.0.0, the Windows programs and MSI are signed with keypaste's Authenticode identity, and the macOS code is signed with its Developer ID and notarized, with the disk image's ticket stapled; Linux binaries stay unsigned. 1.0.2: keypaste's apt and dnf repository is signed with keypaste's repository key, and the system checks each `.deb` or `.rpm` against it ([RELEASE](docs/RELEASE.md#linux-repository)). SmartScreen may still warn while the identity builds reputation.
 
 `release.yml` tests the NativeAOT binaries it uploads, including KeePassXC compatibility in both directions. It publishes a tag only once the tag's own `ci.yml` run is green, including the real AI tools and the signed desktop packages it publishes; only advisory jobs and the jobs a tag's run skips by design are excepted. That run tests an ordinary build of the same commit.
