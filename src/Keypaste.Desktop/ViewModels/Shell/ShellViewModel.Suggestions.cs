@@ -180,6 +180,13 @@ internal sealed partial class ShellViewModel
                 Strings.Connect,
                 () => Going(() =>
                 {
+                    // Its vault can lock before the list is made again, which leaves Agents to another vault.
+                    if (SuggestsFor != (session, true))
+                    {
+                        ListSuggestions();
+                        return;
+                    }
+
                     Current = Destinations.Of(DestinationKind.AgentActivity);
                     (Content as AgentsViewModel)?.OpenConnect(tool.Id);
                 }))

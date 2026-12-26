@@ -72,6 +72,18 @@ public sealed class VaultAgentsTests
         Assert.Single(agents.Agents);
     });
 
+    /// <summary>An agent's page asks again for what other sentences reach, which a lock can come before.</summary>
+    [Fact]
+    public Task Agents_read_before_a_lock_still_answer_what_other_sentences_reach() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        using VaultAgents agents = new(app.Authority, Path.Combine(app.Home, "audit.jsonl"), app.Clock, action => action());
+        var reach = agents.Read(agents.Current.Sentences);
+        app.Authority.Session.Lock(VaultLockReason.Idle);
+
+        Assert.Equal(reach.Sentences, agents.Read(agents.Current.Sentences).Sentences);
+    });
+
     private sealed class ClockThatTells(Action asked) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow()

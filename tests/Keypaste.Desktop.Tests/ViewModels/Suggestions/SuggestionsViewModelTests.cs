@@ -250,6 +250,28 @@ public sealed class SuggestionsViewModelTests
         Assert.Contains(SetUpKind.AITool, fixture.Kinds);
     }
 
+    /// <summary>A lock can come before the list is made again, and a line shown until then is still about its own vault.</summary>
+    [Fact]
+    public async Task The_tools_line_of_a_vault_that_locked_opens_no_other_vaults_agents()
+    {
+        using var fixture = new SuggestionsFixture();
+        using var another = new TempVault();
+        using var vaults = new OpenVaults(fixture.Session, () => new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home), (_, session) => ReferenceEquals(session, fixture.Session) ? fixture.Authority : new AppAuthority(session, null, () => new NobodyToAsk()));
+        var second = vaults.Add();
+        using var master = TempVault.Secret(TempVault.Password);
+        Assert.Equal(UnlockOutcome.Opened, second.Session.TryUnlock(another.Path_, master.Value));
+        fixture.Compose(vaults: vaults);
+        await fixture.LookAsync();
+        fixture.Shell.ShowVaultOf(second.Session);
+        var line = fixture.Row(SetUpKind.AITool);
+
+        vaults.LockAlone(second);
+        await line.ActCommand.ExecuteAsync(null);
+
+        Assert.IsNotType<AgentsViewModel>(fixture.Shell.Content);
+        Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
+    }
+
     /// <summary>Agents opened after a look began reads the tools later than it, though that look may be told last.</summary>
     [Fact]
     public Task What_Agents_found_is_not_undone_by_a_look_that_began_before_it() => HeadlessSession.On(async () =>

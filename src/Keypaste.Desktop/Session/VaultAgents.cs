@@ -109,7 +109,7 @@ internal sealed class VaultAgents : IAgentAccess, IDisposable
     }
 
     /// <inheritdoc/>
-    public LinkedAccess Read(AccessSentences sentences) => Linked(sentences) ?? throw new InvalidOperationException("the vault locked while its agents were shown");
+    public LinkedAccess Read(AccessSentences sentences) => Linked(sentences) ?? ((IAccessReader)Current).Read(sentences);
 
     /// <inheritdoc/>
     public IReadOnlyList<AgentDeed> Today(string? agent)
