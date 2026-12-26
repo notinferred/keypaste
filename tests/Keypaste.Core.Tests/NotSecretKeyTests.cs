@@ -179,8 +179,12 @@ public sealed class NotSecretKeyTests : IDisposable
     [Fact]
     public void Agents_are_asked_about_a_hidden_value_and_given_a_marked_one_by_its_type()
     {
+        using var fixture = new ApproverFixture();
         using var vault = ClaimedVault.Create(VaultPath, _master);
         Apply(vault, Set("PORT", "dev", "3000"), Set("SUPPORT_EMAIL", "dev", "help@example.com"), Set("DEBUG", "dev", "true"));
+        var handler = new ApproverHandler(new VaultCredentialSource(() => vault), new VaultEntryNameLister(() => vault), fixture.Gate, fixture.Rules);
+        vault.SeeEveryType();
+        var rules = TestRules.Open.Seeing(vault.Types.Seen);
 
         Assert.All(["PORT", "SUPPORT_EMAIL", "DEBUG"], key => Assert.Equal(AccessRule.Ask, Decided(key)));
         NotSecretKeys.Mark(vault, _project, "PORT");
@@ -188,11 +192,15 @@ public sealed class NotSecretKeyTests : IDisposable
         // Until the app records the person's choice on this computer, the type it first saw decides.
         Assert.Equal(AccessRule.Ask, Decided("PORT"));
         var shown = Assert.Single(NotSecretKeys.Shown(vault, _project, new HashSet<string>(StringComparer.Ordinal) { "PORT" }));
-        vault.Types.Written(TestRules.Open.Seeing(vault.Types.Seen).Confirming(new ConfirmedType(shown.Item.Uuid!, shown.Field, shown.Type)).Records, full: false);
+        rules = rules.Confirming(new ConfirmedType(shown.Item.Uuid!, shown.Field, shown.Type));
         Assert.Equal(AccessRule.Allow, Decided("PORT"));
         Assert.Equal(AccessRule.Ask, Decided("SUPPORT_EMAIL"));
 
-        AccessRule Decided(string key) => AgentRules.Defaults.Decide("claude-code", null, key, vault.TypeOfCustom(EnvStore.VariableItem(_project, key), key), []).Rule;
+        // While the rules a person set can't be followed, a mark gives nothing.
+        rules = rules.AskingByDefault();
+        Assert.Equal(AccessRule.Ask, Decided("PORT"));
+
+        AccessRule Decided(string key) => Read(fixture, handler, rules, EnvStore.VariableItem(_project, key), key);
     }
 
     private static AccessRule Read(ApproverFixture fixture, ApproverHandler handler, AgentRules rules, EntryName name, RequestSubject field)

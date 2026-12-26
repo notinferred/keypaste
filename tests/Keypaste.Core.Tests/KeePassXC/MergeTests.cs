@@ -248,7 +248,7 @@ public sealed class MergeTests
 
         Assert.Equal(VaultMergeSaveOutcome.Saved, merged.Outcome);
         Assert.True(app.Rules.TryRead(out var rules, out var problem), problem);
-        Assert.Equal(AccessRule.Block, rules.RuleFor(new RuledType(FieldType.Secret), ApproverFixture.Agent));
+        Assert.Equal(AccessRule.Block, rules.Answers(FieldType.Secret, ApproverFixture.Agent));
         var blocked = await app.RequestAsync(_stripe);
         Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked), (blocked!.Decision, blocked.Method));
 
@@ -412,9 +412,9 @@ public sealed class MergeTests
 
         internal static HeldByTheApp Start(KeePassXcVault file) => new(file);
 
-        /// <summary>Narrows the agent's rule for a type.</summary>
+        /// <summary>Sets what the agent gets of a type.</summary>
         internal bool Narrow(FieldType type, AccessRule rule, out string said) =>
-            _owner.Authority.ChangeRules(ApproverFixture.Agent, rules => rules.Narrowing(new TypeRule(new RuledType(type), ApproverFixture.Agent, ThisVault: false, Project: null, AccessRule.Ask), rule), RequestRecords.RulesClient, out said).Changed;
+            _owner.Authority.ChangeRules(ApproverFixture.Agent, rules => rules.Saying(type, rule, ApproverFixture.Agent), RequestRecords.RulesClient, out said).Changed;
 
         /// <summary>Merges the file another program saved, as the app's watch does once it sees the file changed.</summary>
         internal VaultMergeSave Merge()

@@ -36,8 +36,24 @@ internal enum EarlierCategory
 /// <param name="Rule">What it says.</param>
 internal sealed record EarlierRule(string? Agent, EarlierCategory Category, AccessRule Rule);
 
+/// <summary>A person's Always allow or Always block for one agent and one item's field.</summary>
+/// <param name="Agent">The agent's name.</param>
+/// <param name="Item">The item's UUID as hex.</param>
+/// <param name="Field">What a request names within the item: a field, or an attachment.</param>
+/// <param name="Rule">Allow or Block.</param>
+internal sealed record EarlierAnswer(string Agent, string Item, RequestSubject Field, AccessRule Rule);
+
+/// <summary>An agent such a file knows and its own run switch.</summary>
+/// <param name="Agent">The agent's name.</param>
+/// <param name="Run">Whether it might ask to run commands, or null where it followed every agent's.</param>
+internal sealed record EarlierRun(string Agent, bool? Run);
+
 /// <summary>What a rules file keypaste 1.0.2 or earlier wrote says, before its seal is checked.</summary>
 /// <param name="Rules">Its rules by category.</param>
-/// <param name="Agents">Its agents, each with its own run where one was set.</param>
+/// <param name="Agents">Its agents.</param>
 /// <param name="Answers">Its Always allow and Always block answers.</param>
-internal sealed record EarlierRules(IReadOnlyList<EarlierRule> Rules, IReadOnlyList<KnownAgent> Agents, IReadOnlyList<RememberedAnswer> Answers);
+internal sealed record EarlierRules(IReadOnlyList<EarlierRule> Rules, IReadOnlyList<EarlierRun> Agents, IReadOnlyList<EarlierAnswer> Answers)
+{
+    /// <summary>How many of its settings gave something without asking, which nothing does from now on until the person says so again.</summary>
+    internal int Reset { get; init; }
+}

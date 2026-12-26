@@ -146,15 +146,10 @@ public sealed class TypedReleasePathsTests : IDisposable
         Assert.Equal(_code, spec!.Code(_at09).Value);
     }
 
-    /// <summary>The person's own terminal gets a one-time code's current code and nothing of a Private key without a rule naming it.</summary>
+    /// <summary>The person's own terminal gets a one-time code's current code and nothing of a Private key.</summary>
     [Fact]
     public void A_terminal_gets_a_current_code_and_nothing_of_a_private_key()
     {
-        var path = Path.Combine(_directory, "vault.kdbx");
-
-        Assert.Equal(ReleaseForm.CurrentCode, FieldRelease.ForTerminal(_vault, _directory, path, _vault.TypeOfCustom(_item, "GITHUB_2FA")));
-        Assert.Equal(ReleaseForm.Never, FieldRelease.ForTerminal(_vault, _directory, path, _vault.TypeOfCustom(_item, "DEPLOY_KEY")));
-        Assert.Equal(ReleaseForm.Value, FieldRelease.ForTerminal(_vault, _directory, path, _vault.TypeOfCustom(_item, "REGION")));
         Assert.True(FieldRelease.TryGive(FieldType.OneTimeCode, "GITHUB_2FA", _setupKey, _at09, out var given, out _));
         Assert.Equal(_code, given);
         Assert.False(FieldRelease.TryGive(FieldType.PrivateKey, "DEPLOY_KEY", _privateKey, _at09, out _, out var refusal));

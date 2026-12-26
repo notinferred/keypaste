@@ -22,7 +22,6 @@ public enum ClientStatus
 /// <param name="Status">Whether it is attached now.</param>
 /// <param name="Connections">How many of its bridges are attached now.</param>
 /// <param name="LastSeen">When it last asked for anything, or null when never.</param>
-/// <param name="Run">Whether this computer lets it ask to run commands.</param>
 public sealed record McpClientCard(
     string Key,
     string Name,
@@ -30,8 +29,7 @@ public sealed record McpClientCard(
     string Kind,
     ClientStatus Status,
     int Connections,
-    DateTimeOffset? LastSeen,
-    bool Run)
+    DateTimeOffset? LastSeen)
 {
     /// <summary>The catalogue's tool this card is, when its key is a tool's id.</summary>
     public McpClient? Tool { get; init; }
@@ -169,8 +167,7 @@ public static class McpClientCards
                 StdioKind,
                 draft.Connections > 0 ? ClientStatus.Connected : ClientStatus.Idle,
                 draft.Connections,
-                draft.LastSeen,
-                rules.Runs(draft.Label))
+                draft.LastSeen)
             {
                 Sessions = draft.Sessions,
                 Launch = draft.Finding?.Reading?.Launch,

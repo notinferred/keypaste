@@ -308,16 +308,16 @@ public sealed class AuditShownTests : IDisposable
     }
 
     [Fact]
-    public void A_rule_with_an_ID_is_named_by_it_and_a_rules_words_stay_in_their_member()
+    public void A_rule_is_named_by_its_ID_which_stays_in_its_member()
     {
         var hostile = "secrets\"},\"shown\":{\"count\":9}\n" + new string('x', 400);
-        Write(_today, Release() with { Decided = AuditDecider.OfRule("rule-7f3a") }, Release() with { Decided = AuditDecider.OfNamedRule(hostile) }, Release());
+        Write(_today, Release() with { Decided = AuditDecider.OfRule("rule-7f3a") }, Release() with { Decided = AuditDecider.OfRule(hostile) }, Release());
 
         var entries = Read();
         Assert.Equal(new AuditDecider(AuditDeciderKind.Rule, "rule-7f3a"), entries[0].Decided);
         Assert.Equal(AuditDeciderKind.Rule, entries[1].Decided!.By);
-        Assert.InRange(entries[1].Decided!.Name!.Length, 1, AuditDecider.TextLength);
-        Assert.DoesNotContain('\n', entries[1].Decided!.Name!);
+        Assert.InRange(entries[1].Decided!.Rule!.Length, 1, AuditDecider.TextLength);
+        Assert.DoesNotContain('\n', entries[1].Decided!.Rule!);
         Assert.Equal(AuditDecider.Person, entries[2].Decided);
         Assert.All(entries, entry => Assert.Null(entry.Shown));
         Assert.Equal(3, Lines().Length);

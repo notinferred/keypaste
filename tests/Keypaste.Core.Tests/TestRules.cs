@@ -13,11 +13,14 @@ internal static class TestRules
 
     /// <summary>Rules with a test's agents connected in the vault and every item in view.</summary>
     internal static AgentRules Connected(AgentRules rules) =>
-        (rules with { Agents = [.. _agents.Select(agent => new KnownAgent(agent, null))] }).Seeing(new SightSentence("view", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown));
+        (rules with { Agents = [.. _agents.Select(agent => new KnownAgent(agent))] }).Seeing(new SightSentence("view", Who.AllAgents, AccessPlace.Everywhere, Sight.Shown));
 
     /// <summary>The rules with more agents connected.</summary>
     internal static AgentRules Connecting(this AgentRules rules, params string[] agents) =>
-        rules with { Agents = [.. rules.Agents, .. agents.Select(agent => new KnownAgent(agent, null))] };
+        rules with { Agents = [.. rules.Agents, .. agents.Select(agent => new KnownAgent(agent))] };
+
+    /// <summary>Whether an agent is connected in the vault.</summary>
+    internal static bool Knows(this AgentRules rules, string agent) => rules.Agents.Any(known => known.Name == agent);
 
     /// <summary>The rules without the ID each agent is given when they are first written, to compare what they say.</summary>
     internal static AgentRules WithoutConnections(AgentRules rules) =>

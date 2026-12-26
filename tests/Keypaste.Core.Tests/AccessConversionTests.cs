@@ -73,7 +73,7 @@ public sealed class AccessConversionTests
 
                     foreach (var action in _uses)
                     {
-                        var isOff = action == AccessActions.Commands && rules.Agents.Any(held => held.Name == agent && held.Run == false);
+                        var isOff = action == AccessActions.Commands && rules.Agents.Any(held => held.Agent == agent && held.Run == false);
                         var expected = isRefused || isOff ? AccessRule.Block : AccessRule.Ask;
                         var answer = access.Request(Who.Asking(agent), action, item, field, kind)!.Decide(default).Answer;
                         Assert.True(answer == expected, $"{agent} gets {field.Key} of {item}: {action} is {answer}, not {expected}, under {string.Join("; ", rules.Rules)}; {string.Join("; ", rules.Answers)}; {string.Join("; ", rules.Agents)}");
@@ -171,13 +171,26 @@ public sealed class AccessConversionTests
         Assert.Equal(AccessRule.Block, access.Request(Who.AllAgents, AccessActions.Read, "02", _field, _secret)!.Decide(default).Answer);
     }
 
+    /// <summary>An Always block for an attachment, which that keypaste named as a field spelled so, refuses both.</summary>
+    [Fact]
+    public void AnAnswerThatNamedTwoThings_RefusesBoth()
+    {
+        var spelled = RequestSubject.OfField("attachment:notes.txt");
+        var file = RequestSubject.OfAttachment("notes.txt");
+        var map = AccessMaps.Of(_vault, _records, [new MappedItem("01", _items[0], [], []) { Subjects = [spelled, file, "OTHER"] }]);
+        var access = map.Follow(Convert(new EarlierRules([], [], [new("codex", "01", RequestSubject.Parse("attachment:notes.txt"), AccessRule.Block)])));
+        AccessRule Of(RequestSubject field) => access.Request(Who.Agent("codex"), AccessActions.Read, "01", field, _secret)!.Decide(default).Answer;
+
+        Assert.Equal((AccessRule.Block, AccessRule.Block, AccessRule.Ask), (Of(spelled), Of(file), Of("OTHER")));
+    }
+
     [Fact]
     public void WhatNobodyChose_StartsAsANewPersonsDoes()
     {
         EarlierRules allowed = new(
             [new(null, EarlierCategory.Password, AccessRule.Allow), new("codex", EarlierCategory.Variable, AccessRule.Ask)],
             [new("codex", Run: true), new("cursor", Run: null)],
-            [new RememberedAnswer("codex", "01", _field, AccessRule.Allow)]);
+            [new EarlierAnswer("codex", "01", _field, AccessRule.Allow)]);
 
         Assert.Equal(AccessSentences.Defaults.Access, Convert(new EarlierRules([], [], [])).Access);
         Assert.Equal(AccessSentences.Defaults.Access, Convert(allowed).Access);
@@ -256,7 +269,7 @@ public sealed class AccessConversionTests
 
         return new(
             [.. scopes.Where(_ => random.Next(3) == 0).Select(scope => new EarlierRule(scope.agent, scope.category, (AccessRule)random.Next(3)))],
-            [.. _named.Skip(1).Take(2).Select(agent => new KnownAgent(agent!, random.Next(3) switch { 0 => null, 1 => true, _ => false }))],
-            [.. fields.Where(_ => random.Next(8) == 0).Select(each => new RememberedAnswer(each.agent!, each.Item, each.Field, random.Next(2) == 0 ? AccessRule.Allow : AccessRule.Block))]);
+            [.. _named.Skip(1).Take(2).Select(agent => new EarlierRun(agent!, random.Next(3) switch { 0 => null, 1 => true, _ => false }))],
+            [.. fields.Where(_ => random.Next(8) == 0).Select(each => new EarlierAnswer(each.agent!, each.Item, each.Field, random.Next(2) == 0 ? AccessRule.Allow : AccessRule.Block))]);
     }
 }

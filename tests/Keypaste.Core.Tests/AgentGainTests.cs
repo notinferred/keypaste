@@ -88,8 +88,11 @@ public sealed class AgentGainTests : IDisposable
         Assert.Equal(_cursor, AgentGain.Reader(_on.Current, key.Item!, "password", kind, _now));
     }
 
-    private IReadOnlyList<AgentGain> ByType(FieldType from, FieldType to) =>
-        AgentGain.ByType(_on.Current, _on.Login("work", "github").Item!, "password", from, to, _now);
+    private IReadOnlyList<AgentGain> ByType(FieldType from, FieldType to)
+    {
+        var key = _on.Login("work", "github");
+        return AgentGain.ByType(_on.Current, key.Item!, "password", from, to, _now);
+    }
 
     private bool Leaving(EntryName item, string stage) =>
         AgentGain.IsByLeaving(_on.Current, _on.Vault, new ProjectTagged(item, [$"env:billing:{stage}"]), _now);

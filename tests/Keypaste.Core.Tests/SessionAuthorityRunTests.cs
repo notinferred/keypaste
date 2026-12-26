@@ -255,7 +255,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
         await using var client = await AttachedAsync(owner);
-        AgentRules Answered(AgentRules rules, AccessRule rule) => rules.Remembering(new RememberedAnswer(_label, _vault.EntryUuid(item)!, CredentialFields.Totp, rule), confirmed: true);
+        AgentRules Answered(AgentRules rules, AccessRule rule) => rules.SayingIn(_vault, AccessActions.Commands, rule, new AccessPlace { Item = _vault.EntryUuid(item)!, Field = CredentialFields.Totp }, _label);
 
         _fixture.Rules.Rules = Answered(Runs.Saying(FieldType.Secret, AccessRule.Block), AccessRule.Allow);
         var blocked = await client.ReleaseRunAsync(Run(project: "words"), Token);

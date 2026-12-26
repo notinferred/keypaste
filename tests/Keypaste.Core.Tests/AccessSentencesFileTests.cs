@@ -84,7 +84,6 @@ public sealed class AccessSentencesFileTests : IDisposable
         {
             File.WriteAllBytes(_file.Path, earlier);
             var held = Read(SealedAgentRules.IgnoredText);
-            Assert.False(held.Runs("claude-code"));
             Assert.DoesNotContain(held.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
             Assert.Contains(held.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Place.Fields: FieldGroup.Passwords });
 
@@ -102,11 +101,11 @@ public sealed class AccessSentencesFileTests : IDisposable
         var earlier = File.ReadAllBytes(_file.Path);
         Directory.CreateDirectory(_file.EarlierPath);
 
-        Assert.False(_rules.TryChange(rules => rules.WithRun("cursor", run: true), out var problem));
+        Assert.False(_rules.TryChange(rules => rules.Connecting("cursor"), out var problem));
 
         Assert.Contains("could not be kept", problem, StringComparison.Ordinal);
         Assert.Equal(earlier, File.ReadAllBytes(_file.Path));
-        Assert.Null(Read(ignored: null).RunFor("cursor"));
+        Assert.False(Read(ignored: null).Knows("cursor"));
     }
 
     /// <summary>The number a yes was written under is read with it and can't be changed under the seal, so a later keypaste knows what the yes was given for.</summary>

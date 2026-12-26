@@ -350,13 +350,15 @@ public sealed class OpenVaultsTests : IDisposable
     {
         UnlockBoth();
 
-        var changed = _acme.Authority.ChangeRules(TempVault.Agent, rules => rules.Ruling(FieldType.Secret, AccessRule.Block, TempVault.Agent));
+        var changed = _acme.Authority.ChangeRules(TempVault.Agent, rules => rules.Saying(FieldType.Secret, AccessRule.Block, TempVault.Agent));
 
         Assert.True(changed.Changed, changed.Reason);
         Assert.True(_acme.Authority.TryRules(out var acme, out _));
         Assert.True(_personal.Authority.TryRules(out var personal, out _));
-        Assert.Equal(AccessRule.Block, acme.RuleFor(new RuledType(FieldType.Secret), TempVault.Agent));
-        Assert.Null(personal.RuleFor(new RuledType(FieldType.Secret), TempVault.Agent));
+        Assert.Contains(acme.Sentences.Access, IsNever);
+        Assert.DoesNotContain(personal.Sentences.Access, IsNever);
+
+        static bool IsNever(AccessSentence sentence) => sentence is { Answer: AccessRule.Block, Who.Name: TempVault.Agent };
     }
 
     [Fact]

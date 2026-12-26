@@ -134,6 +134,19 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
         Assert.Equal((AuditDecision.Granted, file ? _text : _fileValue), (other.Decision, other.Value));
     }
 
+    /// <summary>A type recorded for the field never decides the attachment, whose type is always a file's.</summary>
+    [Fact]
+    public async Task A_type_recorded_for_the_field_never_decides_the_attachment()
+    {
+        _rules.Rules = TestRules.Open.Confirming(new ConfirmedType(_vault.EntryUuid(new EntryName("work", "github"))!, _field, FieldType.PrivateKey));
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var field = await RequestAsync("work/github", file: false);
+        var file = await RequestAsync("work/github", file: true);
+
+        Assert.Equal((AuditMethod.Blocked, AuditDecision.Granted), (field.Method, file.Decision));
+    }
+
     [Fact]
     public async Task The_prompt_names_which_one_is_asked_for()
     {

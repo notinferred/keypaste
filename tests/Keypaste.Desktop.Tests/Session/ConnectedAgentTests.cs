@@ -35,5 +35,5 @@ public sealed class ConnectedAgentTests
     public void One_that_gives_no_name_of_its_own_has_no_settings_to_show() => Assert.Null(ConnectedAgent.From(Card(null, 1, true)));
 
     private static McpClientCard Card(string? label, int connections, bool asked) =>
-        new(label ?? "name:something", label ?? "something", label, McpClientCards.StdioKind, connections > 0 ? ClientStatus.Connected : ClientStatus.Idle, connections, asked ? _seen : null, Run: false);
+        new(label ?? "name:something", label ?? "something", label, McpClientCards.StdioKind, connections > 0 ? ClientStatus.Connected : ClientStatus.Idle, connections, asked ? _seen : null);
 }

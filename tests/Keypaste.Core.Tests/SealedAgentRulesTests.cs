@@ -20,6 +20,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     private const string _agent = "claude-code";
     private const string _password = "SENTINEL-SEALED-PASSWORD";
     private const string _site = "https://github.com:443";
+    private const string _fill = $"\n[[fill]]\npairing = \"work laptop\"\npaired = \"2026-11-01T09:30:00Z\"\norigin = \"{_site}\"\nitem = \"0123456789abcdef0123456789abcdef\"\n";
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-sealed-rules-").FullName;
     private readonly ManualClock _clock = new();
@@ -85,48 +86,45 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.False(rules.TryRecordSeen(out _));
         Assert.Equal(0, told);
 
-        Assert.False(rules.TryChange(held => held.WithRun(_agent, run: false), out _));
+        Assert.False(rules.TryChange(held => held.Connecting(_agent), out _));
         Assert.Equal(1, told);
     }
 
-    /// <summary>A block kept for a field holds under the name the field is given, at once and in the file after the lock, and an allow doesn't follow.</summary>
+    /// <summary>A never for a field holds under the name the field is given, at once and in the file after the next change, and a yes doesn't follow.</summary>
     [Fact]
-    public void A_block_follows_its_fields_rename_and_an_allow_does_not()
+    public void A_never_follows_its_fields_rename_and_a_yes_does_not()
     {
         var item = new EntryName("work", "github");
         _vault.SetFields(item, [new FieldWrite("Region", "eu", Protect: false, Type: FieldType.Text), new FieldWrite("Code", "x1", Protect: true, Type: FieldType.Secret)]);
         var id = _vault.EntryUuid(item)!;
         Assert.True(_rules.TryChange(
-            rules => rules.Remembering(new RememberedAnswer(_agent, id, "Region", AccessRule.Block), confirmed: true)
-                .Remembering(new RememberedAnswer(_agent, id, "Zone", AccessRule.Allow), confirmed: true)
-                .Remembering(new RememberedAnswer(_agent, id, "Code", AccessRule.Allow), confirmed: true),
+            rules => rules.SayingIn(_vault, AccessActions.Read, AccessRule.Block, new AccessPlace { Item = id, Field = "Region" }, _agent)
+                .SayingIn(_vault, AccessActions.Read, AccessRule.Allow, new AccessPlace { Item = id, Field = "Code" }, _agent),
             out var problem), problem);
+        Assert.Equal((AccessRule.Block, AccessRule.Allow), (Of("Region"), Of("Code")));
 
         _vault.EditItem(item, new ItemEdit { Fields = [new FieldEdit("Region", "Area"), new FieldEdit("Code", "Word")] });
         _vault.EditItem(item, new ItemEdit { Fields = [new FieldEdit("Area", "Zone")] });
 
-        Assert.True(_rules.TryRead(out var now, out problem), problem);
-        AssertBlocked(now);
-        Assert.True(SealedAgentRules.HoldsSeenTypes(_vault));
-        Assert.True(_rules.TryRecordSeen(out problem), problem);
-        Assert.False(SealedAgentRules.HoldsSeenTypes(_vault));
-        Assert.True(_file.TryReadFile(out var written, out problem), problem);
-        AssertBlocked(written.Rules);
+        Assert.Equal(AccessRule.Block, Of("Zone"));
+        Assert.NotEqual(AccessRule.Allow, Of("Word"));
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out problem), problem);
+        Assert.Equal(AccessRule.Block, Of("Zone"));
 
-        void AssertBlocked(AgentRules rules)
+        AccessRule Of(string field)
         {
-            Assert.All(["Region", "Area", "Zone"], field => Assert.Equal(AccessRule.Block, rules.Decide(_agent, id, field, FieldType.Text, []).Rule));
-            Assert.Equal(AccessRule.Ask, rules.Decide(_agent, id, "Word", FieldType.Secret, []).Rule);
+            Assert.True(_rules.TryRead(out var now, out var why), why);
+            return LinkedAccess.Read(_vault, VaultIdentity.Of(_directory, VaultPath), now.Sentences).Request(Who.Agent(_agent), AccessActions.Read, id, field, new RuledType(FieldType.Text))!.Decide(default).Answer;
         }
     }
 
-    /// <summary>A rename no block has to follow leaves nothing for the lock to write.</summary>
+    /// <summary>A rename leaves nothing for the lock to write.</summary>
     [Fact]
-    public void A_rename_no_block_follows_writes_nothing()
+    public void A_rename_writes_nothing()
     {
         var item = new EntryName("work", "github");
         _vault.SetFields(item, [new FieldWrite("Region", "eu", Protect: false, Type: FieldType.Text)]);
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
         var before = File.ReadAllText(_file.Path);
 
         _vault.EditItem(item, new ItemEdit { Fields = [new FieldEdit("Region", "Zone")] });
@@ -194,7 +192,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     [Fact]
     public void Always_allow_lasts_until_the_vault_locks_when_the_vault_holds_no_record()
     {
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
 
         Assert.True(_rules.TryRead(out var held, out _));
         Assert.Equal(AlwaysAllowLasts.UntilLocked, held.AlwaysAllowLasts);
@@ -233,7 +231,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.True(_rules.TryRead(out var held, out _));
 
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
-        Assert.False(held.Runs(_agent));
+        Assert.DoesNotContain(held.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
         Assert.Equal(AlwaysAllowLasts.UntilRemoved, held.AlwaysAllowLasts);
         Assert.Contains(held.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Name: "cursor", Place.Fields: FieldGroup.Passwords });
         Assert.Equal(counted, _vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.CountField).Single(record => record.Title == SealedAgentRules.CountTitle(_file.HomeId()!)).Value);
@@ -275,14 +273,14 @@ public sealed class SealedAgentRulesTests : IDisposable
     public void Two_homes_sharing_a_vault_each_keep_their_rules_across_the_others_change()
     {
         var other = Sealer(RulesIn(Path.Combine(_directory, "other-home")), _vault);
-        Assert.True(_rules.TryChange(rules => rules.Allowing(FieldType.Secret), out var problem), problem);
-        Assert.True(other.TryChange(rules => rules.Allowing(FieldType.Note), out problem), problem);
-        Assert.True(other.TryChange(rules => rules.Ruling(FieldType.Note, AccessRule.Block), out problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Letting(FieldType.Secret), out var problem), problem);
+        Assert.True(other.TryChange(rules => rules.Letting(FieldType.Note), out problem), problem);
+        Assert.True(other.TryChange(rules => rules.Saying(FieldType.Note, AccessRule.Block), out problem), problem);
 
         Assert.True(_rules.TryRead(out var here, out _));
         Assert.True(other.TryRead(out var there, out _));
-        Assert.Equal((AccessRule.Allow, AccessRule.Ask), (here.ForTarget(new RuledType(FieldType.Secret)).Rule, here.ForTarget(new RuledType(FieldType.Note)).Rule));
-        Assert.Equal((AccessRule.Ask, AccessRule.Block), (there.ForTarget(new RuledType(FieldType.Secret)).Rule, there.ForTarget(new RuledType(FieldType.Note)).Rule));
+        Assert.Equal((AccessRule.Allow, AccessRule.Ask), (here.Answers(FieldType.Secret), here.Answers(FieldType.Note)));
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), (there.Answers(FieldType.Secret), there.Answers(FieldType.Note)));
         Assert.Null(_rules.Ignored);
         Assert.Null(other.Ignored);
     }
@@ -294,10 +292,10 @@ public sealed class SealedAgentRulesTests : IDisposable
     [Fact]
     public void A_merge_of_two_copies_each_sealing_its_own_home_keeps_both_counts()
     {
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
         var otherFile = RulesIn(Path.Combine(_directory, "other-home"));
         using var theirs = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
-        Assert.True(Sealer(otherFile, theirs).TryChange(rules => rules.Allowing(FieldType.Note), out problem), problem);
+        Assert.True(Sealer(otherFile, theirs).TryChange(rules => rules.Letting(FieldType.Note), out problem), problem);
 
         Vault? merged = null;
         var mine = new SealedAgentRules(_file, () => _vault, edit =>
@@ -307,7 +305,7 @@ public sealed class SealedAgentRulesTests : IDisposable
             merged = save.Copy;
             return save.Outcome == VaultMergeSaveOutcome.Saved ? AgentSave.Saved : new AgentSave(AgentSaveOutcome.Failed, save.Reason);
         });
-        Assert.True(mine.TryChange(rules => rules.Allowing(FieldType.Secret), out problem), problem);
+        Assert.True(mine.TryChange(rules => rules.Letting(FieldType.Secret), out problem), problem);
 
         using (merged)
         {
@@ -317,8 +315,8 @@ public sealed class SealedAgentRulesTests : IDisposable
             Assert.True(here.TryRead(out var heldHere, out _));
             Assert.True(there.TryRead(out var heldThere, out _));
             Assert.Equal((null, null), (here.Ignored, there.Ignored));
-            Assert.Equal(AccessRule.Allow, heldHere.ForTarget(new RuledType(FieldType.Secret)).Rule);
-            Assert.Equal(AccessRule.Allow, heldThere.ForTarget(new RuledType(FieldType.Note)).Rule);
+            Assert.Equal(AccessRule.Allow, heldHere.Answers(FieldType.Secret));
+            Assert.Equal(AccessRule.Allow, heldThere.Answers(FieldType.Note));
         }
     }
 
@@ -362,9 +360,9 @@ public sealed class SealedAgentRulesTests : IDisposable
     public void The_key_is_made_once_in_a_reserved_group()
     {
         Assert.Empty(_vault.ReadRecords(ReservedGroups.Keys, "key"));
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
         var key = Keys().Single();
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: false), out problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out problem), problem);
 
         Assert.Equal(key, Keys().Single());
 
@@ -374,12 +372,12 @@ public sealed class SealedAgentRulesTests : IDisposable
     [Fact]
     public async Task A_lock_releases_nothing_and_changes_nothing()
     {
-        Assert.True(_rules.TryChange(rules => rules.Allowing(FieldType.Secret), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Letting(FieldType.Secret), out var problem), problem);
         var connection = await AttachAsync();
         _lifetime.End();
 
         var reply = await _authority.RequestAsync(Request(), connection, Token);
-        var change = _authority.ChangeRules(_agent, rules => rules.WithRun(_agent, run: true), "keypaste app", out _);
+        var change = _authority.ChangeRules(_agent, rules => rules.Connecting(_agent), "keypaste app", out _);
 
         Assert.Equal(AuditDecision.Denied, reply.Decision);
         Assert.Null(reply.Value);
@@ -391,12 +389,12 @@ public sealed class SealedAgentRulesTests : IDisposable
     [Fact]
     public async Task Starting_over_from_keypaste_agents_is_never_made_unasked()
     {
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
         var connection = await AttachAsync();
         var request = new StartOverRequest(VaultPath, "session-one");
 
         var inUse = await _authority.StartOverAsync(request, connection, Token);
-        Assert.True(_file.TryWrite(AgentRules.Defaults.Allowing(FieldType.Secret), seal: null, out problem), problem);
+        Assert.True(_file.TryWrite(AgentRules.Defaults.Letting(FieldType.Secret), seal: null, out problem), problem);
         var edited = File.ReadAllText(_file.Path);
         var asked = await _authority.StartOverAsync(request, connection, Token);
 
@@ -422,33 +420,11 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(FieldType.PrivateKey, seen.ConfirmedFor(item, "DEPLOY_KEY"));
         Assert.False(File.Exists(_file.Path));
 
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
         Assert.Contains("[[types]]", File.ReadAllText(_file.Path), StringComparison.Ordinal);
         Assert.True(_file.TryRead(out var written, out _));
         Assert.Equal(FieldType.PrivateKey, written.ConfirmedFor(item, "DEPLOY_KEY"));
-        Assert.Equal(AccessRule.Block, written.Decide(_agent, item, "DEPLOY_KEY", FieldType.Text, []).Rule);
         Assert.Equal(FieldType.PrivateKey, _vault.TypeOfCustom(name, "DEPLOY_KEY"));
-    }
-
-    /// <summary>An Always allow for the current code is saved under the word <c>totp</c>, which stays the code's own, so one saved earlier goes on working; a text field of that name is decided by its record.</summary>
-    [Fact]
-    public void An_answer_saved_for_the_code_under_its_word_goes_on_deciding_it_alone()
-    {
-        const string item = "00112233445566778899aabbccddeeff";
-        Assert.True(
-            _rules.TryChange(
-                rules => rules
-                    .Remembering(new RememberedAnswer(_agent, item, "totp", AccessRule.Allow), confirmed: true)
-                    .Confirming(new ConfirmedType(item, "totp", FieldType.PrivateKey)),
-                out var problem),
-            problem);
-        Assert.Contains($"item = \"{item}\"\nfield = \"totp\"\nrule = \"allow\"", File.ReadAllText(_file.Path), StringComparison.Ordinal);
-
-        Assert.True(_rules.TryRead(out var read, out problem), problem);
-
-        var code = read.Decide(_agent, item, "totp", FieldType.OneTimeCode, []);
-        Assert.Equal((AccessRule.Allow, RuleLevel.Item, ReleaseForm.CurrentCode), (code.Rule, code.Level, code.Release));
-        Assert.Equal(AccessRule.Block, read.DecideHeld(_agent, item, "totp", FieldType.Text, []).Rule);
     }
 
     /// <summary>A text field an earlier build recorded as a File here is read back as a Secret, so a looser type written later is still asked.</summary>
@@ -464,8 +440,6 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         Assert.Null(_rules.Ignored);
         Assert.Equal(FieldType.Secret, read.ConfirmedFor(item, "BUNDLE"));
-        var decided = read.Decide(_agent, item, "BUNDLE", FieldType.Text, []);
-        Assert.Equal((AccessRule.Ask, FieldType.Secret), (decided.Rule, decided.Target.Type));
     }
 
     /// <summary>Two vaults open in one home each seal and read their own rules, so neither's change resets the other's.</summary>
@@ -476,14 +450,14 @@ public sealed class SealedAgentRulesTests : IDisposable
         using var acme = ClaimedVault.Create(acmePath, EnvStoreTests.MasterPassword);
         var acmeRules = Sealer(AgentRulesFile.For(_directory, VaultIdentity.Of(_directory, acmePath)), acme);
 
-        Assert.True(_rules.TryChange(rules => rules.Allowing(FieldType.Secret), out var problem), problem);
-        Assert.True(acmeRules.TryChange(rules => rules.Ruling(FieldType.Secret, AccessRule.Block).WithRun(_agent, run: true), out problem), problem);
-        Assert.True(_rules.TryChange(rules => rules.Allowing(FieldType.Note), out problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Letting(FieldType.Secret), out var problem), problem);
+        Assert.True(acmeRules.TryChange(rules => rules.Saying(FieldType.Secret, AccessRule.Block).Connecting(_agent), out problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Letting(FieldType.Note), out problem), problem);
 
         Assert.True(_rules.TryRead(out var personal, out _));
         Assert.True(acmeRules.TryRead(out var work, out _));
-        Assert.Equal((AccessRule.Allow, AccessRule.Allow, false), (personal.ForTarget(new RuledType(FieldType.Secret)).Rule, personal.ForTarget(new RuledType(FieldType.Note)).Rule, personal.Runs(_agent)));
-        Assert.Equal((AccessRule.Block, AccessRule.Ask, true), (work.ForTarget(new RuledType(FieldType.Secret)).Rule, work.ForTarget(new RuledType(FieldType.Note)).Rule, work.Runs(_agent)));
+        Assert.Equal((AccessRule.Allow, AccessRule.Allow, false), (personal.Answers(FieldType.Secret), personal.Answers(FieldType.Note), personal.Knows(_agent)));
+        Assert.Equal((AccessRule.Block, AccessRule.Ask, true), (work.Answers(FieldType.Secret), work.Answers(FieldType.Note), work.Knows(_agent)));
         Assert.Equal((null, null), (_rules.Ignored, acmeRules.Ignored));
     }
 
@@ -495,7 +469,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     public void The_shared_rules_leave_their_blocks_to_the_vault_that_sealed_them_and_to_no_other()
     {
         var shared = AgentRulesFile.Shared(_directory);
-        Assert.True(Sealer(shared, _vault).TryChange(rules => rules.Allowing(FieldType.Secret).Ruling(FieldType.Note, AccessRule.Block).WithRun(_agent, run: true).WithRun("codex", run: false), out var problem), problem);
+        Assert.True(Sealer(shared, _vault).TryChange(rules => rules.Connecting(_agent).Letting(FieldType.Secret).Saying(FieldType.Note, AccessRule.Block).Saying(AccessActions.Commands, AccessRule.Block, agent: "codex"), out var problem), problem);
         var written = File.ReadAllBytes(shared.Path);
 
         var acmePath = Path.Combine(_directory, "acme.kdbx");
@@ -504,7 +478,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         var acmeRules = new SealedAgentRules(acmeFile, () => acme, _ => AgentSave.Saved, shared);
 
         Assert.True(acmeRules.TryRead(out var work, out _));
-        Assert.Equal((AccessRule.Ask, AccessRule.Ask), (work.ForTarget(new RuledType(FieldType.Secret)).Rule, work.ForTarget(new RuledType(FieldType.Note)).Rule));
+        Assert.Equal((AccessRule.Ask, AccessRule.Ask), (work.Answers(FieldType.Secret), work.Answers(FieldType.Note)));
         Assert.False(acmeRules.TryRewriteEarlierForm(() => true, () => [], out _));
 
         SealedAgentRules personalRules = new(_file, () => _vault, Saved, shared);
@@ -518,8 +492,8 @@ public sealed class SealedAgentRulesTests : IDisposable
         {
             Assert.True(personalRules.TryRead(out var held, out _));
             Assert.Null(personalRules.Ignored);
-            Assert.Equal((AccessRule.Ask, AccessRule.Block), (held.ForTarget(new RuledType(FieldType.Secret)).Rule, held.ForTarget(new RuledType(FieldType.Note)).Rule));
-            Assert.Equal((false, (bool?)false), (held.Runs(_agent), held.RunFor("codex")));
+            Assert.Equal((AccessRule.Ask, AccessRule.Block), (held.Answers(FieldType.Secret), held.Answers(FieldType.Note)));
+            Assert.Contains(held.Sentences.Access, sentence => sentence is { Actions: AccessActions.Commands, Answer: AccessRule.Block, Who.Name: "codex" });
             Assert.Equal(isWritten, File.Exists(_file.Path));
         }
 
@@ -548,44 +522,17 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(AuditMethod.OutOfScope, (await RequestAsync()).Method);
     }
 
-    /// <summary>
-    /// A file an earlier keypaste sealed while it remembered the logins filled on each site still holds, its rules followed and its
-    /// <c>[[fill]]</c> sections ignored, and the owner's next change writes the file without them.
-    /// </summary>
-    [Fact]
-    public async Task A_file_sealed_with_remembered_fills_still_holds_and_its_next_change_drops_them()
-    {
-        var item = _vault.EntryUuid(new EntryName("work", "github"))!;
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
-        var earlier = TestRules.Open.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, new AccessPlace { Item = item, Field = RequestSubject.OfField("password") }, agent: _agent);
-        WriteSealedWithFills(earlier, item, _site);
-
-        Assert.True(_rules.TryRead(out var before, out _));
-        Assert.Equal(earlier, before);
-        Assert.Null(_rules.Ignored);
-        var reply = await RequestAsync();
-        Assert.Equal((AuditMethod.Allowed, _password), (reply.Method, reply.Value));
-
-        Assert.True(_rules.TryChange(rules => rules.Ruling(FieldType.Note, AccessRule.Block), out problem), problem);
-
-        Assert.DoesNotContain("[[fill]]", File.ReadAllText(_file.Path), StringComparison.Ordinal);
-        Assert.True(_rules.TryRead(out var after, out _));
-        Assert.Equal(earlier.Ruling(FieldType.Note, AccessRule.Block), TestRules.WithoutConnections(after));
-        Assert.Null(_rules.Ignored);
-    }
-
-    /// <summary>A remembered fill changed in a file an earlier keypaste sealed breaks the seal, so the defaults hold.</summary>
+    /// <summary>A remembered fill changed in a file keypaste 1.0.0 sealed breaks the seal, so nothing it allows holds and it is left as it is.</summary>
     [Fact]
     public void A_remembered_fill_changed_in_a_sealed_file_is_ignored()
     {
-        var item = _vault.EntryUuid(new EntryName("work", "github"))!;
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
-        WriteSealedWithFills(AgentRules.Defaults.WithRun(_agent, run: true), item, _site);
+        Assert.True(_rules.TryChange(rules => rules, out var problem), problem);
+        WriteSealedAsWritten(Earlier(cursorRun: 0) + _fill);
         File.WriteAllText(_file.Path, File.ReadAllText(_file.Path).Replace(_site, "https://gitlab.com:443", StringComparison.Ordinal));
 
         Assert.True(_rules.TryRead(out var held, out _));
 
-        Assert.False(held.Runs(_agent));
+        Assert.Empty(held.Agents);
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
         var edited = File.ReadAllText(_file.Path);
         Assert.False(_rules.TryRewriteEarlierForm(() => true, () => [], out _));
@@ -600,7 +547,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     public async Task An_owner_upgrades_a_file_keypaste_102_sealed_once_keeping_its_always_block()
     {
         var item = _vault.EntryUuid(new EntryName("work", "github"))!;
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
         var earlier = "[[rules]]\npassword = \"allow\"\n\n[[agent]]\nname = \"claude-code\"\nrun = \"on\"\n"
             + $"\n[[always]]\nagent = \"claude-code\"\nitem = \"{item.ToLowerInvariant()}\"\nfield = \"password\"\nrule = \"allow\"\n"
             + $"\n[[always]]\nagent = \"claude-code\"\nitem = \"{item.ToLowerInvariant()}\"\nfield = \"notes\"\nrule = \"block\"\n";
@@ -612,7 +559,7 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(2, _rules.PendingReset());
         Assert.True(_rules.TryRead(out var before, out _));
         Assert.Null(_rules.Ignored);
-        Assert.Equal([new RememberedAnswer(_agent, item.ToLowerInvariant(), "notes", AccessRule.Block)], before.Answers);
+        Assert.Contains(before.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Name: _agent, Place.Field.Name: "notes" });
         Assert.Equal(AuditMethod.Prompt, (await RequestAsync()).Method);
 
         StartOwner();
@@ -629,63 +576,34 @@ public sealed class SealedAgentRulesTests : IDisposable
     }
 
     /// <summary>
-    /// The first owner started over a file sealed with remembered fills writes it again, sealed, without them, keeping every
-    /// agent rule and Always allow, and records that on one line; the next owner finds nothing to do.
+    /// A file keypaste 1.0.0 sealed, each agent's run a number, with or without the logins it remembered, keeps its seal: what it blocks
+    /// holds and what it allows is asked about. The first owner writes it once in this keypaste's form, sealed, and says so on one line; the
+    /// next owner finds nothing to do.
     /// </summary>
-    [Fact]
-    public async Task An_owner_drops_remembered_fills_once_keeping_every_rule_and_saying_so()
-    {
-        var item = _vault.EntryUuid(new EntryName("work", "github"))!;
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
-        var earlier = TestRules.Open.SayingIn(_vault, AccessActions.Read, AccessRule.Allow, new AccessPlace { Item = item, Field = RequestSubject.OfField("password") }, agent: _agent);
-        WriteSealedWithFills(earlier, item, _site);
-
-        StartOwner();
-        var rewritten = File.ReadAllText(_file.Path);
-        StartOwner();
-
-        Assert.DoesNotContain("[[fill]]", rewritten, StringComparison.Ordinal);
-        Assert.Equal(rewritten, File.ReadAllText(_file.Path));
-        Assert.True(_rules.TryRead(out var held, out _));
-        Assert.Equal(earlier, TestRules.WithoutConnections(held));
-        Assert.Null(_rules.Ignored);
-        var line = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
-        Assert.Equal(("access_change", "granted", SessionServer.RewroteEarlierFormReason), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("reason").GetString()));
-        Assert.Equal("keypaste", line.GetProperty("actor").GetString());
-        var reply = await RequestAsync();
-        Assert.Equal((AuditMethod.Allowed, _password), (reply.Method, reply.Value));
-    }
-
-    /// <summary>
-    /// A file keypaste 1.0.0 sealed, each agent's run a number and no run for every agent, keeps its seal: its rules hold as they
-    /// were. The first owner writes it once in this keypaste's form, sealed, and says so on one line; an agent whose run was off
-    /// now follows Every agent, whose run is off, so no agent may run, or receive, more than it could; the next owner finds nothing to do.
-    /// </summary>
-    [Fact]
-    public async Task A_file_sealed_by_100_keeps_its_seal_and_moves_once_giving_no_agent_more()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_file_sealed_by_100_keeps_its_seal_and_moves_once_giving_no_agent_more(bool hasFills)
     {
         Assert.True(_rules.TryChange(rules => rules, out var problem), problem);
-        WriteSealedAsWritten(Earlier(cursorRun: 0));
+        WriteSealedAsWritten(Earlier(cursorRun: 0) + (hasFills ? _fill : string.Empty));
 
         Assert.True(_rules.TryRead(out var before, out _));
         Assert.Null(_rules.Ignored);
-        Assert.Equal((true, false, false, false), (before.Runs(_agent), before.Runs("cursor"), before.Runs("gemini-cli"), before.Runs(null)));
+        Assert.Equal([_agent, "cursor"], before.Agents.Select(agent => agent.Name));
+        Assert.DoesNotContain(before.Sentences.Access, sentence => sentence.Answer == AccessRule.Allow);
 
         StartOwner();
         var moved = File.ReadAllText(_file.Path);
         StartOwner();
 
         Assert.Equal(moved, File.ReadAllText(_file.Path));
-        Assert.DoesNotMatch(@"run = \d", moved);
-        Assert.Contains($"name = \"{_agent}\"\nrun = \"on\"\n", moved, StringComparison.Ordinal);
-        // Rules by category are not carried over: every type starts at its default.
+        Assert.DoesNotContain("run = ", moved, StringComparison.Ordinal);
         Assert.DoesNotContain("password = ", moved, StringComparison.Ordinal);
+        Assert.DoesNotContain("[[fill]]", moved, StringComparison.Ordinal);
         Assert.True(_rules.TryRead(out var after, out _));
         Assert.Null(_rules.Ignored);
         Assert.Equal(before, TestRules.WithoutConnections(after));
-        Assert.False(after.EveryAgentRuns);
-        Assert.Equal((true, false, false), (after.Runs(_agent), after.Runs("cursor"), after.Runs("gemini-cli")));
-        Assert.Empty(after.Rules);
         Assert.Contains(after.Sentences.Access, sentence => sentence is { Answer: AccessRule.Block, Who.Name: "cursor", Place.Fields: FieldGroup.Passwords });
         var line = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
         Assert.Equal(SessionServer.RewroteEarlierFormReason, line.GetProperty("reason").GetString());
@@ -706,7 +624,7 @@ public sealed class SealedAgentRulesTests : IDisposable
 
         Assert.True(_rules.TryRead(out var held, out _));
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
-        Assert.Equal((false, false), (held.Runs(_agent), held.Runs("cursor")));
+        Assert.Empty(held.Agents);
         Assert.Equal(edited, File.ReadAllText(_file.Path));
     }
 
@@ -774,11 +692,11 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(["work/**"], agent.Patterns);
     }
 
-    /// <summary>A sealed file without remembered fills is left as it is when an owner starts, and no line says otherwise.</summary>
+    /// <summary>A sealed file of this form is left as it is when an owner starts, and no line says otherwise.</summary>
     [Fact]
-    public void An_owner_leaves_a_file_without_remembered_fills_as_it_is()
+    public void An_owner_leaves_a_file_of_this_form_as_it_is()
     {
-        Assert.True(_rules.TryChange(rules => rules.WithRun(_agent, run: true), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
         var before = File.ReadAllText(_file.Path);
 
         StartOwner();
@@ -801,17 +719,6 @@ public sealed class SealedAgentRulesTests : IDisposable
             Rules = _rules,
             Audit = () => _log.Log,
         });
-    }
-
-    /// <summary>Writes rules with one <c>[[fill]]</c> section after them, as an earlier keypaste wrote and sealed them, at this home's first count.</summary>
-    private void WriteSealedWithFills(AgentRules rules, string item, string origin)
-    {
-        var fill = $"\n[[fill]]\npairing = \"work laptop\"\npaired = \"2026-11-01T09:30:00Z\"\norigin = \"{origin}\"\nitem = \"{item.ToLowerInvariant()}\"\n";
-        var covered = $"keypaste agents.toml 2\n{_file.HomeId()}\n1\n{AgentRulesFile.Canonical(rules)}{fill}";
-        var seal = Convert.ToHexStringLower(System.Security.Cryptography.HMACSHA256.HashData(Key(), System.Text.Encoding.UTF8.GetBytes(covered)));
-        Assert.True(_file.TryWrite(rules, seal: null, out var problem), problem);
-        File.AppendAllText(_file.Path, $"{fill}\n[[seal]]\nmac = \"{seal}\"\n");
-        SealedAgentRulesWriteTests.WithoutKeptSeal(_vault, _file);
     }
 
     private byte[] Key() => Convert.FromBase64String(_vault.ReadRecords(ReservedGroups.Keys, SealedAgentRules.KeyField).Single(record => record.Title == SealedAgentRules.KeyTitle).Value!);

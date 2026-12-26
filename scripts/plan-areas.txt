@@ -139,6 +139,7 @@ tests/Keypaste.Core.Tests/UnflushableFolder.cs    backend,desktop
 tests/Keypaste.Core.Tests/Eventually.cs          backend,desktop
 tests/Keypaste.Core.Tests/ReleasedAuditLog.cs    backend,desktop
 tests/Keypaste.Core.Tests/ReadOnlyMark.cs        backend,desktop
+tests/Keypaste.Core.Tests/TestRules.cs           backend,desktop
 tests/Keypaste.Core.Tests/*                       backend
 tests/Keypaste.Cli.Tests/CliHarness.cs            backend,desktop
 tests/Keypaste.Cli.Tests/*                        backend

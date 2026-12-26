@@ -636,7 +636,7 @@ public sealed class AgentAccessPageTests : IDisposable
     // What keypaste 1.0.2 would hand over, an agent that may run nothing among it.
     private void Convert(params EarlierRule[] rules)
     {
-        var said = AccessConversion.Convert(new EarlierRules(rules, [new KnownAgent(_claude.Name!, Run: false)], []), _vault.Current.Sentences.Vaults[0], []).Access.Where(sentence => !sentence.IsDefault);
+        var said = AccessConversion.Convert(new EarlierRules(rules, [new EarlierRun(_claude.Name!, Run: false)], []), _vault.Current.Sentences.Vaults[0], []).Access.Where(sentence => !sentence.IsDefault);
         _vault.Keep(_vault.Current.Sentences with { Access = [.. _vault.Current.Sentences.Access, .. said.Where(sentence => !_vault.Current.Sentences.Access.Any(one => one.Id == sentence.Id))] });
     }
 

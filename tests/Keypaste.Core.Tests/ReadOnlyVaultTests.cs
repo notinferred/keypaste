@@ -267,19 +267,19 @@ public sealed class ReadOnlyVaultTests : IDisposable
         var pairings = new BrowserPairings(Path.Combine(_home, "browsers.json"));
         PairingVault[] vaults = [new PairingVault(vault, Save)];
         var key = Convert.ToBase64String(new byte[32]);
-        Assert.True(rules.TryChange(held => held.WithRun("claude-code", run: true), out var problem), problem);
+        Assert.True(rules.TryChange(held => held.Connecting("claude-code"), out var problem), problem);
         Assert.True(pairings.TryAdd(vaults, "laptop", BrowserIdentity.ChromeWebStore, key, DateTimeOffset.UnixEpoch, out problem), problem);
         using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath);
         var before = Snapshot();
 
-        Assert.False(rules.TryChange(held => held.WithRun("codex", run: true), out problem));
+        Assert.False(rules.TryChange(held => held.Connecting("codex"), out problem));
         Assert.EndsWith("the vault file is read-only", problem.TrimEnd('.'), StringComparison.Ordinal);
         Assert.False(pairings.TryAdd(vaults, "work", BrowserIdentity.ChromeWebStore, key, DateTimeOffset.UnixEpoch, out problem));
         Assert.EndsWith("the vault file is read-only", problem.TrimEnd('.'), StringComparison.Ordinal);
 
         Assert.True(rules.TryRead(out var now, out _));
         Assert.Null(rules.Ignored);
-        Assert.Equal((true, false), (now.Runs("claude-code"), now.Runs("codex")));
+        Assert.Equal((true, false), (now.Knows("claude-code"), now.Knows("codex")));
         Assert.Equal("laptop", Assert.Single(pairings.List([vault])).Id);
         Assert.Equal(before, Snapshot());
     }

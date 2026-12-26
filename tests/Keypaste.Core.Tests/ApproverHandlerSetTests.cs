@@ -103,12 +103,13 @@ public sealed class ApproverHandlerSetTests
     {
         using var fixture = new ApproverFixture();
         fixture.Channel.Answer = ApprovalAnswer.AlwaysAllowed;
+        var before = fixture.Rules.Rules;
 
         var reply = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
 
         Assert.Equal(AuditDecision.Denied, reply.Decision);
         Assert.Equal(0, fixture.Source.Reads);
-        Assert.Empty(fixture.Rules.Rules.Answers);
+        Assert.Equal(before, fixture.Rules.Rules);
     }
 
     [Fact]

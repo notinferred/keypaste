@@ -27,7 +27,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         _vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "github", Password = "SENTINEL-RULES-IGNORED" });
         _vault.Save();
         _rules = Over(_vault, _first);
-        Change(rules => rules.WithRun(_agent, run: true).Allowing(FieldType.Secret).Ruling(FieldType.Note, AccessRule.Block));
+        Change(rules => rules.Connecting(_agent).Letting(FieldType.Secret).Saying(FieldType.Note, AccessRule.Block));
     }
 
     private string OldDirectory => Path.Combine(_directory, "agents", "old");
@@ -51,19 +51,19 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         var second = PathIn("second", "vault.kdbx");
         Reopen(second, () => Bring(_first, second, isMoved));
 
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Block, SealedAgentRules.MayBeCopyText), Held());
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, SealedAgentRules.MayBeCopyText), Held());
         Refuses(SealedAgentRules.MayBeCopyText);
         Assert.False(File.Exists(RulesOf(second).Path));
 
         if (isMoved)
         {
             Reopen(_first, () => File.Move(second, _first));
-            Assert.Equal((true, AccessRule.Allow, AccessRule.Block, null), Held());
+            Assert.Equal((AccessRule.Allow, AccessRule.Block, null), Held());
             Reopen(second, () => File.Move(_first, second));
         }
 
         Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out var problem), problem);
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Block, null), Held());
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, null), Held());
         Assert.Equal(kept, File.ReadAllText(RulesOf(_first).Path));
     }
 
@@ -108,73 +108,19 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Equal((AccessRule.Ask, AccessRule.Block), Answers());
     }
 
-    /// <summary>
-    /// While the rules can't be followed, a type an agent gets unasked by default is asked about, and once they start over it is back at its
-    /// default; a block over every type stays over all of them.
-    /// </summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void A_type_given_by_default_is_asked_about_while_the_rules_are_ignored(bool blocksEvery)
-    {
-        if (blocksEvery)
-        {
-            Change(rules => rules.Setting(new TypeRule(Type: null, Agent: null, ThisVault: false, Project: null, AccessRule.Block), AccessRule.Block, confirmed: true));
-        }
-
-        Assert.Equal(blocksEvery ? AccessRule.Block : AccessRule.Allow, Url());
-        var second = PathIn("second", "vault.kdbx");
-        Reopen(second, () => File.Copy(_first, second));
-
-        Assert.Equal(blocksEvery ? AccessRule.Block : AccessRule.Ask, Url());
-
-        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out var problem), problem);
-        Assert.Equal(blocksEvery ? AccessRule.Block : AccessRule.Allow, Url());
-
-        AccessRule Url()
-        {
-            Assert.True(_rules.TryRead(out var held, out var why), why);
-            return held.ForTarget(new RuledType(FieldType.Url)).Rule;
-        }
-    }
-
-    /// <summary>While the rules can't be followed, a value marked "not secret" is asked about as every other is, and a block on its type holds.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void A_value_marked_not_secret_is_asked_about_while_the_rules_are_ignored(bool blocksText)
-    {
-        if (blocksText)
-        {
-            Change(rules => rules.Ruling(FieldType.Text, AccessRule.Block));
-        }
-
-        Assert.Equal(blocksText ? AccessRule.Block : AccessRule.Allow, Port());
-        var second = PathIn("second", "vault.kdbx");
-        Reopen(second, () => File.Copy(_first, second));
-
-        Assert.Equal(blocksText ? AccessRule.Block : AccessRule.Ask, Port());
-
-        AccessRule Port()
-        {
-            Assert.True(_rules.TryRead(out var held, out var why), why);
-            return held.DecideHeld(_agent, "00112233445566778899aabbccddeeff", "PORT", FieldType.Text, []).ForNotSecret().Rule;
-        }
-    }
-
     /// <summary>With several files that fit, what each of them blocks holds, and nothing either allows.</summary>
     [Fact]
     public void Several_files_that_fit_each_keep_their_blocks()
     {
         var older = File.ReadAllBytes(_first);
         File.Copy(RulesOf(_first).Path, RulesOf(PathIn("third", "vault.kdbx")).Path);
-        Change(rules => rules.Ruling(FieldType.Note, AccessRule.Ask).Ruling(FieldType.Url, AccessRule.Block).WithRun("cursor", run: false));
+        Change(rules => rules.Saying(FieldType.Note, AccessRule.Ask).Saying(FieldType.Url, AccessRule.Block).Connecting("cursor"));
         var second = PathIn("second", "vault.kdbx");
         Reopen(second, () => File.WriteAllBytes(second, older));
 
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Block, SealedAgentRules.MayBeCopyText), Held());
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, SealedAgentRules.MayBeCopyText), Held());
         Assert.True(_rules.TryRead(out var held, out var problem), problem);
-        Assert.Equal((AccessRule.Block, false), (held.ForTarget(new RuledType(FieldType.Url)).Rule, held.RunFor("cursor")));
+        Assert.Equal((AccessRule.Block, AccessRule.Ask), (held.Answers(FieldType.Url), held.Answers(FieldType.File)));
     }
 
     /// <summary>A file another program put where a moved vault's rules were, unsealed or edited, decides nothing.</summary>
@@ -185,11 +131,11 @@ public sealed class IgnoredAgentRulesTests : IDisposable
     {
         var file = RulesOf(_first);
         Assert.True(file.TryReadFile(out var read, out var problem), problem);
-        Assert.True(file.TryWrite(read.Rules.Allowing(FieldType.Note), keepsTheSeal ? read.Seal : null, out problem), problem);
+        Assert.True(file.TryWrite(read.Rules.Letting(FieldType.Note), keepsTheSeal ? read.Seal : null, out problem), problem);
         var second = PathIn("second", "vault.kdbx");
         Reopen(second, () => File.Move(_first, second));
 
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Ask, SealedAgentRules.MissingText), Held());
+        Assert.Equal((AccessRule.Ask, AccessRule.Ask, SealedAgentRules.MissingText), Held());
         Assert.True(File.Exists(file.Path));
         Assert.False(File.Exists(RulesOf(second).Path));
     }
@@ -213,15 +159,15 @@ public sealed class IgnoredAgentRulesTests : IDisposable
                 break;
             default:
                 var older = File.ReadAllBytes(_first);
-                Change(rules => rules.WithRun("cursor", run: true));
-                Change(rules => rules.WithRun("gemini-cli", run: true));
+                Change(rules => rules.Connecting("cursor"));
+                Change(rules => rules.Connecting("gemini-cli"));
                 Reopen(_first, () => File.WriteAllBytes(_first, older));
                 break;
         }
 
         var before = File.Exists(file.Path) ? File.ReadAllText(file.Path) : null;
         var vault = File.ReadAllBytes(_first);
-        Assert.Equal((false, AccessRule.Ask, how == "older vault" ? AccessRule.Block : AccessRule.Ask, reason), Held());
+        Assert.Equal((AccessRule.Ask, how == "older vault" ? AccessRule.Block : AccessRule.Ask, reason), Held());
 
         Refuses(reason);
 
@@ -240,10 +186,11 @@ public sealed class IgnoredAgentRulesTests : IDisposable
 
         Assert.True(_rules.TryStartOver(SealedAgentRules.IgnoredText, out var problem), problem);
 
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Ask, null), Held());
+        Assert.Equal((AccessRule.Ask, AccessRule.Ask, null), Held());
         Assert.Equal(edited, File.ReadAllText(Assert.Single(Directory.GetFiles(OldDirectory))));
-        Change(rules => rules.WithRun(_agent, run: true));
-        Assert.True(Held().Runs);
+        Change(rules => rules.Connecting(_agent));
+        Assert.True(_rules.TryRead(out var held, out _));
+        Assert.True(held.Knows(_agent));
     }
 
     /// <summary>Only the last three old files of a vault are kept, and another vault's stay.</summary>
@@ -258,7 +205,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
 
         for (var time = 0; time < 4; time++)
         {
-            Change(rules => rules.WithRun($"agent-{time}", run: true));
+            Change(rules => rules.Connecting($"agent-{time}"));
             Edit(file);
             edited.Add(File.ReadAllText(file.Path));
             Assert.True(_rules.TryStartOver(SealedAgentRules.IgnoredText, out var problem), problem);
@@ -338,7 +285,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Refuses("left it as it is");
 
         Assert.True(_rules.TryStartOver(said: null, out var problem), problem);
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Ask, null), Held());
+        Assert.Equal((AccessRule.Ask, AccessRule.Ask, null), Held());
         Assert.Single(Directory.GetFiles(OldDirectory));
     }
 
@@ -373,36 +320,23 @@ public sealed class IgnoredAgentRulesTests : IDisposable
 
         Assert.True(_rules.TryStartOver(said: null, out var problem), problem);
 
-        Assert.Equal((true, AccessRule.Allow, AccessRule.Block, null), Held());
+        Assert.Equal((AccessRule.Allow, AccessRule.Block, null), Held());
     }
 
     /// <summary>What the first vault's rules block for one agent holds in a second one before and after it starts its own.</summary>
     [Fact]
     public void One_agents_block_holds_in_a_second_vault_that_starts_its_own()
     {
-        Change(rules => rules.Ruling(FieldType.Url, AccessRule.Block, _agent).WithRun("cursor", run: false));
+        Change(rules => rules.Saying(FieldType.Url, AccessRule.Block, _agent).Connecting("cursor"));
         var copy = PathIn("second", "vault.kdbx");
         Reopen(copy, () => File.Copy(_first, copy));
         Assert.True(_rules.TryRead(out var before, out var problem), problem);
-        Assert.Equal(AccessRule.Block, before.ForTarget(new RuledType(FieldType.Url), _agent).Rule);
+        Assert.Equal(AccessRule.Block, before.Answers(FieldType.Url, _agent));
 
         Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out problem), problem);
 
         Assert.True(_rules.TryRead(out var after, out problem), $"after starting over: {problem}");
-        Assert.Equal(AccessRule.Block, after.ForTarget(new RuledType(FieldType.Url), _agent).Rule);
-    }
-
-    /// <summary>An agent whose run is off stays off in a second vault that starts its own.</summary>
-    [Fact]
-    public void One_agents_run_off_holds_in_a_second_vault_that_starts_its_own()
-    {
-        Change(rules => rules.WithRun("cursor", run: false));
-        var copy = PathIn("second", "vault.kdbx");
-        Reopen(copy, () => File.Copy(_first, copy));
-        Assert.True(_rules.TryStartOver(SealedAgentRules.MayBeCopyText, out var problem), problem);
-        Change(rules => rules with { EveryAgentRuns = true });
-        Assert.True(_rules.TryRead(out var after, out problem), problem);
-        Assert.False(after.Runs("cursor"));
+        Assert.Equal(AccessRule.Block, after.Answers(FieldType.Url, _agent));
     }
 
     /// <summary>A second copy opened after the first vault was renamed gets nothing the rules allow, and neither does the renamed one before the person says which it is.</summary>
@@ -419,7 +353,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         var inCopy = Held();
         Reopen(renamed, () => { });
 
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Block, SealedAgentRules.MayBeCopyText), inCopy);
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, SealedAgentRules.MayBeCopyText), inCopy);
         Assert.Equal(inCopy, Held());
     }
 
@@ -443,13 +377,13 @@ public sealed class IgnoredAgentRulesTests : IDisposable
     public void An_older_copy_at_another_path_keeps_the_blocks()
     {
         var older = File.ReadAllBytes(_first);
-        Change(rules => rules.WithRun("cursor", run: true));
+        Change(rules => rules.Connecting("cursor"));
         var copy = PathIn("second", "vault.kdbx");
         Reopen(copy, () => File.WriteAllBytes(copy, older));
 
         var held = Held();
 
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Block), (held.Runs, held.Secret, held.Note));
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), (held.Secret, held.Note));
     }
 
     /// <summary>A damaged count of the vault's changes is said, refuses each change with the way out, and is counted anew once the rules start over.</summary>
@@ -469,15 +403,15 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         }
 
         var note = hasFile ? AccessRule.Block : AccessRule.Ask;
-        Assert.Equal((false, AccessRule.Ask, note, SealedAgentRules.UncountedText), Held());
+        Assert.Equal((AccessRule.Ask, note, SealedAgentRules.UncountedText), Held());
         Refuses(SealedAgentRules.UncountedText);
 
         Assert.True(_rules.TryStartOver(SealedAgentRules.UncountedText, out var problem), problem);
         Assert.Equal((note, null), (Held().Note, Held().Ignored));
-        Change(rules => rules.WithRun("cursor", run: true));
+        Change(rules => rules.Connecting("cursor"));
 
         File.WriteAllText(file.Path, earlier);
-        Assert.Equal((false, SealedAgentRules.IgnoredText), (Held().Runs, Held().Ignored));
+        Assert.Equal((AccessRule.Ask, SealedAgentRules.IgnoredText), (Held().Secret, Held().Ignored));
     }
 
     /// <summary>Starting over from a file that can't be read, or that isn't the vault's, keeps what its rules at another path block.</summary>
@@ -493,7 +427,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
 
         Assert.True(_rules.TryStartOver(isReadable ? SealedAgentRules.MayBeCopyText : null, out var problem), problem);
 
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Block, null), Held());
+        Assert.Equal((AccessRule.Ask, AccessRule.Block, null), Held());
         Assert.Single(Directory.GetFiles(OldDirectory));
     }
 
@@ -507,7 +441,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => stops.TryStartOver(SealedAgentRules.IgnoredText, out _));
 
         var held = Held();
-        Assert.Equal((false, AccessRule.Ask, SealedAgentRules.MissingText), (held.Runs, held.Secret, held.Ignored));
+        Assert.Equal((AccessRule.Ask, SealedAgentRules.MissingText), (held.Secret, held.Ignored));
         Assert.Single(Directory.GetFiles(OldDirectory));
         Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out var problem), problem);
         Assert.Null(Held().Ignored);
@@ -540,7 +474,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         _vault.WriteRecord(new EntryName(ReservedGroups.Keys, SealedAgentRules.CountTitle(RulesOf(_first).HomeId()!)), AcafIds.Agent, "count", "damaged");
         _vault.Save();
 
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Block), (Held().Runs, Held().Secret, Held().Note));
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), (Held().Secret, Held().Note));
     }
 
     /// <summary>A field recorded as a blocked type stays blocked at a new path when its stored type is a looser one.</summary>
@@ -558,7 +492,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         AccessRule Pem()
         {
             Assert.True(_rules.TryRead(out var held, out var problem), problem);
-            return held.Decide(_agent, item, RequestSubject.OfField("PEM"), FieldType.Text, []).Rule;
+            return held.Answers(held.ConfirmedFor(item, "PEM") ?? FieldType.Text, _agent);
         }
     }
 
@@ -568,7 +502,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
     {
         var item = new string('b', 32);
         AgentRules Recording(params (string Field, FieldType Type)[] types) =>
-            types.Aggregate(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block), (rules, each) => rules.Confirming(new ConfirmedType(item, each.Field, each.Type)));
+            types.Aggregate(AgentRules.Defaults.Saying(FieldType.Note, AccessRule.Block), (rules, each) => rules.Confirming(new ConfirmedType(item, each.Field, each.Type)));
 
         var held = AgentRules.OnlyBlocks(
         [
@@ -616,7 +550,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         _vault.SetFields(item, [new FieldWrite("Region", "eu", Protect: false, Type: FieldType.Text)]);
         _vault.Save();
         var id = _vault.EntryUuid(item)!;
-        Change(rules => rules.Remembering(new RememberedAnswer(_agent, id, "Region", AccessRule.Block), confirmed: true));
+        Change(rules => rules.SayingIn(_vault, AccessActions.Read, AccessRule.Block, new AccessPlace { Item = id, Field = "Region" }, _agent));
         var second = PathIn("second", "vault.kdbx");
         Reopen(second, () => File.Copy(_first, second));
         var first = RulesOf(_first).Path;
@@ -627,8 +561,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         File.SetUnixFileMode(first, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         Assert.True(_rules.TryStartOver(Held().Ignored, out var problem), problem);
 
-        Assert.True(_rules.TryRead(out var held, out problem), problem);
-        Assert.Equal(AccessRule.Block, held.Decide(_agent, id, "Zone", FieldType.Text, []).Rule);
+        Assert.Equal(AccessRule.Block, Linked().Request(Who.Agent(_agent), AccessActions.Read, id, "Zone", new RuledType(FieldType.Text))!.Decide(default).Answer);
     }
 
     /// <summary>The home's one earlier file for every vault gives a copy nothing it allows.</summary>
@@ -644,7 +577,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
         });
         _rules = new SealedAgentRules(RulesOf(second), () => _vault, edit => Saved(_vault, edit), shared);
 
-        Assert.Equal((false, AccessRule.Ask, AccessRule.Block), (Held().Runs, Held().Secret, Held().Note));
+        Assert.Equal((AccessRule.Ask, AccessRule.Block), (Held().Secret, Held().Note));
     }
 
     private LinkedAccess Linked()
@@ -674,7 +607,7 @@ public sealed class IgnoredAgentRulesTests : IDisposable
     private static void Edit(AgentRulesFile file)
     {
         Assert.True(file.TryReadFile(out var read, out var problem), problem);
-        Assert.True(file.TryWrite(read.Rules.Allowing(FieldType.Note), read.Seal, out problem), problem);
+        Assert.True(file.TryWrite(read.Rules.Letting(FieldType.Note), read.Seal, out problem), problem);
     }
 
     private static SealedAgentRules Over(AgentRulesFile file, Vault vault) => new(file, () => vault, edit => Saved(vault, edit));
@@ -721,14 +654,14 @@ public sealed class IgnoredAgentRulesTests : IDisposable
 
     private void Refuses(string reason)
     {
-        Assert.False(_rules.TryChange(rules => rules.WithRun("cursor", run: true), out var problem));
+        Assert.False(_rules.TryChange(rules => rules.Connecting("cursor"), out var problem));
         Assert.Contains(reason, problem, StringComparison.Ordinal);
         Assert.Contains(_wayOut, problem, StringComparison.Ordinal);
     }
 
-    private (bool Runs, AccessRule Secret, AccessRule Note, string? Ignored) Held()
+    private (AccessRule Secret, AccessRule Note, string? Ignored) Held()
     {
         Assert.True(_rules.TryRead(out var held, out var problem), problem);
-        return (held.Runs(_agent), held.ForTarget(new RuledType(FieldType.Secret)).Rule, held.ForTarget(new RuledType(FieldType.Note)).Rule, _rules.Ignored);
+        return (held.Answers(FieldType.Secret), held.Answers(FieldType.Note), _rules.Ignored);
     }
 }

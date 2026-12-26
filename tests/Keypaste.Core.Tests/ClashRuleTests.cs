@@ -26,7 +26,7 @@ public sealed class ClashRuleTests : IDisposable
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-clash-").FullName;
     private readonly ManualClock _clock = new();
     private readonly FakeChannel _channel = new() { Answer = ApprovalAnswer.ApprovedOnce };
-    private readonly FakeAgentRules _rules = new() { Rules = TestRules.Open with { EveryAgentRuns = true } };
+    private readonly FakeAgentRules _rules = new() { Rules = TestRules.Open };
     private readonly ApprovalGate _gate;
     private readonly Vault _vault;
     private readonly OwnerLog _log;

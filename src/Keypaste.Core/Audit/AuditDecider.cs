@@ -44,26 +44,10 @@ public sealed record AuditDecider(AuditDeciderKind By, string? Rule = null, stri
         return new AuditDecider(AuditDeciderKind.Rule, EntryNameSanitizer.Sanitize(id, TextLength).Text);
     }
 
-    /// <summary>A rule or a standing answer that has no ID settled it, named in keypaste's words.</summary>
-    /// <param name="name">What it covers.</param>
-    /// <returns>The decider.</returns>
-    public static AuditDecider OfNamedRule(string name)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(name);
-
-        return new AuditDecider(AuditDeciderKind.Rule, Name: EntryNameSanitizer.Sanitize(name, TextLength).Text);
-    }
-
     /// <summary>What settled a request the agent rules decided.</summary>
     /// <param name="decided">The rules' decision.</param>
-    /// <returns>The rule, the person's remembered answer for the item, or the default.</returns>
-    public static AuditDecider Of(Agents.DecidedRule decided) => decided.Level switch
-    {
-        Agents.RuleLevel.Rule when decided.Said is { } said => OfRule(said.Id),
-        Agents.RuleLevel.Rule => OfNamedRule(decided.By!.Scope),
-        Agents.RuleLevel.Item => OfNamedRule($"this item's {decided.Target.One}"),
-        _ => Default,
-    };
+    /// <returns>The sentence, or the default.</returns>
+    public static AuditDecider Of(Agents.DecidedRule decided) => decided is { Level: Agents.RuleLevel.Rule, Said: { } said } ? OfRule(said.Id) : Default;
 
     /// <summary>What settled a request whose method alone says so.</summary>
     /// <param name="tool">The line's tool, since a browser's lookup goes by the page it is on and no bridge's exposure.</param>
@@ -79,9 +63,9 @@ public sealed record AuditDecider(AuditDeciderKind By, string? Rule = null, stri
         _ => null,
     };
 
-    private static readonly AuditDecider _untilLocked = OfNamedRule("allowed until the vault locks");
-    private static readonly AuditDecider _deniedEarlier = OfNamedRule("denied earlier in this unlock");
-    private static readonly AuditDecider _inThisTerminal = OfNamedRule("allowed in this terminal");
+    private static readonly AuditDecider _untilLocked = new(AuditDeciderKind.Rule, Name: "allowed until the vault locks");
+    private static readonly AuditDecider _deniedEarlier = new(AuditDeciderKind.Rule, Name: "denied earlier in this unlock");
+    private static readonly AuditDecider _inThisTerminal = new(AuditDeciderKind.Rule, Name: "allowed in this terminal");
 
     /// <summary>The word a line's <c>decided.by</c> holds.</summary>
     internal static string Wire(AuditDeciderKind kind) => kind switch

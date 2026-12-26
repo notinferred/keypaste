@@ -64,7 +64,7 @@ public sealed class SeenTypesAcrossLockTests : IDisposable
         var rules = Core.Agents.AgentRulesFile.For(_home, Core.Home.VaultIdentity.Of(_home, _vaultPath));
         Assert.Null(screens.Session.ConfirmTypes(_item, [("TOKEN", FieldType.Secret)]));
         Assert.True(rules.TryRead(out var held, out var problem), problem);
-        Assert.True(rules.TryWrite(held.WithRun("claude-code", run: true), seal: null, out problem), problem);
+        Assert.True(rules.TryWrite(held.Connecting("claude-code"), seal: null, out problem), problem);
         var edited = File.ReadAllText(rules.Path);
 
         var told = screens.Session.ConfirmTypes(_item, [("TOKEN", FieldType.Text)]);

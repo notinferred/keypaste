@@ -16,7 +16,6 @@ internal sealed class TypeLedger
     private readonly Dictionary<string, FieldType> _seen = new(StringComparer.Ordinal);
     private readonly Dictionary<string, FieldType> _decided = new(StringComparer.Ordinal);
     private readonly List<(string From, string To)> _renamed = [];
-    private readonly List<FieldRename> _renames = [];
     private IReadOnlyDictionary<string, FieldType> _recorded = new Dictionary<string, FieldType>(StringComparer.Ordinal);
     private bool _full;
 
@@ -75,41 +74,14 @@ internal sealed class TypeLedger
         }
     }
 
-    /// <summary>The renames of this unlock, in order, that a remembered block may still have to follow.</summary>
-    internal IReadOnlyList<FieldRename> Renames
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return [.. _renames];
-            }
-        }
-    }
-
-    /// <summary>Forgets renames the rules hold nothing more to follow for.</summary>
-    /// <param name="followed">What <see cref="Renames"/> gave.</param>
-    internal void Settle(IReadOnlyList<FieldRename> followed)
-    {
-        ArgumentNullException.ThrowIfNull(followed);
-
-        lock (_gate)
-        {
-            if (_renames.Take(followed.Count).SequenceEqual(followed))
-            {
-                _renames.RemoveRange(0, followed.Count);
-            }
-        }
-    }
-
-    /// <summary>Whether something seen, decided or renamed in this unlock is still to be written to the rules.</summary>
+    /// <summary>Whether something seen or decided in this unlock is still to be written to the rules.</summary>
     internal bool HoldsNews
     {
         get
         {
             lock (_gate)
             {
-                return _seen.Count + _decided.Count + _renames.Count > 0;
+                return _seen.Count + _decided.Count > 0;
             }
         }
     }
@@ -138,7 +110,6 @@ internal sealed class TypeLedger
 
         lock (_gate)
         {
-            _renames.AddRange(renames.Select(rename => new FieldRename(item, rename.From, rename.To)));
             List<(string To, FieldType Type)> known = [.. keys.Select(key => (key.To, Held(key.From))).Where(held => held.Item2 is not null).Select(held => (held.To, held.Item2!.Value))];
 
             foreach (var (to, type) in known)
@@ -236,9 +207,3 @@ internal sealed class TypeLedger
         }
     }
 }
-
-/// <summary>A field given another name.</summary>
-/// <param name="Item">The item's UUID as hex.</param>
-/// <param name="From">The name it had.</param>
-/// <param name="To">The name it has.</param>
-internal readonly record struct FieldRename(string Item, string From, string To);

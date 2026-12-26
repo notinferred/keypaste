@@ -37,9 +37,6 @@ public readonly record struct RuledType(FieldType Type, bool SetupKey = false)
     /// </summary>
     public bool NamedOnly => SetupKey || FieldTypes.Of(Type).Release is ReleaseForm.Never or ReleaseForm.UseUnseen;
 
-    /// <summary>The rule that holds until the person sets one: the type's default, and Block for a setup key.</summary>
-    public AccessRule Default => SetupKey ? AccessRule.Block : FieldTypes.Of(Type).DefaultRule;
-
     /// <summary>What a release under an Ask or an Allow carries: the stored value for a target only a named rule loosens, otherwise the type's release form.</summary>
     public ReleaseForm Release => NamedOnly ? ReleaseForm.Value : FieldTypes.Of(Type).Release;
 
@@ -74,32 +71,6 @@ public readonly record struct RuledType(FieldType Type, bool SetupKey = false)
 
         return false;
     }
-}
-
-/// <summary>One rule a person set: for a type or every type, an agent or Every agent, and optionally this vault and a project.</summary>
-/// <param name="Type">The target it names, or null for every type, which never loosens a <see cref="RuledType.NamedOnly"/> target.</param>
-/// <param name="Agent">The agent's name, or null for Every agent.</param>
-/// <param name="ThisVault">Whether it holds for this vault alone, more specific than one written alike into every vault's rules.</param>
-/// <param name="Project">The project it holds in, or null for every item.</param>
-/// <param name="Rule">Ask, Allow or Block.</param>
-public sealed record TypeRule(RuledType? Type, string? Agent, bool ThisVault, string? Project, AccessRule Rule)
-{
-    /// <summary>How specific it is: an agent first, then a project, then this vault, then a type, so the most specific rule decides.</summary>
-    public int Specificity => (Agent is null ? 0 : 8) + (Project is null ? 0 : 4) + (ThisVault ? 2 : 0) + (Type is null ? 0 : 1);
-
-    /// <summary>Whether it covers the same requests as another rule, which one rule replaces.</summary>
-    /// <param name="other">The other rule.</param>
-    /// <returns>True when type, agent, vault and project are the same.</returns>
-    public bool SameScope(TypeRule other) =>
-        other is not null
-        && Type == other.Type
-        && string.Equals(Agent, other.Agent, StringComparison.Ordinal)
-        && ThisVault == other.ThisVault
-        && string.Equals(Project, other.Project, StringComparison.Ordinal);
-
-    /// <summary>What it covers, in keypaste's words, such as <c>secrets for Claude Code in project acme</c>.</summary>
-    public string Scope =>
-        $"{Type?.Shown ?? "every type"} for {Agent ?? "every agent"}{(Project is null ? string.Empty : $" in project {Project}")}{(ThisVault ? " in this vault" : string.Empty)}";
 }
 
 /// <summary>A field's type as a person set or confirmed it in this computer's app, so a looser type written anywhere else keeps the stricter rule.</summary>

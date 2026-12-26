@@ -48,23 +48,23 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     {
         if (hasRules)
         {
-            Change(_rules, rules => rules.Ruling(FieldType.Note, AccessRule.Block));
+            Change(_rules, rules => rules.Saying(FieldType.Note, AccessRule.Block));
         }
 
         Task? second = null;
         var first = new SealedAgentRules(_file, () => _vault, edit =>
         {
-            second ??= Task.Run(() => Change(Over(_vault), rules => rules.WithRun(_other, run: true)), Token);
+            second ??= Task.Run(() => Change(Over(_vault), rules => rules.Connecting(_other)), Token);
             second.Wait(TimeSpan.FromSeconds(1), Token);
             return Saved(_vault, edit);
         });
 
-        Change(first, rules => rules.WithRun(_agent, run: true));
+        Change(first, rules => rules.Connecting(_agent));
         await second!;
 
         var held = Read(_rules);
-        Assert.Equal((true, true), (held.Runs(_agent), held.Runs(_other)));
-        Assert.Equal(hasRules ? AccessRule.Block : AccessRule.Ask, held.ForTarget(new RuledType(FieldType.Note)).Rule);
+        Assert.Equal((true, true), (held.Knows(_agent), held.Knows(_other)));
+        Assert.Equal(hasRules ? AccessRule.Block : AccessRule.Ask, held.Answers(FieldType.Note));
         Assert.Null(_rules.Ignored);
     }
 
@@ -72,17 +72,17 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     [Fact]
     public void A_held_lock_ends_in_a_message_and_changes_nothing()
     {
-        Change(_rules, rules => rules.WithRun(_agent, run: true));
+        Change(_rules, rules => rules.Connecting(_agent));
         var before = File.ReadAllText(_file.Path);
 
         using (new FileStream(_file.Path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
         {
-            Assert.False(_rules.TryChange(rules => rules.WithRun(_other, run: true), out var problem));
+            Assert.False(_rules.TryChange(rules => rules.Connecting(_other), out var problem));
             Assert.Contains("another keypaste is changing these agent rules", problem, StringComparison.Ordinal);
         }
 
         Assert.Equal(before, File.ReadAllText(_file.Path));
-        Assert.Equal((true, false), (Read(_rules).Runs(_agent), Read(_rules).Runs(_other)));
+        Assert.Equal((true, false), (Read(_rules).Knows(_agent), Read(_rules).Knows(_other)));
     }
 
     /// <summary>A lock file whose process is gone holds nobody up.</summary>
@@ -92,9 +92,9 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(_file.Path)!);
         File.WriteAllText(_file.Path + ".lock", "left by a process that is gone");
 
-        Change(_rules, rules => rules.WithRun(_agent, run: true));
+        Change(_rules, rules => rules.Connecting(_agent));
 
-        Assert.True(Read(_rules).Runs(_agent));
+        Assert.True(Read(_rules).Knows(_agent));
     }
 
     /// <summary>From the vault counting a change to the file holding it, a reader gets the rules last kept, not the defaults and not the new ones.</summary>
@@ -103,7 +103,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     [InlineData(false)]
     public void A_reader_during_a_change_gets_the_rules_last_kept(bool afterTheSave)
     {
-        Change(_rules, rules => rules.WithRun(_agent, run: true));
+        Change(_rules, rules => rules.Connecting(_agent));
         (bool, bool, string?)? seen = null;
         var writer = new SealedAgentRules(_file, () => _vault, edit =>
         {
@@ -116,7 +116,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
 
             var reader = Over(_vault);
             var held = Read(reader);
-            seen = (held.Runs(_agent), held.Runs(_other), reader.Ignored);
+            seen = (held.Knows(_agent), held.Knows(_other), reader.Ignored);
 
             if (!afterTheSave)
             {
@@ -126,10 +126,10 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
             return AgentSave.Saved;
         });
 
-        Change(writer, rules => rules.WithRun(_other, run: true));
+        Change(writer, rules => rules.Connecting(_other));
 
         Assert.Equal((true, false, null), seen);
-        Assert.Equal((true, true), (Read(_rules).Runs(_agent), Read(_rules).Runs(_other)));
+        Assert.Equal((true, true), (Read(_rules).Knows(_agent), Read(_rules).Knows(_other)));
     }
 
     /// <summary>A change that stopped once the vault had counted it is finished by the next start, first ever or not.</summary>
@@ -140,16 +140,16 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     {
         if (hasRules)
         {
-            Change(_rules, rules => rules.WithRun(_agent, run: true));
+            Change(_rules, rules => rules.Connecting(_agent));
         }
 
-        Stop(saves: true, rules => rules.WithRun(_other, run: true));
+        Stop(saves: true, rules => rules.Connecting(_other));
 
         using var next = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
         var rules = Over(next);
         var held = Read(rules);
 
-        Assert.Equal((hasRules, true, null), (held.Runs(_agent), held.Runs(_other), rules.Ignored));
+        Assert.Equal((hasRules, true, null), (held.Knows(_agent), held.Knows(_other), rules.Ignored));
         Assert.True(File.Exists(_file.Path));
         Assert.False(File.Exists(NextPath));
         Assert.Equal(held, Read(rules));
@@ -162,27 +162,27 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     [Fact]
     public void A_change_the_vault_never_counted_never_holds()
     {
-        Change(_rules, rules => rules.WithRun(_agent, run: true));
-        Stop(saves: false, rules => rules.Allowing(FieldType.Secret));
+        Change(_rules, rules => rules.Connecting(_agent));
+        Stop(saves: false, rules => rules.Letting(FieldType.Secret));
         Assert.True(File.Exists(NextPath), "nothing was left beside the file");
         var never = File.ReadAllText(NextPath);
 
         using var next = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
         var rules = Over(next);
-        Assert.Equal((true, AccessRule.Ask), (Read(rules).Runs(_agent), Read(rules).ForTarget(new RuledType(FieldType.Secret)).Rule));
+        Assert.Equal((true, AccessRule.Ask), (Read(rules).Knows(_agent), Read(rules).Answers(FieldType.Secret)));
         Assert.Null(rules.Ignored);
         Assert.False(File.Exists(NextPath));
 
-        Change(rules, held => held.WithRun(_other, run: true));
+        Change(rules, held => held.Connecting(_other));
         File.WriteAllText(_file.Path, never);
 
-        Assert.Equal(AccessRule.Ask, Read(rules).ForTarget(new RuledType(FieldType.Secret)).Rule);
+        Assert.Equal(AccessRule.Ask, Read(rules).Answers(FieldType.Secret));
         Assert.Equal(SealedAgentRules.IgnoredText, rules.Ignored);
 
         File.Delete(_file.Path);
         File.WriteAllText(NextPath, never);
 
-        Assert.Equal(AccessRule.Ask, Read(rules).ForTarget(new RuledType(FieldType.Secret)).Rule);
+        Assert.Equal(AccessRule.Ask, Read(rules).Answers(FieldType.Secret));
         Assert.Equal(SealedAgentRules.MissingText, rules.Ignored);
     }
 
@@ -190,15 +190,15 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     [Fact]
     public void A_refused_save_leaves_the_rules_and_nothing_beside_them()
     {
-        Change(_rules, rules => rules.WithRun(_agent, run: true));
+        Change(_rules, rules => rules.Connecting(_agent));
         var before = File.ReadAllText(_file.Path);
         var refused = new SealedAgentRules(_file, () => _vault, _ => new AgentSave(AgentSaveOutcome.Refused, "the vault is busy"));
 
-        Assert.False(refused.TryChange(rules => rules.WithRun(_other, run: true), out _));
+        Assert.False(refused.TryChange(rules => rules.Connecting(_other), out _));
 
         Assert.Equal(before, File.ReadAllText(_file.Path));
         Assert.False(File.Exists(NextPath));
-        Assert.True(Read(_rules).Runs(_agent));
+        Assert.True(Read(_rules).Knows(_agent));
     }
 
     /// <summary>
@@ -208,9 +208,9 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     [Fact]
     public void An_older_vault_copy_ignores_newer_rules_and_leaves_them()
     {
-        Change(_rules, rules => rules.WithRun(_agent, run: true));
+        Change(_rules, rules => rules.Connecting(_agent));
         var older = File.ReadAllBytes(VaultPath);
-        Change(_rules, rules => rules.WithRun(_other, run: true));
+        Change(_rules, rules => rules.Connecting(_other));
         var newer = File.ReadAllBytes(VaultPath);
         var kept = File.ReadAllText(_file.Path);
         File.WriteAllBytes(VaultPath, older);
@@ -228,16 +228,16 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
 
         using var again = ClaimedVault.Open(VaultPath, EnvStoreTests.MasterPassword);
         var rules = Over(again);
-        Assert.Equal((true, true, null), (Read(rules).Runs(_agent), Read(rules).Runs(_other), rules.Ignored));
+        Assert.Equal((true, true, null), (Read(rules).Knows(_agent), Read(rules).Knows(_other), rules.Ignored));
     }
 
     /// <summary>A lock that records the types seen leaves an edited file as it is, still ignored and still said to be.</summary>
     [Fact]
     public void Types_seen_never_start_an_edited_file_over()
     {
-        Change(_rules, rules => rules.WithRun(_agent, run: true));
+        Change(_rules, rules => rules.Connecting(_agent));
         Assert.True(_file.TryReadFile(out var read, out _));
-        Assert.True(_file.TryWrite(read.Rules.Allowing(FieldType.Secret), read.Seal, out var problem), problem);
+        Assert.True(_file.TryWrite(read.Rules.Letting(FieldType.Secret), read.Seal, out var problem), problem);
 
         LeavesIgnoredRules(_vault, File.ReadAllText(_file.Path), SealedAgentRules.IgnoredText);
     }
@@ -246,14 +246,14 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     [Fact]
     public void A_rules_file_that_is_gone_is_said_and_not_made_again()
     {
-        Change(_rules, rules => rules.Ruling(FieldType.Text, AccessRule.Block));
+        Change(_rules, rules => rules.Saying(FieldType.Text, AccessRule.Block));
         File.Delete(_file.Path);
 
         LeavesIgnoredRules(_vault, kept: null, SealedAgentRules.MissingText);
 
         Assert.True(_rules.TryStartOver(SealedAgentRules.MissingText, out var problem), problem);
-        Change(_rules, rules => rules.WithRun(_agent, run: true));
-        Assert.True(Read(_rules).Runs(_agent));
+        Change(_rules, rules => rules.Connecting(_agent));
+        Assert.True(Read(_rules).Knows(_agent));
         Assert.Null(_rules.Ignored);
     }
 
@@ -264,20 +264,20 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     [Fact]
     public void Rules_sealed_before_the_vault_kept_seals_are_taken_over_once()
     {
-        Change(_rules, rules => rules.WithRun(_agent, run: true));
+        Change(_rules, rules => rules.Connecting(_agent));
         WithoutKeptSeal(_vault, _file);
         var earlier = File.ReadAllText(_file.Path);
 
-        Assert.True(Read(_rules).Runs(_agent));
+        Assert.True(Read(_rules).Knows(_agent));
         Assert.Null(_rules.Ignored);
         Assert.Equal(earlier, File.ReadAllText(_file.Path));
 
-        Change(_rules, rules => rules.WithRun(_other, run: true));
-        Assert.Equal((true, true), (Read(_rules).Runs(_agent), Read(_rules).Runs(_other)));
+        Change(_rules, rules => rules.Connecting(_other));
+        Assert.Equal((true, true), (Read(_rules).Knows(_agent), Read(_rules).Knows(_other)));
         Assert.True(HoldsKeptSeal(_vault));
 
         File.WriteAllText(_file.Path, earlier);
-        Assert.False(Read(_rules).Runs(_agent));
+        Assert.False(Read(_rules).Knows(_agent));
         Assert.Equal(SealedAgentRules.IgnoredText, _rules.Ignored);
     }
 
@@ -332,7 +332,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
     private void LeavesIgnoredRules(Vault vault, string? kept, string reason)
     {
         var rules = Over(vault);
-        Assert.False(Read(rules).Runs(_agent));
+        Assert.False(Read(rules).Knows(_agent));
         Assert.Equal(reason, rules.Ignored);
 
         _ = vault.Types.Effective("0b1c", "token", FieldType.Secret);
@@ -341,7 +341,7 @@ public sealed class SealedAgentRulesWriteTests : IDisposable
 
         Assert.StartsWith(reason, problem, StringComparison.Ordinal);
         Assert.Equal(kept, File.Exists(_file.Path) ? File.ReadAllText(_file.Path) : null);
-        Assert.False(Read(rules).Runs(_agent));
+        Assert.False(Read(rules).Knows(_agent));
         Assert.Equal(reason, rules.Ignored);
     }
 

@@ -89,7 +89,7 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.Contains("Unlock the vault in the keypaste app", _harness.Err, StringComparison.Ordinal);
 
         await using var owner = SessionOwner.Start(_harness, records: true);
-        owner.Settings.Rules = AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block);
+        owner.Settings.Rules = AgentRules.Defaults.Saying(FieldType.Note, AccessRule.Block);
         owner.Settings.Ignored = SealedAgentRules.IgnoredText;
         owner.Asked.Change = allows ? ApprovalAnswer.ApprovedOnce : ApprovalAnswer.Denied;
 
@@ -99,6 +99,6 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.Equal(("Every agent", "keypaste agents start-over"), (asked.Item, asked.Command));
         Assert.Contains(asked.Changes, change => change.Contains("the old rules file is kept", StringComparison.Ordinal));
         Assert.Equal(allows ? null : SealedAgentRules.IgnoredText, owner.Settings.Ignored);
-        Assert.Equal(allows ? AccessRule.Ask : AccessRule.Block, owner.Settings.Rules.ForTarget(new RuledType(FieldType.Note)).Rule);
+        Assert.Equal(!allows, owner.Settings.Rules.Sentences.Access.Any(sentence => sentence is { IsDefault: false, Answer: AccessRule.Block }));
     }
 }

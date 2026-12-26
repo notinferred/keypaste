@@ -45,18 +45,18 @@ internal static class AccessConversion
                     .Select(answer => Says(answer.Agent, Ruled(answer.Agent, answer.Rule, _ruled), In(answer), null, answer.Rule)),
                 .. rules.Agents
                     .Where(agent => agent.Run == false)
-                    .Select(agent => Says(agent.Name, AccessActions.Commands, AccessPlace.Everywhere, null, AccessRule.Block)),
+                    .Select(agent => Says(agent.Agent, AccessActions.Commands, AccessPlace.Everywhere, null, AccessRule.Block)),
             ],
         };
 
-        AccessPlace In(RememberedAnswer answer) => new() { Vault = known.Id, Item = answer.Item, Field = answer.Field };
+        AccessPlace In(EarlierAnswer answer) => new() { Vault = known.Id, Item = answer.Item, Field = answer.Field };
 
         bool IsBlocked(string? agent, EarlierCategory category) =>
             rules.Rules.Any(rule => rule.Rule == AccessRule.Block && rule.Category == category && string.Equals(rule.Agent, agent, StringComparison.Ordinal));
 
         // An agent that may run nothing runs nothing where a rule asks either, which would be more exact than that.
         AccessActions Ruled(string? agent, AccessRule rule, AccessActions actions) =>
-            rule != AccessRule.Block && rules.Agents.Any(held => held.Run == false && string.Equals(held.Name, agent, StringComparison.Ordinal)) ? actions & ~AccessActions.Commands : actions;
+            rule != AccessRule.Block && rules.Agents.Any(held => held.Run == false && string.Equals(held.Agent, agent, StringComparison.Ordinal)) ? actions & ~AccessActions.Commands : actions;
     }
 
     /// <summary>What an agent sees of one vault where its AI tool's settings narrow it: the same patterns, or nothing.</summary>
@@ -123,13 +123,13 @@ internal static class AccessConversion
     /// The answers remembered for fields, one for a variable the upgrade gave its own item following it there. Where neither has
     /// the field, as while it is in Trash, the variable may come back as either, so both keep the answer.
     /// </summary>
-    private static List<RememberedAnswer> Answers(IReadOnlyList<RememberedAnswer> remembered, IReadOnlyList<MappedItem> items)
+    private static List<EarlierAnswer> Answers(IReadOnlyList<EarlierAnswer> remembered, IReadOnlyList<MappedItem> items)
     {
         return [.. remembered.SelectMany(answer => OwnItem(answer) is not { } own ? [answer] : Holds(answer) || !Holds(own) ? [answer, own] : new[] { own }).Distinct()];
 
-        bool Holds(RememberedAnswer answer) => items.Any(held => SameItem(held.Id, answer.Item) && (!answer.Field.IsCustom || held.Subjects.Contains(answer.Field)));
+        bool Holds(EarlierAnswer answer) => items.Any(held => SameItem(held.Id, answer.Item) && (!answer.Field.IsCustom || held.Subjects.Contains(answer.Field)));
 
-        RememberedAnswer? OwnItem(RememberedAnswer answer) =>
+        EarlierAnswer? OwnItem(EarlierAnswer answer) =>
             !answer.Field.IsAttachment && SplitFrom(answer.Item, answer.Field) is { } own && (items.Any(held => SameItem(held.Id, own)) || !Holds(answer)) ? answer with { Item = own } : null;
     }
 
@@ -137,7 +137,7 @@ internal static class AccessConversion
     private static string? SplitFrom(string home, RequestSubject field) =>
         Guid.TryParseExact(home, "N", out var id) ? SplitVariable.IdOf(id, field.Name).ToString("N") : null;
 
-    private static IReadOnlyList<RequestSubject> Others(IReadOnlyList<MappedItem> items, RememberedAnswer answer)
+    private static IReadOnlyList<RequestSubject> Others(IReadOnlyList<MappedItem> items, EarlierAnswer answer)
     {
         var held = items.Where(each => SameItem(each.Id, answer.Item)).SelectMany(each => each.Subjects).ToHashSet();
         return held.Remove(answer.Field) ? [.. held.Where(other => other.IsCustom)] : [];
@@ -145,7 +145,7 @@ internal static class AccessConversion
 
     private static bool SameItem(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsBlockOver(RememberedAnswer block, RememberedAnswer answer) =>
+    private static bool IsBlockOver(EarlierAnswer block, EarlierAnswer answer) =>
         block.Rule == AccessRule.Block
         && string.Equals(block.Agent, answer.Agent, StringComparison.Ordinal)
         && SameItem(block.Item, answer.Item)

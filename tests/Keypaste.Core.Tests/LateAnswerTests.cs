@@ -510,7 +510,7 @@ public sealed class LateAnswerTests : IDisposable
     [Fact]
     public async Task A_run_nobody_waited_for_keeps_the_value_typed_for_it()
     {
-        _rules.Rules = TestRules.Open.WithRun("claude-code", run: true);
+        _rules.Rules = TestRules.Open;
         _values.HoldOneUse(new OneUseBinding("claude-code", "acme", "dev", "STRIPE_KEY"), _typed, _lifetime.Id);
 
         Assert.Equal(SessionAuthority.NotAnsweredYet, (await RunAsync(waits: false)).Reason);
@@ -529,7 +529,7 @@ public sealed class LateAnswerTests : IDisposable
     [InlineData("quit")]
     public async Task A_value_typed_for_a_run_waits_with_it_until_it_runs_or_no_longer_can(string end)
     {
-        _rules.Rules = TestRules.Open.WithRun("claude-code", run: true);
+        _rules.Rules = TestRules.Open;
         _values.HoldOneUse(new OneUseBinding("claude-code", "acme", "dev", "STRIPE_KEY"), _typed, _lifetime.Id);
         await UnansweredAsync(() => RunAsync(waits: true));
         var kept = Assert.Single(_gate.Open);
@@ -569,7 +569,7 @@ public sealed class LateAnswerTests : IDisposable
     [Fact]
     public async Task A_value_typed_for_a_run_goes_into_one_of_two_identical_runs()
     {
-        _rules.Rules = TestRules.Open.WithRun("claude-code", run: true);
+        _rules.Rules = TestRules.Open;
         _values.HoldOneUse(new OneUseBinding("claude-code", "acme", "dev", "STRIPE_KEY"), _typed, _lifetime.Id);
         await RunAsync(waits: false);
         var card = await _person.NextAsync();
@@ -593,7 +593,7 @@ public sealed class LateAnswerTests : IDisposable
     [InlineData("run")]
     public async Task A_request_whose_card_is_up_has_no_second_one_when_its_agent_stops_waiting(string request)
     {
-        _rules.Rules = TestRules.Open.WithRun("claude-code", run: true);
+        _rules.Rules = TestRules.Open;
         _values.HoldOneUse(new OneUseBinding("claude-code", "acme", "dev", "STRIPE_KEY"), _typed, _lifetime.Id);
         var asked = AnsweredAsync(waits: true);
         var card = await _person.NextAsync();

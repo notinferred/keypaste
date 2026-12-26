@@ -1161,7 +1161,6 @@
   <data name="YourRuleForX" xml:space="preserve"><value>your rule for {0}</value></data>
   <data name="TheXDefault" xml:space="preserve"><value>the {0} default</value></data>
   <data name="AReleaseGivesX" xml:space="preserve"><value>A release gives {0}.</value></data>
-  <data name="AllowedLogged" xml:space="preserve"><value>Allowed, logged</value></data>
   <data name="TypeMenuItem" xml:space="preserve"><value>Type…</value></data>
   <data name="InDays" xml:space="preserve"><value>in {0} days</value></data>
   <data name="InOneDay" xml:space="preserve"><value>in 1 day</value></data>

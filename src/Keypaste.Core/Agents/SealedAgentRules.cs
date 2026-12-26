@@ -127,7 +127,7 @@ public sealed class SealedAgentRules(
             if (open?.RulesWrite.KeptFor(_file.Path) is { } kept)
             {
                 _ignored = kept.Ignored;
-                rules = _connections.Without(kept.Rules.Following(open.Types.Renames).Deciding(open.Types.Decided).Seeing(open.Types.Seen));
+                rules = _connections.Without(kept.Rules.Deciding(open.Types.Decided).Seeing(open.Types.Seen));
                 problem = string.Empty;
                 return true;
             }
@@ -159,11 +159,6 @@ public sealed class SealedAgentRules(
             // A file whose seal does not hold may have dropped records to loosen a type, so every field it does not record counts as at least a Secret.
             rules = (before ?? (holds ? Said(read!, open) : Blocks(open, read, out reason, out _, out from).AskingByDefault())) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
             rules = rules with { Sentences = rules.Sentences.SinceUnlock(_saidSinceUnlock) };
-
-            if (holds && open is not null)
-            {
-                Settle(open, rules);
-            }
 
             rules = _connections.Without(WithSeen(open, rules));
             (_from, _ignored) = (from, reason);
@@ -325,18 +320,7 @@ public sealed class SealedAgentRules(
             open.SeeEveryType();
         }
 
-        return rules.Following(open.Types.Renames).Deciding(open.Types.Decided).Seeing(open.Types.Seen);
-    }
-
-    /// <summary>Forgets the renames of this unlock once rules that hold have every block they moved. Rules still being prepared forget none, since a change may be refused.</summary>
-    private static void Settle(Vault open, AgentRules rules)
-    {
-        var renames = open.Types.Renames;
-
-        if (ReferenceEquals(rules.Following(renames), rules))
-        {
-            open.Types.Settle(renames);
-        }
+        return rules.Deciding(open.Types.Decided).Seeing(open.Types.Seen);
     }
 
     /// <summary>What the home's earlier file for every vault blocks, where this vault's key sealed it as it counts now; null for any other.</summary>
@@ -349,7 +333,7 @@ public sealed class SealedAgentRules(
     private RulesFileRead? Earlier(Vault? open) =>
         !_file.TryReadFile(out var read, out _) ? null
             : !read.Present ? Before(open)
-            : read.HoldsEarlierForm && Sealed(read, open) ? read : null;
+            : read.Earlier is not null && Sealed(read, open) ? read : null;
 
     /// <summary>Whether the vault vouches for what was read: its seal, or, with no file, that the vault never counted one or is locked.</summary>
     private bool Holds(RulesFileRead read, Vault? open) =>
@@ -479,7 +463,7 @@ public sealed class SealedAgentRules(
             AlwaysAllowLasts = Lasts(open, _file.HomeId()),
         }));
 
-        if (fresh.Rules.Count > AgentRules.MaximumRules || fresh.Answers.Count > AgentRules.MaximumRemembered || fresh.Sentences.Access.Count + fresh.Sentences.Seen.Count + fresh.Sentences.Suggestions.Count > AccessSentenceSections.Maximum)
+        if (fresh.Sentences.Access.Count + fresh.Sentences.Seen.Count + fresh.Sentences.Suggestions.Count > AccessSentenceSections.Maximum)
         {
             problem = "this vault's earlier agent rules block more than one file holds; remove one of its copies' rules, then try again";
             return false;
@@ -602,7 +586,6 @@ public sealed class SealedAgentRules(
             if (_vault() is { } written)
             {
                 written.Types.Written(next.Records, next.RecordsFull);
-                Settle(written, next);
             }
 
             _saidSinceUnlock = next.Sentences.UntilLock;
@@ -660,20 +643,19 @@ public sealed class SealedAgentRules(
     {
         problem = string.Empty;
 
-        // Reading settles a rename no block has to follow, which leaves nothing to write.
-        return _vault() is not { } open || !open.Types.HoldsNews || (TryRead(out _, out problem) && !open.Types.HoldsNews) || TryWrite(rules => rules, out problem);
+        return _vault() is not { } open || !open.Types.HoldsNews || TryWrite(rules => rules, out problem);
     }
 
     /// <summary>
-    /// How many of this computer's rules the upgrade to rules by type resets, read before <see cref="TryRewriteEarlierForm"/> writes the
-    /// file again (<see cref="RulesFileRead.Reset"/>); 0 for a file whose seal does not hold, whose rules are ignored whole anyway.
+    /// How many settings of an earlier keypaste's file gave something without asking and don't any more, read before
+    /// <see cref="TryRewriteEarlierForm"/> writes the file again; 0 for a file whose seal does not hold, whose rules are ignored whole anyway.
     /// </summary>
     /// <returns>The count.</returns>
     public int PendingReset()
     {
         var open = _vault();
         SettleIfFree(open);
-        return Earlier(open)?.Reset ?? 0;
+        return Earlier(open)?.Earlier?.Reset ?? 0;
     }
 
     /// <inheritdoc/>

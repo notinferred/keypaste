@@ -609,7 +609,7 @@ public sealed class DroppedEditTests
             }
             else if (waiting == "rules")
             {
-                await QueuedAsync(() => shell.Authority!.ChangeRules("claude", rules => rules.WithRun("claude", run: false)));
+                await QueuedAsync(() => shell.Authority!.ChangeRules("claude", rules => rules.Connecting("claude")));
             }
             else if (waiting != "none")
             {

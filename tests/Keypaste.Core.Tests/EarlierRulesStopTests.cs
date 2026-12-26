@@ -54,7 +54,7 @@ public sealed class EarlierRulesStopTests : IDisposable
         }
 
         Assert.Equal(refused, Refused(Rules()));
-        Assert.True(Rules().TryChange(rules => rules.WithRun("cursor", run: false), out problem), problem);
+        Assert.True(Rules().TryChange(rules => rules.Connecting("cursor"), out problem), problem);
         Assert.Equal(refused, Refused(Rules()));
         Assert.False(Rules().TryRewriteEarlierForm(() => true, () => [], out _));
     }
