@@ -90,5 +90,5 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>Changes the lock of the table's own vault loses, or null.</summary>
-    private DroppedEdit? TableDroppedByLock => (Content as EnvSetsViewModel)?.OpenProject is { IsLockedOut: true, Table: { HoldsWork: true } table } ? table.DroppedEdit : null;
+    private DroppedEdit? TableDroppedByLock => (Content as EnvSetsViewModel)?.OpenProject is { IsLockedOut: true, Table: { HoldsUnwritten: true } table } ? table.DroppedEdit : null;
 }

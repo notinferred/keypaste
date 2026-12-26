@@ -1,6 +1,8 @@
+using System.Collections;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
@@ -214,6 +216,83 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.Equal((0, written, shown), (writes, _on.Written, Table.Rows.Count));
         Assert.False(Table.HasChanges);
         Assert.Null(_on.Problem);
+    }
+
+    /// <summary>A lock lets a write under way finish, so Undo writes back the values it was given and clears them after.</summary>
+    [Fact]
+    public async Task Undo_writes_its_values_whole_when_the_vault_locks_as_it_writes()
+    {
+        using ClipboardCountdown clipboard = new(_on.Clipboard, new ManualClock(AppClock.Start));
+        var back = PutBack(clipboard);
+        var undo = new ReadOnce([back], () => Task.Run(() => _on.Session.Lock(VaultLockReason.Idle)).Wait(TimeSpan.FromSeconds(30)));
+
+        Table.Undoing(undo)!.Run();
+        await Eventually.HoldsAsync(() => back.Value!.IsZeroed, TimeSpan.FromSeconds(30), "Undo kept its values");
+        await _on.Session.LockFinished;
+
+        Assert.False(_on.Session.IsUnlocked);
+        Assert.Equal("made-up-put-back", _on.Saved("SESSION_SECRET", "prod"));
+    }
+
+    [Fact]
+    public void A_vault_that_locked_as_it_saved_offers_no_Undo_and_keeps_no_value()
+    {
+        using ClipboardCountdown clipboard = new(_on.Clipboard, new ManualClock(AppClock.Start));
+        var back = PutBack(clipboard);
+        _on.Session.Lock(VaultLockReason.Idle);
+
+        Assert.Null(Table.Undoing([back]));
+        Assert.True(back.Value!.IsZeroed);
+    }
+
+    [Fact]
+    public void A_cleared_value_is_never_written_as_an_empty_one()
+    {
+        using ClipboardCountdown clipboard = new(_on.Clipboard, new ManualClock(AppClock.Start));
+        var change = PutBack(clipboard);
+        Assert.Equal("made-up-put-back", change.Compose().Value);
+
+        change.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => change.Compose());
+    }
+
+    [Fact]
+    public async Task Undo_brings_back_an_added_environment_with_what_was_typed_in_it()
+    {
+        Assert.Null(Table.AddEnvironment("preview"));
+        Table.Type("SESSION_SECRET", "preview", "made-up-preview");
+        var changes = Table.ChangeCount;
+        Table.DiscardCommand.Execute(null);
+        Assert.DoesNotContain("preview", Table.Environments);
+
+        await _on.UndoAsync(() => Table.ChangeCount == changes);
+
+        Assert.All(Table.Keys, key => Assert.Equal(Table.Environments, key.Cells.Select(cell => cell.Environment)));
+        Assert.Equal("made-up-preview", _on.Cell("SESSION_SECRET", "preview").Read());
+        Assert.True(await Table.SaveAllAsync());
+        Assert.Equal("made-up-preview", _on.Saved("SESSION_SECRET", "preview"));
+    }
+
+    private static HeldChange PutBack(ClipboardCountdown clipboard) =>
+        HeldChange.Writing(new ProjectTableChange(ProjectTableChangeKind.SetValue, "SESSION_SECRET", "prod"), "made-up-put-back", clipboard);
+
+    // Runs an action as a write first reads its changes, which is after it started and before it composes a value.
+    private sealed class ReadOnce(IReadOnlyList<HeldChange> changes, Action reading) : IReadOnlyList<HeldChange>
+    {
+        private Action? _reading = reading;
+
+        public HeldChange this[int index] => changes[index];
+
+        public int Count => changes.Count;
+
+        public IEnumerator<HeldChange> GetEnumerator()
+        {
+            Interlocked.Exchange(ref _reading, null)?.Invoke();
+            return changes.GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     [Fact]

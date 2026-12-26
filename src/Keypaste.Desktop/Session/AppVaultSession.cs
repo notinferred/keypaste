@@ -2172,12 +2172,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <returns>What happened.</returns>
     /// <remarks>
     /// Writes started here run one at a time in the order they were started, so a later change never lands before an earlier one. Each belongs
-    /// to the unlock it was asked in: one still waiting when the vault locks is refused, never run on a later unlock's vault.
+    /// to the unlock it was asked in: one still waiting when the vault locks is refused, never run on a later unlock's vault. One asked while
+    /// the vault is locked is answered at once, so the window knows as it asks that the change is still its own to report.
     /// </remarks>
     internal Task<WriteResult<T>> WriteAsync<T>(Func<Vault, T> edit, Func<T, bool> changed, DroppedEdit? about = null)
     {
-        var lifetime = LifetimeNow();
-        return WritingAsync(() => WriteUnder(lifetime, edit, changed, about));
+        return LifetimeNow() is { } lifetime
+            ? WritingAsync(() => WriteUnder(lifetime, edit, changed, about))
+            : Task.FromResult(new WriteResult<T>(WriteOutcome.Locked));
     }
 
     /// <summary>

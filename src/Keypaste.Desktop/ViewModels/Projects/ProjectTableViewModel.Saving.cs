@@ -478,40 +478,41 @@ internal sealed partial class ProjectTableViewModel
         }
     }
 
-    /// <summary>What a notice offers after a write: writing it back. The values it needs are cleared once the notice is gone or the vault locks.</summary>
-    internal ToastAction Undoing(IReadOnlyList<HeldChange> undo)
+    /// <summary>
+    /// What a notice offers after a write: writing it back. The values it needs are cleared once the notice is gone, the vault locks or
+    /// Undo has written them.
+    /// </summary>
+    /// <returns>The offer, or null where the vault has locked meanwhile.</returns>
+    internal ToastAction? Undoing(IReadOnlyList<HeldChange> undo)
     {
-        var used = false;
-        var cleared = false;
+        // Taken by one of Undo and the lock, which runs on a thread of its own, so a write under way keeps its values until it has ended.
+        var held = undo;
         ToastAction? offer = null;
         offer = ToastAction.Undo(() =>
         {
-            // The vault locked, and its notice has yet to leave the screen.
-            if (cleared)
+            if (Interlocked.Exchange(ref held, null) is { } taken)
             {
-                return;
+                _ = PutBackAsync(taken);
             }
-
-            used = true;
-            _ = PutBackAsync();
         }) with
         {
-            Gone = () =>
-            {
-                if (!used)
-                {
-                    Clear();
-                }
-            },
+            Gone = Clear,
         };
         _session.Locked += OnLocked;
+
+        if (!_session.IsUnlocked)
+        {
+            Clear();
+            return null;
+        }
+
         return offer;
 
-        async Task PutBackAsync()
+        async Task PutBackAsync(IReadOnlyList<HeldChange> taken)
         {
             try
             {
-                if (await WriteAsync(undo, Strings.RedoUndo).ConfigureAwait(true) is { } again)
+                if (await WriteAsync(taken, Strings.RedoUndo).ConfigureAwait(true) is { } again)
                 {
                     foreach (var change in again)
                     {
@@ -531,7 +532,8 @@ internal sealed partial class ProjectTableViewModel
             }
             finally
             {
-                Clear();
+                _session.Locked -= OnLocked;
+                Dispose(taken);
             }
         }
 
@@ -547,10 +549,13 @@ internal sealed partial class ProjectTableViewModel
 
         void Clear()
         {
-            cleared = true;
             _session.Locked -= OnLocked;
+            Dispose(Interlocked.Exchange(ref held, null) ?? []);
+        }
 
-            foreach (var change in undo)
+        static void Dispose(IReadOnlyList<HeldChange> changes)
+        {
+            foreach (var change in changes)
             {
                 change.Dispose();
             }
@@ -615,13 +620,22 @@ internal sealed partial class ProjectTableViewModel
                 return;
             }
 
-            _added.AddRange(added);
-            Environments = [.. Environments, .. added];
+            _added.AddRange(added.Except(_added, StringComparer.Ordinal));
             _keys.InsertRange(0, made.Where(name => !_keys.Exists(key => key.Name == name)).Select(name => Row(new ProjectTableKey(name, false, []), isNew: true)));
+
+            // Gives every row a cell for each environment that is back, before what was typed in them.
+            Load();
 
             foreach (var (name, environment, draft) in held)
             {
-                _keys.Find(key => key.Name == name)?.Cells.FirstOrDefault(cell => cell.Environment == environment)?.Put(draft);
+                if (_keys.Find(key => key.Name == name)?.Cells.FirstOrDefault(cell => cell.Environment == environment) is { } cell)
+                {
+                    cell.Put(draft);
+                }
+                else
+                {
+                    draft.Dispose();
+                }
             }
 
             removed.ForEach(name => _keys.Find(key => key.Name == name)?.Remove(true));
@@ -660,6 +674,9 @@ internal sealed partial class ProjectTableViewModel
 
     /// <summary>What would be lost by leaving: the changes, or a new key that has been started.</summary>
     internal bool HoldsWork => HasChanges || NewKey is { IsBlank: false };
+
+    /// <summary>What a lock loses here. A save under way says itself what became of its changes, which the lock lets it finish.</summary>
+    internal bool HoldsUnwritten => HoldsWork && _saving is not { IsCompleted: false };
 
     /// <summary>What the notice after a lock names, had the lock lost the changes here.</summary>
     internal DroppedEdit? DroppedEdit { get; }

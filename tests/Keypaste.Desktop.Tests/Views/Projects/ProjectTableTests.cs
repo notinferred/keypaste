@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
@@ -483,6 +484,59 @@ public sealed class ProjectTableTests(ITestOutputHelper output)
         Assert.Equal("shopfront", Assert.Single(shell.Shell.DroppedEdits).Item);
         table.Dispose();
         Assert.True(typed.IsZeroed);
+    });
+
+    /// <summary>A lock lets a save under way finish, so what became of it is said by the save, and by the lock only of what no save holds.</summary>
+    [Theory]
+    [InlineData("saved")]
+    [InlineData("refused")]
+    [InlineData("beside a mark")]
+    [InlineData("asked after the lock")]
+    public Task A_lock_names_only_the_changes_no_save_wrote(string save) => HeadlessSession.On(async () =>
+    {
+        using var shell = Open(out var table);
+        var (path, home) = (shell.Session.VaultPath!, shell.Shell);
+        ConcurrentQueue<string?> lost = [];
+        shell.Session.NotSavedAtLock += (_, dropped) => lost.Enqueue(dropped.Item);
+        table.Type("SESSION_SECRET", "dev", "made-up-new");
+        using ManualResetEventSlim asked = new();
+        using ManualResetEventSlim locked = new();
+        void Lock()
+        {
+            Task.Run(() => shell.Session.Lock(VaultLockReason.Idle)).Wait(TimeSpan.FromSeconds(30));
+            locked.Set();
+        }
+
+        if (save == "saved")
+        {
+            shell.Session.Saved += (_, _) => Lock();
+        }
+        else if (save == "asked after the lock")
+        {
+            Lock();
+        }
+        else
+        {
+            // Ahead of the write, which is asked while the vault is open and then finds it locked.
+            _ = shell.Session.WritingAsync(() =>
+            {
+                asked.Wait(TimeSpan.FromSeconds(30));
+                Lock();
+                return true;
+            });
+        }
+
+        Task saving = save == "beside a mark" ? table.SetNotSecretAsync(table.Find("SENTRY_AUTH_TOKEN")!, true) : table.SaveAllAsync();
+        asked.Set();
+        Assert.True(locked.Wait(TimeSpan.FromSeconds(30)));
+        home.RememberDroppedEdit();
+        await saving;
+        await shell.Session.LockFinished;
+
+        Assert.Equal(save is "beside a mark" or "asked after the lock" ? ["shopfront"] : [], home.DroppedEdits.Select(dropped => dropped.Item));
+        Assert.Equal(save is "refused" or "beside a mark" ? ["shopfront"] : [], lost);
+        using var vault = ClaimedVault.Open(path, RenderedShell.Master);
+        Assert.Equal(save == "saved" ? "made-up-new" : "made-up-session-dev", Core.Projects.ProjectTable.ReadValue(vault, "shopfront", "SESSION_SECRET", "dev"));
     });
 
     [Fact]

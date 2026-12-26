@@ -460,6 +460,13 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     /// <remarks>The returned string cannot be wiped. See <see cref="SecretBuffer"/>.</remarks>
     internal string Compose() => _disposed ? string.Empty : new string(_buffer.Value);
 
+    /// <summary>Reads the value for a write to the vault, which a cleared field refuses, since its empty value would take the place of a real one.</summary>
+    internal string ComposeForWrite()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return Compose();
+    }
+
     /// <inheritdoc/>
     public void Dispose()
     {

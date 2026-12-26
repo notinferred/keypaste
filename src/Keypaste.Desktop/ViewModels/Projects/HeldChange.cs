@@ -28,7 +28,7 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
         return held;
     }
 
-    internal ProjectTableChange Compose() => Value is { } value ? Shape with { Value = value.Compose() } : Shape;
+    internal ProjectTableChange Compose() => Value is { } value ? Shape with { Value = value.ComposeForWrite() } : Shape;
 
     public void Dispose() => Value?.Dispose();
 
