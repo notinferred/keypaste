@@ -376,8 +376,10 @@ internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposa
             cell.Put(null);
         }
 
-        if (NewKey?.Values.GetValueOrDefault(environment) is { } typed)
+        if (NewKey is { } adding && adding.Values.TryGetValue(environment, out var typed))
         {
+            // A value for every environment is handed on before the one it was typed for is cleared.
+            adding.Show([.. Shown.Concat(Environments).Where(other => other != environment)]);
             typed.Clear();
         }
     }

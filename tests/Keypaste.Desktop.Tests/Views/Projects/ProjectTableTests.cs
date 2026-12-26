@@ -490,6 +490,18 @@ public sealed class ProjectTableTests
         shell.Settle();
         Assert.Equal(["prod"], Boxes(shell).Select(BoxName));
 
+        table.ShowEveryCommand.Execute(null);
+        project.BeginRemoveEnvironment("prod");
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
+        shell.Settle();
+        Assert.Equal(["dev"], Boxes(shell).Select(BoxName));
+        Assert.Equal("made-up-for-all", table.NewKey.Values["dev"].Compose());
+        Assert.False(table.NewKey.Values["prod"].HasValue);
+
+        table.NewKey.IsSame = false;
+        table.Reload();
+        Assert.Equal(["dev", "qa"], table.Environments);
+
         Assert.True(table.FinishNewKey());
         Assert.All(table.Find("NEW_KEY")!.Cells, cell => Assert.Equal("made-up-for-all", cell.Read()));
     });
