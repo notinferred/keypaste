@@ -352,6 +352,15 @@ public sealed class LinkedAccess : IAccessReader
     internal IEnumerable<KeyStage> StagesOf(string item) =>
         _map.Find(item).SelectMany(_map.PlacesOf).Where(place => place.Membership == StageMembership.Member).Select(place => place.Named).Distinct();
 
+    /// <summary>Whether another live item has a title in the same environment, or anywhere where none is given.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="item">Its UUID as hex, or null for one not made yet.</param>
+    /// <param name="place">The environment a line says it is in, or null.</param>
+    internal bool HasNamesake(EntryName name, string? item, KeyStage? place) => _map.Items.Any(other =>
+        !string.Equals(other.Id, item, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(other.Name?.Title, name.Title, StringComparison.OrdinalIgnoreCase)
+        && (place is null || StagesOf(other.Id).Contains(place)));
+
     /// <summary>A live item's attachments, by its UUID as hex.</summary>
     internal IEnumerable<RequestSubject> AttachmentsOf(string item) => _map.Find(item).SelectMany(held => held.Subjects).Where(subject => subject.IsAttachment);
 

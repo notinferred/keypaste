@@ -156,7 +156,10 @@ public sealed partial class SessionSaver
                 EntryNameSanitizer.Sanitize(request.ForProject ? $"{request.Project} {request.Environment}" : holder.Title).Text,
                 problem,
                 !lifetime.IsLive,
-                request.ForProject));
+                request.ForProject)
+            {
+                Folder = !request.ForProject && question.Ask.Keys[0].HasNamesake ? EntryNameSanitizer.SanitizePath(holder.GroupPath).Text : null,
+            });
             return reply with { IsTold = true };
         }
 

@@ -214,6 +214,31 @@ public sealed class AskWordsTests
         Assert.Equal([$"{first}: {firstFolder}{used}", $"{second}: {secondFolder}{used}"], Keys(words));
     }
 
+    /// <summary>Two items of one title in one environment are told apart by their folders, on the rows and in Details.</summary>
+    [Fact]
+    public void TwoItemsOfOneTitleInOneEnvironment_SayTheirFolders()
+    {
+        var ask = Ask(AskedFor.Pick, "", "A", "A") with { In = _shop };
+        AskedKey[] keys = [ask.Keys[0] with { Title = "Stripe", Where = "first shop" }, ask.Keys[1] with { Title = "Stripe", Where = "second shop", Item = "0b" }, ask.Keys[1] with { Title = "Other", Where = "third shop", Item = "0c" }];
+        var words = AskWords.Of(ask with { Keys = keys });
+
+        Assert.Equal(["first shop", "second shop", "shopfront dev"], words.Rows.Select(row => row.Place));
+        Assert.False(words.IsCut);
+        Assert.Equal(["Stripe: shopfront dev · first shop", "Stripe: shopfront dev · second shop", "Other: shopfront dev"], Keys(words));
+    }
+
+    /// <summary>Where another item of its title is in the same environment, Details is open and says the folder of the one asked for.</summary>
+    [Fact]
+    public void AnItemWithANamesake_SaysItsFolder()
+    {
+        var ask = Ask(AskedFor.Trash, "", "Stripe") with { In = _shop };
+        var words = AskWords.Of(ask with { Keys = [ask.Keys[0] with { Where = "first shop", HasNamesake = true }] });
+
+        Assert.True(words.IsCut);
+        Assert.Equal(["Project: shopfront dev", "Kept in: first shop", "Key: Stripe", "Agent: claude-code"], words.Facts.Select(Say));
+        Assert.False(AskWords.Of(ask with { Keys = [ask.Keys[0] with { Where = "first shop" }] }).IsCut);
+    }
+
     [Fact]
     public void TwoItemsOfOneTitleInOneFolder_DifferByTheirLastUse()
     {

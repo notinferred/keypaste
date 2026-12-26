@@ -2,8 +2,11 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
@@ -29,6 +32,20 @@ public sealed class UnansweredRequestsTests
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    /// <summary>A line on the list and the notice of a save name the folder of an item whose title another item has, and of no other.</summary>
+    [Fact]
+    public void An_item_with_a_namesake_is_named_with_its_folder()
+    {
+        AskedKey key = new("password", "Stripe", "0a", "password", new RuledType(FieldType.Secret)) { Where = "first shop" };
+        string Line(AskedFor asked, AskedKey about) => Word.Join(WaitingWords.Asks(new AgentAsk(Who.AllAgents, "claude-code", asked, [about])));
+        string Notice(string? folder) => Word.Join(new SaveNoticeViewModel(new SaveEnd("claude-code", "password", "Stripe") { Folder = folder }, () => { }, () => { }).Detail);
+
+        Assert.Equal("Move “Stripe” to Trash", Line(AskedFor.Trash, key));
+        Assert.Equal("Move “Stripe” in first shop to Trash", Line(AskedFor.Trash, key with { HasNamesake = true }));
+        Assert.Equal("Show “Stripe” password in your vault", Line(AskedFor.Read, key with { HasNamesake = true, Where = string.Empty }));
+        Assert.Equal(("in “Stripe”", "in “Stripe” in first shop"), (Notice(null), Notice("first shop")));
+    }
 
     [Fact]
     public Task An_unanswered_card_steps_aside_into_the_list_and_its_line_opens_it_again() => HeadlessSession.On(async () =>

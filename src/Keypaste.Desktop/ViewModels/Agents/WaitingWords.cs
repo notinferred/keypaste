@@ -20,13 +20,13 @@ internal static class WaitingWords
         { For: AskedFor.PickToRead, Keys: [var key, ..] } => [new("Show "), Item(key.Title), new(" "), Field(key.Field.Name)],
         { Keys: [var key] } => ask.For switch
         {
-            AskedFor.Read => [new("Show "), Item(key.Title), new(" "), Field(key.Field.Name)],
+            AskedFor.Read => [new("Show "), Item(key.Title), new(" "), Field(key.Field.Name), .. Folder(key)],
             AskedFor.Save or AskedFor.Add when ask.IsOverAKey => [new("Replace "), Field(key.Name), new(" in "), .. Place(ask, key)],
             AskedFor.Save => [new("Save "), Field(key.Name), new(" to "), .. Place(ask, key)],
             AskedFor.Add => [new("Add "), Field(key.Name), new(" to "), .. Place(ask, key)],
-            AskedFor.DeleteForever => [new("Delete "), Item(key.Title), new(" for good")],
-            AskedFor.Trash => [new("Move "), Item(key.Title), new(" to Trash")],
-            AskedFor.Expire => [new("Mark "), Item(key.Title), new(" as expired")],
+            AskedFor.DeleteForever => [new("Delete "), Item(key.Title), .. Folder(key), new(" for good")],
+            AskedFor.Trash => [new("Move "), Item(key.Title), .. Folder(key), new(" to Trash")],
+            AskedFor.Expire => [new("Mark "), Item(key.Title), .. Folder(key), new(" as expired")],
             _ => [new("A request")],
         },
         { For: AskedFor.Read } => [new($"Show {UseText.Count(ask.Keys.Count)} fields")],
@@ -40,7 +40,12 @@ internal static class WaitingWords
     }
 
     private static IReadOnlyList<Word> Place(AgentAsk ask, AskedKey key) =>
-        (key.In ?? ask.In) is { } place ? [Name(place.Project), new($" {ShownName.Of(place.Environment)}")] : [Item(key.Title)];
+        (key.In ?? ask.In) is { } place ? [Name(place.Project), new($" {ShownName.Of(place.Environment)}")] : [Item(key.Title), .. Folder(key)];
+
+    // The folder, where the title alone would say another item too.
+    private static IReadOnlyList<Word> Folder(AskedKey key) => key.HasNamesake ? InFolder(key.Where) : [];
+
+    internal static IReadOnlyList<Word> InFolder(string folder) => [new(" in "), folder.Length > 0 ? Name(folder) : new("your vault")];
 
     private static Word Name(string name) => new(ShownName.Of(name), IsName: true);
 

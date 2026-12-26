@@ -27,7 +27,7 @@ internal sealed class SaveNoticeViewModel
 
         (Title, Detail) = end.Problem is { } problem
             ? ($"{end.Field} wasn't saved", [new Word(Sentence(problem))])
-            : ($"Saved {end.Field}", (IReadOnlyList<Word>)[new Word("in "), .. WaitingWords.Place(end.Where, end.InProject)]);
+            : ($"Saved {end.Field}", (IReadOnlyList<Word>)[new Word("in "), .. WaitingWords.Place(end.Where, end.InProject), .. end.Folder is { } folder ? WaitingWords.InFolder(folder) : []]);
     }
 
     internal SaveEnd End { get; }

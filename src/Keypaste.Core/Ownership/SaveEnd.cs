@@ -9,6 +9,9 @@ namespace Keypaste.Core.Ownership;
 /// <param name="InProject">Whether <paramref name="Where"/> is a project and its environment.</param>
 public sealed record SaveEnd(string Agent, string Field, string Where, string? Problem = null, bool Locked = false, bool InProject = false)
 {
+    /// <summary>The item's folder where another item has its title, sanitized and empty at the top of the vault; null otherwise.</summary>
+    public string? Folder { get; init; }
+
     /// <summary>Whether the vault holds it.</summary>
     public bool Saved => Problem is null;
 

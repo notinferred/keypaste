@@ -336,8 +336,18 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         _ => new(ShownName.Of(key.Field.Name), IsName: true),
     };
 
+    // Where a row says a key is: its environment, or its folder where another row says the same of an item elsewhere.
     private static string PlaceText(AgentAsk ask, AskedKey key) =>
-        ask.PlaceOf(key) is { } at ? $"{at.Project} {at.Environment}" : key.Where.Length > 0 ? key.Where : "your vault";
+        ask.PlaceOf(key) is { } at && !ask.Keys.Any(other => IsNamedAs(ask, other, key) && other.Where != key.Where) ? $"{at.Project} {at.Environment}" : FolderText(key);
+
+    private static string FolderText(AskedKey key) => key.Where.Length > 0 ? key.Where : "your vault";
+
+    // Whether two keys are of different items that one name and one environment would both say.
+    private static bool IsNamedAs(AgentAsk ask, AskedKey key, AskedKey other) =>
+        key.Item != other.Item && ask.PlaceOf(key) == ask.PlaceOf(other) && string.Equals(key.Title, other.Title, StringComparison.OrdinalIgnoreCase);
+
+    // Whether an environment doesn't say which item a key is, so Details says its folder too.
+    private static bool NeedsFolder(AgentAsk ask, AskedKey key) => ask.PlaceOf(key) is not null && (key.HasNamesake || ask.Keys.Any(other => IsNamedAs(ask, other, key)));
 
     // Whether two rows could be taken for one another, or one leaves out part of what it says. One the card's width cuts is the window's to see.
     private static bool ReadAlike(IReadOnlyList<AskRow> rows) =>
@@ -374,7 +384,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
             AskedFor.Trash or AskedFor.DeleteForever => ask.Keys.Select(key => key.Title),
             _ => [],
         };
-        return said.LeavesOut || given.Any(name => !shown.Contains(name))
+        return said.LeavesOut || given.Any(name => !shown.Contains(name)) || (!ask.IsPick && ask.Keys.Any(key => NeedsFolder(ask, key)))
             || said.Question.Contains('…', StringComparison.Ordinal) || said.Lines.Skip(1).Any(IsCutShort)
             || (ask.For is AskedFor.Command or AskedFor.Read && ask.Keys.DistinctBy(key => ask.NameOf(key).Text, StringComparer.Ordinal).Count() < ask.Keys.Count);
     }
@@ -411,7 +421,7 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
         {
             var key = ask.Keys is [var only] ? only : null;
             facts.AddRange((key is null || ask.For == AskedFor.Read ? ask.Places : AllPlaces(ask, key)).Select(at => new AskFact("Project", At(at))));
-            Add("Kept in", key is not null && ask.Places.Count == 0 ? key.Where : string.Empty, isName: true);
+            Add("Kept in", key is null ? string.Empty : NeedsFolder(ask, key) ? FolderText(key) : ask.Places.Count == 0 ? key.Where : string.Empty, isName: key?.Where.Length > 0);
         }
 
         if (!isPick && ask.Keys is [var one])
@@ -430,15 +440,18 @@ public sealed record AskWords(string Question, IReadOnlyList<IReadOnlyList<Word>
 
         static IReadOnlyList<Word> At(AskedPlace at) => [new Word(Line(at.Project), IsName: true), new Word($" {Line(at.Environment)}")];
 
-        static IReadOnlyList<Word> Whole(AgentAsk ask, AskedKey key) => ask.PlaceOf(key) is { } at ? At(at) : [key.Where.Length > 0 ? new Word(Line(key.Where), IsName: true) : new Word("your vault")];
+        static Word Kept(AskedKey key) => new(Line(FolderText(key)), IsName: key.Where.Length > 0);
 
-        // Two that are called the same in one place differ only by when they were used.
+        static IReadOnlyList<Word> Whole(AgentAsk ask, AskedKey key) =>
+            ask.PlaceOf(key) is not { } at ? [Kept(key)] : NeedsFolder(ask, key) ? [.. At(at), new Word(" · "), Kept(key)] : At(at);
+
+        // Two that are called the same in one folder differ only by when they were used.
         AskFact OfRow(AskedKey key)
         {
             var isAlike = ask.Keys.Count(other => string.Equals(Said(other), Said(key), StringComparison.OrdinalIgnoreCase)) > 1;
             return new(Line(VaultName.OfItem(key).Text), [.. Whole(ask, key), .. isAlike ? [new Word($" · {SettingWords.Used(key.LastUsed, ask.At)}")] : (IEnumerable<Word>)[]], IsKey: true);
 
-            string Said(AskedKey each) => $"{VaultName.OfItem(each).Text}\n{PlaceText(ask, each)}";
+            string Said(AskedKey each) => $"{VaultName.OfItem(each).Text}\n{Word.Join(Whole(ask, each))}";
         }
 
         AskFact OfKey(AskedKey key)
