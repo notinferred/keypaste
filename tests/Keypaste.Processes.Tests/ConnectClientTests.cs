@@ -39,7 +39,7 @@ public sealed partial class ConnectClientTests
         Assert.EndsWith(" mcp --all-vaults --client-label claude-code", plan[0], StringComparison.Ordinal);
 
         Assert.False(File.Exists(home.ClaudeConfig), "a plan shown and not run wrote the tool's configuration");
-        Assert.Equal("Claude Code is set up", ToolHome.Say(app, "^message ", "confirm").Message());
+        Assert.Equal("closed", ToolHome.Say(app, "^message ", "confirm").Message());
         Assert.Equal(plan[0], _add + home.Registered());
         ToolHome.AssertClean(home.ClaudeConfig, session);
         Assert.Equal("connected", ToolHome.State(app, _claude));
@@ -83,7 +83,7 @@ public sealed partial class ConnectClientTests
         home.Keypaste("use", other);
         var pinned = ToolHome.Say(app, "^preview end", $"connect {_claude}").Preview();
         Assert.EndsWith(" mcp --all-vaults --client-label claude-code", Assert.Single(pinned), StringComparison.Ordinal);
-        Assert.Equal("Claude Code is set up", ToolHome.Say(app, "^message ", "confirm").Message());
+        Assert.Equal("closed", ToolHome.Say(app, "^message ", "confirm").Message());
         Assert.Equal(pinned[0], _add + home.Registered());
         ToolHome.AssertClean(home.ClaudeConfig, session);
         ToolHome.AssertNoSecretIn(app);
@@ -117,7 +117,7 @@ public sealed partial class ConnectClientTests
         Assert.Equal(seed, File.ReadAllBytes(home.CursorConfig));
         Assert.False(File.Exists($"{home.CursorConfig}.keypaste-backup"), "a plan shown and not run kept a backup");
 
-        Assert.Equal("Cursor is set up", ToolHome.Say(app, "^message ", "confirm").Message());
+        Assert.Equal("closed", ToolHome.Say(app, "^message ", "confirm").Message());
         Assert.Equal(seed, File.ReadAllBytes($"{home.CursorConfig}.keypaste-backup"));
         Assert.Equal(System.Text.Encoding.UTF8.GetString(seed), WithoutKeypaste(File.ReadAllText(home.CursorConfig)));
         var written = JsonDocument.Parse(string.Join('\n', File.ReadAllLines(home.CursorConfig).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal))));

@@ -1355,13 +1355,13 @@ internal sealed class Driver(string home)
             Preview([sheet.Command, .. sheet.Files.Select(file => file.Lines)], sheet.Problem);
         }
 
-        /// <summary>Presses the open sheet's action, and prints what it says then: a problem, that the tool is set up, or that the sheet closed.</summary>
+        /// <summary>Presses the open sheet's action, and prints what it says then: a problem, or that the sheet closed.</summary>
         internal async Task ConfirmAsync()
         {
             var screen = await SettledAsync().ConfigureAwait(true);
             var sheet = screen.Sheet ?? throw new DriverException("no sheet is open");
             await PressAsync(sheet is DisconnectSheetViewModel leaving ? leaving.RemoveCommand : ((ConnectAgentViewModel)sheet).ConnectCommand, sheet.Title).ConfigureAwait(true);
-            Console.Out.WriteLine($"message {(screen.Sheet is null ? "closed" : sheet.HasProblem ? sheet.Problem : sheet.Title)}");
+            Console.Out.WriteLine($"message {(screen.Sheet is null ? "closed" : sheet.Problem)}");
         }
 
         /// <summary>Prints each row of an agent's page as a screen reader says it.</summary>
