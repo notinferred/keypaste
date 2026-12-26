@@ -283,6 +283,12 @@
     <Setter Property="Margin" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
+  <!-- A label in keypaste's own words is read whole: one too long for its column takes another line, which the row grows for. -->
+  <Style Selector="ctl|FieldRow.boxed:not(.item-field):not(.top-label) /template/ TextBlock#Label">
+    <Setter Property="Margin" Value="{StaticResource KpBoxedLabelMargin}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="None" />
+  </Style>
   <!-- Beside a value that may run to lines, the label is level with the first, as in the item. -->
   <Style Selector="ctl|BoxedTable#RevisionCard ctl|FieldRow.top-label:not(.in-cell) /template/ TextBlock#Label">
     <Setter Property="VerticalAlignment" Value="Top" />
@@ -377,7 +383,8 @@
   <Style Selector=":is(TextBlock).cell.warn">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
-  <Style Selector=":is(TextBlock).cell.wraps">
+  <!-- What can be copied wraps too, so all of it is in view to select. -->
+  <Style Selector=":is(TextBlock).cell.wraps, SelectableTextBlock.cell">
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextTrimming" Value="None" />

@@ -119,10 +119,10 @@
                 <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <!-- The keypaste a terminal finds, which is this computer's and no vault's: a switch that links it, or what is there instead. -->
-                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.UseKeypasteFromTheTerminal}" IsVisible="{Binding CliLinkSupported}">
+                    <ctl:FieldRow Classes="boxed tall" Label="{x:Static res:Strings.UseKeypasteFromTheTerminal}" IsVisible="{Binding CliLinkSupported}">
                       <Panel>
-                        <TextBlock Name="CliLinkPath" Classes="cell muted mono" Text="{Binding CliLinkPath}" IsVisible="{Binding OffersCliSwitch}" />
-                        <TextBlock ctl:MachineRuns.InText="True" Name="CliLinkLine" Classes="cell muted" Text="{Binding CliLinkText}" ToolTip.Tip="{Binding CliLinkText}" IsVisible="{Binding !OffersCliSwitch}" />
+                        <TextBlock Name="CliLinkPath" Classes="cell muted mono wraps" Text="{Binding CliLinkPath}" IsVisible="{Binding OffersCliSwitch}" />
+                        <TextBlock ctl:MachineRuns.InText="True" Name="CliLinkLine" Classes="cell muted wraps" Text="{Binding CliLinkText}" ToolTip.Tip="{Binding CliLinkText}" IsVisible="{Binding !OffersCliSwitch}" />
                       </Panel>
                       <ctl:FieldRow.Actions>
                         <Panel>
@@ -134,8 +134,8 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                     <!-- Where Link asks for an administrator's password: the line for the person's own shell file, which keypaste copies but never writes. -->
-                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.NoAdministratorPassword}" IsVisible="{Binding OffersCliPathLine}">
-                      <TextBlock ctl:MachineRuns.InText="True" Name="CliPathLine" Classes="cell mono" Text="{Binding CliPathLine}" ToolTip.Tip="{Binding CliPathLineNote}" />
+                    <ctl:FieldRow Classes="boxed tall" Label="{x:Static res:Strings.NoAdministratorPassword}" IsVisible="{Binding OffersCliPathLine}">
+                      <TextBlock ctl:MachineRuns.InText="True" Name="CliPathLine" Classes="cell mono wraps" Text="{Binding CliPathLine}" ToolTip.Tip="{Binding CliPathLineNote}" />
                       <ctl:FieldRow.Actions>
                         <Button Name="CopyCliPathLine" Classes="ghost" Command="{Binding CopyCliPathLineCommand}">
                           <StackPanel Classes="icon-words">
@@ -146,8 +146,8 @@
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                     <!-- GL-006: the default vault, and who uses it. -->
-                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.DefaultVault}">
-                      <TextBlock Name="DefaultVaultLine" Classes="cell muted" Text="{x:Static res:Strings.WhenAnAgentOrTheCliNamesNoVault}" />
+                    <ctl:FieldRow Classes="boxed tall" Label="{x:Static res:Strings.DefaultVault}">
+                      <TextBlock Name="DefaultVaultLine" Classes="cell muted wraps" Text="{x:Static res:Strings.WhenAnAgentOrTheCliNamesNoVault}" />
                       <ctl:FieldRow.Actions>
                         <Panel>
                           <TextBlock Name="OnlyAgentVault" Classes="cell" Text="{Binding AgentVault.Label, FallbackValue={x:Null}}" IsVisible="{Binding !OffersAgentVaultChoice}" />
@@ -445,7 +445,7 @@
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.File}" />
                 <ctl:BoxedTable>
                   <ctl:GroupedRows>
-                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Location}">
+                    <ctl:FieldRow Classes="boxed tall" Label="{x:Static res:Strings.Location}">
                       <SelectableTextBlock Name="VaultLocation" Classes="cell mono" Text="{Binding VaultLocation}" ToolTip.Tip="{Binding VaultLocation}" />
                       <ctl:FieldRow.Actions>
                         <Button Name="ShowInFolder" Classes="ghost" IsVisible="{Binding OffersShowInFolder}"
@@ -766,7 +766,7 @@
                     <TextBlock Classes="section-heading" Text="{x:Static res:Strings.KeypasteAccount}" />
                     <ctl:BoxedTable>
                       <ctl:GroupedRows>
-                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Email}">
+                        <ctl:FieldRow Classes="boxed tall" Label="{x:Static res:Strings.Email}">
                           <SelectableTextBlock Name="AccountEmail" Classes="cell" Text="{Binding Email}" />
                         </ctl:FieldRow>
                         <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.SignedIn}">
@@ -845,7 +845,7 @@
                         <TextBlock Name="UpdateStatus" Classes="cell wraps"
                                    ctl:Announcer.Says="{Binding Status, FallbackValue=''}" Text="{Binding Status, FallbackValue=''}" />
                         <TextBlock Name="UpdateNotes" Classes="cell-note" Text="{Binding Notes, FallbackValue=''}" IsVisible="{Binding HasNotes, FallbackValue=False}" />
-                        <SelectableTextBlock Name="PackageUpdateCommand" Classes="cell muted mono wraps"
+                        <SelectableTextBlock Name="PackageUpdateCommand" Classes="cell muted mono"
                                              Text="{Binding PackageUpdateCommand, FallbackValue=''}"
                                              IsVisible="{Binding HasPackageUpdateCommand, FallbackValue=False}" />
                         <!-- Under the words, not beside them: a translated label this long leaves the words no room in a narrow row. -->
