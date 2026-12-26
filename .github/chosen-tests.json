@@ -1,0 +1,44 @@
+{
+ "candidate": "e3c409ddad61e629c650757e9756e30e326d15a5",
+ "old": "71b33afd0e85361567c6e736a727913cfcf7e1ed",
+ "old_tests": [
+  "tests/Keypaste.Desktop.Tests/Session/WindowVaultLockTests.cs",
+  "tests/Keypaste.Desktop.Tests/ViewModels/Projects/TableOrderTests.cs",
+  "tests/Keypaste.Desktop.Tests/ViewModels/Projects/TableFixture.cs",
+  "tests/Keypaste.Desktop.Tests/ViewModels/Projects/ProjectTableViewModelTests.cs",
+  "tests/Keypaste.Desktop.Tests/Views/Projects/ProjectTableTests.cs",
+  "tests/Keypaste.Desktop.Tests/Session/VaultAgentsTests.cs",
+  "tests/Keypaste.Desktop.Tests/Session/AppVaultSessionTests.cs",
+  "tests/Keypaste.Desktop.Tests/ViewModels/Suggestions/SuggestionsViewModelTests.cs",
+  "tests/Keypaste.Core.Tests/AccessIndexTests.cs",
+  "tests/Keypaste.Mcp.Tests/FindToolTests.cs"
+ ],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectTableSpeedTests"
+   ],
+   "trait": "",
+   "name": "ts-speed"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectTableSpeedTests"
+   ],
+   "trait": "",
+   "name": "ts-speed-windows"
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "",
+   "name": "ts-format",
+   "format": true
+  }
+ ]
+}
