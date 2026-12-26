@@ -140,6 +140,9 @@ public sealed class AgentScreensExport
             on.Row("Read values into the conversation").PressCommand.Execute(null);
             on.ScrollTo(200);
         });
+        Screen("M11-same-vault", MovedAway(), _ => { });
+        Screen("M15-agents-refused-reach", Refused(new AgentsRefusal(IsLog: false, null)), _ => { });
+        Screen("M15-agents-refused-log", Refused(new AgentsRefusal(IsLog: true, null)), _ => { });
         Screen("AA2-agent-page-not-loaded", Claude(AgentPresence.NotLoaded), _ => { });
         Screen("AA2-agent-page-can-see", Claude(), on => on.OpenMenu("Can see"));
         Screen("AA2-agent-page-can-see-all-items", Claude(), on =>
@@ -200,6 +203,22 @@ public sealed class AgentScreensExport
 
         void Say(AccessActions actions, AccessPlace at, AccessRule answer) =>
             on.Access.Keep(on.Access.Current.With(new AccessSentence(AccessStatement.NewId(), Who.Agent(AgentsSample.Claude), actions, at, null, answer)));
+    }
+
+    // A vault at another path than its rules were made for.
+    private static AgentsSample MovedAway()
+    {
+        var on = Claude();
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        on.Moved = new MovedVault("Personal", Path.Combine(home, "Vaults", "Personal.kdbx"), Path.Combine(home, "Documents", "Personal.kdbx"));
+        return on;
+    }
+
+    private static AgentsSample Refused(AgentsRefusal refusal)
+    {
+        var on = Claude();
+        on.Refusal = refusal;
+        return on;
     }
 
     // Private keys without asking, but for an item set to ask.
