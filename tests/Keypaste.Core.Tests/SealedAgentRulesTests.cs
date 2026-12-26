@@ -143,7 +143,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     [InlineData(false)]
     public async Task A_hand_edited_Allow_is_ignored_and_the_connected_agent_asks(bool keepsTheSeal)
     {
-        Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
         Assert.True(_file.TryReadFile(out var sealedRead, out problem), problem);
         Assert.True(_file.TryWrite(sealedRead.Rules.Letting(FieldType.Secret).Connecting("cursor"), keepsTheSeal ? sealedRead.Seal : null, out problem), problem);
         var edited = File.ReadAllText(_file.Path);
@@ -229,7 +229,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     [Fact]
     public async Task An_older_sealed_file_put_back_is_ignored_and_the_agent_asks()
     {
-        Assert.True(_rules.TryChange(rules => TestRules.Connected(rules).Letting(FieldType.Secret), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent).Letting(FieldType.Secret), out var problem), problem);
         var older = File.ReadAllText(_file.Path);
         Assert.True(_rules.TryChange(rules => rules.Saying(FieldType.Secret, AccessRule.Ask), out problem), problem);
         File.WriteAllText(_file.Path, older);
@@ -266,7 +266,7 @@ public sealed class SealedAgentRulesTests : IDisposable
     [Fact]
     public async Task An_agent_disconnected_while_the_rules_are_ignored_gets_nothing()
     {
-        Assert.True(_rules.TryChange(TestRules.Connected, out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent), out var problem), problem);
         File.Delete(_file.Path);
         AsksAsNewlyConnected(_rules, _agent);
 

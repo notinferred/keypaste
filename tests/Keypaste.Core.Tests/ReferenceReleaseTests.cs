@@ -476,6 +476,7 @@ public sealed class ReferenceReleaseTests : IDisposable
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
         Assert.True(_vault.SetFields(_variables, [new FieldWrite("PLAIN_KEY", "plain", Protect: true, FieldType.Secret)]));
+        _vault.Save();
         _rules.Rules = TestRules.Open.Saying(AccessActions.Use, AccessRule.Allow, new AccessPlace { Stages = StageKind.Development }, agent: _agent);
 
         var plain = await RunAsync(["PLAIN_KEY"]);
