@@ -1,3 +1,4 @@
+using KeePassLib;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -99,6 +100,25 @@ public sealed class SavedUnaskedTests : IDisposable
         var reply = await _owner.SaveAsync(new SaveRequest { Item = item, Field = "API_TOKEN", Reason = "a new key", Exposure = ["**"], Value = _sent });
 
         Assert.Equal(expected, reply.Method);
+    }
+
+    /// <summary>Two folders beside each other can have one name: a new item goes into the first, so what is said of that one decides.</summary>
+    [Theory]
+    [InlineData(true, AuditMethod.Blocked)]
+    [InlineData(false, AuditMethod.Allowed)]
+    public async Task Of_two_folders_with_one_name_the_one_a_new_item_goes_into_decides(bool saidOfFirst, AuditMethod expected)
+    {
+        using SuppliedValueOwner owner = new(database => database.RootGroup.AddGroup(new PwGroup(true, true, "work", PwIcon.Folder), true));
+        owner.Rules.Rules = _owner.Rules.Rules;
+        string FolderOf(string title) => VaultContents.Read(owner.Vault).Items.Single(item => item.Name.Title == title).Folders[0];
+        var first = FolderOf("github");
+        var folder = VaultContents.Read(owner.Vault).Folders.Single(held => held.Name == "work" && held.Id == first == saidOfFirst);
+        owner.Rules.Rules = owner.Rules.Rules.SayingIn(owner.Vault, AccessActions.Save, AccessRule.Block, new AccessPlace { Folder = folder.Id, FolderName = folder.Name }, agent: "claude-code");
+
+        var reply = await owner.SaveAsync(new SaveRequest { Item = "work/new", Field = "API_TOKEN", Reason = "a new key", Exposure = ["**"], Value = _sent });
+
+        Assert.Equal(expected, reply.Method);
+        Assert.True(expected == AuditMethod.Blocked || FolderOf("new") == first);
     }
 
     /// <summary>What an agent doesn't see of a folder holds for a new folder in it.</summary>

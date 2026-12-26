@@ -1,3 +1,4 @@
+using KeePassLib;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
@@ -20,11 +21,20 @@ internal sealed class SuppliedValueOwner : IDisposable
     private readonly SessionLifetime _lifetime = new("session-one");
     private readonly SessionAuthority _authority;
 
-    internal SuppliedValueOwner()
+    /// <param name="arrange">Changes the vault's file before it is opened, for what keypaste doesn't make itself, or null.</param>
+    internal SuppliedValueOwner(Action<PwDatabase>? arrange = null)
     {
         Vault = ClaimedVault.Create(VaultPath, Master);
         Vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "github", Password = "old-password" });
         Vault.Save();
+
+        if (arrange is not null)
+        {
+            Vault.Dispose();
+            ForeignEdit.InFile(VaultPath, Master, arrange);
+            Vault = ClaimedVault.Open(VaultPath, Master);
+        }
+
         Log = new OwnerLog(_directory);
         Gate = new ApprovalGate(Channel, Clock, ApprovalLimits.Default);
         Rules.Rules = TestRules.Open

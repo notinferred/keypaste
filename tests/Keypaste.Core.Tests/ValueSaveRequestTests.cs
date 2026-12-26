@@ -87,6 +87,35 @@ public sealed class ValueSaveRequestTests : IDisposable
         Assert.Equal(_vault.EntryUuid(_github), Assert.Single(_log.Lines()).GetProperty("args").GetProperty("item").GetString());
     }
 
+    /// <summary>A yes to a typed value over another is for that one time, and the value it replaces is in the item's history.</summary>
+    [Fact]
+    public async Task A_value_typed_over_another_keeps_the_old_one_in_its_history_and_answers_once()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var request = new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = ["**"] };
+
+        Assert.True((await SaveAsync(request)).Replaced);
+        await SaveAsync(request);
+
+        Assert.Equal(2, _channel.Asked);
+        Assert.Contains(Reopened(vault => vault.ReadHistory(_github))!, revision => revision.Fields.Password == "old-password");
+    }
+
+    /// <summary>A typed value goes where the agent asked for one, so a never on saving or on replacing refuses it unasked.</summary>
+    [Theory]
+    [InlineData(AccessActions.Save)]
+    [InlineData(AccessActions.Replace)]
+    public async Task A_never_on_saving_or_on_replacing_refuses_a_typed_value_over_another(AccessActions never)
+    {
+        _rules.Rules = TestRules.Open.Saying(never, AccessRule.Block);
+
+        var reply = await SaveAsync(new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = ["**"] });
+
+        Assert.Equal(AuditMethod.Blocked, reply.Method);
+        Assert.Equal(0, _channel.Asked);
+        Assert.Equal("old-password", Reopened(vault => vault.Find(_github)!.Password));
+    }
+
     [Fact]
     public async Task A_new_item_and_a_new_project_variable_are_created_and_said_to_be()
     {
