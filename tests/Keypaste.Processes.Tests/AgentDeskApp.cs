@@ -1,0 +1,71 @@
+using System.Text.Json;
+using Xunit;
+
+namespace Keypaste.Processes.Tests;
+
+/// <summary>
+/// The app's Agents screen and cards as <c>tests/Keypaste.AppDriver desk</c> draws them, answered as a person answers them and on a clock
+/// that moves only when the test says so.
+/// </summary>
+internal sealed class AgentDeskApp : IDisposable
+{
+    private readonly RunningProcess _desk;
+    private int _said;
+
+    private AgentDeskApp(RunningProcess desk) => _desk = desk;
+
+    internal static AgentDeskApp Open(AgentHome home)
+    {
+        var environment = home.Environment;
+        environment["KEYPASTE_DRIVER_PASSWORD"] = Workspace.Master;
+        var app = new AgentDeskApp(RunningProcess.Start(Built.AppDriver, environment, "desk", home.Vault));
+        Assert.Equal("serving", app.Next());
+        return app;
+    }
+
+    /// <summary>Everything the app printed, to show a value never reached the screen.</summary>
+    internal string Transcript => string.Join('\n', _desk.Output.Concat(_desk.Error));
+
+    /// <summary>Does one thing a person does, and returns what the windows then say, a line for each block of text.</summary>
+    internal string Do(string act)
+    {
+        _desk.Send(act);
+        var said = Next();
+        Assert.False(said.StartsWith("refused ", StringComparison.Ordinal), $"'{act.Split(' ')[0]}' was {said}\n{string.Join('\n', _desk.Error)}");
+        return said;
+    }
+
+    /// <summary>Waits until a card asks <paramref name="question"/>, and returns every line it shows.</summary>
+    internal string[] Card(string question) => Lines("card", lines => lines.Contains(question), $"a card asking '{question}'");
+
+    /// <summary>Waits until no card is up.</summary>
+    internal void NoCard() => Lines("card", lines => lines.Length == 0, "no card");
+
+    /// <summary>Waits until the notice of a save shows, and returns its lines.</summary>
+    internal string[] Saved() => Lines("saved", lines => lines.Length > 0, "a notice that a key was saved");
+
+    /// <summary>Waits until <paramref name="count"/> requests are in the waiting list, and returns a line for each.</summary>
+    internal string[] Waiting(int count) => Lines("waiting", lines => lines.Length == count, $"{count} requests in the waiting list");
+
+    /// <summary>Waits until Agents lists a row that says <paramref name="text"/>.</summary>
+    internal string[] Agents(string text) => Lines("agents", lines => lines.Any(line => line.Contains(text, StringComparison.Ordinal)), $"'{text}' on Agents");
+
+    private string[] Lines(string act, Func<string[], bool> holds, string wanted)
+    {
+        string[] lines = [];
+        Core.Tests.Eventually.Holds(
+            () => holds(lines = Do(act).Split('\n', StringSplitOptions.RemoveEmptyEntries)),
+            RunningProcess.Wait,
+            () => $"the app never showed {wanted}; it shows:\n{string.Join('\n', lines)}\nand printed:\n{string.Join('\n', _desk.Error)}");
+        return lines;
+    }
+
+    private string Next() => JsonElement.Parse(_desk.WaitForOutput("^\"", ++_said)).GetString()!;
+
+    public void Dispose()
+    {
+        _desk.CloseInput();
+        _desk.WaitForExit();
+        _desk.Dispose();
+    }
+}

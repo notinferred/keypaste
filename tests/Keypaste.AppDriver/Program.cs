@@ -107,6 +107,10 @@ internal static class Program
         "             pairings, unpair <name>, which list Settings › Browser's pairings and press Remove;\n" +
         "             browser-status, browser-on <browser>, browser-off <browser>, which list Settings › Browser's browsers\n" +
         "             and press Turn on or Turn off, set up under the KEYPASTE_DRIVER_BROWSER_ folders)\n" +
+        "       desk <vault>\n" +
+        "            (the app's Agents screen, cards, waiting list and saved notices on a clock that moves only when told; per line of standard input:\n" +
+        "             clock <seconds>, card, saved, agents, waiting, open <text of a row>, type <value>, pick <text of an option>,\n" +
+        "             once, always, keep, deny, connect <tool>, disconnect <agent>, lock, unlock; each answered by one JSON string)\n" +
         "       launch [--background | --online]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +
         "             per line of standard input: press unlock, which presses the asleep unlock screen's Unlock;\n" +
@@ -171,6 +175,7 @@ internal static class Program
                 ["raw-add", var vault, var group, var title] => RawAdd(vault, group, title),
                 ["totp", var vault, var group, var title] => SetTotp(vault, group, title),
                 ["hold", var vault, .. var options] => await HoldAsync(driver, vault, options).ConfigureAwait(true),
+                ["desk", var vault] => await AgentDesk.RunAsync(home, vault).ConfigureAwait(true),
                 ["launch"] => AppLaunch.Run(KeypasteHome.Resolve(home), []),
                 ["launch", "--background"] => AppLaunch.Run(KeypasteHome.Resolve(home), ["--background"]),
                 ["launch", "--online"] => AppLaunch.Run(KeypasteHome.Resolve(home), [], online: true),
