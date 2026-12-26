@@ -248,6 +248,36 @@ public sealed class ItemListDrawnTests
         Assert.DoesNotContain(entries.Rows.Single(row => row.Title == "forum (old)"), dotted);
     });
 
+    /// <summary>A letter typed beside an open item leaves the item alone: nothing in its pane changes, and Move's folders are read only when its popover opens.</summary>
+    [Fact]
+    public Task A_letter_typed_beside_an_open_item_does_no_work_for_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-pane-search-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        RenderedShell.Drain();
+
+        var changed = new List<string>();
+        var pane = shell.Named<Control>("ItemColumn");
+        pane.GetVisualDescendants().OfType<Control>().ToList().ForEach(part => part.PropertyChanged += (_, change) => changed.Add($"{part.GetType().Name} {part.Name}: {change.Property.Name}"));
+        entries.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(EntriesViewModel.MoveMatches)) { changed.Add(change.PropertyName); } };
+        var open = entries.Detail;
+
+        foreach (var typed in new[] { "g", "gi", "git" })
+        {
+            entries.Search = typed;
+            RenderedShell.Drain();
+            Assert.Same(open, entries.Detail);
+            Assert.Equal("github", (shell.Named<ListBox>("Rows").SelectedItem as EntryRow)?.Title);
+        }
+
+        Assert.Empty(changed);
+
+        entries.BeginMoveCommand.Execute(null);
+        Assert.Contains(nameof(EntriesViewModel.MoveMatches), changed);
+        entries.CloseMoveCommand.Execute(null);
+    });
+
     /// <summary>The open item's editors, problems and history are made when they first show, whole and said aloud as they come, and stay out of sight again after.</summary>
     [Fact]
     public Task An_open_item_makes_its_seldom_shown_parts_only_when_they_show() => HeadlessSession.On(() =>
