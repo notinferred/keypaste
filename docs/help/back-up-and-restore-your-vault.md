@@ -28,13 +28,12 @@ Copies beside the vault are lost with its disk.
 
 The vault you replace is kept as a backup too. If KeePassXC has the vault open, close it first: it doesn't notice a restore.
 
-![Restore a backup on the unlock screen, with the list of copies](images/restore-backup.png)
+![Restore a backup on the unlock screen, with the copy chosen under Backups and its master password asked for](images/restore-backup-dark.png)
 
 ## If it doesn't work
 
-- **"No copies yet."** keypaste makes the first copy when you next save a change after unlocking.
 - **A copy won't open.** Each copy opens only with the master password and key file it was made under. A backup can't recover a forgotten master password.
-- **Restore a backup… isn't there.** It is on the unlock screen, not in an unlocked vault. Lock keypaste first.
+- **Restore a backup… isn't there.** It is on the unlock screen, not in an unlocked vault, so lock keypaste first. A vault without a copy doesn't offer it: keypaste makes the first copy when you next save a change after unlocking.
 
 ## Related
 

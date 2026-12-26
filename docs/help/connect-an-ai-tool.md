@@ -17,7 +17,7 @@ Let an AI tool such as Claude Code, Codex or Cursor ask keypaste for a key, and 
 
 A tool that is already set up but has not been used with this vault says so. One click connects it here. If the vault is read-only, make its file writable first.
 
-![The Connect an AI tool sheet listing the tools found on this computer](images/connect-ai-tool.png)
+![The Connect an AI tool sheet listing the tools found on this computer](images/connect-ai-tool-dark.png)
 
 To choose what the tool may use without asking, or never, choose it in **Agents** ([Set what each agent gets](../developers/set-what-each-agent-gets.md)).
 
@@ -29,7 +29,7 @@ To choose what the tool may use without asking, or never, choose it in **Agents*
 
 **Always allow** lasts until keypaste locks unless you choose another end, and you can remove it sooner on the tool's page in **Agents**. **Security › Activity log** lists every request and its answer, never the value.
 
-![keypaste asking whether to give Claude Code a key, with Deny, Allow once and Always allow](images/agent-request.png)
+![keypaste asking whether to give Claude Code a key, with Deny, Allow once and Always allow](images/agent-request-dark.png)
 
 ## If it doesn't work
 

@@ -43,14 +43,14 @@ SUPERSAMPLE = 8
 # Each Help page's image: its name, its frame under the palette's folder, and the box kept, or "prompt" for a prompt
 # window cut from its black margin. Dialogs come from the 200% frames, so they stay sharp on a high-density screen.
 HELP_IMAGES = {
-    "first-screen": ("zoom-200/{palette}/101-welcome", (340, 250, 1100, 720)),
-    "unlock-touch-id": ("zoom-200/{palette}/00g-first-run-windows-hello", (560, 280, 1350, 760)),
+    "first-screen": ("zoom-200/{palette}/101-welcome-720-whole", (240, 880, 1200, 1830)),
+    "unlock-touch-id": ("zoom-200/{palette}/00g-first-run-windows-hello", (240, 100, 1200, 850)),
     "connect-ai-tool": ("agents/AA1-connect-tools", (700, 120, 1860, 1136)),
     "agent-request": ("zoom-200/{palette}/91-approval", "prompt"),
     "pair-browser": ("zoom-200/{palette}/91m-pairing", "prompt"),
     "share-links-status": ("zoom-200/{palette}/03-security-shared-links", (140, 200, 1412, 966)),
-    "import-preview": ("zoom-200/{palette}/94-import-mapped", (190, 304, 1248, 737)),
-    "restore-backup": ("zoom-200/{palette}/84-lock-restore", (620, 180, 1290, 900)),
+    "import-preview": ("zoom-200/{palette}/93-import-locked", (186, 152, 1254, 524)),
+    "restore-backup": ("zoom-200/{palette}/84-lock-restore", (240, 100, 1200, 890)),
 }
 HELP_IMAGES_DIR = ROOT / "docs" / "help" / "images"
 
