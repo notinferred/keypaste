@@ -38,7 +38,7 @@ namespace Keypaste.AppDriver;
 /// driver could not arrange the act.
 /// </para>
 /// <para>
-/// <c>hold</c> is the one act that does not exit: it composes the app's <see cref="AppAuthority"/> as
+/// <c>hold</c> does not exit: it composes the app's <see cref="AppAuthority"/> as
 /// launch does, unlocks, prints the session it holds, and then locks or unlocks again on each line
 /// read from standard input until it closes, which it answers as the app answers quitting. Each of
 /// those prints a <c>status</c> line as the authority reports it.
@@ -62,6 +62,9 @@ namespace Keypaste.AppDriver;
 /// A hold prints a <c>merged</c> line for each merge of another program's save the session makes, the notice's own words
 /// included. <c>merge</c> has the app's shell compare the file and merge as its folder watch does, then prints
 /// <c>merge end</c>; <c>restore</c> presses Restore on Trash.
+/// </para>
+/// <para>
+/// <c>desk</c> does not exit either: it shows the app's Agents screen and its cards on a clock the test moves, as <see cref="AgentDesk"/> says.
 /// </para>
 /// <para>
 /// <c>launch</c> starts the app itself through <c>keypaste-app</c>'s own start, as <see cref="AppLaunch"/> says.
@@ -107,6 +110,10 @@ internal static class Program
         "             pairings, unpair <name>, which list Settings › Browser's pairings and press Remove;\n" +
         "             browser-status, browser-on <browser>, browser-off <browser>, which list Settings › Browser's browsers\n" +
         "             and press Turn on or Turn off, set up under the KEYPASTE_DRIVER_BROWSER_ folders)\n" +
+        "       desk <vault>\n" +
+        "            (the app's Agents screen, cards, waiting list and saved notices on a clock that moves only when told; per line of standard input:\n" +
+        "             clock <seconds>, card, saved, agents, waiting, open <text of a row>, type <value>, pick <the option's number>,\n" +
+        "             once, always, keep, deny, connect <tool>, disconnect <agent>, lock, unlock; each answered by one JSON string)\n" +
         "       launch [--background | --online]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +
         "             per line of standard input: press unlock, which presses the asleep unlock screen's Unlock;\n" +
@@ -171,6 +178,7 @@ internal static class Program
                 ["raw-add", var vault, var group, var title] => RawAdd(vault, group, title),
                 ["totp", var vault, var group, var title] => SetTotp(vault, group, title),
                 ["hold", var vault, .. var options] => await HoldAsync(driver, vault, options).ConfigureAwait(true),
+                ["desk", var vault] => await AgentDesk.RunAsync(home, vault).ConfigureAwait(true),
                 ["launch"] => AppLaunch.Run(KeypasteHome.Resolve(home), []),
                 ["launch", "--background"] => AppLaunch.Run(KeypasteHome.Resolve(home), ["--background"]),
                 ["launch", "--online"] => AppLaunch.Run(KeypasteHome.Resolve(home), [], online: true),
