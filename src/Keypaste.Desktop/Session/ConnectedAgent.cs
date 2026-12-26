@@ -14,23 +14,23 @@ internal sealed record ConnectedAgent(string Name, string? Tool, AgentPresence P
     /// <summary>What it is called on a screen: its tool's name, or its own.</summary>
     internal string Title => Tool is { } tool && McpClientCatalog.Find(tool) is { } client ? client.DisplayName : Name;
 
-    /// <summary>What is known of an agent, from its sessions, its log lines and its tool's own configuration.</summary>
+    /// <summary>What is known of an agent the vault has connected, from its sessions and its log lines.</summary>
     /// <param name="card">The agent's card.</param>
-    /// <returns>The agent, or null for one that isn't connected or gives no name its settings could be kept under.</returns>
+    /// <returns>The agent, or null for one that gives no name its settings could be kept under.</returns>
+    /// <remarks>One nothing is known of is listed too: it has what is set for it whether or not its tool is found here.</remarks>
     internal static ConnectedAgent? From(McpClientCard card)
     {
         ArgumentNullException.ThrowIfNull(card);
 
-        AgentPresence? presence = card switch
+        var presence = card switch
         {
             { Connections: > 0 } => AgentPresence.InSession,
             { LastSeen: not null } => AgentPresence.Seen,
-            { Presence.State: McpToolState.Connected } => AgentPresence.NotLoaded,
-            _ => null,
+            _ => AgentPresence.NotLoaded,
         };
 
-        return presence is { } at && (card.Label ?? card.Tool?.Id) is { } name
-            ? new ConnectedAgent(name, card.Tool?.Id ?? McpClientCatalog.Find(name)?.Id, at) { Folder = card.Sessions.Count > 0 ? card.Sessions[0].Folder : null }
+        return (card.Label ?? card.Tool?.Id) is { } name
+            ? new ConnectedAgent(name, card.Tool?.Id ?? McpClientCatalog.Find(name)?.Id, presence) { Folder = card.Sessions.Count > 0 ? card.Sessions[0].Folder : null }
             : null;
     }
 }

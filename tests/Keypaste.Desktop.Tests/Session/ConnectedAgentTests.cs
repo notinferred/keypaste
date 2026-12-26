@@ -14,12 +14,12 @@ public sealed class ConnectedAgentTests
     [InlineData(1, true, McpToolState.Connected, nameof(AgentPresence.InSession))]
     [InlineData(0, true, McpToolState.Connected, nameof(AgentPresence.Seen))]
     [InlineData(0, false, McpToolState.Connected, nameof(AgentPresence.NotLoaded))]
-    [InlineData(0, false, McpToolState.NotConnected, null)]
-    [InlineData(0, false, McpToolState.CannotTell, null)]
-    public void A_tool_that_holds_keypaste_and_never_asked_has_not_loaded_it(int connections, bool asked, McpToolState state, string? expected)
+    [InlineData(0, false, McpToolState.NotConnected, nameof(AgentPresence.NotLoaded))]
+    [InlineData(0, false, McpToolState.CannotTell, nameof(AgentPresence.NotLoaded))]
+    public void One_the_vault_has_connected_is_listed_whatever_is_known_of_its_tool(int connections, bool asked, McpToolState state, string expected)
     {
         var agent = ConnectedAgent.From(Card(McpClient.ClaudeCodeId, connections, asked) with { Tool = McpClientCatalog.Find(McpClient.ClaudeCodeId), Presence = new McpToolPresence(state, null) });
-        Assert.Equal(expected, agent?.Presence.ToString());
+        Assert.Equal(expected, agent!.Presence.ToString());
     }
 
     [Fact]

@@ -9,6 +9,6 @@ internal enum AgentPresence
     /// <summary>It asked keypaste before, and isn't running with it now.</summary>
     Seen = 1,
 
-    /// <summary>Its tool holds keypaste and hasn't loaded it yet.</summary>
+    /// <summary>It is connected and nothing was heard from it lately.</summary>
     NotLoaded = 2,
 }
