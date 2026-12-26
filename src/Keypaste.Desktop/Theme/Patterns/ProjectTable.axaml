@@ -518,7 +518,7 @@
   <Style Selector="ToggleButton.changes-count">
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Padding" Value="{StaticResource KpChangesCountPad}" />
+    <Setter Property="ctl:WordsInLine.At" Value="Start" />
   </Style>
   <Style Selector="ToggleButton.changes-count:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />

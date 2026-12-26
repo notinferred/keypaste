@@ -64,6 +64,9 @@ public static class ReservedGroups
     /// <summary>The title of the record in <see cref="Keys"/> holding the key that signs the audit log's checkpoints.</summary>
     internal const string AuditCheckpointsKey = "audit-checkpoints";
 
+    /// <summary>The title of the record in <see cref="Keys"/> holding the key of each computer's file of saved website icons.</summary>
+    internal const string SiteIconsKey = "site-icons";
+
     /// <summary>The field of a record in <see cref="Audit"/> holding where one computer's audit log stood.</summary>
     internal const string AuditAnchorField = "anchor";
 

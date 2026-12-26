@@ -52,6 +52,10 @@ public sealed class VaultIdentity
         !string.IsNullOrEmpty(vaultPath)
         && string.Equals(PathIdentity.Canonical(vaultPath), Path, PathIdentity.Comparison);
 
+    /// <summary>Whether text is a <see cref="Key"/>, as a file named by one is.</summary>
+    /// <param name="text">The text.</param>
+    internal static bool IsKey(string text) => text.Length == KeyLength && text.All(char.IsAsciiHexDigitLower);
+
     internal static string Folded(string path) =>
         PathIdentity.Comparison == StringComparison.Ordinal ? path : InvariantUpper.Of(path);
 }

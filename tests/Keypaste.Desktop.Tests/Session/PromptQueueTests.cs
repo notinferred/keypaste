@@ -3,6 +3,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Views.Cards;
@@ -237,6 +238,45 @@ public sealed class PromptQueueTests
             }
         });
 
+    /// <summary>A lock closes every kind of card a value can be typed on, or that stays up once its time ran out, so none is left holding one.</summary>
+    [Theory]
+    [InlineData("typed", false)]
+    [InlineData("typed", true)]
+    [InlineData("terminal", false)]
+    [InlineData("terminal", true)]
+    public Task A_lock_closes_every_card_that_can_hold_a_value(string kind, bool isLate) =>
+        HeadlessSession.On(async () =>
+        {
+            await using var line = Line.Start();
+            using var vault = new CancellationTokenSource();
+            var asked = line.AskHolding(kind, vault.Token);
+            await Until(() => line.Shown.Count == 1 && line.Shown[0].IsVisible);
+            var window = line.Shown[0];
+            Assert.NotNull(MacWindowCover.Shape(window));
+            var closed = false;
+            window.Closed += (_, _) => closed = true;
+
+            if (Card(window) is AgentCardViewModel { Value: { } value })
+            {
+                value.Replace("made-up-value");
+            }
+
+            if (isLate)
+            {
+                line.Clock.Advance(ApprovalLimits.Default.Window);
+                await asked.WaitAsync(_wait, Token);
+                WindowInput.Drain();
+                Assert.True(window.IsVisible);
+            }
+
+            // What a lock does: it withdraws what still asks, then takes down the cards that stayed up.
+            await vault.CancelAsync();
+            line.Turns.DismissHeld();
+
+            await Until(() => closed);
+            await asked.WaitAsync(_wait, Token);
+        });
+
     private static PromptViewModel Card(Window window) => (PromptViewModel)window.DataContext!;
 
     // What the head's place says, as drawn.
@@ -274,8 +314,15 @@ public sealed class PromptQueueTests
             (await Kept(_gate.AskAsync([$"{entry}|password"], _on.Question(_on.Migrate()), calls ?? Token, asker).AsTask())).Answer;
 
         /// <summary>Asks for a terminal's change, whose card stays up once its time ran out.</summary>
-        internal Task<ApprovalAnswer> AskEdit() =>
-            Kept(_gate.AskAsync(["edit"], new TerminalEditPrompt { Command = "keypaste set", Item = "work/github", Changes = ["Replaces its password."] }, Token).AsTask());
+        internal Task<ApprovalAnswer> AskEdit(CancellationToken? vault = null) =>
+            Kept(_gate.AskAsync(["edit"], new TerminalEditPrompt { Command = "keypaste set", Item = "work/github", Changes = ["Replaces its password."] }, vault ?? Token).AsTask());
+
+        /// <summary>Asks with a card that can hold a value past its time, for a vault whose lock cancels <paramref name="vault"/>.</summary>
+        internal Task AskHolding(string kind, CancellationToken vault)
+        {
+            Withdrawals.AddOwner(vault);
+            return kind == "typed" ? Kept(_gate.AskAsync([kind], _on.Question(_on.AddWebhook()), vault).AsTask()) : AskEdit(vault);
+        }
 
         private Task<T> Kept<T>(Task<T> asking)
         {

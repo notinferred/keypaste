@@ -3339,7 +3339,7 @@ internal static partial class ScreenDrawing
         if (!sheet)
         {
             AccentElements.AssertOnePerForm(window, frame, $"{Path.GetFileName(output)}/{name}");
-            CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Concat(RepeatedViews.Problems(window)).Select(problem => $"{name}: {problem}"));
+            CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Concat(RepeatedViews.Problems(window)).Concat(ButtonRoom.Problems(window)).Select(problem => $"{name}: {problem}"));
             EachFrame?.Invoke(window, name);
         }
     }

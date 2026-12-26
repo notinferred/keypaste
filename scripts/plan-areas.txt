@@ -253,9 +253,6 @@ scripts/dev.sh                                    scripts
 scripts/drive-desktop-*                           packaging,scripts
 scripts/exercise-desktop-acts.sh                  packaging,scripts
 scripts/publish-release.sh                        scripts
-scripts/publish-github-release.sh                 scripts
-scripts/github_release.py                         scripts
-scripts/verify-github-release.py                  scripts
 scripts/publish-update-feed.sh                    scripts
 scripts/publish-package-managers.sh               scripts
 scripts/exercise-package-managers.sh              scripts

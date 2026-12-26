@@ -8,6 +8,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
+using Keypaste.Core.SiteIcons;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -64,6 +65,33 @@ public sealed partial class KeptEnvFilesTests : IDisposable
         _vault.Dispose();
         _folder.Dispose();
         Directory.Delete(_directory, recursive: true);
+    }
+
+    /// <summary>The key of the saved website icons goes with whichever save comes first; when none can be made, that save and the file are as they would be.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_website_icons_key_waiting_changes_nothing_about_the_file_or_a_projects_save(bool canBeMade)
+    {
+        _vault.AddEntry(new VaultEntry { Title = "web", Password = "example-password", Url = "https://github.com" });
+        _vault.Save();
+        var icons = SavedSiteIcons.Open(_directory, Identity, _vault);
+
+        if (!canBeMade)
+        {
+            icons.WriteKey = _ => throw new InvalidOperationException("injected");
+        }
+
+        icons.Keep(_vault, "github.com", new SavedSiteIcon(SiteIconSet.None, _clock.GetUtcNow()));
+        TurnOn();
+        Save("dev", ("API_KEY", "changed-1"));
+
+        Assert.Equal(KeptEnvStatus.UpToDate, Assert.Single(_files.Refresh()).Status);
+        Assert.Equal("changed-1", Values()["API_KEY"]);
+        using var saved = Vault.OpenReadOnly(_vault.Path, EnvStoreTests.MasterPassword);
+        Assert.Equal("changed-1", ProjectTable.ReadValue(saved, "app", "API_KEY", "dev"));
+        Assert.Equal(canBeMade, SiteIconKey.Of(saved) is not null);
+        Assert.Equal(canBeMade, icons.Write(_vault));
     }
 
     [Fact]

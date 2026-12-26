@@ -14,7 +14,7 @@ namespace Keypaste.Desktop.Tests.Platform;
 
 /// <summary>
 /// Makes the app's windows in a copy of this test process, never shows them, and prints what macOS made of them: where the main window's buttons are
-/// after each change, or what the unlock card is. AppKit makes
+/// after each change, what the unlock card is, or how the main window is covered. AppKit makes
 /// windows only on a process's first thread, which a test never has, and this runs there before the test runner starts.
 /// </summary>
 internal static class UnshownMacWindow
@@ -25,6 +25,9 @@ internal static class UnshownMacWindow
     /// <summary>The variable's value that asks for the unlock card, in place of the main window.</summary>
     internal const string Card = "card";
 
+    /// <summary>The variable's value that asks how the main window is covered, in place of where its buttons are.</summary>
+    internal const string Cover = "cover";
+
     private const string _objc = "/usr/lib/libobjc.A.dylib";
 
     /// <summary>Where the buttons are after a step: each one's left edge and middle from the window's top left corner, close first.</summary>
@@ -32,6 +35,9 @@ internal static class UnshownMacWindow
 
     /// <summary>What macOS made of each window: whether it observes the main one through a class of its own, and which are panels.</summary>
     internal sealed record Made(bool Observed, bool MainIsPanel, bool CardIsPanel, bool NextIsPanel);
+
+    /// <summary>How many layers the main window's content has before it is covered, while it is and after.</summary>
+    internal sealed record Layers(int Before, int Covered, int After);
 
     /// <summary>Runs a copy of this process, which prints one line of JSON for each thing it made.</summary>
     /// <param name="asked">The variable's value.</param>
@@ -134,6 +140,12 @@ internal static class UnshownMacWindow
             Environment.Exit(0);
         }
 
+        if (asked == Cover)
+        {
+            CoverMain();
+            Environment.Exit(0);
+        }
+
         var window = new MainWindow();
         var native = window.TryGetPlatformHandle()!.Handle;
 
@@ -168,6 +180,20 @@ internal static class UnshownMacWindow
         card.Close();
         GC.KeepAlive(main);
         GC.KeepAlive(next);
+    }
+
+    private static void CoverMain()
+    {
+        var main = new MainWindow();
+        var held = Send(Send(NativeOf(main), Selector("contentView")), Selector("layer"));
+        int Count() => (int)Send(Send(held, Selector("sublayers")), Selector("count"));
+        var cover = new MacWindowCover();
+
+        var before = Count();
+        cover.Cover(main, true);
+        var covered = Count();
+        cover.Cover(main, false);
+        Console.WriteLine(JsonSerializer.Serialize(new Layers(before, covered, Count())));
     }
 
     private static nint NativeOf(Window window) => window.TryGetPlatformHandle()!.Handle;

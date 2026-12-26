@@ -572,6 +572,7 @@ public sealed class VerbTests
         using var harness = new CliHarness();
         harness.SeedVault(Master, ("Banking/Chase", "chase-secret"));
         Author(harness, ".keypaste/tokens", "t1", "token-verifier");
+        Author(harness, ".keypaste/keys", "site-icons", "icons-secret");
         Author(harness, ".Keypaste", "planted", "planted-secret");
 
         harness.Prompt.Enqueue(Master);

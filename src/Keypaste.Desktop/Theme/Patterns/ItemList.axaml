@@ -9,7 +9,7 @@
       Border.list-pane        the pane on the list's tint, a hairline at its right
       StackPanel.list-head    the header and the kinds row, 18 in at the left and 16 at the right
       Button.list-menu        the header's Recent menu: its words and chevron 7 apart, muted
-      Button.kinds-menu       the All kinds row: 36 high, its words in the body size and its chevron 4 apart, muted
+      Button.kinds-menu       the All kinds row: 36 high, its words in the body size and its chevron 4 apart, muted, in line with the list's title
       Button.title-menu       a list's title that opens a menu: its words where the plain title draws them, 8 in, its chevron 6 after; its list-head takes title-menu too
       Grid.item-row           a row's kind icon, name and marks, 10 apart; two, on two lines, under its name what tells it from another
                               item of its title or why a search found it
@@ -58,7 +58,7 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Height" Value="{StaticResource KpKindsMenuHeight}" />
-    <Setter Property="Padding" Value="{StaticResource KpKindsMenuPadding}" />
+    <Setter Property="ctl:WordsInLine.At" Value="Start" />
   </Style>
 
   <Style Selector="Button.title-menu">

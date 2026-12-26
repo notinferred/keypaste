@@ -6,6 +6,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
+using Keypaste.Core.SiteIcons;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -460,6 +461,54 @@ public sealed class SealedAgentRulesTests : IDisposable
         }
 
         Assert.Equal(0, _channel.Asked);
+    }
+
+    /// <summary>The key of the saved website icons is keypaste's own too, with every item shown and every kind of value allowed.</summary>
+    [Fact]
+    public async Task No_agent_finds_lists_or_reads_the_key_of_the_website_icons()
+    {
+        Assert.True(_rules.TryChange(rules => TestRules.Open.Connecting(_agent).Letting(FieldType.Secret).Letting(FieldType.Text), out var problem), problem);
+        Assert.True(_vault.WriteRecord(new EntryName(ReservedGroups.Keys, ReservedGroups.SiteIconsKey), AcafIds.Agent, SiteIconKey.KeyField, Convert.ToBase64String(new byte[32])));
+        _vault.Save();
+        var connection = await AttachAsync();
+
+        var listed = await _authority.ListAsync(new NamesRequest(["**"]) { ClientLabel = _agent, Vault = VaultPath, Session = "session-one" }, connection, Token);
+        var found = await _authority.FindAsync(new FindRequest(["**"], ReservedGroups.SiteIconsKey, null, null, null) { ClientLabel = _agent, Vault = VaultPath, Session = "session-one" }, connection, Token);
+        var read = await _authority.RequestAsync(Request() with { Entry = $"{ReservedGroups.Keys}/{ReservedGroups.SiteIconsKey}", Field = SiteIconKey.KeyField }, connection, Token);
+
+        Assert.NotEmpty(listed.Names);
+        Assert.DoesNotContain(listed.Names, entry => entry.Name.Title == ReservedGroups.SiteIconsKey);
+        Assert.Empty(found.Found);
+        Assert.Equal((AuditDecision.Denied, null, 0), (read.Decision, read.Value, _channel.Asked));
+    }
+
+    /// <summary>The key of the website icons goes with whichever save comes next, and where it can't be made that save still keeps a Never, a Disconnect and what the vault knows its agents by.</summary>
+    [Fact]
+    public void A_save_keeps_the_agents_settings_where_the_key_of_the_website_icons_cant_be_made()
+    {
+        _vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "site", Password = _password, Url = "https://github.com" });
+        _vault.Save();
+        var icons = SavedSiteIcons.Open(_directory, VaultIdentity.Of(_directory, VaultPath), _vault);
+        var tried = 0;
+        icons.WriteKey = _ =>
+        {
+            tried++;
+            throw new InvalidOperationException("injected");
+        };
+        icons.Keep(_vault, "github.com", new SavedSiteIcon(SiteIconSet.None, _clock.GetUtcNow()));
+
+        Assert.True(_rules.TryChange(rules => rules.Connecting(_agent).Connecting("cursor").Saying(FieldType.Secret, AccessRule.Block), out var problem), problem);
+        Assert.True(_rules.TryChange(rules => rules.Disconnecting("cursor"), out problem), problem);
+
+        Assert.Equal(2, tried);
+        using var file = Vault.OpenReadOnly(VaultPath, EnvStoreTests.MasterPassword);
+        Assert.Null(SiteIconKey.Of(file));
+        Assert.Equal(Connected(), Connected(file));
+        Assert.Single(Connected(file).Split(' '));
+        var reread = Sealer(_file, file);
+        Assert.True(reread.TryRead(out var held, out problem), problem);
+        Assert.Null(reread.Ignored);
+        Assert.Equal((AccessRule.Block, _agent), (held.Answers(FieldType.Secret), Assert.Single(held.Agents).Name));
     }
 
     /// <summary>Two homes sharing one vault each keep their own rules across the other's sealed changes.</summary>
