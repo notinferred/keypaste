@@ -1,5 +1,6 @@
 using System.Globalization;
 using Keypaste.Core.Home;
+using Keypaste.Core.Removal;
 
 namespace Keypaste.Core.SiteIcons;
 
@@ -51,6 +52,7 @@ public sealed class SavedSiteIcons
     private bool _unwritten;
     private volatile bool _keyIsSaved;
     private bool _forgotten;
+    private bool _letGo;
 
     private SavedSiteIcons(string home, VaultIdentity vault)
     {
@@ -108,7 +110,7 @@ public sealed class SavedSiteIcons
         Delete(KeypasteHome.SiteIconsPath(home, identity));
     }
 
-    /// <summary>Deletes what a home saved for every vault.</summary>
+    /// <summary>Deletes what a home saved for every vault. A folder that is a link is another's, and so is all in it.</summary>
     /// <param name="home">keypaste's home.</param>
     public static void DeleteAll(string home)
     {
@@ -116,9 +118,16 @@ public sealed class SavedSiteIcons
 
         try
         {
-            foreach (var path in Directory.EnumerateFiles(KeypasteHome.SiteIconsDirectory(home)).Where(path => VaultIdentity.IsKey(Path.GetFileName(path))).ToList())
+            var folder = new DirectoryInfo(KeypasteHome.SiteIconsDirectory(home));
+
+            if (HomeContents.IsLink(folder))
             {
-                Delete(path);
+                return;
+            }
+
+            foreach (var file in folder.EnumerateFiles().Where(file => !HomeContents.IsLink(file) && VaultIdentity.IsKey(StagedFor(file.Name) ?? file.Name)).ToList())
+            {
+                DeleteFile(file.FullName);
             }
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
@@ -156,7 +165,7 @@ public sealed class SavedSiteIcons
 
         lock (_gate)
         {
-            if (!_forgotten)
+            if (!_forgotten && !_letGo)
             {
                 _icons[site] = icon;
                 _unwritten = true;
@@ -197,6 +206,18 @@ public sealed class SavedSiteIcons
 
         // A write under way deletes what it wrote, so this waits for none.
         Delete(_path);
+    }
+
+    /// <summary>Forgets every website and answer and takes no more, as the vault has locked, whatever still holds this; the file stays.</summary>
+    public void LetGo()
+    {
+        lock (_gate)
+        {
+            _letGo = true;
+            _unwritten = false;
+            _icons.Clear();
+            _sites = null;
+        }
     }
 
     /// <summary>Has each save of a copy of the vault carry the key an answer waits for, so whoever saves next saves it too.</summary>
@@ -300,7 +321,7 @@ public sealed class SavedSiteIcons
         {
             lock (_gate)
             {
-                _unwritten |= !written && !_forgotten;
+                _unwritten |= !written && !_forgotten && !_letGo;
 
                 if (_forgotten)
                 {
@@ -328,7 +349,10 @@ public sealed class SavedSiteIcons
 
         lock (_gate)
         {
-            _sites = (sites, changes);
+            if (!_letGo)
+            {
+                _sites = (sites, changes);
+            }
         }
 
         return sites;
@@ -467,7 +491,28 @@ public sealed class SavedSiteIcons
     /// <summary>The file's own key, derived from the vault's, which the caller zeroes.</summary>
     private static byte[] OwnKey(byte[] key) => HKDF.DeriveKey(HashAlgorithmName.SHA256, key, 32, info: "keypaste site-icons file"u8.ToArray());
 
+    /// <summary>Deletes a vault's file and what a crash left of one being written.</summary>
     private static void Delete(string path)
+    {
+        DeleteFile(path);
+
+        try
+        {
+            foreach (var left in Directory.EnumerateFiles(Path.GetDirectoryName(path)!, $".{Path.GetFileName(path)}.*").Where(left => StagedFor(Path.GetFileName(left)) == Path.GetFileName(path)).ToList())
+            {
+                DeleteFile(left);
+            }
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            // None was saved, or the folder can't be read.
+        }
+    }
+
+    /// <summary>The name of the file a replacement was being written for, or null when the name is no replacement's.</summary>
+    private static string? StagedFor(string name) => HomeContents.Staged().Match(name) is { Success: true } staged ? staged.Groups["name"].Value : null;
+
+    private static void DeleteFile(string path)
     {
         try
         {

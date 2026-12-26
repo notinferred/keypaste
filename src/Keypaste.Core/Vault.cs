@@ -4877,19 +4877,15 @@ public sealed class Vault : IDisposable
         // Nothing released under the old factors is reused under the new ones, and nothing
         // is read from this vault while its file is being replaced.
         bool wasPending;
+        Action? putBackIconsKey;
         lock (_state)
         {
+            // Whoever holds an old copy and its old password can read the key in it, so the saved website icons get another in this save.
+            // No edit names it, since the person changed no item.
+            putBackIconsKey = SiteIcons.SiteIconKey.Replace(new VaultUpkeep(_interop));
             wasPending = _pending;
             _pending = true;
             _changes++;
-        }
-
-        // Whoever holds an old copy and its old password can read the key in it, so the saved website icons get another in this save.
-        Action? putBackIconsKey = null;
-
-        if (SiteIcons.SiteIconKey.Of(this) is not null)
-        {
-            SiteIcons.SiteIconKey.Write(this, out putBackIconsKey);
         }
 
         Edited?.Invoke(this, VaultEdit.Everything);
@@ -4921,13 +4917,13 @@ public sealed class Vault : IDisposable
             {
                 _interop.Revert(pending);
 
-                if (!_disposed)
-                {
-                    putBackIconsKey?.Invoke();
-                }
-
                 lock (_state)
                 {
+                    if (!_disposed)
+                    {
+                        putBackIconsKey?.Invoke();
+                    }
+
                     _pending = wasPending;
                 }
             }

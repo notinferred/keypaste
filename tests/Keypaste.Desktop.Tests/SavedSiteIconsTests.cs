@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using Avalonia.Media;
 using Keypaste.Core;
 using Keypaste.Core.HardwareKeys;
@@ -7,6 +9,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Session;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
@@ -309,6 +312,92 @@ public sealed class SavedSiteIconsTests
     });
 
     [Fact]
+    public Task A_password_change_that_fails_leaves_nothing_counted_as_unsaved() => HeadlessSession.On(() =>
+    {
+        const string next = "a different horse entirely";
+        using var saved = new Saved(_github);
+        saved.UnlockAskAndLock(_github);
+        using var session = saved.Unlock();
+        session.Unlocked!.AddBeforeEachSave(_ => throw new VaultException("There is not enough space on the disk."));
+
+        Assert.Throws<VaultException>(() => session.ChangeAccess(TempVault.Password, new VaultAccessChange(true, AccessKeyfileChange.Keep), next, next));
+
+        Assert.Empty(session.Unsaved);
+        Assert.False(session.HasUnsaved);
+        Assert.True(File.Exists(saved.IconsPath));
+    });
+
+    /// <summary>The session answers with no saved icon from the lock itself on, while the lock still saves; once it has ended nothing keeps the vault or a website.</summary>
+    [Fact]
+    public Task A_lock_leaves_no_website_and_no_vault_in_memory() => HeadlessSession.On(() =>
+    {
+        using var saved = new Saved(_github);
+        using var release = new ManualResetEventSlim();
+        using var session = saved.Unlock();
+        using var icons = saved.Library.For(saved.Preferences, session);
+        saved.Ask(icons, _github);
+        var kept = SavedOf(session);
+        var vault = StallNextSave(session, release);
+        Assert.NotNull(kept.Find("github.com"));
+
+        session.Lock(VaultLockReason.Manual);
+        Assert.Null(session.FindSiteIcon("github.com"));
+        Assert.NotNull(kept.Find("github.com"));
+        release.Set();
+        Assert.True(session.LockFinished.Wait(_wait));
+
+        Assert.Null(kept.Find("github.com"));
+        SiteIconsTests.Until(() =>
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            return !vault.IsAlive;
+        });
+    });
+
+    /// <summary>The copy a merge puts in the vault's place takes the key to the file as the first one would.</summary>
+    [Fact]
+    public Task After_another_programs_save_is_merged_the_icons_are_still_saved() => HeadlessSession.On(async () =>
+    {
+        using var saved = new Saved(_github);
+        using var vaults = saved.Serve();
+        var session = vaults.InView.Session;
+        using var icons = saved.Library.For(saved.Preferences, session);
+
+        using (var other = ClaimedVault.Open(saved.Fixture.Path_, TempVault.Password))
+        {
+            other.AddEntry(new VaultEntry { Title = "theirs", Password = "example-password" });
+            other.Save();
+        }
+
+        Assert.True((await Task.Run(() => session.Merge(), TestContext.Current.CancellationToken))?.Merged);
+        saved.Ask(icons, _github);
+        Assert.Equal(WriteOutcome.Saved, session.Write(vault => vault.AddTag(new EntryName(string.Empty, "item 0"), "edited"), added => added).Outcome);
+        session.WriteSiteIcons();
+
+        Assert.True(File.Exists(saved.IconsPath));
+    });
+
+    /// <summary>Its lock would otherwise save the icons after the file was deleted.</summary>
+    [Fact]
+    public Task A_vault_removed_from_the_list_saves_no_icons_as_it_locks() => HeadlessSession.On(() =>
+    {
+        using var saved = new Saved(_github);
+        using var release = new ManualResetEventSlim();
+        using var vaults = saved.Serve();
+        var session = vaults.InView.Session;
+        using var icons = saved.Library.For(saved.Preferences, session);
+        saved.Ask(icons, _github);
+        _ = StallNextSave(session, release);
+
+        Assert.True(vaults.Remove(vaults.InView));
+        release.Set();
+        Assert.True(session.LockFinished.Wait(_wait));
+
+        Assert.False(File.Exists(saved.IconsPath));
+    });
+
+    [Fact]
     public Task A_vault_forgotten_while_open_leaves_no_file() => HeadlessSession.On(() =>
     {
         using var saved = new Saved(_github);
@@ -323,6 +412,21 @@ public sealed class SavedSiteIconsTests
 
         Assert.False(File.Exists(saved.IconsPath));
     });
+
+    private static SavedSiteIcons SavedOf(AppVaultSession session) =>
+        (SavedSiteIcons)typeof(AppVaultSession).GetField("_siteIcons", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(session)!;
+
+    // Not inlined, so no caller's frame keeps the vault.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference StallNextSave(AppVaultSession session, ManualResetEventSlim release)
+    {
+        session.Unlocked!.AddBeforeEachSave(_ =>
+        {
+            release.Wait(_wait);
+            return false;
+        });
+        return new WeakReference(session.Unlocked);
+    }
 
     private static List<Geometry?> Shown(SiteIcons icons, string address)
     {
@@ -372,6 +476,18 @@ public sealed class SavedSiteIconsTests
             using var secret = TempVault.Secret(password);
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(Fixture.Path_, secret.Value));
             return session;
+        }
+
+        /// <summary>The vault unlocked as the app holds it, its owner serving it.</summary>
+        internal OpenVaults Serve()
+        {
+            AppVaultSession NewSession() => new(CheapKeyDerivation.Policy, Clock, home: Fixture.Home);
+#pragma warning disable CA2000 // The open vaults own the session and the authority.
+            var vaults = new OpenVaults(NewSession(), NewSession, (_, opened) => new AppAuthority(opened, approverOverride: null, () => new NobodyToAsk()));
+#pragma warning restore CA2000
+            using var secret = TempVault.Secret(TempVault.Password);
+            Assert.Equal(UnlockOutcome.Opened, vaults.InView.Session.TryUnlock(Fixture.Path_, secret.Value));
+            return vaults;
         }
 
         internal void Ask(SiteIcons icons, params string[] addresses) => SavedSiteIconsTests.Ask(Library, icons, addresses);

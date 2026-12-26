@@ -109,7 +109,7 @@ public sealed class SavedSiteIconsTests : IDisposable
         using var vault = Seed("https://github.com");
         SaveGithub(vault);
         using var other = ClaimedVault.Create(Path.Combine(_home, "other.kdbx"), _password);
-        SiteIconKey.Write(other, out _);
+        SaveKeyAlone(other);
 
         Assert.Null(SavedSiteIcons.Open(_home, Identity, other).Find("github.com"));
         Assert.NotNull(SavedSiteIcons.Open(_home, Identity, vault).Find("github.com"));
@@ -396,11 +396,14 @@ public sealed class SavedSiteIconsTests : IDisposable
         using var vault = Seed(claim, "https://github.com");
         SaveGithub(vault);
         var key = SiteIconKey.Of(vault);
+        List<EntryName> edited = [];
+        vault.Edited += (_, edit) => edited.AddRange(edit.Entries);
 
         Assert.Throws<VaultException>(() => vault.ChangeAccess(
             new VaultAccessChange(true, AccessKeyfileChange.Keep), _next, _next, duringAttempt: _ => throw new InvalidOperationException("injected")));
 
         Assert.Equal(key, SiteIconKey.Of(vault));
+        Assert.Empty(edited);
         Assert.Equal(VaultSaveStatus.Saved, vault.SaveState().Status);
         Assert.NotNull(Open(vault).Find("github.com"));
     }
@@ -430,8 +433,7 @@ public sealed class SavedSiteIconsTests : IDisposable
 
         using (var copy = ClaimedVault.Open(elsewhere, _password, new ManualClock(start.AddHours(theirsLater ? 2 : 1))))
         {
-            SiteIconKey.Write(copy, out _);
-            copy.Save();
+            SaveKeyAlone(copy);
             theirs = SiteIconKey.Of(copy)!;
         }
 
@@ -466,6 +468,10 @@ public sealed class SavedSiteIconsTests : IDisposable
         RecentVaults.Save(KeypasteHome.RecentPath(_home), [new RecentVault(VaultPath, _asked)]);
         var beside = Path.Combine(KeypasteHome.SiteIconsDirectory(_home), "notes.txt");
         File.WriteAllText(beside, "theirs");
+        var left = Path.Combine(KeypasteHome.SiteIconsDirectory(_home), $".{Identity.Key}.0123456789abcdef.tmp");
+        var besideLeft = Path.Combine(KeypasteHome.SiteIconsDirectory(_home), $".{Identity.Key}.notes.tmp");
+        File.WriteAllText(left, "cut short");
+        File.WriteAllText(besideLeft, "theirs");
 
         switch (how)
         {
@@ -482,7 +488,9 @@ public sealed class SavedSiteIconsTests : IDisposable
         }
 
         Assert.False(File.Exists(IconsPath));
+        Assert.False(File.Exists(left));
         Assert.True(File.Exists(beside));
+        Assert.True(File.Exists(besideLeft));
     }
 
     [Fact]
@@ -496,6 +504,65 @@ public sealed class SavedSiteIconsTests : IDisposable
         Assert.False(icons.Write(vault));
         Assert.Null(icons.Find("github.com"));
         Assert.False(File.Exists(IconsPath));
+    }
+
+    /// <summary>A vault's lock ends its use of this, whatever still holds it.</summary>
+    [Fact]
+    public void Once_let_go_it_holds_no_website_takes_none_and_leaves_the_file()
+    {
+        using var vault = Seed("https://github.com");
+        var icons = SaveGithub(vault);
+        var file = File.ReadAllBytes(IconsPath);
+
+        icons.LetGo();
+        icons.Keep(vault, "github.com", Answer("github.com"));
+
+        Assert.Null(icons.Find("github.com"));
+        Assert.False(icons.HasUnwritten);
+        Assert.False(icons.Write(vault));
+        Assert.Equal(file, File.ReadAllBytes(IconsPath));
+    }
+
+    /// <summary>A key only in memory is lost at the lock, and a file under it would open for no one.</summary>
+    [Fact]
+    public void Nothing_is_written_under_a_key_whose_save_failed()
+    {
+        using var vault = Seed("https://github.com");
+        var icons = Open(vault);
+        icons.Keep(vault, "github.com", Answer("github.com"));
+        Assert.ThrowsAny<Exception>(() => vault.SaveWaiting(_ => { }, attempts: 1, duringAttempt: _ => throw new IOException("There is not enough space on the disk.")));
+
+        Assert.NotNull(SiteIconKey.Of(vault));
+        Assert.False(icons.Write(vault));
+        Assert.False(File.Exists(IconsPath));
+    }
+
+    [Fact]
+    public void Clearing_the_recent_vaults_deletes_nothing_through_a_folder_that_is_a_link()
+    {
+        using var vault = Seed();
+        var theirs = Directory.CreateDirectory(Path.Combine(_home, "theirs")).FullName;
+        var file = Path.Combine(theirs, Identity.Key);
+        File.WriteAllText(file, "theirs");
+
+        try
+        {
+            Directory.CreateSymbolicLink(KeypasteHome.SiteIconsDirectory(_home), theirs);
+        }
+        catch (IOException) when (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("this account can't make a link");
+        }
+
+        RememberedVaults.ClearRecent(_home);
+
+        Assert.True(File.Exists(file));
+    }
+
+    private static void SaveKeyAlone(Vault vault)
+    {
+        vault.AddBeforeEachWrite(SiteIconKey.WriteFirst);
+        vault.Save();
     }
 
     private static SavedSiteIcon Answer(string site)

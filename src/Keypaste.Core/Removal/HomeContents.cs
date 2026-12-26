@@ -354,7 +354,7 @@ public sealed partial class HomeContents
         return !names.Contains(top) && names.Any(name => string.Equals(name, top, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static bool IsLink(FileSystemInfo entry) => entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
+    internal static bool IsLink(FileSystemInfo entry) => entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
 
     private static bool IsKnown(string name) =>
         name == KeypasteHome.AuditFileName || Array.IndexOf(_settings, name) >= 0 || Array.IndexOf(_passing, name) >= 0 || name == KeypasteHome.UninstalledFileName;
@@ -412,5 +412,5 @@ public sealed partial class HomeContents
 
     // What AtomicFile names a replacement before it takes the file's place, which a crash can leave.
     [GeneratedRegex(@"\A\.(?<name>.+)\.[0-9a-f]{16}\.tmp\z")]
-    private static partial Regex Staged();
+    internal static partial Regex Staged();
 }

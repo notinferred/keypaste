@@ -39,10 +39,11 @@ internal static class SiteIconKey
         }
     }
 
-    /// <summary>Puts a new random key in the vault in place of any it holds, for a save the caller makes.</summary>
-    /// <param name="vault">The vault.</param>
-    /// <param name="undo">Puts back what was there, for a save that failed.</param>
-    internal static void Write(Vault vault, out Action? undo) => vault.WriteRecord(_name, AcafIds.Agent, KeyField, New(), out undo);
+    /// <summary>Puts another random key in the place of the one a vault holds, for a save the caller makes.</summary>
+    /// <param name="vault">The vault, under its lock.</param>
+    /// <returns>What puts the old key back under that lock, for a save that failed; null when the vault holds none.</returns>
+    internal static Action? Replace(VaultUpkeep vault) =>
+        In(vault.ReadRecords(ReservedGroups.Keys, KeyField)) is null ? null : vault.ReplaceRecord(_name, AcafIds.Agent, KeyField, New());
 
     private static string New() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(_length));
 

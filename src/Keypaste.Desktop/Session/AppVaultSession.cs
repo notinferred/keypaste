@@ -3301,9 +3301,16 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         finally
         {
             reads.LetGo(_clock);
+            siteIcons?.LetGo();
 
             lock (_gate)
             {
+                // Kept only to close the copy if this lock ran past its limit; held longer, what the vault held would stay in memory.
+                if (ReferenceEquals(_finishingReads, reads))
+                {
+                    _finishingReads = null;
+                }
+
                 if (ReferenceEquals(_finishingClaim, claim))
                 {
                     _finishingClaim = null;
