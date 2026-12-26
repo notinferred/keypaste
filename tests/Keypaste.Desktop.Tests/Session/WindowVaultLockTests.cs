@@ -199,7 +199,7 @@ public sealed class WindowVaultLockTests
         {
             if (change.Property == ContentControl.ContentProperty && window.Second.Session.IsUnlocked)
             {
-                window.Second.Session.Lock(VaultLockReason.Manual);
+                window.Vaults.LockAlone(window.Second);
             }
         };
 

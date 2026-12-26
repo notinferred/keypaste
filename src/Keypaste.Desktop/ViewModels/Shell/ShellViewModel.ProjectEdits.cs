@@ -92,25 +92,6 @@ internal sealed partial class ShellViewModel
     private ProjectTableViewModel? HandOverTable() =>
         (Content as EnvSetsViewModel)?.OpenProject is { IsLockedOut: false, Table.HoldsWork: true } project ? project.HandOverTable() : null;
 
-    /// <summary>Opens the project of a table the shell before this one let go of, or names what is lost where its vault has locked too.</summary>
-    private void TakeOver(ProjectTableViewModel table)
-    {
-        ShowProject(table.Project, SectionOf(table.Session), table);
-
-        if (ReferenceEquals((Content as EnvSetsViewModel)?.OpenProject?.Table, table))
-        {
-            return;
-        }
-
-        if (table is { HoldsUnwritten: true, DroppedEdit: { } lost })
-        {
-            Keep(lost);
-            ShowDroppedEdits();
-        }
-
-        table.Dispose();
-    }
-
     /// <summary>Changes the lock of the table's own vault loses, or null.</summary>
     private DroppedEdit? TableDroppedByLock => (Content as EnvSetsViewModel)?.OpenProject is { IsLockedOut: true, Table: { HoldsUnwritten: true } table } ? table.DroppedEdit : null;
 }

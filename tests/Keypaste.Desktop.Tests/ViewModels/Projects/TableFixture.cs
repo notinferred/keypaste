@@ -75,11 +75,12 @@ internal sealed class TableFixture : IDisposable
 
     internal DateTime Written => File.GetLastWriteTimeUtc(_vault.Path_);
 
-    /// <summary>Takes the last thing said back, and waits until it is.</summary>
+    /// <summary>Takes the last thing said back, and waits until it is and the file holds it.</summary>
     internal async Task UndoAsync(Func<bool> done)
     {
         Said[^1].Action!.Run();
         await Eventually.HoldsAsync(done, TimeSpan.FromSeconds(10), "it was not taken back");
+        await Session.WritingAsync(() => true);
     }
 
     public void Dispose()

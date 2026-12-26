@@ -407,6 +407,93 @@ public sealed class ProjectTableTests
         Assert.DoesNotContain("made-up", secret, StringComparison.Ordinal);
     });
 
+    /// <summary>Each box stands under its own environment's heading, whatever columns come or go while a key is typed, and Add key writes it there.</summary>
+    [Theory]
+    [InlineData("removed", "dev,prod")]
+    [InlineData("hidden", "dev,prod")]
+    [InlineData("alone", "prod")]
+    [InlineData("back", "dev,staging,prod")]
+    [InlineData("renamed", "dev,qa,prod")]
+    public Task A_new_keys_boxes_stay_under_their_own_headings(string change, string expected) => HeadlessSession.On(async () =>
+    {
+        using var shell = Open(out var table);
+        var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
+        table.AddKey("NEW_KEY");
+        shell.Settle();
+        Box(shell, "prod").Focus();
+        WindowInput.Type(shell.Window, "made-up-");
+
+        switch (change)
+        {
+            case "removed":
+                project.BeginRemoveEnvironment("staging");
+                await project.ConfirmRemovalCommand.ExecuteAsync(null);
+                break;
+            case "renamed":
+                project.BeginRenameEnvironment("staging");
+                project.EnvironmentRenameTo = "qa";
+                await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+                break;
+            case "alone":
+                table.ShowOnlyCommand.Execute("prod");
+                break;
+            default:
+                table.ToggleColumnCommand.Execute("staging");
+                break;
+        }
+
+        shell.Settle();
+
+        if (change == "back")
+        {
+            table.ToggleColumnCommand.Execute("staging");
+            shell.Settle();
+        }
+
+        var environments = expected.Split(',');
+        Assert.Equal(environments, table.Shown);
+        Assert.Equal(environments, Boxes(shell).Select(BoxName));
+
+        if (change != "alone")
+        {
+            Assert.Equal(environments, Boxes(shell).Select(box => HeadingOver(shell, box)));
+        }
+
+        Box(shell, "prod").Focus();
+        WindowInput.Type(shell.Window, "prod");
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+
+        Assert.Equal([.. table.Environments.Select(environment => environment == "prod" ? "made-up-prod" : null)], table.Find("NEW_KEY")!.Cells.Select(cell => cell.Read()));
+        Assert.True(await table.SaveAllAsync());
+        Assert.Equal("made-up-prod", table.ReadSaved(table.Find("NEW_KEY")!["prod"]));
+    });
+
+    /// <summary>One value for them all stays typed in a box that shows, through a rename and a hidden column.</summary>
+    [Fact]
+    public Task The_value_for_every_environment_always_has_a_box() => HeadlessSession.On(async () =>
+    {
+        using var shell = Open(out var table);
+        var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
+        table.ToggleColumnCommand.Execute("dev");
+        table.AddKey("NEW_KEY");
+        table.NewKey!.IsSame = true;
+        table.NewKey.ValueFor("staging").Load("made-up-for-all");
+
+        project.BeginRenameEnvironment("staging");
+        project.EnvironmentRenameTo = "qa";
+        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        shell.Settle();
+        Assert.Equal(["qa"], Boxes(shell).Select(BoxName));
+
+        table.ToggleColumnCommand.Execute("qa");
+        shell.Settle();
+        Assert.Equal(["prod"], Boxes(shell).Select(BoxName));
+
+        Assert.True(table.FinishNewKey());
+        Assert.All(table.Find("NEW_KEY")!.Cells, cell => Assert.Equal("made-up-for-all", cell.Read()));
+    });
+
     [Fact]
     public Task New_key_is_named_first_and_goes_into_the_table_with_Enter() => HeadlessSession.On(() =>
     {
@@ -575,6 +662,18 @@ public sealed class ProjectTableTests
         shell.Settle();
         return value;
     }
+
+    private static List<Keypaste.Desktop.Controls.SecretEditor> Boxes(RenderedShell shell) =>
+        [.. shell.Window.GetVisualDescendants().OfType<TableNewKey>().Single().GetVisualDescendants().OfType<Keypaste.Desktop.Controls.SecretEditor>().Where(box => box.IsVisible).OrderBy(box => Left(shell, box))];
+
+    private static Keypaste.Desktop.Controls.SecretEditor Box(RenderedShell shell, string environment) => Boxes(shell).Single(box => BoxName(box) == environment);
+
+    private static string BoxName(Control box) => AutomationProperties.GetName(box)!["NEW_KEY in ".Length..];
+
+    private static string HeadingOver(RenderedShell shell, Control box) =>
+        shell.Window.GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("table-environment")).MinBy(button => Math.Abs(Left(shell, button) - Left(shell, box)))!.Content!.ToString()!;
+
+    private static double Left(RenderedShell shell, Control part) => part.TranslatePoint(default, shell.Window)!.Value.X;
 
     private static IEnumerable<TableCellView> Cells(RenderedShell shell) => shell.Window.GetVisualDescendants().OfType<TableCellView>().Where(cell => cell.Cell is not null);
 

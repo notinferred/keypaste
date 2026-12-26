@@ -353,6 +353,56 @@ public sealed class TableOrderTests : IDisposable
         Assert.Null(on.Saved("SESSION_SECRET", "prod"));
     });
 
+    [Theory]
+    [InlineData("not secret")]
+    [InlineData("undo")]
+    public Task What_is_begun_during_a_rename_writes_under_the_new_name(string begun) => HeadlessSession.On(async () =>
+    {
+        using var on = new TableFixture();
+        var before = on.Saved("SESSION_SECRET", "prod");
+        on.Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+        Assert.True(await on.Table.SaveAllAsync());
+        on.Project.BeginRenameCommand.Execute(null);
+        on.Project.RenameTo = "storefront";
+        using var held = LockDuringASaveTests.Held.At(on.Session.Unlocked!, "writing");
+        var renaming = on.Project.ConfirmRenameCommand.ExecuteAsync(null);
+        held.WaitUntilReached();
+        var marking = begun == "undo" ? Task.CompletedTask : on.Table.SetNotSecretAsync(on.Table.Find("SESSION_SECRET")!, notSecret: true);
+
+        if (begun == "undo")
+        {
+            on.Said[^1].Action!.Run();
+        }
+
+        held.Release();
+        await renaming;
+        await marking;
+
+        var expected = begun == "undo" ? before : "made-up-session-new";
+        await Eventually.HoldsAsync(() => on.Cell("SESSION_SECRET", "prod").Read() == expected, TimeSpan.FromSeconds(10), "it was not written");
+        await on.Session.WritingAsync(() => true);
+        Assert.Equal(expected, on.Saved("SESSION_SECRET", "prod", "storefront"));
+        Assert.Null(on.Saved("SESSION_SECRET", "prod"));
+        Assert.Equal(begun == "not secret", on.Table.Find("SESSION_SECRET")!.IsNotSecret);
+    });
+
+    [Fact]
+    public async Task An_environment_made_under_a_name_another_had_gets_a_value_of_its_own()
+    {
+        Table.AddKey("NEW_KEY");
+        Table.NewKey!.Values["staging"].Load("made-up-staging");
+        _on.Project.BeginRenameEnvironment("staging");
+        _on.Project.EnvironmentRenameTo = "qa";
+        await _on.Project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+
+        Assert.Null(Table.AddEnvironment("staging"));
+
+        Assert.Equal((true, false), (Table.NewKey.Values["qa"].HasValue, Table.NewKey.Values["staging"].HasValue));
+        Table.NewKey.Values["staging"].Load("made-up-other");
+        Assert.True(Table.FinishNewKey());
+        Assert.Equal(("made-up-staging", "made-up-other"), (_on.Cell("NEW_KEY", "qa").Read(), _on.Cell("NEW_KEY", "staging").Read()));
+    }
+
     /// <summary>A merge can read the table again as soon as a write has ended, before what follows it here.</summary>
     [Fact]
     public async Task An_environment_taken_out_stays_out_when_the_table_is_read_as_the_write_ends()

@@ -14,7 +14,7 @@ internal sealed partial class NewKeyRow : ObservableObject, IDisposable
     {
         _clipboard = clipboard;
         Follow(environments, null);
-        First = shown is [var first, ..] ? first : environments is [var any, ..] ? any : null;
+        Show(shown is [] ? environments : shown);
         Name = name;
     }
 
@@ -25,18 +25,37 @@ internal sealed partial class NewKeyRow : ObservableObject, IDisposable
         {
             // Under both names, as the row drawn until now still asks for the old one.
             _values[name.To] = typed;
+            _formerNames.Remove(name.To);
             _formerNames.Add(name.From);
+            First = First == name.From ? name.To : First;
         }
 
         foreach (var environment in environments)
         {
-            _formerNames.Remove(environment);
-
-            if (!_values.ContainsKey(environment))
+            // One that is made under a name another had before gets a value of its own.
+            if (_formerNames.Remove(environment) || !_values.ContainsKey(environment))
             {
                 _values[environment] = new SecretField(_clipboard) { TakesLines = true };
             }
         }
+
+        OffersSame = environments.Count > 1;
+    }
+
+    /// <summary>Takes the first environment in view for the one whose value the others take, once that one isn't in view, with the value they take.</summary>
+    internal void Show(IReadOnlyList<string> shown)
+    {
+        if (shown is not [var next, ..] || (First is { } current && shown.Contains(current, StringComparer.Ordinal)))
+        {
+            return;
+        }
+
+        if (IsSame && First is { } first && _values[first].HasValue)
+        {
+            _values[next].TakeFrom(_values[first]);
+        }
+
+        First = next;
     }
 
     /// <summary>The environments a value is typed for, by the names they have now; none by name while one value goes into them all.</summary>
@@ -62,7 +81,7 @@ internal sealed partial class NewKeyRow : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial bool IsSame { get; set; }
 
-    internal bool OffersSame => _values.Count - _formerNames.Count > 1;
+    internal bool OffersSame { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProblem))]
@@ -70,8 +89,8 @@ internal sealed partial class NewKeyRow : ObservableObject, IDisposable
 
     internal bool HasProblem => Problem is not null;
 
-    /// <summary>The first environment in view, whose value the others take when they are the same.</summary>
-    internal string? First { get; }
+    /// <summary>The environment in view whose value the others take when they are the same.</summary>
+    internal string? First { get; private set; }
 
     internal IReadOnlyDictionary<string, SecretField> Values => _values;
 

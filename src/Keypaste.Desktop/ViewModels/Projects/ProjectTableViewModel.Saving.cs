@@ -286,10 +286,7 @@ internal sealed partial class ProjectTableViewModel
 
     private async Task<bool> WriteAllAsync()
     {
-        if (_held is { } held)
-        {
-            await held.Task.ConfigureAwait(true);
-        }
+        await RenamedAsync().ConfigureAwait(true);
 
         EndEdit();
 
@@ -341,6 +338,7 @@ internal sealed partial class ProjectTableViewModel
     /// <summary>Writes changes as one edit and answers what takes them back, or null with the problem said.</summary>
     internal async Task<IReadOnlyList<HeldChange>?> WriteAsync(IReadOnlyList<HeldChange> changes, string redo)
     {
+        await RenamedAsync().ConfigureAwait(true);
         var project = Project;
         IReadOnlyList<HeldChange> undo = [];
         var clipboard = _clipboard;

@@ -71,7 +71,7 @@ internal sealed partial class ShellViewModel
 
         if (handed.Table is { } table)
         {
-            TakeOver(table);
+            ShowProject(table.Project, SectionOf(table.Session), table);
         }
 
         if (handed.Form is not { } form)
