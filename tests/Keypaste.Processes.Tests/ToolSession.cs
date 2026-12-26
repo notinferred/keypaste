@@ -35,9 +35,9 @@ internal sealed class ToolSession : IAsyncDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    internal static async Task<ToolSession> StartAsync(AgentHome home)
+    internal static async Task<ToolSession> StartAsync(AgentHome home, string tool = "claude-code")
     {
-        var (program, arguments) = home.Registered();
+        var (program, arguments) = home.Registered(tool);
         var start = new ProcessStartInfo(program, arguments)
         {
             WorkingDirectory = home.Project,
@@ -54,7 +54,7 @@ internal sealed class ToolSession : IAsyncDisposable
         var session = new ToolSession(Process.Start(start)!);
         session._client = await McpClient.CreateAsync(
             new StreamClientTransport(session._server.StandardInput.BaseStream, session._heard.Reader.AsStream()),
-            new McpClientOptions { ClientInfo = new Implementation { Name = "claude-code", Version = "1.0.0" } },
+            new McpClientOptions { ClientInfo = new Implementation { Name = tool, Version = "1.0.0" } },
             cancellationToken: Token);
         return session;
     }

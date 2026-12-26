@@ -38,11 +38,19 @@ internal sealed class AgentDeskApp : IDisposable
     /// <summary>Waits until a card asks <paramref name="question"/>, and returns every line it shows.</summary>
     internal string[] Card(string question) => Lines("card", lines => lines.Contains(question), $"a card asking '{question}'");
 
+    /// <summary>Waits until a card asks <paramref name="question"/>, and holds it to showing <paramref name="lines"/> and nothing else.</summary>
+    internal void Card(string question, params string[] lines) => Shows([question, .. lines], Card(question), "the card");
+
+    /// <summary>Waits until the notice of a save shows, and holds it to showing <paramref name="lines"/> and nothing else.</summary>
+    internal void Saved(params string[] lines) => Shows(lines, Lines("saved", shown => shown.Length > 0, "a notice that a key was saved"), "the notice");
+
+    private static void Shows(string[] expected, string[] shown, string what) =>
+        Assert.True(
+            expected.Order(StringComparer.Ordinal).SequenceEqual(shown.Order(StringComparer.Ordinal), StringComparer.Ordinal),
+            $"{what} should show:\n{string.Join('\n', expected)}\nand shows:\n{string.Join('\n', shown)}");
+
     /// <summary>Waits until no card is up.</summary>
     internal void NoCard() => Lines("card", lines => lines.Length == 0, "no card");
-
-    /// <summary>Waits until the notice of a save shows, and returns its lines.</summary>
-    internal string[] Saved() => Lines("saved", lines => lines.Length > 0, "a notice that a key was saved");
 
     /// <summary>Waits until <paramref name="count"/> requests are in the waiting list, and returns a line for each.</summary>
     internal string[] Waiting(int count) => Lines("waiting", lines => lines.Length == count, $"{count} requests in the waiting list");

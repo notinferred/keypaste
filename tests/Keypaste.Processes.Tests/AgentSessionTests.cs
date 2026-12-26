@@ -42,8 +42,7 @@ public sealed class AgentSessionTests : IDisposable
 
         // The card names the key, its project and the agent's own reason, and stays while the person is typing past its 45 seconds.
         var asked = tool.AskAsync("kp://acme-shop/dev/STRIPE_KEY", "take a test payment");
-        var card = app.Card("Add STRIPE_KEY");
-        Assert.Equal(["Claude Code", "Add STRIPE_KEY", "to acme-shop dev", "Stripe issues this one", "Says, not verified: “take a test payment”", "Generate", "Not now", "Save", "Details"], card);
+        app.Card("Add STRIPE_KEY", "Claude Code", "to acme-shop dev", "Stripe issues this one", "Says, not verified: “take a test payment”", "Generate", "Not now", "Save", "Details");
         app.Do($"type {_paymentKey[..8]}");
         app.Do("clock 60");
         Assert.Contains("make the same call again", (await asked).Text, StringComparison.OrdinalIgnoreCase);
@@ -52,7 +51,7 @@ public sealed class AgentSessionTests : IDisposable
         app.Do("once");
 
         // The person is told it was saved and where, and the same call tells the agent so.
-        Assert.Equal(["Claude Code", "Saved STRIPE_KEY", "in acme-shop dev"], app.Saved());
+        app.Saved("Claude Code", "Saved STRIPE_KEY", "in acme-shop dev");
         app.NoCard();
         var saved = (await tool.AskAsync("kp://acme-shop/dev/STRIPE_KEY", "take a test payment")).Json;
         Assert.Equal(("saved", "kp://acme-shop/dev/STRIPE_KEY"), (saved.GetProperty("status").GetString(), saved.GetProperty("id").GetString()));
@@ -66,8 +65,7 @@ public sealed class AgentSessionTests : IDisposable
         // Taken around it, the command gets the key and the agent gets its name.
         File.WriteAllText(Path.Combine(_home.Project, "pay.sh"), "printf 'paid with %s characters\\n' \"${#STRIPE_KEY}\"\nprintf %s \"$STRIPE_KEY\"\n");
         var running = tool.RunAsync(_home.Project, "acme-shop", "sh pay.sh", "take a test payment", ["STRIPE_KEY"]);
-        card = app.Card("Use your acme-shop dev keys?");
-        Assert.Equal(["Claude Code", "Use your acme-shop dev keys?", "To run sh -c \"sh pay.sh\"", "with STRIPE_KEY", "Says, not verified: “take a test payment”", "Deny", "Allow once", "Always allow", "Details"], card);
+        app.Card("Use your acme-shop dev keys?", "Claude Code", "To run sh -c \"sh pay.sh\"", "with STRIPE_KEY", "Says, not verified: “take a test payment”", "Deny", "Allow once", "Always allow", "Details");
         app.Do("once");
         var ran = (await running).Ran;
         Assert.Equal((0, $"paid with {_paymentKey.Length} characters\n[keypaste:STRIPE_KEY]"), (ran.Exit, ran.Stdout.Trim()));
