@@ -67,6 +67,18 @@ public sealed class UnnamedAgentTests : IDisposable
     }
 
     [Fact]
+    public async Task Allowing_it_once_answers_that_request_alone()
+    {
+        _fixture.Rules.Rules = TestRules.Open.Saying(AccessActions.Read, AccessRule.Allow);
+
+        for (var asked = 1; asked <= 2; asked++)
+        {
+            var reply = await _fixture.Handler.RequestAsync(Bank([], null), "conn-1", TestContext.Current.CancellationToken);
+            Assert.Equal((AuditMethod.Prompt, ApproverFixture.Sentinel, asked), (reply.Method, reply.Value, _fixture.Channel.Asked));
+        }
+    }
+
+    [Fact]
     public async Task What_all_agents_are_never_given_is_refused_without_asking()
     {
         _fixture.Rules.Rules = TestRules.Open.Saying(AccessActions.Read, AccessRule.Block);
@@ -137,6 +149,7 @@ public sealed class UnnamedAgentTests : IDisposable
             NotSecretKeys.Mark(on.Vault, "acme", "TOKEN");
         }
 
+        on.Vault.Save();
         var key = EnvStore.VariableItem("acme", "TOKEN");
         on.Handler.Follow(key, "TOKEN", out var source, out var refusal);
         Assert.Null(refusal);
