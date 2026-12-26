@@ -106,7 +106,10 @@ public sealed class VaultAgentsTests
         screen.Page!.AddPlaceCommand.Execute(null);
         var sheet = screen.AddPlaces!;
 
-        foreach (var row in sheet.Rows.Where(row => row.Name.StartsWith("ci ", StringComparison.Ordinal)).ToList())
+        var places = sheet.Rows.Where(row => row.Name.StartsWith("ci ", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(places);
+
+        foreach (var row in places)
         {
             row.Toggle();
         }
@@ -115,8 +118,7 @@ public sealed class VaultAgentsTests
         sheet.AddCommand.Execute(null);
         Assert.Null(screen.Sheet);
         Assert.Empty(screen.Problem);
-        Assert.All(screen.Page.Own, row => Assert.EndsWith(": Never", row.Spoken, StringComparison.Ordinal));
-        Assert.NotEmpty(screen.Page.Own);
+        Assert.Equal(places.Count, screen.Page.Own.Count(row => row.Spoken.EndsWith(": Never", StringComparison.Ordinal)));
 
         await using var bridge = await app.ConnectAsync();
         var reply = await bridge.ReleaseRunAsync(app.Run() with { ClientLabel = label }, Token);
