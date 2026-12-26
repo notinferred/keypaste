@@ -141,7 +141,7 @@ public sealed class FindToolTests
         var found = await FindAsync(client, new() { ["text"] = "STRIPE_KEY" });
 
         Assert.Equal(
-            $$"""{"items":[{"id":"kp://acme/dev/STRIPE_KEY","name":"{{one}}/Stripe","why":"exact name"},{"id":"kp://acme/dev/STRIPE_KEY","name":"{{other}}/Stripe","why":"exact name"}],"note":"Several items hold this key. If their values differ, the person picks one when you call run, while ask is for the first of them by folder and name."}""",
+            $$"""{"items":[{"id":"kp://acme/dev/STRIPE_KEY","name":"{{one}}/Stripe","why":"exact name"},{"id":"kp://acme/dev/STRIPE_KEY","name":"{{other}}/Stripe","why":"exact name"}],"note":"Several items hold this key. If their values differ, run uses the one the person picks or has picked, while ask is for the first by folder and name."}""",
             TextOf(found));
     }
 

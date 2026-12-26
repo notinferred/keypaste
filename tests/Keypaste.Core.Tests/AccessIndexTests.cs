@@ -398,6 +398,18 @@ public sealed class AccessIndexTests : IDisposable
         }
     }
 
+    /// <summary>A lowercase field is a project's key only on the item titled for it, as a project itself reads it.</summary>
+    [Theory]
+    [InlineData("Payments", "region", false)]
+    [InlineData("region", "region", true)]
+    [InlineData("Payments", "REGION", true)]
+    public void A_field_is_a_projects_key_where_the_project_takes_it_for_one(string title, string field, bool isKey)
+    {
+        var item = Item("Work", title, fields: [field]).Listing with { Tags = ["env:acme:dev"] };
+
+        Assert.Equal(isKey ? [field] : [], AccessIndex.KeysOf(item).Select(key => key.Key));
+    }
+
     private static string[] Titles(IReadOnlyList<IndexedEntry> entries, string text) =>
         [.. Find(entries, new AccessQuery(Text: text)).Select(found => found.Entry.Listing.Name.Title)];
 

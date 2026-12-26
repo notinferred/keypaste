@@ -63,7 +63,7 @@ internal static class ToolText
 
     internal const string NoMatch = $"No visible match. Try other words, or call find with no arguments for an overview. If it isn't there, ask the person here what it's called. {_outOfView}";
 
-    internal const string SameKey = "Several items hold this key. If their values differ, the person picks one when you call run, while ask is for the first of them by folder and name.";
+    internal const string SameKey = "Several items hold this key. If their values differ, run uses the one the person picks or has picked, while ask is for the first by folder and name.";
 
     internal const string NothingExposed = "This agent can see nothing in this vault yet. The person chooses what it sees in keypaste, under Agents.";
 

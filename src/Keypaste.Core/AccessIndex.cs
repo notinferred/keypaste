@@ -196,7 +196,7 @@ public static class AccessIndex
         return from tag in entry.Tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).DistinctBy(tag => (tag.Project, tag.Environment)).OrderBy(tag => tag.Project, StringComparer.Ordinal)
                where tag.Project is not null && tag.Environment is not null
                from name in entry.Fields.Concat(entry.WithoutValue)
-               where EnvConvention.IsValidKey(name, out _)
+               where EnvConvention.IsVariableField(name, entry.Name.Title)
                select new EnvReference(tag.Project!, tag.Environment!, name);
     }
 
