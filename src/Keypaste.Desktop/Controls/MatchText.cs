@@ -9,6 +9,7 @@ namespace Keypaste.Desktop.Controls;
 /// A line of text with the places a search found in it marked: in the match colours, accent-text on no ground as DESIGN draws matched
 /// characters, or bold where <see cref="Bolds"/> asks.
 /// </summary>
+/// <remarks>A type of its own to the styles, for the reason <see cref="RowGrid"/> is: only <c>:is(TextBlock)</c> reaches it.</remarks>
 internal sealed class MatchText : TextBlock
 {
     internal static readonly StyledProperty<string?> WholeProperty =
@@ -26,8 +27,6 @@ internal sealed class MatchText : TextBlock
         SpansProperty.Changed.AddClassHandler<MatchText>((text, _) => text.Compose());
         BoldsProperty.Changed.AddClassHandler<MatchText>((text, _) => text.Compose());
     }
-
-    protected override Type StyleKeyOverride => typeof(TextBlock);
 
     /// <summary>The line.</summary>
     internal string? Whole

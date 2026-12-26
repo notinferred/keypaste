@@ -348,7 +348,7 @@
     </Setter>
   </Style>
 
-  <Style Selector="Grid.list-row, Grid.item-row">
+  <Style Selector="Grid.list-row, :is(Grid).item-row">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
     <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
   </Style>
