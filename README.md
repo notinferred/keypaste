@@ -20,7 +20,7 @@
   <a href="https://github.com/notinferred/keypaste/releases"><img src="https://img.shields.io/github/v/release/notinferred/keypaste?label=release&color=brightgreen" alt="Latest keypaste release"></a>
 </p>
 
-<p align="center"><img src="docs/demo/keypaste-demo.gif" width="720" alt="./deploy.sh stops because STRIPE_KEY is not set. An agent asks keypaste for it; in the app's prompt you type the value and choose Use once, then let the agent run ./deploy.sh once with it. keypaste keeps nothing."></p>
+<p align="center"><img src="docs/demo/keypaste-demo.gif" width="720" alt="./deploy.sh stops because STRIPE_KEY is not set. An agent asks keypaste for it; on keypaste's card you type the value and choose Save, and on the next card you let the agent run ./deploy.sh once with it. The agent never sees the value."></p>
 
 ## Introduction
 
