@@ -1293,15 +1293,24 @@ internal sealed class Driver(string home)
             var connector = ClientConnector.ForThisProcess();
             _access ??= new VaultAgents(authority, KeypasteHome.AuditPath(home), TimeProvider.System, _posted.Enqueue);
             _tools ??= new AgentTools(authority.Session, connector, () => { });
-            _access.Tools = await McpToolSurvey.LookAsync(connector.Machine, CancellationToken.None).ConfigureAwait(true);
+            var tools = await McpToolSurvey.LookAsync(connector.Machine, CancellationToken.None).ConfigureAwait(true);
+            await PageLookedAsync().ConfigureAwait(true);
+            _access.Tools = tools;
+            await PageLookedAsync().ConfigureAwait(true);
 
             while (_posted.TryDequeue(out var posted))
             {
                 posted();
+                await PageLookedAsync().ConfigureAwait(true);
             }
 
-            return _screen ??= new AgentsViewModel(_access, _tools, null, TimeProvider.System, () => { });
+            _screen ??= new AgentsViewModel(_access, _tools, null, TimeProvider.System, () => { });
+            await PageLookedAsync().ConfigureAwait(true);
+            return _screen;
         }
+
+        // The window's loop runs a page's changes one after another; without one, a look at a tool's file still under way would change its rows from another thread.
+        private Task PageLookedAsync() => _screen?.Page?.Looking ?? Task.CompletedTask;
 
         /// <summary>Prints each agent connected in the vault, and each tool found with whether it is set up and connected.</summary>
         internal async Task ToolsAsync()
@@ -1398,6 +1407,7 @@ internal sealed class Driver(string home)
         {
             var screen = await SettledAsync().ConfigureAwait(true);
             screen.OpenAgent(agent);
+            await PageLookedAsync().ConfigureAwait(true);
 
             return screen.Page is { Agent.Name: var shown } page && shown == agent ? [.. page.Uses, .. page.Others] : throw new DriverException($"Agents lists no {agent}");
         }
