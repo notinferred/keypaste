@@ -125,6 +125,94 @@ public sealed class SeveralItemsMenuTests
         more.Hide();
     });
 
+    /// <summary>
+    /// Of all the Item menu holds, in the macOS menu bar and the menu button elsewhere, only Duplicate acts on every highlighted item, so it alone can
+    /// run on several. An entry added later that runs on the open one fails here.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Nothing_about_one_item_runs_from_the_Item_menu_on_several(bool code) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell(seed: vault =>
+        {
+            vault.UpdateEntry(new VaultEntry { Title = "one", Username = "one-user", Password = "one-changed", Url = "https://one.example", Notes = "A=1" });
+
+            if (!code)
+            {
+                Assert.True(vault.RemoveTotp(new EntryName(string.Empty, "one")));
+            }
+        }, picker: new FakeVaultFilePicker());
+        var entries = Highlight(shell, "one", "one");
+        entries.Detail!.History.ToggleCommand.Execute(null);
+        shell.Settle();
+        entries.Detail.History.Selected = entries.Detail.History.Rows[0];
+        var commands = Commands(shell.Commands.Menus.Single(menu => menu.Header == Strings.ItemMenu).Entries).ToList();
+
+        // What the sample must be able to run on one item, or the check below would hold for nothing.
+        string[] ofOne =
+        [
+            Strings.CopyUsername, Strings.CopyPassword, Strings.CopyUrl, Strings.CopyReference, Strings.OpenUrl, Strings.EditFieldsLabel, Strings.Share, Strings.Rotate,
+            Strings.GenerateANewPasswordLabel, Strings.ShowHistory, Strings.AddFieldLabel, Strings.AddAttachmentLabel, Strings.CopyThisRevisionsPassword, Strings.RestoreThisRevision,
+            .. TemplateChoice.Kept.Where(kind => kind.Label != entries.Detail.KindLabel).Select(kind => kind.Label),
+            .. code ? new[] { Strings.CopyTheTOTPCode, Strings.ReplaceTheOneTimeCode, Strings.RemoveTheOneTimeCode } : [Strings.AddOneTimeCode],
+        ];
+        Assert.Empty(ofOne.Except(Runnable()));
+
+        Click(shell, "two", modifiers: RawInputModifiers.Shift);
+
+        Assert.Equal(_three, Titles(entries.Chosen));
+        Assert.Equal([Strings.Duplicate], Runnable());
+
+        List<string> Runnable() => [.. commands.Where(command => command.CanRun()).Select(command => command.Header)];
+    });
+
+    /// <summary>A field or attachment of the open item that has the keyboard gives the Item menu nothing to run on it while several are highlighted.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_focused_row_of_the_open_item_adds_nothing_to_the_Item_menu_on_several(bool attachment) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell(
+            seed: vault =>
+            {
+                var one = new EntryName(string.Empty, "one");
+                Assert.True(vault.AddField(one, new FieldWrite("Region", "north", Protect: false)));
+                Assert.True(vault.AddAttachment(one, "map.txt", new MemoryStream([1]), out _));
+            },
+            picker: new FakeVaultFilePicker());
+        var entries = Highlight(shell, "one", "one");
+        var commands = Commands(shell.Commands.Menus.Single(menu => menu.Header == Strings.ItemMenu).Entries).ToList();
+        string[] ofRow = attachment ? [Strings.SaveAttachmentLabel, Strings.ReplaceAttachmentLabel, Strings.RemoveAttachment] : [Strings.CopyValueMenu, Strings.TypeAndRulesMenu, Strings.DeleteField];
+
+        FocusRow();
+        Assert.Empty(ofRow.Except(Runnable()));
+
+        Click(shell, "two", modifiers: RawInputModifiers.Shift);
+        FocusRow();
+
+        Assert.Equal(_three, Titles(entries.Chosen));
+        Assert.Empty(Runnable().Except([Strings.Duplicate]));
+
+        void FocusRow()
+        {
+            var row = shell.Window.GetVisualDescendants().OfType<FieldRow>()
+                .Single(row => row.IsEffectivelyVisible && (attachment ? row.DataContext is EntryAttachmentRow : row.DataContext is EntryFieldRow { Name: "Region" }));
+            Assert.True(row.Focus());
+            shell.Settle();
+        }
+
+        List<string> Runnable() => [.. commands.Where(command => command.CanRun()).Select(command => command.Header)];
+    });
+
+    private static IEnumerable<AppCommand> Commands(IEnumerable<AppMenuEntry> entries) =>
+        entries.SelectMany(entry => entry switch
+        {
+            AppCommand command => [command],
+            AppSubmenu submenu => Commands(submenu.Entries()),
+            _ => Enumerable.Empty<AppCommand>(),
+        });
+
     /// <summary>No key or menu bar command copies or shares the open item's value while several are highlighted, held down or not.</summary>
     [Theory]
     [InlineData(PhysicalKey.C, true, false)]
@@ -238,6 +326,31 @@ public sealed class SeveralItemsMenuTests
         shell.Window.KeyReleaseQwerty(key, held);
         shell.Settle();
         Assert.Equal(before.Count + (delete ? -1 : 1), Live(shell).Count);
+    });
+
+    /// <summary>A key let go while another window has the keyboard sends its release there, so coming back it acts at its next press.</summary>
+    [Fact]
+    public Task A_key_held_as_the_window_loses_the_keyboard_acts_at_its_next_press() => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        _ = Highlight(shell, "one", "one");
+        var before = Live(shell).Count;
+        shell.Window.KeyPressQwerty(PhysicalKey.D, Chords);
+        shell.Settle();
+        shell.Window.KeyPressQwerty(PhysicalKey.D, Chords);
+        shell.Settle();
+        Assert.Equal(before + 1, Live(shell).Count);
+
+        var other = new Window { Width = 200, Height = 100 };
+        other.Show();
+        WindowInput.PutInFront(other, shell.Window);
+        WindowInput.PutInFront(shell.Window, other);
+        other.Close();
+        shell.Window.KeyPressQwerty(PhysicalKey.D, Chords);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.D, Chords);
+        shell.Settle();
+
+        Assert.Equal(before + 2, Live(shell).Count);
     });
 
     /// <summary>A lock during the change's own save lets it land whole; one while the change waits behind another save drops it whole and says so.</summary>
@@ -363,7 +476,7 @@ public sealed class SeveralItemsMenuTests
         Assert.False(entries.IsConfirmingDelete);
     });
 
-    private static RenderedShell Shell(bool trash = true) => new("keypaste-several-items-", vault =>
+    private static RenderedShell Shell(bool trash = true, Action<Vault>? seed = null, FakeVaultFilePicker? picker = null) => new("keypaste-several-items-", vault =>
     {
         foreach (var title in new[] { "one", "two", "three", "four" })
         {
@@ -373,7 +486,8 @@ public sealed class SeveralItemsMenuTests
         }
 
         vault.SetRecyclesDeletedEntries(trash);
-    });
+        seed?.Invoke(vault);
+    }, picker: picker);
 
     // The project the window's vault starts with keeps its variables on an item of its own.
     private static List<string> Titles(IEnumerable<EntryRow> rows) => [.. rows.Select(row => row.Title).Where(title => title != "variables").Order(StringComparer.Ordinal)];
